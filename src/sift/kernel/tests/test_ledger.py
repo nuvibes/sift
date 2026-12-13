@@ -1304,6 +1304,21 @@ async def test_a_live_run_keeps_what_it_said_once_a_minute(
     assert (None, None, None, None, 30, 1) in await _said(temp_db)
 
 
+async def test_a_change_of_words_inside_the_minute_is_a_line_and_is_not_scored(
+    ledger: Ledger, temp_db: Database
+) -> None:
+    ledger.started("probe")
+    with capture_logs() as logs:
+        await ledger.said(Family.SCAN, 400, 700, (300, 900), 40)
+        await ledger.said(Family.SCAN, 390, 690, (300, 900), 39)
+        await ledger.said(Family.SCAN, 200, 380, (0, 600), 38)
+        await ledger.said(Family.SCAN, 190, 370, (0, 600), 37)
+        await ledger.said(Family.SCAN, None, None, None, 36, measuring=True)
+    lines = [one["left"] for one in logs if one["event"] == "ledger.said"]
+    assert lines == [40, 38, 36], "every change of words, and nothing else inside the minute"
+    assert await _said(temp_db) == [(400, 700, 300, 900, 40, 0)], "the score keeps one a minute"
+
+
 async def test_each_minute_said_is_a_log_line_with_its_figures_and_only_a_window_is_scored(
     ledger: Ledger, temp_db: Database
 ) -> None:

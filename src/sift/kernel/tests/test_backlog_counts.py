@@ -884,3 +884,17 @@ def test_the_lifespan_stops_the_builds_after_the_work_and_before_the_database_cl
     built = ground.index("store = await build_storage(")
     assert ground.index("teardown.push_async_callback(stop_builds)") > built
     assert "from sift.kernel.content.backlog import stop_builds" in inspect.getsource(lifespan)
+
+
+async def test_a_split_asked_off_the_kept_counts_never_walks_the_library(
+    temp_db: Database, content_store: ContentStore, walker: ContentStore, library_root: LibraryRoot
+) -> None:
+    await _file(temp_db, library_root, "video")
+    await _file(temp_db, library_root, "image")
+    terms = _terms(library_root)
+    assert await walker.count_lacking_by_kind(terms, kept_only=True) == {}, "never kept: no walk"
+    assert await content_store.count_lacking_by_kind(terms, kept_only=True) == {}
+    await content_store._kept.settled()
+    assert await content_store.count_lacking_by_kind(
+        terms, kept_only=True
+    ) == await walker.count_lacking_by_kind(terms)

@@ -166,9 +166,10 @@ class Run:
     minutes: deque[tuple[float, Counter[Key], list[float]]] = field(
         default_factory=lambda: deque(maxlen=MINUTES_KEPT)
     )
-    #: When its last job finished (`time.monotonic`), and when it last said its time left.
+    #: When its last job finished (`time.monotonic`), when it last said its time left, its words.
     last_done: float | None = None
     said_at: float | None = None
+    said_words: tuple[object, ...] | None = None
     #: How often its time left held the finish (`time_left.score`), once it has ended.
     scored: dict[str, object] | None = None
     last_flushed: float = 0.0
@@ -731,23 +732,23 @@ class Ledger(RunReads):
         measuring: bool = False,
         files_left: int | None = None,
     ) -> None:
-        """What a live run's row said, at most once a minute: a `ledger.said` line with its figures,
-        and for the run's score its window; no window is a stopped row. A floor and a row still
-        measuring are logged and not scored. `pace` is the worker seconds a second the time was
-        priced at, `work` the worker seconds left, `freed` what the read's end hands the pass,
-        `done` the files with the work, `seconds` the figure before its range and steadying,
-        `read` the read's own seconds left, `files_left` its files (`left` counts each product a
-        file lacks); the line adds `each`, the run's wall seconds a file, so `files_left` times
-        `each` checks its range."""
+        """A live run's row's words, each change and once a minute: a `ledger.said` line with its
+        figures, and a minute's window for the score (none: stopped; a floor or still measuring is
+        not scored). `pace`: worker seconds a second priced at; `work`: worker seconds left;
+        `freed`: what the read's end hands the pass; `done`: files with the work; `seconds`: the
+        figure before range and steadying; `read`: the read's seconds left; `files_left`: its files
+        (`left` counts each product a file lacks). It adds `each`, the run's wall seconds a file:
+        `files_left` times `each` checks the range."""
         run = self._open.get(family)
         now = time.monotonic()
-        if run is None or (run.said_at is not None and now - run.said_at < 60):
+        words = (window, at_least, measuring)
+        minute = run is not None and (run.said_at is None or now - run.said_at >= 60)
+        if run is None or (not minute and words == run.said_words):
             return
-        run.said_at = now
+        run.said_words, run.said_at = words, now if minute else run.said_at
         low, high = window if window is not None else (None, None)
         stalled = window is None and not at_least and not measuring
-        # The run's own wall seconds a file so far, sharing the pool included: left times this is
-        # what its row's range is checked against.
+        # The run's own wall seconds a file so far, the pool's sharing in it: its range's check.
         files = run.files_total
         each = (now - run.began) / files if files else None
         log.info(
@@ -770,7 +771,7 @@ class Ledger(RunReads):
             at_least=at_least,
             stalled=stalled,
         )
-        if at_least or measuring:
+        if at_least or measuring or not minute:
             return
         await self._db.execute(
             _SAY, (run.id, int(time.time()), quick, slow, low, high, left, int(stalled))

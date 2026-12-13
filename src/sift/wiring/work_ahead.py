@@ -106,6 +106,17 @@ async def _product_wanted(
     return await content.wanting_count(key, await products.within(product))
 
 
+#: The products counted by media kind for the time they price: Identify's and the fingerprints.
+_PRICED_BY_KIND = frozenset(
+    {
+        faces.FACE_SCAN,
+        watermarks.WATERMARK_READ,
+        semantic.SEMANTIC_DESCRIBE,
+        media_jobs.FINGERPRINT_FILE,
+    }
+)
+
+
 def _register_products(
     ahead: WorkAhead, products: importing.ProductRegistry, store: Storage
 ) -> None:
@@ -132,6 +143,12 @@ def _register_products(
         ahead.register_total(
             job_type, partial(_product_wanted, products, store.content, product_key)
         )
+        # Split by media kind where a video costs several photographs: a queue whose videos come
+        # first finishes far sooner than its first minutes' pace says.
+        if job_type in _PRICED_BY_KIND:
+            ahead.register_kinds(
+                job_type, partial(_product_left_by_kind, products, store.content, product_key)
+            )
 
 
 def _declare_readiness(

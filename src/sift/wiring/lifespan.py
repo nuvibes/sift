@@ -62,6 +62,7 @@ from sift.slices import (
     tasks,
     workbench,
 )
+from sift.slices.media_jobs.router import say_while_running
 from sift.slices.semantic.kept_files import prints_kept_for
 from sift.wiring.backups import build_backup, build_libraries
 from sift.wiring.built import Diagnostics, Downloads, Storage, Understanding
@@ -359,8 +360,26 @@ async def _after_the_workers(
         name="performance.when_quiet",
     )
     teardown.push_async_callback(_end_loop, quiet_stop, quiet_task)
+    _say_the_time_left(app, teardown, built.queue)
     watches = start_diagnostics(app, store.database)
     teardown.push_async_callback(_stop_the_watches, watches)
+
+
+def _say_the_time_left(app: FastAPI, teardown: AsyncExitStack, queue: JobQueue) -> None:
+    # Each live run's rows said in the log on their own clock, a screen open or not.
+    saying = asyncio.Event()
+    saying_task = asyncio.create_task(
+        say_while_running(
+            queue,
+            wiring.part_of_app(app, wiring.WORK_AHEAD),
+            wiring.part_of_app(app, wiring.LEDGER),
+            wiring.part_of_app(app, wiring.POOL),
+            wiring.part_of_app(app, wiring.LIBRARY),
+            saying,
+        ),
+        name="jobs.say_time_left",
+    )
+    teardown.push_async_callback(_end_loop, saying, saying_task)
 
 
 def _listen_for_changes(app: FastAPI, teardown: AsyncExitStack) -> None:

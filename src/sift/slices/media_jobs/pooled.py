@@ -23,6 +23,13 @@ from sift.slices.media_jobs.job_types import PROBE
 STALLED = "Waiting for other work."
 
 _STEADY = time_left.Steady()
+#: When `say` last ran (`time.monotonic`): the clock that says the rows unasked waits on a screen's.
+_LAST_SAID = [-math.inf]
+
+
+def said_within(seconds: float) -> bool:
+    """Whether the rows were said in the last `seconds`."""
+    return time.monotonic() - _LAST_SAID[0] < seconds
 
 
 def _left(
@@ -78,7 +85,7 @@ def _own_work(
         # A sub-task switched off never runs, so its waiting files have no price to wait for.
         off = {part.type for part in row.parts if not part.on}
         types = [one for one in row.types if one in work and one not in off]
-        left = _left(types, work, kinds)
+        left = _left(_without_carriers(types, work), work, kinds)
         whole = sum(left.values())
         share = max(0.0, whole - (standing or {}).get(family.value, 0)) / whole if whole else 0.0
         own[family] = {key: n * share for key, n in left.items()}
@@ -86,6 +93,15 @@ def _own_work(
             passes[key] = passes.get(key, 0.0) + n
         queued.update({one: work[one].outstanding for one in types})
     return own, passes, queued
+
+
+def _without_carriers(types: list[str], work: Mapping[str, KindOfWork]) -> list[str]:
+    """`types` less its carriers while any product of theirs waits: a carrier's files left are
+    those products' files, each priced at a carrier's item (`_carried_prices`), not files again."""
+    carriers = registered_product_carriers()
+    if not any(one not in carriers and work[one].waiting for one in types):
+        return types
+    return [one for one in types if one not in carriers]
 
 
 def _carried_prices(
@@ -375,6 +391,7 @@ async def say(
 ) -> None:
     """Each priced row's time as the screen shows it, after every rule that moves it, in its run's
     `ledger.said` line with the figures it was priced from; only a window or a stop is scored."""
+    _LAST_SAID[0] = time.monotonic()
     for key, priced in figures.items():
         row = answer[key]
         family = Family(key)

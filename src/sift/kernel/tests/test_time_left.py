@@ -179,6 +179,17 @@ def test_a_shown_range_counts_down_and_moves_only_when_the_figure_stayed_off() -
     assert steady.show("scan", 100.0, 200.0, 400.0) == (200.0, 400.0)
 
 
+def test_a_range_counted_down_never_says_less_than_the_figure_s_slow_end() -> None:
+    steady = Steady()
+    assert steady.show("generate", 0.0, 49.0, 64.0) == (49.0, 64.0)
+    # Counted down to 58 the words would be "under a minute" over a figure reaching 65 s.
+    quick, slow = steady.show("generate", 6.0, 50.0, 65.0)
+    assert (quick, slow) == (50.0, 65.0)
+    assert time_left.window_of(quick, slow) == (0, 300)
+    # Under a minute only once the slow end with its swing is.
+    assert time_left.window_of(*steady.show("generate", 40.0, 30.0, 50.0)) == (0, 60)
+
+
 def test_a_figure_that_falls_moves_sooner_than_one_that_rises() -> None:
     steady = Steady()
     steady.show("scan", 0.0, 1000.0, 2000.0)

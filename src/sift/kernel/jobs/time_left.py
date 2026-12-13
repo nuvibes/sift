@@ -32,6 +32,8 @@ Key = tuple[str, str]
 
 #: The words' steps (`frontend/src/lib/shell/when.ts`): up to how long, rounded out to how much.
 _STEPS = ((3600.0, 300), (21600.0, 3600), (172800.0, 10800), (math.inf, 86400))
+#: A high end under this is said as under a minute.
+UNDER_A_MINUTE = 60.0
 #: A low end of at least this is never rounded to nothing: it is rounded to `_STEPS`' first step.
 LOW_KEPT_FROM = 300.0
 
@@ -289,7 +291,7 @@ def measured(work_seconds: float, rate: float | None, workers: int) -> tuple[int
 
 def window_of(quick: float, slow: float) -> tuple[int, int]:
     """The window the words stand for, rounded out as the screen rounds them."""
-    if slow < 60:
+    if slow < UNDER_A_MINUTE:
         return 0, 60
     if slow <= 300:
         return 0, 300
@@ -309,7 +311,8 @@ def holds(quick: float, slow: float, seconds: float) -> bool:
 
 class Steady:
     """A shown range counts down with the clock, and moves only when the figure has stayed off;
-    immediately when its words no longer hold the figure, for a range always holds its own figure."""
+    immediately when its words no longer hold the figure, for a range always holds its own figure,
+    or say "under a minute" over a slow end that is not."""
 
     def __init__(self) -> None:
         self._shown: dict[Hashable, tuple[float, float, float]] = {}
@@ -324,12 +327,16 @@ class Steady:
             off = abs(quick - quick_now) > MOVE_BY * max(quick_now, 1.0) or abs(
                 slow - slow_now
             ) > MOVE_BY * max(slow_now, 1.0)
-            if not off:
+            # The words held hold the figure; "under a minute" holds its slow end too, so a range
+            # counted down never says the end is that near while the figure with its swing is not.
+            held = holds(quick_now, slow_now, math.sqrt(max(0.0, quick) * slow)) and (
+                slow_now >= UNDER_A_MINUTE or slow < UNDER_A_MINUTE
+            )
+            if not off and held:
                 self._off_since.pop(key, None)
                 return quick_now, slow_now
             # A figure that falls is held for less than one that rises.
             hold = MOVE_DOWN_AFTER if slow < slow_now else MOVE_AFTER
-            held = holds(quick_now, slow_now, math.sqrt(max(0.0, quick) * slow))
             if held and now - self._off_since.setdefault(key, now) < hold and slow_now > 0:
                 return quick_now, slow_now
         self._shown[key] = (now, quick, slow)

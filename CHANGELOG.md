@@ -222,6 +222,9 @@ version's section, dated, when that version is published.
 - **Time left says a range or Calculating.** The "at least" form is gone.
 - **Every screen says the time Activity says.** `Settings > Tasks and Activity`, Faces and Smart
   Search read one estimate; a range that no longer holds its own figure is replaced.
+- **Identify and Fingerprint price videos and pictures apart.** On a recorded Identify run of
+  3,985 files, stated ranges that held the real time left went from 1 of 3 to 17 of 17.
+- **The log records Time left through a whole run**, whether or not Activity is open.
 - **The Folder filter lists every folder,** counted as choosing it counts.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 

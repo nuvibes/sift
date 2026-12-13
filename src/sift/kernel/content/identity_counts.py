@@ -698,9 +698,11 @@ class Counts(StoreCore):
         ticked: Sequence[bool] | None = None,
         roots: Sequence[str] | None = None,
         among: Sequence[str] | None = None,
+        kept_only: bool = False,
     ) -> dict[str, Lacking]:
         """`count_lacking` split by media kind, for an estimate that prices each kind apart;
-        `among` counts only those files."""
+        `among` counts only those files. `kept_only` answers from the kept counts alone, empty
+        while a term is built behind the answer, never a walk of the library."""
         if not lacks:
             return {}
         flags = [True] * len(lacks) if ticked is None else list(ticked)
@@ -718,6 +720,8 @@ class Counts(StoreCore):
             if kept is not None:
                 kinds = sorted({kind for one in kept for kind in one})
                 return {kind: _lacking_of(kept, len(lacks), kind) for kind in kinds}
+            if kept_only and among is None:
+                return {}
             rows = await self._db.fetch_all(statement, params)
             return {
                 str(row["kind"]): Lacking(
@@ -727,6 +731,9 @@ class Counts(StoreCore):
                 for row in rows
             }
 
+        if kept_only and among is None:
+            # The kept read is exact and cheap; an empty answer is never held past its build.
+            return await count()
         return dict(await self._held((statement, *params), count))
 
     async def kinds_of(self, asset_ids: Sequence[str]) -> dict[str, str]:

@@ -347,13 +347,15 @@ async def lacking_by_kind(
     each: bool = False,
     roots: Sequence[str] | None = None,
 ) -> dict[str, int]:
-    """What `files_lacking` counts, by media kind: the mix an estimate of time left prices.
+    """What `files_lacking` counts, by media kind: the mix an estimate of time left prices, off
+    the kept counts alone, so empty while they are built.
 
     `each` counts a file once per product it lacks, which is how work queued one product at a time
     is weighed; otherwise the union, which is how a Build's tasks are.
     """
     _lacks, present = await _terms(registry, keys)
-    split = await content.count_lacking_by_kind([lack for _key, lack in present], roots=roots)
+    lacks = [lack for _key, lack in present]
+    split = await content.count_lacking_by_kind(lacks, roots=roots, kept_only=True)
     return {kind: sum(one.each) if each else one.files for kind, one in split.items()}
 
 

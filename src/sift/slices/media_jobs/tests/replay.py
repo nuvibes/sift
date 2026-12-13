@@ -38,8 +38,11 @@ FAMILIES = {
     "face_scan": Family.IDENTIFY,
     "watermark_read": Family.IDENTIFY,
     "semantic_describe": Family.SEMANTIC,
+    "identify_file": Family.IDENTIFY,
 }
 WALKS = ("scan", "scan_count")
+#: A task that makes several products of a file in one job, and the types of those products.
+CARRIED = {"identify_file": ("face_scan", "watermark_read")}
 STEP = 10.0
 TICK = 3.0
 
@@ -152,11 +155,14 @@ async def replay(
     workers: int,
     pool_bound: Callable[[float], bool] = lambda _at: True,
     after: Recording | None = None,
+    kinds_counted: bool = True,
 ) -> list[Said]:
     """Every claim and end into the ledger, the pool's tick every 3 s, a page every 10 s; `after`
-    is played first, unscored, as the run this machine did before."""
+    is played first, unscored, as the run this machine did before. Without `kinds_counted` the
+    files left are counted with no media kind."""
     for job_type, family in FAMILIES.items():
-        register_handler(job_type, _nothing, name=job_type, family=family)
+        carries = job_type in CARRIED
+        register_handler(job_type, _nothing, name=job_type, family=family, carries_products=carries)
     clock = Clock()
     timed = (vars(ledger_module), vars(pooled))
     kept = [one["time"] for one in timed]
@@ -172,7 +178,7 @@ async def replay(
             await _play(after, book, clock, workers, pool_bound, pages=False)
             await book.settle({}, settings={})
             clock.offset, clock.now = clock.offset + clock.now + 3600, 0.0
-        return await _play(record, book, clock, workers, pool_bound)
+        return await _play(record, book, clock, workers, pool_bound, kinds_counted=kinds_counted)
     finally:
         pooled._STEADY = steady
         for one, was in zip(timed, kept, strict=True):
@@ -187,6 +193,7 @@ async def _play(
     pool_bound: Callable[[float], bool],
     *,
     pages: bool = True,
+    kinds_counted: bool = True,
 ) -> list[Said]:
     events = sorted(
         [(job.claimed, 0, job) for job in record.jobs if job.claimed is not None]
@@ -220,7 +227,7 @@ async def _play(
                 )
             index += 1
         clock.now = upto
-        state = _State(record, upto, holds)
+        state = _State(record, upto, holds, kinds_counted)
         if upto == tick:
             stepped = any(a <= upto < b for a, b in eco)
             await book.settle(state.unfinished(), settings={}, stepped_back=stepped)
@@ -240,8 +247,11 @@ async def _play(
 class _State:
     """The queue and the library's counts at one moment of the recording."""
 
-    def __init__(self, record: Recording, at: float, holds: list[float]) -> None:
+    def __init__(
+        self, record: Recording, at: float, holds: list[float], kinds_counted: bool = True
+    ) -> None:
         self.at = at
+        self.kinds_counted = kinds_counted
         self.left: Counter[tuple[str, str]] = Counter(record.left)
         self.active: Counter[str] = Counter()
         self.running: Counter[str] = Counter()
@@ -302,6 +312,9 @@ class _State:
         for walk in WALKS:
             if self.active[walk]:
                 work[walk] = KindOfWork(done=0, outstanding=self.active[walk], failed=0)
+        if not self.kinds_counted:
+            kinds = {one: {time_left.ANY_KIND: sum(mix.values())} for one, mix in kinds.items()}
+        self._carried(work, kinds)
         answer = await _families(
             work,
             book,
@@ -331,6 +344,33 @@ class _State:
             for key, row in answer.items()
             if row.waiting > 0
         ]
+
+    def _carried(self, work: dict[str, KindOfWork], kinds: dict[str, dict[str, float]]) -> None:
+        """A carrier's files as each of its products' files left, as the library counts them,
+        with the carrier's media kinds where the recording has them; the carrier's own count is
+        the same files, as the library counts its runs' files, with no kind."""
+        for carrier, products in CARRIED.items():
+            mix = kinds.pop(carrier, None)
+            if mix is None:
+                continue
+            left = round(sum(mix.values()))
+            done = self.done[carrier]
+            for product in products:
+                kinds[product] = dict(mix) if self.kinds_counted else {time_left.ANY_KIND: left}
+                work[product] = KindOfWork(
+                    done=done,
+                    outstanding=self.active[carrier],
+                    failed=0,
+                    waiting=left,
+                    total=left + done,
+                )
+            work[carrier] = KindOfWork(
+                done=done,
+                outstanding=self.active[carrier],
+                failed=0,
+                waiting=left,
+                total=left + done,
+            )
 
 
 def ends(record: Recording) -> dict[str, float]:

@@ -32,7 +32,7 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (91, [100, 81, 100], 73, 0, 42, 33, 5),
+            "generate": (91, [100, 81, 100], 73, 0, 42, 38, 5),
             "fingerprint": (82, [0, 82, 100], 73, 4, 27, 30, 14),
         },
     ),
@@ -170,3 +170,61 @@ async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
         "generate": 97,
     }
     assert all(one["move"] == 0 for one in steady.values())
+
+
+def _held_strictly(record: replay.Recording, said: list[replay.Said]) -> tuple[int, int, float]:
+    """Of the row's pages with a window, how many held the real finish with no tolerance, how
+    many there were, and its first window's middle over the real time left."""
+    end = replay.ends(record)["identify"]
+    windows = [
+        (one.at, time_left.window_of(one.quick, one.slow))
+        for one in said
+        if one.family == "identify" and one.quick is not None and one.slow is not None
+    ]
+    held = sum(low <= end - at <= high for at, (low, high) in windows)
+    at, (low, high) = windows[0]
+    return held, len(windows), round((max(low, 60) * high) ** 0.5 / (end - at), 2)
+
+
+#: An Identify press played with its files left counted by media kind and without: of the row's
+#: windows, how many held the real finish, of how many, and its first one's middle over it.
+PRESSED = {False: (49, 60, 1.42), True: (60, 60, 0.71)}
+
+
+@pytest.mark.parametrize("counted", sorted(PRESSED))
+async def test_an_identify_press_whose_videos_come_first_is_priced_by_kind(
+    temp_db: Database, counted: bool
+) -> None:
+    """3,985 files pressed on a library's Identify, one task a file making every product: its first
+    folders held most of its 449 videos, and its photographs went three times as fast. Priced with
+    no media kind, its first range's middle was 42% over the real finish and a fifth of its ranges
+    missed it; priced by kind, every range holds it."""
+    record = replay.load("identify-press-local.csv.gz")
+    said = await replay.replay(record, temp_db, workers=23, kinds_counted=counted)
+    assert _held_strictly(record, said) == PRESSED[counted]
+    if counted:
+        assert replay.marked(record, said)["identify"] == _mark(10, 100, 100, 100, 0, 0, 0)
+
+
+#: The same press's files played as a Fingerprint pass, which runs one job a file of its own.
+FINGERPRINTED = {False: (46, 60, 0.87), True: (60, 60, 0.71)}
+
+
+@pytest.mark.parametrize("counted", sorted(FINGERPRINTED))
+async def test_a_fingerprint_pass_whose_videos_come_first_is_priced_by_kind(
+    temp_db: Database, counted: bool
+) -> None:
+    record = replay.load("identify-press-local.csv.gz")
+    for job in record.jobs:
+        job.type = "fingerprint_file"
+    said = await replay.replay(record, temp_db, workers=23, kinds_counted=counted)
+    end = replay.ends(record)["fingerprint"]
+    windows = [
+        (one.at, time_left.window_of(one.quick, one.slow))
+        for one in said
+        if one.family == "fingerprint" and one.quick is not None and one.slow is not None
+    ]
+    held = sum(low <= end - at <= high for at, (low, high) in windows)
+    at, (low, high) = windows[0]
+    first = round((max(low, 60) * high) ** 0.5 / (end - at), 2)
+    assert (held, len(windows), first) == FINGERPRINTED[counted]

@@ -4,6 +4,8 @@ somebody's library. Live because the shared live connection says when the queue 
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import Awaitable, Collection, Mapping, Sequence
 from typing import Annotated, TypeVar
 
@@ -41,12 +43,13 @@ from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.jobs.work_ahead import Ahead
-from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.log import JobCost, costing, get_logger, timing_hook
 from sift.kernel.sampling import PREVIEW_SHAPE_SETTING, preview_shape
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import (
     _AFTER_THE_READ,
     _UNFINISHED_STATES,
@@ -510,6 +513,59 @@ def _tallies(
         tally = dict(rows)
     shown = {named: how_many for named, how_many in tally.items() if how_many > 0}
     return {**shown, "all": sum(shown.values())}
+
+
+#: While a run lives and no screen has asked, its rows are priced and said this often.
+SAY_EVERY = 15.0
+#: What one such saying cost, in its `jobs.said_unasked` line.
+_SAID_COST = ("wall_ms", "reads", "read_ms", "writes", "writer_wait_ms", "writer_held_ms")
+
+
+async def say_while_running(
+    queue: JobQueue,
+    work_ahead: WorkAhead,
+    ledger: Ledger,
+    pool: WorkerPool | None,
+    library: LibraryStore | None,
+    stop: asyncio.Event,
+    every: float = SAY_EVERY,
+) -> None:
+    """The rows of every live run priced and said on their own clock: a run's `ledger.said` lines
+    are what its row says, whether or not a screen is open to ask."""
+    while not stop.is_set():
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), every)
+        if stop.is_set():
+            return
+        running = any(ledger.open_run(family) is not None for family in LONG_PASSES)
+        if not running or pooled.said_within(every):
+            continue
+        cost = JobCost()
+        try:
+            with costing(cost):
+                await _say_now(queue, work_ahead, ledger, pool, library)
+            summary = cost.summary()
+            log.info("jobs.said_unasked", **{key: summary[key] for key in _SAID_COST})
+        except Exception as exc:
+            # One failed read must not stop the clock: the next tick reads again.
+            log.warning("jobs.said_unasked_failed", error=str(exc))
+
+
+async def _say_now(
+    queue: JobQueue,
+    work_ahead: WorkAhead,
+    ledger: Ledger,
+    pool: WorkerPool | None,
+    library: LibraryStore | None,
+) -> None:
+    """The families as the page reads them, for what their rows say; the answer goes nowhere."""
+    upkeep = unlisted_job_types()
+    async with one_reading():
+        summary = await queue.work_summary()
+        work, counted = await _work_of(summary, work_ahead, upkeep)
+        listed = {kind: by_state for kind, by_state in summary.states.items() if kind not in upkeep}
+        unread = await work_ahead.unread_now(counted)
+        await _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
 
 
 @router.get("")

@@ -30,6 +30,8 @@ def _a_share(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A path under `share` is on a share of two places; anything else is the local disk.
     Both its places are asked for."""
     monkeypatch.setattr(lanes, "storage_for", lambda p: SHARE if "share" in p.parts else DISK)
+    # A disk with room, whatever the machine running the tests has left.
+    monkeypatch.setattr(identity_places, "_disk_of", lambda _folder: (1 << 40, 1 << 39))
     installed = lanes.StorageLanes(network_reads_at_once=2)
     lanes.install(installed)
     # Every place asked for, as where more decoders than places read the share.

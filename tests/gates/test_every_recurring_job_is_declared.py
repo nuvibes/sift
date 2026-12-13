@@ -172,6 +172,7 @@ PROCESS_LOOPS: dict[str, str] = {
     "settings.applier": "the settings pushed onto the running process",
     "boot.after_ready": "the work after ready",
     "client.files": "the client's file list",
+    "jobs.say_time_left": "the time left said while a run lives",
 }
 
 #: The lifespan, where the process's own loops are started.

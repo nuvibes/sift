@@ -799,6 +799,9 @@ async def test_what_is_lacking_is_split_by_kind_once_per_file_or_once_per_produc
     registry = registry_of(Made("pictures", {a, b}), Made("faces", {b, c}))
 
     keys = ["pictures", "faces"]
+    # Off the kept counts alone: nothing until they are built behind the first ask.
+    assert await lacking_by_kind(registry, keys, content_store) == {}
+    await content_store._kept.settled()
     assert await lacking_by_kind(registry, keys, content_store) == {"video": 3}
     assert await lacking_by_kind(registry, keys, content_store, each=True) == {"video": 4}
 
