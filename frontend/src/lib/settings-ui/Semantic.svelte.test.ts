@@ -83,7 +83,7 @@ const runs = vi.hoisted(() => {
 		done: 0,
 		left: 0,
 		fraction: null as number | null,
-		remaining: null as number | null,
+		timeLeft: 'Calculating: waiting for the first files to finish',
 		running: false,
 		stopped: false
 	};
@@ -140,8 +140,8 @@ vi.mock('$lib/jobs/semantic-runs.svelte', () => ({
 		get fraction() {
 			return runs.describingState.fraction;
 		},
-		get remaining() {
-			return runs.describingState.remaining;
+		get timeLeft() {
+			return runs.describingState.timeLeft;
 		},
 		get outcome() {
 			return runs.describingState.outcome;
@@ -227,7 +227,7 @@ beforeEach(() => {
 		done: 0,
 		left: 0,
 		fraction: null,
-		remaining: null,
+		timeLeft: 'Calculating: waiting for the first files to finish',
 		running: false,
 		stopped: false
 	});
@@ -473,7 +473,7 @@ it('asks for a forced fetch only when the files are already here', async () => {
 	await vi.waitFor(() => expect(fetchSemanticModels).toHaveBeenCalledWith(true), { interval: 1 });
 });
 
-it('counts files described rather than files queued, and says how long is left', async () => {
+it("counts files described rather than files queued, and says Activity's time left", async () => {
 	/* The pass only QUEUES: it finishes in seconds while the reading runs for hours, so a bar
 	   following the job would read "200 queued so far" and then report itself done. */
 	Object.assign(runs.describingState, {
@@ -481,14 +481,14 @@ it('counts files described rather than files queued, and says how long is left',
 		done: 40,
 		left: 60,
 		fraction: 0.4,
-		remaining: 600,
+		timeLeft: 'about 10 to 15 minutes',
 		status: {}
 	});
 	await render(status({ enabled: true, ready: true }), true);
 
 	expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
 	expect(host.textContent).toContain('40 of 100');
-	expect(host.textContent).toContain('about 10 minutes left');
+	expect(host.textContent).toContain('About 10 to 15 minutes left');
 	expect(host.textContent).not.toContain('queued');
 });
 

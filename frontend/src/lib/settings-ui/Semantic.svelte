@@ -23,7 +23,7 @@
 	// The two runs are followed OUTSIDE this component.
 	import { describing, modelFetch } from '$lib/jobs/semantic-runs.svelte';
 	import { indexRemoval } from '$lib/jobs/watch-removal.svelte';
-	import { describeWait } from '$lib/jobs/waiting';
+	import { sayLeft } from '$lib/jobs/family';
 	import { joinCounts } from '$lib/entity/entity-counts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -243,9 +243,7 @@
 							`${describing.done.toLocaleString()} of ${(describing.done + describing.left).toLocaleString()}`,
 							`${Math.round(describing.fraction * 100)}%`
 						)}
-						{#if describing.remaining !== null}
-							&middot; {describeWait(describing.remaining)}
-						{/if}
+						&middot; {sayLeft(describing.timeLeft)}
 					</p>
 					<p>{COPY.leave}</p>
 				{:else}

@@ -1,6 +1,9 @@
 /* The two long-running things this feature does, followed from outside any one screen. */
 
 import { ModelFetchWatch } from '$lib/jobs/model-fetch';
+import { stageTime } from '$lib/jobs/family';
+import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
+import { Queue } from '$lib/jobs/queue.svelte';
 import {
 	FETCHING_MODELS,
 	semanticAvailable,
@@ -13,10 +16,8 @@ import {
  *  enough to look live, slow enough not to be a second load on a machine that is busy. */
 const WATCH_EVERY = 2000;
 
-/** How many readings the estimate is worked out over, and the fewest seconds it needs before it
- *  will say anything. Twenty readings at two seconds is about forty seconds of history. */
-const MOST_WATCHED = 20;
-const LEAST_WATCHED = 10;
+/** How often Activity's rows are read for the time left. */
+const ACTIVITY_EVERY = 5000;
 
 /* Fetching the models: the model download watcher (`model-fetch`), with the sentence when they
  * arrive and the switch in the search box that turns on when they do. */
@@ -61,18 +62,14 @@ class Describing {
 		return this.status?.waiting_files ?? 0;
 	}
 
-	/* What the count has done lately, for working out how long the rest will take. */
-	#seen = $state<{ at: number; left: number }[]>([]);
+	/* Activity's rows, read while describing runs, and when they were last asked for. */
+	#activity = new Queue();
+	#askedAt = 0;
+	#now = $state(Date.now() / 1000);
 
-	/* Roughly how long is left, in seconds, or null when there is nothing honest to say. */
-	get remaining(): number | null {
-		const first = this.#seen[0];
-		const last = this.#seen[this.#seen.length - 1];
-		if (!first || !last || this.left <= 0) return null;
-		const seconds = (last.at - first.at) / 1000;
-		const gotThrough = first.left - last.left;
-		if (seconds < LEAST_WATCHED || gotThrough <= 0) return null;
-		return Math.round(this.left / (gotThrough / seconds));
+	/** How long is left as Activity's Time left says it for meaning: a range, or Calculating. */
+	get timeLeft(): string {
+		return stageTime(this.#activity.page, ['meaning'], this.#now) ?? CALCULATING_FIRST_FILES;
 	}
 
 	/** How far through, as a fraction. Null when there is nothing to divide by: a fresh install
@@ -92,7 +89,7 @@ class Describing {
 	/** An Identify run with Meaning was just asked for here: read afresh, and keep reading. */
 	follow(): void {
 		this.outcome = null;
-		this.#seen = [];
+		this.#askedAt = 0;
 		this.#generation += 1;
 		void this.#poll(this.#generation, { immediately: false, asked: true });
 	}
@@ -117,9 +114,11 @@ class Describing {
 			if (mine !== this.#generation) return;
 			if (state === null) return;
 			this.status = state;
-			this.#seen = [...this.#seen, { at: Date.now(), left: state.waiting_files }].slice(
-				-MOST_WATCHED
-			);
+			this.#now = Date.now() / 1000;
+			if (state.running_jobs > 0 && Date.now() - this.#askedAt >= ACTIVITY_EVERY) {
+				this.#askedAt = Date.now();
+				void this.#activity.refresh();
+			}
 			if (!state.ready) {
 				// Switched off, or the models went. Every job stops on its own (each checks the
 				// switch first), so there is nothing to cancel, only a screen to stop lying.

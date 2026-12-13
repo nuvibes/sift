@@ -12,6 +12,7 @@ import {
 	pile,
 	passes,
 	shownState,
+	stageTime,
 	stepsLeft,
 	stepsLine,
 	SUB_TASK_OFF,
@@ -650,11 +651,12 @@ describe('the estimate, as a range in words', () => {
 		);
 	});
 
-	it('says it cannot say rather than guessing from too small a sample', () => {
+	it('says it is calculating rather than guessing from too small a sample', () => {
 		/* The number is not the single newest run of the family with no minimum sample: a run of
 		   ONE arriving file would set the price of a hundred thousand, and an unchanging backlog
-		   would read days apart from one hour to the next. */
+		   would read days apart from one hour to the next. A range or Calculating, nothing else. */
 		expect(priced({ quick_seconds: null, slow_seconds: null }).when).toBe(NOT_ENOUGH);
+		expect(NOT_ENOUGH).toBe(CALCULATING_FIRST_FILES);
 	});
 });
 
@@ -789,6 +791,46 @@ describe('where a pass is run', () => {
 	});
 });
 
+describe('a stage on Tasks', () => {
+	const IDENTIFY = ['faces', 'meaning', 'watermarks'];
+
+	it("says the range Activity's rows state, the last of its passes to end", () => {
+		const drawn = page({
+			identify: { outstanding: 33, waiting: 33, quick_seconds: 16, slow_seconds: 35 },
+			semantic: { outstanding: 0, waiting: 0 }
+		});
+		expect(stageTime(drawn, IDENTIFY)).toBe('under a minute');
+		const both = page({
+			identify: { outstanding: 0, waiting: 9, quick_seconds: 600, slow_seconds: 900 },
+			semantic: { outstanding: 0, waiting: 9, quick_seconds: 300, slow_seconds: 1800 }
+		});
+		expect(stageTime(both, IDENTIFY)).toBe('about 10 to 30 minutes');
+	});
+
+	it("says Calculating, or the pass's own words, while one of its passes cannot state a range", () => {
+		const drawn = page({
+			identify: { outstanding: 5, waiting: 5, quick_seconds: 16, slow_seconds: 35 },
+			semantic: { outstanding: 5, waiting: 5, time_unknown: 'Measuring.', calculating_seconds: 65 }
+		});
+		expect(stageTime(drawn, IDENTIFY, 1000)).toBe('Calculating: 1:05');
+		const counting = page({ identify: { outstanding: 0, waiting: 5, time_unknown: COUNTING } });
+		expect(stageTime(counting, IDENTIFY)).toBe(COUNTING);
+		expect(stageTime(page({ identify: { outstanding: 0, waiting: 5 } }), IDENTIFY)).toBe(
+			CALCULATING_FIRST_FILES
+		);
+		/* Stopped: Activity's own words for the row, never a time or a second word for it. */
+		const stopped = page({
+			identify: { outstanding: 5, waiting: 5, time_unknown: 'Waiting for other work.' }
+		});
+		expect(stageTime(stopped, IDENTIFY)).toBe('Waiting for other work.');
+	});
+
+	it('says nothing before the page is read or while none of its passes has work', () => {
+		expect(stageTime(null, IDENTIFY)).toBeNull();
+		expect(stageTime(page({ identify: { outstanding: 0, waiting: 0 } }), IDENTIFY)).toBeNull();
+	});
+});
+
 describe('the housekeeping', () => {
 	const chore = (over: Partial<NonNullable<JobsPage['housekeeping']>[number]> = {}) => ({
 		job_type: 'shoots_look',
@@ -825,6 +867,11 @@ describe('the housekeeping', () => {
 		expect(drawn[0].now).toBe('Failed 3 times');
 		expect(drawn[0].tone).toBe('warn');
 		expect(drawn[0].last).toBe('2 minutes ago, failed');
+	});
+
+	it('says Calculating for a waiting chore with no range, never "Not enough"', () => {
+		const drawn = chores({ ...page({}, {}), housekeeping: [chore({ outstanding: 2 })] }, 0);
+		expect(drawn[0].when).toBe(NOT_ENOUGH);
 	});
 
 	it('says when a chore last ran and how long it took', () => {

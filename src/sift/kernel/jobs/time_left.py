@@ -301,8 +301,15 @@ def window_of(quick: float, slow: float) -> tuple[int, int]:
     return int(low), int(math.ceil(slow / step) * step)
 
 
+def holds(quick: float, slow: float, seconds: float) -> bool:
+    """Whether the window the words of this range stand for holds this figure."""
+    low, high = window_of(quick, slow)
+    return low <= seconds <= high
+
+
 class Steady:
-    """A shown range counts down with the clock, and moves only when the figure has stayed off."""
+    """A shown range counts down with the clock, and moves only when the figure has stayed off;
+    at once when its words no longer hold the figure, for a range always holds its own figure."""
 
     def __init__(self) -> None:
         self._shown: dict[Hashable, tuple[float, float, float]] = {}
@@ -322,7 +329,8 @@ class Steady:
                 return quick_now, slow_now
             # A figure that falls is held for less than one that rises.
             hold = MOVE_DOWN_AFTER if slow < slow_now else MOVE_AFTER
-            if now - self._off_since.setdefault(key, now) < hold and slow_now > 0:
+            held = holds(quick_now, slow_now, math.sqrt(max(0.0, quick) * slow))
+            if held and now - self._off_since.setdefault(key, now) < hold and slow_now > 0:
                 return quick_now, slow_now
         self._shown[key] = (now, quick, slow)
         self._off_since.pop(key, None)

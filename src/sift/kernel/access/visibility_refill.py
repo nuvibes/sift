@@ -189,12 +189,17 @@ _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.Weak
 _ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
 
 
+async def holds_pages(database: Database) -> bool:
+    """Asked by the start: whether this library keeps pages at all, so `remember` behind it never
+    reads the schema."""
+    return bool(await database.fetch_all(_HOLDS))
+
+
 async def remember(database: Database) -> None:
     """After start-up: the writer known, so a write that leaves a page owed starts the pages, and
     what a stop left owed is taken up by this write's own check."""
     async with database.write() as connection:
-        if await connection.execute_fetchall(_HOLDS):
-            _DATABASES[connection] = database
+        _DATABASES[connection] = database
 
 
 async def wake(connection: Connection) -> None:

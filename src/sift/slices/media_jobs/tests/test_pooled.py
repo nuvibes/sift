@@ -18,6 +18,7 @@ import sift.kernel.jobs.ledger as ledger_module
 # The `ran` event lands in the workbench's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
+from sift.kernel.jobs import time_left
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, RATIO, Steady
@@ -422,3 +423,38 @@ def test_the_pool_has_workers_to_spare_only_beyond_what_the_read_keeps_busy() ->
     assert pooled._spare(rows, 23)
     assert not pooled._spare(rows, 5), "one idle worker, and the read keeps two busy"
     assert not pooled._spare(rows, 4)
+
+
+def test_the_work_left_of_a_carried_run_is_priced_over_the_minutes_its_pace_is() -> None:
+    """3,600 products on 1,800 files, the newest items priced dear (2 worker seconds each, 7,200
+    in all) while over the pace's own minutes the run finished 5.4 files a second at 6 worker
+    seconds a second: the files at that rate, 333 s, not 7,200 / 6 = 1,200 s."""
+    calls: list[tuple[int, float]] = []
+
+    def rate(family: Family, of: int, over: float) -> SimpleNamespace:
+        calls.append((of, over))
+        return SimpleNamespace(per_second=5.4)
+
+    ledger: Any = SimpleNamespace(rate=rate)
+    worked = pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, 1800.0)
+    assert worked / 6.0 == pytest.approx(1800 / 5.4)
+    # The files' rate read over the span the pace of this much work is read over.
+    assert calls == [(time_left.ITEMS, time_left.rate_over(1200.0))]
+    assert pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, None) == 7200.0
+    nothing: Any = SimpleNamespace(rate=lambda *_args: None)
+    assert pooled._same_window(nothing, Family.IDENTIFY, 7200.0, 6.0, 1800.0) == 7200.0
+
+
+def test_only_a_going_carriers_files_of_one_kind_are_counted_as_tasks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    row = FamilyOfWork(
+        label="Identify", types=["face_scan", "identify_file"], outstanding=5, task="identify"
+    )
+    own = {("face_scan", "image"): 1800.0, ("watermark_read", "image"): 1700.0}
+    going = {"identify_file": KindOfWork(done=0, outstanding=5, failed=0)}
+    monkeypatch.setattr(pooled, "registered_product_carriers", lambda: {"identify_file"})
+    assert pooled._tasks_left(own, row, going) == 1800.0
+    assert pooled._tasks_left(own, row, {}) is None, "no carrier going: items keep prices"
+    mixed = {**own, ("face_scan", "video"): 10.0}
+    assert pooled._tasks_left(mixed, row, going) is None, "two kinds keep prices by kind"

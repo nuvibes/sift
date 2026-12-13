@@ -4,8 +4,8 @@
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import type { FaceSettings } from '$lib/people/faces.svelte';
-import { NOT_ENOUGH_TO_SAY, onRecord } from '$lib/shell/when';
-import { describeWait } from '$lib/jobs/waiting';
+import { onRecord } from '$lib/shell/when';
+import { sayLeft } from '$lib/jobs/family';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
 import { heldFaces } from '$lib/people/thin-fingerprints';
 
@@ -231,12 +231,8 @@ export const COPY = {
 			`Adding starter pictures for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}. Activity shows the task.`,
 		failed: "Couldn't add the starter pictures"
 	},
-	/** How long a scan of every file still has to go, by the one estimate formatter: its own
-	   words below the sample, a window after it. */
-	timeLeft: (seconds: number | null): string => {
-		const said = seconds === null ? NOT_ENOUGH_TO_SAY : describeWait(seconds);
-		return said.charAt(0).toUpperCase() + said.slice(1);
-	},
+	/** How long a scan of every file still has to go: Activity's Time left for faces. */
+	timeLeft: sayLeft,
 	rescan: {
 		label: 'Identify all files again',
 		help: 'Looks for faces in every file again, whatever settings it was identified with. Use it when the results look wrong, not just out of date. It takes as long as the first time.',

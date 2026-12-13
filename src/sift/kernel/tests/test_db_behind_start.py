@@ -42,6 +42,33 @@ async def test_the_work_behind_start_up_is_awaited_to_its_end(
         await database.close()
 
 
+async def test_work_behind_start_up_with_nothing_owed_never_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
+
+    async def fill(_database: Database) -> None:
+        ran.append("filled")
+
+    async def idle(_database: Database) -> None:
+        ran.append("idle")
+
+    async def nothing_owed(_database: Database) -> bool:
+        return False
+
+    monkeypatch.setattr(db_boot, "_AFTER_BOOT", [fill, idle])
+    monkeypatch.setattr(db_boot, "_OWED", {idle: nothing_owed})
+    database = Database(tmp_path / "f.sqlite3")
+    await database.connect()
+    try:
+        await database.initialize_schema()
+        assert len(database._after_boot) == 1
+        await database.after_boot_settled()
+        assert ran == ["filled"]
+    finally:
+        await database.close()
+
+
 async def test_quiet_hours_unknown_when_undeclared_or_when_asking_fails(tmp_path: Path) -> None:
     database = Database(tmp_path / "f.sqlite3")
     assert await database._quiet_now() is None

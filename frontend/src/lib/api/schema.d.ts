@@ -3986,12 +3986,9 @@ export interface paths {
          *
          *     Every count here is exact and taken now, before anything starts: a button whose size is only
          *     visible after it has started is one nobody can press carefully. Every row's count and the
-         *     union come from one statement over the library, so they describe one moment. The time is a
-         *     window between the cheapest and the dearest stretch of this machine's recent runs that made
-         *     the product (`_priced_rows`); too few files in them gives no window rather than a guess.
-         *
-         *     The window is WALL TIME and the per-file figure beside it is WORKER TIME. See
-         *     `_wall_seconds_per_file` for why they are two numbers and not one.
+         *     union come from one statement over the library, so they describe one moment. How long the
+         *     work takes is Activity's figure for the passes, not priced here. The per-file figure is
+         *     WORKER time on this machine's newest run that made the product.
          */
         get: operations["build_sheet_api_importing_build_get"];
         put?: never;
@@ -11533,18 +11530,12 @@ export interface components {
             files: number;
             /** Help */
             help: string;
-            /** Jobs At Once */
-            jobs_at_once: number | null;
             /** Key */
             key: string;
             /** Label */
             label: string;
-            /** Quick Seconds */
-            quick_seconds: number | null;
             /** Seconds Per File */
             seconds_per_file: number | null;
-            /** Slow Seconds */
-            slow_seconds: number | null;
             /** Switched On */
             switched_on: boolean;
         };

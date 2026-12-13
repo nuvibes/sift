@@ -814,15 +814,13 @@
 						     over the last minute, and two readings seconds apart is a guess. -->
 						<ProgressBar value={(sweep.done / sweep.total) * 100} label="Scanning for faces" />
 						<p class="status">
-							{sweep.scanned} of {sweep.total} scanned. {COPY.timeLeft(sweep.remaining)}.
+							{sweep.scanned} of {sweep.total} scanned. {COPY.timeLeft(sweep.timeLeft)}.
 						</p>
 					{:else}
 						<p class="status">
 							{#if sweep.left > 0}
 								{sweep.left}
-								{sweep.left === 1 ? 'file' : 'files'} left to scan. {COPY.timeLeft(
-									sweep.remaining
-								)}.
+								{sweep.left === 1 ? 'file' : 'files'} left to scan. {COPY.timeLeft(sweep.timeLeft)}.
 							{:else}
 								Finding the files to scan&hellip;
 							{/if}

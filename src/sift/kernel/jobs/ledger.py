@@ -729,15 +729,16 @@ class Ledger(RunReads):
         read: float | None = None,
         at_least: bool = False,
         measuring: bool = False,
+        files_left: int | None = None,
     ) -> None:
         """What a live run's row said, at most once a minute: a `ledger.said` line with its figures,
         and for the run's score its window; no window is a stopped row. A floor and a row still
-        measuring are logged and not scored.
-
-        `pace` is the worker seconds a second the time was priced at, `work` the worker seconds
-        left, `freed` what the read's end hands the pass, `done` the files with the work,
-        `seconds` the figure before its range and steadying (not the run's age), `read` the read's
-        own seconds left; the line adds `each`, the run's wall seconds a file so far."""
+        measuring are logged and not scored. `pace` is the worker seconds a second the time was
+        priced at, `work` the worker seconds left, `freed` what the read's end hands the pass,
+        `done` the files with the work, `seconds` the figure before its range and steadying,
+        `read` the read's own seconds left, `files_left` its files (`left` counts each product a
+        file lacks); the line adds `each`, the run's wall seconds a file, so `files_left` times
+        `each` checks its range."""
         run = self._open.get(family)
         now = time.monotonic()
         if run is None or (run.said_at is not None and now - run.said_at < 60):
@@ -758,6 +759,7 @@ class Ledger(RunReads):
             low=low,
             high=high,
             left=left,
+            files_left=files_left,
             done=done,
             pace=None if pace is None else round(pace, 3),
             work=None if work is None else int(work),

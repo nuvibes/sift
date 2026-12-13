@@ -17,7 +17,6 @@ preferences store and a real probed file stand behind them without a scan having
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
@@ -62,10 +61,8 @@ from sift.slices.importing.products import (
 # NOT `from sift.slices.importing import router`: the package's `__init__` binds that name to
 # the APIRouter OBJECT, so the import succeeds and every attribute read off it is missing.
 from sift.slices.importing.router import (
-    JOBS_AT_ONCE,
     _runs_that_made,
     _switch_label,
-    _wall_seconds_per_file,
     build_sheet,
     folder_answers,
     retry_build,
@@ -246,7 +243,7 @@ async def test_the_sheet_counts_each_product_and_ticks_what_the_switches_want(
     # The union over the TICKED rows: faces is off, so b counts once and c, which only faces would
     # touch, is not counted at all. A row that is off still says how many files it would touch.
     assert sheet.files == 2
-    assert sheet.rows[0].seconds_per_file is None and sheet.rows[0].slow_seconds is None
+    assert sheet.rows[0].seconds_per_file is None
     assert sheet.running is False
     assert sheet.identifying == 0
     assert sheet.night_start == "23:00"
@@ -335,28 +332,22 @@ async def test_the_sheet_says_when_the_run_will_measure_the_machine_first(
     assert sheet.measure_first is True
 
 
-async def test_the_sheet_prices_a_row_from_the_last_build_on_this_machine(
+async def test_the_sheet_says_the_worker_time_a_file_of_the_last_build_on_this_machine(
     temp_db: Database,
     content_store: ContentStore,
     settings: Settings,
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """The per-file figure is WORKER time and the estimate is WALL time, and they are not the same
-    number divided by nothing.
-
-    `files x seconds_per_file` would be worker-seconds presented as a wait, out by however many jobs
-    run at the same time. This run did 25 files in 100 seconds of clock and 460 seconds of worker
-    time: 18.4 a file of work, 4 a file of waiting. The worker arithmetic would say 18 here.
-    """
+    """The per-file figure is WORKER time: 25 files in 460 seconds of worker time is 18.4 a file.
+    How long the work takes is Activity's figure, so the sheet carries no wait of its own."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     ledger = Ledger(temp_db, profile="abc", families_of={})
     await temp_db.execute(
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, jobs_done,"
-        " profile, products, settings) VALUES ('r1', 'generate', 1000, 1100, 1100, 25, 'abc',"
-        " ?, ?)",
-        ('{"pictures": {"n": 25, "ms": 460000}}', json.dumps({JOBS_AT_ONCE: 6})),
+        " profile, products) VALUES ('r1', 'generate', 1000, 1100, 1100, 25, 'abc', ?)",
+        ('{"pictures": {"n": 25, "ms": 460000}}',),
     )
 
     sheet = await build_sheet(
@@ -369,68 +360,17 @@ async def test_the_sheet_prices_a_row_from_the_last_build_on_this_machine(
     )
 
     assert sheet.rows[0].seconds_per_file == 18.4
-    assert (sheet.rows[0].quick_seconds, sheet.rows[0].slow_seconds) == (4, 4)
-    # What the estimate assumes, so the sentence on screen can say it.
-    assert sheet.rows[0].jobs_at_once == 6
+    assert "slow_seconds" not in sheet.rows[0].model_dump()
 
 
-async def test_a_run_that_made_two_things_shares_its_clock_between_them(
+async def test_a_run_too_short_to_time_still_says_its_worker_time(
     temp_db: Database,
     content_store: ContentStore,
     settings: Settings,
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """Two products of one run were both made inside the same hundred seconds, so charging each of
-    them the whole hundred would price a stage at twice the wait it had. The clock is divided by
-    the worker time each spent, which makes the estimates of one stage add up to one run.
-
-    Here: 100 seconds of clock, 300 of worker time on the two products, three quarters of it on
-    pictures. So pictures gets 75 seconds over 25 files (3 each) and fingerprints 25 over 20 (1.25
-    each).
-
-    `decode_once` is in the row and is NOT one of them. It is the whole-file read shared by every
-    product on a file, timed under the same `build.` prefix, so it lands in the same place, and
-    counting it as a third claimant would charge it a share of the clock that nothing on the sheet
-    would ever spend, and under-price every product.
-    """
-    a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
-    registry = registry_of(Made("pictures", {a, b}), Made("fingerprints", {a}))
-    ledger = Ledger(temp_db, profile="abc", families_of={})
-    await temp_db.execute(
-        "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, jobs_done,"
-        " profile, products) VALUES ('r1', 'generate', 1000, 1100, 1100, 30, 'abc', ?)",
-        (
-            '{"pictures": {"n": 25, "ms": 225000},'
-            ' "fingerprints": {"n": 20, "ms": 75000},'
-            ' "decode_once": {"n": 30, "ms": 900000}}',
-        ),
-    )
-
-    sheet = await build_sheet(
-        content=content_store,
-        access=_wall(content_store),
-        queue=job_queue,
-        ledger=ledger,
-        products=registry,
-        viewer=NOBODY,
-    )
-
-    priced = {row.key: (row.quick_seconds, row.slow_seconds) for row in sheet.rows}
-    assert priced == {"pictures": (6, 6), "fingerprints": (1, 1)}
-    # Nothing recorded it, so nothing is claimed about it.
-    assert sheet.rows[0].jobs_at_once is None
-
-
-async def test_a_run_too_short_to_time_prices_no_wait(
-    temp_db: Database,
-    content_store: ContentStore,
-    settings: Settings,
-    library_root: LibraryRoot,
-    job_queue: JobQueue,
-) -> None:
-    """A run that began and ended inside one second has no clock to divide, so there is no estimate:
-    a guess would read as a measurement. What it DID measure, the worker time, still stands."""
+    """A run that began and ended inside one second still measured its worker time."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     ledger = Ledger(temp_db, profile="abc", families_of={})
@@ -450,106 +390,6 @@ async def test_a_run_too_short_to_time_prices_no_wait(
     )
 
     assert sheet.rows[0].seconds_per_file == 1.5
-    assert sheet.rows[0].quick_seconds is None and sheet.rows[0].slow_seconds is None
-
-
-async def test_a_row_is_a_window_between_the_cheapest_and_dearest_runs_that_made_it(
-    temp_db: Database,
-    content_store: ContentStore,
-    settings: Settings,
-    library_root: LibraryRoot,
-    job_queue: JobQueue,
-) -> None:
-    """A run over photographs made pictures at a twentieth of a second of clock each, one over
-    videos at five seconds, so two files are a window from nothing to ten seconds, not the newest
-    run's one figure. The newest Generate run made only music and hides neither; too few files
-    in the runs gives no window at all."""
-    a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
-    registry = registry_of(Made("pictures", {a, b}))
-    ledger = Ledger(temp_db, profile="abc", families_of={})
-    for run_id, began, took, made, at_once in (
-        ("r1", 1000, 100, '{"pictures": {"n": 20, "ms": 400000}}', 8),
-        ("r2", 2000, 2, '{"pictures": {"n": 40, "ms": 8000}}', 6),
-        ("r3", 3000, 10, '{"music": {"n": 3, "ms": 100}}', 3),
-    ):
-        await temp_db.execute(
-            "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, jobs_done,"
-            " profile, products, settings) VALUES (?, 'generate', ?, ?, ?, 1, 'abc', ?, ?)",
-            (
-                run_id,
-                began,
-                began + took,
-                began + took,
-                made,
-                json.dumps({JOBS_AT_ONCE: at_once}),
-            ),
-        )
-
-    sheet = await build_sheet(
-        content=content_store,
-        access=_wall(content_store),
-        queue=job_queue,
-        ledger=ledger,
-        products=registry,
-        viewer=NOBODY,
-    )
-
-    row = sheet.rows[0]
-    assert (row.quick_seconds, row.slow_seconds) == (0, 10)
-    assert row.jobs_at_once == 6, "the newest run that made it"
-
-    await temp_db.execute("DELETE FROM work_runs WHERE id = 'r2'")
-    sheet = await build_sheet(
-        content=content_store,
-        access=_wall(content_store),
-        queue=job_queue,
-        ledger=ledger,
-        products=registry,
-        viewer=NOBODY,
-    )
-    assert sheet.rows[0].slow_seconds == 10, "twenty files are enough"
-    await temp_db.execute(
-        'UPDATE work_runs SET products = \'{"pictures": {"n": 19, "ms": 400000}}\''
-        " WHERE id = 'r1'"
-    )
-    sheet = await build_sheet(
-        content=content_store,
-        access=_wall(content_store),
-        queue=job_queue,
-        ledger=ledger,
-        products=registry,
-        viewer=NOBODY,
-    )
-    assert sheet.rows[0].slow_seconds is None, "nineteen are not"
-
-
-@pytest.mark.parametrize(
-    "made",
-    [
-        {"n": 0, "ms": 5000},  # counted nothing, so there is no "per file" to divide by
-        {"n": 4, "ms": 0},  # made files and spent no measured time on them
-    ],
-)
-def test_a_product_the_run_did_not_really_time_prices_no_wait(made: dict[str, int]) -> None:
-    """A run can hold a row for a product and still not be able to price it. Dividing by nought
-    files, or giving a share of the clock to a stage that spent none of it, would put a number on
-    the sheet that no run measured."""
-    from types import SimpleNamespace
-
-    run = SimpleNamespace(seconds=100, products={"pictures": made})
-    assert (
-        _wall_seconds_per_file(
-            run,  # type: ignore[arg-type]
-            "pictures",
-            products={"pictures"},
-        )
-        is None
-    )
-
-
-def test_no_run_prices_no_wait() -> None:
-    """Nothing has been built on this machine yet, so there is no clock to divide."""
-    assert _wall_seconds_per_file(None, "pictures", products={"pictures"}) is None
 
 
 def test_the_pace_is_read_from_the_newest_runs_until_they_hold_enough_files() -> None:

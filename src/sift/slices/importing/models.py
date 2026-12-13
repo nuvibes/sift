@@ -54,11 +54,6 @@ class BuildRow(Wire):
     files: int
     #: Worker-seconds per file on this machine's last Build, or null before one: not wall time.
     seconds_per_file: float | None = None
-    #: Wall time for `files` of them at the quickest and slowest of recent runs, or null.
-    quick_seconds: int | None = None
-    slow_seconds: int | None = None
-    #: Jobs running together in the newest priced run, so the screen can name it; null if unknown.
-    jobs_at_once: int | None = None
     #: Files this product gave up on, counted as the `left_out:<key>` wall counts them.
     cannot: int = 0
 

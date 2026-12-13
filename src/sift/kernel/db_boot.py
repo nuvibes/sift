@@ -42,10 +42,25 @@ log = get_logger(__name__)
 #: for a boot, done in short writes. Each is handed the database and stopped when it closes.
 _AFTER_BOOT: list[Callable[[Database], Coroutine[Any, Any, None]]] = []
 
+#: Whether a piece of that work has anything to do, asked by the start itself before it says it is
+#: up: work with nothing owed never starts, so no pass behind the start reads the schema.
+_OWED: dict[Callable[..., Any], Callable[[Database], Coroutine[Any, Any, bool]]] = {}
 
-def after_boot(work: Callable[[Database], Coroutine[Any, Any, None]]) -> None:
-    """Run `work` in the background once every component's schema is up."""
+
+def after_boot(
+    work: Callable[[Database], Coroutine[Any, Any, None]],
+    owed: Callable[[Database], Coroutine[Any, Any, bool]] | None = None,
+) -> None:
+    """Run `work` in the background once every component's schema is up, and only where `owed`,
+    asked during the start, says there is something to do."""
     _AFTER_BOOT.append(work)
+    if owed is not None:
+        _OWED[work] = owed
+
+
+async def _owed(database: Database, work: Callable[..., Any]) -> bool:
+    check = _OWED.get(work)
+    return check is None or await check(database)
 
 
 #: Tables one statement joins row for row, analysed together: `assets` counted afresh beside a
@@ -285,7 +300,8 @@ class SchemaAtStart(LogUpkeep):
             await self._parse_point_schema(self._point)
         if not self._after_boot and not self.damage.writing_stopped:
             database = cast("Database", self)
-            self._after_boot = [asyncio.create_task(work(database)) for work in _AFTER_BOOT]
+            due = [work for work in _AFTER_BOOT if await _owed(database, work)]
+            self._after_boot = [asyncio.create_task(work(database)) for work in due]
 
     async def _recorded_versions(self) -> dict[str, int]:
         """Each component's version on disk, read on the writer, which a step's DDL leaves with

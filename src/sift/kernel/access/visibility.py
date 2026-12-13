@@ -993,5 +993,5 @@ register_schema_initializer(
     baseline=10,
 )
 register_schema_invariant(COMPONENT, keep_true)
-after_boot(visibility_by_media.fill_in_background)
-after_boot(visibility_refill.remember)
+after_boot(visibility_by_media.fill_in_background, visibility_by_media.fill_owed)
+after_boot(visibility_refill.remember, visibility_refill.holds_pages)

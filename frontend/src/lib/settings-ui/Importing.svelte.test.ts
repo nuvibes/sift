@@ -7,6 +7,10 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 import type { BuildRow, BuildSheet } from '$lib/library/importing';
 import type { TaskView } from '$lib/jobs/tasks.svelte';
+import type { components } from '$lib/api/schema';
+import { sayWindow } from '$lib/shell/when';
+
+type FamilyOfWork = components['schemas']['FamilyOfWork'];
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -62,9 +66,6 @@ function row(key: string, label: string, over: Partial<BuildRow> = {}): BuildRow
 		switched_on: true,
 		files: 0,
 		seconds_per_file: null,
-		quick_seconds: null,
-		slow_seconds: null,
-		jobs_at_once: null,
 		cannot: 0,
 		...over
 	};
@@ -269,75 +270,98 @@ it('leaves a label with nothing to take off exactly as it is', async () => {
 	expect(await noteOf(IDENTIFY)).toContain('1 meaning');
 });
 
-it('says the WAIT, and what the wait assumes about the machine', async () => {
-	/* THE WALL TIME, NOT THE WORKER TIME. */
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			rows: [
-				row('faces', 'Faces', {
-					files: 90000,
-					quick_seconds: 70000,
-					slow_seconds: 85000,
-					jobs_at_once: 8
-				})
-			]
-		})
+/** Activity's page, as `/jobs` answers it, with these passes; the Tasks page for every other read. */
+function activity(families: Record<string, Partial<FamilyOfWork>>): void {
+	const page = {
+		jobs: [],
+		total: 0,
+		counts: {},
+		families: Object.fromEntries(
+			Object.entries(families).map(([id, over]) => [
+				id,
+				{ label: id, types: [], outstanding: 0, waiting: 0, done: 0, total: 0, ...over }
+			])
+		)
+	};
+	const tasks = mocks.get.getMockImplementation();
+	mocks.get.mockImplementation((url: string, ...rest: unknown[]) =>
+		url === '/jobs' ? Promise.resolve(page) : tasks?.(url, ...rest)
 	);
+}
+
+/* The faces, meaning and watermarks of a whole-library Identify at its last 33 files: the counts
+   are the library's, the time is Activity's. */
+const IDENTIFY_ROWS = [
+	row('faces', 'Faces', { files: 1785 }),
+	row('meaning', 'Meaning', { files: 1785 }),
+	row('watermarks', 'Watermarks', { files: 1788 })
+];
+
+it("says the time Activity states for the stage's run going, never a second estimate", async () => {
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
+	activity({
+		identify: { outstanding: 33, waiting: 33, quick_seconds: 16, slow_seconds: 35 },
+		semantic: {}
+	});
 
 	await draw();
 
+	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain(sayWindow(16, 35)));
 	const note = await noteOf(IDENTIFY);
-	expect(note).toContain('90,000 faces');
-	expect(note).toContain('about 18 to 24 hours');
-	expect(note).toContain('with 8 tasks at the same time');
-	// What the worker-seconds arithmetic would say, and a reason nobody would press it.
-	expect(note).not.toContain('days');
-});
-
-it('and claims nothing about the machine when the run never recorded it', async () => {
-	/* A run from before the number was kept. */
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			rows: [row('faces', 'Faces', { files: 100, quick_seconds: 600, slow_seconds: 600 })]
-		})
-	);
-
-	await draw();
-
-	const note = await noteOf(IDENTIFY);
-	expect(note).toContain('about 10 minutes');
+	expect(note).toContain('1,785 faces');
+	expect(note).not.toContain('hour');
 	expect(note).not.toContain('tasks at the same time');
 });
 
-it("says a stage's window as the sum of each row's cheapest and dearest runs", async () => {
-	/* A run over photographs and a run over videos price hover previews far apart, so each row is
-	   a window and the stage's is their sum: 15 to 60 minutes, never the newest run's one figure. */
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			rows: [
-				row('thumbnails', 'Thumbnails', { files: 40, quick_seconds: 300, slow_seconds: 1800 }),
-				row('previews', 'Hover previews', { files: 40, quick_seconds: 600, slow_seconds: 1800 })
-			]
-		})
-	);
+it('with no run going, says the same pricing over what waits, until the last pass ends', async () => {
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
+	activity({
+		identify: { waiting: 90000, quick_seconds: 60000, slow_seconds: 80000 },
+		semantic: { waiting: 90000, quick_seconds: 64800, slow_seconds: 86400 }
+	});
+
 	await draw();
-	expect(await noteOf(GENERATE)).toContain('about 15 minutes to an hour');
+
+	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain('about 18 to 24 hours'));
 });
 
-it('says it cannot tell the time yet while one of its rows has no window', async () => {
+it('says Calculating while a pass of the stage cannot state a range, never "Not enough"', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({
 			rows: [
-				row('thumbnails', 'Thumbnails', { files: 40 }),
-				row('previews', 'Hover previews', { files: 40, quick_seconds: 600, slow_seconds: 1800 })
+				row('previews', 'Hover previews', { files: 449 }),
+				row('sprites', 'Scrubber strips', { files: 449 }),
+				row('fingerprints', 'Fingerprints', { files: 3985 })
 			]
 		})
 	);
+	activity({
+		generate: { waiting: 449, time_unknown: 'Measuring.', calculating_seconds: 68 },
+		fingerprint: { waiting: 3985, quick_seconds: 600, slow_seconds: 1200 }
+	});
+
 	await draw();
-	expect(await noteOf(GENERATE)).toContain('40 hover previews');
-	expect(await noteOf(GENERATE)).not.toContain('about');
-	/* Below the sample the time is said as not known yet, never dropped without a word. */
-	expect(await noteOf(GENERATE)).toContain('Not enough to say yet how long that takes.');
+
+	await vi.waitFor(async () => expect(await noteOf(GENERATE)).toContain('Calculating: 1:0'));
+	const note = await noteOf(GENERATE);
+	expect(note).toContain('3,985 fingerprints');
+	expect(note).not.toContain('Not enough');
+	expect(note).not.toContain('about');
+});
+
+it('and while nothing has finished to say how long until a range, says so', async () => {
+	mocks.fetchBuildSheet.mockResolvedValue(
+		sheet({ rows: [row('thumbnails', 'Thumbnails', { files: 40 })] })
+	);
+	activity({ generate: { waiting: 40 } });
+
+	await draw();
+
+	await vi.waitFor(async () =>
+		expect(await noteOf(GENERATE)).toBe(
+			'40 thumbnails. Calculating: waiting for the first files to finish'
+		)
+	);
 });
 
 it("names each stage's Edit by its stage, so they are not all just Edit", async () => {

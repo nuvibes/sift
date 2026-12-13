@@ -26,7 +26,7 @@ from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
     from sift.kernel.access.visibility_kinds import Counted
-    from sift.kernel.db import Connection, Database
+    from sift.kernel.db import Connection, Database, Row
 
 log = get_logger("sift.kernel.access.visibility")
 
@@ -287,15 +287,27 @@ async def fill_page(
     return True
 
 
+async def _short_of_whole(database: Database, fill: Fill) -> Row | None:
+    """The set's marker where its counts are not yet whole, else None."""
+    if not await database.fetch_all(fill.sql(_HOLDS)):
+        return None
+    held = await database.fetch_one(fill.sql(_HELD))
+    return None if held is None or held["done"] else held
+
+
+async def fill_owed(database: Database) -> bool:
+    """Asked by the start: whether any set's counts are short of whole. A library whose counts
+    are whole starts no fill, so nothing behind the start reads the schema for it."""
+    return any([await _short_of_whole(database, fill) is not None for fill in FILLS])
+
+
 async def fill_in_background(database: Database) -> None:
     """After start-up: each set's counts filled a page per write until whole. A stop leaves `upto`
     where the last write put it, and the next start goes on from there."""
     try:
         for fill in FILLS:
-            if not await database.fetch_all(fill.sql(_HOLDS)):
-                continue
-            held = await database.fetch_one(fill.sql(_HELD))
-            if held is None or held["done"]:
+            held = await _short_of_whole(database, fill)
+            if held is None:
                 continue
             log.info("visibility.by_media_filling", marker=fill.marker, upto=str(held["upto"]))
             pacer = PagePacer(FILL_FIRST_PAGE, most=FILL_PAGE)

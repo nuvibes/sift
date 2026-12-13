@@ -2166,17 +2166,6 @@
             "title": "Help",
             "type": "string"
           },
-          "jobs_at_once": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jobs At Once"
-          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -2184,17 +2173,6 @@
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "quick_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quick Seconds"
           },
           "seconds_per_file": {
             "anyOf": [
@@ -2206,17 +2184,6 @@
               }
             ],
             "title": "Seconds Per File"
-          },
-          "slow_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Slow Seconds"
           },
           "switched_on": {
             "title": "Switched On",
@@ -2230,9 +2197,6 @@
           "switched_on",
           "files",
           "seconds_per_file",
-          "quick_seconds",
-          "slow_seconds",
-          "jobs_at_once",
           "cannot"
         ],
         "title": "BuildRow",
@@ -6524,7 +6488,7 @@
         "type": "object"
       },
       "FacetColumns": {
-        "description": "Several of a wall's columns at once, in the order they were asked for.",
+        "description": "Several of a wall's columns in one go, in the order they were asked for.",
         "properties": {
           "columns": {
             "items": {
@@ -39639,7 +39603,7 @@
     },
     "/api/importing/build": {
       "get": {
-        "description": "What a Build would do. Queues nothing, and must not.\n\nEvery count here is exact and taken now, before anything starts: a button whose size is only\nvisible after it has started is one nobody can press carefully. Every row's count and the\nunion come from one statement over the library, so they describe one moment. The time is a\nwindow between the cheapest and the dearest stretch of this machine's recent runs that made\nthe product (`_priced_rows`); too few files in them gives no window rather than a guess.\n\nThe window is WALL TIME and the per-file figure beside it is WORKER TIME. See\n`_wall_seconds_per_file` for why they are two numbers and not one.",
+        "description": "What a Build would do. Queues nothing, and must not.\n\nEvery count here is exact and taken now, before anything starts: a button whose size is only\nvisible after it has started is one nobody can press carefully. Every row's count and the\nunion come from one statement over the library, so they describe one moment. How long the\nwork takes is Activity's figure for the passes, not priced here. The per-file figure is\nWORKER time on this machine's newest run that made the product.",
         "operationId": "build_sheet_api_importing_build_get",
         "responses": {
           "200": {

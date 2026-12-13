@@ -47,10 +47,9 @@ export const COPY = {
 	tryAgain: 'Try again',
 	tryingAgain: 'Trying again\u2026',
 	nothingMissing: 'Nothing missing',
-	withTasks: (n: number) => ` with ${counted(n)} tasks at the same time`,
-	about: (parts: string, about: string, assuming: string) => `${parts}, ${about}${assuming}`,
-	/* A count whose time cannot be told yet: the words of `sayWindow`, and what they are about. */
-	untimed: (parts: string, said: string) => `${parts}. ${said} how long that takes.`
+	about: (parts: string, about: string) => `${parts}, ${about}`,
+	/* A count whose pass cannot say a range: its row's sentence, such as "Calculating: 1:05". */
+	untimed: (parts: string, said: string) => `${parts}. ${said}`
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

@@ -276,3 +276,43 @@ describe('what is said when a run ends', () => {
 		expect(said).toBe('Sift has finished going through the library. 40 files were looked at.');
 	});
 });
+
+describe('how long the scan has left', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		sweep.stopped();
+	});
+
+	it("is Activity's Time left for faces, never a rate of the sweep's own", async () => {
+		const running = { id: 'run-1', parent_id: null, state: 'running', created_at: 10, note: null };
+		const families = {
+			identify: {
+				label: 'Identify',
+				types: [],
+				outstanding: 5,
+				waiting: 5,
+				done: 0,
+				total: 5,
+				quick_seconds: 600,
+				slow_seconds: 900
+			}
+		};
+		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
+			const query = init?.query ?? {};
+			if (query.fold) return Promise.resolve({ jobs: [], total: 0, counts: {}, families });
+			if (query.type === 'face_sweep') return Promise.resolve({ jobs: [running] });
+			if (query.type === 'face_scan') return Promise.resolve({ jobs: [], total: 5 });
+			return Promise.resolve({ jobs: [], total: 0 });
+		});
+		expect(sweep.timeLeft).toBe('Calculating: waiting for the first files to finish');
+		vi.useFakeTimers();
+		try {
+			sweep.follow('run-1');
+			await vi.advanceTimersByTimeAsync(2500);
+			expect(sweep.timeLeft).toBe('about 10 to 15 minutes');
+		} finally {
+			sweep.stopped();
+			vi.useRealTimers();
+		}
+	});
+});

@@ -222,6 +222,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **Time left during an import holds for Identify and Meaning.** Minutes whose window held the
   finish: Identify 5% to 91%; Meaning 64% to 92%.
 - **Time left says a range or Calculating.** The "at least" form is gone.
+- **Every screen says the time Activity says.** [Settings > Tasks and Activity](/settings/tasks), Faces and Smart
+  Search read one estimate; a range that no longer holds its own figure is replaced.
 - **The Folder filter lists every folder,** counted as choosing it counts.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 

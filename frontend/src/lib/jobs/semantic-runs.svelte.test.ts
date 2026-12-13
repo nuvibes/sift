@@ -8,6 +8,7 @@ const semanticStatus = vi.hoisted(() => vi.fn());
 const semanticAvailable = vi.hoisted(() => vi.fn());
 const semanticCoverage = vi.hoisted(() => vi.fn());
 const apiGet = vi.hoisted(() => vi.fn());
+const activity = vi.hoisted(() => ({ page: null as unknown }));
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: apiGet },
@@ -22,7 +23,16 @@ vi.mock('$lib/search/semantic.svelte', () => ({
 }));
 
 vi.mock('$lib/jobs/queue.svelte', () => ({
-	isFinished: (state: string) => ['done', 'failed', 'canceled'].includes(state)
+	isFinished: (state: string) => ['done', 'failed', 'canceled'].includes(state),
+	/* Activity's rows, as the test sets them. */
+	Queue: class {
+		get page() {
+			return activity.page;
+		}
+		refresh() {
+			return Promise.resolve();
+		}
+	}
 }));
 
 const { availability, coverage, describing, modelFetch } =
@@ -221,19 +231,24 @@ describe('reading a run while it goes', () => {
 	});
 });
 
-describe('roughly how long is left', () => {
-	it('says nothing until there is enough history to divide by', async () => {
+describe('how long is left', () => {
+	/* One figure on every screen: Activity's Time left for meaning, never a rate of its own. */
+	const family = (over: Record<string, unknown>) => ({
+		families: { semantic: { label: 'Smart Search', types: [], done: 0, total: 0, ...over } }
+	});
+
+	it('says Calculating before Activity has a row to read', async () => {
+		activity.page = null;
 		semanticStatus.mockResolvedValue(
 			status({ described_files: 0, waiting_files: 100, running_jobs: 1 })
 		);
 		await attach();
 
-		expect(describing.remaining).toBeNull();
+		expect(describing.timeLeft).toBe('Calculating: waiting for the first files to finish');
 	});
 
-	it('works it out from what the count has done lately', async () => {
-		/* Ten files a reading, two seconds a reading, ninety left after the window: about
-		   eighteen seconds. */
+	it("says Activity's range for meaning, whatever the count did lately", async () => {
+		activity.page = family({ outstanding: 4, waiting: 90, quick_seconds: 600, slow_seconds: 900 });
 		let left = 100;
 		semanticStatus.mockImplementation(async () =>
 			status({ described_files: 200 - left, waiting_files: left, running_jobs: 1 })
@@ -244,20 +259,21 @@ describe('roughly how long is left', () => {
 			await vi.advanceTimersByTimeAsync(2100);
 		}
 
-		expect(describing.remaining).not.toBeNull();
-		expect(describing.remaining!).toBeGreaterThan(0);
+		expect(describing.timeLeft).toBe('about 10 to 15 minutes');
 	});
 
-	it('says nothing when the count has not moved across the whole window', async () => {
-		/* What a stalled run looks like. No number is better than one that ticks up by a second
-		   every second. */
+	it("says the row's own words while Activity's row has stopped", async () => {
+		activity.page = family({
+			outstanding: 4,
+			waiting: 95,
+			time_unknown: 'Waiting for other work.'
+		});
 		semanticStatus.mockResolvedValue(
 			status({ described_files: 5, waiting_files: 95, running_jobs: 1 })
 		);
 		await attach();
-		for (let tick = 0; tick < 8; tick += 1) await vi.advanceTimersByTimeAsync(2100);
 
-		expect(describing.remaining).toBeNull();
+		expect(describing.timeLeft).toBe('Waiting for other work.');
 	});
 });
 

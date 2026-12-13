@@ -1,7 +1,14 @@
 import type { components } from '$lib/api/schema';
 import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 import { sayDuration } from './labels';
-import { COUNTING_THE_LIBRARY, MEASURING, dueAt, forget, sayCalculating } from './calculating';
+import {
+	CALCULATING_FIRST_FILES,
+	COUNTING_THE_LIBRARY,
+	MEASURING,
+	dueAt,
+	forget,
+	sayCalculating
+} from './calculating';
 import { sayAgo } from '$lib/shell/when';
 import type { Column } from '$lib/components/common/DataRows.svelte';
 import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
@@ -174,8 +181,9 @@ function taskOf(declared: { task: string | null }): string | null {
 	return declared.task || null;
 }
 
-/** What the time column says when the sample cannot price the work. */
-export const NOT_ENOUGH = NOT_ENOUGH_TO_SAY;
+/** What the time column says when the sample cannot price the work yet: a range or Calculating,
+ * never a third answer. */
+export const NOT_ENOUGH = CALCULATING_FIRST_FILES;
 
 /** And what it says while nothing is waiting at all. */
 export const NOTHING_WAITING = 'Nothing waiting';
@@ -260,9 +268,53 @@ function workOf(
 	return { outstanding, waiting };
 }
 
+/**
+ * How long a stage on Tasks takes over what its products lack, from the same rows Activity's Time
+ * left reads, so the two screens never say two times for one task: the ledger's range for a run
+ * going, else the same pricing over what waits. The stage ends with the last of its passes, and
+ * while any of them cannot say a range it says what that pass's row says (Calculating, or why it
+ * has stopped), as a sentence. Null before Activity's page is read and while none of the stage's
+ * passes has work. A range starts in lower case, a sentence with a capital.
+ */
+export function stageTime(
+	page: JobsPage | null,
+	products: readonly string[],
+	now?: number
+): string | null {
+	if (page === null) return null;
+	let low = 0;
+	let high = 0;
+	let ranged = 0;
+	for (const family of FAMILY_ORDER) {
+		const declared = page.families?.[family];
+		if (!declared || !(LEFT_OUT_OF[family] ?? []).some((one) => products.includes(one))) continue;
+		const { outstanding, waiting } = workOf(page, declared);
+		if (waiting === 0 && outstanding === 0) continue;
+		const { quick_seconds: quick, slow_seconds: slow } = declared;
+		if (typeof quick !== 'number' || typeof slow !== 'number' || quick > slow) {
+			return calculated(family, declared, now) ?? declared.time_unknown ?? CALCULATING_FIRST_FILES;
+		}
+		low = Math.max(low, quick);
+		high = Math.max(high, slow);
+		ranged += 1;
+	}
+	return ranged > 0 ? sayWindow(low, high) : null;
+}
+
+/** A `stageTime` answer as a status line says it, before its full stop: "About 10 to 15 minutes
+ * left", or the pass's own sentence ("Calculating: 1:05"). */
+export function sayLeft(said: string): string {
+	if (/^[A-Z]/.test(said)) return said.replace(/\.$/, '');
+	return `${said.charAt(0).toUpperCase()}${said.slice(1)} left`;
+}
+
 /** The pass's time left as a range standing alone in its cell. */
-function rangeOf(declared: NonNullable<JobsPage['families']>[string]): string {
-	return standsAlone(sayWindow(declared.quick_seconds, declared.slow_seconds));
+function rangeOf(declared: {
+	quick_seconds?: number | null;
+	slow_seconds?: number | null;
+}): string {
+	const said = sayWindow(declared.quick_seconds, declared.slow_seconds);
+	return said === NOT_ENOUGH_TO_SAY ? NOT_ENOUGH : standsAlone(said);
 }
 
 /** The line under the bar: done of what wants doing; before the first count lands nothing is
@@ -433,7 +485,7 @@ export function chores(page: JobsPage | null, now: number): ChoreView[] {
 		const failed = one.failed > 0 && one.outstanding === 0;
 		/* Why it is not running, in the server's sentence: "Waiting for quiet hours." */
 		const held = !running && one.outstanding > 0 && one.reason ? one.reason : null;
-		const said = standsAlone(sayWindow(one.quick_seconds, one.slow_seconds));
+		const said = rangeOf(one);
 		const range = said === UNDER_A_MINUTE ? '' : said;
 		return {
 			id: one.job_type,

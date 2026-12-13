@@ -183,10 +183,20 @@ def test_a_figure_that_falls_moves_sooner_than_one_that_rises() -> None:
     steady = Steady()
     steady.show("scan", 0.0, 1000.0, 2000.0)
     # Lower, off for half a minute: it moves; higher, off as long: it holds.
-    assert steady.show("scan", 10.0, 500.0, 900.0) == (990.0, 1990.0)
-    assert steady.show("scan", 40.0, 500.0, 900.0) == (500.0, 900.0)
-    assert steady.show("scan", 50.0, 2000.0, 4000.0) == (490.0, 890.0)
-    assert steady.show("scan", 80.0, 2000.0, 4000.0) == (460.0, 860.0)
+    assert steady.show("scan", 10.0, 700.0, 1400.0) == (990.0, 1990.0)
+    assert steady.show("scan", 40.0, 700.0, 1400.0) == (700.0, 1400.0)
+    assert steady.show("scan", 50.0, 1000.0, 1450.0) == (690.0, 1390.0)
+    assert steady.show("scan", 80.0, 1000.0, 1450.0) == (660.0, 1360.0)
+
+
+def test_a_range_whose_words_no_longer_hold_its_figure_moves_at_once() -> None:
+    """Shown at 980 s, then priced at 273 s: "About 10 to 25 minutes" would not hold its own
+    figure, so the new range is shown now, not held for the half minute a falling figure waits."""
+    steady = Steady()
+    steady.show("identify", 0.0, 980 / 1.3, 980 * 1.3)
+    assert steady.show("identify", 25.0, 273 / 1.3, 273 * 1.3) == (273 / 1.3, 273 * 1.3)
+    assert time_left.holds(273 / 1.3, 273 * 1.3, 273)
+    assert not time_left.holds(755.0, 1286.0, 273)
 
 
 def test_the_wait_for_a_rate_counts_down_never_rises_and_ends_in_one() -> None:

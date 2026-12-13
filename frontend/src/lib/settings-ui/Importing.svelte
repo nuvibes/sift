@@ -8,7 +8,12 @@
 		saveSettings,
 		type SettingEntry
 	} from '$lib/settings-ui/settings';
-	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		jobChanges,
+		settingChanges,
+		WalkingPace,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import RecognitionSection from './RecognitionSection.svelte';
 	import { RECOGNITION_SWITCHES } from './recognition-switches';
 	import SettingGroup from './SettingGroup.svelte';
@@ -26,7 +31,8 @@
 		type BuildSheet as Sheet
 	} from '$lib/library/importing';
 	import { Button, Note, SettingLink } from '$lib/components/common';
-	import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
+	import { stageTime } from '$lib/jobs/family';
+	import { Queue } from '$lib/jobs/queue.svelte';
 	import { STAGES, taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 	import { COPY as TASKS } from './ScheduledTasks.search';
 	import TaskWhen from './TaskWhen.svelte';
@@ -62,11 +68,19 @@
 	let sheet = $state<Sheet | null>(null);
 	let retrying = $state<string | null>(null);
 	let generation = 0;
+	/* Activity's rows: a stage's time is the one Activity's Time left states. */
+	const activity = new Queue();
+	let now = $state(Math.floor(Date.now() / 1000));
 
 	onMount(() => {
 		void load();
 		void taskList.ensure();
+		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 1000);
+		return () => clearInterval(clock);
 	});
+
+	/* As work moves, the counts and the time beside them move with it. */
+	whenChanged(jobChanges, new WalkingPace(load));
 
 	/* And again when a setting moves somewhere else: this account in a browser, a second window,
 	 * or another admin changing one the installation shares. */
@@ -74,6 +88,7 @@
 
 	async function load() {
 		const mine = generation;
+		void activity.refresh();
 		try {
 			const sections = await fetchSettings();
 			const all = sections.flatMap((section) => section.settings ?? []);
@@ -119,7 +134,7 @@
 	}
 
 	/* What a stage's row says beside its button: how many of EACH thing is missing, by name, and
-	 * the window this machine's recent runs say that would take. */
+	 * how long that takes as Activity's Time left says it, a range or Calculating. */
 	function countNote(products: readonly string[]): string | undefined {
 		if (sheet === null) return undefined;
 		const missing = rowsOf(products).filter((row) => row.files > 0);
@@ -130,21 +145,11 @@
 		const parts = missing.map(
 			(row) => `${row.files.toLocaleString()} ${naming(row.label, row.files)}`
 		);
-		const timed = missing.every(
-			(row) => typeof row.quick_seconds === 'number' && typeof row.slow_seconds === 'number'
-		);
-		const quick = missing.reduce((sum, row) => sum + (row.quick_seconds ?? 0), 0);
-		const slow = missing.reduce((sum, row) => sum + (row.slow_seconds ?? 0), 0);
-		/* Below the sample (no run of this stage priced yet) the window is said as not known
-		   yet, through the one reader every estimate goes through, rather than dropped: a count
-		   with no time beside it read as a count with nothing to add. */
-		const about = sayWindow(timed ? quick : null, timed ? slow : null);
-		if (about === NOT_ENOUGH_TO_SAY) return COPY.untimed(parts.join(', '), about);
-		/* The rows of one stage are priced from one run, so they agree about this; the first
-		   that has it is the run's own number. */
-		const at = missing.find((row) => (row.jobs_at_once ?? 0) > 0)?.jobs_at_once;
-		const assuming = at ? COPY.withTasks(at) : '';
-		return COPY.about(parts.join(', '), about, assuming);
+		const about = stageTime(activity.page, products, now);
+		if (about === null) return `${parts.join(', ')}.`;
+		// A sentence of the pass's own (Calculating, or why it stopped) rather than a range.
+		if (/^[A-Z]/.test(about)) return COPY.untimed(parts.join(', '), about);
+		return COPY.about(parts.join(', '), about);
 	}
 
 	/** The products in a stage a run has given up on, with how many files each. */

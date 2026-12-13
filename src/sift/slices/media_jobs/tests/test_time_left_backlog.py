@@ -16,6 +16,7 @@ from sift.kernel.jobs.families import Family
 from sift.slices.importing.jobs import GENERATE, GENERATE_FILE, IDENTIFY, IDENTIFY_FILE
 from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
 from sift.slices.media_jobs.tests.backlog import Backlog, play
+from sift.slices.media_jobs.tests.replay import TICK
 
 #: The share of minutes the Scan's time left held its finish on imports of 500 to 30,000 files.
 BAR = 89
@@ -161,6 +162,43 @@ async def test_a_folder_run_with_its_count_kept_says_the_time_its_folders_take(
 ) -> None:
     (run,) = await play([_identify(20_000, folders=True)], temp_db, minutes=24 * 60)
     assert _right(run) >= BAR
+
+
+async def test_a_run_beside_files_the_read_cannot_take_in_states_a_range(
+    temp_db: Database,
+) -> None:
+    """A whole-library Identify at seven files a second, a third of its tasks ending in a moment
+    with a verdict, while the read has files waiting that nothing queued (away from their
+    folders): once its pace is measured it states a range every minute, and a right one."""
+    run = _identify(7_400, workers=6.0, cost=1.25, verdicts=1 / 3, unread=5_000)
+    (done,) = await play([run], temp_db, minutes=30, every=0.5, before=ODD)
+    assert done.left == 0, "played to its last file"
+    going = [one for one in done.said if one[1] > 0]
+    # Never a row with work and neither a range nor words: the screen's "Not enough to say yet".
+    assert all(one[2] is not None or one[4] for one in going)
+    late = [one for one in going if one[0] >= 2 * 60 + TICK]
+    assert late and all(one[2] is not None for one in late), [one for one in late if not one[2]]
+    assert _right(done) >= BAR
+    # Never wider than three times low to high where the words name two ends (over five minutes).
+    for _at, _left, quick, slow, _unknown in late:
+        assert (slow or 0) <= 300 or (slow or 0) <= 3 * (quick or 0), (quick, slow)
+
+
+async def test_a_quick_whole_library_run_states_ranges_that_hold_its_figure_every_read(
+    temp_db: Database,
+) -> None:
+    """3,600 products left on 1,800 files at about 5.4 tasks a second, most ending in a moment
+    with a verdict, after costly files of the same products made one by one: the range shown
+    first is the run's own figure, and no range is held once its words no longer hold the figure
+    it was made from. Read every ten seconds, every range holds the files left at the run's pace."""
+    run = _identify(
+        1_800, workers=6.0, cost=5.35, verdicts=0.8, also=("watermark_read", "watermarks", 1.0)
+    )
+    costly = (("face_scan", 3.0, 200), ("watermark_read", 3.0, 200))
+    (done,) = await play([run], temp_db, minutes=30, every=1 / 6, before=costly)
+    assert done.left == 0, "played to its last file"
+    assert 5.0 < 1 / done.pace < 6.0, "about 5.4 tasks a second"
+    assert _right(done) == 100
 
 
 async def test_a_whole_run_says_calculating_until_the_library_is_counted(

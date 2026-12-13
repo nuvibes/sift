@@ -60,16 +60,18 @@ def test_a_pass_after_the_read_says_at_least_what_the_read_says() -> None:
     assert (said["identify"].quick_seconds, said["identify"].slow_seconds) == (120, 240)
 
 
-def test_where_the_read_cannot_say_neither_can_the_pass_after_it() -> None:
+def test_a_read_with_files_waiting_and_none_queued_leaves_the_pass_its_own_range() -> None:
+    """Files away from their folders wait for the read and nothing queues them: the read says
+    nothing, and a pass after it that has measured its own range keeps it rather than saying
+    nothing too."""
     answer = {
         "scan": _family("Scan", waiting=80, quick=None, slow=None),
-        "generate": _family("Generate", waiting=230, quick=3, slow=3),
+        "identify": _family("Identify", waiting=230, quick=600, slow=1000),
     }
 
-    said = not_before_the_read(answer)
+    said = not_before_the_read(answer)["identify"]
 
-    assert said["generate"].quick_seconds is None
-    assert said["generate"].slow_seconds is None
+    assert (said.quick_seconds, said.slow_seconds, said.time_unknown) == (600, 1000, None)
 
 
 def test_once_everything_is_read_a_pass_keeps_its_own_price() -> None:

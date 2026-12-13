@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel.access import visibility_refill
 from sift.kernel.access.repository.assets import DRIVE_CONCEALED, DRIVE_LIBRARY, DRIVE_VERDICT
 from sift.kernel.access.repository.read_file_counts import _VIEWER_STATS, _sorted_drive_of
 from sift.kernel.access.repository.read_files import _drive_of
@@ -26,7 +27,9 @@ _KEEP_STATS = (
 
 
 @pytest.fixture
-async def db(temp_db: Database) -> Database:
+async def db(temp_db: Database, monkeypatch: pytest.MonkeyPatch) -> Database:
+    # The refill row stays owed: no page runs behind the test to clear it.
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute(_ADD_USER, ("u", "someone", "admin"))

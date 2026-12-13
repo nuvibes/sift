@@ -113,7 +113,7 @@ vi.mock('$lib/people/faces.svelte', () => ({
 		left: 0,
 		failed: 0,
 		problem: null,
-		remaining: null,
+		timeLeft: 'Calculating: waiting for the first files to finish',
 		announceWith: () => {},
 		resume: async () => {},
 		follow: () => {}
@@ -1036,10 +1036,11 @@ it('marks a person facial fingerprints created with the file they came from', as
 	);
 });
 
-it('says the time left in the one formatter, and its own words below the sample', async () => {
+it("says Activity's time left for faces: a range, or the row's own sentence", async () => {
 	const { COPY } = await import('./Faces.search');
-	expect(COPY.timeLeft(null)).toBe('Not enough to say yet');
-	expect(COPY.timeLeft(20 * 60)).toMatch(/^[A-Z].* left$/);
+	expect(COPY.timeLeft('Calculating: 1:05')).toBe('Calculating: 1:05');
+	expect(COPY.timeLeft('Waiting for other work.')).toBe('Waiting for other work');
+	expect(COPY.timeLeft('about 10 to 15 minutes')).toBe('About 10 to 15 minutes left');
 	expect(faces).not.toContain('estimating the time left');
 });
 

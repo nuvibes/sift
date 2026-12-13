@@ -21,9 +21,9 @@ WHOLE = {
     "import-without-hold.csv.gz": (
         "import-with-hold.csv.gz",
         {
-            "scan": (100, [100, 100, 100], 91, 0, 31, 55, 8),
+            "scan": (100, [100, 100, 100], 91, 0, 34, 55, 8),
             "generate": (100, [100, 100, 100], 89, 0, 28, 83, 7),
-            "fingerprint": (96, [85, 100, 100], 89, 0, 34, 24, 0),
+            "fingerprint": (96, [85, 100, 100], 89, 0, 40, 24, 0),
         },
     ),
     # Recorded under the family hold, which no longer exists: the passes' first third waited for
@@ -32,16 +32,16 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (91, [100, 81, 100], 73, 0, 48, 38, 5),
-            "fingerprint": (82, [0, 82, 100], 73, 4, 30, 32, 14),
+            "generate": (91, [100, 81, 100], 73, 0, 42, 33, 5),
+            "fingerprint": (82, [0, 82, 100], 73, 4, 27, 30, 14),
         },
     ),
     "import-stall-and-eco.csv.gz": (
         "import-without-hold.csv.gz",
         {
-            "scan": (96, [88, 100, 98], 90, 0, 48, 47, 4),
+            "scan": (97, [88, 100, 100], 90, 0, 39, 52, 4),
             "generate": (41, [100, 37, 25], 75, 3, 47, 25, 0),
-            "fingerprint": (38, [100, 33, 16], 78, 3, 45, 21, 0),
+            "fingerprint": (38, [100, 33, 18], 78, 3, 48, 21, 0),
         },
     ),
 }
@@ -90,19 +90,19 @@ def _mark(
 #: measuring in percent; wild figures and rises, counted.
 MARKED = {
     "import-share-medium.csv.gz": {
-        "scan": _mark(19, 95, 95, 89, 0, 0, 1),
+        "scan": _mark(19, 100, 100, 100, 0, 0, 0),
         "generate": _mark(23, 100, 96, 96, 0, 0, 0),
-        "fingerprint": _mark(23, 100, 91, 91, 0, 0, 1),
+        "fingerprint": _mark(23, 100, 100, 100, 0, 0, 1),
     },
     "import-without-hold.csv.gz": {
         "scan": _mark(15, 100, 87, 87, 0, 0, 0),
         "generate": _mark(17, 100, 88, 88, 0, 0, 0),
-        "fingerprint": _mark(17, 100, 88, 88, 0, 0, 0),
+        "fingerprint": _mark(17, 100, 88, 88, 0, 0, 1),
     },
     "import-with-hold.csv.gz": {
         "scan": _mark(2, 100, 100, 100, 0, 0, 0),
         "generate": _mark(19, 79, 84, 79, 16, 0, 2),
-        "fingerprint": _mark(19, 68, 84, 68, 16, 3, 2),
+        "fingerprint": _mark(19, 68, 84, 68, 16, 3, 1),
     },
     "import-stall-and-eco.csv.gz": {
         "scan": _mark(19, 95, 84, 79, 0, 0, 1),

@@ -13,7 +13,7 @@ written twice.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -25,7 +25,7 @@ from sift.kernel.access.sentences import and_then
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.jobs.families import AGAIN, FAMILY_LABELS, Family
-from sift.kernel.jobs.ledger import PACE_OVER_ITEMS, Ledger, RunRecord, priced
+from sift.kernel.jobs.ledger import PACE_OVER_ITEMS, Ledger, RunRecord
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.log import get_logger
 from sift.kernel.settings_registry import folder_words_of, get_registered
@@ -82,49 +82,8 @@ def _products(request: Request) -> ProductRegistry:
 
 
 #: The name the ledger files the worker count under. `sift/wiring/workers.py` puts it into every
-#: run's settings under exactly this key when it reconfigures the pool; a run from before the key
-#: was renamed prices without it.
+#: run's settings under exactly this key when it reconfigures the pool.
 JOBS_AT_ONCE = "jobs together"
-
-
-def _wall_seconds_per_file(
-    run: RunRecord | None, key: str, *, products: Collection[str]
-) -> float | None:
-    """How long one file of this product took ON THE CLOCK, from the last run that made any.
-
-    Worker seconds presented as wall time would be out by the number of jobs running at the same
-    time, and a person reading "about four days" for a one-day run decides not to press. The worker
-    figure is not wrong, it is simply not an answer to "how long will I be waiting": it is kept, on
-    `seconds_per_file`, for the screen that asks how hard the machine worked.
-
-    The clock is divided between the PRODUCTS of the run in proportion to the worker time each one
-    spent, so the estimates of a run's products add up to the run's own wall clock rather than to
-    several copies of it.
-
-    **`products` is not the same thing as the keys the ledger holds.** A run's ledger row carries a
-    row per timed stage named `build.*`, and one of those stages is not a product at all:
-    `decode_once` is the whole-file read that serves every product on that file, and it can be a
-    large share of a run's worker time. Dividing by every key would under-price the products badly.
-    The shared read is part of what getting a face cost, so its share of the clock goes back to the
-    products that caused it, which is exactly what leaving it out of the divisor does.
-
-    None where the run cannot price it: no run, a run that made none of this, or a run so short the
-    clock cannot tell. A guess would read as a measurement.
-    """
-    if run is None:
-        return None
-    took = run.seconds
-    made = run.products.get(key)
-    if took is None or took <= 0 or made is None or key not in products:
-        return None
-    files = int(made.get("n", 0))
-    if files <= 0:
-        return None
-    busy = sum(int(one.get("ms", 0)) for name, one in run.products.items() if name in products)
-    mine = int(made.get("ms", 0))
-    if busy <= 0 or mine <= 0:
-        return None
-    return took * (mine / busy) / files
 
 
 def _runs_that_made(runs: Sequence[RunRecord], key: str) -> list[RunRecord]:
@@ -141,39 +100,6 @@ def _runs_that_made(runs: Sequence[RunRecord], key: str) -> list[RunRecord]:
         if files >= PACE_OVER_ITEMS:
             break
     return made
-
-
-def _window(
-    runs: Sequence[RunRecord], key: str, *, products: Collection[str]
-) -> tuple[float, float] | None:
-    """Wall seconds per file of this product, at its cheapest and dearest stretch over these runs.
-
-    A run over photographs and a run over long videos price the same product a hundred times
-    apart, and the files the next run reads may be either, so the row is a window between them
-    rather than the newest run's one figure. None under `FEWEST_ITEMS` files, as for every pace.
-    """
-    sample = [
-        (wall, int(run.products[key]["n"]))
-        for run in runs
-        if (wall := _wall_seconds_per_file(run, key, products=products)) is not None
-    ]
-    found = priced(sample)
-    return None if found is None else (found.quick, found.slow)
-
-
-def _jobs_at_once(run: RunRecord | None) -> int | None:
-    """How many jobs were running together during the run an estimate is priced from.
-
-    It travels with the estimate because the estimate ASSUMES IT: the same library on the same
-    machine with that number halved takes about twice as long. The sentence on screen says it, so
-    somebody reading "about 21 hours" knows what it is 21 hours of.
-    """
-    if run is None:
-        return None
-    value = run.settings.get(JOBS_AT_ONCE)
-    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-        return None
-    return value
 
 
 @router.get("/folders", response_model=FolderList)
@@ -264,12 +190,9 @@ async def build_sheet(
 
     Every count here is exact and taken now, before anything starts: a button whose size is only
     visible after it has started is one nobody can press carefully. Every row's count and the
-    union come from one statement over the library, so they describe one moment. The time is a
-    window between the cheapest and the dearest stretch of this machine's recent runs that made
-    the product (`_priced_rows`); too few files in them gives no window rather than a guess.
-
-    The window is WALL TIME and the per-file figure beside it is WORKER TIME. See
-    `_wall_seconds_per_file` for why they are two numbers and not one.
+    union come from one statement over the library, so they describe one moment. How long the
+    work takes is Activity's figure for the passes, not priced here. The per-file figure is
+    WORKER time on this machine's newest run that made the product.
     """
     # The product's OWN family's runs (Generate's for a picture, Identify's for faces), since
     # the two are timed apart.
@@ -277,10 +200,6 @@ async def build_sheet(
     for family in RUNS:
         sample[family] = await ledger.recent_runs(family)
     rows: list[BuildRow] = []
-    # Which of a ledger row's timed stages are products. The rest (`decode_once`, the whole-file
-    # read shared by every product on a file) are timed under the same prefix and are not things
-    # the sheet offers; see `_wall_seconds_per_file`.
-    priceable = set(products.keys())
     ticked = [product.key for product in products if await product.switched_on()]
     counted = await count_lacking(products, content, products.keys(), ticked)
     for product in products:
@@ -292,7 +211,6 @@ async def build_sheet(
         seconds = None
         if measured and int(measured.get("n", 0)) > 0:
             seconds = int(measured.get("ms", 0)) / int(measured["n"]) / 1000
-        window = _window(runs, product.key, products=priceable)
         rows.append(
             BuildRow(
                 key=product.key,
@@ -301,9 +219,6 @@ async def build_sheet(
                 switched_on=on,
                 files=files,
                 seconds_per_file=None if seconds is None else round(seconds, 2),
-                quick_seconds=None if window is None else int(files * window[0]),
-                slow_seconds=None if window is None else int(files * window[1]),
-                jobs_at_once=_jobs_at_once(run),
                 cannot=await _left_out_count(access, content, viewer, product.key),
             )
         )

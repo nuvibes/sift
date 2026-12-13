@@ -539,9 +539,14 @@ def not_before_the_read(
     answer: dict[str, FamilyOfWork], alone: Collection[str] = ()
 ) -> dict[str, FamilyOfWork]:
     """A pass after the read is not done before the read is: at least the read's time. Where the
-    read cannot say, neither can it, and it says why the read cannot."""
+    read cannot say, neither can it, and it says why the read cannot. A read with files waiting
+    and no words of its own (none queued: they are away, so it is not reading them) is no floor:
+    the pass keeps its own range."""
     reading = answer.get(Family.SCAN.value)
     if reading is None or reading.waiting <= 0 or Family.SCAN.value in alone:
+        return answer
+    quick, slow = reading.quick_seconds, reading.slow_seconds
+    if (quick is None or slow is None) and not reading.time_unknown:
         return answer
     for family in _AFTER_THE_READ:
         after = answer.get(family.value)
@@ -549,7 +554,7 @@ def not_before_the_read(
             continue
         if after.quick_seconds is None or after.slow_seconds is None:
             continue
-        if reading.quick_seconds is None or reading.slow_seconds is None:
+        if quick is None or slow is None:
             update: dict[str, object] = {
                 "quick_seconds": None,
                 "slow_seconds": None,
@@ -558,8 +563,8 @@ def not_before_the_read(
             }
         else:
             update = {
-                "quick_seconds": max(after.quick_seconds, reading.quick_seconds),
-                "slow_seconds": max(after.slow_seconds, reading.slow_seconds),
+                "quick_seconds": max(after.quick_seconds, quick),
+                "slow_seconds": max(after.slow_seconds, slow),
             }
         answer[family.value] = after.model_copy(update=update)
     return answer

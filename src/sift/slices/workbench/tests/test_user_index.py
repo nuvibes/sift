@@ -14,7 +14,10 @@ _PLAN = "EXPLAIN QUERY PLAN DELETE FROM users WHERE id = ?"
 
 
 async def _plan(db: Database) -> list[str]:
-    return [str(row[3]) for row in await db.fetch_all(_PLAN, ("someone",))]
+    # On the writer: EXPLAIN on a pooled reader keeps the schema that reader last loaded.
+    async with db.write() as connection:
+        cursor = await connection.execute(_PLAN, ("someone",))
+        return [str(row[3]) for row in await cursor.fetchall()]
 
 
 async def test_deleting_a_user_does_not_read_every_decision(temp_db: Database) -> None:

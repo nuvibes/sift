@@ -1,7 +1,9 @@
 /* Faces: who is in a file, where somebody turns up, and the piles waiting for a name. */
 
 import { accountTurn } from '$lib/shell/account-scoped';
-import { isFinished } from '$lib/jobs/queue.svelte';
+import { isFinished, Queue } from '$lib/jobs/queue.svelte';
+import { stageTime } from '$lib/jobs/family';
+import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
 import { asked, type PageAsk } from '$lib/grid/anchor';
 import { api, ApiError } from '$lib/api/client';
 import { hiddenMark } from '$lib/entity/art';
@@ -499,13 +501,6 @@ async function filesLeftToScan(): Promise<number> {
 }
 
 /* Stop a sweep, and everything it put in the queue. */
-/* How much a running scan still has to get through, in files and in the work they amount to. */
-async function workLeft(): Promise<{ files: number; moments: number }> {
-	return quietly(api.get<components['schemas']['WorkLeft']>('/faces/work-left'), {
-		files: 0,
-		moments: 0
-	});
-}
 
 export async function stopScanning(startedId: string): Promise<void> {
 	await api.post(`/jobs/${startedId}/cancel`);
@@ -515,12 +510,7 @@ export async function stopScanning(startedId: string): Promise<void> {
 /* How often a running sweep is re-read. Two seconds. */
 const WATCH_EVERY = 2000;
 
-/* How many reads the rate is worked out over, and the least time they must span. */
-const MOST_WATCHED = 12;
-const LEAST_WATCHED = 20;
-
-/* How often the work outstanding is asked for. Five seconds: it is a sampled aggregate rather than
- * a counter, and twelve readings of it is a minute of history to measure a rate over. */
+/* How often Activity's rows are read for the time left. */
 const MEASURE_EVERY = 5000;
 
 /* The sweep that is running, if one is, held here rather than on the screen that started it. */
@@ -547,37 +537,23 @@ class Sweep {
 		return Math.max(0, this.done - this.failed);
 	}
 
-	/* What the count has done lately, for working out how long the rest will take. */
-	#seen = $state<{ at: number; moments: number }[]>([]);
-
-	/* How much work is left, in moments, and when it was last asked for. */
-	#momentsLeft = $state(0);
+	/* Activity's rows, read while the scan runs, and the moment they were last asked for. */
+	#activity = new Queue();
 	#askedAt = 0;
+	#now = $state(Date.now() / 1000);
 
-	/* Roughly how long is left, in seconds, or null when there is nothing honest to say. */
-	get remaining(): number | null {
-		/* *Both of these have to be `$state` and it is not obvious why.** A getter is re-run
-		 * when something reactive it READ has changed, and this one returns on the first line
-		 * while the window is empty, which is every time it is called for the first twenty
-		 * seconds of a run. */
-		const first = this.#seen[0];
-		const last = this.#seen[this.#seen.length - 1];
-		if (!first || !last || this.left <= 0) return null;
-		const seconds = (last.at - first.at) / 1000;
-		const got_through = first.moments - last.moments;
-		if (seconds < LEAST_WATCHED || got_through <= 0) return null;
-		return Math.round(this.#momentsLeft / (got_through / seconds));
+	/** How long is left as Activity's Time left says it for faces: a range, or Calculating. */
+	get timeLeft(): string {
+		return stageTime(this.#activity.page, ['faces'], this.#now) ?? CALCULATING_FIRST_FILES;
 	}
 
-	/* Ask the server what is left, and remember it. */
+	/* Read Activity's rows again, at most every few seconds. */
 	async #measure(): Promise<void> {
 		const now = Date.now();
+		this.#now = now / 1000;
 		if (now - this.#askedAt < MEASURE_EVERY) return;
 		this.#askedAt = now;
-		const work = await workLeft().catch(() => null);
-		if (!work) return;
-		this.#momentsLeft = work.moments;
-		this.#seen = [...this.#seen, { at: now, moments: work.moments }].slice(-MOST_WATCHED);
+		await this.#activity.refresh();
 	}
 
 	/* Which watcher is the live one. A counter rather than an "am I watching" flag. */
@@ -597,8 +573,6 @@ class Sweep {
 		this.queueing = true;
 		this.failed = 0;
 		this.problem = null;
-		this.#seen = [];
-		this.#momentsLeft = 0;
 		this.#askedAt = 0;
 		this.#generation += 1;
 		void this.#watch(this.#generation, jobId);
@@ -621,7 +595,6 @@ class Sweep {
 		this.#generation += 1;
 		this.jobId = null;
 		this.queueing = false;
-		this.#seen = [];
 	}
 
 	/* What to say once a run is over. NOT the sweep's own note. */

@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Collection, Iterable, Mapping
+from functools import partial
 from itertools import pairwise
 from typing import NamedTuple
 
@@ -187,6 +188,8 @@ class Priced(NamedTuple):
     read: float | None = None
     #: How far either side of `seconds` the range reaches.
     swing: float = time_left.RATIO
+    #: The files left, a task each however many of the row's products a file lacks.
+    files: int | None = None
 
 
 def _seconds(
@@ -200,6 +203,7 @@ def _seconds(
     items: Mapping[Family, float],
     types_left: Mapping[str, float] | None = None,
     spare: bool = False,
+    tasks: float | None = None,
 ) -> Priced:
     """A row's seconds left, and what they were priced from: `alone` is each pass's work priced
     as it costs with no read beside it, `items` its items left. With `spare` workers in a pool
@@ -225,6 +229,7 @@ def _seconds(
         # A pass that has not measured a pace of its own is not priced at the read's: on a share
         # the read's workers mostly wait, and their pace is no measure of what the pass will get.
         return Priced(None, counting or not whole, pace, worked, None, read_seconds)
+    worked = _same_window(ledger, family, worked, pace, tasks)
     seconds: float | None = worked / pace
     if spare:
         slowest, job_type = _slowest(ledger, family, types_left or {}, worked / pace)
@@ -247,6 +252,34 @@ def _seconds(
             cheaper = alone.get(family)
         seconds = time_left.after_the_read(worked, pace, read_seconds, freed, cheaper)
     return Priced(seconds, counting or not whole, pace, worked, freed, read_seconds)
+
+
+def _same_window(
+    ledger: Ledger, family: Family, worked: float, pace: float, tasks: float | None
+) -> float:
+    """The worker seconds left from the minutes the pace is read over: the tasks left at the tasks
+    a second finished over those same minutes, times the pace. Items priced at the newest few
+    hundred finished, over a pace read across up to an hour, are two samples of different items.
+    Unchanged with no `tasks`: work of several kinds keeps its prices by kind."""
+    if not tasks:
+        return worked
+    rate = ledger.rate(family, time_left.ITEMS, time_left.rate_over(worked / pace))
+    if rate is None or rate.per_second <= 0:
+        return worked
+    return pace * tasks / rate.per_second
+
+
+def _tasks_left(
+    own: Mapping[Key, float], row: FamilyOfWork, work: Mapping[str, KindOfWork]
+) -> float | None:
+    """The pass's tasks left while a carrier of its products is going, a file a task however many
+    of them it lacks; None otherwise, and for work of more than one kind."""
+    if len({kind for _type, kind in own} - {ANY_KIND}) > 1 or _types_left(own, row, work):
+        return None
+    per_type: dict[str, float] = {}
+    for (job_type, _kind), n in own.items():
+        per_type[job_type] = per_type.get(job_type, 0.0) + n
+    return max(per_type.values(), default=0.0) or None
 
 
 #: The hours back a type's pace is compared hour with hour, for how far the next may swing.
@@ -346,7 +379,9 @@ async def say(
         row = answer[key]
         family = Family(key)
         if row.time_unknown == STALLED:
-            await ledger.said(family, None, None, None, row.waiting, done=row.done)
+            await ledger.said(
+                family, None, None, None, row.waiting, done=row.done, files_left=priced.files
+            )
             continue
         quick, slow = row.quick_seconds, row.slow_seconds
         unknown = quick is None or slow is None
@@ -363,6 +398,7 @@ async def say(
             seconds=priced.seconds,
             read=priced.read,
             measuring=unknown,
+            files_left=priced.files,
         )
 
 
@@ -415,11 +451,13 @@ async def priced_together(
     items = {family: sum(mine.values()) for family, mine in own.items()}
     spare = pool_bound and _spare(rows, workers)
     now = time.monotonic()
+    tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
+    price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
+    price = partial(price, counting=counting, alone=by_itself, items=items, spare=spare)
     for family, row in rows.items():
         types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
-        said = _seconds(
-            family, ledger, job, read_seconds, priced, counting, by_itself, items, types_left, spare
-        )
+        said = price(family, types_left=types_left, tasks=tasks.get(family))
+        said = said._replace(files=files_left(row, work))
         if family in stopped:
             _STEADY.forget(family)
             answer[family.value] = row.model_copy(
@@ -437,6 +475,12 @@ async def priced_together(
         _shown(answer, family, row, said, now, ledger)
         figures[family.value] = said
     return answer
+
+
+def files_left(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> int:
+    """The row's files left: a task makes every product a file lacks, so the most files any one of
+    its types waits for, not their sum."""
+    return max((kind.waiting or 0 for one in row.types if (kind := work.get(one))), default=0)
 
 
 def _unsettled(
