@@ -372,16 +372,38 @@
 			: DUPLICATE.copying(Math.round(copying.fraction * 100))
 	);
 
-	async function openDuplicate() {
-		duplicating = true;
-		copyProblem = null;
+	async function readPlan() {
 		try {
 			plan = await readDuplicatePlan();
 			copyProblem = plan.refusal ?? null;
 		} catch (error) {
+			plan = null;
 			copyProblem = sayRefusal(error, DUPLICATE.cannotMeasure);
 		}
 	}
+
+	async function openDuplicate() {
+		duplicating = true;
+		copyProblem = null;
+		await readPlan();
+	}
+
+	/* The server measures off the request: while it does, read again each second until the
+	   figures are in; each answer is a new plan, which sets the next read. */
+	const REREAD_MS = 1_000;
+	$effect(() => {
+		if (!duplicating || !plan?.measuring) return;
+		const again = setTimeout(() => void readPlan(), REREAD_MS);
+		return () => clearTimeout(again);
+	});
+
+	const picturesSize = $derived(
+		plan === null
+			? null
+			: plan.pictures_bytes === null
+				? `(${PANE.measuring})`
+				: size(plan.pictures_bytes)
+	);
 
 	async function duplicate() {
 		const name = copyName.trim();
@@ -570,10 +592,7 @@
 			/>
 			<!-- The whole width, so the switch sits on the pane's control column with the rows above. -->
 			<div class="whole">
-				<LabelledRow
-					label={DUPLICATE.pictures}
-					help={DUPLICATE.picturesHelp(plan === null ? null : size(plan.pictures_bytes))}
-				>
+				<LabelledRow label={DUPLICATE.pictures} help={DUPLICATE.picturesHelp(picturesSize)}>
 					<Switch label={DUPLICATE.pictures} bind:checked={copyPictures} disabled={copyStarting} />
 				</LabelledRow>
 			</div>

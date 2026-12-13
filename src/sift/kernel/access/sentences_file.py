@@ -64,10 +64,17 @@ def folder_of(to_rel_path: str, shown: str | None = None, folder_id: str | None 
 
 
 def moved(
-    by: str | None, to_rel_path: str, shown: str | None = None, folder_id: str | None = None
+    by: str | None,
+    to_rel_path: str,
+    shown: str | None = None,
+    folder_id: str | None = None,
+    top: Piece | None = None,
 ) -> Line:
-    """Where a file went. See `folder_of` for `shown` and `folder_id`."""
-    where = folder_of(to_rel_path, shown, folder_id)
+    """Where a file went. See `folder_of` for `shown` and `folder_id`; `top` is the library folder
+    itself, named for a move to its top where the reader may see it."""
+    where: Part = folder_of(to_rel_path, shown, folder_id)
+    if top is not None and where == THE_TOP:
+        where = top
     return _active(by, said("moved this file to ", where), said("this file was moved to ", where))
 
 

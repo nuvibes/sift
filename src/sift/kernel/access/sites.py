@@ -18,11 +18,13 @@ SITE_REACH = (
     " SELECT site_id, ancestor_id FROM reach_up"
 )
 
-#: The files a set of named sites reaches; `{ancestors}` is filled with constants only.
+#: The files a set of named sites reaches; `{ancestors}` is filled with constants only. CROSS JOIN
+#: keeps the walk from the sites reached to their Usernames to their files: the other way round,
+#: every filing in the library is read to find one Site's.
 FILES_SITES_REACH = (
-    "SELECT aa.asset_id FROM asset_usernames aa"  # noqa: S608
-    " JOIN usernames ac ON ac.id = aa.username_id"
-    " JOIN (" + SITE_REACH + ") reach ON reach.site_id = ac.site_id"
+    "SELECT aa.asset_id FROM (" + SITE_REACH + ") reach"  # noqa: S608
+    " CROSS JOIN usernames ac ON ac.site_id = reach.site_id"
+    " CROSS JOIN asset_usernames aa ON aa.username_id = ac.id"
     " WHERE reach.ancestor_id {ancestors}"
 )
 

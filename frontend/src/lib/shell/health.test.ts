@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { fetchHealth, serverBootId } from './health';
+import { fetchHealth, serverBootId, writingStopped } from './health';
 
 function answers(body: unknown, ok = true): void {
 	vi.stubGlobal(
@@ -280,5 +280,26 @@ describe('serverBootId', () => {
 		answers({ status: 'ok', boot: 12345 });
 
 		expect(await serverBootId()).toBeNull();
+	});
+});
+
+describe('whether the server has stopped writing to a damaged library', () => {
+	it('is said by the one word, to anybody', async () => {
+		answers({ status: 'ok', writing: 'stopped' });
+		expect(await writingStopped()).toBe(true);
+	});
+
+	it('is not read into an ordinary answer, a failed one or a network blip', async () => {
+		answers({ status: 'ok' });
+		expect(await writingStopped()).toBe(false);
+		answers({ status: 'ok', writing: 'stopped' }, false);
+		expect(await writingStopped()).toBe(false);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				throw new Error('offline');
+			})
+		);
+		expect(await writingStopped()).toBe(false);
 	});
 });

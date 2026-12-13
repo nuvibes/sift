@@ -646,129 +646,25 @@ test('a press lands on the cell even where its number sits', async ({ page }) =>
 });
 
 /*
- * Every preview stays inside the strip: a centred row that overflows cannot be scrolled back past
- * its start. Previews shrink today; `justify-content: safe center` guards the other side.
+ * A wall mounts the cells of its grid and nothing beside it, and no more videos than those cells: a
+ * browser opens about six connections to one server, and a wall past that queues every request.
  */
-test('every preview stays inside the strip, at any picture width', async ({ page }) => {
-	/* Wider than the strip can hold, registered after `serveLibrary` so it wins. */
-	const WIDE = { ...CLIP, width: 1920, height: 400 };
-	await page.route('**/api/assets?*', (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify({ items: [WIDE], total: 1, limit: 50, offset: 0 })
-		})
-	);
-	await page.route('**/api/assets/t1', (route) =>
-		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WIDE) })
-	);
-
-	await page.goto('/theater');
-	await expect(cells(page)).toHaveCount(2);
-	await chooseLayout(page, 'Stage View 1x1');
-	await expect(cells(page)).toHaveCount(6);
-	await settled(page);
-	await stopped(page, cells(page).nth(5));
-
-	const escaped = await page.evaluate(() => {
-		const strip = document.querySelector('.strip');
-		if (!strip) return null;
-		// Wound back to the start.
-		strip.scrollLeft = 0;
-		const box = strip.getBoundingClientRect();
-		const out: string[] = [];
-		for (const cell of strip.querySelectorAll('section[aria-label^="Cell "]')) {
-			const at = cell.getBoundingClientRect();
-			if (at.left < box.left - 1 || at.right > box.right + 1) {
-				out.push(
-					`${cell.getAttribute('aria-label')} runs from ${Math.round(at.left)} to ` +
-						`${Math.round(at.right)} in a strip from ${Math.round(box.left)} to ${Math.round(box.right)}`
-				);
-			}
-		}
-		return out;
-	});
-
-	expect(escaped, 'no strip was drawn').not.toBeNull();
-	expect(escaped, 'a preview is outside the strip and cannot be scrolled to').toEqual([]);
-});
-
-/* The strip takes the foot while the chrome is hidden, and its top and the feeds hold still. */
-test('the strip grows into the foot while the chrome is hidden, and the feeds above it hold still', async ({
+test('every layout mounts only the cells of its grid, and no more videos than they are', async ({
 	page
 }) => {
-	const PORTRAIT = { ...CLIP, width: 1080, height: 1920 };
-	await page.route('**/api/assets?*', (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify({ items: [PORTRAIT], total: 1, limit: 50, offset: 0 })
-		})
-	);
-	await page.route('**/api/assets/t1', (route) =>
-		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PORTRAIT) })
-	);
-	await page.setViewportSize({ width: 1800, height: 1000 });
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
-	await chooseLayout(page, 'Stage View 1x3');
-	await expect(cells(page)).toHaveCount(8);
-
-	await page.keyboard.press('f');
-	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	await page.keyboard.press('b');
-	await expect(page.locator('.stage-bar')).toBeHidden();
-	await settled(page);
-	await stopped(page, page.locator('.strip'));
-
-	const measure = () =>
-		page.evaluate(() => {
-			const round = (n: number) => Math.round(n * 10) / 10;
-			const wall = document.querySelector('.wall')!.getBoundingClientRect();
-			const strip = document.querySelector('.strip')!.getBoundingClientRect();
-			const bar = document.querySelector('.stage-bar')?.getBoundingClientRect();
-			return {
-				wallBottom: round(wall.bottom),
-				stripTop: round(strip.top),
-				stripBottom: round(strip.bottom),
-				stripTall: round(strip.height),
-				barTop: bar ? round(bar.top) : null,
-				feeds: [...document.querySelectorAll('.grid section[aria-label^="Cell "]')].map((one) => {
-					const box = one.getBoundingClientRect();
-					return [round(box.left), round(box.top), round(box.width), round(box.height)];
-				})
-			};
-		});
-
-	const hidden = await measure();
-	expect(
-		Math.abs(hidden.wallBottom - hidden.stripBottom),
-		`the strip stops ${(hidden.wallBottom - hidden.stripBottom).toFixed(1)}px short of the foot`
-	).toBeLessThanOrEqual(1);
-
-	/* Reached for, then rested on, which holds it up whatever the idle clock says. */
-	await reachFor(page, 'bottom', page.locator('.stage-bar'));
-	await page.locator('.stage-bar').hover();
-	await stopped(page, page.locator('.strip'));
-	const up = await measure();
-
-	expect(up.barTop, 'the bar is not drawn').not.toBeNull();
-	expect(up.stripBottom, 'the strip sits behind the bar').toBeLessThanOrEqual(up.barTop! + 1);
-	expect(hidden.stripTall, 'the previews did not grow into the band').toBeGreaterThan(
-		up.stripTall + 20
-	);
-	expect(
-		Math.abs(up.stripTop - hidden.stripTop),
-		'the strip slid rather than grew'
-	).toBeLessThanOrEqual(1);
-	/* The feeds start lower with the top bar back; the seam with the strip does not move. */
-	expect(up.feeds.length).toBe(hidden.feeds.length);
-	for (const [at, feed] of up.feeds.entries()) {
-		const before = hidden.feeds[at]!;
-		expect(
-			Math.abs(feed[1]! + feed[3]! - (before[1]! + before[3]!)),
-			`feed ${at + 1}'s foot moved when the chrome came back`
-		).toBeLessThanOrEqual(1);
+	for (const [named, count] of [
+		['Grid 1x1', 1],
+		['Grid 1x2 (P)', 2],
+		['Grid 1x3', 3],
+		['Grid 1x2 (L)', 2],
+		['Grid 2x2', 4]
+	] as const) {
+		await chooseLayout(page, named);
+		await expect(cells(page), named).toHaveCount(count);
+		await expect(page.locator('.grid section[aria-label^="Cell "]'), named).toHaveCount(count);
+		expect(await page.locator('video').count(), named).toBeLessThanOrEqual(count);
 	}
 });
 

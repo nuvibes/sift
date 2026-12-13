@@ -1715,3 +1715,48 @@ def test_a_tool_with_no_job_or_an_unreadable_one_read_nothing_we_can_say() -> No
         assert sp._read_bytes(process) == 0
     finally:
         sp._JOBS.pop(process, None)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a priority is set again only on Windows")
+def test_a_childs_priority_is_set_and_read_through_its_own_id() -> None:
+    import subprocess as std
+
+    child = std.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    held = sp.PriorityHandle(child.pid)
+    try:
+        assert held.held
+        assert held.set(sp.Priority.BACKGROUND)
+        assert held.read() == std.BELOW_NORMAL_PRIORITY_CLASS
+        assert held.set(sp.Priority.NORMAL)
+        assert held.read() == std.NORMAL_PRIORITY_CLASS
+        assert held.step_aside()
+        assert held.disk_and_memory() == (sp.IO_PRIORITY_VERY_LOW, sp.MEMORY_PRIORITY_VERY_LOW)
+    finally:
+        held.close()
+        held.close()
+        child.kill()
+        child.wait(10)
+
+
+def test_a_priority_that_cannot_be_reached_is_said_as_such() -> None:
+    nobody = sp.PriorityHandle(0)
+    assert not nobody.held
+    assert not nobody.set(sp.Priority.NORMAL)
+    assert nobody.read() is None
+    assert not nobody.step_aside()
+    assert nobody.disk_and_memory() is None
+    nobody.close()
+
+
+def test_no_priority_handle_is_opened_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[int] = []
+
+    class _Opens:
+        def OpenProcess(self, *args: object) -> int:
+            opened.append(1)
+            return 7
+
+    monkeypatch.setattr(sp, "_job_api", _Opens)
+    monkeypatch.setattr(sp, "_UNIX_PRIORITY_TOOLS", True)
+    assert not sp.PriorityHandle(os.getpid()).held
+    assert opened == []

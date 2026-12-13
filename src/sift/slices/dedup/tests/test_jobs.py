@@ -15,12 +15,18 @@ import pytest
 
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue, registered_handlers
+from sift.kernel.jobs import Family, JobContext, JobQueue, register_handler, registered_handlers
+from sift.slices.dedup import matcher as matcher_module
 from sift.slices.dedup import schema
 from sift.slices.dedup import service as service_module
 from sift.slices.dedup.grouping import group_pairs
-from sift.slices.dedup.jobs import DEDUP_SCAN, dedup_scan, register_handlers
-from sift.slices.dedup.matcher import VIDEO_HEX, Matcher
+from sift.slices.dedup.jobs import (
+    DEDUP_SCAN,
+    POSTPONED_LONGEST_SECONDS,
+    dedup_scan,
+    register_handlers,
+)
+from sift.slices.dedup.matcher import VIDEO_HEX, Matcher, Pair, _parsed
 from sift.slices.dedup.service import DedupService
 from sift.slices.dedup.tests.conftest import Library
 from sift.slices.dedup.tests.test_dedup import dials
@@ -94,7 +100,22 @@ async def test_the_plan_is_what_the_sweep_files_and_writes_nothing(
     assert (await service.plan()).pairs == ()
 
 
-async def test_a_settle_over_unchanged_fingerprints_compares_nothing_and_says_why(
+async def _a_pass(
+    job_queue: JobQueue, service: DedupService, requested_by: str | None = None, **kwargs: Any
+) -> str:
+    """One scan run the way a worker runs it; the note it left."""
+    await job_queue.enqueue(DEDUP_SCAN, {}, requested_by=requested_by)
+    claimed = await job_queue.claim("worker-one")
+    assert claimed is not None and claimed.type == DEDUP_SCAN
+    await dedup_scan(
+        JobContext(job=claimed, worker_id="worker-one", queue=job_queue), service=service, **kwargs
+    )
+    await job_queue.complete(claimed.id, "worker-one")
+    row = await job_queue.get(claimed.id)
+    return str(row.note) if row is not None else ""
+
+
+async def test_a_settle_over_unchanged_fingerprints_reads_one_row_and_compares_nothing(
     temp_db: Database,
     service: DedupService,
     managed: Library,
@@ -103,46 +124,179 @@ async def test_a_settle_over_unchanged_fingerprints_compares_nothing_and_says_wh
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A whole-library comparison runs every fifteen minutes of an import and on a large library takes
-    over a minute for no new pair; with every fingerprint as the last pass found it, it is a read
-    and a digest. A fingerprint changed, its version included, or a press, compares again."""
+    """A whole-library read of every fingerprint costs over a second on a large library and a
+    comparison more; with no fingerprint written since the last scan neither happens. A
+    fingerprint changed, its version included, or a press, compares again."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_NEAR, second.asset.id))
     register_handlers(service=service)
     compared: list[int] = []
+    read: list[int] = []
     find = Matcher.find
+    fingerprints = DuplicateReads.fingerprints
 
-    def counted(matcher: Matcher, fingerprints: Any) -> Any:
-        compared.append(len(fingerprints))
-        return find(matcher, fingerprints)
+    def counted(matcher: Matcher, rows: Any) -> Any:
+        compared.append(len(rows))
+        return find(matcher, rows)
+
+    async def reading(reads: DuplicateReads, **kwargs: Any) -> Any:
+        rows = await fingerprints(reads, **kwargs)
+        read.append(len(rows))
+        return rows
 
     monkeypatch.setattr(Matcher, "find", counted)
+    monkeypatch.setattr(DuplicateReads, "fingerprints", reading)
 
-    async def a_pass(requested_by: str | None = None) -> float:
-        await job_queue.enqueue(DEDUP_SCAN, {}, requested_by=requested_by)
-        claimed = await job_queue.claim("worker-one")
-        assert claimed is not None
-        began = time.monotonic()
-        await dedup_scan(
-            JobContext(job=claimed, worker_id="worker-one", queue=job_queue), service=service
-        )
-        await job_queue.complete(claimed.id, "worker-one")
-        return time.monotonic() - began
-
-    await a_pass()
-    assert compared == [2]
-    assert await a_pass() < 2.0
-    assert compared == [2], "nothing changed: nothing compared"
+    await _a_pass(job_queue, service)
+    assert compared == [2] and read == [2]
+    assert await _a_pass(job_queue, service) == "Found no new pairs to review."
+    assert compared == [2] and read == [2], "nothing changed: no fingerprint read, none compared"
+    # A write that moves nothing the scan compares is not a change.
+    await temp_db.execute("UPDATE assets SET title = 'x' WHERE id = ?", (first.asset.id,))
+    await _a_pass(job_queue, service)
+    assert read == [2]
     await temp_db.execute(
         "UPDATE assets SET fingerprint_version = 1, phash = ? WHERE id = ?",
         (_PHASH, second.asset.id),
     )
-    await a_pass()
+    await _a_pass(job_queue, service)
     assert compared == [2, 2], "a fingerprint taken again is compared"
-    await a_pass(requested_by="u1")
+    await _a_pass(job_queue, service, requested_by="u1")
     assert compared == [2, 2, 2], "a press always compares"
+
+
+async def test_the_marks_count_each_write_to_what_a_scan_compares_and_nothing_else(
+    temp_db: Database, service: DedupService, managed: Library, add_file: Any
+) -> None:
+    """Kept by triggers on `assets`, so every writer counts, in the transaction of its write."""
+    first = await add_file(managed, "one.jpg", "accepted.jpg")
+    before = await service.fingerprint_changes()
+    await temp_db.execute("UPDATE assets SET title = 'x' WHERE id = ?", (first.asset.id,))
+    assert await service.fingerprint_changes() == before, "no fingerprint yet, nothing moved"
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
+    assert await service.fingerprint_changes() == before + 1
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
+    await temp_db.execute("UPDATE assets SET title = 'y' WHERE id = ?", (first.asset.id,))
+    assert await service.fingerprint_changes() == before + 1, "the same value written moves nothing"
+    for statement, value in (
+        ("UPDATE assets SET size_bytes = ? WHERE id = ?", 7),
+        ("UPDATE assets SET duration_ms = ? WHERE id = ?", 9),
+        ("UPDATE assets SET oshash = ? WHERE id = ?", "ab"),
+    ):
+        await temp_db.execute(statement, (value, first.asset.id))
+    assert await service.fingerprint_changes() == before + 4
+    await temp_db.execute("DELETE FROM assets WHERE id = ?", (first.asset.id,))
+    assert await service.fingerprint_changes() == before + 5
+
+
+async def test_a_library_from_before_the_marks_gains_them_at_zero(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        for statement in (
+            "DROP TRIGGER dedup_fingerprint_added",
+            "DROP TRIGGER dedup_fingerprint_removed",
+            "DROP TRIGGER dedup_fingerprint_moved",
+        ):
+            await connection.execute(statement)
+        await connection.execute("DROP TABLE dedup_fingerprint_marks")
+        await schema.initialize(connection, on_disk=4)
+    row = await temp_db.fetch_one("SELECT changes FROM dedup_fingerprint_marks")
+    assert row is not None and row["changes"] == 0
+    triggers = await temp_db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'assets'"
+        " AND name LIKE 'dedup_%'"
+    )
+    assert len(triggers) == 3
+
+
+async def test_an_import_in_flight_puts_the_scan_off_and_its_end_compares_once(
+    temp_db: Database,
+    service: DedupService,
+    managed: Library,
+    add_file: Any,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every fingerprint written asks for a settle; while the passes writing them still have work,
+    a settle reads nothing, compares nothing and asks again, so an import is compared once."""
+    first = await add_file(managed, "one.jpg", "accepted.jpg")
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
+    register_handlers(service=service)
+
+    async def fingerprint(context: JobContext) -> None:
+        return None
+
+    register_handler(
+        "fingerprint_file", fingerprint, name="Fingerprinting", family=Family.FINGERPRINT
+    )
+    compared: list[int] = []
+    find = Matcher.find
+
+    def counted(matcher: Matcher, rows: Any) -> Any:
+        compared.append(len(rows))
+        return find(matcher, rows)
+
+    monkeypatch.setattr(Matcher, "find", counted)
+    writing = await job_queue.enqueue("fingerprint_file", {"asset_id": first.asset.id})
+    await temp_db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (writing,))
+
+    assert await _a_pass(job_queue, service) == "Waiting for the files still being read."
+    assert compared == []
+    waiting = await temp_db.fetch_all(
+        "SELECT id FROM jobs WHERE type = ? AND state = 'queued'", (DEDUP_SCAN,)
+    )
+    assert len(waiting) == 1, "asked again, for when the import settles"
+    await temp_db.execute("UPDATE jobs SET state = 'done' WHERE id = ?", (writing,))
+    await temp_db.execute("UPDATE jobs SET run_after = NULL WHERE id = ?", (str(waiting[0]["id"]),))
+    claimed = await job_queue.claim("worker-one")
+    assert claimed is not None and claimed.type == DEDUP_SCAN
+    await dedup_scan(
+        JobContext(job=claimed, worker_id="worker-one", queue=job_queue), service=service
+    )
+    assert compared == [1], "the import ended: compared once"
+
+
+async def test_a_scan_is_put_off_an_hour_at_most_and_a_press_never(
+    temp_db: Database,
+    service: DedupService,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    register_handlers(service=service)
+
+    async def fingerprint(context: JobContext) -> None:
+        return None
+
+    register_handler(
+        "fingerprint_file", fingerprint, name="Fingerprinting", family=Family.FINGERPRINT
+    )
+    writing = await job_queue.enqueue("fingerprint_file", {"asset_id": "a"})
+    await temp_db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (writing,))
+    compared: list[int] = []
+
+    def counted(matcher: Matcher, rows: Any) -> list[Pair]:
+        compared.append(1)
+        return []
+
+    monkeypatch.setattr(Matcher, "find", counted)
+    now = [1000.0]
+
+    async def at(seconds: float, requested_by: str | None = None) -> str:
+        now[0] = 1000.0 + seconds
+        await temp_db.execute("DELETE FROM jobs WHERE type = ?", (DEDUP_SCAN,))
+        return await _a_pass(job_queue, service, requested_by, clock=lambda: now[0])
+
+    assert await at(0) == "Waiting for the files still being read."
+    assert await at(POSTPONED_LONGEST_SECONDS - 1) == "Waiting for the files still being read."
+    assert await at(0, requested_by="u1") == "Found no new pairs to review."
+    assert compared == [1], "a press compares while the import runs"
+    assert await at(10) == "Waiting for the files still being read.", "the wait starts again"
+    assert await at(10 + POSTPONED_LONGEST_SECONDS) == "Found no new pairs to review."
+    assert compared == [1], "compared nothing: no fingerprint moved since the press"
 
 
 # --- the corners ------------------------------------------------------------------------------
@@ -236,15 +390,15 @@ def test_three_copies_of_one_video_produce_every_pair_between_them() -> None:
 
 def test_two_fingerprints_that_cannot_be_compared_do_not_agree() -> None:
     """Fingerprints that cannot be compared do not agree, asserted at the comparison."""
-    matcher = Matcher()
     a_frame = "0123456789abcdef"
     a_video = a_frame * 30
 
-    assert matcher._distance(a_frame, a_video) is None
-    assert matcher._agree(a_frame, a_video) is False
-    assert matcher._agree("", "") is False
+    kept, words = _parsed([a_frame, a_video, "", None, "0123456789abcdeg", a_frame.upper()], 16)
+    assert kept.tolist() == [0, 5], "only the frames of the right width that are hex are compared"
+    assert words[:, 0].tolist() == [0x0123456789ABCDEF, 0x0123456789ABCDEF]
+    assert Matcher()._frames_apart(a_frame, a_video) is None
     # And the comparison it is standing in for still works on things that are comparable.
-    assert matcher._agree(a_frame, a_frame) is True
+    assert Matcher()._frames_apart(a_video, a_video) == 0
 
 
 def test_two_videos_with_the_same_digest_never_become_a_pair() -> None:
@@ -348,11 +502,11 @@ class _Handed(DuplicateReads):
 
 
 async def test_the_comparison_leaves_the_event_loop(
-    temp_db: Database, recorder: Any, clock: Any
+    temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The comparison runs off the event loop: a watcher task wakes many times during the scan.
-    Ten thousand videos spread over the 64-bit space, so nothing is filed and the fold is what is
-    timed; the duration is asserted so a fast machine says so."""
+    A thousand videos spread over the 64-bit space, so nothing is filed, and a comparison made to
+    block for a while, since the real one is over too soon for a count of wake-ups to mean much."""
     await temp_db.initialize_schema()
     rng = random.Random(7)
     rows = [
@@ -364,9 +518,16 @@ async def test_the_comparison_leaves_the_event_loop(
             videohash=None,
             video_phash=f"{rng.getrandbits(64):016x}",
         )
-        for position in range(10_000)
+        for position in range(1_000)
     ]
     service = DedupService(temp_db, _Handed(temp_db, rows), recorder, clock=clock.now)
+    find = Matcher.find
+
+    def blocking(matcher: Matcher, fingerprints: Any) -> Any:
+        time.sleep(0.2)
+        return find(matcher, fingerprints)
+
+    monkeypatch.setattr(Matcher, "find", blocking)
 
     woken = 0
 
@@ -457,11 +618,201 @@ async def test_a_pair_filed_between_the_plan_and_the_write_is_not_counted_or_res
     assert await service.scan() == 1
     await temp_db.execute("UPDATE dedup_candidates SET status = 'dismissed'")
 
-    async def _planned_before() -> object:
+    async def _planned_before(_: object) -> object:
         return planned
 
-    monkeypatch.setattr(service, "plan", _planned_before)
+    monkeypatch.setattr(service, "_planned", _planned_before)
 
-    assert await service.scan() == 0
+    assert await service.scan(whole=True) == 0
     rows = await temp_db.fetch_all("SELECT status FROM dedup_candidates")
     assert [row["status"] for row in rows] == ["dismissed"]
+
+
+async def test_a_scan_files_its_pairs_a_batch_per_write_and_has_the_groups_ready(
+    temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Five alike pictures are ten pairs, filed two to a write, and a pair already answered keeps
+    its answer; the groups are ready again before anybody asks."""
+    await temp_db.initialize_schema()
+    names = [f"asset-{one}" for one in range(5)]
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO assets (id, identity, media_type, size_bytes, added_at)"
+            " VALUES (?, ?, 'image', 1000, 1)",
+            [(name, f"digest-{name}") for name in names],
+        )
+        await connection.execute(
+            "INSERT INTO dedup_candidates (id, asset_a, asset_b, method, distance, status,"
+            " created_at) VALUES ('answered', 'asset-0', 'asset-1', 'phash', 1, 'dismissed', 1)"
+        )
+    alike = [f"{int(_PHASH, 16) ^ (1 << one):016x}" for one in range(5)]
+    rows = [
+        Fingerprint(name, f"digest-{name}", "image", value, None)
+        for name, value in zip(names, alike, strict=True)
+    ]
+    service = DedupService(temp_db, _Handed(temp_db, rows), recorder, clock=clock.now)
+    monkeypatch.setattr(service_module, "FILED_PER_WRITE", 2)
+    writes: list[int] = []
+    file = service._file
+
+    async def counted(pairs: Any) -> int:
+        writes.append(len(pairs))
+        return await file(pairs)
+
+    monkeypatch.setattr(service, "_file", counted)
+    assert await service.groups(dials()) == []
+
+    # The pair already answered is planned again, as one filed by another scan meanwhile would be.
+    planned = await service.plan()
+    monkeypatch.setattr(service, "_planned", lambda _: _answered(planned, "asset-0", "asset-1"))
+    assert await service.scan() == 9
+
+    assert writes == [2, 2, 2, 2, 2]
+    (status,) = await temp_db.fetch_all("SELECT status FROM dedup_candidates WHERE id = 'answered'")
+    assert status["status"] == "dismissed"
+
+    async def recomputed(_: Any) -> Any:
+        raise AssertionError("the scan left the groups to the next screen that asks")
+
+    monkeypatch.setattr(service, "_grouped", recomputed)
+    assert len(await service.groups(dials())) == 1
+
+
+async def _answered(
+    planned: service_module.DuplicatePlan, first: str, second: str
+) -> service_module.DuplicatePlan:
+    pair = Pair(asset_a=first, asset_b=second, method="phash", distance=1)
+    return service_module.DuplicatePlan(compared=planned.compared, pairs=(pair, *planned.pairs))
+
+
+async def _triggers(db: Database) -> set[str]:
+    rows = await db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'assets'"
+        " AND name LIKE 'dedup_%'"
+    )
+    return {str(row["name"]) for row in rows}
+
+
+async def test_a_trigger_gone_is_put_back_and_the_next_settle_compares_the_whole_library(
+    temp_db: Database,
+    service: DedupService,
+    managed: Library,
+    add_file: Any,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rebuild of `assets` drops its triggers, and an uncounted write would otherwise read as
+    nothing changed for the life of the process: the settle checks them before it skips, puts
+    them back and compares everything; a boot puts them back too."""
+    first = await add_file(managed, "one.jpg", "accepted.jpg")
+    second = await add_file(managed, "two.png", "accepted.png")
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
+    register_handlers(service=service)
+    compared: list[int] = []
+    find = Matcher.find
+
+    def counted(matcher: Matcher, rows: Any) -> Any:
+        compared.append(len(rows))
+        return find(matcher, rows)
+
+    monkeypatch.setattr(Matcher, "find", counted)
+    await _a_pass(job_queue, service)
+    assert compared == [1]
+    await temp_db.execute("DROP TRIGGER dedup_fingerprint_moved")
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_NEAR, second.asset.id))
+    assert await _a_pass(job_queue, service) == "Found 1 new pairs to review."
+    assert compared == [1, 2], "the whole library, not the list the gone trigger never kept"
+    assert await _triggers(temp_db) == set(schema.MARK_TRIGGERS)
+    assert await service.index.indexed() is not None, "built again by that scan"
+
+    await temp_db.execute("DROP TRIGGER dedup_fingerprint_added")
+    await temp_db.initialize_schema()
+    assert await _triggers(temp_db) == set(schema.MARK_TRIGGERS), "and at every boot"
+    assert await service.index.indexed() is None
+
+
+async def test_a_new_identity_is_a_change_and_the_scan_files_what_a_whole_scan_files(
+    temp_db: Database,
+    service: DedupService,
+    managed: Library,
+    add_file: Any,
+) -> None:
+    """A file found to hold other bytes is listed and counted like any fingerprint write, so the
+    scan of the files that changed compares it again: here against a pair since cleared."""
+    first = await add_file(managed, "one.jpg", "accepted.jpg")
+    second = await add_file(managed, "two.png", "accepted.png")
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
+    await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_NEAR, second.asset.id))
+    rng = random.Random(5)
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO assets (id, identity, media_type, phash, added_at)"
+            " VALUES (?, ?, 'image', ?, 0)",
+            [(f"s{at}", f"id-s{at}", f"{rng.getrandbits(64):016x}") for at in range(12)],
+        )
+    await service.scan()
+    await temp_db.execute("DELETE FROM dedup_candidates")
+    before = await service.fingerprint_changes()
+    await temp_db.execute("UPDATE assets SET identity = 'other' WHERE id = ?", (second.asset.id,))
+    assert await service.fingerprint_changes() == before + 1
+    listed = await temp_db.fetch_all("SELECT asset_id FROM dedup_changed")
+    assert [row["asset_id"] for row in listed] == [second.asset.id]
+    whole = (await service.plan()).pairs
+    read = service.index.rows_read
+    assert await service.scan() == 1
+    assert service.index.rows_read > read, "the changed file alone was compared"
+    rows = await temp_db.fetch_all("SELECT asset_a, asset_b, method FROM dedup_candidates")
+    assert [(row["asset_a"], row["asset_b"], row["method"]) for row in rows] == [
+        (pair.asset_a, pair.asset_b, pair.method) for pair in whole
+    ]
+
+
+@pytest.mark.parametrize("ended", ["failed", "canceled"])
+async def test_an_import_that_failed_or_was_canceled_puts_nothing_off(
+    temp_db: Database,
+    service: DedupService,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    ended: str,
+) -> None:
+    register_handlers(service=service)
+
+    async def fingerprint(context: JobContext) -> None:
+        return None
+
+    register_handler(
+        "fingerprint_file", fingerprint, name="Fingerprinting", family=Family.FINGERPRINT
+    )
+    writing = await job_queue.enqueue("fingerprint_file", {"asset_id": "a"})
+    await temp_db.execute("UPDATE jobs SET state = ? WHERE id = ?", (ended, writing))
+    assert await _a_pass(job_queue, service) == "Found no new pairs to review."
+
+
+def test_gifs_sharing_a_frame_are_paired_a_share_at_a_time_with_the_same_pairs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame many GIFs share makes sides with the square of their number; past the bound the
+    GIFs are paired a share at a time, and the pairs are the ones a single pass finds."""
+    import numpy as np
+
+    rng = np.random.default_rng(11)
+    words = rng.integers(0, 2**63, size=(60, matcher_module.VIDEO_FRAMES), dtype=np.int64)
+    words = words.view(np.uint64)
+    words[:, 0] = np.uint64(0x0123456789ABCDEF)
+    words[40:] = words[:20] ^ np.uint64(0b101)
+    words[45, 3:9] ^= np.uint64(0xFFFF0000)
+    once = matcher_module._loop_candidates(words)
+    assert len(once) == 20
+    shares: list[int] = []
+    cut = matcher_module._shares
+
+    def counted(load: Any) -> Any:
+        for share in cut(load):
+            shares.append(int(share.sum()))
+            yield share
+
+    monkeypatch.setattr(matcher_module, "LOOP_SIDES", 40)
+    monkeypatch.setattr(matcher_module, "_shares", counted)
+    assert matcher_module._loop_candidates(words) == once
+    assert len(shares) > 2 and sum(shares) == len(words)

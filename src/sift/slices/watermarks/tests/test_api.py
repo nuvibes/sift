@@ -170,3 +170,15 @@ async def test_files_being_read_count_identifys_tasks_for_arriving_files(
             return {"identify_file": 3, "watermark_read": 2, "thumbnail": 7}
 
     assert await router._reading(_Queue()) == 5
+
+
+def test_the_running_service_asks_the_folders_as_the_pass_does(client: TestClient) -> None:
+    """Settings' figure leaves out a file only in a folder refusing this read, as the pass does,
+    so the app hands the service the import policy's answer rather than the default of none."""
+    from sift.kernel import wiring
+    from sift.slices.watermarks import SERVICE
+    from sift.slices.watermarks import service as marks
+
+    running = wiring.part_of_app(client.app, SERVICE)  # type: ignore[arg-type]
+
+    assert running._within is not marks._every_folder_wants_it

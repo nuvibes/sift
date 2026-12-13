@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { components } from '$lib/api/schema';
 
-import { bandsOf, organizeCrumbs, tabsFor, titleOf } from './bands';
+import { bandsOf, counting, organizeCrumbs, tabsFor, titleOf, unsettledOf } from './bands';
 
 /* The seven fields of the server's own queue that these two rules read, taken FROM it rather
  * than written out again beside it. */
@@ -164,6 +164,40 @@ describe('a group is one card', () => {
 		]);
 
 		expect(band.cards[0].count).toBe(10);
+	});
+});
+
+describe('a card whose piles are still being counted', () => {
+	it('adds up only the piles that are counted, and is counting while one of its work is not', () => {
+		const [band] = bandsOf([
+			queue({ name: 'duplicates', group: 'duplicates', count: 40 }),
+			queue({ name: 'copies', group: 'duplicates', count: null })
+		]);
+
+		expect(band.cards[0].count).toBe(40);
+		expect(counting(band.cards[0])).toBe(true);
+	});
+
+	it('is not counting once every work pile has a number, nought included', () => {
+		const [band] = bandsOf([
+			queue({ name: 'unidentified', group: 'faces', count: 0 }),
+			queue({ name: 'identified', band: 'record', pending: false, group: 'faces', count: null })
+		]);
+
+		expect(band.cards[0].count).toBe(0);
+		expect(counting(band.cards[0])).toBe(false);
+	});
+
+	it("names the card's piles whose answer is not this moment's, and no other", () => {
+		const card = {
+			queues: [
+				{ name: 'duplicates', settled: false },
+				{ name: 'copies', settled: true },
+				{ name: 'filed', settled: false }
+			]
+		};
+
+		expect(unsettledOf(card)).toEqual(['duplicates', 'filed']);
 	});
 });
 

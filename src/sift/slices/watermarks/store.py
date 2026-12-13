@@ -109,9 +109,12 @@ _REFUSE = (
 _FORGET_SCANS = "DELETE FROM watermark_scans"
 _FORGET_READS = "DELETE FROM watermark_reads"
 
-#: Only this feature's tables, never `assets`: an upper bound on the catch-up count.
+#: The page rule of `catalog.unread_by_picture_among` as a condition, so the count is the files the
+#: pass opens: a picture to crop from, no scan of this content at this revision or a reading by an
+#: older matcher, not refused.
 _LACKS_READING = (
-    "(NOT EXISTS (SELECT 1 FROM watermark_scans s"
+    "a.width IS NOT NULL AND a.height IS NOT NULL"
+    " AND (NOT EXISTS (SELECT 1 FROM watermark_scans s"
     " WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)"
     " OR EXISTS (SELECT 1 FROM watermark_reads m"
     " WHERE m.asset_id = a.id AND m.matcher_version IS NOT ?))"
@@ -145,14 +148,15 @@ class Store:
 
     async def unread(self, revision: str, *, limit: int = PAGE) -> list[str]:
         """Files nothing has looked at yet, asked of the kernel: `assets` carries permissions."""
-        return await catalog.unread_by_picture(self._db, revision, limit=limit)
-
-    async def unread_count(self, revision: str, *, limit: int = PAGE) -> int:
-        return await catalog.count_unread_by_picture(self._db, revision, limit=limit)
+        return await catalog.unread_by_picture(
+            self._db, revision, matcher=signatures.MATCHER_VERSION, limit=limit
+        )
 
     async def unread_among(self, revision: str, asset_ids: Sequence[str]) -> set[str]:
         """Which of these files nothing has looked at yet, by the sweep's own rule."""
-        return await catalog.unread_by_picture_among(self._db, revision, asset_ids)
+        return await catalog.unread_by_picture_among(
+            self._db, revision, asset_ids, matcher=signatures.MATCHER_VERSION
+        )
 
     def lack(self, revision: str) -> Lack:
         """Not read at this revision, as one term of the catch-up count (see `_LACKS_READING`)."""

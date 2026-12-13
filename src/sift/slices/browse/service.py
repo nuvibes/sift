@@ -187,20 +187,7 @@ class BrowseService:
         limit: int,
     ) -> list[FacetCount]:
         """How many files this query reaches carry each value of one dimension, cached."""
-        where, bound = asset_filter.predicate()
-        # What this user may see and the word index move with or without an announcement.
-        key = (
-            viewer.id,
-            viewer.cache_stamp,
-            viewer.show_hidden,
-            viewer.concealment,
-            await self._access.words_stand_on(viewer),
-            facet,
-            hidden_only,
-            limit,
-            where,
-            tuple(sorted((name, repr(value)) for name, value in bound.items())),
-        )
+        key = await self._facet_key(viewer, facet, asset_filter, hidden_only, limit)
 
         async def count() -> list[FacetCount]:
             return await self._access.facet_counts(
@@ -213,6 +200,67 @@ class BrowseService:
             )
 
         return await self._kept_for(viewer).facets.get(key, current_mark(), count)
+
+    async def facet_columns(
+        self,
+        viewer: Viewer,
+        facets: Sequence[str],
+        *,
+        asset_filter: AssetFilter,
+        hidden_only: bool,
+        limit: int,
+    ) -> dict[str, list[FacetCount]]:
+        """`facets` of several dimensions, each kept as that one's own: the first not kept reads
+        it and every one after it in one go (`facet_columns`)."""
+        mark = current_mark()
+        read: dict[str, list[FacetCount]] = {}
+        answered: dict[str, list[FacetCount]] = {}
+        wanted = list(dict.fromkeys(facets))
+        for at, facet in enumerate(wanted):
+            key = await self._facet_key(viewer, facet, asset_filter, hidden_only, limit)
+
+            async def count(
+                rest: Sequence[str] = wanted[at:], one: str = facet
+            ) -> list[FacetCount]:
+                if one not in read:
+                    read.update(
+                        await self._access.facet_columns(
+                            viewer,
+                            rest,
+                            asset_filter=asset_filter,
+                            hidden_only=hidden_only,
+                            limit=limit,
+                            words=await self._words(viewer, asset_filter),
+                        )
+                    )
+                return read[one]
+
+            answered[facet] = await self._kept_for(viewer).facets.get(key, mark, count)
+        return answered
+
+    async def _facet_key(
+        self,
+        viewer: Viewer,
+        facet: str,
+        asset_filter: AssetFilter,
+        hidden_only: bool,
+        limit: int,
+    ) -> Hashable:
+        """What a kept column answers: what this user may see and the word index move with or
+        without an announcement."""
+        where, bound = asset_filter.predicate()
+        return (
+            viewer.id,
+            viewer.cache_stamp,
+            viewer.show_hidden,
+            viewer.concealment,
+            await self._access.words_stand_on(viewer),
+            facet,
+            hidden_only,
+            limit,
+            where,
+            tuple(sorted((name, repr(value)) for name, value in bound.items())),
+        )
 
     async def page(
         self,
@@ -227,8 +275,11 @@ class BrowseService:
         sort: str = DEFAULT_SORT,
         seed: int | None = None,
         after: str | None = None,
+        shuffle_width: int | None = None,
+        count_total: bool = True,
     ) -> AssetPage:
-        """A page of what this viewer may see; every narrowing goes down to the one statement."""
+        """A page of what this viewer may see; every narrowing goes down to the one statement.
+        `count_total` False leaves the total uncounted (`visible_assets`)."""
         return await self._access.visible_assets(
             viewer,
             limit=limit,
@@ -241,6 +292,8 @@ class BrowseService:
             seed=seed,
             after=after,
             words=await self._words(viewer, asset_filter),
+            shuffle_width=shuffle_width,
+            count_total=count_total,
         )
 
     async def something_else(

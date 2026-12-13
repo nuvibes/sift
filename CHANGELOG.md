@@ -8,6 +8,124 @@ version's section, dated, when that version is published.
 
 ### What changed for you
 
+- **A damaged library stops saving, says so, and is repaired with one press.** Sift now runs on
+  SQLite 3.54.1, which carries the fix for SQLite's write-ahead log reset fault (every version from
+  3.7.0 to 3.51.2 has it), and `Settings > Updates and Info` shows the Database engine and whether
+  it carries that fix. Only the connection that writes copies the log back into the library, between
+  writes. Every start checks the whole library on a connection of its own while you sign in, and a
+  check runs again once a day in quiet hours. Damage found at any moment stops every write, and a
+  banner on every screen, the sign-in screen too, says so and offers an admin Repair. Repair copies
+  every table row by row, never reading an index, builds every index, view and trigger again from
+  the tables, and checks the result's integrity, its links, every table's row count and its schema
+  before it puts it in place. When a table's own rows cannot be read, Repair changes nothing and
+  says to restore a saved backup; it never calls a library with missing rows repaired.
+- **A backup no longer stops every save while it copies the library.** The copy reads beside the
+  writer instead of holding it: the longest a save waited during a backup went from 72,503 ms to
+  20.8 ms, 99.97% less. Every backup's copy is checked before it is kept, and a damaged copy is
+  deleted and refused.
+- **The desktop window takes typing the moment it opens.** It shows its own sign-in form while the
+  server starts, fields live in 7 to 44 ms where the form used to be dead for the whole start (5 to
+  6 s, 18 to 40 s after an update). A press is held until the server answers and then signs you in;
+  with nobody to sign in the window says "Starting Sift...". The server itself listens 20% sooner
+  (3.36 s to 2.70 s on a 313,000-file library); the first start after an update runs its schema
+  steps beside the library check and keeps them only when the check passes (20.9 s to 14.9 s, 29%
+  less); stopping while tasks run takes 2.7 s instead of 31.2 s, 91% less.
+- **The first seconds after a start no longer drag.** Each background worker opened its own
+  database reader at the same instant, and while 19 of them opened together everything in Sift ran
+  20 to 40 times slower for about five seconds. Readers now open one at a time, still only when
+  needed: after a hide pressed in that window, the longest page of counts it wrote held the writer
+  for 78 ms instead of 743 ms, 89% less.
+- **Organize answers at once.** The board reads counts that the face and duplicate writers keep,
+  and each card fills in from its own request: the board after a change 773 ms to 250 ms, Faces to
+  confirm 784 ms to 48 ms, Disagreements 388 ms to 10 ms, Unnamed faces 298 ms to 22 ms, the
+  Duplicates card after a restart 1,822 ms to 223 ms. Disagreements and Faces to confirm show their
+  true numbers instead of stopping at 5,000. `Settings > Get to know Sift` reads the same kept
+  counts: 794 ms to 91 ms, 89% less.
+- **Walls, sorts and the filter panel answer from kept counts.** The filter panel's seven columns
+  on the whole library 852 ms to 1.5 ms, under Photos 1,047 ms to 2.9 ms, under the largest Site
+  205 ms to 1.3 ms; the Edited sort 338 ms to 1.6 ms; Hidden's page 1,003 ms to 0.9 ms; a Photo
+  Set's page 268 ms to 51 ms; Theater's six opening reads 2,592 ms to 1,170 ms, 55% less. A page of
+  Random reads one page of files instead of sorting the library (149.7 ms to 1.8 ms), and a deep
+  page of Random starts where it is asked for (4.5 to 5.6 s to under 125 ms).
+- **Random is shuffled properly, in a new order.** The old shuffle kept neighbouring files near
+  each other and gave two shuffles much the same order; every step of the new one is drawn from
+  the seed, and a test of uniform places, independent neighbours and unrelated shuffles holds it.
+- **A Username's filter panel counts that Username's files.** It counted the whole library, which
+  was both wrong and slow (315 ms to 17 ms, 95% less); the panel's fifth page, which failed with a
+  database error, works; the "created" column 4,192 ms to 685 ms, 84% less.
+- **History reads in a fraction of the time.** A Photo Set's History 7,469 ms to 21 ms, a Site's
+  1,080 ms to under 125 ms, a person's 843 ms to 411 ms, an admin's App History 416 ms to 30 ms.
+- **Search for the words answers in a fifth of a second.** A search sorted by relevance 6,708 ms to
+  207 ms, 97% less, and a short word typed beside a longer one 2,483 ms to 170 ms. Suggestions come
+  as you type from the third letter; one or two letters alone search on Enter. A request a newer
+  keystroke has replaced is cancelled.
+- **Search by what things look like ranks from memory.** The files' and the frames' descriptions are
+  held in memory, read in the background after a start: a search over 200 files 1,931 ms to 78 ms,
+  96% less, the same matches in the same order. The words model starts loading when the box is
+  switched to searching by look, so the first search waits 94 ms instead of 982 ms.
+- **Similar to this answers in a tenth of a second.** Files without a description are compared
+  from a kept copy of their fingerprints instead of the whole library's (2,590 ms to 117 ms at the
+  slowest, 95% less), and a file asks only when its strip nears the screen, once.
+- **Faces stay quick on a large library.** `Settings > Faces` lists People Sift can recognize a
+  page at a time (295 ms to 39 ms a page); a person's Edit no longer waits on a whole-table read
+  (94.5 ms to 6.4 ms); regrouping faces no longer stops the app (the longest hold of the server's
+  loop 61.9 s to 79 ms, of the writer 63,135 ms to 545 ms).
+- **Pictures load as they come into view.** Face crops, covers on People, Sites, Photo Sets and
+  Collections, and Organize's cards ask for their pictures as they near the screen, not all at
+  once; a folder's cover reads one file instead of counting the folder (970 ms to 6.4 ms).
+- **Duplicates compares only what changed.** The whole library's comparison went from 472 s to
+  8.2 s, the same pairs; after an import it compares only the files whose fingerprint changed (a
+  whole scan's 19 to 22 s to 0.4 to 3.9 s for 5,000 changed files), and when nothing changed it
+  reads one row. Exact duplicates' totals 1,144 ms to 0.06 ms.
+- **The app stays quick while an import or Identify runs.** Picture preparation for faces,
+  watermarks and fingerprints runs in a pool of background worker processes instead of the server:
+  a read beside the fingerprint pass took 408 ms at its slowest twentieth and takes 37 ms, 91%
+  less, and the pass itself does 49 to 55 files a second instead of 15 to 19.
+- **Theater plays at most four videos.** The preview strip and the Stage View layouts are gone; a
+  saved wall keeps its first four cells as a Grid layout, and every video lets go of its stream
+  when it leaves.
+- **Settings screens answer at once.** Backup and restore 13,249 ms to 490 ms, 96% less, its sizes
+  filling in "(measuring)" as they are read; the Duplicate form opens without walking the disk and
+  its press answers in 39.6 ms instead of 3,954 ms, the task checking the room before it copies a
+  byte. The first Tasks and Activity read after a start 1,956 ms to 89 ms, 95% less, saying
+  "Calculating: counting the library" until the count lands, and it never again waits for a recount
+  when a run ends (1,280 ms to 2.4 ms).
+- **Hiding and sharing answer at once, counts refilled behind them.** A large hide or unshare takes
+  the files away in the press and refills that User's counts in short paced pages, so a count reads
+  low for a few seconds, never high: hiding a Site of 38,809 files 16 to 23 s to under 0.4 s,
+  showing it 25 to 42 s to 2 ms, taking a Site back from a guest 4.8 s to under 0.25 s, sharing the
+  whole library with a guest 16.7 s to 3 ms; a heart on five files 41.6 ms to 0.8 ms. Hiding a
+  person no longer costs the square of their files in the covers it reconsiders.
+- **Merging two People or two Sites re-indexes only their files.** A merge rebuilt the whole search
+  index, emptying it first: 34,166 ms of work for 309,205 files, during which a search found nothing
+  and other saves waited. Now 38 ms for the six files that changed, and a whole rebuild replaces the
+  index page by page, so search keeps answering (its longest hold of the writer 2,964 ms to 151 ms).
+- **Save a backup is a task with a percent.** The press held the screen for the whole backup
+  (4,528 ms on a small library, minutes on a large one) and now answers in 3 ms; the pane says
+  "Backing up... N%" from the bytes written.
+- **A rename batch stopped by a restart carries on.** It continues with only the files not yet
+  renamed, numbering where it stopped, as one Tasks row with one receipt; its Undo returns every
+  name.
+- **Undo puts a moved file back in the library folder it left.** It refuses, with the reason and
+  before anything moves, when that folder cannot be reached, is gone, or holds something of the
+  same name; after a rename the button says "Undo rename".
+- **Deleting files costs with the files deleted.** A delete no longer reconsiders every picture's
+  default cover: 10,981,800 database steps to 66,200 on an 80,000-file library, 99% fewer.
+- **Opening a file whose picture never comes no longer waits a second.** 1,108 ms to 125 ms at
+  the median, 89% less.
+- **Time left is true, or says it is calculating.** A share's read is priced by its bytes as well
+  as its files, a falling figure moves after 30 s and a rising one after 60, and the window rounds
+  in five-minute steps to an hour. Replayed against a real import, the minutes whose window held the
+  finish and was tight went from 37% to 89% for Scan, 22% to 96% for Generate and 13% to 91% for
+  Fingerprint. "Measuring." is replaced by "Calculating:" with a countdown to the first figure, or
+  "Calculating: waiting for the first files to finish".
+- **A task that runs only when you press it is never started by Sift itself.** With Scan set so, a
+  start queues no catch-up read and watches no folder.
+- **A small machine falls back instead of running short.** The copies Search by what things look
+  like and Similar to this keep in memory share an eighth of the machine's memory, the frames'
+  copy first; a copy that does not fit is refused and the database answers, more slowly.
+- **Organize refuses to rename or move a file inside an archive**, with the sentence it already
+  used for such files.
 - **A file on a network share opens with one round trip instead of five.** Every read of a file's
   bytes proved its path lay inside its library folder by resolving it, which on a share is five
   round trips, about 320 ms at best and seconds while an import reads the same share. A share's
@@ -71,7 +189,41 @@ version's section, dated, when that version is published.
   where it was and says why; before, a run of such files left the cell sitting on its picture.
   Conversions play through Sift's own stream player on every desktop, and a window's "maybe" for
   H.265 or AV1 counts as no until it has played that codec once. Every plan is now in the log.
+- **Checking cookies says only what Sift can prove.** The check asked a Site's front page and
+  called any answer but a refusal "still accepts these cookies", so invented cookies passed and
+  were recorded as good. It now claims acceptance only on a page the Site shows to a signed-in
+  visitor alone; no Site has one recorded yet, so the check says it cannot tell, asks the Site
+  nothing and changes nothing it had recorded.
+- **Settings' watermarks line counts exactly what the scan will open.** "Up to N not scanned yet"
+  is now "N files not scanned yet": the count leaves out files with no picture, files given up on
+  and folders that refuse the scan, and it counts a reading made by an older matcher, which the
+  scan now opens again.
+- **A file hidden from its own screen leaves the wall at the press.** The wall under it dropped
+  the tile only after reading its page again: 889 to 1,007 ms, now 189 to 301 ms, about 75% less.
+  A hide that fails puts the tile back and says so.
+- **Replacing a tunnel's configuration says so**, and the Import a tunnel form cannot be sent
+  empty. A file's History names the library folder a move went to, and a tag just created no
+  longer reads as edited.
+- Still slower than a second, and known: hiding a whole library folder of a quarter of a million
+  files (about 1.5 s); a search of one or two letters alone (about 1.2 s); the filter panel's fifth
+  page (about 1.5 s); Insights' recaps settling about 2 s after a hide while Hidden is locked; the
+  first search by what things look like in the seconds after a start.
 - Other minor UI improvements.
+
+### For people who build Sift
+
+- **Python 3.13.18 with SQLite 3.54.1.** `.python-version` names the one Python the virtual
+  environment, the shipped runtime and the hosted suite use. A gate fails on an SQLite without the
+  write-ahead log reset fix, and another compiles every write to every table with triggers, also
+  under a lowered expression-depth limit; the visibility fold is split into shared steps for it
+  (its largest program 1,838 cursors to 704).
+- **One connection checkpoints.** A gate holds `wal_checkpoint` to the writer's one function and
+  every other connection to read-only.
+- **A statement's cost is held as its shape is.** The statement ledger fails a statement whose
+  steps grow with the library past its record, and a new statement shape until it is recorded.
+- **A test run fails when a worker thread outlives it,** and names the thread.
+- **Picture preparation runs in worker processes** (half the cores, one to six, below normal
+  priority while a request is answered); a gate keeps the moved functions out of the server.
 
 ## 0.2.4 - 2026-10-10
 

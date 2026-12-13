@@ -343,8 +343,8 @@ def test_a_vaulted_collection_name_finds_nothing_while_the_vault_is_shut(
 def test_a_merge_is_not_silenced_by_a_catch_up_already_waiting(
     client: TestClient, world: World
 ) -> None:
-    """A merge still queues the whole-library pass when a catch-up (queued by any search that finds
-    the index behind) is already waiting: the guard ignores catch-ups."""
+    """A merge still queues its own files when a catch-up (queued by any search that finds the
+    index behind) is already waiting, and queues no whole-library pass of its own."""
     sign_in(client)
     write(
         db_path(client),
@@ -380,7 +380,9 @@ def test_a_merge_is_not_silenced_by_a_catch_up_already_waiting(
         )
         if json.loads(str(row["payload"])).get("scope") != "catch_up"
     ]
-    assert rebuilds, "the merge queued nothing, so it will never be indexed"
+    assert not rebuilds, "the merge queued a whole-library rebuild"
+    named = [one for job in _queued(client) for one in cast(list[str], job.get("asset_ids", []))]
+    assert world.beach in named, "the merge queued nothing, so it will never be indexed"
 
     _drain(client)
     assert world.beach in found(client, q="Odile")[0]

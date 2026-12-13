@@ -1243,3 +1243,57 @@ def test_what_the_parse_says_is_what_the_search_does(client: TestClient, world: 
 
     assert found(client, q=typed) == found(client, **rewritten)
     assert found(client, q=typed)[1] == 1
+
+
+def test_the_suggest_never_counts_the_files_its_titles_come_from(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dropdown draws the titles alone, so a full page of them is never totalled."""
+    from sift.kernel.access.repository.read_files import FileReads
+    from sift.slices.search.service import SearchService
+
+    sign_in(client, "admin")
+    write(
+        db_path(client),
+        [
+            ("UPDATE assets SET title = ? WHERE id = ?", ("Sunset one", world.beach)),
+            ("UPDATE assets SET title = ? WHERE id = ?", ("Sunset two", world.walk)),
+        ],
+    )
+    totals: list[object] = []
+    counted = FileReads._page_total
+
+    async def spied(self: FileReads, *args: object, **kwargs: object) -> tuple[int, int]:
+        totals.append(args)
+        return await counted(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(SearchService, "TITLED", 1)
+    monkeypatch.setattr(FileReads, "_page_total", spied)
+
+    body = client.get("/api/search/suggest", params={"q": "sunset"}).json()
+
+    assert len([row for row in body["matches"] if row["opens"] == "file"]) == 1
+    assert totals == []
+
+
+def test_a_phrase_that_names_something_is_looked_up_once(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last word alone is asked only when the whole run of words names nothing."""
+    from sift.slices.search.service import SearchService
+
+    sign_in(client, "admin")
+    asked: list[str] = []
+    across = SearchService.suggest_across
+
+    async def spied(self: SearchService, viewer: Viewer, word: str, **kwargs: object) -> object:
+        asked.append(word)
+        return await across(self, viewer, word, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(SearchService, "suggest_across", spied)
+
+    client.get("/api/search/suggest", params={"q": "jane d"})
+    client.get("/api/search/suggest", params={"q": "nothingiscalledthis beach"})
+    client.get("/api/search/suggest", params={"q": "beach"})
+
+    assert asked == ["jane d", "nothingiscalledthis beach", "beach", "beach"]

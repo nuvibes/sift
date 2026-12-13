@@ -33,9 +33,9 @@ from sift.slices.semantic.embed import (
     MAX_SYMBOLS,
     Embedder,
     canonical,
-    prepare,
     to_unit_length,
 )
+from sift.slices.semantic.prepare import picture_input
 
 pytestmark = pytest.mark.unit
 
@@ -60,7 +60,7 @@ def picture(value: int = 255) -> np.ndarray:
 
 
 def test_a_picture_becomes_a_batch_of_one_in_the_order_the_model_reads() -> None:
-    prepared = prepare(picture())
+    prepared = picture_input(picture())
 
     assert prepared.shape == (1, 3, FRAME_SIZE, FRAME_SIZE)
     assert prepared.dtype == np.float32
@@ -69,15 +69,15 @@ def test_a_picture_becomes_a_batch_of_one_in_the_order_the_model_reads() -> None
 def test_the_scaling_runs_from_minus_one_to_one() -> None:
     """Not from zero to one. Half a step wrong in either direction is not an error, it is a slow
     drift in the answers."""
-    assert prepare(picture(255))[0, 0, 0, 0] == pytest.approx(1.0)
-    assert prepare(picture(0))[0, 0, 0, 0] == pytest.approx(-1.0)
-    assert prepare(picture(128))[0, 0, 0, 0] == pytest.approx(0.00392, abs=1e-4)
+    assert picture_input(picture(255))[0, 0, 0, 0] == pytest.approx(1.0)
+    assert picture_input(picture(0))[0, 0, 0, 0] == pytest.approx(-1.0)
+    assert picture_input(picture(128))[0, 0, 0, 0] == pytest.approx(0.00392, abs=1e-4)
 
 
 def test_a_picture_of_the_wrong_size_is_refused_rather_than_reshaped() -> None:
     """Quietly resizing here would hide a decoder that stopped producing what it was asked for."""
     with pytest.raises(ValueError, match="224 by 224"):
-        prepare(np.zeros((10, 10, 3), dtype=np.uint8))
+        picture_input(np.zeros((10, 10, 3), dtype=np.uint8))
 
 
 def test_numbers_are_scaled_to_unit_length_so_two_can_be_compared() -> None:
@@ -218,6 +218,32 @@ async def test_a_picture_is_described_from_the_pooled_output(
     assert embedder.loaded_picture_model().session.asked == [["pooler_output"]]
 
 
+async def test_each_picture_is_one_ask_of_the_step_and_nothing_is_prepared_here(
+    settings: Settings, installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The float input is built beside the model: this process sends the frame and runs nothing."""
+    embedder = Embedder(settings, machine())
+    runner: Any = embedder._runner
+    asked: list[tuple[str, Any, dict[str, Any]]] = []
+
+    def step(step: Any, picture: Any, params: dict[str, Any], **_: Any) -> dict[str, Any]:
+        asked.append((step.name, picture, params))
+        return {"vector": np.array([0.6, 0.8])}
+
+    def no_run(*_: Any, **__: Any) -> Any:
+        raise AssertionError("a picture was run here")
+
+    monkeypatch.setattr(runner, "step", step)
+    monkeypatch.setattr(runner, "run", no_run)
+
+    described = await embedder.describe_pictures([picture(1), picture(2)])
+
+    assert described == [[0.6, 0.8], [0.6, 0.8]]
+    assert [name for name, _, _ in asked] == ["sift.slices.semantic.prepare:describe"] * 2
+    assert [int(one.array[0, 0, 0]) for _, one, _ in asked] == [1, 2]
+    assert {params["family"] for _, _, params in asked} == {"compact"}
+
+
 async def test_describing_no_pictures_costs_nothing(settings: Settings) -> None:
     assert await Embedder(settings, machine()).describe_pictures([]) == []
 
@@ -226,6 +252,21 @@ async def test_a_typed_query_is_described(settings: Settings, installed: None) -
     described = await Embedder(settings, machine()).describe_words("a cat outdoors")
 
     assert described == pytest.approx([0.6, 0.8])
+
+
+async def test_loading_the_word_model_ahead_is_the_load_a_query_uses(
+    settings: Settings, installed: None
+) -> None:
+    """Loaded through the same seam as a query's, so the query finds it and loads nothing."""
+    embedder = Embedder(settings, machine())
+    runner: Any = embedder._runner
+
+    await embedder.load_words()
+    loaded = dict(runner._loaded)
+    await embedder.describe_words("a cat outdoors")
+
+    assert "compact.words" in loaded
+    assert runner._loaded["compact.words"] is loaded["compact.words"]
 
 
 def test_a_short_query_is_padded_to_the_length_the_model_reads(

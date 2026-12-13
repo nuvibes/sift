@@ -10,6 +10,7 @@ which entries to distrust.
 
 from __future__ import annotations
 
+import random
 from collections.abc import Callable
 from typing import Any
 
@@ -22,6 +23,7 @@ from sift.kernel.db import Database
 from sift.slices.suggestions.ladder import dominant
 from sift.slices.suggestions.naming import (
     NEAR_MISS_EDITS,
+    fold_known,
     is_date_like,
     near_misses,
     person_in_filename,
@@ -30,6 +32,7 @@ from sift.slices.suggestions.naming import (
     repeated_prefix,
     strip_noise,
 )
+from sift.slices.suggestions.naming_known import _edits
 from sift.slices.suggestions.service import (
     NotFound,
     SuggestionError,
@@ -107,6 +110,36 @@ class TestNearMisses:
     def test_an_empty_name_matches_nobody(self) -> None:
         assert near_misses("", [("p-1", "Nadia")]) == []
         assert near_misses("Nadia", [("p-1", "")]) == []
+
+    def test_people_folded_once_answer_as_the_pairs_do(self) -> None:
+        people = [("p-1", "Nady"), ("p-2", "Nadia"), ("p-3", "Alexandra"), ("p-4", "Nadja K")]
+        for name in ("Nadia", "Nadja", "Alexandr", "Ana"):
+            assert near_misses(name, fold_known(people)) == near_misses(name, people)
+
+    def test_the_banded_count_is_exact_up_to_the_limit(self) -> None:
+        """Only cells near the diagonal are worked out, and a row past the limit stops it: every
+        distance up to `NEAR_MISS_EDITS` is the full count's, and anything past it is one more."""
+
+        def full(one: str, other: str) -> int:
+            previous = list(range(len(other) + 1))
+            for row, left in enumerate(one, start=1):
+                current = [row]
+                for column, right in enumerate(other, start=1):
+                    current.append(
+                        min(
+                            previous[column] + 1,
+                            current[column - 1] + 1,
+                            previous[column - 1] + (left != right),
+                        )
+                    )
+                previous = current
+            return previous[-1]
+
+        rng = random.Random(11)
+        for _ in range(4000):
+            one = "".join(rng.choice("abc") for _ in range(rng.randrange(0, 8)))
+            other = "".join(rng.choice("abc") for _ in range(rng.randrange(0, 8)))
+            assert _edits(one, other) == min(full(one, other), NEAR_MISS_EDITS + 1), (one, other)
 
     async def test_it_reaches_the_screen(
         self,

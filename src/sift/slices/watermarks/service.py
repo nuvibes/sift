@@ -5,7 +5,8 @@ only recorded."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import replace
 from typing import Any, Protocol
 
 from sift.kernel import media
@@ -16,7 +17,7 @@ from sift.kernel.access.viewer import ObjectType
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, Lack
+from sift.kernel.content import ContentStore, Lack, Within
 from sift.kernel.db import Connection
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ids import new_id
@@ -45,6 +46,10 @@ FROM_WATERMARK = "watermark"
 QUEUE = "watermarks"
 
 _HOSTS: dict[str, str] = dict(signatures.SIGNATURES)
+
+
+async def _every_folder_wants_it() -> Within | None:
+    return None
 
 
 class SettingsReader(Protocol):
@@ -76,6 +81,7 @@ class WatermarkService:
         self._recorder = recorder
         self._reader = reader
         self._device = ""
+        self._within: Callable[[], Awaitable[Within | None]] = _every_folder_wants_it
 
     @property
     def settings(self) -> Settings:
@@ -143,9 +149,20 @@ class WatermarkService:
     async def marks_found(self) -> int:
         return await self._store.found_count()
 
-    async def waiting(self) -> int:
-        """How many read files a pass would still open, counted no further than a page."""
-        return await self._store.unread_count(weights.REVISION)
+    def follow_folders(self, within: Callable[[], Awaitable[Within | None]]) -> None:
+        """Where the folders' answers come from: a file only in a folder refusing this read is
+        not one a pass will open."""
+        self._within = within
+
+    async def waiting(self) -> int | None:
+        """Exactly the read files a pass would still open, off the library's kept counts: None
+        while they are being built, rather than a walk of every file on every poll. The term is
+        the pass's own (`importing.count_lacking`): given up on and refused by a folder left out."""
+        lack = replace(
+            self._store.lack(weights.REVISION), product=PRODUCT, within=await self._within()
+        )
+        counted = await self._content.count_lacking_kept([lack])
+        return None if counted is None else counted.each[0]
 
     async def unread(self) -> int:
         """How many unread files will want a reading, which `waiting` cannot see."""
@@ -203,7 +220,7 @@ class WatermarkService:
             return None
 
         try:
-            pieces = await frames.read(
+            stacked = await frames.read(
                 source.path,
                 media_type=str(asset.media_type),
                 width=int(asset.width),
@@ -223,7 +240,7 @@ class WatermarkService:
             return None
         models = await self.models()
         # A dead device is raised: the job fails once, the file stays unread.
-        lines = await models.read_crops(pieces)
+        lines = await models.read_frame(stacked)
         read_text = [line.text for line in lines]
         mark = signatures.best_mark(read_text)
         found = None

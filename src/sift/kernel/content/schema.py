@@ -13,10 +13,10 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 32
+CONTENT_VERSION = 36
 
 USER_STATE_COMPONENT = "user_state"
-USER_STATE_VERSION = 6
+USER_STATE_VERSION = 9
 
 #: The sort key stored beside each file name, held by `tests/gates/test_one_ordering.py`.
 CONTENT_SORT_KEYS: tuple[tuple[str, str, str], ...] = (
@@ -307,6 +307,68 @@ _BACKLOG = (
     *backlog.marks("file_verdicts"),
 )
 
+#: Content version 33: the present copies of each file and their sizes, so the copies totals read
+#: the index alone instead of every location row.
+_INDEX_PRESENT_COPIES = (
+    "CREATE INDEX IF NOT EXISTS ix_loc_present ON asset_locations(asset_id, size_bytes)"
+    " WHERE status = 'present'"
+)
+
+#: Content version 34: each kind's files, which a count or a column under a kind reads alone.
+_INDEX_MEDIA = "CREATE INDEX IF NOT EXISTS ix_assets_media ON assets(media_type)"
+
+#: Content version 35: the near-duplicate groups kept per set of dials (`duplicate_groups`).
+_CREATE_DUPLICATE_GROUPS_KEPT = """
+CREATE TABLE IF NOT EXISTS duplicate_groups_kept (
+  dials   TEXT PRIMARY KEY,
+  groups  TEXT NOT NULL,
+  kept_at INTEGER NOT NULL
+)
+"""
+
+#: Content version 36: the titles' trigram index, which a title term of three characters or more
+#: reads its candidates from (`constraints.TITLE_INDEXED`). Kept by triggers in the writing
+#: transaction, so it is never behind the table. Keyed through `asset_title_rows`, never
+#: `assets.rowid`, which a VACUUM may renumber; an empty title has no row.
+_CREATE_TITLE_ROWS = """
+CREATE TABLE IF NOT EXISTS asset_title_rows (
+  fts_rowid INTEGER PRIMARY KEY,
+  asset_id  TEXT NOT NULL UNIQUE
+)
+"""
+_CREATE_TITLE_INDEX = (
+    "CREATE VIRTUAL TABLE IF NOT EXISTS asset_titles_fts USING fts5(title, tokenize='trigram')"
+)
+_TITLE_ROW_IN = (
+    "INSERT INTO asset_title_rows (asset_id) SELECT new.id WHERE COALESCE(new.title, '') <> '';"
+    " INSERT INTO asset_titles_fts (rowid, title)"
+    " SELECT fts_rowid, new.title FROM asset_title_rows WHERE asset_id = new.id;"
+)
+_TITLE_ROW_OUT = (
+    "DELETE FROM asset_titles_fts WHERE rowid IN"
+    " (SELECT fts_rowid FROM asset_title_rows WHERE asset_id = old.id);"
+    " DELETE FROM asset_title_rows WHERE asset_id = old.id;"
+)
+_TITLE_TRIGGERS = (
+    "CREATE TRIGGER IF NOT EXISTS asset_titles_added AFTER INSERT ON assets"
+    " BEGIN " + _TITLE_ROW_IN + " END",
+    "CREATE TRIGGER IF NOT EXISTS asset_titles_moved AFTER UPDATE OF id, title ON assets"
+    " WHEN old.id IS NOT new.id OR old.title IS NOT new.title"
+    " BEGIN " + _TITLE_ROW_OUT + " " + _TITLE_ROW_IN + " END",
+    "CREATE TRIGGER IF NOT EXISTS asset_titles_removed AFTER DELETE ON assets"
+    " BEGIN " + _TITLE_ROW_OUT + " END",
+)
+#: The index written whole from the table, for a library that had titles before it.
+_TITLE_REBUILD = (
+    "DELETE FROM asset_titles_fts",
+    "DELETE FROM asset_title_rows",
+    "INSERT INTO asset_title_rows (asset_id)"
+    " SELECT id FROM assets WHERE COALESCE(title, '') <> '' ORDER BY id",
+    "INSERT INTO asset_titles_fts (rowid, title)"
+    " SELECT m.fts_rowid, a.title FROM asset_title_rows m JOIN assets a ON a.id = m.asset_id",
+)
+_TITLE_INDEX = (_CREATE_TITLE_ROWS, _CREATE_TITLE_INDEX, *_TITLE_TRIGGERS)
+
 _CONTENT_INDEXES = (
     # Near-duplicate search sorts on this.
     "CREATE INDEX IF NOT EXISTS ix_assets_phash ON assets(phash)",
@@ -324,6 +386,7 @@ _CONTENT_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_loc_asset ON asset_locations(asset_id)",
     # A folder's contents: the file browser.
     "CREATE INDEX IF NOT EXISTS ix_loc_folder ON asset_locations(folder_id)",
+    _INDEX_PRESENT_COPIES,
     # No index on `derivatives(asset_id)`: the UNIQUE index already leads with it.
 )
 
@@ -372,6 +435,29 @@ _USER_STATE_INDEXES = (
     # One person's hidden files, partial for the same reason.
     "CREATE INDEX IF NOT EXISTS ix_aus_hidden ON asset_user_state(user_id, hidden)"
     " WHERE hidden = 1",
+)
+
+#: User state version 7: one person's rated files, which a rating column reads first.
+_INDEX_RATED = (
+    "CREATE INDEX IF NOT EXISTS ix_aus_rated ON asset_user_state(user_id, rating)"
+    " WHERE rating IS NOT NULL"
+)
+
+#: User state version 8: one person's rows in the order a sort by their own key reads them, the
+#: file last, so a page of Recently viewed, Most viewed or Highest O count stops at its last row.
+_INDEX_KEYED_ORDERS = (
+    "CREATE INDEX IF NOT EXISTS ix_aus_viewed_order"
+    " ON asset_user_state(user_id, last_viewed_at, asset_id) WHERE last_viewed_at IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS ix_aus_views ON asset_user_state(user_id, view_count, asset_id)",
+    "CREATE INDEX IF NOT EXISTS ix_aus_o_count"
+    " ON asset_user_state(user_id, o_count, asset_id) WHERE o_count != 0",
+)
+
+#: User state version 9: one person's resume points on files they never viewed, which `opened`
+#: takes in and the counts of what they viewed leave to be read with a column.
+_INDEX_HELD = (
+    "CREATE INDEX IF NOT EXISTS ix_aus_held ON asset_user_state(user_id, asset_id)"
+    " WHERE last_viewed_at IS NULL AND resume_ms IS NOT NULL"
 )
 
 
@@ -438,6 +524,10 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (29, (_REREAD_THE_HEIF_STILLS,)),
     (30, _START_INDEXES),
     (31, _BACKLOG),
+    (33, (_INDEX_PRESENT_COPIES,)),
+    (34, (_INDEX_MEDIA,)),
+    (35, (_CREATE_DUPLICATE_GROUPS_KEPT,)),
+    (36, (*_TITLE_INDEX, *_TITLE_REBUILD)),
 )
 
 
@@ -455,6 +545,9 @@ async def initialize_content(connection: Connection, on_disk: int) -> None:
             *_OPINION_INDEXES,
             *_START_INDEXES,
             *_BACKLOG,
+            _INDEX_MEDIA,
+            _CREATE_DUPLICATE_GROUPS_KEPT,
+            *_TITLE_INDEX,
         ):
             await connection.execute(statement)
     for version, statements in _STEPS:
@@ -472,8 +565,18 @@ async def initialize_user_state(connection: Connection, on_disk: int) -> None:
             _CREATE_ASSET_USER_STATE,
             *_USER_STATE_INDEXES,
             _CREATE_ASSET_REPLAY_HEAT,
+            _INDEX_RATED,
+            *_INDEX_KEYED_ORDERS,
+            _INDEX_HELD,
         ):
             await connection.execute(statement)
+    if 0 < on_disk < 7:
+        await connection.execute(_INDEX_RATED)
+    if 0 < on_disk < 8:
+        for statement in _INDEX_KEYED_ORDERS:
+            await connection.execute(statement)
+    if 0 < on_disk < 9:
+        await connection.execute(_INDEX_HELD)
 
 
 register_schema_initializer(LIBRARY_COMPONENT, LIBRARY_VERSION, initialize_library, baseline=7)

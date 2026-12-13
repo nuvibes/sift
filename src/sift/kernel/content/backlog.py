@@ -2,9 +2,10 @@
 """The passes' counts kept as rows: each count a term over the files, its total per media kind.
 
 A write that can move a file into or out of a term marks the file in `backlog_moved`, in the
-write's own transaction, by the triggers `marks` writes on every table a term reads. A read folds
-in the files marked since that term was last read, so a count costs the files that moved rather
-than the library, and is exact whenever it is read. A term is built
+write's own transaction, by the triggers `marks` writes on every table a term reads. A read adds
+in the files marked since that term was last folded, on a read connection, and the fold that
+writes them into the rows runs behind it; so a count costs the files that moved rather than the
+library, never waits on the writer, and is exact whenever it is read. A term is built
 from the library the first time it is asked, and again when a check finds it disagreeing.
 """
 
@@ -29,6 +30,9 @@ TERMS_KEPT = 62
 
 #: How often a kept count is walked again and compared, which is what bounds a missed mark.
 CHECK_EVERY_SECONDS = 6 * 3600
+
+#: How long a term read with nothing to fold goes without its last asked time moving.
+ASKED_EVERY_SECONDS = 3600
 
 #: Files evaluated per statement when folding, and per write when building.
 _FOLD_PER_STATEMENT = 500
@@ -131,7 +135,7 @@ class Term:
 _NOW = "SELECT seq FROM backlog_clock WHERE id = 1"
 
 _TERMS_OF = (
-    "SELECT bit, signature, folded_to, checked_at, building FROM backlog_terms"
+    "SELECT bit, signature, folded_to, asked_at, checked_at, building FROM backlog_terms"
     " WHERE signature IN (SELECT value FROM json_each(?))"
 )
 
@@ -181,7 +185,10 @@ _FOLDED = (
     " WHERE bit IN (SELECT value FROM json_each(?))"
 )
 
-_CHECKED = "UPDATE backlog_terms SET checked_at = ? WHERE bit = ?"
+#: Both name the signature: a term given up during its check may have handed its bit on.
+_CHECKED = "UPDATE backlog_terms SET checked_at = ? WHERE bit = ? AND signature = ?"
+
+_STILL_KEPT = "SELECT 1 FROM backlog_terms WHERE bit = ? AND signature = ?"
 
 _PRUNE = "DELETE FROM backlog_moved WHERE seq <= (SELECT MIN(folded_to) FROM backlog_terms)"
 
@@ -301,6 +308,12 @@ class StoredCounts:
         #: The terms this process is building: a reader asking one meanwhile walks instead.
         self._building: set[str] = set()
         self._builds: set[asyncio.Task[None]] = set()
+        #: The terms read since the last fold, and the one fold under way.
+        self._to_fold: dict[str, Term] = {}
+        self._folding: asyncio.Task[None] | None = None
+        #: The terms read with a check due, and the one check under way.
+        self._to_check: dict[str, Term] = {}
+        self._checking: asyncio.Task[None] | None = None
         self._stopped = False
         _EVERY.add(self)
 
@@ -319,7 +332,12 @@ class StoredCounts:
 
     async def totals(self, terms: Sequence[Term]) -> list[Totals] | None:
         """Each term's count per media kind, in order; None where the caller must walk: a term
-        not built yet, which is then built in the background, or one a check found wrong."""
+        not built yet, which is then built in the background, or one a check found wrong.
+
+        Read on a read connection, never the writer: the stored counts plus what the files marked
+        since each term was folded change, all from one snapshot, so the answer is exact and a
+        reader never queues behind a write. Folding those files into the rows runs behind it, and
+        so does a check that is due: a read costs the files that moved, never the library."""
         unique = list(dict.fromkeys(terms))
         if (
             self._stopped
@@ -327,6 +345,98 @@ class StoredCounts:
             or any(one.signature in self._building for one in unique)
         ):
             return None
+        read = await self._read(unique)
+        if read is not None:
+            counted, behind, due = read
+            if behind:
+                self._fold_behind(unique)
+            if due:
+                self._check_behind(unique)
+            return [counted[one.signature] for one in terms]
+        return await self._totals_writing(terms, unique)
+
+    async def _read(self, terms: Sequence[Term]) -> tuple[dict[str, Totals], bool, bool] | None:
+        """Each term's count by signature from one read snapshot, whether a fold is owed and
+        whether a check is due; None when a term is not kept and built: the writer's path decides."""
+        async with self._db.read() as connection:
+            await connection.execute("BEGIN")
+            try:
+                return await _read_counts(connection, terms, int(self._clock()))
+            finally:
+                await _out_of_the_snapshot(connection)
+
+    def _fold_behind(self, terms: Sequence[Term]) -> None:
+        """Fold the files marked since into the rows, one fold at a time, never awaited."""
+        self._to_fold.update((one.signature, one) for one in terms)
+        if self._folding is not None or self._stopped:
+            return
+        task = asyncio.create_task(self._fold_pending(), name="backlog.fold")
+        self._folding = task
+        self._builds.add(task)
+        task.add_done_callback(self._builds.discard)
+
+    async def _fold_pending(self) -> None:
+        try:
+            while self._to_fold and not self._stopped:
+                pending = list(self._to_fold.values())
+                self._to_fold.clear()
+                async with self._db.write() as connection:
+                    await self._fold(connection, pending)
+        except Exception:
+            # The marks stay, so the next fold takes them; a read meanwhile adds them in itself.
+            log.exception("backlog.fold_stopped", terms=len(self._to_fold))
+        finally:
+            self._folding = None
+
+    def _check_behind(self, terms: Sequence[Term]) -> None:
+        """Check the due terms against a walk, one check at a time, never awaited."""
+        self._to_check.update((one.signature, one) for one in terms)
+        if self._checking is not None or self._stopped:
+            return
+        task = asyncio.create_task(self._check_pending(), name="backlog.check")
+        self._checking = task
+        self._builds.add(task)
+        task.add_done_callback(self._builds.discard)
+
+    async def _check_pending(self) -> None:
+        try:
+            while self._to_check and not self._stopped:
+                pending = list(self._to_check.values())
+                self._to_check.clear()
+                for term in pending:
+                    await self._check(term)
+        except Exception:
+            # Still due, so the next read asks again.
+            log.exception("backlog.check_stopped", terms=len(self._to_check))
+        finally:
+            self._checking = None
+
+    async def _check(self, term: Term) -> None:
+        """Walk one term once its check is due and compare, the kept count and the walk from one
+        read snapshot so they agree exactly when the count is right. The writer is taken only to
+        record the check, or to forget a count that disagrees, which is then built again."""
+        async with self._db.read() as connection:
+            await connection.execute("BEGIN")
+            try:
+                found = await _checked(connection, term, int(self._clock()))
+            finally:
+                await _out_of_the_snapshot(connection)
+        if found is None:
+            return
+        bit, agrees, kept, walked = found
+        async with self._db.write() as connection:
+            if agrees:
+                await connection.execute(_CHECKED, (int(self._clock()), bit, term.signature))
+                return
+            still = await connection.execute_fetchall(_STILL_KEPT, (bit, term.signature))
+            if still:
+                log.warning("backlog.mismatch", kept=kept, walked=walked)
+                await _forget(connection, bit)
+
+    async def _totals_writing(
+        self, terms: Sequence[Term], unique: Sequence[Term]
+    ) -> list[Totals] | None:
+        """`totals` under the writer: a term to build, or one built since the snapshot."""
         bits = await self._ensure(unique)
         if bits is None:
             return None
@@ -339,8 +449,6 @@ class StoredCounts:
             totals: dict[int, Totals] = {bit: {} for bit in bits.values()}
             for row in rows:
                 totals[int(row["bit"])][str(row["kind"])] = int(row["n"])
-            if not await self._check(connection, unique, bits, totals):
-                return None
         return [totals[bits[one.signature]] for one in terms]
 
     async def _ensure(self, terms: Sequence[Term]) -> dict[str, int] | None:
@@ -433,33 +541,95 @@ class StoredCounts:
         await connection.execute(_PRUNE, ())
         return True
 
-    async def _check(
-        self,
-        connection: Connection,
-        terms: Sequence[Term],
-        bits: dict[str, int],
-        totals: dict[int, Totals],
-    ) -> bool:
-        """Walk the term checked longest ago, once it is due, and compare. A count that disagrees
-        is logged and forgotten, to be built again; False then, and the caller walks."""
-        now = int(self._clock())
-        rows = await connection.execute_fetchall(
-            _TERMS_OF, (json.dumps([one.signature for one in terms]),)
-        )
-        due = [row for row in rows if now - int(row["checked_at"]) >= CHECK_EVERY_SECONDS]
-        if not due:
-            return True
-        row = min(due, key=lambda one: int(one["checked_at"]))
-        bit = int(row["bit"])
-        term = next(one for one in terms if one.signature == row["signature"])
-        walked = await connection.execute_fetchall(_walking(term), term.params)
-        found = {str(one["kind"]): int(one["n"]) for one in walked if one["n"]}
-        await connection.execute(_CHECKED, (now, bit))
-        if found == totals[bit]:
-            return True
-        log.warning("backlog.mismatch", kept=sum(totals[bit].values()), walked=sum(found.values()))
-        await _forget(connection, bit)
-        return False
+
+async def _out_of_the_snapshot(connection: Connection) -> None:
+    """Roll the snapshot back before its connection goes back to the pool, through any cancel that
+    lands meanwhile: a reader handed one still in a transaction would read an older library."""
+    cancelled: BaseException | None = None
+    while connection.in_transaction:
+        try:
+            await asyncio.shield(connection.rollback())
+        except asyncio.CancelledError as error:
+            cancelled = error
+    if cancelled is not None:
+        raise cancelled
+
+
+async def _checked(
+    connection: Connection, term: Term, now: int
+) -> tuple[int, bool, int, int] | None:
+    """`StoredCounts._check` inside its snapshot: the term's bit, whether its kept count equals a
+    walk, and the two totals; None when it is not kept, is being built or is not due."""
+    read = await _read_counts(connection, [term], now)
+    rows = list(await connection.execute_fetchall(_TERMS_OF, (json.dumps([term.signature]),)))
+    if read is None or not read[2] or not rows:
+        return None
+    kept = read[0][term.signature]
+    walked = await connection.execute_fetchall(_walking(term), term.params)
+    found = {str(one["kind"]): int(one["n"]) for one in walked if one["n"]}
+    return int(rows[0]["bit"]), found == kept, sum(kept.values()), sum(found.values())
+
+
+async def _read_counts(
+    connection: Connection, terms: Sequence[Term], now: int
+) -> tuple[dict[str, Totals], bool, bool] | None:
+    """`StoredCounts._read` inside its snapshot: the stored counts, and each marked file's move
+    evaluated as `_fold` would, without writing it; with whether files are marked since or a last
+    asked time is old, either of which a fold puts right, and whether a check is due. None when a
+    term is missing or being built."""
+    rows = await connection.execute_fetchall(
+        _TERMS_OF, (json.dumps([one.signature for one in terms]),)
+    )
+    by_term = {str(row["signature"]): row for row in rows}
+    if len(by_term) < len(terms) or any(row["building"] for row in rows):
+        return None
+    due = any(now - int(row["checked_at"]) >= CHECK_EVERY_SECONDS for row in rows)
+    (clock,) = await connection.execute_fetchall(_NOW, ())
+    bits = {key: int(row["bit"]) for key, row in by_term.items()}
+    totals: dict[int, Totals] = {bit: {} for bit in bits.values()}
+    for row in await connection.execute_fetchall(_COUNTS_OF, (json.dumps(sorted(totals)),)):
+        totals[int(row["bit"])][str(row["kind"])] = int(row["n"])
+    groups: dict[int, list[Term]] = {}
+    for one in terms:
+        groups.setdefault(int(by_term[one.signature]["folded_to"]), []).append(one)
+    known: dict[str, tuple[str, int] | None] = {}
+    behind = any(now - int(row["asked_at"]) >= ASKED_EVERY_SECONDS for row in rows)
+    for folded_to, group in groups.items():
+        if folded_to >= int(clock[0]):
+            continue
+        behind = True
+        ids = [
+            str(row["asset_id"])
+            for row in await connection.execute_fetchall(_MOVED_SINCE, (folded_to,))
+        ]
+        statement, params = _evaluating(_EVALUATE, group)
+        order = [bits[one.signature] for one in group]
+        for start in range(0, len(ids), _FOLD_PER_STATEMENT):
+            page = ids[start : start + _FOLD_PER_STATEMENT]
+            await _known(connection, [one for one in page if one not in known], known)
+            evaluated = await connection.execute_fetchall(statement, (*params, json.dumps(page)))
+            moved = {str(row["id"]): row for row in evaluated}
+            fold = _Fold()
+            for asset_id in page:
+                fold.file(asset_id, known[asset_id], moved.get(asset_id), order)
+            for (bit, kind), by in fold.counts.items():
+                if bit in totals:
+                    totals[bit][kind] = totals[bit].get(kind, 0) + by
+            known.update(fold.rows)
+            known.update(dict.fromkeys(fold.dropped))
+    counted = {key: {kind: n for kind, n in totals[bit].items() if n} for key, bit in bits.items()}
+    return counted, behind, due
+
+
+async def _known(
+    connection: Connection, ids: Sequence[str], known: dict[str, tuple[str, int] | None]
+) -> None:
+    """Each file's stored kind and mask into `known`; None for a file with no row."""
+    if not ids:
+        return
+    rows = await connection.execute_fetchall(_FILES_OF, (json.dumps(list(ids)),))
+    known.update(dict.fromkeys(ids))
+    known.update((str(row["asset_id"]), (str(row["kind"]), int(row["mask"]))) for row in rows)
 
 
 async def _take_bits(

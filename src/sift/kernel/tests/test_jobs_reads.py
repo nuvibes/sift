@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import pytest
 
@@ -111,6 +112,22 @@ async def test_a_page_can_be_filtered_to_one_parents_children(job_queue: JobQueu
 
     assert [job.id for job in page.jobs] == [child]
     assert page.total == 1
+
+
+async def test_a_parents_page_leaving_out_the_upkeep_counts_only_what_it_lists(
+    job_queue: JobQueue,
+) -> None:
+    """A page the tallies cannot price is counted, and the left-out types come off that count."""
+    parent = await job_queue.enqueue("probe", {}, require_handler=False)
+    shown = await job_queue.enqueue("thumbnail", {}, parent_id=parent, require_handler=False)
+    for _ in range(2):
+        await job_queue.enqueue("prune", {}, parent_id=parent, require_handler=False)
+
+    page = await job_queue.list(parent_id=parent, leaving_out=["prune"])
+
+    assert [job.id for job in page.jobs] == [shown]
+    assert page.total == 1
+    assert (await job_queue.list(parent_id=parent)).total == 3
 
 
 async def test_the_total_describes_the_filter_and_not_the_page(job_queue: JobQueue) -> None:
@@ -1237,9 +1254,32 @@ async def test_a_page_leaving_out_the_upkeep_leaves_it_out_of_the_total_too(
     assert [job.id for job in page.jobs] == [shown]
     assert page.total == 1
     assert (await job_queue.list()).total == 3
-    # A page among named types counts its rows rather than reading the tallies: the same answer.
+    # A page among named types reads the tallies of the named types it keeps: the same answer.
     among = await job_queue.list(leaving_out=[prune], among=[probe, prune])
     assert [job.id for job in among.jobs] == [shown] and among.total == 1
+
+
+async def test_a_page_among_named_types_takes_its_total_from_the_tallies(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Tasks page asks for the failed and finished runs of each pass on every refresh; their
+    totals come from the tallies kept by type and state, never a count of the queue's history."""
+    probe, scan = noop_handler(), noop_handler("scan")
+    for n in range(3):
+        await job_queue.enqueue(probe, {"n": n})
+    await job_queue.enqueue(scan, {"n": 9})
+    asked: list[str] = []
+    fetch = job_queue._db.fetch_all
+
+    async def told(sql: str, *args: Any, **kwargs: Any) -> Any:
+        asked.append(sql)
+        return await fetch(sql, *args, **kwargs)
+
+    monkeypatch.setattr(job_queue._db, "fetch_all", told)
+    page = await job_queue.list(state=JobState.QUEUED, among=[probe], limit=1)
+    assert page.total == 3 and len(page.jobs) == 1
+    assert (await job_queue.list(among=[probe, scan], leaving_out=[scan])).total == 3
+    assert not any("COUNT(*)" in sql for sql in asked), "a total counted the queue's rows"
 
 
 async def test_the_top_of_a_job_that_is_gone_is_nothing(job_queue: JobQueue) -> None:
@@ -1318,6 +1358,29 @@ async def test_a_counted_walk_still_waiting_has_all_it_counted_left(job_queue: J
 
     assert unread.by_kind == {"video": 100.0, "image": 200.0}
     assert unread.uncounted == 0
+
+
+async def test_the_bytes_a_walk_kept_are_its_files_left_and_one_kept_none_adds_none(
+    job_queue: JobQueue,
+) -> None:
+    sized = await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
+    assert await job_queue.set_to_read(sized, {"video": 10, "image": 30}, nbytes=4000)
+    await _walk(job_queue, {"root_id": "r-2"}, units=1, to_read='{"image": 60}')
+
+    unread = await job_queue.files_to_read(["walk"])
+
+    assert unread.by_kind == {"video": 10.0, "image": 90.0}
+    assert (unread.bytes, unread.sized) == (4000.0, 40.0)
+    assert await job_queue.set_to_read(sized, {"video": 10, "image": 30}, nbytes=-5)
+    assert (await job_queue.files_to_read(["walk"])).bytes == 0.0
+    # Half read: half its bytes and half its files are left.
+    assert await job_queue.set_to_read(sized, {"video": 10, "image": 30}, nbytes=4000)
+    async with job_queue._db.write() as connection:
+        await connection.execute(
+            "UPDATE jobs SET units = 40, state = 'running', progress = 0.5 WHERE id = ?", (sized,)
+        )
+    half = await job_queue.files_to_read(["walk"])
+    assert (half.bytes, half.sized) == (2000.0, 20.0)
 
 
 async def test_a_kind_a_walk_has_finished_reading_is_shared_none_of_what_is_left(

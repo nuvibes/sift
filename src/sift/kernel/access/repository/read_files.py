@@ -1,104 +1,92 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The walls of files: a page, its total, its facets, a position on it, and the files a list of
-ids comes to for one viewer."""
+ids comes to for one viewer. The facets are `read_file_facets`, a position `read_file_positions`,
+and what they share with the page `read_file_counts`."""
 
 from __future__ import annotations
 
-import hashlib
 import json
-from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
 from sift.kernel.access.constraints import (
     NO_FILTER,
     AllOf,
-    AnyOf,
     AssetFilter,
+    FolderDepth,
     Node,
     Not,
     Where,
 )
-from sift.kernel.access.repository.asset_facets import (
-    FACET_PRESENCE,
-    PRESENCE_WORDS,
-    STORED_COLUMNS,
-    STORED_PRESENCE,
+from sift.kernel.access.repository.asset_orders import walks_order
+from sift.kernel.access.repository.asset_positions import (
+    shuffled_query,
+    shuffled_rows,
+    starts_in_memory,
+    walks_positions,
 )
 from sift.kernel.access.repository.assets import (
     _PRESENT_LOCATIONS_OF_ASSETS,
     DEFAULT_SORT,
-    FACET_LABELS,
-    FACETS,
+    KEYED_FIRST,
+    ORDER_DRIVES,
     SEEKABLE_SORTS,
     assets_count_query,
     assets_query,
-    concealed_value,
     drive_for,
-    facet_query,
+    hidden_drive_for,
     newest_filed_query,
-    position_query,
     seek_anchor,
+    shuffle_bits,
     waiting_pile_count_query,
     waiting_pile_page_query,
     waiting_pile_position_query,
 )
-from sift.kernel.access.repository.core import RepositoryCore
+from sift.kernel.access.repository.read_file_counts import (
+    _ENTITY_COUNT,
+    _VIEWER_STATS,
+    _Asked,
+    _constrains,
+    _Count,
+    _drive_permitted,
+    _library_of,
+    _narrowed,
+    _shown,
+    _sorted_drive_of,
+    _terms,
+    _walk_library,
+)
+from sift.kernel.access.repository.read_file_counts import WordMatches as WordMatches
+from sift.kernel.access.repository.read_file_counts import words_of as words_of
+from sift.kernel.access.repository.read_file_facets import FileFacets
+from sift.kernel.access.repository.read_file_positions import FilePositions
 from sift.kernel.access.repository.views import (
     Actionable,
     AssetPage,
     AssetView,
-    FacetCount,
     Memberships,
     _asset_view,
     _is_object_id,
 )
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.changes import current_mark
+from sift.kernel.access.visibility import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.db import Row, in_clause, point_read
 from sift.kernel.paging import MAX_PAGE_SIZE
-
-# A user's stored counts and the highest row number handed out, one seek per page (`drive_for`).
-_VIEWER_STATS = point_read(
-    "access.viewer_stats",
-    "SELECT s.permitted, s.concealed, s.permitted_bytes, s.concealed_bytes,"
-    " (SELECT MAX(rowid) FROM assets) AS library"
-    " FROM viewer_stats s WHERE s.user_id = ?",
-)
-
-# One thing's stored counts for one user, kept as the walls' are; no row is nothing permitted.
-_ENTITY_COUNT = point_read(
-    "access.entity_count",
-    "SELECT permitted, concealed, permitted_bytes, concealed_bytes FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND object_id = ?",
-)
-
-# Whether a tag has a tag filed under it, which `tags:` then takes in.
-_TAG_BRANCHES = point_read("access.tag_branches", "SELECT 1 FROM tags WHERE parent_id = ? LIMIT 1")
-
-#: The one-value conditions a stored count answers exactly, and the kind it is stored under.
-_STORED_KINDS = {
-    "people": "person",
-    "usernames": "username",
-    "collections": "collection",
-    "photo_sets": "photo_set",
-    "songs": "song",
-    "sites": "site",
-    "tags": "tag",
-    "media_type": "media",
-}
-
-# Whether this user hides any folder, which a shut vault's placeholders leave its name out for.
-_HIDES_A_FOLDER = "SELECT 1 FROM folder_user_state WHERE user_id = ? AND hidden = 1 LIMIT 1"
-
-#: How many questions' totals are carried to the pages that continue them.
-_TOTALS_KEPT = 256
+from sift.kernel.sql_splice import splice
 
 # Which of a list of files this user may act on: a row per permitted file, with the vault's answer.
 # Absent means refused, or not there: the same answer on purpose.
 _STANDING_OF = (
     "SELECT asset_id, concealed FROM viewer_assets WHERE user_id = ? AND asset_id IN (?*)"
+)
+
+#: Which of a list of files the viewer may see: the wall's own rule with no filter but those ids
+#: (`visible_assets`), the file there and its verdict row showing it. A seek per id.
+_VISIBLE_OF = splice(
+    "SELECT link.asset_id FROM (SELECT a.id AS asset_id FROM json_each(:ids) j"
+    " CROSS JOIN assets a ON a.id = j.value) link WHERE {{SEEN}}",
+    SEEN=FILE_SEEN_BY_VIEWER,
 )
 
 #: How many of a list of files carry each person, Site, collection, photo set, song and tag. NOT
@@ -143,116 +131,11 @@ _WORDS_STAND_ON = point_read(
     " FROM viewer_stats s WHERE s.user_id = ?",
 )
 
-_WORD_LEAVES = frozenset({"text_match", "text_contains"})
 _WORD_IDS = "SELECT a.id FROM assets a WHERE "
-_WORD_LIST = "a.id IN (SELECT value FROM json_each(:word_ids))"
 
 
 def _word_ids(where: str) -> str:
     return _WORD_IDS + where
-
-
-@dataclass(frozen=True, slots=True)
-class WordMatches:
-    """One viewer's files holding some words, as a JSON array (`word_matches`)."""
-
-    viewer: str
-    words: tuple[str, tuple[str, ...]]
-    ids: str
-    count: int
-
-
-def _is_word(node: Node) -> bool:
-    return isinstance(node, Where) and node.key in _WORD_LEAVES
-
-
-def _asks_words(node: Node) -> bool:
-    if isinstance(node, Not):
-        return _asks_words(node.part)
-    if isinstance(node, AllOf | AnyOf):
-        return any(_asks_words(part) for part in node.parts)
-    return _is_word(node)
-
-
-def _constrains(node: Node) -> bool:
-    """Whether a tree narrows anything: ALL of nothing, however nested, does not."""
-    if isinstance(node, AllOf):
-        return any(_constrains(part) for part in node.parts)
-    return True
-
-
-def _terms(node: Node) -> tuple[Node, ...]:
-    """The conditions that must all hold, nested ALLs opened."""
-    if isinstance(node, AllOf):
-        return tuple(term for part in node.parts for term in _terms(part))
-    return (node,)
-
-
-def _shown(row: Row | None, *, reveal: int, named: int, hidden_only: bool) -> tuple[int, int]:
-    """`(files, bytes)` of a stored count by the page's own two vault rules; no row is none."""
-    if row is None:
-        return 0, 0
-    permitted, concealed = int(row["permitted"]), int(row["concealed"])
-    permitted_bytes, concealed_bytes = int(row["permitted_bytes"]), int(row["concealed_bytes"])
-    if hidden_only:
-        return (concealed if reveal else 0), (concealed_bytes if named else 0)
-    return (
-        permitted if reveal else permitted - concealed,
-        permitted_bytes if named else permitted_bytes - concealed_bytes,
-    )
-
-
-def _conjuncts(asset_filter: AssetFilter) -> tuple[Node, ...]:
-    root = asset_filter.where
-    return root.parts if isinstance(root, AllOf) else (root,)
-
-
-def words_of(asset_filter: AssetFilter) -> tuple[str, tuple[str, ...]] | None:
-    """Words every file must hold, and their leaves; None for none, or any under an OR or NOT."""
-    parts = _conjuncts(asset_filter)
-    leaves = tuple(
-        sorted({part.key for part in parts if isinstance(part, Where) and _is_word(part)})
-    )
-    rest = [part for part in parts if not _is_word(part)]
-    if not leaves or asset_filter.text is None or any(_asks_words(part) for part in rest):
-        return None
-    return asset_filter.text, leaves
-
-
-def _narrowed(
-    viewer: Viewer, asset_filter: AssetFilter, words: WordMatches | None, also: Node | None = None
-) -> tuple[str, str | None, dict[str, object]]:
-    """The filter's text and binds, its words read from `words` only if that is this viewer's list
-    for these words; and what a page's second read re-applies (None: all of it)."""
-    listed = (
-        words.ids
-        if words is not None
-        and not viewer.is_admin
-        and words.viewer == viewer.id
-        and words.words == words_of(asset_filter)
-        else None
-    )
-    used = asset_filter
-    if listed is not None:
-        rest = tuple(part for part in _conjuncts(asset_filter) if not _is_word(part))
-        used = replace(asset_filter, where=AllOf(rest))
-    plain, bound = (used if also is None else used.also(also)).predicate()
-    if listed is None:
-        return plain, None, bound
-    return f"({plain} AND {_WORD_LIST})", plain, bound | {"word_ids": listed}
-
-
-@dataclass(frozen=True, slots=True)
-class _Asked:
-    """Which wall of files a page is of: its order, and what a read binds besides its window."""
-
-    sort: str
-    tag_id: str | None
-    collection_id: str | None
-    photo_set_id: str | None
-    hidden_only: bool
-    pinned_first: bool
-    seed: int | None
 
 
 def _page_size(limit: int, offset: int) -> int:
@@ -263,14 +146,91 @@ def _page_size(limit: int, offset: int) -> int:
     return min(limit, MAX_PAGE_SIZE)
 
 
-def _drive_of(stats: Row | None) -> str:
-    """Which side a page walks first, from the viewer's stored counts (`drive_for`)."""
-    permitted = 0 if stats is None else int(stats["permitted"])
-    library = 0 if stats is None or stats["library"] is None else int(stats["library"])
-    return drive_for(permitted, library)
+def _bytes_of(rows: Sequence[Row], named: int) -> int:
+    """The bytes of these rows as a total counts them: a vaulted file none while the vault is shut."""
+    return sum(
+        int(row["size_bytes"] or 0) for row in rows if named == 1 or not int(row["concealed"])
+    )
 
 
-class FileReads(RepositoryCore):
+def _drive_of(stats: Row | None, *, hidden: bool = False, reveal: int = 1) -> str:
+    """Which side a page walks first, from the viewer's stored counts (`drive_for`); for `hidden`
+    files alone, from how many of them a vault by `reveal` shows (`hidden_drive_for`)."""
+    if hidden:
+        shown = 0 if stats is None or not reveal else int(stats["concealed"])
+        if reveal and stats is not None and stats["refilling"]:
+            shown = _library_of(stats)
+        return hidden_drive_for(shown, _library_of(stats))
+    return drive_for(_drive_permitted(stats), _library_of(stats))
+
+
+#: The conditions whose files sit together in every order, a photo set shot at once and named in
+#: sequence: a walk of the order's index passes every file on one side of them first, however
+#: many they are, so their page is always read from their members.
+_TOGETHER = frozenset({"photo_sets"})
+
+
+def _of_few(
+    stats: Row | None, stored: Sequence[_Count | None], kept: int | None, asset_filter: AssetFilter
+) -> bool:
+    """Whether a filtered page is read from its members and sorted rather than walked in its
+    order (`walks_order`): unless one stored count answers the whole filter, its size is unknown;
+    the files of a condition in `_TOGETHER` are not spread over the order, so it never walks."""
+    if kept is None or len(stored) != 1:
+        return True
+    if any(
+        isinstance(term, Where) and term.key in _TOGETHER for term in _terms(asset_filter.where)
+    ):
+        return True
+    return not walks_order(kept, _library_of(stats))
+
+
+def _less(asset_filter: AssetFilter, term: Where) -> AssetFilter:
+    """The filter without `term` where it is one of the conditions that must all hold."""
+    terms = _terms(asset_filter.where)
+    if term not in terms:
+        return asset_filter
+    return replace(asset_filter, where=AllOf(tuple(one for one in terms if one != term)))
+
+
+@dataclass(frozen=True, slots=True)
+class _Page:
+    """One page of a wall of files, decided (`FileReads._page_of`): what its walk reads, the side
+    it walks first, and what its total is counted from."""
+
+    viewer: Viewer
+    asked: _Asked
+    asset_filter: AssetFilter
+    words: WordMatches | None
+    reveal: int
+    stats: Row | None
+    #: The stored count of every term of the question, where those terms are all of it.
+    stored: list[_Count | None] | None
+    where: str
+    outer: str | None
+    bound: dict[str, object]
+    #: `bound` with the row a continued page starts after (`_continued`).
+    seek: dict[str, object]
+    count_where: str
+    count_bound: dict[str, object]
+    drive: str
+    few: bool
+    arranged: bool
+    limit: int
+    offset: int
+    after: str | None
+    pinned: Sequence[Row] = ()
+
+
+def _widened(page: _Page, width: int | None) -> _Asked:
+    """A page's wall with the row numbers its shuffle spans: the walk's own, carried from its first
+    page, so a library passing a power of two between two pages of one walk cannot change its
+    permutation."""
+    stats = page.stats
+    return replace(page.asked, library=_walk_library(page.asked.sort, width, _library_of(stats)))
+
+
+class FileReads(FileFacets, FilePositions):
     """The scoped reads of many files in one go."""
 
     async def visible_counts(self, viewer: Viewer) -> tuple[int, int]:
@@ -300,111 +260,6 @@ class FileReads(RepositoryCore):
         ids = [str(row["id"]) for row in rows]
         return WordMatches(viewer.id, words, json.dumps(ids), len(ids))
 
-    async def facet_counts(
-        self,
-        viewer: Viewer,
-        facet: str,
-        *,
-        asset_filter: AssetFilter = NO_FILTER,
-        hidden_only: bool = False,
-        limit: int = 24,
-        words: WordMatches | None = None,
-    ) -> list[FacetCount]:
-        """How many of the files this query reaches carry each value of one dimension, from the
-        statement that decides what those files are, or for a question that narrows nothing from
-        the stored counts kept by the same rules; a concealed value is absent, never a zero."""
-        joins, value = FACETS[facet]
-        label = FACET_LABELS.get(facet, "")
-        # A concealed value never reaches the group; its files count under their other values.
-        extra = concealed_value(facet)
-        reveal = self._reveal_existence(viewer)
-        asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
-        stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
-        if 0 in (_shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored):
-            return []
-        where, _, bound = _narrowed(viewer, asset_filter, words)
-        unnarrowed = not _constrains(asset_filter.where)
-        stored_column = unnarrowed and facet in STORED_COLUMNS
-        # Placeholders behind a shut vault: a hidden name is left out, its files still counted.
-        locked = reveal == 1 and not self._reveal_named(viewer)
-        if stored_column and facet == "in" and locked:
-            stored_column = await self._db.fetch_one(_HIDES_A_FOLDER, (viewer.id,)) is None
-        query = (
-            STORED_COLUMNS[facet]
-            if stored_column
-            else facet_query(where, joins=joins, value=value, label=label, extra=extra)
-        )
-        params = self._asked_params(
-            viewer,
-            asked,
-            reveal=reveal,
-            limit=max(1, min(limit, MAX_PAGE_SIZE)),
-            offset=0,
-            pinned_first=False,
-            bound=bound,
-        )
-        rows = await self._db.fetch_all(query, params)
-        counted = [
-            FacetCount(
-                value=str(row["facet_value"]),
-                count=int(row["files"]),
-                # Asked of the table: a dimension with no label has no such column at all.
-                label=str(row["facet_label"]) if label else None,
-            )
-            for row in rows
-        ]
-        return await self._facet_presence(
-            viewer, facet, counted, params, asset_filter, asked, where, bound, stored, whole, locked
-        )
-
-    async def _facet_presence(
-        self,
-        viewer: Viewer,
-        facet: str,
-        counted: list[FacetCount],
-        params: dict[str, object],
-        asset_filter: AssetFilter,
-        asked: _Asked,
-        where: str,
-        bound: Mapping[str, object],
-        stored: list[Row | None],
-        whole: bool,
-        locked: bool,
-    ) -> list[FacetCount]:
-        """A presence facet's counts with its Has and No rows first; any other's as counted."""
-        if facet not in FACET_PRESENCE:
-            return counted
-        reveal = self._reveal_existence(viewer)
-        # "Has" from the link, "No" as the rest of the wall's total. Only a locked tile behind a shut
-        # vault can carry nothing but hidden things, which the stored count cannot tell.
-        link, kept = FACET_PRESENCE[facet]
-        has = (
-            await self._db.fetch_all(STORED_PRESENCE, params | {"presence": "has_" + facet})
-            if not locked and not _constrains(asset_filter.where)
-            else await self._db.fetch_all(
-                facet_query(where, joins=link, value="'any'", extra=kept if locked else ""),
-                params,
-            )
-        )
-        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
-        total, _ = await self._page_total(
-            viewer,
-            stats,
-            asset_filter,
-            asked,
-            where,
-            bound,
-            reveal=reveal,
-            limit=1,
-            offset=0,
-            stored=stored if whole else None,
-        )
-        some = int(has[0]["files"]) if has else 0
-        heads = [FacetCount(value="any", count=some), FacetCount(value="none", count=total - some)]
-        return [one for one in heads if one.count > 0] + [
-            one for one in counted if one.value.lower() not in PRESENCE_WORDS
-        ]
-
     async def visible_assets(
         self,
         viewer: Viewer,
@@ -421,11 +276,14 @@ class FileReads(RepositoryCore):
         seed: int | None = None,
         after: str | None = None,
         words: WordMatches | None = None,
+        count_total: bool = True,
+        shuffle_width: int | None = None,
     ) -> AssetPage:
         """A page of what this viewer may see, and its total, both from one statement's filter.
 
         `seed` is WHICH shuffle; `after` continues after a row by one seek (`SEEKABLE_SORTS`);
         `pinned_first` is whether THIS wall floats the pin; `words`, from `word_matches`.
+        `count_total` False leaves the total uncounted: the rows up to the page's end stand in.
         """
         limit = _page_size(limit, offset)
         if collection_id is not None:
@@ -433,86 +291,231 @@ class FileReads(RepositoryCore):
             terms = (*_terms(asset_filter.where), Where("collections", (collection_id,)))
             asset_filter, collection_id = replace(asset_filter, where=AllOf(terms)), None
         asked = _Asked(sort, tag_id, collection_id, photo_set_id, hidden_only, pinned_first, seed)
-        reveal = self._reveal_existence(viewer)
-        stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
-        # A term nothing is shown under empties the wall, whatever else is asked.
-        if 0 in (_shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored):
+        page = await self._page_of(
+            viewer, asked, asset_filter, words, limit=limit, offset=offset, after=after
+        )
+        if page is None:
             return AssetPage(items=[], total=0)
-        where, outer, bound = _narrowed(viewer, asset_filter, words)
-        count_where, count_bound = where, bound
-        # A sequence or a pin in front of the sort costs the whole set: no index answers it.
-        arranged = pinned_first or photo_set_id is not None
-        seek = await self._continued(viewer, asked, after, reveal=reveal, bound=bound)
-        if seek is None:
-            return AssetPage(items=[], total=0)
-        # The stored counts choose the side walked first and answer an unfiltered total.
-        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
-        drive = _drive_of(stats)
-        pinned: list[Row] = []
-        if pinned_first and photo_set_id is None:
-            pinned, where, outer, seek = await self._pins(
-                viewer, asset_filter, words, asked, drive=drive, reveal=reveal
-            )
-            arranged = False
+        page = await self._pinned(replace(page, asked=_widened(page, shuffle_width)))
+        # A shuffle is read position by position only over a share of the library it counts.
+        shuffled = not page.arranged and page.asked.sort == "random" and count_total
+        counted = await self._totalled(page) if shuffled else None
         # A page begun among the pins takes the rest, then fills from the walk.
-        pins_here = pinned[offset : offset + limit]
-        rows = await self._walk(
-            viewer,
-            asked,
-            where,
-            seek,
-            reveal=reveal,
-            drive=drive,
-            arranged=arranged,
-            continued=after is not None,
-            offset=max(0, offset - len(pinned)),
-            limit=limit - len(pins_here),
-            outer=outer,
-            narrowed=_constrains(asset_filter.where),
-        )
-        items = [_asset_view(row, viewer) for row in (*pins_here, *rows)]
-        total, total_bytes = await self._page_total(
-            viewer,
-            stats,
-            asset_filter,
-            asked,
-            count_where,
-            count_bound,
-            reveal=reveal,
-            limit=limit,
-            offset=offset,
-            stored=stored if whole else None,
-            continued=after is not None,
-        )
-        return AssetPage(items=items, total=total, total_bytes=total_bytes)
+        pins_here = page.pinned[offset : offset + limit]
+        rows = await self._past_pins(page, counted, limit - len(pins_here))
+        shown = (*pins_here, *rows)
+        items = [_asset_view(row, viewer) for row in shown]
+        if counted is not None:
+            total, total_bytes = counted
+        elif count_total and (offset > 0 or after is not None or len(shown) == limit):
+            total, total_bytes = await self._totalled(page)
+        else:
+            # A first page that came back short is the whole wall.
+            total, total_bytes = offset + len(shown), _bytes_of(shown, self._reveal_named(viewer))
+        width = shuffle_bits(page.asked.library) if page.asked.sort == "random" else None
+        return AssetPage(items=items, total=total, total_bytes=total_bytes, shuffle_width=width)
 
-    def _asked_params(
+    async def _page_of(
         self,
         viewer: Viewer,
         asked: _Asked,
+        asset_filter: AssetFilter,
+        words: WordMatches | None,
         *,
-        reveal: int,
         limit: int,
         offset: int,
-        pinned_first: bool,
-        bound: Mapping[str, object],
-    ) -> dict[str, object]:
-        """What a read of one wall of files binds, for the wall `asked` names."""
-        named = {"reveal_named": self._reveal_named(viewer)}
-        return named | self._params(
-            viewer,
-            asset_id=None,
+        after: str | None,
+    ) -> _Page | None:
+        """A page decided from the stored counts: the filter it walks and the side it walks first;
+        None where it shows nothing, for a term nothing is shown under or an `after` this viewer
+        may not see."""
+        reveal = self._reveal_existence(viewer)
+        hidden_only = asked.hidden_only
+        stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
+        # A term nothing is shown under empties the wall, whatever else is asked.
+        if 0 in (_shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored):
+            return None
+        where, outer, bound = _narrowed(viewer, asset_filter, words)
+        count_where, _, count_bound = _narrowed(viewer, asset_filter, words, whole=True)
+        # The stored counts choose the side walked first and answer an unfiltered total.
+        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        kept = (
+            _shown(stored[0], reveal=reveal, named=1, hidden_only=hidden_only)[0]
+            if whole and stored and words is None
+            else None
+        )
+        few = _of_few(stats, stored, kept, asset_filter)
+        if few and kept is not None:
+            # Few files of one stored term: read from their own rows, a kind's off its index.
+            where, bound = count_where, count_bound
+        elif few and words is None:
+            few = not await self._walks_folder(viewer, stats, asset_filter)
+        if not few:
+            # Many: walked in the order's index, each file tested as the walk passes it.
+            where, outer, bound = _narrowed(viewer, asset_filter, words, walked=True)
+        seek = await self._continued(viewer, asked, after, reveal=reveal, bound=bound)
+        if seek is None:
+            return None
+        return _Page(
+            viewer=viewer,
+            asked=asked,
+            asset_filter=asset_filter,
+            words=words,
             reveal=reveal,
+            stats=stats,
+            stored=stored if whole else None,
+            where=where,
+            outer=outer,
+            bound=bound,
+            seek=seek,
+            count_where=count_where,
+            count_bound=count_bound,
+            drive=(
+                _drive_of(stats, hidden=hidden_only, reveal=reveal)
+                if asked.sort != "random"
+                else _sorted_drive_of(stats)
+            ),
+            few=few,
+            # A sequence or a pin in front of the sort costs the whole set: no index answers it.
+            arranged=asked.pinned_first or asked.photo_set_id is not None,
             limit=limit,
             offset=offset,
-            tag_id=asked.tag_id,
-            collection_id=asked.collection_id,
-            photo_set_id=asked.photo_set_id,
-            hidden_only=asked.hidden_only,
-            pinned_first=pinned_first,
-            seed=asked.seed,
-            bound=bound,
+            after=after,
         )
+
+    async def _walks_folder(
+        self, viewer: Viewer, stats: Row | None, asset_filter: AssetFilter
+    ) -> bool:
+        """Whether a page of one `in:` folder and its subtree, alone, walks its order's index:
+        sized by the present copies kept under its folders, more than its files where one has
+        copies there, which only picks the side and never a total. A folder's files arrive
+        together, so they may sit at one end of the order (`_TOGETHER`): it walks only holding
+        half the library, where a walk past every other file costs no more than its members."""
+        terms = _terms(asset_filter.where)
+        if (
+            len(terms) != 1
+            or not isinstance(terms[0], Where)
+            or terms[0].key != "folder"
+            or asset_filter.folder_depth is not FolderDepth.SUBTREE
+        ):
+            return False
+        copies = 0
+        for folder_id in asset_filter.folder_scope[int(str(terms[0].values[0]))]:
+            row = await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, "folder", folder_id))
+            copies += 0 if row is None else int(row["permitted"]) + int(row["concealed"])
+        return 2 * copies >= _library_of(stats)
+
+    async def _pinned(self, page: _Page) -> _Page:
+        """A page of a wall that floats its pins, with them read and the walk after them narrowed
+        to the rest (`_pins`); any other page as it is."""
+        if not page.asked.pinned_first or page.asked.photo_set_id is not None:
+            return page
+        pinned, where, outer, seek = await self._pins(
+            page.viewer,
+            page.asset_filter,
+            page.words,
+            page.asked,
+            drive=page.drive,
+            reveal=page.reveal,
+        )
+        return replace(page, pinned=pinned, where=where, outer=outer, seek=seek, arranged=False)
+
+    async def _totalled(self, page: _Page) -> tuple[int, int]:
+        """`(files, bytes)` on a page's whole wall (`_page_total`)."""
+        return await self._page_total(
+            page.viewer,
+            page.stats,
+            page.asset_filter,
+            page.asked,
+            page.count_where,
+            page.count_bound,
+            reveal=page.reveal,
+            limit=page.limit,
+            offset=page.offset,
+            stored=page.stored,
+            continued=page.after is not None,
+        )
+
+    async def _past_pins(
+        self, page: _Page, counted: tuple[int, int] | None, room: int
+    ) -> list[Row]:
+        """The rows of a page after its pins, `room` of them at most: a sort the viewer's own key
+        leads walks their keyed files first; any other walks its order, a shuffle position by
+        position where it counted its wall (`_shuffled_from`)."""
+        offset = max(0, page.offset - len(page.pinned))
+        keyed = KEYED_FIRST.get(page.asked.sort)
+        if keyed is not None and not page.arranged and page.after is None:
+            return await self._keyed_first(
+                page.viewer,
+                page.asked,
+                page.asset_filter,
+                page.words,
+                keyed,
+                unpinned=page.asked.pinned_first and page.asked.photo_set_id is None,
+                reveal=page.reveal,
+                drive=page.drive,
+                few=page.few,
+                offset=offset,
+                limit=room,
+            )
+        positions, start = await self._shuffled_from(page, counted, offset + room)
+        return await self._walk(
+            page.viewer,
+            page.asked,
+            page.where,
+            page.seek,
+            reveal=page.reveal,
+            drive=page.drive,
+            arranged=page.arranged,
+            continued=page.after is not None,
+            offset=offset,
+            limit=room,
+            outer=page.outer,
+            narrowed=_constrains(page.asset_filter.where),
+            members=page.few,
+            positions=positions,
+            start=start,
+        )
+
+    async def _shuffled_from(
+        self, page: _Page, counted: tuple[int, int] | None, walked: int
+    ) -> tuple[bool, int | None]:
+        """Whether a shuffled page whose wall was counted is read position by position, and the
+        position it starts from where that is found in memory (`_shuffle_start`)."""
+        if counted is None:
+            return False, None
+        total, bits, limit = counted[0], shuffle_bits(page.asked.library), page.limit
+        # Deep in a wall a page walks from its first row, where that row is keyed in memory and
+        # not walked to, so long as one page walked costs less than the wall sorted.
+        deep = (
+            page.after is None
+            and walked > limit
+            and walks_positions(total, limit, bits)
+            and starts_in_memory(total, walked, bits)
+        )
+        if not deep:
+            return walks_positions(total, walked, bits), None
+        viewer, asked = page.viewer, page.asked
+        every = not asked.pinned_first and page.words is None
+        start = await self._shuffle_start(
+            viewer,
+            page.stats,
+            asked,
+            page.where,
+            self._asked_params(
+                viewer,
+                asked,
+                reveal=page.reveal,
+                limit=limit,
+                offset=0,
+                pinned_first=False,
+                bound=page.bound,
+            ),
+            every_file=every
+            and await self._sees_every_file(viewer, page.stats, asked, page.asset_filter),
+            offset=max(0, page.offset - len(page.pinned)),
+        )
+        return True, start
 
     async def _continued(
         self,
@@ -561,6 +564,137 @@ class FileReads(RepositoryCore):
         )
         return pinned, *_narrowed(viewer, asset_filter, words, Not(Where("pinned")))
 
+    async def _keyed_first(
+        self,
+        viewer: Viewer,
+        asked: _Asked,
+        asset_filter: AssetFilter,
+        words: WordMatches | None,
+        keyed: tuple[str, str],
+        *,
+        unpinned: bool,
+        reveal: int,
+        drive: str,
+        offset: int,
+        limit: int,
+        few: bool = True,
+    ) -> list[Row]:
+        """A page of a sort this viewer's own key leads (`KEYED_FIRST`): their keyed files sorted,
+        then the rest walked in its own order from where the keyed files end. `unpinned` leaves out
+        the pins a wall read first (`_pins`)."""
+        if limit <= 0:
+            return []
+        mark, rest = keyed
+        pins: tuple[Node, ...] = (Not(Where("pinned")),) if unpinned else ()
+        first = await self._keyed_files(
+            viewer,
+            asked,
+            asset_filter,
+            words,
+            mark,
+            pins,
+            reveal=reveal,
+            drive=drive,
+            offset=offset,
+            limit=limit,
+            few=few,
+        )
+        if len(first) == limit:
+            return first
+        if first:
+            ahead = offset + len(first)
+        else:
+            count_where, _, count_bound = _narrowed(
+                viewer, asset_filter, words, AllOf((*pins, Where(mark))), whole=True
+            )
+            params = self._asked_params(
+                viewer,
+                asked,
+                reveal=reveal,
+                limit=1,
+                offset=0,
+                pinned_first=False,
+                bound=count_bound,
+            )
+            counted = await self._db.fetch_all(assets_count_query(count_where), params)
+            ahead = int(counted[0]["total_count"])
+        where, outer, bound = _narrowed(
+            viewer, asset_filter, words, AllOf((*pins, Not(Where(mark))))
+        )
+        then = await self._walk(
+            viewer,
+            replace(asked, sort=rest),
+            where,
+            bound,
+            reveal=reveal,
+            drive=drive,
+            arranged=False,
+            continued=False,
+            offset=max(0, offset - ahead),
+            limit=limit - len(first),
+            outer=outer,
+            narrowed=_constrains(asset_filter.where),
+            members=few,
+        )
+        return [*first, *then]
+
+    async def _keyed_files(
+        self,
+        viewer: Viewer,
+        asked: _Asked,
+        asset_filter: AssetFilter,
+        words: WordMatches | None,
+        mark: str,
+        pins: tuple[Node, ...],
+        *,
+        reveal: int,
+        drive: str,
+        offset: int,
+        limit: int,
+        few: bool,
+    ) -> list[Row]:
+        """The viewer's keyed files of a `_keyed_first` page (`mark` keeps them, `pins` the wall's
+        pins left out): off the table holding the key in its order where an index holds it, so the
+        walk stops at the page; else the keyed files read first and sorted."""
+        driven = ORDER_DRIVES.get(asked.sort)
+        if driven is None:
+            where, outer, bound = _narrowed(
+                viewer, asset_filter, words, AllOf((*pins, Where(mark)))
+            )
+            return await self._walk(
+                viewer,
+                asked,
+                where,
+                bound,
+                reveal=reveal,
+                drive=drive,
+                arranged=False,
+                continued=False,
+                offset=offset,
+                limit=limit,
+                outer=outer,
+                narrowed=True,
+                members=True,
+            )
+        # The drive walks the keyed files alone, so a term asking for them would only list them.
+        asset_filter = _less(asset_filter, Where(mark))
+        where, outer, bound = _narrowed(viewer, asset_filter, words, AllOf(pins))
+        return await self._walk(
+            viewer,
+            replace(asked, sort=driven[1]),
+            where,
+            bound,
+            reveal=reveal,
+            drive=driven[0],
+            arranged=False,
+            continued=False,
+            offset=offset,
+            limit=limit,
+            outer=outer,
+            narrowed=_constrains(asset_filter.where),
+            members=few,
+        )
+
     async def _walk(
         self,
         viewer: Viewer,
@@ -576,8 +710,13 @@ class FileReads(RepositoryCore):
         limit: int,
         outer: str | None = None,
         narrowed: bool = False,
+        members: bool = True,
+        positions: bool = False,
+        start: int | None = None,
     ) -> list[Row]:
-        """The rows of a page past its pins, walked in the sort's order; none for no room left."""
+        """The rows of a page past its pins, walked in the sort's order; none for no room left.
+        `positions` reads a shuffled page position by position (`shuffled_query`), from `start`
+        where the position of its first row is known (`_shuffle_start`)."""
         if limit <= 0:
             return []
         params = self._asked_params(
@@ -585,10 +724,14 @@ class FileReads(RepositoryCore):
             asked,
             reveal=reveal,
             limit=limit,
-            offset=offset,
+            offset=offset if start is None else 0,
             pinned_first=asked.pinned_first and arranged,
             bound=bound,
         )
+        if positions:
+            statement = shuffled_query(where, continued=continued, started=start is not None)
+            started = {} if start is None else {"shuffle_start": start}
+            return shuffled_rows(await self._db.fetch_all(statement, params | started))
         walk = assets_query(
             asked.sort,
             where,
@@ -598,141 +741,16 @@ class FileReads(RepositoryCore):
             continued=continued,
             outer=outer,
             narrowed=narrowed,
+            members=members,
         )
         return await self._db.fetch_all(walk, params)
-
-    async def _page_total(
-        self,
-        viewer: Viewer,
-        stats: Row | None,
-        asset_filter: AssetFilter,
-        asked: _Asked,
-        where: str,
-        bound: Mapping[str, object],
-        *,
-        reveal: int,
-        limit: int,
-        offset: int,
-        stored: Sequence[Row | None] | None = None,
-        continued: bool = False,
-    ) -> tuple[int, int]:
-        """`(files, bytes)` on the whole wall, pins included: stored for an unfiltered wall or one
-        narrowed by one stored term (`stored`, every term of the question), else counted from the
-        page's own seams, once a question. A vaulted file adds no bytes while the vault is shut."""
-        named = self._reveal_named(viewer)
-        narrowed = (
-            _constrains(asset_filter.where)
-            or asked.tag_id is not None
-            or asked.collection_id is not None
-        )
-        if not narrowed or (stored is not None and len(stored) == 1):
-            row = stats if not narrowed or stored is None else stored[0]
-            return _shown(row, reveal=reveal, named=named, hidden_only=asked.hidden_only)
-        params = self._asked_params(
-            viewer,
-            asked,
-            reveal=reveal,
-            limit=limit,
-            offset=offset,
-            pinned_first=asked.pinned_first,
-            bound=bound,
-        )
-
-        async def count() -> tuple[int, int]:
-            counted = await self._db.fetch_all(assets_count_query(where), params)
-            return int(counted[0]["total_count"]), int(counted[0]["total_bytes"])
-
-        question = (
-            viewer.id,
-            viewer.cache_stamp,
-            reveal,
-            named,
-            asked.hidden_only,
-            asked.tag_id,
-            asked.collection_id,
-            # A digest, as a guest's words bind every file they match.
-            hashlib.blake2b(
-                repr(
-                    (where, sorted((name, repr(value)) for name, value in bound.items()))
-                ).encode(),
-                digest_size=16,
-            ).digest(),
-        )
-        return await self._once(question, continued, count)
-
-    _kept_totals: OrderedDict[tuple[Hashable, str], tuple[int, int]] | None = None
-
-    async def _once(
-        self,
-        question: Hashable,
-        continued: bool,
-        count: Callable[[], Awaitable[tuple[int, int]]],
-    ) -> tuple[int, int]:
-        """A question's total, counted on its first page and carried to the pages continuing it
-        while nothing has been announced since (the change bus's mark)."""
-        mark = current_mark()
-        if self._kept_totals is None:
-            self._kept_totals = OrderedDict()
-        kept = self._kept_totals
-        held = kept.get((question, mark)) if continued and mark is not None else None
-        if held is not None:
-            return held
-        total = await count()
-        if mark is not None:
-            kept[(question, mark)] = total
-            while len(kept) > _TOTALS_KEPT:
-                kept.popitem(last=False)
-        return total
-
-    async def _stored_terms(
-        self, viewer: Viewer, asset_filter: AssetFilter, asked: _Asked
-    ) -> tuple[list[Row | None], bool, AssetFilter]:
-        """The stored count of each term of this question that one count answers, whether those
-        terms are the whole question, and the filter with them first, fewest files first: the
-        planner reads the first one's members and tests the rest."""
-        wanted: list[tuple[str, str]] = []
-        if asked.tag_id is not None:
-            wanted.append(("tag", asked.tag_id))
-        # A collection's wall arrives as a `collections` term (`visible_assets`), counted below.
-        rows = [
-            await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, kind, object_id))
-            for kind, object_id in wanted
-        ]
-        counted: list[tuple[int, Node]] = []
-        rest: list[Node] = []
-        for term in _terms(asset_filter.where):
-            kind = await self._stored_kind(viewer, term)
-            if kind is None or not isinstance(term, Where):
-                rest.append(term)
-                continue
-            row = await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, kind, str(term.values[0])))
-            rows.append(row)
-            counted.append((0 if row is None else int(row["permitted"]), term))
-        if counted and len(counted) + len(rest) > 1:
-            first = [term for _files, term in sorted(counted, key=lambda one: one[0])]
-            asset_filter = replace(asset_filter, where=AllOf((*first, *rest)))
-        return rows, not rest, asset_filter
-
-    async def _stored_kind(self, viewer: Viewer, term: Node) -> str | None:
-        """The kind a stored count of this one condition is kept under, or None for none."""
-        if not isinstance(term, Where) or len(term.values) != 1:
-            return None
-        kind = _STORED_KINDS.get(term.key)
-        # A tag takes in its branch. Asked for an admin only, so what is filed under a tag a guest
-        # is shown nothing of never changes how long their read takes.
-        if kind == "tag" and (
-            not viewer.is_admin
-            or await self._db.fetch_one(_TAG_BRANCHES, (term.values[0],)) is not None
-        ):
-            return None
-        return kind
 
     async def count_visible(self, viewer: Viewer, asset_filter: AssetFilter) -> int:
         """How many files this filter finds for this viewer: the Files wall's own total, no page,
         for a number that opens that wall, read as `visible_assets` reads it."""
         asked = _Asked(DEFAULT_SORT, None, None, None, False, False, None)
         stored, whole, asset_filter = await self._stored_terms(viewer, asset_filter, asked)
-        where, bound = asset_filter.predicate()
+        where, bound = asset_filter.predicate(whole=True)
         total, _ = await self._page_total(
             viewer,
             await self._db.fetch_one(_VIEWER_STATS, (viewer.id,)),
@@ -747,56 +765,14 @@ class FileReads(RepositoryCore):
         )
         return total
 
-    async def position_of(
-        self,
-        viewer: Viewer,
-        asset_id: str,
-        *,
-        tag_id: str | None = None,
-        collection_id: str | None = None,
-        photo_set_id: str | None = None,
-        hidden_only: bool = False,
-        pinned_first: bool = False,
-        asset_filter: AssetFilter = NO_FILTER,
-        sort: str = DEFAULT_SORT,
-        seed: int | None = None,
-    ) -> int | None:
-        """How far into these results one file sits, from zero, with `visible_assets`' arguments.
-        None alike for a file not there, not visible or not in them: a link cannot probe."""
-        # A non-id matches nothing, never bound as NULL, which would read as "no filter".
-        if not _is_object_id(asset_id):
-            return None
-
-        where, bound = asset_filter.predicate()
-        rows = await self._db.fetch_all(
-            position_query(sort, where),
-            self._params(
-                viewer,
-                asset_id=None,
-                reveal=self._reveal_existence(viewer),
-                # Bound because the statement names them; the window ranks the whole set.
-                limit=1,
-                offset=0,
-                tag_id=tag_id,
-                collection_id=collection_id,
-                photo_set_id=photo_set_id,
-                hidden_only=hidden_only,
-                # The page's own ordering, pins and shuffle included, or the anchor lands wrong.
-                pinned_first=pinned_first,
-                seed=seed,
-                bound=bound,
-            )
-            | {"position_of": asset_id, "reveal_named": self._reveal_named(viewer)},
-        )
-        if not rows:
-            return None
-        # ROW_NUMBER counts from one and an offset from zero: converted here, once.
-        return int(rows[0]["position"]) - 1
-
     async def visible_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> set[str]:
-        """Which of these files this viewer may see: a membership test bounded by the caller's list,
-        not a page, which the page cap would cut short. Asked a page at a time (`assets_of`)."""
-        return set(await self.assets_of(viewer, asset_ids))
+        """Which of these files this viewer may see: the ids `assets_of` keys, by a membership test
+        bounded by the caller's list, never a page, which the page cap would cut short."""
+        wanted = sorted(set(asset_ids))
+        if not wanted:
+            return set()
+        rows = await self._db.fetch_all(_VISIBLE_OF, {"ids": json.dumps(wanted)} | seen_by(viewer))
+        return {str(row["asset_id"]) for row in rows}
 
     async def assets_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> dict[str, AssetView]:
         """The rows for these ids that this viewer may see, keyed by id, a page at a time. Absent
@@ -821,7 +797,8 @@ class FileReads(RepositoryCore):
         wanted = [one for one in dict.fromkeys(username_ids) if _is_object_id(one)]
         if not wanted:
             return {}
-        where, bound = AssetFilter(where=Where("usernames", tuple(wanted))).predicate()
+        # The seek is by username, so the filter names nothing more.
+        where, bound = AssetFilter().predicate()
         rows = await self._db.fetch_all(
             newest_filed_query(where),
             self._params(

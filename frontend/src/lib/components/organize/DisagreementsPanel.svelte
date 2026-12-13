@@ -60,7 +60,7 @@
 	import DisagreementsByPerson from '$lib/components/organize/DisagreementsByPerson.svelte';
 	import Said from '$lib/components/organize/Said.svelte';
 	import { counted } from '$lib/entity/entity-counts';
-	import { cropUrl } from '$lib/people/faces.svelte';
+	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import {
@@ -313,7 +313,7 @@
 							onclick={(event: MouseEvent) => pressed(item, event)}
 							{...{ [TILE_ID]: item.id }}
 						>
-							{#if face}<img src={cropUrl(face)} alt="" loading="lazy" />{/if}
+							{#if face}<NearCrop {face} />{/if}
 						</Pressable>
 						<span class="pair">
 							<Tooltip label={`Take ${name} off this file`}>

@@ -897,6 +897,52 @@ async def test_a_rebuild_keeps_the_piles_it_is_told_to_and_deletes_the_rest(
     assert [track.id for track in await store.pile_tracks(old_b)] == [second]
 
 
+async def test_a_rebuild_moves_a_bounded_number_of_faces_a_write(
+    store: Store, clip: Ingested, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each face moved is a recount of who may see its group: one write for a whole rebuild holds
+    the writer for every face in the library, and every press waits behind it."""
+    tracks = await record(store, clip.asset.id, count=7)
+    monkeypatch.setattr(store_piles, "FACES_PER_WRITE", 3)
+    moved: list[int] = []
+    real = store.database.write
+
+    def counting() -> object:
+        moved.append(0)
+        return real()
+
+    monkeypatch.setattr(store.database, "write", counting)
+    original = store_piles.PilesStore._write_pile
+
+    async def writing(
+        connection: object, pile_id: str, centroid: object, faces: list[str], **how: object
+    ) -> None:
+        moved[-1] += len(faces)
+        await original(connection, pile_id, centroid, faces, **how)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(store_piles.PilesStore, "_write_pile", staticmethod(writing))
+    sizes = (2, 1, 3, 1)
+    groups, at = [], 0
+    for size in sizes:
+        groups.append((person_vector(size), tracks[at : at + size]))
+        at += size
+    olds = await store.replace_piles(groups)
+
+    assert moved == [3, 3, 1, 0], "groups packed into writes of three faces, then the proposals"
+    assert [len(await store.pile_tracks(pile)) for pile in olds] == list(sizes)
+
+    moved.clear()
+    made = await store.replace_piles([(person_vector(5), tracks)])
+
+    # One group of seven spread over three writes, the four old piles deleted three a write,
+    # then the proposals' write.
+    assert moved == [3, 3, 1, 0, 0, 0]
+    pile = await store.pile_of(made[0])
+    assert pile is not None and int(pile["size"]) == 7
+    assert [str(row["id"]) for row in await store.piles(PileStatus.OPEN)] == made
+    assert [await store.pile_of(one) for one in olds] == [None] * 4
+
+
 async def test_the_floor_pass_reads_only_refusals_a_lower_floor_would_accept(
     store: Store, temp_db: Database, content_store: ContentStore, library: Root, settings: Settings
 ) -> None:

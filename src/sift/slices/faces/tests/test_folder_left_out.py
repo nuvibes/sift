@@ -135,6 +135,11 @@ async def test_a_library_before_40_gains_the_table_and_twice_is_once(temp_db: Da
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
         await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY)")
+        # The files' people, which the kept disagreements are worked out from.
+        await connection.execute(
+            "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
+            " source TEXT, PRIMARY KEY (asset_id, person_id))"
+        )
         await faces_schema.initialize(connection, on_disk=0)
         await connection.execute("DROP TABLE face_folder_left_out")
 

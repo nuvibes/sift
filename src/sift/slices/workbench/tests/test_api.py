@@ -136,6 +136,26 @@ def test_a_guest_cannot_take_a_decision_back(client: TestClient) -> None:
 # --- the board --------------------------------------------------------------------------------
 
 
+def settled_board(client: TestClient) -> dict[str, Any]:
+    """The board as its screen draws it: the board's answer, each pile not settled in it asked
+    again by `only`, which waits for that pile's current answer."""
+    body: dict[str, Any] = client.get("/api/workbench").json()
+    late = [one["name"] for one in body["queues"] if not one["settled"]]
+    if late:
+        asked = client.get("/api/workbench", params=[("only", name) for name in late]).json()
+        fresh = {one["name"]: one for one in asked["queues"]}
+        body["queues"] = [fresh.get(one["name"], one) for one in body["queues"]]
+    return body
+
+
+def test_a_pile_asked_by_name_is_always_settled_and_counted(client: TestClient) -> None:
+    sign_in(client, "admin")
+
+    body: dict[str, Any] = client.get("/api/workbench", params=[("only", "folders")]).json()
+
+    assert [(one["settled"], one["count"] is not None) for one in body["queues"]] == [(True, True)]
+
+
 def test_the_board_lists_what_registered(client: TestClient) -> None:
     sign_in(client, "admin")
 
@@ -164,7 +184,7 @@ def test_every_queue_says_what_deciding_one_means(client: TestClient) -> None:
     of faith, and this screen's decisions are the largest in the application."""
     sign_in(client, "admin")
 
-    body: dict[str, Any] = client.get("/api/workbench").json()
+    body = settled_board(client)
 
     for queue in body["queues"]:
         assert queue["decision"].strip()
@@ -184,7 +204,7 @@ def test_every_queue_sends_both_wordings_of_what_its_number_counts(client: TestC
     """
     sign_in(client, "admin")
 
-    body: dict[str, Any] = client.get("/api/workbench").json()
+    body = settled_board(client)
 
     assert body["queues"], "a board with no queues would pass every rule by having nothing to check"
     for queue in body["queues"]:

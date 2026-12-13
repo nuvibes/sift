@@ -1,12 +1,11 @@
 /*
- * The wall's one bar, at the sizes and in the states a wall actually reaches: nine cells, a cell
+ * The wall's one bar, at the sizes and in the states a wall actually reaches: four cells, a cell
  * with nothing playing, and the wall changing shape while the bar is up.
  *
- * The last can go wrong quietly. The bar is drawn from `wall.cells`, and the strip underneath is
- * held clear by the bar's own measured height, so a bar that did not follow a change of shape would
- * leave numbers for cells that are not there.
+ * The last can go wrong quietly. The bar is drawn from `wall.cells`, so a bar that did not follow a
+ * change of shape would leave numbers for cells that are not there.
  *
- * Not here, because jsdom cannot answer it: whether nine numbers wrap or the row scrolls, and the
+ * Not here, because jsdom cannot answer it: whether four numbers wrap or the row scrolls, and the
  * bar's height. Both are layout, measured in a browser; a unit test pretending to answer them would
  * report `0` and call it a pass.
  */
@@ -57,13 +56,12 @@ afterEach(() => {
 it('draws a number for every cell of the biggest wall there is', () => {
 	const wall = new Wall();
 	wall.setLayout('grid');
-	for (let more = wall.cells.length; more < 9; more += 1) wall.addPreview();
 	draw(wall);
 
-	expect(wall.cells, 'nine is the wall').toHaveLength(9);
+	expect(wall.cells, 'four is the wall').toHaveLength(4);
 	expect(pickers()).toEqual([
 		'Controls for all cells',
-		...Array.from({ length: 9 }, (_, at) => `Controls for cell ${at + 1}`)
+		...Array.from({ length: 4 }, (_, at) => `Controls for cell ${at + 1}`)
 	]);
 });
 
@@ -152,10 +150,9 @@ function laidOut(px: { widest: number; numbers: number; fold: number }) {
 	});
 }
 
-function nine(): Wall {
+function largest(): Wall {
 	const wall = new Wall();
 	wall.setLayout('grid');
-	for (let more = wall.cells.length; more < 9; more += 1) wall.addPreview();
 	return wall;
 }
 
@@ -170,23 +167,23 @@ function open(button: HTMLElement | null) {
 
 it('folds the numbers into one press naming the cell, which opens the same choices', () => {
 	laidOut({ widest: 200, numbers: 300, fold: 80 });
-	const wall = draw(nine());
-	expect(fold()?.textContent).toContain('1 of 9');
-	expect(fold()?.getAttribute('aria-label')).toBe('Choose which cell to control, now cell 1 of 9');
+	const wall = draw(largest());
+	expect(fold()?.textContent).toContain('1 of 4');
+	expect(fold()?.getAttribute('aria-label')).toBe('Choose which cell to control, now cell 1 of 4');
 	expect(host.querySelector('.numbers')?.getAttribute('aria-hidden')).toBe('true');
 
 	open(fold());
 	expect(rows().map((row) => words(row))).toEqual([
 		'All',
-		...Array.from({ length: 9 }, (_, at) => `${at + 1}`)
+		...Array.from({ length: 4 }, (_, at) => `${at + 1}`)
 	]);
 	const ticked = rows().filter((row) => row.getAttribute('aria-checked') === 'true');
 	expect(ticked.map((row) => words(row))).toEqual(['1']);
 
-	rows()[5].click();
+	rows()[3].click();
 	flushSync();
-	expect(wall.focused).toBe(4);
-	expect(fold()?.textContent).toContain('5 of 9');
+	expect(wall.focused).toBe(2);
+	expect(fold()?.textContent).toContain('3 of 4');
 
 	open(fold());
 	rows()[0].click();
@@ -197,13 +194,13 @@ it('folds the numbers into one press naming the cell, which opens the same choic
 
 it('keeps the numbers standing wherever the row fits', () => {
 	laidOut({ widest: 400, numbers: 300, fold: 80 });
-	draw(nine());
+	draw(largest());
 	expect(fold()).toBeNull();
 	expect(host.querySelector('.numbers')?.getAttribute('aria-hidden')).toBeNull();
 });
 
 it('keeps the numbers where one press would take as much room as they do', () => {
 	laidOut({ widest: 200, numbers: 300, fold: 300 });
-	draw(nine());
+	draw(largest());
 	expect(fold()).toBeNull();
 });

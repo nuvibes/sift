@@ -17,7 +17,6 @@ from structlog.testing import capture_logs
 # OTHER module collected in the same run happens to have imported it, and fails on its own;
 # the content suite carries the same line for the same reason.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel import mp4
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     ContentStore,
@@ -49,7 +48,12 @@ from sift.slices.media_jobs import (
     tuning,
 )
 from sift.slices.media_jobs.tests.conftest import VIDEO_SECONDS, webp_tools
-from sift.slices.media_jobs.tests.support import Context, probe_and_fingerprint, watch_enqueues
+from sift.slices.media_jobs.tests.support import (
+    Context,
+    force_the_gap,
+    probe_and_fingerprint,
+    watch_enqueues,
+)
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.logs import uncached_log
 
@@ -1310,7 +1314,7 @@ async def test_the_repaired_copy_is_handed_out_after_the_pictures_not_before_the
     enqueued a few lines above the derivative loop, so by source order it would claim before the
     thumbnail the grid is waiting on. Declared, it comes after every picture.
     """
-    monkeypatch.setattr(mp4, "worst_gap", lambda _path: tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
+    force_the_gap(monkeypatch, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
     context = await context_for("probe", {"asset_id": ingested_video.asset.id})
 
     await jobs.probe(context, settings=settings, hardware=hardware)

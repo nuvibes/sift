@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import os
 import re
@@ -1059,3 +1060,36 @@ def test_require_str_returns_a_present_field_and_refuses_a_missing_one(job_queue
         context = JobContext(job=replace(_a_job(), payload=bad), worker_id=WORKER, queue=job_queue)
         with pytest.raises(ValueError, match="needs an asset_id"):
             context.require_str("asset_id", "needs an asset_id")
+
+
+# --- the face finder's picture work runs outside the server ---------------------------------
+
+#: The source folder the functions below are read from.
+_SOURCE = Path(__file__).resolve().parents[2]
+
+#: The face finder's job-side picture work, which runs in a step and not on the server's
+#: interpreter: each function and the call through which it asks a step for that work.
+_ASKS_A_STEP = (
+    ("slices/faces/detect.py", "_look", "_ask"),
+    ("slices/faces/detect.py", "_closer", "_ask"),
+    ("slices/faces/pipeline.py", "_read", "find"),
+    ("slices/faces/pipeline.py", "_pick", "look_closer"),
+    ("slices/faces/recognize.py", "embed_many", "step"),
+)
+
+
+@pytest.mark.parametrize(("module", "function", "asks"), _ASKS_A_STEP)
+def test_the_face_finders_picture_work_is_asked_of_a_step(
+    module: str, function: str, asks: str
+) -> None:
+    source = _SOURCE / module
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    found = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == function
+    ]
+    assert len(found) == 1, f"{module} no longer has one {function}"
+    # Called directly, or handed to a thread (`asyncio.to_thread(self._detector.find, ...)`).
+    called = {node.attr for node in ast.walk(found[0]) if isinstance(node, ast.Attribute)}
+    assert asks in called, f"{module}:{function} no longer asks a step ({asks}) for its work"

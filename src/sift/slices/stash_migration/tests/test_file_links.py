@@ -39,7 +39,7 @@ def _context() -> Any:
     async def master_key() -> bytes:
         return b"key"
 
-    return SimpleNamespace(master_key=master_key, stopping=lambda: None)
+    return SimpleNamespace(master_key=master_key, stopping=lambda: None, called_off=lambda: False)
 
 
 def test_each_matched_scene_s_ids_are_linked_and_counted_by_how_they_went() -> None:

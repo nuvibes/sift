@@ -64,13 +64,3 @@ it('is hidden from a screen reader, because it is a picture of what the words be
 	// and leaving the outer one announced is exactly the fault this is here to catch.
 	expect(host.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
 });
-
-/* A layout with a strip has to LOOK like one. Center Stage's focus half is a single feed, so
-   without the strip its picture is one square: the same picture a wall of one would have, in a
-   menu whose whole job is to say what choosing this produces. */
-it('draws the strip a layout opens with, under the wall', () => {
-	draw('center_stage');
-
-	expect(host.querySelectorAll('.strip .block')).toHaveLength(5);
-	expect(host.querySelectorAll('.glyph .block'), 'and one feed above it').toHaveLength(1);
-});

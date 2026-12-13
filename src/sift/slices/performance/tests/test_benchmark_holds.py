@@ -422,14 +422,16 @@ async def test_a_first_folder_s_files_wait_for_the_first_part_and_the_rest_runs_
         )
         assert await trigger("root-1", "admin-1", True)
         await _until(lambda: runner.state.running)
-        held = (await job_queue.newest_of(BENCHMARK, limit=1))[0].note
+        first_part = (await job_queue.newest_of(BENCHMARK, limit=1))[0]
+        held = first_part.note
         await _until(lambda: bool(released), seconds=30)
         # The first part's budget played faster, and the queue's own real work, seconds on a
         # hosted runner.
         waited = released[0] - added
         assert waited <= budget_module.FIRST_PART_SECONDS * SCALE + 3.0, f"{waited / SCALE:.0f} s"
         assert held == f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"
-        ended = await job_queue.get(_run(first).job_id)
+        # Read by its own id: once the scan has ended, the full run may already stand in its place.
+        ended = await job_queue.get(first_part.id)
         assert ended is not None and ended.note is not None and benchmark.WHOLE_LATER in ended.note
         assert await runner.whole_to_come(), "Performance says the full benchmark is to come"
 

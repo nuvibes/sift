@@ -121,6 +121,39 @@ export function wallOf(rows: readonly LaidOutRow[], gutter: number, caption = 0)
 	return { tiles, height: Math.max(0, y - gutter) };
 }
 
+/** The part of a wall the scrolling box shows, in the wall's own coordinates. */
+export interface WallView {
+	top: number;
+	height: number;
+}
+
+/** How far past what the box shows a tile is mounted and a picture asked for, in screenfuls. */
+export const NEAR_SCREENS = 0.5;
+
+/**
+ * The tiles worth mounting: those within half a screenful of what the box shows. A page is
+ * `PAGE_SCREENS` screenfuls, so mounting all of it builds and later collects several times the
+ * tiles anybody can see. A view not measured yet mounts everything rather than nothing.
+ */
+export function tilesNear(tiles: readonly WallTile[], view: WallView): readonly WallTile[] {
+	if (view.height <= 0) return tiles;
+	const margin = view.height * NEAR_SCREENS;
+	const from = view.top - margin;
+	const to = view.top + view.height + margin;
+	return tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
+}
+
+/**
+ * The view moved only by whole quarters of a screenful, rounded outward, so a scroll changes
+ * which tiles are mounted a few times a screen rather than on every frame.
+ */
+export function viewInSteps(top: number, height: number): WallView {
+	if (height <= 0) return { top: 0, height: 0 };
+	const step = height / 4;
+	const from = Math.floor(top / step) * step;
+	return { top: from, height: Math.ceil((top + height - from) / step) * step };
+}
+
 function lastRow(items: Layable[], options: JustifyOptions): LaidOutRow {
 	const height = options.targetHeight;
 

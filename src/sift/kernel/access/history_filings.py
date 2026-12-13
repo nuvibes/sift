@@ -56,6 +56,8 @@ class _Pane:
     #: the folder the file arrived in: a line links a folder by its id.
     folder_ids: Mapping[tuple[str, str], str] = field(default_factory=dict)
     arrival_folder_id: str | None = None
+    #: Each library folder the reader may see, by library, for a move to its top (`folders_on`).
+    tops: Mapping[str, Piece] = field(default_factory=dict)
 
 
 #: Every stash-box by its id, for naming the box a filing names (`box_id`).

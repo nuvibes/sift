@@ -329,7 +329,7 @@ def test_a_chunk_of_files_is_replaced_by_one_statement_per_table_and_swept_once(
     client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only the index rows are written one by one; the deletes and the map rows are one statement a
-    chunk whatever its size, and the orphan sweep runs once a job, never once a chunk."""
+    chunk whatever its size, and the orphan sweep deletes nothing where nothing is orphaned."""
     from sift.slices.search import jobs
 
     monkeypatch.setattr(jobs, "PAUSE_BETWEEN_WRITES", 0)
@@ -343,7 +343,7 @@ def test_a_chunk_of_files_is_replaced_by_one_statement_per_table_and_swept_once(
     sweeps = [name for name in chunked if name.startswith("delete:") and name not in two[:2]]
     # A second chunk adds its own delete, forget and map insert; the index inserts only move.
     assert len(chunked) == len(two) + 3, f"a second chunk cost more than its own writes: {chunked}"
-    assert len(sweeps) == 2, f"the orphans were swept per chunk: {chunked}"
+    assert not sweeps, f"the orphans were swept by a delete over the whole map: {chunked}"
 
 
 def test_the_job_pauses_after_each_chunk_so_a_waiting_write_goes_first(

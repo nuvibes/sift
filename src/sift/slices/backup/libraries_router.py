@@ -241,8 +241,8 @@ async def duplicate_plan(
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> DuplicatePlan:
     """Where a duplicate of this library would go, how big it is with and without the pictures
-    Sift made, the room there is, and what would refuse one right now. Asked when the form opens,
-    not with the list: it walks the cache."""
+    Sift made, the room there is, and what would refuse one right now. The sizes are measured
+    off the request: until they are, they are null and `measuring` is true."""
     return DuplicatePlan(**await _service(request).duplicate_plan())
 
 

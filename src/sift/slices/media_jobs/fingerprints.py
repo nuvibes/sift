@@ -8,6 +8,9 @@ import tempfile
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
+
+import numpy as np
 
 from sift.kernel import media
 from sift.kernel import sampling as sampler
@@ -32,12 +35,18 @@ from sift.kernel.media import (
     raw_moments,
     resolve_decodable,
 )
+from sift.kernel.ml import steps
+from sift.kernel.ml.steps import Step, StepFailed
 from sift.kernel.subprocess import Priority
 from sift.slices.media_jobs import ffmpeg, tuning
 from sift.slices.media_jobs.job_types import _GIF, _IMAGE, FINGERPRINT_FOR_STASH_BOXES, SettlingJobs
 from sift.slices.media_jobs.shared import Unusable, _asset_id, broken_bytes
 
 log = get_logger(__name__)
+
+#: The fingerprints' arithmetic is pure Python: it runs in the preparation pool, never here.
+FRAME_HASHES = Step("sift.slices.media_jobs.fingerprinting", "frame_hashes")
+SCENE_HASH = Step("sift.slices.media_jobs.fingerprinting", "scene_hash")
 
 
 def fingerprint_requests(probed: ffmpeg.Probed) -> list[media.FrameRequest]:
@@ -194,8 +203,7 @@ async def _fingerprint(
     """
     if source.asset.media_type == _IMAGE:
         frame = await _grey_frame(source.path, 0, settings=settings)
-        # Off the loop: thirty frame hashes of pure Python would hold it beside every report.
-        one = await asyncio.to_thread(perceptual.phash, frame) if frame else None
+        (one,) = await _hashes_of([frame])
         return one, None
 
     hashes: list[str | None]
@@ -210,9 +218,7 @@ async def _fingerprint(
             sampler.picture_span(probed.duration_ms, probed.video_duration_ms)
         )
         frames = await _grey_frames(source.path, timestamps, settings=settings)
-        hashes = await asyncio.to_thread(
-            lambda: [perceptual.phash(frame) if frame else None for frame in frames]
-        )
+        hashes = await _hashes_of(frames)
 
     filled = _hold_the_last_frame(hashes)
     if filled is None:
@@ -249,12 +255,12 @@ async def _video_phash(source: Source, probed: ffmpeg.Probed, *, settings: Setti
             )
             if any(one is None for one in files):
                 return None
-            shots = await asyncio.to_thread(
-                lambda: [one.read_bytes() for one in files if one is not None]
+            answer = await _ask(
+                SCENE_HASH, None, {"files": [str(one) for one in files if one is not None]}
             )
-        if any(not shot for shot in shots):
-            return None
-        return await asyncio.to_thread(perceptual.video_phash, shots)
+        if "unread" in answer:
+            raise OSError(str(answer["unread"]))
+        return None if answer["hash"] is None else str(answer["hash"])
     except (ffmpeg.FFmpegError, ValueError) as exc:
         if isinstance(exc, ffmpeg.FFmpegError) and media.is_broken_data(str(exc)):
             raise
@@ -301,13 +307,33 @@ async def _gif_frame_hashes(path: Path, *, settings: Settings) -> list[str | Non
     count = len(raw) // stride
     if count == 0:
         return [None] * sampler.MAX_FRAMES
-    frames = [raw[i * stride : (i + 1) * stride] for i in range(count)]
-    return await asyncio.to_thread(
-        lambda: [
-            perceptual.phash(frames[i * count // sampler.MAX_FRAMES])
-            for i in range(sampler.MAX_FRAMES)
-        ]
+    picked = (i * count // sampler.MAX_FRAMES for i in range(sampler.MAX_FRAMES))
+    return await _hashes_of([raw[at * stride : (at + 1) * stride] for at in picked])
+
+
+async def _ask(step: Step, picture: steps.Picture, params: dict[str, Any]) -> dict[str, Any]:
+    """A fingerprint step's answer from the preparation pool, waited for off the loop. An error
+    the step raised is raised here as the same kind where the callers name it."""
+    try:
+        return await asyncio.to_thread(steps.POOL.run, step, picture, params)
+    except StepFailed as error:
+        if error.kind == "ValueError":
+            raise ValueError(error.message) from error
+        raise
+
+
+async def _hashes_of(frames: Sequence[bytes | None]) -> list[str | None]:
+    """Each frame's fingerprint, None where there is no frame, from one ask: the frames cross as
+    one block, the pure-Python arithmetic runs in a preparation process."""
+    present = [frame for frame in frames if frame]
+    if not present:
+        return [None] * len(frames)
+    joined = np.frombuffer(b"".join(present), dtype=np.uint8)
+    answer = await _ask(
+        FRAME_HASHES, steps.picture_frame(joined), {"lengths": [len(one) for one in present]}
     )
+    hashes = iter(str(one) for one in answer["hashes"])
+    return [next(hashes) if frame else None for frame in frames]
 
 
 async def _grey_frames(

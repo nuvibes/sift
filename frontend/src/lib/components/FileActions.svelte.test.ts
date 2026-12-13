@@ -82,6 +82,24 @@ describe('a file whose picture is not up yet', () => {
 	});
 });
 
+describe('an answer its caller already asked for', () => {
+	it('is taken rather than asked again, for the file it was asked about', async () => {
+		allowed();
+		const read = Promise.resolve({ can_organize: true, reason: null, undo_move_id: 'move-9' });
+		await render({ first: { id: 'asset-1', read } });
+		expect(get).not.toHaveBeenCalled();
+		expect(button('Undo move')).toBeDefined();
+	});
+
+	it('is not taken for another file', async () => {
+		allowed();
+		const read = Promise.resolve({ can_organize: true, reason: null, undo_move_id: 'move-9' });
+		await render({ first: { id: 'asset-2', read } });
+		expect(get).toHaveBeenCalledWith('/assets/asset-1/organize');
+		expect(button('Undo move')).toBeUndefined();
+	});
+});
+
 describe('whether the actions are offered at all', () => {
 	it('shows them when the server says the file can be organized', async () => {
 		allowed();
@@ -102,6 +120,15 @@ describe('whether the actions are offered at all', () => {
 		await render();
 
 		expect(button('Undo move')).toBeDefined();
+	});
+
+	it('names the undo for the act the server says it takes back', async () => {
+		allowed({ undo_move_id: 'move-2', undo_kind: 'rename' });
+
+		await render();
+
+		expect(button('Undo rename')).toBeDefined();
+		expect(button('Undo move')).toBeUndefined();
 	});
 
 	it('does not offer undoing a move when there is nothing to put back', async () => {
@@ -178,7 +205,9 @@ describe('renaming', () => {
 		flushSync();
 
 		expect(post).toHaveBeenCalledWith('/assets/asset-1/rename', { body: { name: 'beach.mp4' } });
-		expect(button('Undo move')).toBeDefined();
+		// What it would take back is the rename just made, and it says so.
+		expect(button('Undo rename')).toBeDefined();
+		expect(button('Undo move')).toBeUndefined();
 
 		// And the component is holding the new name, not the one it was given as a prop. Reopening
 		// the box is where that shows: without this it could keep offering `clip.mp4` forever.

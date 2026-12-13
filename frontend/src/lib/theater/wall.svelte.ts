@@ -32,7 +32,6 @@ import {
 	remove as removeSlot,
 	grown,
 	MOST_CELLS,
-	MOST_IN_FOCUS,
 	type LayoutId,
 	type Shape
 } from './layouts';
@@ -40,8 +39,6 @@ import {
 const LAYOUT_KEY = 'theater.layout';
 const AUTOPLAY_KEY = 'theater.autoplay';
 const TIMER_KEY = 'theater.timer_seconds';
-/* Center Stage's two modes: `pick`, a preview comes up on a double press, or `newest`. */
-const CENTER_STAGE_KEY = 'theater.center_stage';
 const RESUME_KEY = 'theater.resume';
 
 /* The ordinary player's volume, which a cell opens at: one preference, not a second. */
@@ -52,13 +49,6 @@ export const AUDIBLE_MARK_MS = 4000;
 export class Wall {
 	/** A shape rather than a layout's name: custom and healed shapes match no layout. */
 	shape = $state<Shape>(OPENING);
-
-	/** Previews in the strip under the wall, ordinary cells at the end of the one list. */
-	strip = $state(0);
-
-	get centerStage(): boolean {
-		return this.strip > 0;
-	}
 
 	/** Every cell ever needed, kept past a layout change so sources survive shrinking. */
 	readonly all: Cell[] = Array.from({ length: MOST_CELLS }, () => new Cell());
@@ -102,35 +92,18 @@ export class Wall {
 	/** Still choosing what to put in its cells, so a cell does not say `Nothing chosen yet`. */
 	opening = $state(false);
 
-	/** Every cell drawn: the shape's places, then the strip, numbered as one list. */
+	/** Every cell drawn: one for each place of the shape, and nothing beside it. */
 	get cells(): Cell[] {
-		return [...this.inFocus, ...this.previews];
-	}
-
-	get drawn(): number {
-		return this.shape.slots.length + this.strip;
-	}
-
-	get inFocus(): Cell[] {
 		return this.all.slice(0, this.shape.slots.length);
 	}
 
-	/** The strip's cells, from the END of the list, so a growing shape does not eat a preview. */
-	get previews(): Cell[] {
-		return this.strip === 0 ? [] : this.all.slice(MOST_CELLS - this.strip);
-	}
-
-	/** The cell a number means: a position in `cells`, not a place in the list of nine. */
+	/** The cell a number means: a position in `cells`. */
 	at(position: number): Cell | undefined {
 		return this.cells[position];
 	}
 
-	isPreview(position: number): boolean {
-		return position >= this.shape.slots.length && position < this.drawn;
-	}
-
 	get layout(): LayoutId | null {
-		return named(this.shape, this.strip);
+		return named(this.shape);
 	}
 
 	/** The cell the sound last moved to, or null while everything is silent. */
@@ -207,12 +180,9 @@ export class Wall {
 		this.solo(index);
 	}
 
-	#lastPlace = 0;
-
 	focus(index: number): void {
 		if (index < 0 || index >= this.cells.length) return;
 		this.focused = index;
-		if (index < this.shape.slots.length) this.#lastPlace = index;
 		this.everyCell = false;
 		this.keyed = true;
 	}
@@ -266,52 +236,33 @@ export class Wall {
 
 	/** Change shape; a cell that falls off is released so it holds no run of ids. */
 	setLayout(next: LayoutId): void {
-		const chosen = layoutNamed(next);
-		/* The layout decides the strip, including none. Set before `reshape`, which reads it. */
-		this.strip = chosen.strip ?? 0;
-		this.reshape(chosen.shape);
+		this.reshape(layoutNamed(next).shape);
 	}
 
 	/** The one door every shape change goes through, releasing what has no place. */
 	reshape(next: Shape): void {
 		this.#shaped = true;
-		/* A smaller shape releases the middle: the focus half is the front, the strip the back. */
 		const wanted = next.slots.length;
-		this.all.slice(wanted, MOST_CELLS - this.strip).forEach((cell) => cell.release());
+		this.all.slice(wanted).forEach((cell) => cell.release());
 		this.shape = next;
-		if (this.focused >= this.drawn) this.focused = this.drawn - 1;
-		if (this.audible !== null && this.audible >= this.drawn) this.audible = null;
+		if (this.focused >= wanted) this.focused = wanted - 1;
+		if (this.audible !== null && this.audible >= wanted) this.audible = null;
 		void this.#startMissing();
 	}
 
-	/** Another feed: the next shape up the ladder, or a preview once at the top. */
+	/** Another feed: the next shape up the ladder, or nothing at the top. */
 	spawn(): void {
 		const next = this.canGrow ? grown(this.shape) : null;
-		if (next === null) {
-			this.addPreview();
-			return;
-		}
-		this.reshape(next);
+		if (next !== null) this.reshape(next);
 	}
 
-	/**
-	 * Another feed like this one, just after it, on the same clip (`takeOver`); at the top of the
-	 * ladder it goes into the strip.
-	 */
+	/** Another feed like this one, just after it, on the same clip (`takeOver`); not at the top. */
 	duplicate(index: number): void {
 		const source = this.all[index];
 		if (source === undefined || index >= this.shape.slots.length) return;
 
 		const next = this.canGrow ? grown(this.shape) : null;
-		if (next === null) {
-			/* The strip grows at its front (`previews`), so the first preview is the new one. */
-			if (!this.canPreview) return;
-			this.addPreview();
-			const preview = this.previews[0];
-			if (preview === undefined) return;
-			void preview.takeOver(source.saved, source.playing);
-			return;
-		}
+		if (next === null) return;
 
 		/* The cells themselves move along, keeping each element; the spare goes beside. */
 		const spare = this.all[next.slots.length - 1];
@@ -334,94 +285,9 @@ export class Wall {
 		this.reshape(next);
 	}
 
-	/** Whether a preview starting a new file takes the focus by itself: Center Stage's `newest`. */
-	newestTakesFocus = $state(false);
-
-	/* Cells just handed a source, by key, so `newest` does not ping-pong a demoted feed back up. */
-	#settling = new Set<string>();
-
-	/* Each cell's last file, by key: an element announces a start on a seek and an unpause too. */
-	#showing = new Map<string, string | null>();
-
-	/** Whether another preview fits: the wall's nine, not the five a layout opens with. */
-	get canPreview(): boolean {
-		return this.drawn < MOST_CELLS;
-	}
-
-	closeStrip(): void {
-		this.previews.forEach((cell) => cell.release());
-		this.strip = 0;
-		if (this.focused >= this.drawn) this.focused = this.drawn - 1;
-	}
-
-	addPreview(): void {
-		if (!this.canPreview) return;
-		this.strip += 1;
-		void this.#startMissing();
-	}
-
-	/** Take one preview out of the strip; later ones slide up and keep their sources. */
-	dropPreview(position: number): void {
-		if (!this.isPreview(position)) return;
-		/* The shorter strip takes out its front cell, so that is the one released. */
-		const previews = this.previews;
-		const at = position - this.shape.slots.length;
-		for (let step = at; step > 0; step -= 1) previews[step].adopt(previews[step - 1].saved);
-		previews[0].release();
-		this.strip -= 1;
-		if (this.focused >= this.drawn) this.focused = this.drawn - 1;
-	}
-
-	/** Copy what this cell plays down into the strip, settled first so `newest` leaves it there. */
-	sendToStrip(index: number): void {
-		if (this.isPreview(index) || !this.canPreview) return;
-		const source = this.at(index);
-		if (source === undefined) return;
-		this.addPreview();
-		const preview = this.previews[0];
-		if (preview === undefined) return;
-		this.#settling.add(preview.key);
-		void preview.takeOver(source.saved, source.playing);
-	}
-
-	/** Swap a preview's source with the last focus place's: the halves have different parents. */
-	sendToFocus(index: number): void {
-		if (!this.isPreview(index)) return;
-		const places = this.shape.slots.length;
-		const last = this.focused < places ? this.focused : this.#lastPlace;
-		const place = !this.everyCell && last < places ? last : 0;
-		const preview = this.at(index);
-		const big = this.at(place);
-		if (preview === undefined || big === undefined) return;
-		const wasInFocus = big.saved;
-		const wasShowing = big.playing;
-		const brought = preview.playing;
-		/* Only the one going down can promote itself back under `newest`. */
-		this.#settling.add(preview.key);
-		// And where each had reached: the swap rebuilds both elements.
-		void big.takeOver(preview.saved, brought, preview.position);
-		void preview.takeOver(wasInFocus, wasShowing, big.position);
-		this.focus(place);
-		this.chosenTimes += 1;
-	}
-
-	/** A preview started something; under `newest` it takes the focus. Told on a real start. */
-	previewStarted(index: number, file: string | null): void {
-		const cell = this.at(index);
-		if (cell === undefined) return;
-		const seen = this.#showing.get(cell.key);
-		this.#showing.set(cell.key, file);
-		if (this.#settling.delete(cell.key)) return;
-		if (!this.newestTakesFocus || !this.isPreview(index)) return;
-		/* A new file, not merely a start: an element announces every unpause, seek and stall. */
-		if (file === null || file === seen) return;
-		this.sendToFocus(index);
-	}
-
-	/** Whether the wall itself can grow: four with a strip, nine without. */
+	/** Whether the wall can take another feed: up to the largest layout. */
 	get canGrow(): boolean {
-		const most = this.centerStage ? MOST_IN_FOCUS : MOST_CELLS;
-		return this.shape.slots.length < most && this.drawn < MOST_CELLS;
+		return this.shape.slots.length < MOST_CELLS;
 	}
 
 	get canShrink(): boolean {
@@ -451,11 +317,8 @@ export class Wall {
 
 	/** Take up a wall put away: the same shape, each cell on its file from where it reached. */
 	resume(kept: KeptWall): void {
-		const shape = readShape(kept.preset.shape) ?? layoutNamed(kept.preset.layout).shape;
-		const strip = Math.max(0, Math.min(kept.preset.strip, MOST_CELLS - shape.slots.length));
 		this.#shaped = true;
-		this.shape = shape;
-		this.strip = strip;
+		this.shape = readShape(kept.preset.shape) ?? layoutNamed(kept.preset.layout).shape;
 		const wanted = this.cells;
 		this.focused = Math.min(Math.max(kept.focused, 0), wanted.length - 1);
 		kept.preset.cells.slice(0, wanted.length).forEach((saved, at) => {
@@ -476,15 +339,10 @@ export class Wall {
 		try {
 			const values = await fetchSettingValues();
 			const stored = values.get(LAYOUT_KEY);
-			// Only if nobody built a shape meanwhile; the strip comes with it.
-			if (typeof stored === 'string' && !this.#shaped) {
-				const opening = layoutNamed(stored);
-				this.shape = opening.shape;
-				this.strip = opening.strip ?? 0;
-			}
+			// Only if nobody built a shape meanwhile.
+			if (typeof stored === 'string' && !this.#shaped) this.shape = layoutNamed(stored).shape;
 			this.autoplay = values.get(AUTOPLAY_KEY) === true;
 			this.resumes = values.get(RESUME_KEY) === true;
-			this.newestTakesFocus = values.get(CENTER_STAGE_KEY) === 'newest';
 
 			/* The level goes to `$lib/player/loudness` before anything unmutes, never copied. */
 			loudness.heard(values.get(PLAYER_VOLUME_KEY));
@@ -588,7 +446,8 @@ export class Wall {
 					...narrowing,
 					sort: RANDOM,
 					seed: String(mintSeed()),
-					limit: String(count)
+					limit: String(count),
+					counted: 'false'
 				},
 				signal: AbortSignal.timeout(PAGE_TIMEOUT_MS)
 			});
@@ -599,30 +458,19 @@ export class Wall {
 	}
 
 	/* This wall as a saved preset; a hand-built one is stored under `custom`. */
-	get preset(): { layout: string; shape: StoredShape; strip: number; cells: SavedCell[] } {
+	get preset(): { layout: string; shape: StoredShape; cells: SavedCell[] } {
 		return {
 			layout: this.layout ?? 'custom',
 			shape: writeShape(this.shape),
-			strip: this.strip,
 			cells: this.cells.map((cell) => cell.saved)
 		};
 	}
 
-	adopt(saved: {
-		id?: string;
-		layout: string;
-		shape?: unknown;
-		strip?: number;
-		cells: SavedCell[];
-	}): void {
+	adopt(saved: { id?: string; layout: string; shape?: unknown; cells: SavedCell[] }): void {
 		this.#savedWall = saved.id ?? null;
-		// The stored shape when it can be drawn, otherwise the layout an older wall was saved as.
-		const shape = readShape(saved.shape) ?? layoutNamed(saved.layout).shape;
-		/* Clamped: a row another version wrote may hold a strip too big for the wall. */
-		const strip = Math.max(0, Math.min(saved.strip ?? 0, MOST_CELLS - shape.slots.length));
 		this.all.forEach((cell) => cell.release());
-		this.shape = shape;
-		this.strip = strip;
+		// The stored shape when it can be drawn, otherwise the layout an older wall was saved as.
+		this.shape = readShape(saved.shape) ?? layoutNamed(saved.layout).shape;
 		this.focused = 0;
 		this.everyCell = false;
 		this.audible = null;

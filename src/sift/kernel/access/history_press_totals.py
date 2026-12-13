@@ -116,11 +116,11 @@ _OWE = (
 _OWED = (
     "SELECT DISTINCT press_id, part, kind, thing FROM workbench_totals_owed WHERE part = {{PART}}"
 )
+# The rows summed again are found from the owed rows, never by a walk of the totals.
 SUM_OWED: Final = (
-    "DELETE FROM workbench_press_objects WHERE EXISTS (SELECT 1 FROM workbench_totals_owed o"
-    " WHERE o.part = 0 AND o.press_id = workbench_press_objects.press_id"
-    " AND o.kind IS workbench_press_objects.object_kind"
-    " AND o.thing IS workbench_press_objects.object_id)",
+    "DELETE FROM workbench_press_objects WHERE rowid IN (SELECT p.rowid"
+    " FROM workbench_totals_owed o JOIN workbench_press_objects p ON p.press_id = o.press_id"
+    " AND p.object_kind IS o.kind AND p.object_id IS o.thing WHERE o.part = 0)",
     splice(
         """INSERT INTO workbench_press_objects
        (press_id, object_kind, object_id, name, acts, untold, standing)
@@ -132,9 +132,8 @@ SELECT d.press_id, d.object_kind, d.object_id, MAX(d.object_name), COUNT(*),
         STANDS=_of("d"),
         OWED=splice(_OWED, PART="0"),
     ),
-    "DELETE FROM workbench_press_subjects WHERE EXISTS (SELECT 1 FROM workbench_totals_owed o"
-    " WHERE o.part = 1 AND o.press_id = workbench_press_subjects.press_id"
-    " AND o.kind = workbench_press_subjects.kind AND o.thing = workbench_press_subjects.subject_id)",
+    "DELETE FROM workbench_press_subjects WHERE (press_id, kind, subject_id) IN"
+    " (SELECT press_id, kind, thing FROM workbench_totals_owed WHERE part = 1)",
     splice(
         """INSERT INTO workbench_press_subjects
        (press_id, kind, subject_id, name, acts, at, latest)

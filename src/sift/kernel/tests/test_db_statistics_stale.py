@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel import db as db_module
+from sift.kernel import db_boot
 from sift.kernel.db import Database, stale_tables
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
@@ -176,5 +176,5 @@ async def test_a_refresh_that_fails_leaves_the_boot_standing(
     async def refused(_connection: object) -> list[str]:
         raise RuntimeError("the disk went away")
 
-    monkeypatch.setattr(db_module, "stale_tables", refused)
+    monkeypatch.setattr(db_boot, "stale_tables", refused)
     assert await database.refresh_statistics(reason="boot", every_table=True, force=True)

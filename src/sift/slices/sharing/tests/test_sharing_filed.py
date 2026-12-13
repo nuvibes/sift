@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A large widening is filed after its press, a page at a time, so a guest sees less than was
-granted until the last page and never more; a narrowing is decided in its own write, any size."""
+granted until the last page and never more; a large narrowing hides in its press and files back
+what another grant still shows."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from sift.kernel.access import (
     Role,
     Viewer,
     visibility,
+    visibility_refill,
     visibility_settled,
 )
 from sift.kernel.config import Settings
@@ -29,8 +31,10 @@ Library = tuple[FixtureLibrary, Database, SharingService, str, str]
 
 
 @pytest.fixture
-async def library(tmp_path: Path) -> AsyncIterator[Library]:
-    """A root one guest sees none of, of more files than a widening decides in its press."""
+async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Library]:
+    """A root one guest sees none of, of more files than a widening decides in its press; the
+    pages run here, not behind the press."""
+    monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await fixture_library(24_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
@@ -76,6 +80,28 @@ async def _filing(database: Database) -> int:
     return int(row["n"])
 
 
+async def _every_page(database: Database) -> None:
+    """Every page a press left owed, sized as the press's own loop sizes them."""
+    paced = visibility_refill.Paced()
+    while await visibility_refill.next_page(database, paced):
+        pass
+
+
+def _stopped_after(pages: int, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The pages loop stopped once `pages` pages are written, as a closing Sift stops it."""
+    real = visibility_refill.next_page
+    written = [0]
+
+    async def stopping(database: Database, paced: visibility_refill.Paced | None = None) -> bool:
+        if written[0] == pages:
+            raise RuntimeError("the database closed")
+        written[0] += 1
+        return await real(database, paced)
+
+    monkeypatch.setattr(visibility_refill, "next_page", stopping)
+    return written
+
+
 def _held_back(service: SharingService, monkeypatch: pytest.MonkeyPatch) -> None:
     """The press answers and nothing follows it, so what a guest reads meanwhile can be asked."""
 
@@ -96,20 +122,17 @@ async def test_a_guest_reads_only_what_is_filed_until_the_last_page(
     assert await _seen(database, guest, root) == before and await _filing(database) == 1
     assert await _rows_wrong(database) == {"missing"}, "less than granted, never more"
 
-    assert await service._file_page()
+    assert await visibility_refill.next_page(database)
     paged = await _seen(database, guest, root)
     assert before < paged <= before + visibility_settled.FILING_PAGE
     assert await _rows_wrong(database) == {"missing"}
-    while await service._file_page():
-        pass
+    await _every_page(database)
     assert await _rows_wrong(database) == set() and await _filing(database) == 0
-    while await service._fold_page():
-        pass
     async with database.write() as connection:
         assert await visibility.differences(connection) == []
 
 
-async def test_a_narrowing_is_decided_in_its_own_write_whatever_its_size(
+async def test_a_large_narrowing_hides_in_its_press_and_files_the_rest_after_it(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lib, database, service, guest, root = library
@@ -120,28 +143,61 @@ async def test_a_narrowing_is_decided_in_its_own_write_whatever_its_size(
     await service._folding
     assert await _seen(database, guest, root) > before
 
+    # Nothing under the root is read after the press; what another grant shows is filed back.
     _held_back(service, monkeypatch)
     await service.revoke(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
+    assert await _seen(database, guest, root) == 0 and await _filing(database) == 1
+    assert await _rows_wrong(database) <= {"missing"}, "less than granted, never more"
+    await _every_page(database)
     assert await _seen(database, guest, root) == before and await _filing(database) == 0
     assert await _rows_wrong(database) == set()
 
     # A restrict pressed on a root already shown, and one written by hand while a press could
-    # defer: each narrowing whole in its write.
+    # defer: each hidden in its press, and nothing comes back.
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
-    while await service._file_page():
-        pass
+    await _every_page(database)
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.RESTRICT)
+    assert await _seen(database, guest, root) == 0
+    await _every_page(database)
     assert await _seen(database, guest, root) == 0 and await _filing(database) == 0
     assert await _rows_wrong(database) == set()
     await database.execute("DELETE FROM acl_grants WHERE subject_user_id = ?", (guest,))
+    await _every_page(database)
     await database.execute(visibility_settled.MAY_DEFER)
     await database.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
         " SELECT ?, 'root', ?, ?, 'restrict', 0",
         (new_id(), root, guest),
     )
+    await database.execute(visibility_settled.NO_DEFER)
     assert await _seen(database, guest, root) == 0
+    await _every_page(database)
     assert await _rows_wrong(database) == set() and await _filing(database) == 0
+
+
+async def test_a_stop_part_way_leaves_less_and_the_next_press_takes_up_the_rest(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib, database, service, guest, root = library
+    admin = Viewer(id=lib.admin, role=Role.ADMIN)
+    real = visibility_refill.next_page
+    before = await _seen(database, guest, root)
+    for effect, press in ((Effect.SHARE, service.share), (Effect.SHARE, service.revoke)):
+        written = _stopped_after(2, monkeypatch)
+        await press(admin, ObjectType.ROOT, root, guest, effect)
+        assert service._folding is not None
+        await service._folding
+        assert written == [2], "the press's own loop wrote the pages"
+        assert await database.fetch_one(visibility_refill.ANY_PAGE) is not None
+        assert await _rows_wrong(database) <= {"missing"}, "less than granted, never more"
+        monkeypatch.setattr(visibility_refill, "next_page", real)
+        await service._fold_soon()
+        assert service._folding is not None
+        await service._folding
+        assert await database.fetch_one(visibility_refill.ANY_PAGE) is None
+        async with database.write() as connection:
+            assert await visibility.differences(connection) == []
+    assert await _seen(database, guest, root) == before
 
 
 async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(

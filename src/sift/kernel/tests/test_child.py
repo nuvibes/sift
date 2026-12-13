@@ -223,6 +223,22 @@ def test_a_lost_device_is_held_against_for_a_while_and_then_tried_again(
     assert runner.broken is None
 
 
+def test_an_array_goes_down_the_pipe_as_its_own_bytes_not_a_copy() -> None:
+    """A copy is made under the interpreter lock, beside every request being answered."""
+    import io
+
+    written: list[Any] = []
+
+    class Pipe(io.BytesIO):
+        def write(self, data: Any) -> int:
+            written.append(data)
+            return super().write(data)
+
+    blob = np.ones((3, 64, 64), dtype=np.float32)
+    send(Pipe(), {"blob": blob})
+    assert np.shares_memory(np.asarray(written[-1]), blob)
+
+
 def test_the_frames_carry_an_array_and_end_cleanly() -> None:
     import io
 
@@ -442,7 +458,7 @@ async def test_the_worker_serves_frames_in_this_process(
     assert configured == [hello()]
     stdout.seek(0)
     answers = [receive(stdout) for _ in range(7)]
-    assert answers[0] == {"ok": True}
+    assert answers[0] == {"ok": True, "pid": os.getpid()}
     assert answers[1] is not None and answers[1]["inputs"] == ["X"]
     assert answers[2] is not None and answers[2]["outputs"][0].shape == (3, 2)
     assert answers[3] == {"error": "KeyError: 'never.loaded'", "kind": "other"}
@@ -535,7 +551,7 @@ def test_a_running_worker_answers_the_device_question(settings: Settings) -> Non
 
     assert worker.serve(stdin, stdout, configure=lambda _hello: None) == 0
     stdout.seek(0)
-    assert receive(stdout) == {"ok": True}
+    assert receive(stdout) == {"ok": True, "pid": os.getpid()}
     answer = receive(stdout)
     assert answer is not None and CPU in answer["devices"]
 

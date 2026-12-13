@@ -4,8 +4,10 @@ Sift asks, and the counts the People pages draw."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Sequence
+from typing import Any
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -20,6 +22,7 @@ from sift.slices.faces import recognize
 from sift.slices.faces.models import (
     AskedBy,
     Attribution,
+    Unnamed,
     Vector,
 )
 from sift.slices.faces.schema import FACE_BAND_KIND, FACE_BAND_SEPARATOR
@@ -41,6 +44,31 @@ from sift.slices.faces.store_records import (
     clearest,
     now_ms,
 )
+
+
+def _unnamed_block(rows: Sequence[Any]) -> Unnamed:
+    """The rows of `UNATTRIBUTED` as one block, a row of numbers per face in the read's order."""
+    return Unnamed(
+        track_ids=[str(row["track_id"]) for row in rows],
+        asset_ids=[str(row["asset_id"]) for row in rows],
+        vectors=recognize.unpack_rows([bytes(row["embedding"]) for row in rows]),
+    )
+
+
+def _questions(rows: Sequence[Any]) -> list[Asked]:
+    """The rows of `asked`'s read, one question each."""
+    return [
+        Asked(
+            track_id=str(row["track_id"]),
+            asset_id=str(row["asset_id"]),
+            person_id=str(row["person_id"]),
+            confidence=None if row["confidence"] is None else float(row["confidence"]),
+            vector=recognize.unpack(bytes(row["embedding"])),
+            asked_by=AskedBy(str(row["asked_by"])),
+        )
+        for row in rows
+    ]
+
 
 #: THE FACES A STASH-BOX'S ANSWER IS A CLAIM ABOUT, not yet asked (`Store.box_questions`):
 #: - **One face, one person**: two faces or two names in a file make choosing a guess.
@@ -74,6 +102,29 @@ if f"ap.source = '{SOURCE_STASH_BOX}'" not in _BOX_QUESTIONS:  # pragma: no cove
 
 
 _BOX_QUESTIONS_ALL = splice(_BOX_QUESTIONS, MORE="")
+
+
+#: One person's faces in her page's order, read by `ix_face_tracks_person_page` with no sort.
+PERSON_PAGE = (
+    "SELECT * FROM face_tracks WHERE person_id = ? "
+    "ORDER BY attributed_at IS NULL, attributed_at DESC, id DESC LIMIT ?"
+)
+
+
+#: Every appearance nobody is attached to, with its file and best description, for one
+#: recognizer. One row per appearance, chosen inside the database so the blobs not chosen never
+#: leave it: the highest quality, the lowest id on a tie, so two runs over untouched data agree.
+UNATTRIBUTED = (
+    "SELECT t.id AS track_id, t.asset_id AS asset_id, d.embedding AS embedding "
+    "FROM face_tracks AS t "
+    "JOIN face_scans AS s ON s.asset_id = t.asset_id AND s.recognizer = ? "
+    "JOIN face_detections AS d ON d.id = ("
+    "  SELECT best.id FROM face_detections AS best "
+    "   WHERE best.track_id = t.id "
+    "   ORDER BY best.quality DESC, best.id LIMIT 1"
+    ") "
+    "WHERE t.person_id IS NULL ORDER BY t.id"
+)
 
 
 #: The same, for some files, whose ids `in_clause` binds between the recognizer and the bound.
@@ -118,6 +169,16 @@ SELECT * FROM face_tracks
 """
 
 
+#: Every proposal, surest first, read in the order of `ix_face_tracks_suggested` with no sort.
+#: Named, since the per-person index holds the same rows and read through it they are all sorted.
+PROPOSED = """
+SELECT * FROM face_tracks INDEXED BY ix_face_tracks_suggested
+ WHERE person_id IS NOT NULL AND attribution = 'suggested'
+ ORDER BY confidence IS NULL, confidence DESC, id DESC
+ LIMIT ?
+"""
+
+
 #: Several people's matched faces, the surest `?` of each, in one statement for a page of cards.
 _SUREST_MATCHED_HEADS = """
 SELECT t.* FROM json_each(?) p
@@ -137,6 +198,17 @@ _TRACK = point_read("faces.track", "SELECT * FROM face_tracks WHERE id = ?")
 _FACES_OF = point_read(
     "faces.faces_of_track",
     "SELECT * FROM face_detections WHERE track_id = ? ORDER BY timestamp_ms",
+)
+
+
+# A crop served: the appearance's file and its clearest face's picture in one seek, by `clearest`'s
+# rule (the highest quality, the lower id on a tie), with no description read.
+_CROP_OF_TRACK = point_read(
+    "faces.crop_of_track",
+    "SELECT t.asset_id AS asset_id, ("
+    " SELECT d.crop_path FROM face_detections d WHERE d.track_id = t.id"
+    " ORDER BY d.quality DESC, d.id ASC LIMIT 1) AS crop_path"
+    " FROM face_tracks t WHERE t.id = ?",
 )
 
 
@@ -166,6 +238,15 @@ class TracksStore(PicturesStore):
             for row in await self._db.fetch_all(query, bound):
                 found[str(row["id"])] = _track(row)
         return found
+
+    async def crop_of(self, track_id: str) -> tuple[str, str | None] | None:
+        """An appearance's file and its clearest face's stored picture, or None for no such row.
+
+        The picture is None for an appearance with no face left."""
+        row = await self._db.fetch_one(_CROP_OF_TRACK, (track_id,))
+        if row is None:
+            return None
+        return str(row["asset_id"]), None if row["crop_path"] is None else str(row["crop_path"])
 
     async def faces_of(self, track_id: str) -> list[StoredFace]:
         rows = await self._db.fetch_all(_FACES_OF, (track_id,))
@@ -439,11 +520,7 @@ class TracksStore(PicturesStore):
         busy library cannot crowd her out. Bounded by `PERSON_FACES_AT_MOST`, since visibility is
         settled over the whole set before a page is taken.
         """
-        rows = await self._db.fetch_all(
-            "SELECT * FROM face_tracks WHERE person_id = ? "
-            "ORDER BY attributed_at IS NULL, attributed_at DESC, id DESC LIMIT ?",
-            (person_id, most),
-        )
+        rows = await self._db.fetch_all(PERSON_PAGE, (person_id, most))
         return [_track(row) for row in rows]
 
     async def proposed(self, *, most: int) -> list[StoredTrack]:
@@ -454,11 +531,7 @@ class TracksStore(PicturesStore):
         rank for "which should I look at". Narrowed in SQL on the attribution and bounded by
         `SUGGESTIONS_AT_MOST`, since visibility is settled over the whole set.
         """
-        rows = await self._db.fetch_all(
-            "SELECT * FROM face_tracks WHERE person_id IS NOT NULL AND attribution = 'suggested' "
-            "ORDER BY confidence IS NULL, confidence DESC, id DESC LIMIT ?",
-            (most,),
-        )
+        rows = await self._db.fetch_all(PROPOSED, (most,))
         return [_track(row) for row in rows]
 
     async def take_back_a_cover(self, person_id: str, track_id: str, *, actor: Actor) -> bool:
@@ -500,21 +573,7 @@ class TracksStore(PicturesStore):
         length and mean nothing to each other (see `measured_by_others`). The file comes back so a
         re-match knows which files to recount without asking per face.
         """
-        # One row per appearance, chosen inside the database so the blobs not chosen never leave
-        # it: the highest quality, the lowest id on a tie, so two runs over untouched data agree.
-        rows = await self._db.sweep_all(
-            "SELECT t.id AS track_id, t.asset_id AS asset_id, d.embedding AS embedding "
-            "FROM face_tracks AS t "
-            "JOIN face_scans AS s ON s.asset_id = t.asset_id AND s.recognizer = ? "
-            "JOIN face_detections AS d ON d.id = ("
-            "  SELECT best.id FROM face_detections AS best "
-            "   WHERE best.track_id = t.id "
-            "   ORDER BY best.quality DESC, best.id LIMIT 1"
-            ") "
-            "WHERE t.person_id IS NULL ORDER BY t.id",
-            (recognizer,),
-            what="facial fingerprints",
-        )
+        rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")
         return [
             (
                 str(row["track_id"]),
@@ -523,6 +582,13 @@ class TracksStore(PicturesStore):
             )
             for row in rows
         ]
+
+    async def unattributed_block(self, recognizer: str) -> Unnamed:
+        """`unattributed` as one block of numbers, a row per appearance in the same order: what
+        a grouping or a re-match hands to a step, never unpacked face by face here."""
+        rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")
+        # A row per unnamed face, so in a thread: the event loop answers requests meanwhile.
+        return await asyncio.to_thread(_unnamed_block, rows)
 
     async def asked(self, recognizer: str) -> list[Asked]:
         """Every question standing, with the person proposed, its confidence, who asked and the
@@ -545,17 +611,7 @@ class TracksStore(PicturesStore):
             (recognizer, Attribution.SUGGESTED.value),
             what="face questions",
         )
-        return [
-            Asked(
-                track_id=str(row["track_id"]),
-                asset_id=str(row["asset_id"]),
-                person_id=str(row["person_id"]),
-                confidence=None if row["confidence"] is None else float(row["confidence"]),
-                vector=recognize.unpack(bytes(row["embedding"])),
-                asked_by=AskedBy(str(row["asked_by"])),
-            )
-            for row in rows
-        ]
+        return await asyncio.to_thread(_questions, rows)
 
     async def restate(self, rulings: Sequence[Ruling]) -> set[str]:
         """Write a pass's rulings in ONE transaction, each only if its face is still where the pass

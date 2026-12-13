@@ -152,6 +152,19 @@ def status_of(tracks: int, identified: int) -> ScanStatus:
 FACES_SWITCHED_OFF = "Recognizing faces is switched off. Turn it on under Import tasks to use this."
 
 
+@dataclass(frozen=True, slots=True)
+class _HeldGallery:
+    """A gallery as built at `stamp` (`Store.reference_stamp`), with each person's part, and
+    each person's count of her own references in it."""
+
+    stamp: int
+    groups: int
+    recognizer: str
+    blocks: dict[str, matching.PersonBlock]
+    gallery: matching.Gallery
+    counts: dict[str, int]
+
+
 class FaceServiceBase:
     """The state the face service holds, and the steps every part of it shares."""
 
@@ -176,10 +189,16 @@ class FaceServiceBase:
         self._hardware = hardware
         self._reindexer = reindexer
         self._recorder = recorder
-        # The reference gallery and the stamp it was built from (`_gallery_for`).
-        self._gallery: tuple[tuple[int, str, int], int, str, matching.Gallery] | None = None
+        # The reference gallery and the stamp it was built from (`_references_for`).
+        self._gallery: _HeldGallery | None = None
         # One build at a time: a pass's workers all ask at its first file.
         self._building = asyncio.Lock()
+        # The kept likenesses worked out one at a time, and the one running behind the reads.
+        self._near_lock = asyncio.Lock()
+        self._near_refresh: asyncio.Future[bool] | None = None
+        # How long the last working-out took, which says whether a read may wait for the next.
+        # Unknown until one has run, so after a start a read with usable kept rows never waits.
+        self._near_cost = float("inf")
         self._runner: RunnerLike | None = None
         self._detector: detect.Detector | None = None
         self._recognizer: Recognizer | None = None
@@ -243,8 +262,17 @@ class FaceServiceBase:
         return await self._store.last_run_canceled()
 
     async def _gallery_for(self, groups: int, recognizer: str) -> matching.Gallery:
-        """Everybody's reference faces by `recognizer`, arranged for matching, kept until the
-        references or the grouping setting move."""
+        """Everybody's reference faces by `recognizer`, arranged for matching (`_references_for`)."""
+        return (await self._references_for(groups, recognizer)).gallery
+
+    async def _references_for(self, groups: int, recognizer: str) -> _HeldGallery:
+        """The gallery by `recognizer`, and how many of her own references it holds of each
+        person, kept until the references or the grouping setting move.
+
+        When only some people's references moved, only they are read and built again: a pass
+        that names somebody on every file adds a reference a file, and the gallery is thousands
+        of references.
+        """
         stamp = await self._store.reference_stamp()
         held = self._held_gallery(stamp, groups, recognizer)
         if held is not None:
@@ -254,18 +282,31 @@ class FaceServiceBase:
             held = self._held_gallery(stamp, groups, recognizer)
             if held is not None:
                 return held
-            rows = await self._store.reference_vectors(recognizer)
-            # Off the loop: clustering every person's references is real arithmetic.
-            gallery = await asyncio.to_thread(matching.build_gallery_rows, rows, groups=groups)
-            self._gallery = (stamp, groups, recognizer, gallery)
-            return gallery
+            before = self._gallery
+            if before is not None and (before.groups, before.recognizer) == (groups, recognizer):
+                moved = await self._store.references_moved_since(before.stamp)
+                rows = await self._store.reference_vectors_of(recognizer, moved)
+                again = set(moved)
+                blocks = {
+                    person: block for person, block in before.blocks.items() if person not in again
+                }
+            else:
+                rows = await self._store.reference_vectors(recognizer)
+                blocks = {}
+            # Off the loop: clustering a person's references is real arithmetic.
+            blocks.update(await asyncio.to_thread(matching.gallery_blocks, rows, groups=groups))
+            gallery, counts = matching.assembled(blocks)
+            self._gallery = _HeldGallery(stamp, groups, recognizer, blocks, gallery, counts)
+            return self._gallery
 
-    def _held_gallery(
-        self, stamp: tuple[int, str, int], groups: int, recognizer: str
-    ) -> matching.Gallery | None:
+    def _held_gallery(self, stamp: int, groups: int, recognizer: str) -> _HeldGallery | None:
         held = self._gallery
-        if held is not None and held[0] == stamp and held[1] == groups and held[2] == recognizer:
-            return held[3]
+        if held is not None and (held.stamp, held.groups, held.recognizer) == (
+            stamp,
+            groups,
+            recognizer,
+        ):
+            return held
         return None
 
     async def refresh_status(self, asset_id: str) -> ScanStatus:

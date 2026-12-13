@@ -7,11 +7,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.version import app_version
 
 SETTINGS_COMPONENT = "settings"
-SETTINGS_VERSION = 18
+SETTINGS_VERSION = 19
 
 _CREATE_USER_SETTINGS = """
 CREATE TABLE IF NOT EXISTS user_settings (
@@ -98,26 +100,26 @@ CREATE TABLE IF NOT EXISTS version_booted (
 """
 _A_NEW_LIBRARY_BOOTED = "INSERT OR IGNORE INTO version_booted (id, version) VALUES (1, ?)"
 
+#: Version 19: Theater's layouts hold only their grid. The removed key's value goes, and a default
+#: layout stored under one of the four names that drew more is carried to the grid of its shape.
+_REMOVED_KEYS_19 = ("theater.center_stage",)
+_CARRY_LAYOUT_19 = "UPDATE user_settings SET value = ? WHERE key = 'theater.layout' AND value = ?"
+_LAYOUTS_19 = (
+    ('"center_stage"', '"single"'),
+    ('"center_stage_two"', '"side_by_side"'),
+    ('"center_stage_three"', '"side_by_side_by_side"'),
+    ('"center_stage_grid"', '"grid"'),
+)
+
 
 async def initialize_settings(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_USER_SETTINGS)
         await connection.execute(_CREATE_APP_SETTINGS)
         await connection.execute(_CREATE_INTERFACE_STATE)
-    if 0 < on_disk < 12:
-        await _rename_keys_12(connection)
-    if 0 < on_disk < 13:
-        await _carry_backup_days_13(connection)
-    if 0 < on_disk < 14:
-        await _carry_faces_14(connection)
-    if 0 < on_disk < 15:
-        await connection.execute(_KEEP_CUSTOM_COLOUR_15)
-    if 0 < on_disk < 16:
-        await connection.execute(_KEEP_BACKUPS_HOWEVER_OLD_16)
-    if 0 < on_disk < 17:
-        await _drop_removed_keys_17(connection)
-    if on_disk < 18:
-        await connection.execute(_CREATE_VERSION_BOOTED)
+    for version, step, fresh_too in _STEPS:
+        if on_disk < version and (fresh_too or on_disk > 0):
+            await step(connection)
     if on_disk < 1 and app_version():
         await connection.execute(_A_NEW_LIBRARY_BOOTED, (app_version(),))
 
@@ -147,6 +149,39 @@ async def _drop_removed_keys_17(connection: Connection) -> None:
     for key in _REMOVED_KEYS_17:
         await connection.execute(_DROP_APP_KEY, (key,))
         await connection.execute(_DROP_USER_KEY, (key,))
+
+
+async def _only_the_grid_19(connection: Connection) -> None:
+    for key in _REMOVED_KEYS_19:
+        await connection.execute(_DROP_USER_KEY, (key,))
+    for old, new in _LAYOUTS_19:
+        await connection.execute(_CARRY_LAYOUT_19, (new, old))
+
+
+_Step = Callable[[Connection], Awaitable[None]]
+
+
+def _one(statement: str) -> _Step:
+    """A step that runs this one statement."""
+
+    async def step(connection: Connection) -> None:
+        await connection.execute(statement)
+
+    return step
+
+
+#: (version, the step to it, whether a fresh library needs it too): a fresh library runs the
+#: CREATEs and then every step marked so, a library behind runs every step past its version.
+_STEPS: tuple[tuple[int, _Step, bool], ...] = (
+    (12, _rename_keys_12, False),
+    (13, _carry_backup_days_13, False),
+    (14, _carry_faces_14, False),
+    (15, _one(_KEEP_CUSTOM_COLOUR_15), False),
+    (16, _one(_KEEP_BACKUPS_HOWEVER_OLD_16), False),
+    (17, _drop_removed_keys_17, False),
+    (18, _one(_CREATE_VERSION_BOOTED), True),
+    (19, _only_the_grid_19, False),
+)
 
 
 # `user_settings.user_id` references `users`, which the kernel's identity component creates.

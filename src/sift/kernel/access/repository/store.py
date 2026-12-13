@@ -39,6 +39,7 @@ from sift.kernel.access.repository.read_photo_sets import PhotoSetReads
 from sift.kernel.access.repository.read_sites import SiteReads
 from sift.kernel.access.repository.read_songs import SongReads
 from sift.kernel.access.repository.read_tags import TagReads
+from sift.kernel.access.repository.read_waiting import WaitingReads
 from sift.kernel.access.repository.views import (
     Actionable,
     Grant,
@@ -116,6 +117,7 @@ class Repository(
     LoopReads,
     CountReads,
     GrantReads,
+    WaitingReads,
 ):
     """The permission-scoped read path. One per database.
 

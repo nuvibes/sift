@@ -70,6 +70,9 @@ class _Context:
     def stopping(self) -> str | None:
         return self._stopping
 
+    def called_off(self) -> bool:
+        return self._stopping in ("cancel", "hand back")
+
     async def report_progress(self, share: float) -> None:
         self.progress.append(share)
 
@@ -280,8 +283,10 @@ def test_a_name_the_lookups_refuse_is_left_out_of_every_kind() -> None:
     assert [local for local, _one in known.person.values()] == ["01-Jane Doe"]
 
 
-def test_cancel_stops_the_run_between_two_people() -> None:
-    """People are the longest list a Stash library holds, so Cancel is looked for after each."""
+@pytest.mark.parametrize("word", ["cancel", "hand back"])
+def test_cancel_stops_the_run_between_two_people(word: str) -> None:
+    """People are the longest list a Stash library holds, so Cancel is looked for after each, and
+    so is Sift stopping."""
 
     async def made(subject: Subject, name: str, *, via: str) -> str:
         return f"01-{name}"
@@ -293,7 +298,7 @@ def test_cancel_stops_the_run_between_two_people() -> None:
     tally = Tally()
     with pytest.raises(JobCanceled):
         _run(
-            migration._catalog(_Context("cancel"), stashed, tally, _ACTOR, _every_name(stashed))  # type: ignore[arg-type]
+            migration._catalog(_Context(word), stashed, tally, _ACTOR, _every_name(stashed))  # type: ignore[arg-type]
         )
     assert tally.people == 1
 

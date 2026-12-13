@@ -11,7 +11,7 @@ question, or as one person's rejection quietly changing another person's attribu
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -155,15 +155,6 @@ async def install_reader(service: FaceService, reader: Scripted) -> None:
         return await original(self, path, **kwargs)
 
     pipeline_module.Pipeline.run = run  # type: ignore[method-assign]
-
-
-@pytest.fixture(autouse=True)
-def restore_pipeline() -> Iterator[None]:
-    from sift.slices.faces import pipeline as pipeline_module
-
-    original = pipeline_module.Pipeline.run
-    yield
-    pipeline_module.Pipeline.run = original  # type: ignore[method-assign]
 
 
 # --- the switch -----------------------------------------------------------------------------------

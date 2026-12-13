@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import suppress
 from functools import partial
 
 from fastapi import FastAPI
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.jobs import DEFAULT_PRIORITY, WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.jobs.clock import TaskClock
 from sift.kernel.jobs.clock import install as install_task_clock
@@ -529,6 +531,12 @@ async def build_tasks(
     provide(app, tasks.SERVICE, service)
     tasks.register_handlers(service.rehearse)
     queue.switchboard.declare_quiet_hours(service.quiet_hold)
+
+    async def quiet_open() -> bool:
+        return (await service.quiet_hours()).open
+
+    # The library's daily check runs in the same quiet hours (`Database.declare_quiet_hours`).
+    store.database.declare_quiet_hours(quiet_open)
     # A task whose run is one job writes each run's line in the history as it settles, which is
     # where its row reads "last ran" from. The line is kept; the job row goes after a week.
     for task in registered_schedules().values():
@@ -537,9 +545,13 @@ async def build_tasks(
     # And every dry run, so what it said is kept in History after its job row is pruned. One
     # subject for all of them: the report names the task, and a dry run is never a task's last run.
     queue.record_runs_of(tasks.TASK_DRY_RUN, task_id=tasks.TASK_DRY_RUN, title=DRY_RUN_TITLE)
-    await clock.ensure_all()
-    # THE UPDATE CHECK'S ANSWER IS HELD IN MEMORY, so a start begins with a check; not at all when
-    # the check only runs when pressed.
-    if await starts_on_its_own(hub, "update-check"):
-        await check_for_an_update_at_start(clock)
+    # A damaged library opens read-only (the read-only start): nothing is placed, nor once the
+    # start-up check finds damage while this places.
+    if not store.database.damage.writing_stopped:
+        with suppress(LibraryDamaged):
+            await clock.ensure_all()
+        # THE UPDATE CHECK'S ANSWER IS HELD IN MEMORY, so a start begins with a check; not at all
+        # when the check only runs when pressed.
+        if await starts_on_its_own(hub, "update-check"):
+            await check_for_an_update_at_start(clock)
     return service, clock

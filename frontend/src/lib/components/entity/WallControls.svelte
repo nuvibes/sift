@@ -8,6 +8,7 @@
 	import { Button, NarrowBox } from '$lib/components/common';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { boxWords } from './wall-box';
+	import { worthAsking } from '$lib/search/search.svelte';
 
 	interface Props {
 		/** The singular, for the Add: "site" gives "Add site". */
@@ -44,11 +45,22 @@
 		oninput?.();
 		if (!onsettled) return;
 		if (settling) clearTimeout(settling);
+		settling = null;
 		const words = term;
+		/* A bare word of one or two letters waits for Enter (`worthAsking`). */
+		if (!worthAsking(words)) return;
 		/* Only while the box still holds what was typed. */
 		settling = setTimeout(() => {
 			if (term === words) onsettled?.(words.trim());
 		}, SETTLE_MS);
+	}
+
+	/* Enter asks now, at any length. */
+	function entered(event: KeyboardEvent): void {
+		if (event.key !== 'Enter' || !onsettled) return;
+		if (settling) clearTimeout(settling);
+		settling = null;
+		onsettled(term.trim());
 	}
 
 	// A wall left mid-word is not asked anything afterwards.
@@ -100,6 +112,7 @@
 		{placeholder}
 		bind:value={term}
 		oninput={typed}
+		onkeydown={entered}
 		{maxlength}
 	/>
 	{#if onadd}

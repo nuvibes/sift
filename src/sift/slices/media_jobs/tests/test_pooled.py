@@ -20,7 +20,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
-from sift.kernel.jobs.time_left import MEASURING, Steady
+from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, Steady
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.pooled import STALLED, priced_together
@@ -103,10 +103,10 @@ async def test_the_read_and_each_pass_after_it_go_at_their_own_measured_pace(
     answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
 
     # 200 worker seconds of reading at 2 a second: 100 s. 100 of pictures at a half: 50 done when
-    # the read ends, the other 50 at the half and the read's 2: 120 s.
-    assert (answer["scan"].quick_seconds, answer["scan"].slow_seconds) == (62, 160)
-    assert (answer["generate"].quick_seconds, answer["generate"].slow_seconds) == (75, 192)
-    assert await _said(temp_db) == [(62, 160, 100, 0), (75, 192, 100, 0)]
+    # the read ends, the other 50 at the half and the 1.5 workers neither uses: 125 s.
+    assert (answer["scan"].quick_seconds, answer["scan"].slow_seconds) == (76, 130)
+    assert (answer["generate"].quick_seconds, answer["generate"].slow_seconds) == (96, 162)
+    assert await _said(temp_db) == [(76, 130, 100, 0), (96, 162, 100, 0)]
 
 
 async def test_each_row_logs_the_figures_its_time_was_priced_from(temp_db: Database) -> None:
@@ -114,12 +114,12 @@ async def test_each_row_logs_the_figures_its_time_was_priced_from(temp_db: Datab
     with capture_logs() as logs:
         await _priced_together(_answer(done=3), WORK, KINDS, book, 4, False)
     said = {one["family"]: one for one in logs if one["event"] == "ledger.said"}
-    # The read: 200 worker seconds at its 2. The pictures: 100 at their half, and the read's 2
-    # handed over when it ends, all of it theirs.
+    # The read: 200 worker seconds at its 2. The pictures: 100 at their half, and of the 4 workers
+    # the 1.5 neither uses go to them when it ends, all of it theirs.
     assert (said["scan"]["pace"], said["scan"]["work"], said["scan"]["freed"]) == (2.0, 200, None)
     generate = said["generate"]
-    assert (generate["pace"], generate["work"], generate["freed"]) == (0.5, 100, 2.0)
-    assert (generate["quick"], generate["slow"], generate["done"]) == (75, 192, 3)
+    assert (generate["pace"], generate["work"], generate["freed"]) == (0.5, 100, 1.5)
+    assert (generate["quick"], generate["slow"], generate["done"]) == (96, 162, 3)
 
 
 async def test_what_is_said_and_scored_is_the_time_on_screen_after_the_reads_floor(
@@ -163,13 +163,22 @@ async def test_a_floor_and_a_row_measuring_are_logged_and_not_scored(temp_db: Da
     assert await _said(temp_db) == []
 
 
-async def test_a_pass_with_no_pace_of_its_own_yet_works_with_the_reads_workers_after_it(
+async def test_a_pass_with_no_pace_of_its_own_yet_is_measuring_not_priced_at_the_reads(
     temp_db: Database,
 ) -> None:
-    book = await _book(temp_db, scan=2.0)
-    answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
-    # 100 s of reading, then 100 worker seconds at the read's 2: 150 s.
-    assert (answer["generate"].quick_seconds, answer["generate"].slow_seconds) == (93, 240)
+    # A read on a share goes at a tenth of a worker: priced at that, 100 worker seconds of
+    # pictures would say hours.
+    book = await _book(temp_db, scan=0.1)
+    with capture_logs() as logs:
+        answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
+    generate = answer["generate"]
+    assert (generate.quick_seconds, generate.slow_seconds) == (None, None)
+    assert generate.time_unknown == MEASURING
+    said = {one["family"]: one for one in logs if one["event"] == "ledger.said"}
+    # The read's own 2,000 s go on the pass's line, the input it will be priced against.
+    assert (said["generate"]["read"], said["generate"]["work"]) == (2000, 100)
+    assert (said["scan"]["seconds"], said["scan"]["read"]) == (2000, 2000)
+    assert await _said(temp_db) == [(1538, 2600, 100, 0)]
 
 
 async def test_a_kind_nobody_priced_makes_the_pass_a_floor_from_the_rest(
@@ -181,9 +190,9 @@ async def test_a_kind_nobody_priced_makes_the_pass_a_floor_from_the_rest(
     answer["generate"] = answer["generate"].model_copy(update={"types": ["thumbnail", "preview"]})
     priced = await _priced_together(answer, work, KINDS, book, 4, False)
     generate = priced["generate"]
-    assert (generate.quick_seconds, generate.slow_seconds, generate.at_least) == (75, 75, True)
+    assert (generate.quick_seconds, generate.slow_seconds, generate.at_least) == (96, 96, True)
     # A floor is no window to score the finish against.
-    assert await _said(temp_db) == [(62, 160, 100, 0)]
+    assert await _said(temp_db) == [(76, 130, 100, 0)]
 
 
 async def test_while_a_walk_counts_every_time_is_the_least_the_counted_files_take(
@@ -194,7 +203,7 @@ async def test_while_a_walk_counts_every_time_is_the_least_the_counted_files_tak
     floors = {
         key: (row.quick_seconds, row.slow_seconds, row.at_least) for key, row in answer.items()
     }
-    assert floors == {"scan": (62, 62, True), "generate": (75, 75, True)}
+    assert floors == {"scan": (76, 76, True), "generate": (96, 96, True)}
     assert await _said(temp_db) == []
 
 
@@ -216,13 +225,13 @@ async def test_a_pass_with_no_read_ahead_goes_at_its_own_measured_pace_less_its_
     answer = {"generate": _row("Generate", ["thumbnail"], 100, outstanding=4, running=4)}
     # 100 worker seconds at the half a worker it has been getting: 200 s, not 100 / 4.
     priced = await _priced_together(dict(answer), NO_READ, KINDS, book, 4, True)
-    assert (priced["generate"].quick_seconds, priced["generate"].slow_seconds) == (125, 320)
+    assert (priced["generate"].quick_seconds, priced["generate"].slow_seconds) == (153, 260)
     # Half of them waiting for their task's own run: not this pass's work.
     pooled._STEADY.forget(Family.GENERATE)
     halved = await _priced_together(
         dict(answer), NO_READ, KINDS, book, 4, True, standing={"generate": 50}
     )
-    assert (halved["generate"].quick_seconds, halved["generate"].slow_seconds) == (62, 160)
+    assert (halved["generate"].quick_seconds, halved["generate"].slow_seconds) == (76, 130)
 
 
 async def test_a_row_the_presses_alone_describe_keeps_its_own(temp_db: Database) -> None:
@@ -253,7 +262,7 @@ async def test_a_sub_task_switched_off_leaves_the_pass_priced_by_what_runs(
         **NO_READ,
     }
     priced = await _priced_together(answer, work, KINDS, book, 4, True)
-    assert priced["generate"].slow_seconds == 320
+    assert priced["generate"].slow_seconds == 260
 
 
 async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
@@ -268,7 +277,7 @@ async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
 
     assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (None, STALLED)
     # The read stopped: a pass is its own work at its own pace, with no floor from the read.
-    assert await _said(temp_db) == [(None, None, 100, 1), (125, 320, 100, 0)]
+    assert await _said(temp_db) == [(None, None, 100, 1), (153, 260, 100, 0)]
     book._throughput.pop(Family.GENERATE)
     pooled._STEADY.forget(Family.GENERATE)
     stalled = _answer()
@@ -325,3 +334,50 @@ def test_the_read_is_a_shares_only_while_its_own_reads_waited_most_of_a_minute(
     assert not ROUTER._pool_bound()
     monkeypatch.setattr(ROUTER._READ_WAITS, "busiest", lambda *_: None)
     assert ROUTER._pool_bound()
+
+
+def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run over the library makes a file's faces and its watermark in one carrier's job, and
+    counts the file once for each: two waiting items cost one carrier's item between them."""
+    monkeypatch.setattr(pooled, "registered_product_carriers", lambda: frozenset({"identify_file"}))
+    row = _row("Identify", ["identify_file", "face_scan", "watermark_read"], 10)
+    work = {
+        "face_scan": KindOfWork(done=0, outstanding=0, failed=0, waiting=5),
+        "watermark_read": KindOfWork(done=0, outstanding=0, failed=0, waiting=5),
+    }
+    prices = {("identify_file", "image"): 1.5, ("identify_file", ANY_KIND): 1.5}
+    found = pooled._carried_prices(prices, {Family.IDENTIFY: row}, work)
+    assert found[("face_scan", "image")] == found[("watermark_read", ANY_KIND)] == 0.75
+    # A type with a price of its own keeps it.
+    own = {**prices, ("face_scan", ANY_KIND): 4.0}
+    assert ("face_scan", "image") not in pooled._carried_prices(own, {Family.IDENTIFY: row}, work)
+
+
+async def test_a_pass_still_measuring_says_how_long_until_it_has_a_time(temp_db: Database) -> None:
+    # A quarter minute's work and 5 items: 105 s more for two minutes, at that pace 45 for 20.
+    book = await _book(temp_db, scan=0.1)
+    throughput = book.throughput(Family.GENERATE)
+    throughput.busy(time.monotonic(), 15.0)
+    throughput.done(time.monotonic(), 5, 0, 15.0)
+    answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
+    generate = answer["generate"]
+    assert (generate.time_unknown, generate.calculating_seconds) == (MEASURING, 105)
+
+
+async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_scored(
+    temp_db: Database,
+) -> None:
+    book = await _book(temp_db, scan=2.0, generate=0.5)
+    await _priced_together(_answer(), WORK, KINDS, book, 4, False)
+    # Half the work gone from an old count would say less: the range shown stands until it lands.
+    with capture_logs() as logs:
+        held = await _priced_together(_answer(), NO_READ, KINDS, book, 4, False, recount=3.0)
+    assert (held["generate"].quick_seconds, held["generate"].slow_seconds) == (96, 162)
+    assert held["generate"].time_unknown is None
+    assert not [one for one in logs if one["event"] == "ledger.said"]
+    # With no range shown yet: Calculating until the count lands.
+    pooled._STEADY.forget(Family.GENERATE)
+    fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
+    assert (fresh["generate"].time_unknown, fresh["generate"].calculating_seconds) == (MEASURING, 3)

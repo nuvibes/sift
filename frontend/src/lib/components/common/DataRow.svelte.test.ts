@@ -98,6 +98,29 @@ describe('a row that was given nothing for a press to do', () => {
 	});
 });
 
+describe('what a screen reader is told about a row that takes the focus', () => {
+	/* A group, not a button: a button's content is presentational, and the row's own menu and
+	 * arrow would vanish from the reader with it. */
+	it('is a group named by its label, with the controls inside still read', () => {
+		const row = render({ onpress: () => {}, label: 'Pictures', verbs, ids: ['one'] });
+
+		expect(row.getAttribute('role')).toBe('group');
+		expect(row.getAttribute('aria-label')).toBe('Pictures');
+		expect(row.querySelector('button.inside'), 'a control inside the row is gone').not.toBeNull();
+	});
+
+	it('is a group for its own keys too', () => {
+		expect(render({ onkeys: () => {}, label: 'Pictures' }).getAttribute('role')).toBe('group');
+	});
+
+	it('takes no role or name where it takes no focus', () => {
+		const row = render({ label: 'Pictures' });
+
+		expect(row.getAttribute('role')).toBeNull();
+		expect(row.getAttribute('aria-label')).toBeNull();
+	});
+});
+
 describe('a row given its own keys (onkeys)', () => {
 	/*
 	 * The keys a caller hands the row are heard wherever the keyboard sits in it, including the

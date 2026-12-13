@@ -12,10 +12,10 @@ import asyncio
 import sqlite3
 import threading
 import time
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import aiosqlite
 
@@ -30,6 +30,7 @@ from sift.kernel.db_base import (
     Params,
     Row,
 )
+from sift.kernel.db_boot import ANALYSED_TOGETHER, SchemaAtStart, after_boot
 from sift.kernel.db_capabilities import (
     SqliteCapabilities as SqliteCapabilities,
 )
@@ -45,6 +46,14 @@ from sift.kernel.db_capabilities import (
 from sift.kernel.db_capabilities import (
     probe_sqlite as probe_sqlite,
 )
+from sift.kernel.db_damage import (
+    CHECK_LOG_CAP_BYTES,
+    CHECK_LOOK_EVERY_SECONDS,
+    DamageWatch,
+    QuickCheck,
+    check_due,
+    check_once,
+)
 from sift.kernel.db_hooks import (
     _AFTER_COMMIT as _AFTER_COMMIT,
 )
@@ -52,22 +61,10 @@ from sift.kernel.db_hooks import (
     _BEFORE_COMMIT as _BEFORE_COMMIT,
 )
 from sift.kernel.db_hooks import (
-    _COPY_UNDER_GUARD_PAGES as _COPY_UNDER_GUARD_PAGES,
-)
-from sift.kernel.db_hooks import (
     _IN_SWEEP as _IN_SWEEP,
 )
 from sift.kernel.db_hooks import (
     _IN_WRITE as _IN_WRITE,
-)
-from sift.kernel.db_hooks import (
-    _LOG_CAP_PAGES as _LOG_CAP_PAGES,
-)
-from sift.kernel.db_hooks import (
-    _MOST_LOG_COPIES as _MOST_LOG_COPIES,
-)
-from sift.kernel.db_hooks import (
-    _copy_back as _copy_back,
 )
 from sift.kernel.db_hooks import (
     after_commit as after_commit,
@@ -214,7 +211,7 @@ from sift.kernel.db_statistics import (
 from sift.kernel.db_statistics import (
     stale_tables as stale_tables,
 )
-from sift.kernel.db_upkeep import _INSIDE_A_WRITE, LogUpkeep
+from sift.kernel.db_upkeep import _INSIDE_A_WRITE
 from sift.kernel.db_writer import (
     CHECKPOINT_INTERVAL_SECONDS,
     RECLAIM_WORTH_SAYING_BYTES,
@@ -227,12 +224,13 @@ from sift.kernel.db_writer import (
     keep_the_log_folded,
 )
 from sift.kernel.foreground import screens_first
-from sift.kernel.log import get_logger, job_cost, timing_hook
+from sift.kernel.log import get_logger, job_cost
 
 log = get_logger(__name__)
 
 #: Every name the database layer defines, so callers and gates read one door.
 __all__ = [
+    "ANALYSED_TOGETHER",
     "CHECKPOINT_INTERVAL_SECONDS",
     "DATABASE_FILENAME",
     "DEFAULT_READERS",
@@ -308,6 +306,7 @@ __all__ = [
     "_refuse_writes",
     "add_schema_dependency",
     "adopt_database",
+    "after_boot",
     "after_commit",
     "before_commit",
     "check_sqlite_capabilities",
@@ -340,6 +339,9 @@ __all__ = [
 # worker pool (the app sizes it with `readers_for`).
 DEFAULT_READERS = 4
 
+#: How long a close waits for an interrupted check to let go of the file.
+_CHECK_LET_GO_SECONDS = 10.0
+
 #: Spare read connections beyond the job workers, so an ordinary request never queues behind them.
 READER_HEADROOM = 4
 
@@ -350,7 +352,7 @@ def readers_for(workers: int) -> int:
     return max(DEFAULT_READERS, workers + READER_HEADROOM)
 
 
-class Database(LogUpkeep):
+class Database(SchemaAtStart):
     """The handle: one write connection behind a lock, plus a pool of readers. Kernel only: a
     direct read of assets walks past the access layer's permission checks."""
 
@@ -367,11 +369,20 @@ class Database(LogUpkeep):
         self._read_pool: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
         # Read connections open; up to `_readers`, those past the first few opened on first need.
         self._opened = 0
+        # Held while a read connection opens: one at a time (`_borrow`).
+        self._opening = asyncio.Lock()
         # The sweep lane: one connection of its own, never drawn from the pool above. See `sweep`.
         self._sweeper: aiosqlite.Connection | None = None
-        # The log's copy back, on a connection of its own, opened on first need (`copy_the_log_back`).
-        self._folder: aiosqlite.Connection | None = None
-        self._folder_lock = asyncio.Lock()
+        # Damage to the file, once seen, stops every write (`db_damage`); checked at start and daily.
+        self.damage = DamageWatch()
+        self._check = QuickCheck(path)
+        self._checking: asyncio.Task[None] | None = None
+        # Set once the first check has an answer, whatever it is (`checked`).
+        self._first_check = asyncio.Event()
+        # When a write block last ended, and whether quiet hours are open: when the daily check
+        # runs (`check_due`). None until the task settings declare them.
+        self._last_wrote = time.monotonic()
+        self._quiet: Callable[[], Coroutine[Any, Any, bool]] | None = None
         self._sweep_lock = asyncio.Lock()
         self._sweeping: str | None = None
         self._open_connections: list[aiosqlite.Connection] = []
@@ -385,16 +396,27 @@ class Database(LogUpkeep):
         self._point_parsing: asyncio.Task[None] | None = None
         # When the statistics were last refreshed, on the monotonic clock, since the wall clock moves.
         self._statistics_at = float("-inf")
+        # The `after_boot` work under way, stopped by `close`.
+        self._after_boot: list[asyncio.Task[None]] = []
+        # Work over this database that no request waits on, stopped by `close` (`stop_on_close`).
+        self._held_until_close: set[asyncio.Task[None]] = set()
+        # Set from the start of `close` until the next `connect`: a connection opened meanwhile
+        # is closed at once, since nothing would close it later and its thread keeps a process up.
+        self._closing = False
 
     @classmethod
     def for_data_dir(cls, data_dir: Path, *, readers: int = DEFAULT_READERS) -> Database:
         return cls(data_dir / DATABASE_FILENAME, readers=readers)
 
-    async def connect(self) -> None:
-        """Open the write connection and the read pool. Idempotent within a process."""
+    async def connect(self, *, still_damaged: bool = False) -> None:
+        """Open the write connection and the read pool. Idempotent within a process.
+
+        `still_damaged` opens a file known damaged (a repair that failed) refusing writes at once,
+        rather than once its check has read it through again."""
         if self._writer is not None:
             return
 
+        self._closing = False
         keep_readers_in_turn()
         await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
         self._writer = await self._open(writer=True)
@@ -403,6 +425,13 @@ class Database(LogUpkeep):
             self._read_pool.put_nowait(await self._open())
             self._opened += 1
         await self._decide_where_point_reads_run()
+        # Beside the start, never in front of it: a large file takes seconds to read through. A
+        # file opened again (a restore) is a file checked again.
+        if not (still_damaged and self.damage.writing_stopped):
+            self.damage = DamageWatch()
+        self._check = QuickCheck(self.path)
+        self._first_check = asyncio.Event()
+        self._checking = asyncio.create_task(self._keep_checking(), name="db.check")
 
         log.info(
             "db.open",
@@ -419,7 +448,10 @@ class Database(LogUpkeep):
         if self._point_read_seconds > POINT_READ_LIMIT_SECONDS:
             return
         # Not tied to this thread: its schema is parsed on a thread (`_parse_point_schema`).
-        connection = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
+        # Read-only at the file, so it can never write, nor checkpoint the log (`db_upkeep`).
+        connection = sqlite3.connect(
+            _read_only_uri(self.path), uri=True, isolation_level=None, check_same_thread=False
+        )
         connection.execute("PRAGMA trusted_schema=OFF")
         connection.row_factory = sqlite3.Row
         for pragma in PRAGMAS:
@@ -518,7 +550,24 @@ class Database(LogUpkeep):
                 lambda: sqlite3.connect(path), _ITER_CHUNK
             )
         else:
-            connection = await aiosqlite.connect(self.path)
+            # Every connection but the writer is read-only at the file: it can never write, nor
+            # checkpoint the log, even on close (`db_upkeep`).
+            connection = await aiosqlite.connect(_read_only_uri(self.path), uri=True)
+        try:
+            await self._set_up(connection, writer=writer)
+            if self._closing:
+                raise DatabaseError("the database closed while a connection was being opened")
+        except BaseException:
+            # Each connection's thread outlives its owner unless closed: one dropped here would
+            # hold the process open at its exit.
+            with suppress(Exception):
+                await asyncio.shield(connection.close())
+            raise
+        self._open_connections.append(connection)
+        return connection
+
+    async def _set_up(self, connection: aiosqlite.Connection, *, writer: bool) -> None:
+        """The pragmas, counting and extensions every connection is opened with."""
         cell = _counting_cell(connection)
         if cell is not None:
             await connection.set_progress_handler(_step_counter(cell), STEP_EVERY)
@@ -532,12 +581,10 @@ class Database(LogUpkeep):
             # reader's sort over a whole library stays on disk: see `PRAGMAS`.
             await connection.execute("PRAGMA temp_store=MEMORY")
             # A commit never copies the log back: inside the write block that copy holds every
-            # other write for seconds. The keeper copies it from its own connection.
+            # other write for seconds. The keeper copies it in a turn of its own (`db_upkeep`).
             await connection.execute("PRAGMA wal_autocheckpoint=0")
         await connection.commit()
         await self._load_extensions(connection)
-        self._open_connections.append(connection)
-        return connection
 
     async def _load_extensions(self, connection: aiosqlite.Connection) -> None:
         """Load every registered extension into one connection, and never fail the boot over it.
@@ -568,62 +615,105 @@ class Database(LogUpkeep):
 
         self._extensions = frozenset(loaded)
 
-    async def refresh_statistics(
-        self, *, reason: str, every_table: bool = False, force: bool = False
-    ) -> bool:
-        """Re-analyze the tables whose statistics have gone stale. True when it actually ran.
-
-        SQLite chooses indexes from counts it writes only when asked, and stale counts make a
-        statement pick the wrong side of a join for ever, silently. Runs at boot after the
-        migrations, at the end of every whole-library pass, and daily; on the writer, since it
-        writes. `every_table` is the boot form (each `stale_tables` table); `reason` says who asked.
-        Debounced, except with `force`, which is a person pressing a button.
-        """
-        if self._writer is None:
-            raise DatabaseError("the database is not open: call connect() first")
-        now = time.monotonic()
-        if not force and now - self._statistics_at < STATISTICS_MIN_INTERVAL_SECONDS:
-            return False
-        # Set before the work, so a second caller waiting for the writer is turned away.
-        self._statistics_at = now
-        started = time.perf_counter()
-        stale: list[str] = []
-        if not every_table:
-            async with self.write() as connection:
-                await connection.execute(_ANALYSIS_LIMIT)
-                cursor = await connection.execute(_ANALYZE_WHAT_MOVED)
-                await cursor.close()
-        else:
-            try:
-                # Counted on a reader, then each table analyzed in a write of its own.
-                async with self.read() as connection:
-                    stale = await stale_tables(connection)
-                for table in stale:
-                    async with self.write() as connection:
-                        await connection.execute(_ANALYSIS_LIMIT)
-                        # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_stat1)
-                        await connection.execute(_ANALYZE_ONE.format(table=table))
-            except Exception:
-                # Housekeeping does not get to stop a boot.
-                log.exception("db.statistics_refresh_failed")
-        log.info(
-            "db.statistics_refreshed",
-            reason=reason,
-            every_table=every_table,
-            stale=len(stale),
-            duration_ms=round((time.perf_counter() - started) * 1000, 1),
-        )
-        return True
-
     def writer_is_held(self) -> bool:
         """Whether a write block is open or waited for right now."""
         return self._write_lock.locked()
 
+    def declare_quiet_hours(self, is_open: Callable[[], Coroutine[Any, Any, bool]]) -> None:
+        """Whether quiet hours are open now: where the daily check runs (`check_due`)."""
+        self._quiet = is_open
+
+    async def _quiet_now(self) -> bool | None:
+        if self._quiet is None:
+            return None
+        try:
+            return await self._quiet()
+        except Exception:
+            log.exception("db.check_quiet_unknown")
+            return None
+
+    async def _keep_checking(self) -> None:
+        """Check the file now, then once a day at a quiet moment, until closed. Damage found stops
+        every write."""
+        try:
+            await self._check_now("open", cap=None)
+        finally:
+            self._first_check.set()
+        last = time.monotonic()
+        while True:
+            await asyncio.sleep(CHECK_LOOK_EVERY_SECONDS)
+            now = time.monotonic()
+            reason = check_due(
+                since_last=now - last,
+                idle_for=now - self._last_wrote,
+                quiet=await self._quiet_now(),
+            )
+            if reason is None:
+                continue
+            # Overdue runs through whatever the log does: a check is never put off twice.
+            cap = None if reason == "overdue" else CHECK_LOG_CAP_BYTES
+            if await self._check_now(reason, cap=cap):
+                last = time.monotonic()
+
+    async def _check_now(self, reason: str, *, cap: int | None) -> bool:
+        """One check; whether it finished. Past `cap` bytes of log it gives way to the writes."""
+        watching = None if cap is None else asyncio.create_task(self._give_way_past(cap))
+        try:
+            return await check_once(self._check, self.damage, reason=reason) is not None
+        except Exception:
+            log.exception("db.check_failed")
+            return True
+        finally:
+            if watching is not None:
+                watching.cancel()
+                await asyncio.gather(watching, return_exceptions=True)
+
+    async def _give_way_past(self, cap: int) -> None:
+        """Interrupt the check in flight while the log stands at `cap` bytes or more."""
+        while True:
+            await asyncio.sleep(1.0)
+            size = await asyncio.to_thread(_log_bytes, self.path)
+            if size >= cap:
+                log.info("db.check_gave_way", log_bytes=size)
+                self._check.give_way()
+
+    async def checked(self) -> None:
+        """Return once the first check of the open file has an answer: what holds writing work
+        and schema steps at start, while the screens are already served."""
+        await self._first_check.wait()
+
+    async def after_boot_settled(self) -> None:
+        """Return once the work started behind start-up (`after_boot`) has finished."""
+        await asyncio.gather(*self._after_boot, return_exceptions=True)
+
+    def stop_on_close(self, task: asyncio.Task[None]) -> None:
+        """Hold `task`, work over this database no request waits on, until it ends or `close`
+        stops it: left running, it would open a connection as the database closes."""
+        self._held_until_close.add(task)
+        task.add_done_callback(self._held_until_close.discard)
+
     async def close(self) -> None:
+        self._closing = True
+        stopping = [*self._after_boot, *self._held_until_close]
+        for task in stopping:
+            task.cancel()
+        await asyncio.gather(*stopping, return_exceptions=True)
+        self._after_boot.clear()
+        self._held_until_close.clear()
+        self._check.stop()
+        if self._checking is not None:
+            self._checking.cancel()
+            await asyncio.gather(self._checking, return_exceptions=True)
+            self._checking = None
+        # Its connection let go of first, so the writer is the last connection open.
+        await asyncio.to_thread(self._check.finished, _CHECK_LET_GO_SECONDS)
+        # The writer last: the last connection to close folds the log back, and it is the one
+        # connection that may.
+        writer = self._writer
         for connection in self._open_connections:
-            _STEP_CELLS.pop(id(connection), None)
-            await connection.close()
-        self._open_connections.clear()
+            if connection is not writer:
+                _STEP_CELLS.pop(id(connection), None)
+                await connection.close()
         if self._point_parsing is not None:
             await self._point_parsing
         if self._point is not None:
@@ -632,9 +722,17 @@ class Database(LogUpkeep):
             self._point = None
             self._point_thread = None
             self._point_cookie = None
+        if writer is not None and writer in self._open_connections:
+            if not self.damage.writing_stopped:
+                # Folded here, not left to the close: a close after a read-only connection has
+                # read a file the writer never wrote to leaves the log and its index behind.
+                with suppress(sqlite3.Error):
+                    await self._checkpoint("TRUNCATE")
+            _STEP_CELLS.pop(id(writer), None)
+            await writer.close()
+        self._open_connections.clear()
         self._writer = None
         self._sweeper = None
-        self._folder = None
         self._read_pool = asyncio.Queue()
         self._opened = 0
         log.info("db.close", path=str(self.path))
@@ -655,10 +753,13 @@ class Database(LogUpkeep):
         connection = self._require_writer()
         if _IN_WRITE.get():
             raise DatabaseError(_INSIDE_A_WRITE)
+        self.damage.refuse()
         pending: list[Callable[[], None]] = []
         await screens_first(False)
         asked = time.perf_counter()
         async with self._write_lock:
+            # Again under the lock: damage found by the write before this one.
+            self.damage.refuse()
             got = time.perf_counter()
             held = _IN_WRITE.set(True)
             carried = _AFTER_COMMIT.set(pending)
@@ -683,7 +784,8 @@ class Database(LogUpkeep):
                 for last in _BEFORE_COMMIT:
                     await last(connection)
                 await connection.commit()
-            except BaseException:
+            except BaseException as failure:
+                self.damage.noticed(failure, source="write", statement=counting.last_statement)
                 await connection.rollback()
                 # Whatever was registered described a change that did not happen.
                 pending.clear()
@@ -700,6 +802,7 @@ class Database(LogUpkeep):
                 if cost is not None:
                     cost.wrote(asked, got, time.perf_counter())
                 self._waits_said.waited((got - asked) * 1000)
+                self._last_wrote = time.monotonic()
         # Outside the lock, deliberately: the next writer is already free to start. Nothing here is
         # allowed to take the write back, so a failure is reported and the rest still run.
         for work in pending:
@@ -714,32 +817,46 @@ class Database(LogUpkeep):
         self._held_quietly += 1
         if now - self._held_said < WRITE_HELD_SAY_SECONDS:
             return
+        statement, statement_ms = counting.costliest()
         log.warning(
             "db.write_held",
             held_ms=round(held_ms),
             statements=counting.statements,
-            statement=counting.last_statement,
+            statement=statement,
+            statement_ms=round(statement_ms),
             blocks=self._held_quietly,
         )
         self._held_said, self._held_quietly = now, 0
+
+    async def _borrow(self) -> aiosqlite.Connection:
+        """An idle read connection, or a new one while under the ceiling. New ones open one at a
+        time: each parses the whole schema, and many parsing at once in one process take seconds
+        each and slow the writer's statements several times over while they do. A borrower that
+        waited for its turn takes a connection given back meanwhile rather than open another."""
+        if not self._read_pool.empty() or self._opened >= self._readers:
+            return await self._read_pool.get()
+        async with self._opening:
+            if self._read_pool.empty() and self._opened < self._readers:
+                # Counted before the await, so the ceiling holds whatever else is waiting.
+                self._opened += 1
+                try:
+                    return await self._open()
+                except BaseException:
+                    self._opened -= 1
+                    raise
+        return await self._read_pool.get()
 
     @asynccontextmanager
     async def read(self) -> AsyncIterator[aiosqlite.Connection]:
         """Borrow a read connection. Not serialized: WAL readers run concurrently."""
         if self._writer is None:
             raise DatabaseError("the database is not open: call connect() first")
-        if self._read_pool.empty() and self._opened < self._readers:
-            # Counted before the await, so two borrowers together cannot both pass the ceiling.
-            self._opened += 1
-            try:
-                connection = await self._open()
-            except BaseException:
-                self._opened -= 1
-                raise
-        else:
-            connection = await self._read_pool.get()
+        connection = await self._borrow()
         try:
             yield connection
+        except BaseException as failure:
+            self.damage.noticed(failure, source="read")
+            raise
         finally:
             self._read_pool.put_nowait(connection)
 
@@ -768,7 +885,8 @@ class Database(LogUpkeep):
             try:
                 yield self._sweeper
                 await self._sweeper.commit()
-            except BaseException:
+            except BaseException as failure:
+                self.damage.noticed(failure, source="sweep")
                 await self._sweeper.rollback()
                 raise
             finally:
@@ -807,6 +925,20 @@ class Database(LogUpkeep):
                 # The plain form: this statement is already judged, with its wait.
                 await aiosqlite.Connection.execute(connection, sql, params)
 
+    def _noticing[T](
+        self,
+        read: Callable[[sqlite3.Connection, str, Params], T],
+        inline: sqlite3.Connection,
+        sql: str,
+        params: Params,
+    ) -> T:
+        """An inline read, with damage it meets noticed as a pooled read's is (`read`)."""
+        try:
+            return read(inline, sql, params)
+        except sqlite3.Error as failure:
+            self.damage.noticed(failure, source="read", statement=sql)
+            raise
+
     async def fetch_all(self, statement: str | PointRead, params: Params = ()) -> list[Row]:
         await screens_first(_IN_WRITE.get())
         sql = statement.sql if isinstance(statement, PointRead) else statement
@@ -817,7 +949,7 @@ class Database(LogUpkeep):
                 _ran_on(timing, inline)
                 # No `acquired()`: nothing was queued for, so the whole of this is the work and
                 # splitting it into a wait and a run would report a wait that never happened.
-                rows = _all_rows(inline, sql, params)
+                rows = self._noticing(_all_rows, inline, sql, params)
                 timing.measured(rows=len(rows))
                 return rows
             async with self.read() as connection:
@@ -839,7 +971,7 @@ class Database(LogUpkeep):
         with _judged("db.read", statement, sql, params) as timing:
             if inline is not None:
                 _ran_on(timing, inline)
-                return _one_row(inline, sql, params)
+                return self._noticing(_one_row, inline, sql, params)
             async with self.read() as connection:
                 timing.acquired()
                 _ran_on(timing, connection)
@@ -848,80 +980,3 @@ class Database(LogUpkeep):
                     return await cursor.fetchone()
                 finally:
                     await cursor.close()
-
-    # --- schema ---------------------------------------------------------------------------
-
-    async def initialize_schema(self) -> None:
-        """Bring every registered component up to its declared version, in dependency order.
-
-        A second boot with nothing changed does nothing at all: each component's recorded version
-        already matches, so its initializer is not called.
-        """
-        # Read once, on the writer, and kept as each step lands: a step's DDL makes the next reader
-        # asked parse the whole schema again, and the writer already has it.
-        async with self.write() as connection:
-            await connection.execute(
-                "CREATE TABLE IF NOT EXISTS schema_version ("
-                "  component TEXT PRIMARY KEY,"
-                "  version   INTEGER NOT NULL"
-                ")"
-            )
-            cursor = await connection.execute("SELECT component, version FROM schema_version")
-            recorded = {
-                str(row["component"]): int(row["version"]) for row in await cursor.fetchall()
-            }
-            await cursor.close()
-
-        # Every component is asked before any changes, so a library is never left half forward.
-        refused = too_old_to_bring_forward(recorded)
-        if refused is not None:
-            raise DatabaseError(refused)
-
-        for component in _ordered_components():
-            on_disk = recorded.get(component.name, 0)
-
-            if on_disk == component.version:
-                continue
-
-            if on_disk > component.version:
-                # Through a newer Sift: running an older initializer over it destroys data.
-                raise DatabaseError(
-                    f"this database was last used by a newer version of Sift "
-                    f"({component.name} schema {on_disk}, this build understands "
-                    f"{component.version}). Upgrade Sift, or restore an older backup."
-                )
-
-            with timing_hook("db.migrate", component=component.name, to_version=component.version):
-                async with self.write() as connection:
-                    await component.initialize(connection, on_disk)
-                    await connection.execute(
-                        "INSERT INTO schema_version (component, version) VALUES (?, ?) "
-                        "ON CONFLICT(component) DO UPDATE SET version = excluded.version",
-                        (component.name, component.version),
-                    )
-            recorded[component.name] = component.version
-
-            log.info(
-                "db.schema.applied",
-                component=component.name,
-                from_version=on_disk,
-                to_version=component.version,
-            )
-
-        for name in sorted(_INVARIANTS):
-            with timing_hook("db.invariant", component=name):
-                async with self.write() as connection:
-                    await _INVARIANTS[name](connection)
-
-        # Last, since a migration that rebuilds a table invalidates what the planner knew of it.
-        await self.refresh_statistics(reason="boot", every_table=True)
-        # Parsed for the inline connection on a thread, before anything is served.
-        if self._point is not None and self._point_parsing is None:
-            await self._parse_point_schema(self._point)
-
-    async def schema_version(self, component: str) -> int:
-        """The version recorded on disk. 0 means the component has never been initialized."""
-        row = await self.fetch_one(
-            "SELECT version FROM schema_version WHERE component = ?", (component,)
-        )
-        return 0 if row is None else int(row["version"])

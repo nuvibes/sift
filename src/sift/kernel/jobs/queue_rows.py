@@ -40,6 +40,9 @@ CANCELABLE_STATES = frozenset(
 #: What a running job is ASKED to do (`JobContext.stopping()`): pause keeps, cancel throws away.
 STOP_TO_PAUSE = "pause"
 STOP_TO_CANCEL = "cancel"
+#: Told by the worker pool, never a heartbeat: Sift is stopping, so the job ends where it can and
+#: its row is handed back unchanged for the next start (`release_running`). See `called_off`.
+STOP_TO_HAND_BACK = "hand back"
 #: Not a request to stop: the mark left where a pause request WAS, when somebody resumed before
 #: the handler stopped. A heartbeat never hands it out as a stop word. See `_UNASK_PAUSE`.
 PAUSE_WITHDRAWN = "resume"
@@ -297,6 +300,10 @@ class FilesToRead:
 
     by_kind: dict[str, float] = field(default_factory=dict)
     uncounted: int = 0
+    #: The bytes of the files the walks still have to read, as their listings gave them ...
+    bytes: float = 0.0
+    #: ... and how many files those bytes are of: walks written before bytes were kept have none.
+    sized: float = 0.0
 
 
 #: The states a job is still going to be worked on in.

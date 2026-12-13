@@ -100,8 +100,8 @@ describe('filling a run', () => {
 	 * A PAGE THAT NEVER ANSWERS MUST NOT STOP THE CELL.
 	 *
 	 * An advance waits on a lookahead still out, the lookahead waits on its page, and a page with
-	 * no deadline, queued behind the browser's six connections to one origin (which a wall of up
-	 * to nine live streams is exactly the case for) would hold the cell on the last frame of the
+	 * no deadline, queued behind the browser's six connections to one origin (which a wall of
+	 * live streams is exactly the case for) would hold the cell on the last frame of the
 	 * file that had just ended, for as long as the wall was open. The plan has a deadline for that
 	 * reason; the page is the same ask. A timeout's clock is the runtime's own rather than one a
 	 * fake timer moves, so the wiring is what is held: the ask carries a signal, and a page that is

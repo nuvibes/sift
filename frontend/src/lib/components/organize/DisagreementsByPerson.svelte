@@ -55,10 +55,16 @@
 			>
 				<span class="portrait">
 					<Avatar
-						src={coverUrl(`/people/${person.person_id}`)}
+						src={coverUrl(`/people/${person.person_id}`, person.art, {
+							assetId: person.cover_asset_id,
+							atMs: person.cover_at_ms,
+							uploadId: person.cover_upload_id,
+							frame: person.cover_frame
+						})}
 						name={person.person_name}
 						shape="face"
 						decorative
+						lazy
 					/>
 				</span>
 				<span class="named">

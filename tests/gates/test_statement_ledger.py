@@ -104,6 +104,22 @@ def test_no_request_walks_a_library_sized_table(
     assert not problems, "\n".join(problems)
 
 
+def test_a_statement_priced_by_the_viewers_rows_costs_those_rows_not_the_library(
+    record: dict[str, Any],
+    walks: dict[int, dict[str, ledger.Seen]],
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The smaller library walked again with the larger one's share of the users' own rows: a
+    statement recorded `per: viewer` costs there what it costs on the larger library."""
+    rowed = ledger.walk(
+        ledger.SIZES[0],
+        directory=tmp_path_factory.mktemp("ledger-rows"),
+        viewer_rows=ledger.VIEWER_ROWS,
+    ).seen
+    problems = ledger.viewer_priced(record, walks, rowed)
+    assert not problems, "\n".join(problems)
+
+
 def test_a_request_costs_the_same_on_a_library_four_times_the_size(
     record: dict[str, Any], walks: dict[int, dict[str, ledger.Seen]]
 ) -> None:

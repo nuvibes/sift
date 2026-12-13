@@ -59,6 +59,15 @@ _REFERENCES_SEEN = splice(
 )
 
 
+#: Which of a list of faces gave a reference by its crop, read by `ix_face_references_digest`.
+GAVE_A_REFERENCE = """
+            SELECT DISTINCT d.track_id AS track_id
+              FROM face_references r
+              JOIN face_detections d ON d.crop_digest = r.crop_digest
+             WHERE d.track_id IN (?*)
+            """
+
+
 class ReferencesStore(StrengthStore):
     """The pictures a person is recognised by: her own, the starters, and the entries of a pack."""
 
@@ -525,15 +534,7 @@ class ReferencesStore(StrengthStore):
         if not track_ids:
             return set()
         # `in_clause` is the one thing allowed to build an IN list: it adds only `?` and `,`.
-        sql, values = in_clause(
-            """
-            SELECT DISTINCT d.track_id AS track_id
-              FROM face_references r
-              JOIN face_detections d ON d.crop_digest = r.crop_digest
-             WHERE d.track_id IN (?*)
-            """,
-            track_ids,
-        )
+        sql, values = in_clause(GAVE_A_REFERENCE, track_ids)
         found = {str(row["track_id"]) for row in await self._db.fetch_all(sql, tuple(values))}
         claimed, values = in_clause(
             "SELECT DISTINCT track_id FROM face_references WHERE track_id IN (?*)",

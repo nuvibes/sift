@@ -137,9 +137,9 @@ describe("the estimate, from the session's own rate", () => {
 	});
 
 	it('divides what is left by the rate, in bits', () => {
-		// 3 GB left at 10 Mbit/s: 3e9 * 8 / 1e7 = 2400 s = 40 minutes, said as its window.
+		// 3 GB left at 10 Mbit/s: 3e9 * 8 / 1e7 = 2400 s = 40 minutes, on a five-minute step.
 		const left = { rate_bps: 10_000_000, wanted_bytes: 4_000_000_000, sent_bytes: 1_000_000_000 };
-		expect(timeLeft(left)).toBe('About 30 to 45 minutes left');
+		expect(timeLeft(left)).toBe('About 40 minutes left');
 		expect(timeLeft({ ...left, sent_bytes: 3_990_000_000 })).toBe('Under a minute left');
 		expect(timeLeft({ ...left, wanted_bytes: 10_000_000_000, sent_bytes: 0 })).toBe(
 			'About 2 to 3 hours left'

@@ -14,7 +14,9 @@ from sift.kernel.access import (
 from sift.kernel.attribution import FolderFaces
 from sift.kernel.serving import face_version
 from sift.slices.suggestions.naming import (
+    KnownName,
     fold,
+    fold_known,
     near_misses,
     person_in_filename,
 )
@@ -61,7 +63,8 @@ class ScreenMixin(SuggestionBase):
         scoped = await self._scoped(viewer)
         begin = max(0, offset)
         shown = scoped[begin : begin + max(1, limit)]
-        names = await self._store.people_names()
+        # Folded once for the page: every claim on it is asked against the same people.
+        names = fold_known(await self._store.people_names())
         # The picture for each folder on the page: sorting a folder's files is asked for these
         # and never for the whole list.
         covers = await self._access.folder_covers(viewer, [folder.id for _c, folder, _f in shown])
@@ -186,7 +189,7 @@ class ScreenMixin(SuggestionBase):
         return scoped
 
 
-def _the_near_miss(claim: Claim, names: Sequence[tuple[str, str]]) -> str | None:
+def _the_near_miss(claim: Claim, names: Sequence[KnownName]) -> str | None:
     """The one person a claim's name nearly matches, or None for none or several."""
     nearly = near_misses(claim.proposed, names)
     return nearly[0] if len(nearly) == 1 else None

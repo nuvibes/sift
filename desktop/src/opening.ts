@@ -1,15 +1,13 @@
-/* The window on screen immediately: Sift's own frame in the saved theme, drawn by the shell's
- * copy of the client in a view laid over the real page while that one loads, and taken away once
- * the real page says it has painted. */
+/* The window on screen immediately: the shell's own door (`door.ts`) on the saved canvas, in a view
+ * laid over the real page while that one loads, and taken away once the real page says it has
+ * painted. */
 
-import { app, WebContentsView, type BrowserWindow } from 'electron';
+import { app, WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { doorAddress, type DoorKind } from './door';
 import { log } from './log';
-
-/** The shell's own route the frame is drawn from. */
-export const OPENING_ROUTE = '/opening';
 
 /** How long the frame stays over a real page that loaded and never said it painted: a page from an
  *  older Sift on another computer, which has no such verb. */
@@ -82,15 +80,16 @@ export function keepLook(look: Look, kept: Look = keptLook()): boolean {
 	}
 }
 
-/** The frame's address: the theme rides in the fragment, which is never sent anywhere. */
-export function openingAddress(origin: string, look: Look): string {
-	return `${origin}${OPENING_ROUTE}#${encodeURIComponent(look.theme ?? '')}`;
-}
+/** The door's own preload, for a door with a form; a starting door asks the shell for nothing. */
+export const DOOR_PRELOAD = 'door-preload.js';
 
 /** The frame laid over a window, until `remove`. */
 export class Opening {
 	private view: WebContentsView | null;
 	private unsaid: ReturnType<typeof setTimeout> | null = null;
+	private taken!: () => void;
+	/** Settles once the frame has been taken away, whatever took it. */
+	readonly gone = new Promise<void>((done) => (this.taken = done));
 	private readonly fit = (): void => {
 		const bounds = this.window.getContentBounds();
 		this.view?.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
@@ -99,11 +98,12 @@ export class Opening {
 	constructor(
 		private readonly window: BrowserWindow,
 		address: string,
-		canvas: string
+		canvas: string,
+		preload: string | null = null
 	) {
-		/* No preload: the frame asks the shell for nothing. */
 		this.view = new WebContentsView({
 			webPreferences: {
+				...(preload === null ? {} : { preload }),
 				nodeIntegration: false,
 				contextIsolation: true,
 				sandbox: true,
@@ -140,6 +140,16 @@ export class Opening {
 		return this.view !== null;
 	}
 
+	/** Give the frame's page the keyboard. */
+	focus(): void {
+		this.view?.webContents.focus();
+	}
+
+	/** The frame's own page while it is laid over the window. */
+	get page(): WebContents | null {
+		return (this.view?.webContents as WebContents | undefined) ?? null;
+	}
+
 	/** Take the frame away; the real page is underneath. Idempotent. */
 	remove(why: 'painted' | 'unsaid' | 'failed' | 'shell page'): void {
 		const view = this.view;
@@ -149,6 +159,7 @@ export class Opening {
 		this.window.removeListener('resize', this.fit);
 		this.window.contentView.removeChildView(view);
 		view.webContents.close();
+		this.taken();
 		log.info('window.frame_removed', { why, uptime_ms: uptimeMs() });
 	}
 }
@@ -179,13 +190,29 @@ export class StartFrame {
 
 	constructor(private readonly startedAt: number) {}
 
-	/** Lay the frame over `window` and, once it has drawn, `show` it unless something showed the
-	 *  window first. The backend starts meanwhile: neither waits on the other. */
-	open(window: BrowserWindow, origin: string, show: () => boolean): void {
-		this.opening = new Opening(window, openingAddress(origin, this.look), this.look.canvas);
-		void this.opening.drawn().then(() => {
+	/** Lay the door over `window` and, once it has loaded, `show` it unless something showed the
+	 *  window first. The door's page is whole when it loads: no field on it waits for anything
+	 *  before it takes typing. The backend starts meanwhile: neither waits on the other. */
+	open(window: BrowserWindow, origin: string, kind: DoorKind, show: () => boolean): void {
+		const preload = kind === 'sign-in' ? path.join(__dirname, DOOR_PRELOAD) : null;
+		const address = doorAddress(origin, kind, this.look.canvas);
+		const opening = new Opening(window, address, this.look.canvas, preload);
+		this.opening = opening;
+		void opening.drawn().then(() => {
 			this.shownInFrame = show();
+			/* Typing goes to the door's field, not to the empty page under it. */
+			if (this.shownInFrame) opening.focus();
 		});
+	}
+
+	/** The door's page, the one sender a sign-in press is taken from. */
+	get page(): WebContents | null {
+		return this.opening?.page ?? null;
+	}
+
+	/** Settles once the frame has been taken away; at once when none was laid. */
+	get gone(): Promise<void> {
+		return this.opening?.gone ?? Promise.resolve();
 	}
 
 	/** True once, for the first page's show: the window has been on screen in the frame since. */

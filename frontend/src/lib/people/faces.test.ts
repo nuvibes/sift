@@ -62,6 +62,15 @@ describe('who Sift can already recognize', () => {
 		expect(answer.declined).toBe('Face recognition is turned off.');
 	});
 
+	it('asks the server for one page, and hands on its counts of everyone matching', async () => {
+		get.mockResolvedValue({ items: [], total: 120, shareable: 7 });
+
+		const answer = await knownPeople('ka', undefined, { limit: 50, offset: 50 });
+
+		expect(get.mock.calls[0][1].query).toEqual({ q: 'ka', limit: '50', offset: '50' });
+		expect([answer.total, answer.shareable]).toEqual([120, 7]);
+	});
+
 	it('lets any other refusal through, so a fault still reads as one', async () => {
 		get.mockRejectedValue(new ApiError(401, 'Please sign in.'));
 

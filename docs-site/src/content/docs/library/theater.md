@@ -1,13 +1,13 @@
 ---
 title: Theater
-description: A wall of up to nine cells that play side by side, each from its own filter.
+description: A wall of up to four cells that play side by side, each from its own filter.
 ---
 
 Theater plays several videos side by side, each cell drawing from a filter of its own. To open it, click [Theater](/theater) in the sidebar.
 
 ![Theater, with three cells playing](../../../assets/screens/library-theater.jpg)
 
-A wall holds up to nine cells. Each cell plays one file after another from what it plays, so a wall can run for as long as you leave it.
+A wall holds up to four cells. Each cell plays one file after another from what it plays, so a wall can run for as long as you leave it.
 
 ## The bar above the wall
 
@@ -32,11 +32,8 @@ Click **Layouts** and choose a shape. Each shape is named rows by columns, excep
 - **1x2 (L)**: two cells, one above the other, for landscape files.
 - **1x3**: three cells side by side.
 - **2x2**: four cells in two rows.
-- **Stage View 1x1**, **1x2**, **1x3** and **2x2**: the same shapes, with a strip of up to five previews under them.
 
 Point at a layout's name to see what its letter stands for.
-
-A preview in the strip comes up onto the wall when you double-click it. To have it come up as soon as it starts something new, change [Settings > Playback > When a preview comes up](/settings/playback#theater.center_stage).
 
 ## The bar under the wall
 
@@ -60,7 +57,6 @@ To change what a cell plays, use **Filter** on the bar above the wall, or **What
 - **Hear only this**: mutes every other cell.
 - **Video and GIF** or **Everything**: whether the cell plays pictures too.
 - **Move on after**: how many seconds a cell holds a file before it plays the next.
-- The preview mode, on a Stage View wall: whether a preview comes up when you double-click it or as soon as it starts something new.
 
 ## What a cell's menu does
 
@@ -76,13 +72,9 @@ Right-click a cell to open its menu:
 - **Copy filename**: copies the name of the file playing.
 - **Rating**: rates the file playing.
 - **Save to device**: saves a copy of the file playing to the device you're using.
-- **Add a cell**: makes the wall one cell larger. A wall at its largest shape puts the new cell in the strip.
-- **Close the strip**: takes the strip of previews away.
-- **Duplicate cell**: adds another cell playing the same filter.
-- **Move to the strip**: copies the cell into the strip as a preview.
+- **Add a cell**: makes the wall one cell larger. It's unavailable on a wall of four.
+- **Duplicate cell**: adds another cell playing the same filter. It's unavailable on a wall of four.
 - **Remove this feed**: takes the cell off the wall.
-
-On a preview in the strip, the menu offers **Move to the wall**, **Remove this preview** and **Close the strip** instead.
 
 ## Keep a wall to open again
 
@@ -96,7 +88,7 @@ Press **H** in Theater to see this list on screen:
 
 | Key | What it does |
 |---|---|
-| 1 to 9 | Controls that cell. Press twice for its next file, three times for the one before. Hold for slow motion, hold the second press for faster, the third for backwards. |
+| 1 to 4 | Controls that cell. Press twice for its next file, three times for the one before. Hold for slow motion, hold the second press for faster, the third for backwards. |
 | Backtick | Controls all cells together, with the same keys. |
 | Space | Stops or starts the cell you're on. |
 | Ctrl + Space | Stops everything, every timer included. |
@@ -128,6 +120,5 @@ The settings that shape Theater are on the Playback pane:
 - [Settings > Playback > Start playing when Theater opens](/settings/playback#theater.autoplay)
 - [Settings > Playback > Play the next file after](/settings/playback#theater.timer_seconds)
 - [Settings > Playback > Pick up where you left off](/settings/playback#theater.resume)
-- [Settings > Playback > When a preview comes up](/settings/playback#theater.center_stage)
 
 With **Pick up where you left off** on, reloading the page brings the wall back too. Closing the window forgets it.

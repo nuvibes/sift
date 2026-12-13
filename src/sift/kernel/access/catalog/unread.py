@@ -44,15 +44,18 @@ SELECT l.asset_id AS asset_id, l.filename AS filename
 
 #: Present files the picture-reading pass has not read, oldest first. Capped, and the cap converges
 #: because reading a file writes the row that takes it out. A present copy to open, a width and
-#: height to plan crops from, and no read at this revision of this content; `GROUP BY` because each
+#: height to plan crops from, and no read at this revision of this content or a reading kept by an
+#: older matcher (the file is read again, as only the mark's text is kept); `GROUP BY` because each
 #: present copy is a row.
 _UNREAD_BY_PICTURE = """
 SELECT a.id AS asset_id
   FROM assets a
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
  WHERE a.width IS NOT NULL AND a.height IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM watermark_scans s
-                    WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+   AND (NOT EXISTS (SELECT 1 FROM watermark_scans s
+                     WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+        OR EXISTS (SELECT 1 FROM watermark_reads m
+                    WHERE m.asset_id = a.id AND m.matcher_version IS NOT ?))
    AND NOT EXISTS (SELECT 1 FROM watermark_refusals r WHERE r.asset_id = a.id)
  GROUP BY a.id
  ORDER BY a.id
@@ -67,8 +70,10 @@ SELECT a.id AS asset_id
   FROM assets a
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
  WHERE a.width IS NOT NULL AND a.height IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM watermark_scans s
-                    WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+   AND (NOT EXISTS (SELECT 1 FROM watermark_scans s
+                     WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+        OR EXISTS (SELECT 1 FROM watermark_reads m
+                    WHERE m.asset_id = a.id AND m.matcher_version IS NOT ?))
    AND NOT EXISTS (SELECT 1 FROM watermark_refusals r WHERE r.asset_id = a.id)
  GROUP BY a.id
  ORDER BY a.id
@@ -84,8 +89,10 @@ SELECT a.id AS asset_id
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
  WHERE a.id IN (?*)
    AND a.width IS NOT NULL AND a.height IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM watermark_scans s
-                    WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+   AND (NOT EXISTS (SELECT 1 FROM watermark_scans s
+                     WHERE s.asset_id = a.id AND s.revision = ? AND s.identity = a.identity)
+        OR EXISTS (SELECT 1 FROM watermark_reads m
+                    WHERE m.asset_id = a.id AND m.matcher_version IS NOT ?))
    AND NOT EXISTS (SELECT 1 FROM watermark_refusals r WHERE r.asset_id = a.id)
  GROUP BY a.id
 """
@@ -93,7 +100,7 @@ SELECT a.id AS asset_id
 #: Whether the picture reader is installed: a kernel read of a feature's missing table would fail.
 _PICTURE_READER_TABLES = (
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN "
-    "('watermark_scans', 'watermark_refusals')"
+    "('watermark_scans', 'watermark_reads', 'watermark_refusals')"
 )
 
 
@@ -105,32 +112,32 @@ async def filenames_of_unfiled_files(db: Database) -> list[tuple[str, str]]:
 
 async def _picture_reader_installed(db: Database) -> bool:
     rows = await db.fetch_all(_PICTURE_READER_TABLES)
-    return len(rows) == 2
+    return len(rows) == 3
 
 
-async def unread_by_picture(db: Database, revision: str, *, limit: int) -> list[str]:
+async def unread_by_picture(db: Database, revision: str, *, matcher: int, limit: int) -> list[str]:
     """Present files the picture pass has not read yet; none where it was never switched on."""
     if not await _picture_reader_installed(db):
         return []
-    rows = await db.fetch_all(_UNREAD_BY_PICTURE, (revision, limit))
+    rows = await db.fetch_all(_UNREAD_BY_PICTURE, (revision, matcher, limit))
     return [str(row["asset_id"]) for row in rows]
 
 
 async def unread_by_picture_among(
-    db: Database, revision: str, asset_ids: Sequence[str]
+    db: Database, revision: str, asset_ids: Sequence[str], *, matcher: int
 ) -> set[str]:
     """Which of these files the picture pass has not read yet, by the sweep's own rule."""
     wanted = list(asset_ids)
     if not wanted or not await _picture_reader_installed(db):
         return set()
     statement, bound = in_clause(_UNREAD_BY_PICTURE_AMONG, wanted)
-    rows = await db.fetch_all(statement, [*bound, revision])
+    rows = await db.fetch_all(statement, [*bound, revision, matcher])
     return {str(row["asset_id"]) for row in rows}
 
 
-async def count_unread_by_picture(db: Database, revision: str, *, limit: int) -> int:
+async def count_unread_by_picture(db: Database, revision: str, *, matcher: int, limit: int) -> int:
     """How many of those there are, counted no further than `limit`."""
     if not await _picture_reader_installed(db):
         return 0
-    row = await db.fetch_one(_COUNT_UNREAD_BY_PICTURE, (revision, limit))
+    row = await db.fetch_one(_COUNT_UNREAD_BY_PICTURE, (revision, matcher, limit))
     return 0 if row is None else int(row["total"])

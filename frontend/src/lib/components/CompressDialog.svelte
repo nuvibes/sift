@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { counted as grouped } from '$lib/entity/entity-counts';
+	import { filesSaid as counted } from '$lib/entity/entity-counts';
 	/*
 	 * What to compress to, asked before any of it is encoded.
 	 *
@@ -37,6 +37,7 @@
 		Select
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
+	import { letGo } from '$lib/player/let-go';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
 	import {
@@ -212,10 +213,6 @@
 	const willRun = $derived(eligible - nothingToDo - (force ? 0 : unreachable));
 	const ready = $derived(!asking && willRun > 0);
 
-	function counted(many: number): string {
-		return many === 1 ? '1 file' : `${grouped(many)} files`;
-	}
-
 	async function confirm(): Promise<void> {
 		starting = true;
 		try {
@@ -304,7 +301,7 @@
 					</Button>
 					{#if sampleAt}
 						<!-- svelte-ignore a11y_media_has_caption -->
-						<video src={sampleAt} controls autoplay muted></video>
+						<video src={sampleAt} controls autoplay muted {@attach letGo}></video>
 					{:else if sampleFailed}
 						<Problem message="That sample couldn't be made." />
 					{/if}
@@ -321,7 +318,9 @@
 			{:else if answer}
 				{#if answer.copy_only_count > 0}
 					<p class="quiet">
-						{counted(answer.copy_only_count)} already meet this, so nothing will be done to them.
+						{counted(answer.copy_only_count)} already
+						{answer.copy_only_count === 1 ? 'meets' : 'meet'} this, so nothing will be done to
+						{answer.copy_only_count === 1 ? 'it' : 'them'}.
 					</p>
 				{/if}
 

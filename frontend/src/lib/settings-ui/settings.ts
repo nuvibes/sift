@@ -41,47 +41,50 @@ export function refusalOf(error: unknown): string {
 }
 
 /* One read in the air at a time, shared by everyone who asks while it is. */
-let inFlight: { read: Promise<SettingSection[]>; written: number } | null = null;
+let inFlight: { read: Promise<SettingSection[]>; moved: number } | null = null;
+
+/* The session's one copy of the answer: read once, and kept until a setting moves. */
+let held: { sections: SettingSection[]; who: string; moved: number } | null = null;
 
 /** Every setting this account may see, grouped as the settings screen draws them. */
 export async function fetchSettings(): Promise<SettingSection[]> {
+	const who = session.viewer?.id ?? null;
+	// A copy each: a screen that changes what it was handed must not change another's.
+	if (held !== null && held.who === who && held.moved === moved) {
+		return structuredClone(held.sections);
+	}
+	const before = moved;
 	let asking = inFlight;
-	if (asking === null || asking.written !== written) {
+	if (asking === null || asking.moved !== moved) {
 		const read = api.get<SettingsResponse>('/settings').then((answer) => answer.sections ?? []);
-		const mine = { read, written };
+		const mine = { read, moved };
 		asking = inFlight = mine;
 		const done = () => {
 			if (inFlight === mine) inFlight = null;
 		};
 		read.then(done, done);
 	}
-	// A copy each: a screen that changes what it was handed must not change another's.
-	return structuredClone(await asking.read);
+	const sections = await asking.read;
+	// Kept only where nothing moved while it was being read: a save or a bell meanwhile makes it stale.
+	if (who !== null && moved === before && (session.viewer?.id ?? null) === who) {
+		held = { sections: structuredClone(sections), who, moved };
+	}
+	return structuredClone(sections);
 }
-
-/* The session's one copy of the values: read once, and kept until a setting moves. */
-let held: { values: Map<string, unknown>; who: string; written: number } | null = null;
 
 /** The same, flattened to a map of key to value. What a screen wanting one preference asks for. */
 export async function fetchSettingValues(): Promise<Map<string, unknown>> {
-	const who = session.viewer?.id ?? null;
-	if (held !== null && held.who === who && held.written === written) return new Map(held.values);
-	const before = written;
 	const sections = await fetchSettings();
-	const values = new Map(
+	return new Map(
 		sections.flatMap((section) => section.settings ?? []).map((one) => [one.key, one.value])
 	);
-	// Kept only where nothing moved while it was being read: a save meanwhile makes it stale.
-	if (who !== null && written === before && (session.viewer?.id ?? null) === who) {
-		held = { values: new Map(values), who, written };
-	}
-	return values;
 }
 
 /* Save a batch. All or none, decided by the server. */
 export async function saveSettings(values: Record<string, unknown>): Promise<void> {
 	// Counted BEFORE the request: a save that began at any point during the read makes it stale.
 	written += 1;
+	moved += 1;
 	await api.put<void>('/settings', { body: { values } });
 	// Everything that saves a setting comes through here, so this tells the rest of the app.
 	for (const watch of watchers) watch(values);
@@ -93,8 +96,13 @@ const watchers = new Set<SettingsWatcher>();
 /* How many settings this browser has written. Only ever compared with itself. */
 let written = 0;
 
+/* How many times the settings may have changed: a save from here, or a bell for one elsewhere. A
+ * read or a copy from before the latest is never handed out. */
+let moved = 0;
+
 settingChanges.subscribe(() => {
 	const writtenBefore = written;
+	moved += 1;
 	held = null;
 	void fetchSettingValues()
 		.then((values) => {

@@ -272,6 +272,6 @@ async def test_a_page_read_from_a_list_reads_its_rows_without_it(
     finally:
         counted.connection.close()
     assert page.total == 1
-    walk = counted.texts[-2]
+    (walk,) = [text for text in counted.texts if "paged_id" in text]
     assert walk.count("json_each(:word_ids)") == 1 and "paged_id" in walk
     assert "assets_fts_rows" not in walk

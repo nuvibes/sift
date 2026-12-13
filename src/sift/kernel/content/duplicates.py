@@ -6,13 +6,16 @@ Unscoped: reached only from an admin surface or a system job, the same as the de
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.content import stored_twice
 from sift.kernel.content.identity import LocationStatus, VerdictProduct
 from sift.kernel.content.perceptual import FINGERPRINT_VERSION
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.sql_splice import splice
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,12 +111,16 @@ FINGERPRINTS_WITHIN = _FINGERPRINTS.replace(
 )
 
 # Videos the fingerprint pass has not reached, by the pass's own WHERE so the counts agree;
-# a standing verdict leaves it, and an older algorithm's fingerprint is still waiting.
+# a standing verdict leaves it, and an older algorithm's fingerprint is still waiting. Each arm
+# walks the index of the files waiting, never every video: the planner left alone takes the media
+# index, which holds them all.
 _AWAITING_FINGERPRINT = """
 SELECT COUNT(*) AS total FROM assets a
- WHERE a.id IN (SELECT id FROM assets WHERE media_type = 'video' AND oshash IS NULL
+ WHERE a.id IN (SELECT id FROM assets INDEXED BY ix_assets_video_unhashed
+                 WHERE media_type = 'video' AND oshash IS NULL
                 UNION
-                SELECT id FROM assets WHERE fingerprint_version < ? AND media_type = 'video')
+                SELECT id FROM assets INDEXED BY ix_assets_print_version
+                 WHERE fingerprint_version < ? AND media_type = 'video')
    AND NOT EXISTS (SELECT 1 FROM file_verdicts v
                     WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
 """
@@ -124,9 +131,10 @@ SELECT COUNT(*) AS total FROM file_verdicts
  WHERE product = ? AND transient = 0
 """
 
-# One page of assets stored in more than one place; paged on ids inside the subquery so a
-# page never ends halfway through an asset's copies.
-_REDUNDANCIES_PAGE = """
+# One page of assets stored in more than one place; paged on the kept list's ids inside the
+# subquery so a page never ends halfway through an asset's copies.
+_REDUNDANCIES_PAGE = splice(
+    """
 SELECT a.id           AS asset_id,
        a.identity     AS identity,
        a.media_type   AS media_type,
@@ -138,15 +146,11 @@ SELECT a.id           AS asset_id,
        l.status       AS status
   FROM assets a
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
- WHERE a.id IN (SELECT asset_id
-                  FROM asset_locations
-                 WHERE status = 'present'
-                 GROUP BY asset_id
-                HAVING COUNT(*) > 1
-                 ORDER BY asset_id
-                 LIMIT :limit OFFSET :offset)
+ WHERE a.id IN ({{PAGE}})
  ORDER BY a.id, l.rel_path
-"""
+""",
+    PAGE=stored_twice.PAGE,
+)
 
 # One asset's copies, checked before releasing one.
 _REDUNDANCY_FOR = """
@@ -166,28 +170,10 @@ SELECT a.id           AS asset_id,
 """
 
 # A redundant asset's place on the list from zero, counted only up to it; no row if absent.
-_REDUNDANCY_POSITION = """
-SELECT (SELECT COUNT(*)
-          FROM (SELECT asset_id
-                  FROM asset_locations
-                 WHERE status = 'present' AND asset_id < :asset_id
-                 GROUP BY asset_id
-                HAVING COUNT(*) > 1)) AS at
- WHERE (SELECT COUNT(*)
-          FROM asset_locations
-         WHERE asset_id = :asset_id AND status = 'present') > 1
-"""
+_REDUNDANCY_POSITION = stored_twice.POSITION
 
-# How many, and the extras' total; `SUM - MAX` matches `Redundancy.reclaimable_bytes`.
-_REDUNDANT_TOTALS = """
-SELECT COUNT(*)                AS assets,
-       COALESCE(SUM(extra), 0) AS reclaimable
-  FROM (SELECT COALESCE(SUM(size_bytes), 0) - COALESCE(MAX(size_bytes), 0) AS extra
-          FROM asset_locations
-         WHERE status = 'present'
-         GROUP BY asset_id
-        HAVING COUNT(*) > 1)
-"""
+# How many, and the extras' total, kept with the list.
+_REDUNDANT_TOTALS = stored_twice.TOTALS
 
 
 # Where each file is, present copies only, the first per asset as its record page shows.
@@ -208,11 +194,12 @@ SELECT id, identity
 """
 
 
-# By primary key in chunks, so only the queued files are read, never the library.
+# By primary key, so only the queued files are read, never the library; the ids arrive as one
+# JSON list, so tens of thousands of files are one read rather than one per page.
 _MEASURES_OF = """
 SELECT id, size_bytes, width, height, added_at
   FROM assets
- WHERE id IN (?*)
+ WHERE id IN (SELECT value FROM json_each(?))
 """
 
 
@@ -296,9 +283,8 @@ class DuplicateReads:
 
     async def redundant_totals(self) -> RedundantTotals:
         """How many assets are stored more than once, and what the extra copies add up to."""
-        # Through the sweep lane: a total must visit every group, unlike a page.
-        # Unpacked, as in `awaiting_fingerprint`.
-        (row,) = await self._db.sweep_all(_REDUNDANT_TOTALS, what="duplicate copy totals")
+        # Unpacked: the kept totals are always one row.
+        (row,) = await self._db.fetch_all(_REDUNDANT_TOTALS)
         return RedundantTotals(assets=int(row["assets"]), reclaimable_bytes=int(row["reclaimable"]))
 
     async def places_of(self, asset_ids: Sequence[str]) -> dict[str, Place]:
@@ -320,20 +306,26 @@ class DuplicateReads:
         return found
 
     async def measures_of(self, asset_ids: Sequence[str]) -> dict[str, Measure]:
-        """What a keeper rule compares about each file, keyed by file; absent means it has gone."""
-        found: dict[str, Measure] = {}
-        wanted = list(dict.fromkeys(asset_ids))
-        for start in range(0, len(wanted), MAX_PAGE_SIZE):
-            sql, params = in_clause(_MEASURES_OF, wanted[start : start + MAX_PAGE_SIZE])
-            for row in await self._db.fetch_all(sql, params):
-                found[str(row["id"])] = Measure(
-                    asset_id=str(row["id"]),
-                    size_bytes=row["size_bytes"],
-                    width=row["width"],
-                    height=row["height"],
-                    added_at=int(row["added_at"]),
-                )
-        return found
+        """What a keeper rule compares about each file, keyed by file; absent means it has gone.
+
+        Asked of every file in a pair when the queue is grouped again, so through the sweep lane."""
+        if not asset_ids:
+            return {}
+        rows = await self._db.sweep_all(
+            _MEASURES_OF,
+            (json.dumps(list(dict.fromkeys(asset_ids))),),
+            what="what the keeper rules compare",
+        )
+        return {
+            str(row["id"]): Measure(
+                asset_id=str(row["id"]),
+                size_bytes=row["size_bytes"],
+                width=row["width"],
+                height=row["height"],
+                added_at=int(row["added_at"]),
+            )
+            for row in rows
+        }
 
     async def held_by_identity(self, identities: Sequence[str]) -> dict[str, str]:
         """The file here with each of these identities, keyed by identity; absent means none."""

@@ -22,7 +22,7 @@ class Session {
 	async load(): Promise<void> {
 		try {
 			const viewer = await api.get<Viewer>('/auth/me');
-			this.viewer = viewer;
+			this.#take(viewer);
 			setCsrfToken(viewer.csrf_token);
 		} catch (error) {
 			// A 401 is the ordinary answer before signing in.
@@ -52,8 +52,25 @@ class Session {
 	}
 
 	adopt(viewer: Viewer): void {
-		this.viewer = viewer;
+		this.#take(viewer);
 		setCsrfToken(viewer.csrf_token);
+	}
+
+	/**
+	 * The same person answering again moves only the fields that changed: the connection, the
+	 * queue and the rail are keyed on who is signed in, and a new object would start each over.
+	 */
+	#take(viewer: Viewer): void {
+		const held = this.viewer;
+		if (!held || held.id !== viewer.id) {
+			this.viewer = viewer;
+			return;
+		}
+		const fields = held as Record<string, unknown>;
+		for (const key of new Set([...Object.keys(held), ...Object.keys(viewer)])) {
+			const next = (viewer as Record<string, unknown>)[key];
+			if (fields[key] !== next) fields[key] = next;
+		}
 	}
 
 	forget(): void {
@@ -64,8 +81,29 @@ class Session {
 
 /** Public: there is nobody signed in to ask on behalf of. */
 export async function needsSetup(): Promise<boolean> {
+	const ahead = early;
+	early = null;
+	return ahead ?? askSetup();
+}
+
+async function askSetup(): Promise<boolean> {
 	const status = await api.get<components['schemas']['SetupStatusResponse']>('/auth/status');
 	return status.needs_setup;
+}
+
+/* The answer asked ahead, taken by the next `needsSetup` and never by a later one. */
+let early: Promise<boolean> | null = null;
+
+/**
+ * Asked beside `/auth/me` by a page landing on the sign-in or setup screen, which asks the same
+ * the moment it is drawn: the two go out together rather than one after the other.
+ */
+export function askSetupAhead(): void {
+	if (early !== null) return;
+	const asking = askSetup();
+	// The screen that takes it hears any failure; one never taken must not go unhandled.
+	asking.catch(() => undefined);
+	early = asking;
 }
 
 export const session = new Session();

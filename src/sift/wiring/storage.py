@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, suppress
 
 from fastapi import FastAPI
 
@@ -13,6 +13,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, EntityStateStore, LibraryStore, UserStateStore
 from sift.kernel.covers import CoverPictures
 from sift.kernel.db import Database, readers_for
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, recover
 from sift.kernel.wiring import provide
@@ -59,5 +60,9 @@ async def build_storage(
 async def open_the_queue(store: Storage) -> JobQueue:
     """The job queue, with what was running when Sift stopped put back before any worker exists."""
     queue = JobQueue(store.database)
-    await recover(queue)
+    # A damaged library opens read-only (the read-only start): nothing is put back, nor once the
+    # start-up check finds damage while this puts it back.
+    if not store.database.damage.writing_stopped:
+        with suppress(LibraryDamaged):
+            await recover(queue)
     return queue

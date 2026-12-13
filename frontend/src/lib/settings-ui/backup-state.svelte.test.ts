@@ -51,6 +51,26 @@ function answers(...responses: Array<{ ok: boolean; status?: number; body?: unkn
 	}
 }
 
+describe('reading what a backup holds', () => {
+	it('takes the parts as measured so far, and that the server is measuring the rest', async () => {
+		const parts = [
+			{ name: 'covers', label: 'Uploaded covers', files: 2, bytes: 10, included: true },
+			{ name: 'faces/detected', label: 'Detected', files: null, bytes: null, included: true }
+		];
+		answers({ ok: true, body: { parts, measuring: true } });
+		const view = new Backup();
+
+		await view.loadContents();
+
+		expect(view.parts).toEqual(parts);
+		expect(view.measuring).toBe(true);
+
+		answers({ ok: false, status: 500 });
+		await view.loadContents();
+		expect(view.measuring, 'a failed read stops the re-reading').toBe(false);
+	});
+});
+
 describe('reading the schedule', () => {
 	it('takes what the server says', async () => {
 		answers({ ok: true, body: SCHEDULE });
@@ -88,53 +108,86 @@ describe('reading the schedule', () => {
 });
 
 describe('saving a backup now', () => {
-	const SAVED = {
+	const FOLDER = 'C:\\Users\\somebody\\AppData\\Local\\Sift\\data\\backups';
+	const LISTED = {
 		name: 'sift-backup-0123456789ab-20260720-141500-0400-1.2.3-saved.zip',
-		folder: 'C:\\Users\\somebody\\AppData\\Local\\Sift\\data\\backups',
-		path: 'C:\\Users\\somebody\\AppData\\Local\\Sift\\data\\backups\\sift-backup-0123456789ab-20260720-141500-0400-1.2.3-saved.zip',
+		path: `${FOLDER}\\sift-backup-0123456789ab-20260720-141500-0400-1.2.3-saved.zip`,
 		taken_at: 1784556900,
-		size_bytes: 2048
+		size_bytes: 2048,
+		saved: true
 	};
+	const SAVED = { ...LISTED, folder: FOLDER };
+	const job = (state: string, extra: Record<string, unknown> = {}) => ({
+		id: 'j1',
+		state,
+		progress: 0,
+		created_at: 1784556899,
+		...extra
+	});
+	const page = (...jobs: unknown[]) => ({ ok: true, body: { jobs, total: jobs.length } });
 
-	it('saves into the backup folder and keeps where it went, handing nothing to the browser', async () => {
-		answers({ ok: true, body: SAVED }, { ok: true, body: { backups: [], recycle_bin: false } });
+	afterEach(() => vi.useRealTimers());
+
+	it('answers the press with the task, follows it from its counts, and keeps where it went', async () => {
+		vi.useFakeTimers();
 		const said = vi.spyOn(toasts, 'show');
 		const view = new Backup();
+		answers({ ok: true, status: 202, body: { job_id: 'j1' } });
 
-		const running = view.exportNow();
-		// Its own press turns its arc; nothing else on the pane does.
+		await view.exportNow();
+		// The press has answered; its arc turns for the task, not for the request.
+		expect(view.busy).toBe(false);
 		expect(view.exporting).toBe(true);
-		await running;
-		expect(view.exporting).toBe(false);
-		// Said in a toast as well, which outlives the pane.
-		expect(said).toHaveBeenCalledWith(`Saved a backup in ${SAVED.folder}`);
-
 		expect(String(fetchMock.mock.calls[0][0])).toContain('/backup/export');
+
+		answers(page(job('running', { progress: 0.4 })));
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(view.saving.fraction).toBe(0.4);
+
+		answers(page(job('done')), page(job('done')), {
+			ok: true,
+			body: { backups: [LISTED], recycle_bin: false, folder: FOLDER }
+		});
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(view.exporting).toBe(false);
 		expect(view.saved).toEqual(SAVED);
-		expect(view.problem).toBeNull();
+		// Said in a toast as well, which outlives the pane.
+		expect(said).toHaveBeenCalledWith(`Saved a backup in ${FOLDER}`);
 		// Nothing was downloaded: a copy for this device is its own press.
 		expect(clickMock).not.toHaveBeenCalled();
-		// And the list of backups no rule takes is read again, so the new one is on it.
-		expect(String(fetchMock.mock.calls[1][0])).toContain('/backup/unmarked');
-	});
-
-	it('is still saving when the pane is opened again, and says where it went when it ends', async () => {
-		let answer: (value: unknown) => void = () => {};
-		fetchMock.mockReturnValueOnce(new Promise((ok) => (answer = ok)));
-		fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
-		const view = new Backup();
-
-		const running = view.exportNow();
-		view.arrive();
-		expect(view.exporting).toBe(true);
-		expect(view.busy).toBe(true);
-
-		answer({ ok: true, status: 200, json: async () => SAVED });
-		await running;
-		expect(view.exporting).toBe(false);
-		expect(view.saved).toEqual(SAVED);
 		view.arrive();
 		expect(view.saved).toBeNull();
+	});
+
+	it('says the task-s own sentence when the backup failed, and keeps nothing', async () => {
+		vi.useFakeTimers();
+		const said = vi.spyOn(toasts, 'show');
+		const view = new Backup();
+		answers({ ok: true, status: 202, body: { job_id: 'j1' } });
+		await view.exportNow();
+
+		const why = 'The copy of the library came out damaged, so it was not kept.';
+		answers(page(job('failed', { error: why })), page(job('failed', { error: why })), {
+			ok: true,
+			body: { backups: [], recycle_bin: false, folder: FOLDER }
+		});
+		await vi.advanceTimersByTimeAsync(2000);
+
+		expect(view.exporting).toBe(false);
+		expect(view.saved).toBeNull();
+		expect(said).toHaveBeenCalledWith(why, { tone: 'error' });
+	});
+
+	it('picks up a backup already running when the pane is opened again', async () => {
+		fetchMock.mockImplementation(async (url: unknown) => ({
+			ok: true,
+			status: 200,
+			json: async () => (String(url).includes('/jobs') ? { jobs: [job('running')], total: 1 } : {})
+		}));
+		const view = new Backup();
+
+		view.arrive();
+		await vi.waitFor(() => expect(view.exporting).toBe(true));
 	});
 
 	it('hands a copy to this device only when asked, by the name the list shows', () => {

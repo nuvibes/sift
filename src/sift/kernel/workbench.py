@@ -264,6 +264,16 @@ MOVED_BY: Final = frozenset({About.LIBRARY, About.ARRIVALS, About.SETTINGS, Abou
 
 KEPT_SUMMARIES: Final = 512
 
+#: How long the board's answer waits for the surveys it starts, in seconds, before it answers with
+#: what is kept: a slow pile never holds the others.
+AT_ONCE_WAIT: Final = 0.25
+
+#: The name of every survey task, so one that goes on behind an answer can be found.
+SURVEY_TASK: Final = "workbench.survey"
+
+#: The mark a queue surveyed on every read is kept under; no reading's mark equals it.
+UNMARKED: Final = ""
+
 
 @runtime_checkable
 class Moves(Protocol):
@@ -319,6 +329,16 @@ class Queue(Reverser, Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class Held:
+    """One queue as the board answers at once: the summary last kept for this viewer (None before
+    its first survey lands), and whether it is the one for the current mark."""
+
+    queue: Queue
+    summary: Summary | None
+    settled: bool
+
+
 @dataclass
 class Workbench:
     """Every registered queue, held per application because queues are built at boot."""
@@ -332,8 +352,12 @@ class Workbench:
     _kept: OrderedDict[tuple[str, Viewer], tuple[str, Summary]] = field(
         default_factory=OrderedDict, init=False, repr=False
     )
-    #: A survey in flight per queue, viewer and mark, which every reader asking meanwhile shares.
-    _asking: dict[tuple[str, Viewer, str], asyncio.Future[Summary]] = field(
+    #: The one survey running per queue: the viewer and mark it answers, and the survey.
+    _asking: dict[str, tuple[Viewer, str, asyncio.Future[Summary]]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+    #: A read waiting behind its queue's running survey, one per queue, viewer and mark.
+    _behind: dict[tuple[str, Viewer, str], asyncio.Future[Summary]] = field(
         default_factory=dict, init=False, repr=False
     )
 
@@ -394,29 +418,94 @@ class Workbench:
             )
         )
 
+    async def at_once(
+        self, viewer: Viewer, only: Collection[str] | None = None, *, wait: float = AT_ONCE_WAIT
+    ) -> list[Held]:
+        """Every available queue, waiting at most `wait` seconds for the surveys it starts.
+
+        A survey still running then goes on behind and is kept when it lands; its queue answers
+        with the summary last kept for this viewer, or none before its first, as not `settled`.
+        """
+        queues = await self.available(only)
+        asked = [self._asked(one, viewer) for one in queues]
+        running = [one for one in asked if isinstance(one, asyncio.Future)]
+        if running:
+            await asyncio.wait(running, timeout=wait)
+        out: list[Held] = []
+        for queue, got in zip(queues, asked, strict=True):
+            if isinstance(got, Summary):
+                out.append(Held(queue, got, settled=True))
+            elif got.done() and not got.cancelled() and got.exception() is None:
+                out.append(Held(queue, got.result(), settled=True))
+            else:
+                last = self._kept.get((queue.name, viewer))
+                out.append(Held(queue, None if last is None else last[1], settled=False))
+        return out
+
+    async def kept(self, viewer: Viewer) -> list[Summary] | None:
+        """The board as it last answered this viewer, surveying nothing; None until every
+        available queue has answered once."""
+        last = [self._kept.get((one.name, viewer)) for one in await self.available()]
+        return [one[1] for one in last if one is not None] if all(last) else None
+
     async def _summary(self, queue: Queue, viewer: Viewer) -> Summary:
         """One queue's summary: kept until an announcement moves it, one survey shared."""
+        asked = self._asked(queue, viewer)
+        # Shielded, so a reader that goes away does not cancel the survey others wait on.
+        return asked if isinstance(asked, Summary) else await asyncio.shield(asked)
+
+    def _asked(self, queue: Queue, viewer: Viewer) -> Summary | asyncio.Future[Summary]:
+        """The summary kept at the current mark, or the survey that answers it, started once."""
         moved_by = queue.moved_by if isinstance(queue, Moves) else MOVED_BY
         pictures = isinstance(queue, Stills) and queue.draws_stills
-        mark = None if moved_by is None else mark_of(moved_by, pictures=pictures)
-        if mark is None:
-            return await self._surveyed(queue, viewer)
+        found = None if moved_by is None else mark_of(moved_by, pictures=pictures)
         key = (queue.name, viewer)
+        # A queue surveyed on every read is kept too, under a mark no reading matches.
+        mark = UNMARKED if found is None else found
         held = self._kept.get(key)
-        if held is not None and held[0] == mark:
+        if held is not None and held[0] == mark != UNMARKED:
             self._kept.move_to_end(key)
             return held[1]
-        asking = self._asking.get((queue.name, viewer, mark))
-        if asking is None:
-            asking = asyncio.ensure_future(self._surveyed(queue, viewer))
-            self._asking[(queue.name, viewer, mark)] = asking
-            asking.add_done_callback(lambda done: self._landed(key, mark, done))
-        # Shielded, so a reader that goes away does not cancel the survey others wait on.
-        return await asyncio.shield(asking)
+        running = self._asking.get(queue.name)
+        if running is None:
+            begun = asyncio.create_task(self._surveyed(queue, viewer), name=SURVEY_TASK)
+            self._asking[queue.name] = (viewer, mark, begun)
+            begun.add_done_callback(lambda done: self._landed(key, mark, done))
+            return begun
+        who, at, asking = running
+        # The mark is the queue's count of changes: a survey begun at this read's mark has seen
+        # every change this read must see. An unmarked queue has no count, so a survey already
+        # running may have begun before a change this read must see, and is never joined.
+        if who == viewer and at == mark != UNMARKED:
+            return asking
+        # One survey of a queue at a time: this read is answered by one begun after it arrived.
+        behind = (queue.name, viewer, mark)
+        waiting = self._behind.get(behind)
+        if waiting is None or waiting.done():
+            waiting = asyncio.create_task(
+                self._after(asking, queue, viewer, behind), name=SURVEY_TASK
+            )
+            self._behind[behind] = waiting
+        return waiting
+
+    async def _after(
+        self,
+        running: asyncio.Future[Summary],
+        queue: Queue,
+        viewer: Viewer,
+        behind: tuple[str, Viewer, str],
+    ) -> Summary:
+        """Asked again once the queue's running survey lands, kept or failed."""
+        await asyncio.wait([running])
+        # Let go first, or asking again would find this read waiting on itself.
+        self._behind.pop(behind, None)
+        return await self._summary(queue, viewer)
 
     def _landed(self, key: tuple[str, Viewer], mark: str, done: asyncio.Future[Summary]) -> None:
         """Keep a finished survey under the mark it started at; a failed one keeps nothing."""
-        self._asking.pop((key[0], key[1], mark), None)
+        running = self._asking.get(key[0])
+        if running is not None and running[2] is done:
+            del self._asking[key[0]]
         if done.cancelled() or done.exception() is not None:
             return
         self._kept[key] = (mark, done.result())

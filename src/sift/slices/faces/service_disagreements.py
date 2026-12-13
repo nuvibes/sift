@@ -18,10 +18,11 @@ from urllib.parse import quote
 from sift.kernel.access import Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_boxes import boxes_that_named
-from sift.kernel.access.history_sources import nearest_naming_folders
+from sift.kernel.access.history_sources import nearest_naming_folders_of
 from sift.kernel.access.sentences import Line, Piece
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
+from sift.kernel.covers import ChosenCover
 from sift.kernel.vocabulary import Subject
 from sift.kernel.where import folder_said, whereabouts_from
 from sift.slices.faces import matching
@@ -42,6 +43,8 @@ class DisagreeingPerson:
     source: str
     #: Where the name came from, as the line under her heading says it (`filed_from`).
     filed: Line = field(default=())
+    #: Her cover as the scoped read named it, so its address names which picture it is.
+    cover: ChosenCover = field(default_factory=ChosenCover)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +134,26 @@ def _filed_off(
     )
 
 
+def _naming_folders(
+    nearest: Mapping[str, tuple[str, str, str, str]], seen: Mapping[str, frozenset[str]]
+) -> list[NamingFolder]:
+    """The folders that named her on her files (`nearest`, file -> folder), the most first: each
+    file to its nearest folder answered as her, named only where visible all the way down
+    (`kernel.where`)."""
+    about = {one[0]: one[1:] for one in nearest.values()}
+    files = Counter(one[0] for one in nearest.values())
+    names = Counter(about[folder_id][2] for folder_id in files)
+    found: list[NamingFolder] = []
+    for folder_id, count in files.items():
+        root_id, path, name = about[folder_id]
+        shown = not path or folder_said(path, seen=seen.get(root_id, frozenset())) == path
+        # Two folders of one name are told apart by their paths, or the line names one twice.
+        text = path if path and names[name] > 1 else name
+        piece = say.thing("folder", path or name, text, href=folder_view(folder_id))
+        found.append(NamingFolder(folder_id, count, piece if shown else None))
+    return sorted(found, key=lambda one: (-one.files, about[one.folder_id][1], one.folder_id))
+
+
 class DisagreementsMixin(ReviewMixin):
     """The disagreements by person, and the two answers over a run of them."""
 
@@ -147,15 +170,19 @@ class DisagreementsMixin(ReviewMixin):
             elif one.source == "stash_box":
                 by_box.setdefault(one.person_id, []).append(one.track.asset_id)
         people: list[DisagreeingPerson] = []
-        seen: Mapping[str, frozenset[str]] | None = None
+        led = {person_id: counted.most_common(1)[0][0] for person_id, counted in sources.items()}
+        by_folder = {one: files for one, files in by_folder.items() if led[one] == "folder"}
+        # Every person's naming folders in one read, and what this viewer may see of them once.
+        nearest = await nearest_naming_folders_of(self._store.database, by_folder)
+        seen: Mapping[str, frozenset[str]] = {}
+        if by_folder:
+            visible = await self._repository.visible_folders(viewer)
+            seen = whereabouts_from(viewer, visible, root_paths={}, profile=None).seen
         for person_id, counted in sources.items():
-            source = counted.most_common(1)[0][0]
+            source = led[person_id]
             folders: list[NamingFolder] = []
             if source == "folder":
-                if seen is None:
-                    visible = await self._repository.visible_folders(viewer)
-                    seen = whereabouts_from(viewer, visible, root_paths={}, profile=None).seen
-                folders = await self._naming_folders(person_id, by_folder[person_id], seen)
+                folders = _naming_folders(nearest.get(person_id, {}), seen)
             boxes: list[str] = []
             if source == "stash_box":
                 boxes = await boxes_that_named(self._store.database, person_id, by_box[person_id])
@@ -166,34 +193,16 @@ class DisagreementsMixin(ReviewMixin):
                     count=sum(counted.values()),
                     source=source,
                     filed=filed_from(source, folders, boxes),
+                    cover=reach.covers.get(person_id, ChosenCover()),
                 )
             )
         return sorted(people, key=lambda one: (-one.count, one.name.casefold(), one.person_id))
-
-    async def _naming_folders(
-        self, person_id: str, asset_ids: Sequence[str], seen: Mapping[str, frozenset[str]]
-    ) -> list[NamingFolder]:
-        """The folders that named her on these files, the most first: each file to its nearest
-        folder answered as her, named only where visible all the way down (`kernel.where`)."""
-        nearest = await nearest_naming_folders(self._store.database, person_id, asset_ids)
-        about = {one[0]: one[1:] for one in nearest.values()}
-        files = Counter(one[0] for one in nearest.values())
-        names = Counter(about[folder_id][2] for folder_id in files)
-        found: list[NamingFolder] = []
-        for folder_id, count in files.items():
-            root_id, path, name = about[folder_id]
-            shown = not path or folder_said(path, seen=seen.get(root_id, frozenset())) == path
-            # Two folders of one name are told apart by their paths, or the line names one twice.
-            text = path if path and names[name] > 1 else name
-            piece = say.thing("folder", path or name, text, href=folder_view(folder_id))
-            found.append(NamingFolder(folder_id, count, piece if shown else None))
-        return sorted(found, key=lambda one: (-one.files, about[one.folder_id][1], one.folder_id))
 
     async def disagreements_of(
         self, viewer: Viewer, person_id: str, *, limit: int, offset: int
     ) -> tuple[list[ToCheckView], int]:
         """One page of one person's disagreements, closest to her first, and how many she has."""
-        reach = await self._filed_in_reach(viewer)
+        reach = await self._filed_in_reach(viewer, person_id)
         hers = await self._closest_first(person_id, _hers(reach, person_id))
         begin = max(0, offset)
         return await self._as_disagreements(viewer, reach, hers[begin : begin + limit]), len(hers)
@@ -228,7 +237,7 @@ class DisagreementsMixin(ReviewMixin):
         The files are narrowed, never trusted; Yes names each face as her, No takes her off the
         files, each with its receipt.
         """
-        reach = await self._filed_in_reach(viewer)
+        reach = await self._filed_in_reach(viewer, person_id)
         hers = [one for one in _hers(reach, person_id) if not reach.shown[one.track.asset_id]]
         if asset_ids is not None:
             wanted = set(asset_ids)

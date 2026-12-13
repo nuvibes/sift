@@ -385,3 +385,110 @@ async def test_a_trigger_lost_with_its_table_is_put_back_and_the_count_redone(
     async with temp_db.write() as connection:
         await _keep_the_unindexed_count(connection)
     await _kept_agrees(temp_db)
+
+
+async def _forget_steps(database: Database, gone: list[str]) -> int:
+    """The steps the index writes take to forget these files, the way a removal forgets them."""
+    from sift.kernel.db import StatementRun, statement_budget
+
+    heard: list[StatementRun] = []
+    statement_budget().heard = heard
+    # Steps are counted on connections opened while something hears them.
+    counted = Database(database.path)
+    try:
+        await counted.connect()
+        await index_assets(counted, asset_ids=gone)
+    finally:
+        statement_budget().heard = None
+        await counted.close()
+    return sum(run.steps for run in heard if "assets_fts" in run.sql)
+
+
+async def test_forgetting_files_costs_the_same_steps_in_a_larger_library(
+    temp_db: Database, world: World
+) -> None:
+    """A removal takes out its own files' rows by rowid: four hundred more files indexed beside
+    them add nothing to its cost, where a sweep of the whole map would read every one."""
+    _ = world
+    small = [new_id() for _ in range(3)]
+    large = [new_id() for _ in range(3)]
+    for number, asset_id in enumerate([*small, *large]):
+        await temp_db.execute(_INSERT, (asset_id, f"digest-gone-{number}", f"IMG_{number}.mp4"))
+    await index_assets(temp_db, rebuild=True)
+    await temp_db.execute("DELETE FROM assets WHERE id IN (?, ?, ?)", small)
+    at_small = await _forget_steps(temp_db, small)
+
+    for number in range(400):
+        await temp_db.execute(_INSERT, (new_id(), f"digest-more-{number}", f"VID_{number}.mp4"))
+    await index_assets(temp_db, rebuild=True)
+    await temp_db.execute("DELETE FROM assets WHERE id IN (?, ?, ?)", large)
+    at_large = await _forget_steps(temp_db, large)
+
+    assert at_small > 0
+    assert at_large <= at_small + 64, f"{at_small} steps grew to {at_large} with the library"
+    assert not set(small + large) & await _ids(temp_db)
+
+
+async def test_the_index_after_removals_and_renames_equals_a_fresh_build(
+    temp_db: Database, world: World
+) -> None:
+    """Files removed, a Site deleted with its usernames, a file deleted: the index the named writes
+    leave is row for row the one a rebuild makes, with one map row per indexed file."""
+    await index_assets(temp_db, rebuild=True)
+    on_site = [
+        str(row["asset_id"])
+        for row in await temp_db.fetch_all(
+            "SELECT au.asset_id FROM asset_usernames au JOIN usernames u ON u.id = au.username_id"
+        )
+    ]
+    assert on_site
+    await temp_db.execute("DELETE FROM usernames")
+    await index_assets(temp_db, asset_ids=on_site)
+    await temp_db.execute("DELETE FROM assets WHERE id IN (?, ?)", (world.loose, world.twin))
+    await index_assets(temp_db, asset_ids=[world.loose, world.twin])
+    await temp_db.execute("DELETE FROM assets WHERE id = ?", (world.solo,))
+    await index_assets(temp_db, asset_id=world.solo)
+    named = await _index(temp_db)
+    mapped = await temp_db.fetch_all("SELECT COUNT(*) AS n FROM assets_fts_rows")
+    assert not {world.loose, world.twin, world.solo} & {row["asset_id"] for row in named}
+
+    await index_assets(temp_db, rebuild=True)
+
+    assert named == await _index(temp_db)
+    assert int(mapped[0]["n"]) == len(named)
+    assert all("handle" not in str(row["usernames"]) for row in named)
+
+
+async def test_the_sweep_takes_out_orphans_a_window_at_a_time(
+    temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rows of files gone without being named are swept by windows of the map, both index and map
+    rows, and the rest stay; the rebuild ends with the same sweep."""
+    monkeypatch.setattr(search_index, "SWEEP_FIRST_PAGE", 1)
+    monkeypatch.setattr(search_index, "SWEEP_MOST_PAGE", 1)
+    await index_assets(temp_db, rebuild=True)
+    before = await _ids(temp_db)
+    await temp_db.execute("DELETE FROM assets WHERE id IN (?, ?)", (world.solo, world.loose))
+
+    await search_index.sweep_orphans(temp_db)
+
+    assert await _ids(temp_db) == before - {world.solo, world.loose}
+    mapped = await temp_db.fetch_all("SELECT asset_id FROM assets_fts_rows")
+    assert {str(row["asset_id"]) for row in mapped} == before - {world.solo, world.loose}
+
+    await temp_db.execute("DELETE FROM assets WHERE id = ?", (world.twin,))
+    await index_assets(temp_db, rebuild=True)
+    assert world.twin not in await _ids(temp_db)
+
+
+async def test_the_deletes_of_a_named_set_seek_the_map_by_its_key(temp_db: Database) -> None:
+    """Both deletes find their rows through the map's primary key, never by reading the map."""
+    await temp_db.initialize_schema()
+    for statement in (search_index._DELETE_ROWS, search_index._FORGET_ROWS):
+        plan = await temp_db.fetch_all(
+            "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
+            ('["x"]',),
+        )
+        details = " / ".join(str(row["detail"]) for row in plan)
+        assert "SCAN assets_fts_rows" not in details, details
+        assert "assets_fts_rows" in details, details

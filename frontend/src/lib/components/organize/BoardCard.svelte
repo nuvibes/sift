@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { Card } from '$lib/organize/bands';
+	import { counting, type Card } from '$lib/organize/bands';
 
 	/** The one word on every card's button, which opens the pile's page. */
 	export const REVIEW = 'Review';
@@ -7,9 +7,10 @@
 	/** What a card at nought says in place of its stills: the board's own words for the state. */
 	export const CAUGHT_UP = 'Nothing to review';
 
-	/** A pile with nothing in it keeps its card and says so where its stills would be. */
+	/** A pile with nothing in it keeps its card and says so where its stills would be. A card still
+	 * being counted is never at nought (`counting`). */
 	export function settled(card: Card<unknown>): boolean {
-		return card.count === 0;
+		return card.count === 0 && !counting(card as Card<{ pending: boolean; count: number | null }>);
 	}
 </script>
 
@@ -20,7 +21,7 @@
 	import { goto } from '$app/navigation';
 	import { SvelteSet } from 'svelte/reactivity';
 
-	import { Button, SectionHeading } from '$lib/components/common';
+	import { Button, SectionHeading, Skeleton } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
@@ -41,6 +42,8 @@
 	const title = $derived(titleOf(card));
 	const opens = $derived(wayIn(queue));
 	const purpose = $derived(queue.purpose ?? '');
+	/* One of its piles has never been counted: no figure and no stills until it is. */
+	const loading = $derived(counting(card));
 
 	/* The count's words for the number drawn; a group of queues says they are waiting. */
 	const work = $derived(card.queues.filter((one) => one.pending).length);
@@ -61,39 +64,48 @@
 
 <div class="board-card">
 	<DecisionCard answers={opens ? door : undefined} opens={opens ?? undefined}>
-		<SectionHeading band>
-			{#snippet leading()}<span class="glyph"><Icon name={queue.icon as IconName} size={20} /></span
-				>{/snippet}
+		<SectionHeading band leading={queue.icon ? glyph : undefined}>
 			{title}
 		</SectionHeading>
 
 		<!-- What the pile is for, in the queue's own sentence. Two lines kept, whatever it takes. -->
 		<p class="purpose">{purpose}</p>
 
-		<!-- The lead: the number, and what it counts, said once. -->
-		<p class="lead">
-			<span class="n">{figureOf(card.count)}</span>
-			<span class="verb">{counted}</span>
-		</p>
-
-		{#if settled(card)}
-			<!-- Nothing waiting, said where the stills would be. -->
-			<p class="caught-up">{CAUGHT_UP}</p>
-		{:else if strip.length > 0}
-			<!-- Keyed by position too: two folders can share a still. -->
-			<span class="strip">
-				{#each strip as picture, at (`${picture.kind}:${picture.id}:${at}`)}
-					<Thumb
-						kind={picture.kind}
-						id={picture.id}
-						art={picture.art}
-						onmissing={() => missing.add(keyOf(picture))}
-					/>
-				{/each}
+		{#if loading}
+			<!-- Not counted yet: the figure and the stills keep their places until it is. -->
+			<span class="counting" role="status" aria-busy="true" aria-label="Loading">
+				<span class="figure"><Skeleton shape="title" /></span>
+				<Skeleton shape="block" />
 			</span>
+		{:else}
+			<!-- The lead: the number, and what it counts, said once. -->
+			<p class="lead">
+				<span class="n">{figureOf(card.count)}</span>
+				<span class="verb">{counted}</span>
+			</p>
+
+			{#if settled(card)}
+				<!-- Nothing waiting, said where the stills would be. -->
+				<p class="caught-up">{CAUGHT_UP}</p>
+			{:else if strip.length > 0}
+				<!-- Keyed by position too: two folders can share a still. -->
+				<span class="strip">
+					{#each strip as picture, at (`${picture.kind}:${picture.id}:${at}`)}
+						<Thumb
+							kind={picture.kind}
+							id={picture.id}
+							art={picture.art}
+							onmissing={() => missing.add(keyOf(picture))}
+						/>
+					{/each}
+				</span>
+			{/if}
 		{/if}
 	</DecisionCard>
 </div>
+
+{#snippet glyph()}<span class="glyph"><Icon name={queue.icon as IconName} size={20} /></span
+	>{/snippet}
 
 <!-- Named with the card, so a screen reader can tell the buttons apart. -->
 {#snippet door()}
@@ -146,6 +158,17 @@
 	.verb {
 		font: var(--text-h2);
 		color: var(--sift-ink-2);
+	}
+
+	/* A card still being counted: the figure's bone at the figure's size, the stills' below it. */
+	.counting {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.figure {
+		display: block;
+		font: var(--text-display);
 	}
 
 	/* The card at nought: its one line where the stills would be. */

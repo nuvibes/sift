@@ -359,6 +359,8 @@ export const utilityProcess = {
 
 /** Every cookie the shell threw away, as [origin, name]. Sign-in state is what these are. */
 export const cookiesRemoved: [string, string][] = [];
+/** Every cookie the shell put into the window's jar, in order. */
+export const cookiesSet: { url: string; name: string; value?: string }[] = [];
 
 /** Listeners on the default session: `will-download` is the one the shell uses. */
 export const sessionListeners = new Map<string, (...args: never[]) => void>();
@@ -369,6 +371,9 @@ export const session = {
 			get: async () => [],
 			remove: async (origin: string, name: string) => {
 				cookiesRemoved.push([origin, name]);
+			},
+			set: async (details: { url: string; name: string; value?: string }) => {
+				cookiesSet.push(details);
 			}
 		},
 		on: (event: string, listener: (...args: never[]) => void): void => {
@@ -403,8 +408,18 @@ export class WebContentsView {
 		},
 		close: (): void => {
 			this.closed = true;
+		},
+		isDestroyed: (): boolean => this.closed,
+		focus: (): void => {
+			this.focused += 1;
+		},
+		/* What the shell told the view's page, in order: the door's states. */
+		send: (channel: string, payload: unknown): void => {
+			this.told.push([channel, payload]);
 		}
 	};
+	readonly told: [string, unknown][] = [];
+	focused = 0;
 	constructor(readonly options: unknown) {
 		WebContentsView.instances.push(this);
 	}
@@ -535,6 +550,7 @@ export function resetElectronStub(): void {
 	appCalls.locked = true;
 	openedExternally.length = 0;
 	cookiesRemoved.length = 0;
+	cookiesSet.length = 0;
 	sessionListeners.clear();
 	app.isPackaged = false;
 	version = '43.4.1';

@@ -33,12 +33,6 @@ READ_TIMEOUT = 120.0
 PIXELS = "rgb24"
 
 
-@dataclass(frozen=True, slots=True)
-class Piece:
-    name: str
-    pixels: np.ndarray
-
-
 def _even(value: int) -> int:
     """Several decoders refuse an odd side."""
     return max(2, value - value % 2)
@@ -79,18 +73,30 @@ def stacked_size(width: int, height: int) -> tuple[int, int]:
     )
 
 
-def unstack(raw: bytes, width: int, height: int) -> list[Piece]:
-    """The decoder's picture cut back into its crops; a short read gives nothing."""
+def layout(width: int, height: int) -> list[tuple[str, int, int]]:
+    """Each crop's name, width and height in the stacked picture, top down."""
+    return [
+        (name, out_width, out_height)
+        for name, _, _, _, _, out_width, out_height in _plan(width, height)
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class Stacked:
+    """One file's crops as the decoder stacked them, and where each one is."""
+
+    frame: np.ndarray
+    layout: list[tuple[str, int, int]]
+
+
+def unstack(raw: bytes, width: int, height: int) -> Stacked | None:
+    """The decoder's picture, without a copy, with its crops' places; a short read gives None.
+    The crops are cut where they are read."""
     across, down = stacked_size(width, height)
     if len(raw) < across * down * 3:
-        return []
+        return None
     frame = np.frombuffer(raw, dtype=np.uint8, count=across * down * 3).reshape(down, across, 3)
-    pieces = []
-    at = 0
-    for name, _, _, _, _, out_width, out_height in _plan(width, height):
-        pieces.append(Piece(name=name, pixels=frame[at : at + out_height, :out_width]))
-        at += out_height
-    return pieces
+    return Stacked(frame=frame, layout=layout(width, height))
 
 
 def moment_of(media_type: str, duration_ms: int | None) -> media.Moment:
@@ -127,8 +133,8 @@ async def read(
     duration_ms: int | None,
     settings: Settings,
     priority: Priority = Priority.BACKGROUND,
-) -> list[Piece]:
-    """The crops of one file's frame, or nothing where it could not be read; `FFmpegError` where
+) -> Stacked | None:
+    """The crops of one file's frame, or None where it could not be read; `FFmpegError` where
     the decoder refused it."""
     asked = request(media_type, width, height, duration_ms)
     # A frame the task already decoded for every pass is not decoded again.

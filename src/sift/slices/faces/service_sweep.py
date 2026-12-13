@@ -118,14 +118,27 @@ class SweepMixin(FaceServiceBase):
         """How many read files want a look: never looked at, and looked at under other rules."""
         if not await self.enabled():
             return 0, 0
+        never, wanting = (await self._content.count_lacking(await self._backlog_lacks())).each
+        return never, wanting - never
+
+    async def backlog_kept(self) -> tuple[int, int] | None:
+        """`backlog` for a screen that polls: None while the library's kept counts are still
+        being built, rather than a walk of every file."""
+        if not await self.enabled():
+            return 0, 0
+        counted = await self._content.count_lacking_kept(await self._backlog_lacks())
+        if counted is None:
+            return None
+        never, wanting = counted.each
+        return never, wanting - never
+
+    async def _backlog_lacks(self) -> list[Lack]:
         configured = await self.configuration()
         whole = replace(
             self._store.lack(configured.digest, shape=configured.shape, density=configured.density),
             product=VerdictProduct.FACES.value,
         )
-        counted = await self._content.count_lacking([self._store.never_scanned(), whole])
-        never, wanting = counted.each
-        return never, wanting - never
+        return [self._store.never_scanned(), whole]
 
     async def unread(self) -> int:
         """How many files not read yet will want a look; zero while off."""

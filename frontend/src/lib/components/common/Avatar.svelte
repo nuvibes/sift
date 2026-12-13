@@ -18,6 +18,7 @@
 	import { Avatar } from 'bits-ui';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
+	import { whenNear } from '$lib/grid/near';
 
 	interface Props {
 		/** Where the picture is. Absent, or failing to load, tries `instead` and then the letter. */
@@ -29,7 +30,10 @@
 		shape?: AvatarShape;
 		/** Hide it from a screen reader where the name is written beside it. */
 		decorative?: boolean;
-		/** Off for anything above the fold. The wall of faces wants it on. */
+		/**
+		 * On, the picture is asked for only once it nears the screen (`whenNear`), the blank
+		 * ground held until then. Off for anything above the fold; a wall of people wants it on.
+		 */
 		lazy?: boolean;
 		/** A site's logo, shown whole rather than cropped; at the letter's size on a portrait. */
 		mark?: boolean;
@@ -67,12 +71,18 @@
 		void src;
 		failed = false;
 	});
-	const showing = $derived(failed ? instead : src);
+	const wanted = $derived(failed ? instead : src);
+
+	/* A lazy picture waits for the screen: the image library asks for any address it is given. */
+	let seen = $state(false);
+	const near = $derived(!lazy || seen);
+	const nearing = whenNear(() => (seen = true));
+	const showing = $derived(near ? wanted : null);
 
 	/* Blank ground while loading: the letter would claim nobody chose a picture. */
 	let heard = $state<{ at: string | null | undefined; status: string } | null>(null);
 	const waiting = $derived(
-		Boolean(showing) && !(heard?.at === showing && heard?.status === 'error')
+		Boolean(wanted) && !(heard?.at === showing && heard?.status === 'error')
 	);
 
 	/* A hue from the name, so a person keeps their tint when the list re-sorts. */
@@ -104,6 +114,7 @@ status (see `instead`), keyed on the address since the library never re-asks a l
 				class:bare={bareMark}
 				style:--hue={hue}
 				role={decorative ? 'presentation' : 'img'}
+				{@attach near ? undefined : nearing}
 			>
 				{#if showing && mark && shape === 'portrait'}
 					<!-- A portrait mark stands on its own picture enlarged, blurred and scrimmed: the same

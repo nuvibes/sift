@@ -22,7 +22,7 @@
 Sift is a feature-rich, intelligent media manager that lets you browse, download, watch, and
 organize your content. It's especially useful for bringing together disorganized collections with
 little to no structure, through enrichment like facial recognition and automatic metadata tagging.
-Its split-screen player, Theater, plays up to nine videos at the same time in a choice of
+Its split-screen player, Theater, plays up to four videos at the same time in a choice of
 layouts. Sift is in early development.
 
 > **Note:** Sift reads your media and changes a file only when you confirm, but keep your own

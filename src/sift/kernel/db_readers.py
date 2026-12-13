@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.db_base import PRAGMAS, DatabaseError, Params, Row
+from sift.kernel.db_library import _read_only_uri
 
 # The flat WARNING bar until a statement has a number of its own (`StatementBudget`).
 SLOW_QUERY_MS = 100.0
@@ -67,6 +68,9 @@ LIBRARY_SIZED_TABLES = frozenset(
         "folder_ancestry",
         # A press on a folder writes a row per file.
         "workbench_decision_subjects",
+        # A row per fingerprinted file, and one per change to a pair of lookalikes.
+        "similar_prints",
+        "dedup_pair_changes",
     }
 )
 
@@ -221,13 +225,16 @@ def time_a_point_read(database_path: Path) -> float:
     """How long one bounded read of this database costs here, in seconds, on its own connection;
     anything that goes wrong reads as too slow, the answer that changes nothing."""
     try:
-        connection = sqlite3.connect(database_path)
+        # Read-only at the file: a timing has no business writing, nor checkpointing the log.
+        connection = sqlite3.connect(_read_only_uri(database_path), uri=True)
         connection.execute("PRAGMA trusted_schema=OFF")
     except sqlite3.Error:
         return float("inf")
     try:
+        # The journal mode is the writer's to set; a read-only connection is refused it.
         for pragma in PRAGMAS:
-            connection.execute(pragma)
+            if "journal_mode" not in pragma:
+                connection.execute(pragma)
         for _ in range(_PROBE_WARMUP_READS):
             connection.execute(_PROBE_STATEMENT).fetchall()
         timings: list[float] = []

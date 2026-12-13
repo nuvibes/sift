@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -344,10 +345,23 @@ def test_the_settings_route_says_how_many_files_want_a_look_and_why(client: Test
     )
 
     body = client.get("/api/faces/settings").json()
+    # The first poll starts the kept counts and says it has no figure yet, rather than waiting.
+    assert (body["counted"], body["never_scanned"]) == (False, 0)
+    body = _counted(client, "/api/faces/settings")
 
     assert body["never_scanned"] == 1
     assert body["scanned_under_older_rules"] == 0
     assert body["unread_files"] == 0
+
+
+def _counted(client: TestClient, path: str) -> dict[str, object]:
+    """The answer once the kept counts its first poll started are built."""
+    for _ in range(200):
+        body: dict[str, object] = client.get(path).json()
+        if body["counted"]:
+            return body
+        time.sleep(0.02)
+    raise AssertionError(f"{path} never counted")
 
 
 def test_the_settings_route_counts_the_files_not_read_yet_apart(client: TestClient) -> None:
@@ -375,7 +389,7 @@ def test_the_settings_route_counts_the_files_not_read_yet_apart(client: TestClie
     assert client.get("/api/faces/settings").json()["unread_files"] == 0, "nothing while off"
     turn_on(client)
 
-    body = client.get("/api/faces/settings").json()
+    body = _counted(client, "/api/faces/settings")
 
     assert (body["never_scanned"], body["unread_files"]) == (0, 1)
 
@@ -510,7 +524,7 @@ def test_who_sift_can_recognize_is_listed_and_searchable(client: TestClient) -> 
 
     body = client.get("/api/faces/known").json()
 
-    assert body == {"items": [], "total": 0}
+    assert body == {"items": [], "total": 0, "shareable": 0}
     assert client.get("/api/faces/known", params={"q": "nobody"}).json()["total"] == 0
 
 
@@ -556,6 +570,32 @@ def test_the_roster_carries_the_marks_that_keep_somebody_out_of_a_swap(
     assert marked.status_code == 200
     assert (before["keep_from_swaps"], after["keep_from_swaps"]) == (False, True)
     assert after["keep_local"] is False
+
+
+def test_the_roster_is_asked_a_page_and_counts_everyone_matching(
+    client: TestClient, scene: Scene, tmp_path: Path
+) -> None:
+    """A page holds no more than was asked, one past the people there is empty, and the counts
+    say everyone matching: `total`, and `shareable`, the ones with a face of their own that no
+    swap refuses."""
+    turn_on(client)
+    sign_in(client, "admin")
+    other = Scene(client, tmp_path / "other", name="other")
+    for one in (scene, other):
+        client.post(f"/api/faces/{one.track}/confirm", json={"person_id": one.person})
+
+    everyone = [one["id"] for one in client.get("/api/faces/known").json()["items"]]
+    first = client.get("/api/faces/known", params={"limit": 1, "offset": 0}).json()
+    second = client.get("/api/faces/known", params={"limit": 1, "offset": 1}).json()
+    past = client.get("/api/faces/known", params={"limit": 1, "offset": 2}).json()
+    client.put(f"/api/swap/keep-out/person/{scene.person}", json={"kept_out": True})
+    refused = client.get("/api/faces/known", params={"limit": 1}).json()
+
+    assert sorted(everyone) == sorted([scene.person, other.person])
+    assert [one["id"] for one in first["items"] + second["items"]] == everyone
+    assert (first["total"], first["shareable"]) == (2, 2)
+    assert (past["items"], past["total"], past["shareable"]) == ([], 2, 2)
+    assert (refused["total"], refused["shareable"]) == (2, 1)
 
 
 def test_the_roster_is_refused_while_recognition_is_off(client: TestClient) -> None:

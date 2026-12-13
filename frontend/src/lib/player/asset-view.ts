@@ -128,7 +128,6 @@ export const OPENS_NO_FILE: readonly string[] = [
 	'/collections',
 	'/collections/new',
 	'/connect',
-	'/opening',
 	'/design',
 	'/design/bar',
 	'/design/charts',
@@ -564,6 +563,12 @@ let dismissing = false;
 
 export function dismissingAsset(): void {
 	dismissing = true;
+	// Finished with, so nothing carries the run on: the list it walked is let go of here rather
+	// than held until the next file is opened. Left to the corner, it is kept.
+	sequence = [];
+	continues = null;
+	ahead = null;
+	beside = null;
 }
 
 export function takeDismissal(): boolean {

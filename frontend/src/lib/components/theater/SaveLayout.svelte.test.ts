@@ -88,7 +88,7 @@ it('says Everything once for a cell drawing everything of every kind', () => {
 	expect(document.querySelectorAll('.sheet .behaviour')[1]?.textContent).toContain('Video and GIF');
 });
 
-it('saves the wall on screen, strip and all, under the name typed', async () => {
+it('saves the wall on screen, whole, under the name typed', async () => {
 	const wall = draw();
 	presets.ask();
 	flushSync();

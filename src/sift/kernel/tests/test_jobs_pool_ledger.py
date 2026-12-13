@@ -391,3 +391,11 @@ async def test_the_payloads_still_in_the_queue_are_read_from_the_queue(temp_db: 
     assert waiting != running
     # A family nothing has queued is an empty list rather than an absence to guard against.
     assert await queue.live_payloads("nobody_queued_this") == []
+
+
+async def test_a_family_with_no_run_yet_says_when_its_rate_is_quoted_as_its_throughput_does(
+    temp_db: Database,
+) -> None:
+    ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
+    expected = ledger.throughput(Family.SCAN).ready_in(time.monotonic())
+    assert ledger.ready_in(Family.SCAN) == expected

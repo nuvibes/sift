@@ -24,6 +24,7 @@ from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.covers import (
     CoverPictures,
+    chosen_of,
     serve_cover,
 )
 from sift.kernel.db import Database
@@ -64,34 +65,32 @@ router = APIRouter(tags=["people"])
 async def person_cover(
     person_id: str,
     request: Request,
-    service: Annotated[PeopleService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     pictures: Annotated[CoverPictures, Depends(wiring.cover_pictures)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
-    """The still this person is drawn as, at whichever moment was chosen."""
-    await _visible_person_or_404(access, viewer, person_id)
-    chosen = await service.chosen_cover("person", person_id)
-    return await serve_cover(request, access, viewer, chosen=chosen, pictures=pictures)
+    """The still this person is drawn as, at whichever moment was chosen: named by the row the
+    scoped read answered, which withholds a file this viewer may not see."""
+    person = await _visible_person_or_404(access, viewer, person_id)
+    return await serve_cover(request, access, viewer, chosen=chosen_of(person), pictures=pictures)
 
 
 @router.get("/sites/{site_id}/cover")
 async def site_cover(
     site_id: str,
     request: Request,
-    service: Annotated[PeopleService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     pictures: Annotated[CoverPictures, Depends(wiring.cover_pictures)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
-    """The still this site is drawn as, or the site's own logo when nobody has chosen one."""
+    """The still this site is drawn as, or the site's own logo when nobody has chosen one: named
+    by the row the scoped read answered."""
     site = await _visible_site_or_404(access, viewer, site_id)
-    chosen = await service.chosen_cover("site", site_id)
     return await serve_cover(
         request,
         access,
         viewer,
-        chosen=chosen,
+        chosen=chosen_of(site),
         pictures=pictures,
         instead=site_icon_for(site.site_url, site.name),
     )

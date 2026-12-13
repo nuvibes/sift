@@ -29,6 +29,8 @@ from sift.kernel.changes import About, announce, announce_now
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Connection, Database, registered_components, too_old_to_bring_forward
+from sift.kernel.db_damage import QuickCheck
+from sift.kernel.db_library import vacuum_into
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import when_key
@@ -41,7 +43,6 @@ from sift.kernel.wiring import Part
 from sift.slices.backup import recycle
 from sift.slices.backup.naming import (
     FILENAME_SUFFIX,
-    PARTIAL_SUFFIX,
     UnmarkedBackup,
     _by_age,
     _taken_at,
@@ -53,6 +54,15 @@ from sift.slices.backup.naming import (
     moment_in_name,
     the_backup_from,
 )
+from sift.slices.backup.packing import (
+    DATABASE_MEMBER,
+    MANIFEST_MEMBER,
+    Carried,
+    Packing,
+    _pack,
+    _packed,
+)
+from sift.slices.backup.sizes import CarriedSizes
 
 log = get_logger(__name__)
 
@@ -85,10 +95,6 @@ MAX_KEEP_DAYS = 3650
 
 #: The backup format's own version (1 a bare database, 2 the archive), not the app's.
 FORMAT_VERSION = 2
-
-#: The members every archive holds; the database also carries its own stamp (the table below).
-MANIFEST_MEMBER = "manifest.json"
-DATABASE_MEMBER = "sift.sqlite3"
 
 #: The first four bytes of a zip archive, which is how a candidate is told from a bare database.
 _ZIP_MAGIC = b"PK\x03\x04"
@@ -159,6 +165,10 @@ class NoRoomToUnpack(BackupError):
     """The drive a backup would be unpacked onto has no room for what the archive holds."""
 
 
+class SnapshotDamaged(BackupError):
+    """The copy of the library failed its check, so no backup was made of it."""
+
+
 #: The four kinds of that work, by the word `BackupService.exclusively` is handed.
 BACKING_UP = "backup"
 RESTORING = "restore"
@@ -167,23 +177,13 @@ SWITCHING = "switch"
 DELETING = "delete"
 
 #: One sentence each, naming the work running and what to do.
-_BUSY = {
+BUSY = {
     BACKING_UP: "A backup is being saved right now. Try again when it has finished.",
     RESTORING: "A backup is being restored right now. Try again when it has finished.",
     DUPLICATING: "This library is being duplicated right now. Try again when it has finished.",
     SWITCHING: "Sift is switching libraries right now.",
     DELETING: "A library is being deleted right now. Try again when it has finished.",
 }
-
-
-@dataclass(frozen=True)
-class Carried:
-    """One folder a backup carries; `name` is what a restore matches on, so it never changes."""
-
-    name: str
-    label: str
-    path: Path
-    always: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,25 +207,6 @@ def _size_of(path: Path) -> int:
     return path.stat().st_size
 
 
-def _files_under(folder: Path) -> list[Path]:
-    """Every file under a folder, sorted, off the event loop; empty for a folder not there."""
-    if not folder.is_dir():
-        return []
-    return sorted(path for path in folder.rglob("*") if path.is_file())
-
-
-def _measure(folder: Path) -> tuple[int, int]:
-    """How many files a folder holds and how many bytes, skipping one taken away meanwhile."""
-    count = size = 0
-    for path in _files_under(folder):
-        try:
-            size += path.stat().st_size
-        except FileNotFoundError:
-            continue
-        count += 1
-    return count, size
-
-
 def is_backup_archive(path: Path) -> bool:
     """Whether the file begins the way a zip archive does. Blocking."""
     try:
@@ -233,29 +214,6 @@ def is_backup_archive(path: Path) -> bool:
             return handle.read(len(_ZIP_MAGIC)) == _ZIP_MAGIC
     except OSError:
         return False
-
-
-def _pack(
-    destination: Path, snapshot: Path, carried: Sequence[Carried], manifest: dict[str, Any]
-) -> None:
-    """Write the archive under a name no listing matches, renamed once whole; never over one."""
-    if destination.exists():
-        raise FileExistsError(destination)
-    partial = destination.with_name(destination.name + PARTIAL_SUFFIX)
-    try:
-        with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr(MANIFEST_MEMBER, json.dumps(manifest, indent=1, sort_keys=True))
-            archive.write(snapshot, DATABASE_MEMBER)
-            for one in carried:
-                for file in _files_under(one.path):
-                    try:
-                        archive.write(file, one.name + "/" + file.relative_to(one.path).as_posix())
-                    except FileNotFoundError:
-                        # Taken away since the listing (see `_measure`).
-                        continue
-        os.rename(partial, destination)
-    finally:
-        partial.unlink(missing_ok=True)
 
 
 def _manifest_of(archive_path: Path) -> dict[str, Any]:
@@ -418,8 +376,12 @@ class BackupService:
         # One piece of whole-library work at a time; one event loop, so no interleaving.
         self._exclusive = asyncio.Lock()
         self._working: str | None = None
+        # A press's check and its queueing, one press at a time, so two presses make one backup.
+        self.pressing = asyncio.Lock()
         # Read once: the data folder cannot change under a running process.
         self._mark: str | None = None
+        # The carried folders' sizes, walked off every request.
+        self.sizes = CarriedSizes(self.carried, database, clock)
 
     async def library_mark(self) -> str:
         """The mark this library's backups are named with. See `mark_of_library`."""
@@ -434,13 +396,13 @@ class BackupService:
 
     def refusal_while_busy(self) -> str | None:
         """The sentence a request would be refused with right now, or None when nothing runs."""
-        return None if self._working is None else _BUSY[self._working]
+        return None if self._working is None else BUSY[self._working]
 
     @asynccontextmanager
     async def exclusively(self, what: str) -> AsyncIterator[None]:
         """Run one piece of whole-library work, refused with `Busy` while another runs."""
         if self._exclusive.locked():
-            raise Busy(_BUSY.get(self._working or "", _BUSY[BACKING_UP]))
+            raise Busy(BUSY.get(self._working or "", BUSY[BACKING_UP]))
         async with self._exclusive:
             # Its start and end are a settings change, so every admin's open Backup pane re-reads.
             self._working = what
@@ -471,17 +433,19 @@ class BackupService:
         return [one for one in self.carried() if one.always or detected]
 
     async def contents(self) -> list[dict[str, Any]]:
-        """What the next backup would hold beside the database, with sizes. For the screen."""
+        """What the next backup would hold beside the database, with the sizes known now; a folder
+        not walked yet has none. Never walks: it starts the walk when a figure is missing or old."""
         going = {one.name for one in await self._going_in()}
+        self.sizes.ask()
         listed: list[dict[str, Any]] = []
         for one in self.carried():
-            files, size = await asyncio.to_thread(_measure, one.path)
+            known = self.sizes.known(one.name)
             listed.append(
                 {
                     "name": one.name,
                     "label": one.label,
-                    "files": files,
-                    "bytes": size,
+                    "files": None if known is None else known.files,
+                    "bytes": None if known is None else known.bytes,
                     "included": one.name in going,
                 }
             )
@@ -489,8 +453,15 @@ class BackupService:
 
     # --- taking one --------------------------------------------------------------------------
 
-    async def export_to(self, destination: Path) -> None:
-        """Write one archive to `destination`, which must not exist."""
+    async def export_to(
+        self,
+        destination: Path,
+        *,
+        report: Callable[[float], Awaitable[None]] | None = None,
+        stopped: Callable[[], bool] | None = None,
+    ) -> None:
+        """Write one archive to `destination`, which must not exist. `report` hears the share of
+        bytes packed; `stopped` asked true ends it with `PackingStopped` and nothing left behind."""
         snapshot = destination.with_name(destination.name + ".snapshot")
         await self.snapshot_into(snapshot)
         try:
@@ -502,7 +473,12 @@ class BackupService:
                 "created_at": int(self._clock()),
                 "carried": [one.name for one in carried],
             }
-            await asyncio.to_thread(_pack, destination, snapshot, carried, manifest)
+            packing = Packing(stopped or (lambda: False))
+            await _packed(
+                asyncio.to_thread(_pack, destination, snapshot, carried, manifest, packing),
+                packing,
+                report,
+            )
         finally:
             await asyncio.to_thread(snapshot.unlink, True)
         log.info(
@@ -512,9 +488,18 @@ class BackupService:
         )
 
     async def snapshot_into(self, target: Path) -> None:
-        """A consistent copy of the live database at `target`, by `VACUUM INTO`."""
-        async with self._db.write() as connection:
-            await connection.execute("VACUUM INTO ?", (str(target),))
+        """A consistent copy of the live database at `target`, by `VACUUM INTO` beside the writer
+        (`vacuum_into`), checked whole before anything keeps it: a backup is what a damaged
+        library is restored from."""
+        await asyncio.to_thread(vacuum_into, self._db.path, target)
+        problems = await asyncio.to_thread(QuickCheck(target).run)
+        if problems:
+            await asyncio.to_thread(target.unlink, True)
+            log.error("backup.snapshot_damaged", problems=len(problems))
+            raise SnapshotDamaged(
+                "The copy of the library came out damaged, so it was not kept. Earlier backups "
+                "are untouched."
+            )
 
     async def _stamp(self, path: Path) -> None:
         """Record what wrote this file inside it, where it cannot be separated from it."""
@@ -579,19 +564,20 @@ class BackupService:
         ours = await self._ours(folder)
         return BackupPlan(file=produced, drop=tuple(await self._stale([*ours, produced])))
 
-    async def run_scheduled(self, *, pressed: bool = False) -> Path:
+    async def run_scheduled(
+        self,
+        *,
+        pressed: bool = False,
+        report: Callable[[float], Awaitable[None]] | None = None,
+        stopped: Callable[[], bool] | None = None,
+    ) -> Path:
         """Take a backup and then rotate, never before; a pressed run rotates nothing."""
         async with self.exclusively(BACKING_UP):
             planned = await self.plan(ensuring=True, pressed=pressed)
-            await self.export_to(planned.file)
+            await self.export_to(planned.file, report=report, stopped=stopped)
             await self._drop(planned.drop, kept=None)
+        self.sizes.ask(again=True)
         return planned.file
-
-    async def save_now(self, by: Viewer) -> Path:
-        """Save a backup by hand into the backup folder, and say so on History once it is whole."""
-        saved = await self.run_scheduled(pressed=True)
-        await self.record_saved(saved, by.id)
-        return saved
 
     async def record_saved(self, saved: Path, user_id: str) -> None:
         """Say on History that this user saved this backup, and where."""
@@ -657,11 +643,17 @@ class BackupService:
 
     # --- the backups no library's rule takes ---------------------------------------------------
 
+    async def folder_now(self) -> Path | None:
+        """The backup folder as set, or None while it cannot be reached."""
+        try:
+            return await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
+        except DestinationRefused:
+            return None
+
     async def unmarked(self) -> list[UnmarkedBackup]:
         """The backups in the backup folder no rule deletes, newest first."""
-        try:
-            folder = await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
-        except DestinationRefused:
+        folder = await self.folder_now()
+        if folder is None:
             return []
         return await asyncio.to_thread(_unmarked_in, folder, await self.library_mark())
 
@@ -893,6 +885,7 @@ class BackupService:
 
         for live_folder, arriving in folders:
             await asyncio.to_thread(_swap_folder, live_folder, arriving)
+        self.sizes.forget()
 
         await self._db.connect()
         await self._db.initialize_schema()

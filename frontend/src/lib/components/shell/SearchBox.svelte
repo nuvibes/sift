@@ -18,6 +18,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	// Shared, because the settings pane can switch searching by meaning off under an open box.
 	import { availability } from '$lib/jobs/semantic-runs.svelte';
+	import { prepareByLook } from '$lib/search/semantic.svelte';
 	import { screenBar } from './screen-bar.svelte';
 	import SearchSuggestions from '$lib/components/shell/SearchSuggestions.svelte';
 	import { leaves as leavesFor, pageFor, placeOf } from './search-places';
@@ -308,6 +309,8 @@
 			takeTheCaretBack();
 			return;
 		}
+		/* Its model loads while the words are typed, not on the first search. */
+		if (on) prepareByLook();
 		// Claimed before the navigation, while "was this box being typed in" can still be answered.
 		owedTheCaret = true;
 		const url = new URL(page.url);

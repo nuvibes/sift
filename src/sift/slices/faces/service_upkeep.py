@@ -5,10 +5,14 @@ deletes every face.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
-from sift.slices.faces.forget_all import Progress
 from sift.slices.faces.service_base import FaceServiceBase
+
+if TYPE_CHECKING:
+    from sift.slices.faces.forget_all import Progress
 
 log = get_logger(__name__)
 

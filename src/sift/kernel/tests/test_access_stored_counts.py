@@ -21,7 +21,7 @@ from sift.kernel.access import (
     visibility,
     visibility_panel,
 )
-from sift.kernel.access.repository import read_files
+from sift.kernel.access.repository import read_file_counts
 from sift.kernel.access.repository.asset_facets import FACET_PRESENCE, STORED_COLUMNS
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
@@ -185,7 +185,7 @@ async def test_a_question_is_counted_once_while_nothing_is_announced(
     actors: Actors, world: World, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     mark = ["first"]
-    monkeypatch.setattr(read_files, "current_mark", lambda: mark[0])
+    monkeypatch.setattr(read_file_counts, "current_mark", lambda: mark[0])
     heard = _Heard(temp_db.path)
     try:
         reads = FileReads(cast(Any, heard), cast(Any, None))
@@ -283,8 +283,8 @@ async def test_the_oldest_kept_total_goes_when_the_keep_is_full(
 ) -> None:
     """Totals are kept for the most recent questions only: past the keep, the oldest is counted
     afresh when its next page is asked."""
-    monkeypatch.setattr(read_files, "current_mark", lambda: "still")
-    monkeypatch.setattr(read_files, "_TOTALS_KEPT", 1)
+    monkeypatch.setattr(read_file_counts, "current_mark", lambda: "still")
+    monkeypatch.setattr(read_file_counts, "_TOTALS_KEPT", 1)
     heard = _Heard(temp_db.path)
     try:
         reads = FileReads(cast(Any, heard), cast(Any, None))

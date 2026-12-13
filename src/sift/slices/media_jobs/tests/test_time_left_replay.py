@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.db import Database
+from sift.kernel.jobs import time_left
 from sift.slices.media_jobs.tests import replay
 
 pytestmark = pytest.mark.integration
@@ -20,9 +21,9 @@ WHOLE = {
     "import-without-hold.csv.gz": (
         "import-with-hold.csv.gz",
         {
-            "scan": (99, [96, 100, 100], 89, 0, 31, 88, 2),
-            "generate": (100, [100, 100, 100], 90, 0, 28, 98, 10),
-            "fingerprint": (100, [100, 100, 100], 90, 0, 21, 91, 0),
+            "scan": (100, [100, 100, 100], 91, 0, 31, 55, 8),
+            "generate": (100, [100, 100, 100], 89, 0, 28, 83, 7),
+            "fingerprint": (96, [85, 100, 100], 89, 0, 34, 24, 0),
         },
     ),
     # Recorded under the family hold, which no longer exists: the passes' first third waited for
@@ -30,17 +31,17 @@ WHOLE = {
     "import-with-hold.csv.gz": (
         "import-stall-and-eco.csv.gz",
         {
-            "scan": (100, [None, 100, 100], 50, 0, 55, 8, 44),
-            "generate": (100, [100, 100, 100], 82, 0, 37, 73, 8),
-            "fingerprint": (93, [62, 100, 100], 83, 0, 52, 77, 0),
+            "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
+            "generate": (91, [100, 81, 100], 73, 0, 48, 38, 5),
+            "fingerprint": (82, [0, 82, 100], 73, 4, 30, 32, 14),
         },
     ),
     "import-stall-and-eco.csv.gz": (
         "import-without-hold.csv.gz",
         {
-            "scan": (99, [97, 100, 100], 88, 0, 42, 90, 6),
-            "generate": (96, [97, 100, 90], 88, 0, 31, 16, 0),
-            "fingerprint": (92, [97, 100, 80], 90, 0, 32, 20, 0),
+            "scan": (96, [88, 100, 98], 90, 0, 48, 47, 4),
+            "generate": (41, [100, 37, 25], 75, 3, 47, 25, 0),
+            "fingerprint": (38, [100, 33, 16], 78, 3, 45, 21, 0),
         },
     ),
 }
@@ -63,6 +64,85 @@ async def test_a_recorded_import_is_said_as_it_really_went(temp_db: Database, na
     said = await replay.replay(record, temp_db, workers=12, after=replay.load(before))
     scored = replay.scored(record, said)
     assert {family: _whole(one) for family, one in scored.items()} == expected
+    assert replay.marked(record, said) == MARKED[name]
+    assert replay.countdowns(said) == {family: (0, 0) for family in _rows(said)}
+
+
+def _rows(said: list[replay.Said]) -> set[str]:
+    return {one.family for one in said}
+
+
+def _mark(
+    minutes: int, held: int, tight: int, both: int, measuring: int, wild: int, rises: int
+) -> dict[str, int | None]:
+    return {
+        "minutes": minutes,
+        "held": held,
+        "tight": tight,
+        "held_and_tight": both,
+        "measuring": measuring,
+        "wild": wild,
+        "rises": rises,
+    }
+
+
+#: Each recording against the bar (`replay.marked`): minutes scored; held, tight, both and
+#: measuring in percent; wild figures and rises, counted.
+MARKED = {
+    "import-share-medium.csv.gz": {
+        "scan": _mark(19, 95, 95, 89, 0, 0, 1),
+        "generate": _mark(23, 100, 96, 96, 0, 0, 0),
+        "fingerprint": _mark(23, 100, 91, 91, 0, 0, 1),
+    },
+    "import-without-hold.csv.gz": {
+        "scan": _mark(15, 100, 87, 87, 0, 0, 0),
+        "generate": _mark(17, 100, 88, 88, 0, 0, 0),
+        "fingerprint": _mark(17, 100, 88, 88, 0, 0, 0),
+    },
+    "import-with-hold.csv.gz": {
+        "scan": _mark(2, 100, 100, 100, 0, 0, 0),
+        "generate": _mark(19, 79, 84, 79, 16, 0, 2),
+        "fingerprint": _mark(19, 68, 84, 68, 16, 3, 2),
+    },
+    "import-stall-and-eco.csv.gz": {
+        "scan": _mark(19, 95, 84, 79, 0, 0, 1),
+        "generate": _mark(19, 37, 89, 37, 11, 3, 0),
+        "fingerprint": _mark(21, 33, 86, 33, 10, 1, 1),
+    },
+}
+
+
+async def test_an_import_read_from_a_share_is_held_to_the_bar(temp_db: Database) -> None:
+    """5,076 files read from a network share at 5 to 15 MB/s, the share setting the read's pace
+    from its first minute, after the 265 files the library took in before them; the passes after
+    the read get their files as it takes them in, and cost a fifth as much once it ends."""
+    name = "import-share-medium.csv.gz"
+    record = replay.load(name)
+    said = await replay.replay(
+        record,
+        temp_db,
+        workers=8,
+        pool_bound=lambda at: at < 60,
+        after=replay.load("import-share-small.csv.gz"),
+    )
+    assert replay.marked(record, said) == MARKED[name]
+    assert replay.countdowns(said) == {family: (0, 0) for family in _rows(said)}
+    # Every minute held and tight on this recording: the read priced by its files and its bytes,
+    # the passes' work after it at what it costs with no read beside it.
+    assert all((one["held_and_tight"] or 0) >= replay.MARK_SHARE for one in MARKED[name].values())
+    # Before a pass has measured a pace of its own it says "Measuring.", not the hours the read's
+    # pace on the share would price its files at.
+    ends = replay.ends(record)
+    first = {
+        one.family: one
+        for one in reversed(said)
+        if one.family != "scan" and one.quick is not None and one.slow is not None
+    }
+    off = {}
+    for family, one in first.items():
+        low, high = time_left.window_of(one.quick or 0, one.slow or 0)
+        off[family] = round((max(low, 60) * high) ** 0.5 / (ends[family] - one.at), 1)
+    assert off == {"generate": 0.7, "fingerprint": 0.9}
 
 
 async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
@@ -77,11 +157,16 @@ async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
         after=replay.load("import-without-hold.csv.gz"),
     )
     held = {n: round(replay.horizon(record, said, "scan", n) or 0) for n in (100, 300, 500)}
-    assert held == {100: 90, 300: 93, 500: 94}
+    assert held == {100: 64, 300: 59, 500: 59}
     steady = {family: replay.steadiness(said, family) for family in ("scan", "generate")}
     assert {family: round(one["changes_an_hour"] or 0) for family, one in steady.items()} == {
         "scan": 10,
-        "generate": 10,
+        "generate": 9,
     }
-    # The first two minutes say "Measuring." until the read has a pace of its own.
-    assert all(round(one["said"] or 0) == 97 and one["move"] == 0 for one in steady.values())
+    # The first two minutes say "Measuring." until the read has a pace of its own, and a pass
+    # until it has its own: a few seconds more for Generate.
+    assert {family: round(one["said"] or 0) for family, one in steady.items()} == {
+        "scan": 97,
+        "generate": 97,
+    }
+    assert all(one["move"] == 0 for one in steady.values())

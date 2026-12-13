@@ -59,13 +59,18 @@ from sift.testing.library import HIDE_STATEMENTS
 # --- entry points nobody outside the tests calls
 #
 # `Repository` is the one door onto the permission-carrying tables, and every public method on it
-# is one more a feature must read past to pick the right one. The allowlist below is EMPTY: the
-# next name that appears has to be argued for in writing.
+# is one more a feature must read past to pick the right one. The allowlist below holds only the
+# fresh reads a kept answer is checked against: the next name that appears has to be argued for in
+# writing.
 
 
 #: Public methods on `Repository` reached only from the tests, each with why it is still here. A
 #: bare name is not an entry: wire it up or delete it.
-UNCALLED_ENTRY_POINTS: dict[str, str] = {}
+UNCALLED_ENTRY_POINTS: dict[str, str] = {
+    "waiting_piles": "the fresh read the kept faces walls are checked against, page for page",
+    "waiting_pile_count": "the fresh count the kept faces walls are checked against",
+    "waiting_pile_position": "the fresh place the kept faces walls are checked against",
+}
 
 
 def _public_methods() -> dict[str, set[str]]:
@@ -1151,6 +1156,33 @@ async def test_locate_returns_none_when_every_copy_is_missing(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (world.solo,)
     )
     assert await access.locate(actors.admin, world.solo) is None
+
+
+async def test_locate_finds_nowhere_to_read_a_picture_whose_archive_is_gone(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """An archive no longer on disk is "nowhere to read it", not an error out of the route."""
+    await temp_db.execute(
+        "UPDATE asset_locations SET archive_rel_path = 'top/gone.zip', member_path = 'a.jpg'"
+        " WHERE asset_id = ?",
+        (world.solo,),
+    )
+    assert await access.locate(actors.admin, world.solo) is None
+
+
+async def test_locate_passes_an_unreadable_archive_to_the_next_copy(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    locations = await access.locations(actors.admin, world.twin)
+    first = min(locations, key=lambda location: (location.first_seen_at, location.id))
+    await temp_db.execute(
+        "UPDATE asset_locations SET archive_rel_path = 'top/gone.zip', member_path = 'a.jpg'"
+        " WHERE id = ?",
+        (first.id,),
+    )
+    path = await access.locate(actors.admin, world.twin)
+    assert path is not None
+    assert path.name == "twin.mp4"
 
 
 async def test_locate_conceals_a_vaulted_asset(

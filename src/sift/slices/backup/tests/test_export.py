@@ -8,20 +8,27 @@ guards against is invisible for as long as nobody needs the backup.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 import shutil
 import sqlite3
+import threading
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from sift.kernel import db_library
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.slices.backup import naming
+from sift.slices.backup import packing as backup_packing
 from sift.slices.backup import service as backup_service
+from sift.slices.backup import sizes as carried_sizes
 from sift.slices.backup.naming import (
     filename_for,
     is_backup_filename,
@@ -99,6 +106,83 @@ async def test_an_export_taken_from_a_wal_database_holds_the_newest_writes(
         "a plain copy of this database saw the new row, so this test can no longer tell a "
         "snapshot from a copy: it has stopped proving anything"
     )
+
+
+async def test_a_copy_is_one_moment_and_never_holds_the_writer(
+    backup: BackupService,
+    prepared_db: Database,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Writes go on while the library is copied, and the copy holds each one wholly or not at
+    all: ten rows a write, so a part of one would show as a count that is not ten."""
+    await prepared_db.execute(
+        "CREATE TABLE burst (id INTEGER PRIMARY KEY, batch INTEGER, pad BLOB)"
+    )
+    async with prepared_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO burst (batch, pad) VALUES (-1, ?)", [(os.urandom(1024),)] * 20_000
+        )
+    copying = asyncio.Event()
+    # Set from the copy's own thread: a write that ends while the copy is under way.
+    in_copy = threading.Event()
+    wrote_in_copy = threading.Event()
+    real = db_library.vacuum_into
+
+    def copied(database: Path, target: Path) -> None:
+        in_copy.set()
+        # A writer held for the copy never writes here, and the wait runs out.
+        wrote_in_copy.wait(5)
+        try:
+            real(database, target)
+        finally:
+            in_copy.clear()
+
+    monkeypatch.setattr(backup_service, "vacuum_into", copied)
+
+    async def writing() -> None:
+        batch = 0
+        while copying.is_set():
+            async with prepared_db.write() as connection:
+                await connection.executemany(
+                    "INSERT INTO burst (batch, pad) VALUES (?, x'00')", [(batch,)] * 10
+                )
+            if in_copy.is_set():
+                wrote_in_copy.set()
+            batch += 1
+            await asyncio.sleep(0)
+
+    writer = asyncio.create_task(writing())
+    target = tmp_path / "moment.sqlite3"
+    copying.set()
+    try:
+        await backup.snapshot_into(target)
+    finally:
+        copying.clear()
+        await writer
+    assert wrote_in_copy.is_set(), "no write ran while the library was copied"
+    copy = sqlite3.connect(target)
+    try:
+        counts = copy.execute(
+            "SELECT count(*) FROM burst WHERE batch >= 0 GROUP BY batch"
+        ).fetchall()
+    finally:
+        copy.close()
+    assert all(count == 10 for (count,) in counts), "a write was copied in part"
+
+
+async def test_a_copy_that_fails_its_check_is_never_kept(
+    backup: BackupService, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A backup is what a damaged library is restored from: one that is damaged is no backup."""
+    monkeypatch.setattr(
+        "sift.kernel.db_damage.QuickCheck.run", lambda _check: ["row 7 missing from index"]
+    )
+    destination = tmp_path / "export.zip"
+    with pytest.raises(backup_service.SnapshotDamaged):
+        await backup.export_to(destination)
+    assert not destination.exists()
+    assert not list(tmp_path.glob("*.snapshot"))
 
 
 async def test_an_export_refuses_to_write_over_a_file_that_is_already_there(
@@ -199,6 +283,8 @@ async def test_the_export_carries_the_folders_nothing_can_rebuild(
     await backup.export_to(asked)
     with zipfile.ZipFile(asked) as archive:
         assert "faces/detected/01T.jpg" in set(archive.namelist())
+    await backup.contents()
+    await backup.sizes.settled()
     told = await backup.contents()
     assert [(one["name"], one["files"], one["included"]) for one in told] == [
         ("faces/references", 1, True),
@@ -212,16 +298,21 @@ async def test_a_picture_taken_away_while_the_screen_measures_is_left_out_not_a_
 ) -> None:
     """The faces pass rewrites the detected pictures while `Settings > Backup` measures them, so a
     file listed a moment ago can be gone by the time its size is read."""
-    detected = settings.data_dir / "faces" / "detected"
+    detected = settings.data_dir / "faces" / "detected" / "01P"
     detected.mkdir(parents=True)
     (detected / "01K.jpg").write_bytes(b"KEPT-FACE")
-    listed = backup_service._files_under
+    (detected / "01G.jpg").write_bytes(b"GONE")
+    sized = carried_sizes._entry_size
 
-    def listed_then_one_taken(folder: Path) -> list[Path]:
-        return [*listed(folder), folder / "01G.jpg"]
+    def sized_unless_taken(entry: os.DirEntry[str]) -> int:
+        if entry.name == "01G.jpg":
+            raise FileNotFoundError(entry.path)
+        return sized(entry)
 
-    monkeypatch.setattr(backup_service, "_files_under", listed_then_one_taken)
+    monkeypatch.setattr(carried_sizes, "_entry_size", sized_unless_taken)
 
+    backup.sizes.ask()
+    await backup.sizes.settled()
     told = {one["name"]: (one["files"], one["bytes"]) for one in await backup.contents()}
 
     assert told["faces/detected"] == (1, len(b"KEPT-FACE"))
@@ -557,19 +648,20 @@ def test_a_backup_being_packed_is_not_listed_until_it_is_whole(
     mark = "0123456789ab"
     destination = folder / f"sift-backup-{mark}-20261002-083558-0400-0.1.215-saved.zip"
     listed_while_packing: list[list[str]] = []
-    files_under = backup_service._files_under
+    add = backup_packing._add
 
-    def watching(path: Path) -> list[Path]:
+    def watching(*args: Any) -> None:
         listed = naming._unmarked_in(folder, mark)
         listed_while_packing.append([one.name for one in listed])
-        return files_under(path)
+        add(*args)
 
-    monkeypatch.setattr(backup_service, "_files_under", watching)
-    carried = [backup_service.Carried("covers", "Uploaded covers", covers, True)]
+    monkeypatch.setattr(backup_packing, "_add", watching)
+    carried = [backup_packing.Carried("covers", "Uploaded covers", covers, True)]
 
-    backup_service._pack(destination, snapshot, carried, {})
+    backup_packing._pack(destination, snapshot, carried, {})
 
-    assert listed_while_packing == [[]]
+    # Asked as each member goes in: the database, then the cover.
+    assert listed_while_packing == [[], []]
     assert [one.name for one in naming._unmarked_in(folder, mark)] == [destination.name]
     assert sorted(entry.name for entry in folder.iterdir()) == [destination.name]
 
@@ -584,14 +676,14 @@ def test_a_carried_file_taken_away_while_packing_is_left_out_and_the_backup_is_m
     detected = tmp_path / "detected"
     detected.mkdir()
     (detected / "kept.jpg").write_bytes(b"face")
-    files_under = backup_service._files_under
+    files_under = backup_packing._files_under
     monkeypatch.setattr(
-        backup_service, "_files_under", lambda path: [*files_under(path), path / "gone.jpg"]
+        backup_packing, "_files_under", lambda path: [*files_under(path), path / "gone.jpg"]
     )
     destination = tmp_path / "backup.zip"
-    carried = [backup_service.Carried("detected", "Detected faces", detected, False)]
+    carried = [backup_packing.Carried("detected", "Detected faces", detected, False)]
 
-    backup_service._pack(destination, snapshot, carried, {})
+    backup_packing._pack(destination, snapshot, carried, {})
 
     with zipfile.ZipFile(destination) as archive:
         packed = [name for name in archive.namelist() if name.startswith("detected/")]

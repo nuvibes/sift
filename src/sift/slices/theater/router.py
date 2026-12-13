@@ -92,7 +92,6 @@ def _out(arrangement: Arrangement) -> ArrangementOut:
         id=arrangement.id,
         name=arrangement.name,
         layout=arrangement.layout,
-        strip=arrangement.strip,
         shape=(
             None
             if arrangement.shape is None
@@ -145,9 +144,7 @@ async def save_arrangement(
     that was meant, not by matching a name.
     """
     try:
-        saved = await service.save(
-            viewer, body.name, body.layout, _shape(body), body.strip, _cells(body)
-        )
+        saved = await service.save(viewer, body.name, body.layout, _shape(body), _cells(body))
     except TooMany as full:
         # 409 rather than 422: nothing about the wall is wrong, and sending it again under another
         # name will not help. The state of the user is what refuses it.
@@ -179,7 +176,6 @@ async def update_arrangement(
             body.name,
             body.layout,
             _shape(body),
-            body.strip,
             _cells(body),
         )
     except NameTaken as taken:

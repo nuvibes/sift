@@ -5,6 +5,7 @@
 	 * cannot convert it as fast as it plays. Drawn OVER the stage rather than instead of it, so the
 	 * element the browser is holding fullscreen is never taken away.
 	 */
+	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { Button } from '$lib/components/common';
 	import type { PlaybackPlan } from '$lib/player/playback';
@@ -24,6 +25,8 @@
 		onretry: () => void;
 		/** Try the file anyway. */
 		onoverride: () => void;
+		/** Said as one of these goes up in place of the picture: no frame comes without a press. */
+		onnoframe?: () => void;
 	}
 
 	let {
@@ -33,8 +36,19 @@
 		plan,
 		overridden,
 		onretry,
-		onoverride
+		onoverride,
+		onnoframe
 	}: Props = $props();
+
+	/* Not while the plan is on its way, nor for a clip that will play, held paused or not. */
+	const noFrame = $derived(
+		failed ||
+			unasked ||
+			(plan !== null && (plan.route === 'unread' || (!plan.streamable && !overridden)))
+	);
+	$effect(() => {
+		if (noFrame) untrack(() => onnoframe?.());
+	});
 </script>
 
 {#if failed}

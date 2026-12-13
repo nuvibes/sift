@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from dataclasses import dataclass
+
 import pytest
 
 from sift.kernel.access import Repository, Viewer
@@ -17,7 +20,7 @@ from sift.kernel.workbench import (
     Summary,
     Workbench,
 )
-from sift.slices.workbench.router import _pictures, _queue, _Tokens, _tokens
+from sift.slices.workbench.router import _pictures, _queue, _Tokens, _tokens, board
 from sift.slices.workbench.service import Board, WorkbenchService
 from sift.slices.workbench.tests.conftest import FakeQueue
 from sift.testing.fixtures import World
@@ -113,8 +116,8 @@ async def test_a_table_from_before_the_device_columns_gains_them_once(temp_db: D
     async with temp_db.write() as connection:
         await connection.execute(
             "CREATE TABLE workbench_decisions (id TEXT PRIMARY KEY, queue TEXT NOT NULL,"
-            " title TEXT NOT NULL, detail TEXT NOT NULL, payload TEXT NOT NULL,"
-            " decided_at INTEGER NOT NULL)"
+            " user_id TEXT, title TEXT NOT NULL, detail TEXT NOT NULL, payload TEXT NOT NULL,"
+            " decided_at INTEGER NOT NULL, verb TEXT, actor_id TEXT)"
         )
         await initialize_workbench(connection, 15)
         await initialize_workbench(connection, 15)
@@ -257,3 +260,40 @@ def test_a_card_reaches_the_wire_as_what_it_shows_and_nothing_it_does_not() -> N
     # Bare because the reply was minted with nothing kept; what decides that is above.
     assert [one.art for one in view.preview] == [None]
     assert "first" not in view.model_dump()
+
+
+async def test_the_board_answers_a_pile_still_counting_as_uncounted_and_the_rest_counted(
+    service: WorkbenchService, workbench: Workbench, admin: Viewer
+) -> None:
+    """One slow pile never holds the board: it is drawn by what it declares, with no count, and
+    the board's own answer carries every other pile's count."""
+    gate = asyncio.Event()
+
+    @dataclass
+    class Slow(FakeQueue):
+        async def survey(self, viewer: Viewer) -> Summary:
+            await gate.wait()
+            return await super().survey(viewer)
+
+    workbench.register(FakeQueue(name="folders", count=3))
+    workbench.register(
+        Slow(name="faces", title="Faces", count=9, group="faces", group_title="Faces")
+    )
+
+    answer = await board(service, None, admin)  # type: ignore[arg-type]
+
+    assert [(one.name, one.count, one.settled) for one in answer.queues] == [
+        ("folders", 3, True),
+        ("faces", None, False),
+    ]
+    late = answer.queues[1]
+    assert (late.title, late.group, late.group_title, late.band, late.pending) == (
+        "Faces",
+        "faces",
+        "Faces",
+        "decision",
+        True,
+    )
+    gate.set()
+    asked = await board(service, None, admin, only=["faces"])  # type: ignore[arg-type]
+    assert [(one.count, one.settled) for one in asked.queues] == [(9, True)]

@@ -116,7 +116,21 @@ export class WallMedia {
 
 	/** Subscribe one tile to the shared observer. */
 	observe(element: Element, id: string): () => void {
-		return this.watcher.watch(element, (visible, ratio) => this.tileVisible(id, visible, ratio));
+		const unwatch = this.watcher.watch(element, (visible, ratio) =>
+			this.tileVisible(id, visible, ratio)
+		);
+		/* A tile taken off the page (scrolled far away, or a new page) has left the screen too,
+		   though the observer never says so for an element it no longer watches. Only once the element is really gone: a tile whose row changed is watched again in place,
+		   and its preview keeps playing. */
+		return () => {
+			unwatch();
+			queueMicrotask(() => {
+				if (element.isConnected) return;
+				this.onScreen.delete(id);
+				this.previews.cancel(id);
+				this.pool.release(id);
+			});
+		};
 	}
 
 	private tileVisible(id: string, visible: boolean, ratio: number): void {

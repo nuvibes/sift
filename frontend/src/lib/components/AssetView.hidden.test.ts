@@ -14,6 +14,7 @@ import { api } from '$lib/api/client';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { finger } from '$lib/components/player/finger.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 
 const served = vi.hoisted(() => ({
 	detail: {} as Record<string, unknown>,
@@ -151,6 +152,7 @@ async function show(props: Record<string, unknown>): Promise<void> {
 		flushSync();
 		if (!host.querySelector('.stage')) throw new Error('nothing drawn yet');
 	});
+	pictureUp(host);
 }
 
 describe('a hidden file reached by stepping', () => {

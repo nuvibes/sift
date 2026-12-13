@@ -7,6 +7,7 @@ import asyncio
 import functools
 import importlib
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.auth.crypto import generate_master_key
+from sift.slices.download.sources.sites import catalog
 from sift.testing.auth import establish_session
 
 #: The cookie check route's own module, where its network call is patched.
@@ -199,11 +201,20 @@ def _exported(expires: int, *, host: str = ".tiktok.com", name: str = "sessionid
     )
 
 
-class _Answered:
-    """A site's reply, as far as the check reads it: its status."""
+class _Body:
+    def __init__(self, page: bytes) -> None:
+        self._page = page
 
-    def __init__(self, status: int) -> None:
+    async def read(self, at_most: int) -> bytes:
+        return self._page[:at_most]
+
+
+class _Answered:
+    """A site's reply, as far as the check reads it: its status and its page."""
+
+    def __init__(self, status: int, page: bytes = b"") -> None:
         self.status = status
+        self.content = _Body(page)
 
     async def __aenter__(self) -> _Answered:
         return self
@@ -215,9 +226,11 @@ class _Answered:
 class _Site:
     """A session standing in for the network: answers with one status, or fails to connect."""
 
-    def __init__(self, status: int | None) -> None:
+    def __init__(self, status: int | None, page: bytes = b"") -> None:
         self._status = status
+        self._page = page
         self.sent: list[dict[str, str]] = []
+        self.asked: list[str] = []
 
     async def __aenter__(self) -> _Site:
         return self
@@ -227,9 +240,10 @@ class _Site:
 
     def get(self, url: str, *, headers: dict[str, str]) -> _Answered:
         self.sent.append(headers)
+        self.asked.append(url)
         if self._status is None:
             raise OSError("connection refused")
-        return _Answered(self._status)
+        return _Answered(self._status, self._page)
 
 
 class _Direct:
@@ -245,12 +259,32 @@ class _Direct:
         return None
 
 
-def _ask(monkeypatch: pytest.MonkeyPatch, router_: object, site: _Site) -> bool | None:
+def _ask(monkeypatch: pytest.MonkeyPatch, router_: object, site: _Site) -> str | None:
     monkeypatch.setattr(download_api, "guarded_session", lambda *, proxy: site)
-    answer: bool | None = asyncio.run(
-        download_api._still_accepted(router_, "https://www.tiktok.com/", "sessionid=kept")
+    answer: str | None = asyncio.run(
+        download_api._signed_in(
+            router_, "https://www.tiktok.com/api/me", "sessionid=kept", r'"signed_in":\s*true'
+        )
     )
     return answer
+
+
+#: A made-up page that shows a signed-in visitor, for tests of a Site that has one.
+SIGNED_IN_PROOF = catalog.SignedIn(
+    path="/api/me", pattern=r'"signed_in":\s*true', seen="made up for the tests"
+)
+
+
+def _provable(monkeypatch: pytest.MonkeyPatch, key: str = "tiktok") -> None:
+    """Give one Site a signed-in page, as a Site whose page has been seen would have."""
+    monkeypatch.setattr(
+        catalog,
+        "SITES",
+        tuple(
+            replace(record, signed_in=SIGNED_IN_PROOF) if record.key == key else record
+            for record in catalog.SITES
+        ),
+    )
 
 
 def _landed_in(client: TestClient, url: str, folder_id: str) -> str:

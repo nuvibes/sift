@@ -11,7 +11,7 @@ import { collections } from '$lib/library/collections.svelte';
 import type { Selection } from '$lib/components/common';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { setHidden as applyHidden } from '$lib/library/hiding';
-import { libraryChanges } from '$lib/library/changes.svelte';
+import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { songs } from '$lib/entity/songs.svelte';
@@ -207,6 +207,8 @@ export class AssetActions<Item extends Actionable> {
 	/** Whether the file leaves depends on whether the vault is open. */
 	async hide(ids: string[], hide: boolean): Promise<void> {
 		const leaves = hide ? !vault.unlocked : (this.#around.showingHidden?.() ?? false);
+		// A wall under this file's own screen drops the tile at the press too.
+		if (leaves) filesGone.left(ids);
 		const moved = await applyHidden(ids, hide, {
 			noun: 'file',
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
@@ -214,6 +216,7 @@ export class AssetActions<Item extends Actionable> {
 			setMany: (wanted, vault) =>
 				api.post<BulkWriteDone>('/assets/vault', { body: { asset_ids: wanted, vault } }),
 			forget: leaves ? (id) => this.#around.forget?.(id) : undefined,
+			restore: () => this.#readBack(),
 			stays: !leaves
 		});
 		if (moved.length === 0) return;
@@ -221,6 +224,12 @@ export class AssetActions<Item extends Actionable> {
 		// Staying put, it still wears a new mark.
 		if (!leaves) libraryChanges.changed();
 		if (leaves && !this.#around.forget) this.#around.refresh?.();
+	}
+
+	/** Rows taken off at the press did not go: this screen and any wall under it read again. */
+	#readBack(): void {
+		this.#around.refresh?.();
+		libraryChanges.changed();
 	}
 
 	shareTargets(ids: string[]): ShareTarget[] {
@@ -241,6 +250,7 @@ export class AssetActions<Item extends Actionable> {
 		let answer: BulkWriteDone;
 		const forget = this.#around.forget;
 		if (forget) for (const id of ids) forget(id);
+		filesGone.left(ids);
 		try {
 			answer = await overChunks(ids, (chunk) =>
 				api.post<BulkWriteDone>('/assets/delete', {
@@ -249,7 +259,7 @@ export class AssetActions<Item extends Actionable> {
 			);
 		} catch (failure) {
 			// The request failed whole: nothing was deleted, so the rows are read back.
-			if (forget) this.#around.refresh?.();
+			this.#readBack();
 			this.#selection.clear();
 			toasts.show(
 				failure instanceof ApiError ? (failure.detail ?? failure.message) : "Couldn't delete those",

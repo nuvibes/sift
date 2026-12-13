@@ -1,0 +1,450 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What every read of a wall of files shares: the question taken apart into its stored terms, the
+binds a read takes, and the wall's total, stored where one count answers it and counted once a
+question where none does."""
+
+from __future__ import annotations
+
+import hashlib
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
+from dataclasses import dataclass, replace
+
+from sift.kernel.access.constraints import AllOf, AnyOf, AssetFilter, Node, Not, Where
+from sift.kernel.access.repository.asset_positions import LIBRARY_FILES, sorted_drive
+from sift.kernel.access.repository.assets import assets_count_query, library_of_width
+from sift.kernel.access.repository.core import RepositoryCore
+from sift.kernel.access.viewer import Viewer
+from sift.kernel.changes import current_mark
+from sift.kernel.db import Row, point_read
+
+# A user's stored counts and the highest row number handed out, one seek per page (`drive_for`).
+# A User whose counts are refilling (`visibility_refill`) has a row even before their own is back:
+# their counts read low until the refill ends, and `refilling` says so.
+_VIEWER_STATS = point_read(
+    "access.viewer_stats",
+    "SELECT COALESCE(s.permitted, 0) AS permitted, COALESCE(s.concealed, 0) AS concealed,"
+    " COALESCE(s.permitted_bytes, 0) AS permitted_bytes,"
+    " COALESCE(s.concealed_bytes, 0) AS concealed_bytes,"
+    " (SELECT MAX(rowid) FROM assets) AS library, r.user_id IS NOT NULL AS refilling"
+    " FROM (SELECT ? AS user_id) v"
+    " LEFT JOIN viewer_stats s ON s.user_id = v.user_id"
+    " LEFT JOIN visibility_refill r ON r.user_id = v.user_id"
+    " WHERE s.user_id IS NOT NULL OR r.user_id IS NOT NULL",
+)
+
+# One thing's stored counts for one user, kept as the walls' are; no row is nothing permitted.
+_ENTITY_COUNT = point_read(
+    "access.entity_count",
+    "SELECT permitted, concealed, permitted_bytes, concealed_bytes FROM viewer_entity_counts"
+    " WHERE user_id = ? AND kind = ? AND object_id = ?",
+)
+
+# Whether a tag has a tag filed under it, which `tags:` then takes in.
+_TAG_BRANCHES = point_read("access.tag_branches", "SELECT 1 FROM tags WHERE parent_id = ? LIMIT 1")
+
+#: The one-value conditions a stored count answers exactly, and the kind it is stored under.
+_STORED_KINDS = {
+    "people": "person",
+    "usernames": "username",
+    "collections": "collection",
+    "photo_sets": "photo_set",
+    "songs": "song",
+    "sites": "site",
+    "tags": "tag",
+}
+
+#: The conditions whose values split the library, a file under exactly one, so a count of several
+#: values is the sum of theirs; by the kind each value's count is kept under.
+_PARTITIONS = {"media_type": "media"}
+
+#: How many questions' totals are carried to the pages that continue them.
+_TOTALS_KEPT = 256
+
+_WORD_LEAVES = frozenset({"text_match", "text_contains"})
+_WORD_LIST = "a.id IN (SELECT value FROM json_each(:word_ids))"
+
+
+@dataclass(frozen=True, slots=True)
+class WordMatches:
+    """One viewer's files holding some words, as a JSON array (`word_matches`)."""
+
+    viewer: str
+    words: tuple[str, tuple[str, ...]]
+    ids: str
+    count: int
+
+
+def _is_word(node: Node) -> bool:
+    return isinstance(node, Where) and node.key in _WORD_LEAVES
+
+
+def _asks_words(node: Node) -> bool:
+    if isinstance(node, Not):
+        return _asks_words(node.part)
+    if isinstance(node, AllOf | AnyOf):
+        return any(_asks_words(part) for part in node.parts)
+    return _is_word(node)
+
+
+def _constrains(node: Node) -> bool:
+    """Whether a tree narrows anything: ALL of nothing, however nested, does not."""
+    if isinstance(node, AllOf):
+        return any(_constrains(part) for part in node.parts)
+    return True
+
+
+def _terms(node: Node) -> tuple[Node, ...]:
+    """The conditions that must all hold, nested ALLs opened."""
+    if isinstance(node, AllOf):
+        return tuple(term for part in node.parts for term in _terms(part))
+    return (node,)
+
+
+#: One stored count: a row of `viewer_entity_counts`, or several of them added up.
+_Count = Row | Mapping[str, int]
+
+_COUNT_COLUMNS = ("permitted", "concealed", "permitted_bytes", "concealed_bytes")
+
+
+def _summed(rows: Sequence[Row | None]) -> dict[str, int]:
+    """Stored counts added column by column; no row adds nothing."""
+    return {
+        column: sum(0 if row is None else int(row[column]) for row in rows)
+        for column in _COUNT_COLUMNS
+    }
+
+
+def _partition_of(term: Node) -> tuple[str, tuple[str, ...]] | None:
+    """The kind and values of a term asking one or more values of a condition in `_PARTITIONS`,
+    as one set or as ANY of several; None for any other term."""
+    parts = term.parts if isinstance(term, AnyOf) else (term,)
+    asked = [part for part in parts if isinstance(part, Where)]
+    keys = {part.key for part in asked}
+    if not parts or len(asked) != len(parts) or len(keys) != 1:
+        return None
+    kind = _PARTITIONS.get(keys.pop())
+    if kind is None:
+        return None
+    return kind, tuple(sorted({str(value) for part in asked for value in part.values}))
+
+
+def _cut_to(asset_filter: AssetFilter, kind: str | None) -> frozenset[str] | None:
+    """The values a filter keeps when every term of it asks values of the partition kept as
+    `kind`, so its column is the stored one cut to them; None when anything else is asked."""
+    splits = [_partition_of(term) for term in _terms(asset_filter.where)]
+    if kind is None or not splits:
+        return None
+    kept: list[frozenset[str]] = []
+    for split in splits:
+        if split is None or split[0] != kind:
+            return None
+        kept.append(frozenset(split[1]))
+    return frozenset.intersection(*kept)
+
+
+def _shown(row: _Count | None, *, reveal: int, named: int, hidden_only: bool) -> tuple[int, int]:
+    """`(files, bytes)` of a stored count by the page's own two vault rules; no row is none."""
+    if row is None:
+        return 0, 0
+    permitted, concealed = int(row["permitted"]), int(row["concealed"])
+    permitted_bytes, concealed_bytes = int(row["permitted_bytes"]), int(row["concealed_bytes"])
+    if hidden_only:
+        return (concealed if reveal else 0), (concealed_bytes if named else 0)
+    return (
+        permitted if reveal else permitted - concealed,
+        permitted_bytes if named else permitted_bytes - concealed_bytes,
+    )
+
+
+def _conjuncts(asset_filter: AssetFilter) -> tuple[Node, ...]:
+    root = asset_filter.where
+    return root.parts if isinstance(root, AllOf) else (root,)
+
+
+def words_of(asset_filter: AssetFilter) -> tuple[str, tuple[str, ...]] | None:
+    """Words every file must hold, and their leaves; None for none, or any under an OR or NOT."""
+    parts = _conjuncts(asset_filter)
+    leaves = tuple(
+        sorted({part.key for part in parts if isinstance(part, Where) and _is_word(part)})
+    )
+    rest = [part for part in parts if not _is_word(part)]
+    if not leaves or asset_filter.text is None or any(_asks_words(part) for part in rest):
+        return None
+    return asset_filter.text, leaves
+
+
+def _narrowed(
+    viewer: Viewer,
+    asset_filter: AssetFilter,
+    words: WordMatches | None,
+    also: Node | None = None,
+    *,
+    whole: bool = False,
+    walked: bool = False,
+) -> tuple[str, str | None, dict[str, object]]:
+    """The filter's text and binds, its words read from `words` only if that is this viewer's list
+    for these words; and what a page's second read re-applies (None: all of it). `whole` for a
+    read of every file it keeps, `walked` for a page walked in its order (`AssetFilter.predicate`)."""
+    listed = (
+        words.ids
+        if words is not None
+        and not viewer.is_admin
+        and words.viewer == viewer.id
+        and words.words == words_of(asset_filter)
+        else None
+    )
+    used = asset_filter
+    if listed is not None:
+        rest = tuple(part for part in _conjuncts(asset_filter) if not _is_word(part))
+        used = replace(asset_filter, where=AllOf(rest))
+    plain, bound = (used if also is None else used.also(also)).predicate(whole=whole, walked=walked)
+    if listed is None:
+        return plain, None, bound
+    return f"({plain} AND {_WORD_LIST})", plain, bound | {"word_ids": listed}
+
+
+@dataclass(frozen=True, slots=True)
+class _Asked:
+    """Which wall of files a page is of: its order, and what a read binds besides its window."""
+
+    sort: str
+    tag_id: str | None
+    collection_id: str | None
+    photo_set_id: str | None
+    hidden_only: bool
+    pinned_first: bool
+    seed: int | None
+    #: The library's highest row number, which the shuffle's width follows; None is the widest.
+    library: int | None = None
+
+
+def _walk_library(sort: str, width: int | None, library: int) -> int:
+    """The row numbers a page's shuffle spans: a walk's own width where its first page named one
+    (`AssetPage.shuffle_width`), else the library as it stands."""
+    if sort != "random" or width is None:
+        return library
+    return library_of_width(width)
+
+
+def _library_of(stats: Row | None) -> int:
+    """The library's highest row number, off the viewer's stored counts; none is zero."""
+    return 0 if stats is None or stats["library"] is None else int(stats["library"])
+
+
+def _drive_permitted(stats: Row | None) -> int:
+    """How many files the viewer sees, as a walk's side is chosen by: the whole library while their
+    counts refill, since those read low until the refill ends and a walk led by their verdicts
+    would then cost with everything they see."""
+    if stats is None:
+        return 0
+    if stats["refilling"]:
+        return _library_of(stats)
+    return int(stats["permitted"])
+
+
+def _sorted_drive_of(stats: Row | None) -> str:
+    """Which side a read of every file a wall keeps walks first (`sorted_drive`)."""
+    return sorted_drive(_drive_permitted(stats), _library_of(stats))
+
+
+class FileCounts(RepositoryCore):
+    """The stored terms, binds and totals the reads of many files share."""
+
+    #: The totals counted lately, by question and the change bus's mark (`_once`).
+    _kept_totals: OrderedDict[tuple[Hashable, str], tuple[int, int]] | None = None
+
+    #: The sets of counts filled after start-up known to hold every file, by their marker's read.
+    _filled: frozenset[str] = frozenset()
+
+    def _asked_params(
+        self,
+        viewer: Viewer,
+        asked: _Asked,
+        *,
+        reveal: int,
+        limit: int,
+        offset: int,
+        pinned_first: bool,
+        bound: Mapping[str, object],
+    ) -> dict[str, object]:
+        """What a read of one wall of files binds, for the wall `asked` names."""
+        named = {"reveal_named": self._reveal_named(viewer)}
+        return named | self._params(
+            viewer,
+            asset_id=None,
+            reveal=reveal,
+            limit=limit,
+            offset=offset,
+            tag_id=asked.tag_id,
+            collection_id=asked.collection_id,
+            photo_set_id=asked.photo_set_id,
+            hidden_only=asked.hidden_only,
+            pinned_first=pinned_first,
+            seed=asked.seed,
+            library=asked.library,
+            bound=bound,
+        )
+
+    async def _whole(self, marker: str) -> bool:
+        """Whether a set of counts filled after start-up holds every file (`visibility_by_media`):
+        once it does, it always does, so the answer is kept."""
+        if marker not in self._filled:
+            held = await self._db.fetch_one(marker)
+            if held is None or not bool(held["done"]):
+                return False
+            self._filled = self._filled | {marker}
+        return True
+
+    async def _page_total(
+        self,
+        viewer: Viewer,
+        stats: Row | None,
+        asset_filter: AssetFilter,
+        asked: _Asked,
+        where: str,
+        bound: Mapping[str, object],
+        *,
+        reveal: int,
+        limit: int,
+        offset: int,
+        stored: Sequence[_Count | None] | None = None,
+        continued: bool = False,
+    ) -> tuple[int, int]:
+        """`(files, bytes)` on the whole wall, pins included: stored for an unfiltered wall or one
+        narrowed by one stored term (`stored`, every term of the question), else counted from the
+        page's own seams, once a question. A vaulted file adds no bytes while the vault is shut."""
+        named = self._reveal_named(viewer)
+        narrowed = (
+            _constrains(asset_filter.where)
+            or asked.tag_id is not None
+            or asked.collection_id is not None
+        )
+        if not narrowed or (stored is not None and len(stored) == 1):
+            row = stats if not narrowed or stored is None else stored[0]
+            return _shown(row, reveal=reveal, named=named, hidden_only=asked.hidden_only)
+        params = self._asked_params(
+            viewer,
+            asked,
+            reveal=reveal,
+            limit=limit,
+            offset=offset,
+            pinned_first=asked.pinned_first,
+            bound=bound,
+        )
+
+        async def count() -> tuple[int, int]:
+            counted = await self._db.fetch_all(assets_count_query(where), params)
+            return int(counted[0]["total_count"]), int(counted[0]["total_bytes"])
+
+        question = (
+            viewer.id,
+            viewer.cache_stamp,
+            reveal,
+            named,
+            asked.hidden_only,
+            asked.tag_id,
+            asked.collection_id,
+            # A digest, as a guest's words bind every file they match.
+            hashlib.blake2b(
+                repr(
+                    (where, sorted((name, repr(value)) for name, value in bound.items()))
+                ).encode(),
+                digest_size=16,
+            ).digest(),
+        )
+        return await self._once(question, continued, count)
+
+    async def _once(
+        self,
+        question: Hashable,
+        continued: bool,
+        count: Callable[[], Awaitable[tuple[int, int]]],
+    ) -> tuple[int, int]:
+        """A question's total, counted on its first page and carried to the pages continuing it
+        while nothing has been announced since (the change bus's mark)."""
+        mark = current_mark()
+        if self._kept_totals is None:
+            self._kept_totals = OrderedDict()
+        kept = self._kept_totals
+        held = kept.get((question, mark)) if continued and mark is not None else None
+        if held is not None:
+            return held
+        total = await count()
+        if mark is not None:
+            kept[(question, mark)] = total
+            while len(kept) > _TOTALS_KEPT:
+                kept.popitem(last=False)
+        return total
+
+    async def _stored_terms(
+        self, viewer: Viewer, asset_filter: AssetFilter, asked: _Asked
+    ) -> tuple[list[_Count | None], bool, AssetFilter]:
+        """The stored count of each term of this question that one count answers, whether those
+        terms are the whole question, and the filter with them first, fewest files first: the
+        planner reads the first one's members and tests the rest."""
+        wanted: list[tuple[str, str]] = []
+        if asked.tag_id is not None:
+            wanted.append(("tag", asked.tag_id))
+        # A collection's wall arrives as a `collections` term (`visible_assets`), counted below.
+        rows: list[_Count | None] = [
+            await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, kind, object_id))
+            for kind, object_id in wanted
+        ]
+        counted: list[tuple[int, Node]] = []
+        rest: list[Node] = []
+        for term in _terms(asset_filter.where):
+            split = _partition_of(term)
+            row: _Count | None
+            if split is not None:
+                kind, values = split
+                row = _summed(
+                    [
+                        await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, kind, value))
+                        for value in values
+                    ]
+                )
+            else:
+                stored_kind = await self._stored_kind(viewer, term)
+                if stored_kind is None or not isinstance(term, Where):
+                    rest.append(term)
+                    continue
+                row = await self._db.fetch_one(
+                    _ENTITY_COUNT, (viewer.id, stored_kind, str(term.values[0]))
+                )
+            rows.append(row)
+            counted.append((0 if row is None else int(row["permitted"]), term))
+        if counted and len(counted) + len(rest) > 1:
+            first = [term for _files, term in sorted(counted, key=lambda one: one[0])]
+            asset_filter = replace(asset_filter, where=AllOf((*first, *rest)))
+        return rows, not rest, asset_filter
+
+    async def _stored_kind(self, viewer: Viewer, term: Node) -> str | None:
+        """The kind a stored count of this one condition is kept under, or None for none."""
+        if not isinstance(term, Where) or len(term.values) != 1:
+            return None
+        kind = _STORED_KINDS.get(term.key)
+        # A tag takes in its branch. Asked for an admin only, so what is filed under a tag a guest
+        # is shown nothing of never changes how long their read takes.
+        if kind == "tag" and (
+            not viewer.is_admin
+            or await self._db.fetch_one(_TAG_BRANCHES, (term.values[0],)) is not None
+        ):
+            return None
+        return kind
+
+    async def _sees_every_file(
+        self, viewer: Viewer, stats: Row | None, asked: _Asked, asset_filter: AssetFilter
+    ) -> bool:
+        """Whether a wall is every file the library holds, the vault's aside: nothing narrows it,
+        and this viewer holds a verdict on each file, as many as the library has."""
+        if (
+            stats is None
+            or _constrains(asset_filter.where)
+            or asked.tag_id is not None
+            or asked.collection_id is not None
+            or asked.hidden_only
+        ):
+            return False
+        library = await self._db.fetch_one(LIBRARY_FILES)
+        return library is not None and int(library["files"]) == int(stats["permitted"])

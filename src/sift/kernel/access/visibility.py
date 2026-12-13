@@ -5,11 +5,15 @@ from __future__ import annotations
 
 import functools
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import (
+    visibility_by_media,
+    visibility_by_viewed,
+    visibility_made,
     visibility_panel,
+    visibility_refill,
     visibility_settled,
     visibility_triggers,
     visibility_walls,
@@ -29,6 +33,7 @@ from sift.kernel.access.visibility_kinds import Counted as Counted
 from sift.kernel.access.visibility_kinds import counted as counted
 from sift.kernel.access.visibility_settled import RUN as _RUN
 from sift.kernel.access.visibility_settled import RUN_USER as _RUN_USER
+from sift.kernel.access.visibility_settled import USER_THINGS
 from sift.kernel.access.visibility_tables import (
     _ADD_COLUMN,
     _ANCESTRY_CHECK,
@@ -102,6 +107,7 @@ from sift.kernel.access.visibility_triggers import _watching as _watching
 from sift.kernel.db import (
     Connection,
     add_schema_dependency,
+    after_boot,
     register_schema_initializer,
     register_schema_invariant,
 )
@@ -113,7 +119,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 20
+VERSION = 28
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -287,6 +293,9 @@ _FILE_SITES = """WITH RECURSIVE up(site_id) AS (SELECT s0.id FROM asset_username
 SELECT site_id FROM up"""
 
 #: A site reaches what its labels released, so a file belongs to every network above its username.
+#: The file's memberships drive and each probes the grants on that thing (CROSS JOIN, and the unary
+#: + keeps the user's own index out): led by the user's grants, the memberships were walked again
+#: for every grant the user holds.
 LOGICAL_BITS = _filled(
     """
 (SELECT MAX(g.effect = 'restrict') * 2 + MAX(g.effect = 'share')
@@ -301,8 +310,8 @@ LOGICAL_BITS = _filled(
          SELECT 'photo_set', photo_set_id FROM photo_set_items WHERE asset_id = p.asset_id
          UNION ALL
          SELECT 'song', song_id FROM song_files WHERE asset_id = p.asset_id) m
-   JOIN acl_grants g ON g.subject_user_id = p.user_id
-                    AND g.object_type = m.kind AND g.object_id = m.object)""",
+   CROSS JOIN acl_grants g ON g.object_type = m.kind AND g.object_id = m.object
+                          AND +g.subject_user_id = p.user_id)""",
     FILE_SITES=_FILE_SITES,
 )
 
@@ -408,6 +417,7 @@ class _Recompute:
     given: tuple[str, ...]
     fill_entity_counts: str
     fill_pair_counts: str
+    fill_thing_counts: str
     moving: tuple[tuple[str, tuple[str, ...]], ...] = ()
     version_13: bool = False
 
@@ -419,11 +429,14 @@ class _Recompute:
         """Re-decide the staged pairs' rows; their counts move when the write ends."""
         return list(self.given) if self.version_13 else [visibility_settled.ROWS_CALL]
 
-    def split(self, pairs: str, *, table: str = "") -> tuple[list[str], list[str]]:
-        """Stage `pairs` (a module constant) around a change; a table the verdict does not read
-        moves counts only."""
+    def split(
+        self, pairs: str, *, table: str = "", plain: bool = False
+    ) -> tuple[list[str], list[str]]:
+        """Stage `pairs` (a module constant) around a change; a table the verdict does not read,
+        or a `plain` change of one it reads only through its thing, moves counts only."""
         stage = [_CLEAR_PENDING, _filled(_STAGE_PAIRS, PAIRS=pairs)]
-        if self.version_13 or table in visibility_settled.decided_by() or not table:
+        decided = table in visibility_settled.decided_by() and not plain
+        if self.version_13 or decided or not table:
             return [*stage, *self.take()], self.give()
         touch = _filled(_RUN, STEP=visibility_settled.TOUCH + "_" + table)
         return [*stage, touch, _CLEAR_PENDING], [_CLEAR_PENDING]
@@ -436,8 +449,18 @@ class _Recompute:
         steps = (visibility_settled.SETTLE, visibility_settled.ANSWERS, visibility_settled.SETTLED)
         return [*before[:2], *(_filled(_RUN, STEP=step) for step in steps)]
 
-    def owing(self, pairs: str, *, row: str = "", widening: str | None = None) -> list[str]:
-        return visibility_settled.owing(self, pairs, row=row, widening=widening)
+    def owing(
+        self,
+        pairs: str,
+        *,
+        row: str = "",
+        widening: str | None = None,
+        narrowing: str | None = None,
+        withdrawn: str | None = None,
+    ) -> list[str]:
+        return visibility_settled.owing(
+            self, pairs, row=row, widening=widening, narrowing=narrowing, withdrawn=withdrawn
+        )
 
     def going(self, pairs: str) -> list[str]:
         return visibility_settled.going(self, pairs)
@@ -459,8 +482,22 @@ class _Recompute:
             _CLEAR_PLACES,
             _filled(_USER_STATS, USER=user),
             _filled(_filled(self.fill_entity_counts, SCOPE=_USER_SCOPE), USER=user),
+            # The counts under each Site and person in a statement of their own: by a call from
+            # the user step, so each is one program (`visibility_settled.split_kinds`).
+            (
+                _filled(self.user_things(), USER=user)
+                if self.version_13
+                else _filled(_RUN_USER_THINGS, USER=user)
+            ),
             _filled(_filled(self.fill_pair_counts, SCOPE=_USER_SCOPE), USER=user),
         ]
+
+    def user_things(self) -> str:
+        """The counts under each Site and person for one user `<<USER>>`, filled from nothing."""
+        return _filled(self.fill_thing_counts, SCOPE=_USER_SCOPE)
+
+
+_RUN_USER_THINGS = _RUN.replace("<<STEP>>", USER_THINGS).replace("NULL", "<<USER>>")
 
 
 def _recompute_for(
@@ -468,6 +505,7 @@ def _recompute_for(
     pairs: Sequence[tuple[Counted, Counted]],
     fill_entity_counts: str,
     fill_pair_counts: str,
+    fill_thing_counts: str,
 ) -> _Recompute:
     return _Recompute(
         taken=(
@@ -490,6 +528,7 @@ def _recompute_for(
         ),
         fill_entity_counts=fill_entity_counts,
         fill_pair_counts=fill_pair_counts,
+        fill_thing_counts=fill_thing_counts,
         moving=visibility_settled.moving(kinds, pairs),
     )
 
@@ -517,13 +556,17 @@ class _Built:
 def _built() -> _Built:
     kinds = counted()
     rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kinds)
-    fill = _filled(_FILL_ENTITY_COUNTS, ROWS=rows)
+    head, things = visibility_settled.split_kinds(kinds)
+    fill = _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, head))
+    fill_things = _filled(
+        _FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, things)
+    )
     # The pairs name kernel kinds only, so a slice cannot remove one from under them.
     by_kind = {one.kind: one for one in kinds}
     pairs = tuple((by_kind[a], by_kind[b]) for a, b in PAIRED)
     pair_rows = " UNION ALL ".join(_each_pair(_PAIR_COUNT_ROWS_ONE, pairs))
     fill_pairs = _filled(_FILL_PAIR_COUNTS, ROWS=pair_rows)
-    recompute = _recompute_for(kinds, pairs, fill, fill_pairs)
+    recompute = _recompute_for(kinds, pairs, fill, fill_pairs, fill_things)
     triggers = tuple(visibility_triggers.build(recompute, kinds))
     version_13_triggers = tuple(
         visibility_triggers.build(replace(recompute, version_13=True), kinds)
@@ -556,7 +599,7 @@ def _built() -> _Built:
     )
     return _Built(
         recompute=recompute,
-        fill_every_entity_count=_filled(fill, SCOPE=""),
+        fill_every_entity_count=_filled(_filled(_FILL_ENTITY_COUNTS, ROWS=rows), SCOPE=""),
         entity_count_differences=_filled(_ENTITY_COUNT_DIFFERENCES, ROWS=_filled(rows, SCOPE="")),
         fill_every_pair_count=_filled(fill_pairs, SCOPE=""),
         pair_count_differences=_filled(_PAIR_COUNT_DIFFERENCES, ROWS=_filled(pair_rows, SCOPE="")),
@@ -624,9 +667,12 @@ async def _drop_triggers(connection: Connection) -> None:
 
 
 async def _create_triggers(connection: Connection) -> None:
+    # The steps read the refill's marker, so it is there before any trigger can fire.
+    await connection.execute(visibility_refill.CREATE)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
+    await visibility_made.record(connection)
 
 
 async def refresh_everything(connection: Connection) -> None:
@@ -634,6 +680,10 @@ async def refresh_everything(connection: Connection) -> None:
     await _drop_triggers(connection)
     await connection.execute(visibility_walls.CREATE)
     await visibility_settled.start_empty(connection)
+    await connection.execute(visibility_refill.CREATE)
+    await connection.execute(visibility_refill.CLEAR)
+    # Every count below is made from the rows, so the counts by kind of file hold every file.
+    await visibility_by_media.make_whole(connection)
     await connection.execute(_CLEAR_ANCESTRY)
     await connection.execute(_FILL_ANCESTRY)
     await connection.execute(_CLEAR_PENDING)
@@ -696,35 +746,135 @@ async def differences(connection: Connection) -> list[tuple[str, str, str | None
 
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
-        await connection.execute(_CREATE_FOLDER_ANCESTRY)
-        await connection.execute(_CREATE_ANCESTRY_INDEX)
-        await connection.execute(_CREATE_VIEWER_ASSETS)
-        await connection.execute(_CREATE_CONCEALED_INDEX)
-        await connection.execute(_CREATE_VIEWER_STATS)
-        await connection.execute(_CREATE_ENTITY_COUNTS)
+        for statement in _CREATED:
+            await connection.execute(statement)
         await _create_pair_counts(connection)
-        await connection.execute(_CREATE_PENDING)
-        await connection.execute(_CREATE_PLACES)
         await refresh_everything(connection)
         log.info("visibility.backfilled")
-    if 0 < on_disk < 15:
-        await _add_columns(connection, "viewer_entity_counts", ("permitted_ms", "concealed_ms"))
-    if 0 < on_disk < 11:
-        await _size_the_counts(connection)
-    if on_disk == 11:
-        await refresh_everything(connection)
-        log.info("visibility.songs_counted")
-    if on_disk == 12:
-        await refresh_everything(connection)
-        log.info("visibility.songs_hidden_and_shared")
-    if on_disk == 13:
-        await share_the_steps(connection)
-    if 13 <= on_disk < 15:
-        await time_the_counts(connection)
-    if on_disk == 15:
-        await visibility_panel.count_the_panel(connection)
-    if 0 < on_disk < 20:
-        await visibility_settled.later_steps(connection, on_disk)
+    for since, before, step in _steps():
+        if since <= on_disk < before:
+            await step(connection, on_disk)
+
+
+_CREATED = (
+    _CREATE_FOLDER_ANCESTRY,
+    _CREATE_ANCESTRY_INDEX,
+    _CREATE_VIEWER_ASSETS,
+    _CREATE_CONCEALED_INDEX,
+    _CREATE_VIEWER_STATS,
+    _CREATE_ENTITY_COUNTS,
+    _CREATE_PENDING,
+    _CREATE_PLACES,
+)
+
+_Step = Callable[[Connection, int], Awaitable[None]]
+
+
+def _alone(step: Callable[[Connection], Awaitable[None]]) -> _Step:
+    async def run(connection: Connection, _on_disk: int) -> None:
+        await step(connection)
+
+    return run
+
+
+async def _rebuilt(connection: Connection, on_disk: int) -> None:
+    await refresh_everything(connection)
+    log.info("visibility.songs_counted" if on_disk == 11 else "visibility.songs_hidden_and_shared")
+
+
+async def _timed_columns(connection: Connection, _on_disk: int) -> None:
+    await _add_columns(connection, "viewer_entity_counts", ("permitted_ms", "concealed_ms"))
+
+
+def _steps() -> tuple[tuple[int, int, _Step], ...]:
+    """(from, before, step), in order: a step runs for a library at a version from `from` up to
+    and not including `before`. The counts by kind of file are marked unfilled before any step
+    that fills counts, unless a rebuild below makes them whole.
+
+    A version whose only change was the triggers' text has no step of its own (21, 24 and 26):
+    every step that ends below 28 writes the triggers as they are now, so the last of them leaves
+    each library with the same triggers."""
+    by = visibility_by_media
+    return (
+        (1, 21, _alone(by.mark_unfilled)),
+        (1, 23, _alone(functools.partial(by.mark_unfilled, fill=by.BY_FILE))),
+        (1, 25, _alone(functools.partial(by.mark_unfilled, fill=by.BY_THING))),
+        (1, 15, _timed_columns),
+        (1, 11, _alone(_size_the_counts)),
+        (11, 13, _rebuilt),
+        (13, 14, _alone(share_the_steps)),
+        (13, 15, _alone(time_the_counts)),
+        (15, 16, _alone(visibility_panel.count_the_panel)),
+        (1, 20, visibility_settled.later_steps),
+        (1, 22, _alone(count_the_views)),
+        (1, 23, _alone(count_by_file)),
+        (1, 25, _alone(count_by_thing)),
+        (1, 27, _alone(withdraw_large_narrowings)),
+        (1, 28, _alone(refill_by_user)),
+    )
+
+
+async def refill_by_user(connection: Connection) -> None:
+    """The version 28 step, safe to run again: the table a User's refill is marked in, and the
+    triggers rewritten so a large narrowing, a large hide, a role taken away and a whole-library
+    grant drop the User's counts in their press and refill them after it (`visibility_refill`);
+    a large show, a role given and a new admin file their rows after it. The rules are the same,
+    so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.refilled_by_user")
+
+
+async def withdraw_large_narrowings(connection: Connection) -> None:
+    """The version 27 step, safe to run again: the triggers rewritten so the verdict probes the
+    grants on each thing a file belongs to (`LOGICAL_BITS`), and a large narrowing takes its rows
+    away in its press and is filed after it (`visibility_settled.NARROWING`). The rules are the
+    same, so nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.narrowings_withdrawn")
+
+
+async def count_by_thing(connection: Connection) -> None:
+    """The version 25 step, safe to run again: the triggers rewritten to keep the panel's columns
+    under each Site and person, which the fill after start-up makes (`visibility_by_thing`).
+    Nothing stored is read whole here, so a library of any size starts at once."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.by_thing_kept")
+
+
+async def count_by_file(connection: Connection) -> None:
+    """The version 23 step, safe to run again: the triggers rewritten to keep each file's type and
+    Sites, whole and per kind of file, which the fill after start-up makes; and the same of what
+    each user viewed, made from the views, so its cost follows them and not the library."""
+    by_kind = {one.kind: one for one in counted()}
+    viewed = [by_kind[kind] for kind in visibility_by_viewed.VIEWED_FILE_KINDS]
+    rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, viewed)
+    await _drop_triggers(connection)
+    for one in viewed:
+        await connection.execute(_filled(_DROP_KIND_COUNTS, KIND=one.kind))
+    await connection.execute(_filled(_filled(_FILL_ENTITY_COUNTS, ROWS=rows), SCOPE=""))
+    await visibility_walls.fill(connection)
+    await _create_triggers(connection)
+    log.info("visibility.by_file_kept")
+
+
+async def count_the_views(connection: Connection) -> None:
+    """The version 22 step, safe to run again: the counts of what each user viewed, made from the
+    stored rows, and the triggers rewritten to keep them. Read from the views, so its cost follows
+    how many files were viewed, not the library."""
+    by_kind = {one.kind: one for one in counted()}
+    viewed = [by_kind[kind] for kind in visibility_by_viewed.VIEWED_KINDS]
+    rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, viewed)
+    await _drop_triggers(connection)
+    for one in viewed:
+        await connection.execute(_filled(_DROP_KIND_COUNTS, KIND=one.kind))
+    await connection.execute(_filled(_filled(_FILL_ENTITY_COUNTS, ROWS=rows), SCOPE=""))
+    # The walls' totals, which the triggers on the counts keep, made from the counts as filled.
+    await visibility_walls.fill(connection)
+    await _create_triggers(connection)
+    log.info("visibility.views_counted")
 
 
 async def _size_the_counts(connection: Connection) -> None:
@@ -792,8 +942,13 @@ async def keep_true(connection: Connection) -> None:
         log.warning("visibility.triggers_repaired", repaired=len(missing), stale=stale)
         if unknown:
             log.error("visibility.unknown_triggers", names=unknown)
-        await refresh_everything(connection)
-        return
+        if not await visibility_made.by_a_build(connection):
+            await refresh_everything(connection)
+            return
+        # A set a build wrote kept the counts true: rewritten, nothing rebuilt.
+        await visibility_made.drop(connection, stale)
+        await _drop_triggers(connection)
+        await _create_triggers(connection)
     out_of_step = await connection.execute_fetchall(_ANCESTRY_CHECK)
     if out_of_step:
         log.warning("visibility.ancestry_repaired")
@@ -810,3 +965,5 @@ register_schema_initializer(
     baseline=10,
 )
 register_schema_invariant(COMPONENT, keep_true)
+after_boot(visibility_by_media.fill_in_background)
+after_boot(visibility_refill.remember)

@@ -18,6 +18,8 @@ class SemanticStatus(Wire):
     device: str
     indexed_frames: int = 0
     described_files: int = 0
+    #: False while the library's kept counts are built: `waiting_files` is no figure yet.
+    counted: bool = True
     waiting_files: int = 0
     unread_files: int = 0
     running_jobs: int = 0

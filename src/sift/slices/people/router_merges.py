@@ -69,14 +69,10 @@ async def merge_several(
     )
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
-    # The one write in this slice that genuinely CANNOT name its files, which is why it queues a
-    # rebuild where the renames around it name theirs. A merge does not only move `asset_people`
-    # rows: it moves the USERNAMES too, and a username can point at somebody while none of its files
-    # carry them, so the files that gain the survivor's name are not the union of the people's
-    # files, and reading them beforehand would mean keeping a second copy of what a merge moves,
-    # here, in step with the transaction that does it. A merge is rare and deliberate; a rebuild
-    # after one is the honest price.
-    await reindexer.renamed()
+    # A file's indexed names come from its `asset_people` rows only. The merge moves every row of
+    # the people going onto the survivor or drops it where the survivor is already on that file, so
+    # afterwards the survivor's files are exactly the files whose names changed.
+    await reindexer.queue_many(await service.assets_of_person(body.into))
     return MergeWeighed(**asdict(weighed))
 
 
@@ -142,6 +138,7 @@ async def weigh_several_sites(
 async def merge_several_sites(
     body: MergeSeveralSites,
     request: Request,
+    service: Annotated[PeopleService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     viewer: Annotated[Viewer, Depends(require_admin)],
@@ -170,8 +167,8 @@ async def merge_several_sites(
         ) from both
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()
-    # Queued, for the same reason the people merge above queues: this moves usernames between sites,
-    # and the files that change are decided inside the transaction that moves them rather than by
-    # any list this route could read first.
-    await reindexer.renamed()
+    # A file's indexed Site names come through its usernames. Every username of the sites going is
+    # moved onto the survivor or folded into its twin there, and the survivor gains their names as
+    # aliases, so afterwards the survivor's files are exactly the files whose text changed.
+    await reindexer.queue_many(await service.assets_of_site(body.into))
     return MergeWeighed(**asdict(weighed))

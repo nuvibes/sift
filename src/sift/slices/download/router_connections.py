@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Annotated
 
@@ -163,6 +164,18 @@ async def check_connection(
             status.HTTP_400_BAD_REQUEST,
             f"Sift has no record of {saved.site}, so it has no address to ask.",
         )
+    host = record.hosts[0]
+    called = site_name_of(f"https://{host}/") or saved.site
+    proof = record.signed_in
+    if proof is None:
+        # Any page a site serves to a stranger serves to made-up cookies too: no request is proof.
+        return ConnectionCheck(
+            accepted=False,
+            said=(
+                f"Sift cannot tell whether {called} accepts these cookies. It knows of no page "
+                f"{called} shows only to a signed-in visitor."
+            ),
+        )
     site_key = record.key
     now = time.monotonic()
     last = _CHECKED_AT.get(site_key)
@@ -172,13 +185,22 @@ async def check_connection(
             "Checked a moment ago. Try again in a minute.",
         )
 
-    jar = await service.open_cookie(saved.secret_id, key)
+    header = await _header_of(service, saved.secret_id, key, saved.site, host)
+    _CHECKED_AT[site_key] = now
+    verdict = await _signed_in(router_, f"https://{host}{proof.path}", header, proof.pattern)
+    return await _answer(service, saved.site, called, verdict)
+
+
+async def _header_of(
+    service: DownloadService, secret_id: str, key: bytes, site: str, host: str
+) -> str:
+    """The saved jar unsealed and turned into the Cookie header the site's host is sent."""
+    jar = await service.open_cookie(secret_id, key)
     if jar is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Sift could not read the cookies saved for {saved.site}. Add them again.",
+            f"Sift could not read the cookies saved for {site}. Add them again.",
         )
-    host = record.hosts[0]
     try:
         header = header_for(jar, host)
     except CookieInvalid as exc:
@@ -186,23 +208,34 @@ async def check_connection(
     if not header:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"None of the saved cookies are for {saved.site}. Export them again from that site.",
+            f"None of the saved cookies are for {site}. Export them again from that site.",
         )
+    return header
 
-    _CHECKED_AT[site_key] = now
-    called = site_name_of(f"https://{host}/") or saved.site
-    accepted = await _still_accepted(router_, f"https://{host}/", header)
-    if accepted is None:
+
+async def _answer(
+    service: DownloadService, site: str, called: str, verdict: str | None
+) -> ConnectionCheck:
+    """What the check says of one verdict, and the health it writes: only a proof moves it."""
+    if verdict is None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            f"Sift could not reach {saved.site} just now. Try the check again in a little while.",
+            f"Sift could not reach {site} just now. Try the check again in a little while.",
         )
-    if accepted:
+    if verdict == _UNCLEAR:
+        return ConnectionCheck(
+            accepted=False,
+            said=(
+                f"{called} answered, but not in a way that shows whether it accepts these "
+                "cookies. Try the check again in a little while."
+            ),
+        )
+    if verdict == _SIGNED_IN:
         # Released too, or the killswitch would keep the cookies off however often they work.
-        await service.record_login_health(saved.site, cookie_health.SAVED)
-        cookie_health.clear_for_site(saved.site)
+        await service.record_login_health(site, cookie_health.SAVED)
+        cookie_health.clear_for_site(site)
         return ConnectionCheck(accepted=True, said=f"{called} still accepts these cookies")
-    await service.record_login_health(saved.site, cookie_health.NEEDS_COOKIES)
+    await service.record_login_health(site, cookie_health.NEEDS_COOKIES)
     return ConnectionCheck(
         accepted=False,
         said=(
@@ -212,18 +245,31 @@ async def check_connection(
     )
 
 
-async def _still_accepted(router_: EgressRouter, url: str, header: str) -> bool | None:
-    """Whether the Site served a page to these cookies (401 and 403 are a no); None if unreached."""
+_SIGNED_IN = "signed_in"
+_REFUSED = "refused"
+_UNCLEAR = "unclear"
+
+#: Enough of a page to find its signed-in mark; the rest is never read.
+_READ_AT_MOST = 256 * 1024
+
+
+async def _signed_in(router_: EgressRouter, url: str, header: str, pattern: str) -> str | None:
+    """Whether the site took these cookies as a signed-in visitor; None if it was not reached.
+
+    Signed in only when the page carries the mark; refused on 401, 403 or a page without it;
+    unclear on any other answer, which says nothing about the cookies."""
     try:
         async with (
             router_.route_for(url) as proxy,
             guarded_session(proxy=proxy) as session,
             session.get(url, headers={"Cookie": header}) as response,
         ):
-            return response.status not in (
-                status.HTTP_401_UNAUTHORIZED,
-                status.HTTP_403_FORBIDDEN,
-            )
+            if response.status in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
+                return _REFUSED
+            if not 200 <= response.status < 300:
+                return _UNCLEAR
+            page = (await response.content.read(_READ_AT_MOST)).decode("utf-8", "replace")
+            return _SIGNED_IN if re.search(pattern, page) else _REFUSED
     except TunnelError as exc:
         raise _refused(exc) from exc
     except Exception as exc:

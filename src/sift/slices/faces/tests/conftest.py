@@ -27,11 +27,11 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session
+from sift.slices.faces import pipeline, prepare, service_weights, weights
 from sift.slices.faces import runner as faces_runner
-from sift.slices.faces import service_weights, weights
 from sift.slices.faces import settings as face_settings
-from sift.slices.faces.crop import CHIP_SIZE
-from sift.slices.faces.models import Box, Description, Detection, Vector
+from sift.slices.faces.crop import CHIP_SIZE, Aligned
+from sift.slices.faces.models import Box, Description, Detection, Quality, Vector
 from sift.slices.faces.recognize import recognisability
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
@@ -116,6 +116,27 @@ class FakeDetector:
 
     #: The first look's landmarks are wrong and the closer one corrects them, the ordinary case.
     coarse_first_look: bool = False
+
+    def find(
+        self,
+        frame: np.ndarray,
+        *,
+        timestamp_ms: int = 0,
+        threshold: float = 0.5,
+        retry: bool = True,
+        lift: tuple[float, float] = (1.0, 1.0),
+        bar: tuple[int, float, float] | None = None,
+    ) -> list[tuple[Detection, float | None]]:
+        """`detect`, scored by the same arithmetic the real step runs (`prepare.ranked`)."""
+        found = self.detect(frame, timestamp_ms=timestamp_ms, threshold=threshold, retry=retry)
+        scores = [None] * len(found) if bar is None else prepare.ranked(frame, found, lift, bar)
+        return list(zip(found, scores, strict=True))
+
+    def look_closer(
+        self, picture: np.ndarray, detection: Detection, bar: tuple[int, float, float]
+    ) -> tuple[Detection, Aligned, Quality]:
+        """`refine`, then aligned and measured by the real step's arithmetic."""
+        return prepare.looked_closer(picture, detection, bar, self.refine)
 
     def refine(self, frame: np.ndarray, detection: Detection, *, margin: float = 0.8) -> Detection:
         self.refine_calls += 1
@@ -349,6 +370,19 @@ def models_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(service_weights, "ChildRunner", faces_runner.Runner)
     monkeypatch.setattr(runtime, "loader", session)
     monkeypatch.setattr(ml_child, "DEVICES", ml_child.DeviceQuestion(session.providers))
+
+
+#: `Pipeline.run` as the module defines it, read once when this folder's tests are collected.
+_PIPELINE_RUN = pipeline.Pipeline.run
+
+
+@pytest.fixture(autouse=True)
+def restore_pipeline() -> Iterator[None]:
+    """`install_reader` replaces `Pipeline.run` on the class for the whole process; every test
+    starts and ends with the module's own, so scripted frames never reach the next test."""
+    pipeline.Pipeline.run = _PIPELINE_RUN  # type: ignore[method-assign]
+    yield
+    pipeline.Pipeline.run = _PIPELINE_RUN  # type: ignore[method-assign]
 
 
 #: The ingress corpus the kernel's tests keep: real small files a scan would accept.

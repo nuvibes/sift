@@ -262,6 +262,10 @@ class Ledger(RunReads):
         self._settings: dict[str, object] = {}
         # The newest seconds a worker spent on one item, by type and kind and by type over kinds.
         self._priced: dict[Key, deque[float]] = {}
+        # The same of the items finished with no read going beside them, across runs: what a
+        # pass's items cost once the read ends. `_reading` is whether one was, at the last tick.
+        self._priced_alone: dict[Key, deque[float]] = {}
+        self._reading = False
         # When the numbers that decide the pace last moved, so an older pace is not quoted. None
         # (nothing seen to change in this process) leaves the whole kept history eligible.
         self._settings_changed_at: int | None = None
@@ -382,9 +386,11 @@ class Ledger(RunReads):
             self.throughput(run.family).done(
                 time.monotonic(), units, size_bytes or 0, duration_ms / 1000
             )
+            alone = run.family is not Family.SCAN and not self._reading
             for key in ((job_type, kind), (job_type, ANY_KIND)):
-                timed = self._priced.setdefault(key, deque(maxlen=PRICED_OVER))
-                timed.append(duration_ms / 1000 / units)
+                for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
+                    timed = kept.setdefault(key, deque(maxlen=PRICED_OVER))
+                    timed.append(duration_ms / 1000 / units)
 
     @staticmethod
     def _minute(run: Run) -> tuple[float, Counter[Key], list[float]]:
@@ -471,6 +477,7 @@ class Ledger(RunReads):
         if self._settings and changed:
             self._settings_changed_at = now
             self._priced.clear()
+            self._priced_alone.clear()
             for one in self._throughput.values():
                 one.clear()
             log.info("ledger.settings_changed", at=now)
@@ -479,6 +486,7 @@ class Ledger(RunReads):
         for family in LONG_PASSES if changed else ():
             await self._keep_prices(family)
         busy = {self.family_of(job_type) for job_type, count in unfinished.items() if count > 0}
+        self._reading = Family.SCAN in busy
         mono = time.monotonic()
         for family in busy:
             self._idle_since.pop(family, None)
@@ -608,11 +616,12 @@ class Ledger(RunReads):
     def open_run(self, family: Family) -> Run | None:
         return self._open.get(family)
 
-    def prices(self) -> dict[Key, float]:
-        """Seconds a worker spent on one item, by type and kind, where enough were timed."""
+    def prices(self, *, alone: bool = False) -> dict[Key, float]:
+        """Seconds a worker spent on one item, by type and kind, where enough were timed; `alone`,
+        of the items finished with no read going beside them."""
         return {
             key: sum(one) / len(one)
-            for key, one in self._priced.items()
+            for key, one in (self._priced_alone if alone else self._priced).items()
             if len(one) >= FEWEST_PRICED
         }
 
@@ -620,12 +629,21 @@ class Ledger(RunReads):
         return self._throughput.setdefault(family, Throughput())
 
     def rate(
-        self, family: Family, of: int = time_left.ITEMS, over: float = time_left.RATE_OVER
+        self,
+        family: Family,
+        of: int = time_left.ITEMS,
+        over: float = time_left.RATE_OVER,
+        *,
+        filling: bool = True,
     ) -> Rate | None:
         """What the family's work has finished per second it had work due over its newest `over`
-        busy seconds, or None."""
+        busy seconds, or None. See `Throughput.rate` for `filling`."""
         found = self._throughput.get(family)
-        return None if found is None else found.rate(time.monotonic(), of, over)
+        return None if found is None else found.rate(time.monotonic(), of, over, filling=filling)
+
+    def ready_in(self, family: Family) -> float | None:
+        """Seconds until the family's rate is quoted, or None. See `Throughput.ready_in`."""
+        return self.throughput(family).ready_in(time.monotonic())
 
     def life(self, family: Family) -> float | None:
         """Seconds the family's open run has gone, or None with none open."""
@@ -670,6 +688,8 @@ class Ledger(RunReads):
         pace: float | None = None,
         work: float | None = None,
         freed: float | None = None,
+        seconds: float | None = None,
+        read: float | None = None,
         at_least: bool = False,
         measuring: bool = False,
     ) -> None:
@@ -678,7 +698,8 @@ class Ledger(RunReads):
         measuring are logged and not scored.
 
         `pace` is the worker seconds a second the time was priced at, `work` the worker seconds
-        left, `freed` what the read's end hands the pass, `done` the files with the work."""
+        left, `freed` what the read's end hands the pass, `done` the files with the work,
+        `seconds` the figure before its range and steadying, `read` the read's own seconds left."""
         run = self._open.get(family)
         now = time.monotonic()
         if run is None or (run.said_at is not None and now - run.said_at < 60):
@@ -699,6 +720,8 @@ class Ledger(RunReads):
             pace=None if pace is None else round(pace, 3),
             work=None if work is None else int(work),
             freed=None if freed is None else round(freed, 3),
+            seconds=None if seconds is None else int(seconds),
+            read=None if read is None else int(read),
             at_least=at_least,
             stalled=stalled,
         )

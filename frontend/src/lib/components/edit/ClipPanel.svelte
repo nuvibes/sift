@@ -17,6 +17,7 @@
 	import { Button } from '$lib/components/common';
 	import { SLOP } from '$lib/components/common/tile-gesture.svelte';
 	import { clock } from '$lib/edit/edit.svelte';
+	import { letGo } from '$lib/player/let-go';
 
 	interface Props {
 		src: string;
@@ -205,6 +206,7 @@
 	<!-- svelte-ignore a11y_media_has_caption -->
 	<video
 		bind:this={video}
+		{@attach letGo}
 		{src}
 		preload="metadata"
 		playsinline

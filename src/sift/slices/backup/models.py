@@ -49,16 +49,14 @@ class UnmarkedBackupView(Wire):
     taken_at: int
     size_bytes: int
     saved: bool = False
+    #: Where it is, as the computer running Sift names it.
+    path: str = ""
 
 
-class SavedBackupView(Wire):
-    """The backup a press of Save a backup wrote, and where it went."""
+class BackupStarted(Wire):
+    """The task saving the backup a press asked for, for the screen to follow."""
 
-    name: str
-    folder: str
-    path: str
-    taken_at: int
-    size_bytes: int
+    job_id: str
 
 
 class UnmarkedBackupsView(Wire):
@@ -67,6 +65,8 @@ class UnmarkedBackupsView(Wire):
     backups: list[UnmarkedBackupView]
     #: A network share or a removable drive has no bin.
     recycle_bin: bool
+    #: The backup folder they are in; empty when it cannot be reached.
+    folder: str = ""
 
 
 class RestoreResult(Wire):
@@ -78,12 +78,13 @@ class RestoreResult(Wire):
 
 
 class ContentPart(Wire):
-    """One folder a backup can carry beside the database, and what it holds right now."""
+    """One folder a backup can carry beside the database, and what it held when last measured."""
 
     name: str
     label: str
-    files: int
-    bytes: int
+    #: Null until the folder has been measured once.
+    files: int | None
+    bytes: int | None
     included: bool
 
 
@@ -91,6 +92,8 @@ class ContentsView(Wire):
     """What the next backup would hold beside the database. The screen says it in one sentence."""
 
     parts: list[ContentPart]
+    #: The folders are being measured now; a part's figures follow.
+    measuring: bool
 
 
 # --- libraries ------------------------------------------------------------------------------
@@ -172,9 +175,11 @@ class DuplicatePlan(Wire):
     """What the Duplicate form says before anything is pressed."""
 
     folder: str
-    records_bytes: int
-    pictures_bytes: int
+    #: None until the folders have been measured; `measuring` says a walk is under way.
+    records_bytes: int | None
+    pictures_bytes: int | None
     free_bytes: int
+    measuring: bool
     refusal: str | None = None
 
 

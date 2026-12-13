@@ -4,7 +4,8 @@
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
 	import { onMount } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { whenNear } from '$lib/grid/near';
 	import { api } from '$lib/api/client';
 	import * as facts from '$lib/library/facts';
 	import Icon from '$lib/components/Icon.svelte';
@@ -95,6 +96,8 @@
 	/* One cover per folder, for the picture view, fetched as a folder is drawn. */
 	const covers = new SvelteMap<string, string | null>();
 	const asked = new Set<string>();
+	/* The folders whose tile has come near the screen; only those mount their still. */
+	const nearTiles = new SvelteSet<string>();
 
 	onMount(() => void load());
 
@@ -377,13 +380,14 @@
 		if (moved.length > 0) await load();
 	}
 
-	/** One picture to stand for a folder, in the picture view. Asked once per folder, ever. */
+	/** One picture to stand for a folder, in the picture view. Asked once per folder, ever, and
+	 * for its first file alone: the files under it are not counted for a cover. */
 	async function coverFor(folder: Folder): Promise<void> {
 		if (asked.has(folder.id)) return;
 		asked.add(folder.id);
 		try {
 			const page = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-				query: { in: nameFor(folder), limit: '1' }
+				query: { in: nameFor(folder), limit: '1', counted: 'false' }
 			});
 			const first = page.items.find((item) => item.thumb && !item.concealed);
 			// Through the one address a tile's still uses, so a still cut again is fetched again.
@@ -393,9 +397,11 @@
 		}
 	}
 
+	// Only a tile near the screen asks for its cover, so a folder of many folders asks for the
+	// covers somebody can see.
 	$effect(() => {
 		if (view !== 'thumbs') return;
-		for (const folder of children) void coverFor(folder);
+		for (const folder of children) if (nearTiles.has(folder.id)) void coverFor(folder);
 	});
 
 	/* Making a folder, renaming one and moving one: the server decides whether Sift may change
@@ -613,10 +619,17 @@
 		onpointermove={() => void tallyFor(folder)}
 	>
 		{#if view === 'thumbs'}
-			<span class="art">
-				{#if covers.get(folder.id)}
+			<!-- The still is mounted once its tile nears the screen, so a long list asks for the
+			     pictures somebody can see. -->
+			<span class="art" {@attach whenNear(() => nearTiles.add(folder.id))}>
+				{#if nearTiles.has(folder.id) && covers.get(folder.id)}
 					<!-- A still that will not load falls back to the folder's glyph. -->
-					<img src={covers.get(folder.id)} alt="" onerror={() => covers.set(folder.id, null)} />
+					<img
+						src={covers.get(folder.id)}
+						alt=""
+						decoding="async"
+						onerror={() => covers.set(folder.id, null)}
+					/>
 				{:else}
 					<Icon name="folder" size={20} />
 				{/if}

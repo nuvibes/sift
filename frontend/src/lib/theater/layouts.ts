@@ -16,16 +16,7 @@ export type Shape = Omit<components['schemas']['ShapeBody'], 'slots'> & { slots:
 /** Which way a feed puts another; the ladder ignores it, but a gesture may name a side. */
 export type Direction = 'left' | 'right' | 'up' | 'down';
 
-export type LayoutId =
-	| 'single'
-	| 'side_by_side'
-	| 'stacked'
-	| 'side_by_side_by_side'
-	| 'grid'
-	| 'center_stage'
-	| 'center_stage_two'
-	| 'center_stage_three'
-	| 'center_stage_grid';
+export type LayoutId = 'single' | 'side_by_side' | 'stacked' | 'side_by_side_by_side' | 'grid';
 
 export interface Layout {
 	id: LayoutId;
@@ -33,17 +24,11 @@ export interface Layout {
 	/** What the label's letter stands for, shown when a row is pointed at. */
 	tooltip?: string;
 	shape: Shape;
-	/** How many previews this layout opens with under the wall: a strip, not part of the grid. */
-	strip?: number;
 }
 
 function at(row: number, col: number, rowSpan = 1, colSpan = 1): Slot {
 	return { row, col, rowSpan, colSpan };
 }
-
-/** How many previews a Stage View layout opens with; `MOST_CELLS` is the real ceiling. */
-const MOST_PREVIEWS = 5;
-export const MOST_IN_FOCUS = 4;
 
 /* Named rows by columns, except the two pairs: (P) side by side for portrait, (L) stacked for
 landscape. */
@@ -71,37 +56,14 @@ export const LAYOUTS: readonly Layout[] = [
 		id: 'grid',
 		label: 'Grid 2x2',
 		shape: { rows: 2, cols: 2, slots: [at(0, 0), at(0, 1), at(1, 0), at(1, 1)] }
-	},
-	/* One in focus and five waiting under it; the shape is the focus half only. */
-	{
-		id: 'center_stage',
-		label: 'Stage View 1x1',
-		shape: { rows: 1, cols: 1, slots: [at(0, 0)] },
-		strip: MOST_PREVIEWS
-	},
-	/* The same strip over each of the three walls the picker offers. */
-	{
-		id: 'center_stage_two',
-		label: 'Stage View 1x2',
-		shape: { rows: 1, cols: 2, slots: [at(0, 0), at(0, 1)] },
-		strip: MOST_PREVIEWS
-	},
-	{
-		id: 'center_stage_three',
-		label: 'Stage View 1x3',
-		shape: { rows: 1, cols: 3, slots: [at(0, 0), at(0, 1), at(0, 2)] },
-		strip: MOST_PREVIEWS
-	},
-	{
-		id: 'center_stage_grid',
-		label: 'Stage View 2x2',
-		shape: { rows: 2, cols: 2, slots: [at(0, 0), at(0, 1), at(1, 0), at(1, 1)] },
-		strip: MOST_PREVIEWS
 	}
 ];
 
-/** The most cells a wall may hold: nine keys, and a browser's six connections per origin. */
-export const MOST_CELLS = 9;
+/**
+ * The most cells a wall may hold, and so the most videos it streams at once: the largest layout's.
+ * A browser opens about six connections to one server, so a wall past that queues every request.
+ */
+export const MOST_CELLS = 4;
 
 /* Three side by side: a wall of one is a player with extra steps. */
 export const OPENING: Shape = { rows: 1, cols: 3, slots: [at(0, 0), at(0, 1), at(0, 2)] };
@@ -148,102 +110,6 @@ function covers(slot: Slot, row: number, col: number): boolean {
 	);
 }
 
-/** Whether anything at all covers this position. */
-function taken(shape: Shape, row: number, col: number): boolean {
-	return shape.slots.some((slot) => covers(slot, row, col));
-}
-
-/** Whether every position of this rectangle is free. */
-function clear(shape: Shape, row: number, col: number, rowSpan: number, colSpan: number): boolean {
-	if (row < 0 || col < 0 || row + rowSpan > shape.rows || col + colSpan > shape.cols) return false;
-	for (let r = row; r < row + rowSpan; r += 1) {
-		for (let c = col; c < col + colSpan; c += 1) {
-			if (taken(shape, r, c)) return false;
-		}
-	}
-	return true;
-}
-
-/**
- * Grow cells into any hole, until there are none: by whole edges, in a fixed order (left, up,
- * right, down), so a wall heals the same way every time.
- */
-export function fill(shape: Shape): Shape {
-	const next = copy(shape);
-	let changed = true;
-	while (changed) {
-		changed = false;
-		for (let row = 0; row < next.rows && !changed; row += 1) {
-			for (let col = 0; col < next.cols && !changed; col += 1) {
-				if (taken(next, row, col)) continue;
-				// The slot on each side, and whether its whole edge can move into the space.
-				const left = next.slots.find((s) => s.col + s.colSpan === col && covers(s, row, col - 1));
-				if (left && clear(next, left.row, col, left.rowSpan, 1)) {
-					left.colSpan += 1;
-					changed = true;
-					continue;
-				}
-				const above = next.slots.find((s) => s.row + s.rowSpan === row && covers(s, row - 1, col));
-				if (above && clear(next, row, above.col, 1, above.colSpan)) {
-					above.rowSpan += 1;
-					changed = true;
-					continue;
-				}
-				const right = next.slots.find((s) => s.col === col + 1 && covers(s, row, col + 1));
-				if (right && clear(next, right.row, col, right.rowSpan, 1)) {
-					right.col -= 1;
-					right.colSpan += 1;
-					changed = true;
-					continue;
-				}
-				const below = next.slots.find((s) => s.row === row + 1 && covers(s, row + 1, col));
-				if (below && clear(next, row, below.col, 1, below.colSpan)) {
-					below.row -= 1;
-					below.rowSpan += 1;
-					changed = true;
-				}
-			}
-		}
-	}
-	return next;
-}
-
-/** Drop any track nothing sits in, so removing a cell does not leave a stripe of empty wall. */
-export function tighten(shape: Shape): Shape {
-	const next = copy(shape);
-	for (let row = next.rows - 1; row >= 0; row -= 1) {
-		let empty = true;
-		for (let col = 0; col < next.cols; col += 1) {
-			if (taken(next, row, col)) {
-				empty = false;
-				break;
-			}
-		}
-		if (!empty) continue;
-		for (const slot of next.slots) {
-			if (slot.row > row) slot.row -= 1;
-			else if (slot.row + slot.rowSpan > row) slot.rowSpan -= 1;
-		}
-		next.rows -= 1;
-	}
-	for (let col = next.cols - 1; col >= 0; col -= 1) {
-		let empty = true;
-		for (let row = 0; row < next.rows; row += 1) {
-			if (taken(next, row, col)) {
-				empty = false;
-				break;
-			}
-		}
-		if (!empty) continue;
-		for (const slot of next.slots) {
-			if (slot.col > col) slot.col -= 1;
-			else if (slot.col + slot.colSpan > col) slot.colSpan -= 1;
-		}
-		next.cols -= 1;
-	}
-	return next;
-}
-
 /** The ladder: the shapes a wall grows through, indexed by how many cells it has now. */
 const LADDER: readonly LayoutId[] = ['single', 'side_by_side', 'side_by_side_by_side', 'grid'];
 
@@ -259,20 +125,16 @@ export function grown(shape: Shape): Shape | null {
 
 /**
  * Take one feed off the wall, keeping the last: the count decides as in `grown`, so a wall comes
- * down the rungs it went up. `tighten` and `fill` serve a custom shape of more than four.
+ * down the rungs it went up.
  */
 export function remove(shape: Shape, index: number): Shape {
 	if (shape.slots.length <= 1 || shape.slots[index] === undefined) return shape;
-	const rung = LADDER[shape.slots.length - 2];
-	if (rung !== undefined) return copy(layout(rung).shape);
-	const next = copy(shape);
-	next.slots.splice(index, 1);
-	return fill(tighten(next));
+	return copy(layout(LADDER[shape.slots.length - 2]).shape);
 }
 
-/** Whether Sift ships this shape; the strip counts, or Center Stage would be a wall of one. */
-export function named(shape: Shape, strip = 0): LayoutId | null {
-	const same = LAYOUTS.find((one) => same_shape(one.shape, shape) && (one.strip ?? 0) === strip);
+/** Whether Sift ships this shape. */
+export function named(shape: Shape): LayoutId | null {
+	const same = LAYOUTS.find((one) => same_shape(one.shape, shape));
 	return same?.id ?? null;
 }
 

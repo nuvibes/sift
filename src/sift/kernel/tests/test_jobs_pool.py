@@ -10,6 +10,7 @@ import sys
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
@@ -1695,6 +1696,47 @@ async def test_an_idle_worker_claims_a_row_put_off_when_it_comes_due(job_queue: 
         await pool.stop()
 
 
+@pytest.mark.integration
+async def test_a_retime_has_an_idle_worker_measure_its_wait_again_and_claim_nothing(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A row put off to a moment ends the wait only to read the next due moment again."""
+    asked: list[float | None] = []
+    due = job_queue.seconds_until_due
+
+    async def counted() -> float | None:
+        answer = await due()
+        asked.append(answer)
+        return answer
+
+    monkeypatch.setattr(job_queue, "seconds_until_due", counted)
+    claims: list[str] = []
+    claim = job_queue.claim
+
+    async def claimed(*args: Any, **kwargs: Any) -> Any:
+        claims.append("claim")
+        return await claim(*args, **kwargs)
+
+    monkeypatch.setattr(job_queue, "claim", claimed)
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=60.0, watchdog=False)
+    await pool.start()
+    try:
+        for _ in range(100):
+            if pool._waking.idle_workers:
+                break
+            await asyncio.sleep(0.01)
+        before = (len(asked), len(claims))
+        pool._waking.retime()
+        for _ in range(100):
+            if len(asked) > before[0] and pool._waking.idle_workers:
+                break
+            await asyncio.sleep(0.01)
+        assert len(asked) == before[0] + 1
+        assert len(claims) == before[1], "a retime claimed"
+    finally:
+        await pool.stop()
+
+
 async def test_a_cap_raised_wakes_every_idle_worker(job_queue: JobQueue) -> None:
     """Work held at a cap names no arrival when the cap is raised: every idle worker claims."""
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=60.0, limits={"probe": 1})
@@ -1706,3 +1748,90 @@ async def test_a_cap_raised_wakes_every_idle_worker(job_queue: JobQueue) -> None
     assert woken == ["all"]
     pool.reconcile(limits={"probe": 2})
     assert woken == ["all", "all"], "a cap lifted"
+
+
+# --- a stop tells what is running ----------------------------------------------------------------
+
+
+@pytest.mark.integration
+async def test_a_stop_hands_a_paged_job_back_between_its_pages_and_the_next_start_goes_on(
+    job_queue: JobQueue,
+) -> None:
+    """Told at the stop, not at its grace: a job that checks `called_off` between its pages ends at
+    the next one, its row handed back with its attempt, never failed; the next start goes on from
+    the page after the last it kept."""
+    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+
+    kept: list[int] = []
+    told: list[str | None] = []
+    in_page = asyncio.Event()
+    page_done = asyncio.Event()
+
+    async def paged(context: JobContext) -> None:
+        for page in range(len(kept), 4):
+            if context.called_off():
+                told.append(context.stopping())
+                raise JobCanceled("handed back between pages")
+            in_page.set()
+            await page_done.wait()
+            kept.append(page)
+
+    register_handler("paged", paged, name="Test job")
+    job_id = await job_queue.enqueue("paged")
+    # A grace far longer than the test, so only the word ends the job inside it.
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, shutdown_grace=60)
+    await pool.start()
+    await asyncio.wait_for(in_page.wait(), 5)
+    stopping = asyncio.create_task(pool.stop())
+    await asyncio.sleep(0.05)
+    page_done.set()
+    await asyncio.wait_for(stopping, 5)
+
+    assert (kept, told) == ([0], [STOP_TO_HAND_BACK])
+    row = await job_queue.get(job_id)
+    assert row is not None
+    assert (row.state, row.attempts, row.error) == (JobState.QUEUED, 0, None)
+
+    again = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    await again.start()
+    await wait_for_state(job_queue, job_id, JobState.DONE)
+    await again.stop()
+    assert kept == [0, 1, 2, 3]
+
+
+@pytest.mark.unit
+def test_a_stop_told_to_a_job_outlasts_a_heartbeat_and_gives_way_to_a_cancel() -> None:
+    from sift.kernel.jobs import STOP_TO_CANCEL, STOP_TO_HAND_BACK, STOP_TO_PAUSE
+
+    context = JobContext(job=_a_job("scan"), worker_id=WORKER, queue=None)  # type: ignore[arg-type]
+    said: list[bool] = []
+    for word in (None, STOP_TO_PAUSE, STOP_TO_CANCEL):
+        context.told_to_stop(word)
+        said.append(context.called_off())
+    assert said == [False, False, True]
+
+    context.told_to_stop(None)
+    context.told_to_stop(STOP_TO_HAND_BACK)
+    for word in (None, STOP_TO_PAUSE):
+        context.told_to_stop(word)
+        assert (context.stopping(), context.called_off()) == (STOP_TO_HAND_BACK, True)
+    context.told_to_stop(STOP_TO_CANCEL)
+    assert context.stopping() == STOP_TO_CANCEL
+
+
+async def test_a_job_that_beats_between_its_pages_is_handed_back_at_its_next_beat(
+    job_queue: JobQueue,
+) -> None:
+    """Every job that calls `raise_if_canceled` between its pages hears a stop there."""
+    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+
+    noop_handler("scan")
+    await job_queue.enqueue("scan")
+    job = await job_queue.claim(WORKER)
+    assert job is not None
+    context = JobContext(job=job, worker_id=WORKER, queue=job_queue)
+    await context.raise_if_canceled()
+    context.told_to_stop(STOP_TO_HAND_BACK)
+
+    with pytest.raises(JobCanceled, match="handed back"):
+        await context.raise_if_canceled()

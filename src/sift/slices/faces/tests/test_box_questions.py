@@ -38,7 +38,6 @@ from sift.slices.faces.tests.test_service import (  # noqa: F401 (fixtures)
     clip,
     install_reader,
     library,
-    restore_pipeline,
 )
 from sift.slices.workbench.store import Store as WorkbenchStore
 

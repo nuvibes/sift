@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from sift.kernel.access.constraints import (
     NO_FILTER,
@@ -36,6 +37,7 @@ from sift.kernel.access.repository.views import (
 from sift.kernel.access.repository.walls import _one_seam, plain_order
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.sql_splice import splice
 
 
 def username_sites_of(asset_filter: AssetFilter) -> str | None:
@@ -66,6 +68,39 @@ _PEOPLE_BY_IDS = _one_seam(
     "AND (:person_ids IS NULL OR p.id IN (SELECT value FROM json_each(:person_ids)))",
     "AND p.id IN (SELECT value FROM json_each(:person_ids))",
 )
+
+#: Everybody with reference faces this viewer may be shown, as the unfiltered wall reads them, one
+#: page in the order of their names; beside each row how many match and how many of those may
+#: leave the machine. The wall's rules decide who is visible, `face_reference_counts` who is known.
+_KNOWN_PEOPLE = splice(
+    """
+SELECT v.*, k.faces AS known_faces, k.starters AS known_starters,
+       COUNT(*) OVER () AS known_total,
+       SUM(k.faces > 0 AND NOT (v.keep_local OR v.keep_from_swaps)) OVER () AS known_shareable
+  FROM ({{WALL}}) AS v
+  JOIN face_reference_counts k ON k.person_id = v.id
+  JOIN people n ON n.id = v.id
+ WHERE (:known_name = '' OR n.name LIKE :known_like ESCAPE '\\')
+ ORDER BY COALESCE(n.name_sort, n.name), v.id
+ LIMIT :known_limit OFFSET :known_offset
+""",
+    WALL=_one_seam(
+        people_query(_POINT_WHERE),
+        "people_query",
+        "AND (:person_ids IS NULL OR p.id IN (SELECT value FROM json_each(:person_ids)))",
+        "AND p.id IN (SELECT person_id FROM face_reference_counts)",
+    ),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class KnownPeoplePage:
+    """One page of `known_people_page`: each person with her reference faces and starters, and
+    how many people match and may be shared in all."""
+
+    people: list[tuple[PersonSuggestion, int, int]]
+    total: int
+    shareable: int
 
 
 class PeopleReads(RepositoryCore):
@@ -291,6 +326,43 @@ class PeopleReads(RepositoryCore):
                 one = _suggested(row)
                 found[one.id] = one
         return found
+
+    async def known_people_page(
+        self, viewer: Viewer, *, name: str = "", offset: int = 0, limit: int | None = None
+    ) -> KnownPeoplePage:
+        """The people with reference faces this viewer may be shown, named like `name` anywhere,
+        ordered by name and paged in the statement: `limit` None is everyone. Named as a by-id read
+        names them, so a person the walls draw as a locked tile keeps her name here too."""
+        params = (
+            self._unfiltered()
+            | self._person_params(viewer, person_id=None, limit=-1)
+            | {
+                "by_id": 1,
+                "known_name": name,
+                "known_like": _like_anywhere(name),
+                "known_limit": -1 if limit is None else max(0, limit),
+                "known_offset": max(0, offset),
+            }
+        )
+        rows = await self._db.fetch_all(_KNOWN_PEOPLE, params)
+        if not rows and offset > 0:
+            # Past the end: the totals ride on the rows, so one row of the first page says them.
+            first = await self._db.fetch_all(
+                _KNOWN_PEOPLE, params | {"known_limit": 1, "known_offset": 0}
+            )
+            return KnownPeoplePage(
+                people=[],
+                total=int(first[0]["known_total"]) if first else 0,
+                shareable=int(first[0]["known_shareable"] or 0) if first else 0,
+            )
+        return KnownPeoplePage(
+            people=[
+                (_suggested(row), int(row["known_faces"]), int(row["known_starters"]))
+                for row in rows
+            ],
+            total=int(rows[0]["known_total"]) if rows else 0,
+            shareable=int(rows[0]["known_shareable"] or 0) if rows else 0,
+        )
 
     async def resolve_alias_targets(
         self, viewer: Viewer, term: str, *, limit: int = 20

@@ -164,6 +164,8 @@ def test_the_excuses_are_all_still_delayed_job_types() -> None:
 PROCESS_LOOPS: dict[str, str] = {
     "db.log_keeper": "The write-ahead checkpoint",
     "db.statistics_keeper": "the statistics refresh",
+    # Once, behind the start, when no schema step ran and so none refreshed the counts.
+    "db.statistics_owed": "the statistics refresh",
     "insights.rollup": "slices/insights/rollup.py",
     "tasks.keep_awake": "the keep-awake request",
     "performance.when_quiet": "the look for a quiet moment",

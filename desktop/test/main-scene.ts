@@ -37,6 +37,9 @@ const makeScene = () => ({
   }[],
   note: null as DataLocations | null,
   opening: null as DataLocations | null,
+  /* What Node's fetch was asked, and what it answers next. */
+  fetched: [] as string[],
+  answers: [] as Response[],
   notesTaken: [] as string[],
   startFailures: [] as Error[],
   listenAnswer: true,
@@ -383,6 +386,14 @@ export async function boot(
   const { fresh } = await import("../src/settings");
   electron.resetElectronStub();
   scene.settings = { ...fresh(), ...settings };
+  /* Node's own fetch, which the door sends with, answered from the scene: a test never reaches a
+     real port, and the one Sift listens on least of all. */
+  vi.stubGlobal("fetch", async (url: string | URL) => {
+    scene.fetched.push(String(url));
+    const next = scene.answers.shift();
+    if (next === undefined) throw new Error("no network in a test");
+    return next;
+  });
   before(electron);
   await import("../src/main");
   await settle();
@@ -438,6 +449,8 @@ export function resetScene(): void {
   scene.moveOutcome = { ok: true, locations: OTHER, renamed: false };
   scene.uninstaller = [];
   scene.opening = null;
+  scene.fetched = [];
+  scene.answers = [];
   scene.trays = [];
   scene.openedIn = [];
   scene.openInWorks = true;

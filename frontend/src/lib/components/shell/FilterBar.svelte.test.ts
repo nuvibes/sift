@@ -45,6 +45,13 @@ vi.mock('$lib/api/client', () => ({
 			   wall of people now, and a mock that answered only files would leave every column on
 			   that wall empty, and an empty column draws nothing to click, which is the half of
 			   this file that matters. */
+			/* A wall of files asks its columns together, one answer per column asked. */
+			if (path === '/assets/facets/columns') {
+				const columns = [options?.query?.facet ?? ''].flat().map(String);
+				return {
+					columns: columns.map((facet) => ({ facet, values: [{ value: 'runway', count: 3 }] }))
+				};
+			}
 			if (path.endsWith('/facets')) {
 				/*
 				 * One column answers with the word under test and every other with its own: the row
@@ -718,8 +725,8 @@ describe('what the columns are counted against', () => {
 			.mocked(api.get)
 			.mock.calls.find(
 				([path, options]) =>
-					path === '/assets/facets' &&
-					(options as { query?: Record<string, unknown> })?.query?.facet === 'tags'
+					path === '/assets/facets/columns' &&
+					[(options as { query?: Record<string, unknown> })?.query?.facet].flat().includes('tags')
 			);
 		expect(asked, 'no column was counted at all, so this proves nothing').toBeTruthy();
 		expect((asked?.[1] as { query?: Record<string, unknown> })?.query?.people).toEqual([
@@ -1250,11 +1257,11 @@ describe('a wall of things reads a refusal and the words as the wall of files do
 		flushSync();
 	}
 
-	/** The query the panel sent with its count of one column. */
+	/** The query the panel sent with its count of one column, alone or with the others. */
 	function countedWith(path: string): Record<string, unknown> | undefined {
 		const asked = vi
 			.mocked(api.get)
-			.mock.calls.filter(([where]) => where === path)
+			.mock.calls.filter(([where]) => where === path || where === `${path}/columns`)
 			.at(-1);
 		return (asked?.[1] as { query?: Record<string, unknown> } | undefined)?.query;
 	}

@@ -316,6 +316,9 @@ async def test_a_card_this_user_emptied_is_an_achievement(library: Library) -> N
     library.board.register(Pile("folders", 0, title="Folders to review"))
     library.board.register(Pile("shoots", 0))
     await library.decision("folders", noon(TODAY - timedelta(days=2)))
+    # Not judged until the board has answered once: the page never surveys it.
+    assert await achieved(library) == []
+    await library.board.board(library.admin)
 
     heads = await achieved(library)
     assert [(head.period, head.span) for head in heads] == [
@@ -386,6 +389,7 @@ async def test_a_decision_recorded_under_a_receipt_only_name_credits_its_groups_
     library.board.register_reverser(ReceiptsOnly("elsewhere", "other"))
     library.board.register_reverser(ReceiptsOnly("loose", None))
     await library.decision("identified", noon(TODAY - timedelta(days=1)))
+    await library.board.board(library.admin)
 
     cards = await library.path._cards(library.admin)
     assert [(card.lead.name, card.names) for card in cards] == [("faces", ["faces", "identified"])]

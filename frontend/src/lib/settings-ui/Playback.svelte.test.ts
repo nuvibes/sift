@@ -44,7 +44,6 @@ function setting(key: string, label: string, extra: Record<string, unknown> = {}
 
 const THEATER_KEYS = [
 	'theater.layout',
-	'theater.center_stage',
 	'theater.autoplay',
 	'theater.timer_seconds',
 	'theater.resume'
@@ -56,7 +55,6 @@ const SECTIONS = [
 		name: 'Theater',
 		settings: [
 			setting('theater.layout', 'Default layout when Theater opens'),
-			setting('theater.center_stage', 'When a preview comes up'),
 			setting('theater.autoplay', 'Start playing when Theater opens'),
 			setting('theater.timer_seconds', 'Play the next file after'),
 			setting('theater.resume', 'Pick up where you left off')
@@ -149,7 +147,7 @@ it("stands the remote switch on and still in Sift's app, which is always offered
 
 it("draws the default layout's shapes as the wall's own Layouts chooser does", async () => {
 	/* The same choice as the Layouts menu on the wall, so the same pictures: a list of "1x3" and
-	   "Center stage 2x2" in words beside it would be the same question asked two ways. */
+	   "Grid 2x2" in words beside it would be the same question asked two ways. */
 	const layout = setting('theater.layout', 'Default layout when Theater opens', {
 		value: 'grid',
 		default: 'side_by_side_by_side',

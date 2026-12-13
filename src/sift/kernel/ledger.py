@@ -258,6 +258,35 @@ async def record_event(
     return event_id
 
 
+# Only a receipt nobody has taken back: a line taken back says what it took back.
+_EXTEND = (
+    "UPDATE workbench_decisions SET title = ?, payload = ?"
+    " WHERE id = ? AND queue <> ? AND reversed_at IS NULL"
+)
+
+
+async def extend_receipt(
+    connection: Connection,
+    receipt_id: str,
+    *,
+    title: str,
+    payload: str,
+    subjects: Sequence[Subject],
+) -> bool:
+    """Add to a receipt an act that runs a while writes as it goes: its sentence and payload as
+    they read now, and the subjects it has reached since. False, and nothing written, when the
+    receipt is not there or has been taken back: the caller opens a new one."""
+    named, _ = await _named(connection, list(subjects), None)
+    cursor = await connection.execute(_EXTEND, (title, payload, receipt_id, LEDGER_QUEUE))
+    if not cursor.rowcount:
+        return False
+    await connection.executemany(
+        _RECORD_SUBJECT,
+        [(receipt_id, one.kind, one.id, one.name) for one in named],
+    )
+    return True
+
+
 def _refuse_actor(actor: Actor, verb: str) -> None:
     if verb not in VERBS:
         raise LedgerError(

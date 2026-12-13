@@ -11,7 +11,7 @@ import pytest
 
 from sift.kernel.config import Settings
 from sift.slices.faces import crop as cropping
-from sift.slices.faces import tuning
+from sift.slices.faces import fitting, tuning
 from sift.slices.faces.crop import CHIP_SIZE, LANDMARK_TEMPLATE, AlignmentError
 from sift.slices.faces.models import Box
 from sift.slices.faces.tests.conftest import draw_face, noisy_frame
@@ -28,7 +28,7 @@ def test_the_transform_carries_the_landmarks_onto_the_template() -> None:
     """The property alignment exists for, stated directly."""
     source = TEMPLATE * 2.0 + np.array([40.0, 25.0])
 
-    matrix = cropping.similarity_transform(source, TEMPLATE)
+    matrix = fitting.similarity_transform(source, TEMPLATE)
     moved = (np.hstack([source, np.ones((5, 1))]) @ matrix.T)[:, :2]
 
     assert np.allclose(moved, TEMPLATE, atol=1e-6)
@@ -39,7 +39,7 @@ def test_a_rotated_face_comes_out_upright() -> None:
     turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
     source = TEMPLATE @ turn.T
 
-    matrix = cropping.similarity_transform(source, TEMPLATE)
+    matrix = fitting.similarity_transform(source, TEMPLATE)
     moved = (np.hstack([source, np.ones((5, 1))]) @ matrix.T)[:, :2]
 
     assert np.allclose(moved, TEMPLATE, atol=1e-6)
@@ -51,19 +51,19 @@ def test_a_mirrored_arrangement_is_not_fitted_by_flipping_the_face() -> None:
     mirrored = TEMPLATE.copy()
     mirrored[:, 0] = 112.0 - mirrored[:, 0]
 
-    matrix = cropping.similarity_transform(mirrored, TEMPLATE)
+    matrix = fitting.similarity_transform(mirrored, TEMPLATE)
 
     assert np.linalg.det(matrix[:2, :2]) > 0
 
 
 def test_landmarks_all_in_one_place_cannot_describe_a_face() -> None:
     with pytest.raises(AlignmentError, match="same place"):
-        cropping.similarity_transform(np.zeros((5, 2)), TEMPLATE)
+        fitting.similarity_transform(np.zeros((5, 2)), TEMPLATE)
 
 
 def test_alignment_needs_exactly_five_landmarks() -> None:
     with pytest.raises(AlignmentError, match="five"):
-        cropping.similarity_transform(np.zeros((3, 2)), TEMPLATE)
+        fitting.similarity_transform(np.zeros((3, 2)), TEMPLATE)
 
 
 # --- resampling --------------------------------------------------------------------------------------
@@ -80,7 +80,7 @@ def test_an_aligned_face_is_the_square_the_model_expects() -> None:
         (box.x + 130.0, box.y + 150.0),
     )
 
-    aligned = cropping.align(frame, landmarks)
+    aligned = fitting.align(frame, landmarks)
 
     assert aligned.chip.shape == (CHIP_SIZE, CHIP_SIZE, 3)
     assert aligned.chip.dtype == np.uint8
@@ -91,7 +91,7 @@ def test_a_face_at_the_very_edge_gets_the_edge_repeated_rather_than_a_black_band
     frame = np.full((80, 80, 3), 190, dtype=np.uint8)
     landmarks = ((2.0, 4.0), (30.0, 4.0), (16.0, 16.0), (6.0, 28.0), (26.0, 28.0))
 
-    aligned = cropping.align(frame, landmarks)
+    aligned = fitting.align(frame, landmarks)
 
     assert aligned.chip.min() > 0
 
@@ -100,7 +100,7 @@ def test_resampling_can_be_asked_for_a_different_size() -> None:
     frame = noisy_frame(200, 200, seed=2)
     landmarks = ((40.0, 60.0), (120.0, 60.0), (80.0, 95.0), (50.0, 130.0), (110.0, 130.0))
 
-    assert cropping.align(frame, landmarks, size=64).chip.shape == (64, 64, 3)
+    assert fitting.align(frame, landmarks, size=64).chip.shape == (64, 64, 3)
 
 
 # --- how much of the square is really the picture ------------------------------------------------
@@ -116,7 +116,7 @@ def test_a_face_in_the_middle_of_the_frame_is_wholly_real() -> None:
         (230.0, 190.0),
     )
 
-    assert cropping.align(frame, landmarks).containment == 1.0
+    assert fitting.align(frame, landmarks).containment == 1.0
 
 
 def test_a_face_running_off_the_side_reports_how_much_of_it_was_invented() -> None:
@@ -124,7 +124,7 @@ def test_a_face_running_off_the_side_reports_how_much_of_it_was_invented() -> No
     frame = np.full((200, 200, 3), 190, dtype=np.uint8)
     landmarks = ((-30.0, 40.0), (30.0, 40.0), (0.0, 66.0), (-20.0, 92.0), (20.0, 92.0))
 
-    aligned = cropping.align(frame, landmarks)
+    aligned = fitting.align(frame, landmarks)
 
     assert 0.0 < aligned.containment < 0.8
 
@@ -133,16 +133,16 @@ def test_a_face_almost_entirely_outside_the_frame_reports_almost_nothing_real() 
     frame = np.full((200, 200, 3), 190, dtype=np.uint8)
     landmarks = ((-160.0, 40.0), (-100.0, 40.0), (-130.0, 66.0), (-150.0, 92.0), (-110.0, 92.0))
 
-    assert cropping.align(frame, landmarks).containment < 0.1
+    assert fitting.align(frame, landmarks).containment < 0.1
 
 
 def test_an_index_past_the_edge_folds_back_without_repeating_the_edge_itself() -> None:
     """`[a b c d e]` read past either end gives the picture mirrored, and no doubled edge."""
-    assert list(cropping._mirror(np.array([-1, -2, -3]), 5)) == [1, 2, 3]
-    assert list(cropping._mirror(np.array([5, 6, 7]), 5)) == [3, 2, 1]
-    assert list(cropping._mirror(np.array([0, 2, 4]), 5)) == [0, 2, 4]
+    assert list(fitting._mirror(np.array([-1, -2, -3]), 5)) == [1, 2, 3]
+    assert list(fitting._mirror(np.array([5, 6, 7]), 5)) == [3, 2, 1]
+    assert list(fitting._mirror(np.array([0, 2, 4]), 5)) == [0, 2, 4]
     # A picture one pixel wide has nothing to reflect into and must not divide by zero.
-    assert list(cropping._mirror(np.array([-3, 0, 7]), 1)) == [0, 0, 0]
+    assert list(fitting._mirror(np.array([-3, 0, 7]), 1)) == [0, 0, 0]
 
 
 def test_the_part_of_a_square_that_fell_outside_is_texture_rather_than_a_smear() -> None:
@@ -151,7 +151,7 @@ def test_the_part_of_a_square_that_fell_outside_is_texture_rather_than_a_smear()
     # Placed so the square reaches well past the left-hand edge.
     landmarks = ((-40.0, 90.0), (20.0, 90.0), (-10.0, 116.0), (-30.0, 142.0), (10.0, 142.0))
 
-    chip = cropping.align(frame, landmarks).chip
+    chip = fitting.align(frame, landmarks).chip
     band = chip[:, :6].astype(np.int64)
 
     spread = band.std(axis=1).mean()
@@ -162,7 +162,7 @@ def whole_square_containment(
     frame: np.ndarray, landmarks: tuple[tuple[float, float], ...]
 ) -> float:
     """The measure this replaced, over the whole square, kept so a test shows the difference."""
-    matrix = cropping.similarity_transform(np.array(landmarks, dtype=np.float64), TEMPLATE)
+    matrix = fitting.similarity_transform(np.array(landmarks, dtype=np.float64), TEMPLATE)
     rows, columns = np.mgrid[:CHIP_SIZE, :CHIP_SIZE]
     grid = np.stack([columns.ravel(), rows.ravel(), np.ones(CHIP_SIZE**2)], axis=-1)
     mapped = grid @ np.linalg.inv(matrix).T
@@ -182,7 +182,7 @@ def test_a_head_at_the_top_of_the_picture_is_not_scored_on_its_missing_hair() ->
     frame = noisy_frame(400, 400, seed=7)
     landmarks = ((170.0, 44.0), (230.0, 44.0), (200.0, 70.0), (180.0, 96.0), (220.0, 96.0))
 
-    aligned = cropping.align(frame, landmarks)
+    aligned = fitting.align(frame, landmarks)
 
     assert aligned.containment >= tuning.MIN_CONTAINMENT, (
         "a face whose only missing part is the hair above it was refused"
@@ -197,7 +197,7 @@ def test_a_face_cut_through_its_features_is_still_caught() -> None:
     frame = noisy_frame(400, 400, seed=8)
     landmarks = ((-10.0, 120.0), (50.0, 120.0), (20.0, 146.0), (0.0, 172.0), (40.0, 172.0))
 
-    aligned = cropping.align(frame, landmarks)
+    aligned = fitting.align(frame, landmarks)
 
     assert aligned.containment < tuning.MIN_CONTAINMENT
 

@@ -11,8 +11,11 @@ import numpy as np
 
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.log import timing_hook
+from sift.kernel.ml import steps
 from sift.kernel.ml.child import ChildRunner, ChildStopped, runtime_wont_start
 from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, Runner
+from sift.kernel.ml.steps import Step
 from sift.slices.semantic import weights
 
 FEATURE = "Search by meaning"
@@ -27,24 +30,15 @@ _PADDING = 0
 _PUNCTUATION = str.maketrans("", "", string.punctuation)
 
 #: Named, not by position: the FIRST output is per patch or per word, a confidently wrong shape.
-_POOLED = "pooler_output"
+POOLED = "pooler_output"
+
+#: A picture is prepared, read and scaled in the model's process; only its numbers come back.
+DESCRIBE = Step("sift.slices.semantic.prepare", "describe")
 
 
 def canonical(text: str) -> str:
     """A typed query as the word model was trained on: lower case, no punctuation, one space."""
     return " ".join(text.translate(_PUNCTUATION).lower().split())
-
-
-def prepare(frame: np.ndarray) -> np.ndarray:
-    """One decoded picture (height by width by colour bytes) as the model's batch of one."""
-    if frame.shape != (FRAME_SIZE, FRAME_SIZE, 3):
-        raise ValueError(
-            f"a picture for this model has to be {FRAME_SIZE} by {FRAME_SIZE} in colour, "
-            f"and this one is {frame.shape}"
-        )
-    pixels = frame.astype(np.float32) / 255.0
-    pixels = (pixels - 0.5) / 0.5
-    return np.transpose(pixels, (2, 0, 1))[None, ...].copy()
 
 
 def to_unit_length(values: np.ndarray) -> list[float]:
@@ -116,26 +110,39 @@ class Embedder:
         return await asyncio.to_thread(self._describe_pictures, list(frames))
 
     def _describe_pictures(self, frames: list[np.ndarray]) -> list[list[float]]:
-        """One frame at a time: a stacked batch normalises across frames, changing every vector."""
+        """One frame at a time: a stacked batch normalises across frames, changing every vector.
+
+        Each frame crosses as a block of shared memory and is prepared beside the model, so the
+        float input is never built in this process."""
         pictures, _, _ = weights.working_set(self._family)
-        loaded = self._runner.load(pictures)
-        described = []
-        for frame in frames:
-            output = self._runner.run(loaded, prepare(frame), outputs=[_POOLED])
-            described.append(to_unit_length(np.asarray(output[0]).reshape(-1)))
-        return described
+        self._runner.load(pictures)
+        params = {"family": self._family}
+        return [
+            np.asarray(
+                self._runner.step(DESCRIBE, steps.picture_frame(frame), params)["vector"]
+            ).tolist()
+            for frame in frames
+        ]
 
     # --- words ------------------------------------------------------------------------------
 
     async def describe_words(self, text: str) -> list[float]:
-        """Describe a typed query, off the event loop."""
-        return await asyncio.to_thread(self._describe_words, text)
+        """Describe a typed query, off the event loop; timed, as a new query waits on it."""
+        with timing_hook("semantic.words"):
+            return await asyncio.to_thread(self._describe_words, text)
+
+    async def load_words(self) -> None:
+        """Load the word model now, off the event loop, so the first typed query finds it."""
+        await asyncio.to_thread(self._load_words)
+
+    def _load_words(self) -> Loaded:
+        _, words, _ = weights.working_set(self._family)
+        return self._runner.load(words)
 
     def _describe_words(self, text: str) -> list[float]:
         symbols = np.array([self._symbols(text)], dtype=np.int64)
-        _, words, _ = weights.working_set(self._family)
-        loaded = self._runner.load(words)
-        output = self._runner.run(loaded, symbols, outputs=[_POOLED])
+        loaded = self._load_words()
+        output = self._runner.run(loaded, symbols, outputs=[POOLED])
         return to_unit_length(np.asarray(output[0]).reshape(-1))
 
     def _symbols(self, text: str) -> list[int]:

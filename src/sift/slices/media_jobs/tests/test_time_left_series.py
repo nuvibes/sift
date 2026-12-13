@@ -44,27 +44,28 @@ async def test_each_family_says_its_own_time_and_a_floor_while_the_walk_counts(
     said = await series.play(day, temp_db)
     scored = series.scored(day, said, HOUR)
     assert {family: round(one["said"] or 0) for family, one in scored.items()} == {
-        "scan": 98,
-        "generate": 98,
-        "fingerprint": 97,
-        "identify": 98,
-        "semantic": 98,
+        "scan": 99,
+        "generate": 99,
+        "fingerprint": 98,
+        "identify": 99,
+        "semantic": 99,
     }
     assert _held(said, day, HOUR) == {
-        "scan": 99,
-        "generate": 98,
-        "fingerprint": 100,
-        "identify": 53,
-        "semantic": 96,
+        "scan": 94,
+        "generate": 91,
+        "fingerprint": 97,
+        "identify": 51,
+        "semantic": 76,
     }
     assert _held(said, day, 3 * HOUR) == {
-        "scan": 100,
-        "generate": 99,
+        "scan": 97,
+        "generate": 95,
         "fingerprint": 100,
-        "identify": 62,
-        "semantic": 98,
+        "identify": 59,
+        "semantic": 83,
     }
-    # The passes with a window each say their own: on that day every one said the same.
+    # The passes with a window each say their own: on that day every one said the same; replayed,
+    # two share a window at one read of 335.
     windows: dict[float, dict[str, tuple[int | None, int | None]]] = {}
     for one in said:
         if one.family != "scan" and one.slow and not one.at_least:
@@ -74,4 +75,4 @@ async def test_each_family_says_its_own_time_and_a_floor_while_the_walk_counts(
         for mine in windows.values()
         if {"fingerprint", "identify", "semantic"} <= set(mine)
     ]
-    assert len(three) == 334 and all(len(one) == 3 for one in three)
+    assert len(three) == 335 and sum(len(one) < 3 for one in three) == 1

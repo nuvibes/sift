@@ -29,7 +29,13 @@ export const BANDS: readonly BandHeading[] = [
 
 /** The band a queue belongs in, or the last one when this build has never heard of it. */
 export function bandsOf<
-	T extends { name: string; band: string; pending: boolean; group: string | null; count: number }
+	T extends {
+		name: string;
+		band: string;
+		pending: boolean;
+		group: string | null;
+		count: number | null;
+	}
 >(queues: readonly T[]): { heading: BandHeading; cards: Card<T>[] }[] {
 	const known = new Set(BANDS.map((one) => one.name));
 	const last = BANDS[BANDS.length - 1];
@@ -43,11 +49,11 @@ export function bandsOf<
 			/* A second card for a group already on the board JOINS it rather than sitting beside
 			 * it. */
 			joined.queues.push(queue);
-			joined.count += queue.count;
+			joined.count += queue.count ?? 0;
 			continue;
 		}
 		const where = known.has(queue.band) ? queue.band : last.name;
-		const card: Card<T> = { lead: queue, queues: [queue], count: queue.count };
+		const card: Card<T> = { lead: queue, queues: [queue], count: queue.count ?? 0 };
 		held.get(where)?.push(card);
 		if (queue.group) byGroup.set(queue.group, card);
 	}
@@ -67,8 +73,19 @@ export interface Card<T> {
 	lead: T;
 	/** Every queue on it, the first queue first, with the group's records last. */
 	queues: T[];
-	/** What is waiting across the ones that are WORK. */
+	/** What is waiting across the ones that are WORK and counted; one not counted yet adds nothing
+	 * (`counting`). */
 	count: number;
+}
+
+/** Whether a card's figure is still to come: one of its work queues has never been counted. */
+export function counting(card: { queues: { pending: boolean; count: number | null }[] }): boolean {
+	return card.queues.some((one) => one.pending && one.count === null);
+}
+
+/** Every queue name on a card whose answer is not this moment's, for the card's own request. */
+export function unsettledOf(card: { queues: { name: string; settled: boolean }[] }): string[] {
+	return card.queues.filter((one) => one.settled === false).map((one) => one.name);
 }
 
 /** What a card is called: the group's own name, or the queue's where it stands alone. */

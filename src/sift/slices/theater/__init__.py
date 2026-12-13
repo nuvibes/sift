@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Theater: several videos at the same time, each cell drawing from a query of its own.
 
-A wall of one to four cells, with or without previews, in one of the named shapes. Each cell holds a
+A wall of one to four cells, in one of the named shapes. Each cell holds a
 query, fills a run from it, plays through that run and moves on, on its own clock, with its own
 sound, and with a timeline of its own so a cell can be scrubbed and looped like an ordinary video.
 
@@ -16,7 +16,7 @@ together is the point of the surface, and one of the two engines refuses it outr
 
 from __future__ import annotations
 
-from sift.kernel.settings_registry import ReadBy, register_setting
+from sift.kernel.settings_registry import ReadBy, register_setting, remove_setting
 from sift.slices.theater import schema  # noqa: F401 (imported so the tables register themselves)
 from sift.slices.theater.router import router
 from sift.slices.theater.service import (
@@ -36,8 +36,11 @@ from sift.slices.theater.service import (
 LAYOUT_KEY = "theater.layout"
 AUTOPLAY_KEY = "theater.autoplay"
 TIMER_KEY = "theater.timer_seconds"
-CENTER_STAGE_KEY = "theater.center_stage"
 RESUME_KEY = "theater.resume"
+
+#: A wall's previews under its grid, and when one came up into it. Its stored value is dropped by
+#: the settings schema.
+PREVIEWS_REMOVED_KEY = "theater.center_stage"
 
 #: What each layout is called on screen, in the order the picker offers them, and in the picker's
 #: own words (`layouts.ts`), so a layout has one name on the wall and in Settings.
@@ -47,10 +50,6 @@ _OFFERED: tuple[str, ...] = (
     "side_by_side_by_side",
     "stacked",
     "grid",
-    "center_stage",
-    "center_stage_two",
-    "center_stage_three",
-    "center_stage_grid",
 )
 
 _LAYOUT_LABELS: tuple[str, ...] = (
@@ -59,10 +58,6 @@ _LAYOUT_LABELS: tuple[str, ...] = (
     "Grid 1x3",
     "Grid 1x2 (L)",
     "Grid 2x2",
-    "Stage View 1x1",
-    "Stage View 1x2",
-    "Stage View 1x3",
-    "Stage View 2x2",
 )
 
 register_setting(
@@ -82,25 +77,10 @@ register_setting(
     choice_labels=_LAYOUT_LABELS,
 )
 
-register_setting(
-    key=CENTER_STAGE_KEY,
-    # Drawn in the browser, like every other Theater preference. The server stores the word and has
-    # no use for it.
-    read_by=ReadBy.CLIENT,
-    scope="user",
-    default="pick",
-    section="Theater",
+remove_setting(
+    PREVIEWS_REMOVED_KEY,
     label="When a preview comes up",
-    help=(
-        "Stage View shows up to four videos in focus with previews under them. "
-        "Double-clicking a preview always brings it into focus."
-    ),
-    disclosure=(
-        "Something new means the next file in that preview's queue. Resuming after a pause, a "
-        "seek or a stall isn't a new file, so it doesn't bring a preview into focus."
-    ),
-    choices=("pick", "newest"),
-    choice_labels=("When I double-click it", "As soon as it starts something new"),
+    why="A wall holds only the cells of its grid, so there are no previews to bring up.",
 )
 
 register_setting(
@@ -144,13 +124,13 @@ register_setting(
 
 __all__ = [
     "AUTOPLAY_KEY",
-    "CENTER_STAGE_KEY",
     "END_BEHAVIOURS",
     "LAYOUT_CELLS",
     "LAYOUT_KEY",
     "MAX_TIMER_SECONDS",
     "MEDIA_KINDS",
     "ORDERINGS",
+    "PREVIEWS_REMOVED_KEY",
     "RESUME_KEY",
     "SERVICE",
     "TIMER_KEY",

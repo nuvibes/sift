@@ -1,7 +1,7 @@
 /*
  * WHAT "FILTER THIS" MEANS ON A WALL, and why the answer is not symmetrical.
  *
- * A wall has up to nine sources and none is the address, so the shared panel filters a CELL. It
+ * A wall has up to four sources and none is the address, so the shared panel filters a CELL. It
  * READS from the cell the keyboard is on (a count needs one query) and WRITES to every cell the
  * wall is addressing (the All chip). With one cell chosen the two agree. A function of the wall, so
  * this surprising asymmetry is held by a test without a mounted page.

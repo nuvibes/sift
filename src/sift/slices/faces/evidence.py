@@ -38,21 +38,16 @@ _CHUNK = 500
 # How far a pass got with each file: `no_faces` (looked, nobody) is the opposite of no row.
 _LOOKED_AT = "SELECT asset_id, status FROM face_scans WHERE asset_id IN (?*)"
 
-# The open groups over these files, by FILE, so one long clip does not outweigh many photographs.
-# `CROSS JOIN` fixes the join order, faces first by file, which is the whole cost.
-_PILES_OVER = """
-SELECT t.pile_id AS pile_id, t.asset_id AS asset_id, MIN(t.id) AS portrait
+# Every face of these files, once, for what a folder reader counts of them (`_FacesOf`): the open
+# groups by FILE, so one long clip does not outweigh many photographs; the people named, only by a
+# face that names its file (`NAMES_THE_FILE`); and every group a file's faces are in. The left
+# join keeps the faces first, by file, which is the whole cost.
+_FACES_OVER = """
+SELECT t.asset_id AS asset_id, t.id AS id, t.pile_id AS pile_id, t.person_id AS person_id,
+       t.attribution IN (?, ?) AS names_file, p.status = 'open' AS open
   FROM face_tracks t
-  CROSS JOIN face_piles p ON p.id = t.pile_id AND p.status = 'open'
- WHERE t.person_id IS NULL AND t.asset_id IN (?*)
- GROUP BY t.pile_id, t.asset_id
-"""
-
-# The people already named in these files: only a face that names its file (`NAMES_THE_FILE`).
-_NAMED_OVER = """
-SELECT DISTINCT t.person_id AS person_id, t.asset_id AS asset_id
-  FROM face_tracks t
- WHERE t.person_id IS NOT NULL AND t.asset_id IN (?*) AND t.attribution IN (?, ?)
+  LEFT JOIN face_piles p ON p.id = t.pile_id
+ WHERE t.asset_id IN (?*)
 """
 
 # Files with a face naming somebody else, or refused as this person, and none of hers. A file with
@@ -68,8 +63,6 @@ SELECT DISTINCT t.asset_id AS asset_id
                     WHERE o.asset_id = t.asset_id AND o.person_id IS ?)
 """
 
-# The groups of these files' faces: a file outside a folder's leading group dissents from it.
-_GROUPS_OF_FILES = "SELECT DISTINCT asset_id, pile_id FROM face_tracks WHERE asset_id IN (?*)"
 
 # The whole-library read per file; the newest moment counts each face's group's birth too, so a
 # rebuilt group moves its folders' stamps.
@@ -175,35 +168,26 @@ class FaceEvidence:
         status: dict[str, str] = {}
         piles_of: dict[str, dict[str, str]] = {}
         named_of: dict[str, set[str]] = {}
+        # Every group each file's faces are in: a file outside a folder's leading group dissents.
+        groups_of: dict[str, set[str | None]] = {}
         for batch in _batched(every):
             query, bound = in_clause(_LOOKED_AT, batch)
             for row in await self._db.fetch_all(query, bound):
                 status[str(row["asset_id"])] = str(row["status"])
-            query, bound = in_clause(_PILES_OVER, batch)
-            for row in await self._db.fetch_all(query, bound):
-                piles_of.setdefault(str(row["asset_id"]), {})[str(row["pile_id"])] = str(
-                    row["portrait"]
-                )
-            query, bound = in_clause(_NAMED_OVER, batch)
-            for row in await self._db.fetch_all(query, [*bound, *_NAMES_THE_FILE]):
-                named_of.setdefault(str(row["asset_id"]), set()).add(str(row["person_id"]))
+            query, bound = in_clause(_FACES_OVER, batch)
+            for row in await self._db.fetch_all(query, [*_NAMES_THE_FILE, *bound]):
+                asset, pile, person = str(row["asset_id"]), row["pile_id"], row["person_id"]
+                groups_of.setdefault(asset, set()).add(None if pile is None else str(pile))
+                if person is None and row["open"]:
+                    portraits = piles_of.setdefault(asset, {})
+                    face = str(row["id"])
+                    portraits[str(pile)] = min(portraits.get(str(pile), face), face)
+                elif person is not None and row["names_file"]:
+                    named_of.setdefault(asset, set()).add(str(person))
 
         found = {
             one: _folder_faces(assets, status, piles_of, named_of) for one, assets in under.items()
         }
-        led = list(
-            dict.fromkeys(
-                asset for one, assets in under.items() if found[one].piles for asset in assets
-            )
-        )
-        groups_of: dict[str, set[str | None]] = {}
-        for batch in _batched(led):
-            query, bound = in_clause(_GROUPS_OF_FILES, batch)
-            for row in await self._db.fetch_all(query, bound):
-                pile = row["pile_id"]
-                groups_of.setdefault(str(row["asset_id"]), set()).add(
-                    None if pile is None else str(pile)
-                )
         for one, faces in found.items():
             if not faces.piles:
                 continue

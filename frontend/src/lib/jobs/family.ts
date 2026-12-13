@@ -1,6 +1,7 @@
 import type { components } from '$lib/api/schema';
 import { NOT_ENOUGH_TO_SAY, sayAtLeast, sayWindow } from '$lib/shell/when';
 import { sayDuration } from './labels';
+import { COUNTING_THE_LIBRARY, MEASURING, dueAt, forget, sayCalculating } from './calculating';
 import { sayAgo } from '$lib/shell/when';
 import type { Column } from '$lib/components/common/DataRows.svelte';
 import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
@@ -155,6 +156,8 @@ export interface Pass {
 export interface Around {
 	whens?: Readonly<Record<string, string>>;
 	leftOut?: Readonly<Record<string, number>>;
+	/** Unix seconds now, which a time still being calculated counts down from. */
+	now?: number;
 }
 
 /** The products whose left-out files are each pass's, by the keys the build sheet gives them. */
@@ -194,33 +197,12 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 	return FAMILY_ORDER.flatMap((family) => {
 		const declared = page?.families?.[family];
 		if (!declared) return [];
-		let outstanding = 0;
-		let waiting = 0;
-		if (declared.outstanding !== undefined && declared.waiting !== undefined) {
-			// The server's own attribution: a task of a product-carrying kind counts under the
-			// family of what it MAKES, so a pressed Smart Search run is Smart Search's work here
-			// and not Identify's, whatever its task type is called.
-			outstanding = declared.outstanding;
-			waiting = declared.waiting;
-		} else {
-			for (const type of declared.types) {
-				const kind = page?.work?.[type];
-				if (!kind) continue;
-				outstanding += kind.outstanding;
-				// `waiting` is counted from the LIBRARY and already includes whatever is queued, so
-				// it replaces the queue's number rather than adding to it.
-				waiting += kind.waiting ?? Math.ceil(kind.left_units ?? kind.outstanding);
-			}
-		}
+		const { outstanding, waiting } = workOf(page, declared);
 		const on = declared.on !== false;
 		const ready = declared.ready !== false;
 		const total = declared.total ?? 0;
 		const finished = Math.min(declared.done ?? 0, total);
-		const range = standsAlone(
-			declared.at_least
-				? sayAtLeast(declared.quick_seconds)
-				: sayWindow(declared.quick_seconds, declared.slow_seconds)
-		);
+		const range = rangeOf(declared);
 		const idle = waiting === 0 && outstanding === 0 && !declared.time_unknown;
 		const { failed, why } = failureOf(declared, { on, ready, outstanding });
 		const { leftOutOf, leftOut, when } = aroundOf(family, declared, around);
@@ -231,12 +213,15 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 				title: declared.label,
 				now: nowWord(declared, how),
 				tone: nowTone({ ...how, reason: declared.reason ?? null }),
-				when: timeLeft(declared, { on, ready, idle, outstanding }, range),
+				when: timeLeft(
+					declared,
+					{ on, ready, idle, outstanding },
+					calculated(family, declared, around.now) ?? range
+				),
 				settingLink: !on,
 				// Done over what wants doing, from the library, so a finished library is full.
 				progress: total > 0 ? (finished / total) * 100 : 0,
-				done:
-					total > 0 ? `${finished.toLocaleString()} of ${total.toLocaleString()}` : NOTHING_WAITING,
+				done: doneOf(declared, finished, total),
 				parts: partsOf(declared),
 				task: taskOf(declared),
 				runs: declared.runs ?? [],
@@ -249,6 +234,50 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 			}
 		];
 	});
+}
+
+/** A pass's work outstanding and waiting: the server's own attribution where it gives one. */
+function workOf(
+	page: JobsPage | null,
+	declared: NonNullable<JobsPage['families']>[string]
+): { outstanding: number; waiting: number } {
+	if (declared.outstanding !== undefined && declared.waiting !== undefined) {
+		// A task of a product-carrying kind counts under the family of what it MAKES, so a
+		// pressed Smart Search run is Smart Search's work here and not Identify's, whatever its
+		// task type is called.
+		return { outstanding: declared.outstanding, waiting: declared.waiting };
+	}
+	let outstanding = 0;
+	let waiting = 0;
+	for (const type of declared.types) {
+		const kind = page?.work?.[type];
+		if (!kind) continue;
+		outstanding += kind.outstanding;
+		// `waiting` is counted from the LIBRARY and already includes whatever is queued, so it
+		// replaces the queue's number rather than adding to it.
+		waiting += kind.waiting ?? Math.ceil(kind.left_units ?? kind.outstanding);
+	}
+	return { outstanding, waiting };
+}
+
+/** The pass's time left as a range standing alone in its cell. */
+function rangeOf(declared: NonNullable<JobsPage['families']>[string]): string {
+	return standsAlone(
+		declared.at_least
+			? sayAtLeast(declared.quick_seconds)
+			: sayWindow(declared.quick_seconds, declared.slow_seconds)
+	);
+}
+
+/** The line under the bar: done of what wants doing; before the first count lands nothing is
+ * known to be waiting, so nothing is said. */
+function doneOf(
+	declared: NonNullable<JobsPage['families']>[string],
+	finished: number,
+	total: number
+): string {
+	if (total > 0) return `${finished.toLocaleString()} of ${total.toLocaleString()}`;
+	return declared.time_unknown === COUNTING_THE_LIBRARY ? '' : NOTHING_WAITING;
 }
 
 /** A pass's products' left-out files, and the When of the task it runs as. */
@@ -267,6 +296,20 @@ function aroundOf(
 	};
 }
 
+/** "Calculating:" and its countdown while the server is still working out the time, else null. */
+function calculated(
+	family: string,
+	declared: NonNullable<JobsPage['families']>[string],
+	now: number = Date.now() / 1000
+): string | null {
+	if (declared.time_unknown !== MEASURING) {
+		forget(family);
+		return null;
+	}
+	const due = dueAt(family, declared.calculating_seconds, now);
+	return sayCalculating(due === null ? null : due - now);
+}
+
 /** When the work will be done, "it cannot start" included, then what waits and the read's pace. */
 function timeLeft(
 	declared: NonNullable<JobsPage['families']>[string],
@@ -279,7 +322,8 @@ function timeLeft(
 	// under a minute of work.
 	const held = declared.reason && declared.reason !== NOTHING_WAITING;
 	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE;
-	let when = how.idle ? NOTHING_WAITING : (declared.time_unknown ?? (quiet ? '' : range));
+	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
+	let when = how.idle ? NOTHING_WAITING : (unknown ?? (quiet ? '' : range));
 	for (const then of [declared.for_task, declared.pace])
 		if (then) when = when ? `${when.replace(/\.$/, '')}. ${then}` : then;
 	return when;

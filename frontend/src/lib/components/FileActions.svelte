@@ -1,17 +1,39 @@
+<script lang="ts" module>
+	import { api } from '$lib/api/client';
+	import type { components } from '$lib/api/schema';
+
+	type Options = components['schemas']['OrganizeOptions'];
+
+	/** The one read the rows need, and the file it was asked about. */
+	export type OrganizeAsk = { id: string; read: Promise<Options | null> };
+
+	/** Asked by whoever begins reading the file, so the rows' answer comes with the file's own. */
+	export function askOrganize(assetId: string): OrganizeAsk {
+		const read = (async () => {
+			try {
+				return await api.get<Options>(`/assets/${assetId}/organize`);
+			} catch {
+				// Not on offer; nothing was asked yet, so no error.
+				return null;
+			}
+		})();
+		return { id: assetId, read };
+	}
+</script>
+
 <script lang="ts">
 	/*
 	 * Renaming a file and putting a move back, where ONE file is looked at: the server is asked
 	 * whether this file can be organized, and the rows are absent unless it can. The server refuses
 	 * either way.
 	 */
-	import type { Snippet } from 'svelte';
-	import { api, ApiError } from '$lib/api/client';
+	import { untrack, type Snippet } from 'svelte';
+	import { ApiError } from '$lib/api/client';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { Button, Field, Modal, TextInput } from '$lib/components/common';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { partsOf } from '$lib/organize/copies';
-	import type { components } from '$lib/api/schema';
 
 	interface Props {
 		id: string;
@@ -19,18 +41,28 @@
 		/** The name is on the caller's screen, so it is told. */
 		onrenamed?: (filename: string | null) => void;
 		held?: boolean;
+		/** The answer already asked for, by whoever began reading this file, so it is not asked twice. */
+		first?: OrganizeAsk | null;
 		/**
 		 * `undo` is null until there is a move to put back, so the row is absent rather than
 		 * greyed.
 		 */
-		children: Snippet<[{ canOrganize: boolean; rename: () => void; undo: (() => void) | null }]>;
+		children: Snippet<
+			[
+				{
+					canOrganize: boolean;
+					rename: () => void;
+					undo: (() => void) | null;
+					/** What the undo row says: which act it takes back. */
+					undoLabel: string;
+				}
+			]
+		>;
 	}
-
-	type Options = components['schemas']['OrganizeOptions'];
 
 	type Organized = components['schemas']['OrganizeDone'];
 
-	let { id, filename, onrenamed, held = false, children }: Props = $props();
+	let { id, filename, onrenamed, held = false, first = null, children }: Props = $props();
 
 	let options = $state<Options | null>(null);
 	let renaming = $state(false);
@@ -41,6 +73,8 @@
 
 	const name = $derived(shownName ?? filename);
 	const allowed = $derived(options?.can_organize === true);
+	/* One undo takes back the last act, and says which act that was. */
+	const undoLabel = $derived(options?.undo_kind === 'rename' ? 'Undo rename' : 'Undo move');
 
 	/* A file stored in more than one place is renamed one copy at a time: the copies that can be. */
 	const renamable = $derived(
@@ -65,18 +99,18 @@
 		options = null;
 		shownName = null;
 		renaming = false;
-		if (!held) void ask(id);
+		if (held) return;
+		const wanted = id;
+		const begun = untrack(() => first);
+		void (begun?.id === wanted ? begun : askOrganize(wanted)).read.then((answer) => {
+			if (wanted === id) options = answer;
+		});
 	});
 	/* Asked again on the library bell, at a walking pace. */
 	whenChanged(libraryChanges, new WalkingPace(() => ask(id)));
 
 	async function ask(assetId: string) {
-		try {
-			options = await api.get<Options>(`/assets/${assetId}/organize`);
-		} catch {
-			// Not on offer; nothing was asked yet, so no error.
-			options = null;
-		}
+		options = await askOrganize(assetId).read;
 	}
 
 	function openRename() {
@@ -99,7 +133,7 @@
 				body: copy === null ? { name: typed } : { name: typed, location_id: copy }
 			});
 			shownName = done.filename;
-			options = options && { ...options, undo_move_id: done.move_id };
+			options = options && { ...options, undo_move_id: done.move_id, undo_kind: 'rename' };
 			renaming = false;
 			onrenamed?.(done.filename);
 		} catch (failure) {
@@ -131,7 +165,8 @@
 	rename: openRename,
 	/* Only after a move, and only while the server still holds the record of one. Null rather than a
 	   function that would do nothing, so the row can be left out entirely. */
-	undo: allowed && options?.undo_move_id ? () => void undo() : null
+	undo: allowed && options?.undo_move_id ? () => void undo() : null,
+	undoLabel
 })}
 
 <!-- A sheet, since the row that opens it is in a menu at the top. -->

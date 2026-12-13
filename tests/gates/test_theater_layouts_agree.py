@@ -31,10 +31,6 @@ _CELL_FALLBACK = re.compile(
 #: Where one preset entry BEGINS: up to the next is that entry, in whatever order or line shape.
 _ENTRY = re.compile(r"id:\s*'([a-z_]+)'")
 _SLOT = re.compile(r"\bat\(")
-#: The strip a preset opens with: a Center stage wall is its shape's places PLUS its strip.
-_STRIP = re.compile(r"strip:\s*([A-Za-z_]+|\d+)")
-#: How many previews a preset that declares one opens with.
-_MOST_PREVIEWS = re.compile(r"const MOST_PREVIEWS = (\d+);")
 
 #: A preset's name on screen.
 _LABEL = re.compile(r"label:\s*'([^']+)'")
@@ -47,10 +43,8 @@ _LOOP_MODE_UNION = re.compile(r"export type LoopMode =([^;]+);")
 
 
 def _drawn_layouts() -> dict[str, int]:
-    """Each preset the browser offers, and how many cells it holds in all, cut at each `id:`."""
+    """Each preset the browser offers, and how many cells it holds, cut at each `id:`."""
     whole = _LAYOUTS.read_text()
-    (previews,) = _MOST_PREVIEWS.findall(whole)
-    known = {"MOST_PREVIEWS": int(previews)}
 
     # The list itself and nothing after it: `at(` is used again in functions below the list.
     opens = whole.index("export const LAYOUTS")
@@ -62,14 +56,7 @@ def _drawn_layouts() -> dict[str, int]:
     found: dict[str, int] = {}
     for at, (name, begins) in enumerate(starts):
         ends = starts[at + 1][1] if at + 1 < len(starts) else len(source)
-        entry = source[begins:ends]
-        strip = _STRIP.findall(entry)
-        # Shape places plus the opening strip, as the server counts (`LAYOUT_CELLS`).
-        waiting = 0
-        if strip:
-            waiting = known.get(strip[0], 0) if not strip[0].isdigit() else int(strip[0])
-            assert waiting, f"{name} declares a strip of {strip[0]!r}, which this gate cannot read"
-        found[name] = len(_SLOT.findall(entry)) + waiting
+        found[name] = len(_SLOT.findall(source[begins:ends]))
 
     assert all(found.values()), f"a preset was read as holding no cells at all: {found}"
     return found
@@ -110,6 +97,19 @@ def test_both_sides_stop_at_the_same_number_of_feeds() -> None:
     """Both sides stop at the same number of feeds, or a built wall is refused when saved."""
     (drawn,) = _MOST.findall(_LAYOUTS.read_text())
     assert int(drawn) == MOST_CELLS
+
+
+#: The connections a browser opens to one server at once. A wall streaming more queues every
+#: request behind its own videos, and pausing them all waits on the queue.
+_CONNECTIONS = 6
+
+
+def test_a_wall_holds_only_its_grid_and_streams_within_the_connections() -> None:
+    """The most cells a wall holds is its largest layout's places, and under the connections."""
+    drawn = _drawn_layouts()
+    assert max(drawn.values()) == MOST_CELLS
+    assert max(LAYOUT_CELLS.values()) == MOST_CELLS
+    assert MOST_CELLS < _CONNECTIONS
 
 
 def test_the_browser_knows_the_same_three_end_behaviours() -> None:

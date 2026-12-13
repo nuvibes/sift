@@ -21,7 +21,7 @@ IDENTITY_COMPONENT = "identity"
 IDENTITY_VERSION = 4
 
 CATALOG_COMPONENT = "catalog"
-CATALOG_VERSION = 93
+CATALOG_VERSION = 98
 
 ACCESS_COMPONENT = "access"
 ACCESS_VERSION = 5
@@ -968,6 +968,7 @@ async def initialize_catalog(connection: Connection, on_disk: int) -> None:
             *_SONG_INDEXES,
             *_CATALOG_82_INDEXES,
             *_SEARCH_UNINDEXED_TRIGGERS,
+            edited.INDEX_EDITED_AT,
         ):
             await connection.execute(statement)
         await connection.execute(_SEED_SEARCH_UNINDEXED)

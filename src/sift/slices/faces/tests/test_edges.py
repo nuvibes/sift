@@ -1173,7 +1173,7 @@ async def test_a_file_with_no_unnamed_faces_contributes_nothing_to_match_against
 
 def test_boxes_that_all_overlap_are_reduced_to_one_without_running_out_of_candidates() -> None:
     """The loop ends because nothing is left rather than because the last one was reached."""
-    from sift.slices.faces.detect import suppress
+    from sift.slices.faces.fitting import suppress
 
     boxes = np.array([[0.0, 0.0, 50.0, 50.0], [1.0, 1.0, 51.0, 51.0], [2.0, 2.0, 52.0, 52.0]])
     scores = np.array([0.9, 0.8, 0.7], dtype=np.float32)
@@ -1183,27 +1183,13 @@ def test_boxes_that_all_overlap_are_reduced_to_one_without_running_out_of_candid
 
 def test_a_scale_looked_at_twice_reuses_the_positions_worked_out_the_first_time() -> None:
     """They never change, and working them out is a grid the size of the input."""
-    from sift.slices.faces.detect import AnchorDetector
-    from sift.slices.faces.runner import Loaded
+    from sift.slices.faces import fitting
 
-    loaded = Loaded(
-        weight=weights.CATALOG["accurate.detector"],
-        session=None,
-        inputs=("input",),
-        outputs=(),
-        device="cpu",
-    )
-
-    class Nothing:
-        def run(self, *_: object) -> list[np.ndarray]:
-            return []
-
-    detector = AnchorDetector(Nothing(), loaded)  # type: ignore[arg-type]
-
-    first = detector._grid(8, 2)
-    again = detector._grid(8, 2)
+    first = fitting._grid(640, 8, 2)
+    again = fitting._grid(640, 8, 2)
 
     assert first is again
+    assert not first.flags.writeable
 
 
 async def test_a_face_that_matches_nobody_leaves_no_attribution_behind(

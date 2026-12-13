@@ -14,10 +14,12 @@ restricted files draws empty cells.
 
 from __future__ import annotations
 
+import json
+
 from sift.kernel.db import Connection, register_schema_initializer
 
 COMPONENT = "theater"
-VERSION = 7
+VERSION = 8
 
 _CREATE_ARRANGEMENTS = """
 CREATE TABLE IF NOT EXISTS theater_arrangements (
@@ -33,10 +35,6 @@ CREATE TABLE IF NOT EXISTS theater_arrangements (
   -- The grid, and where each cell sits in it, as JSON. Null on a wall stored under a layout name
   -- alone, which is drawn from `layout`: the name IS a shape, and the client turns it into one.
   shape      TEXT,
-  -- How many PREVIEWS the wall has in the strip under it. Beside the shape rather than inside it,
-  -- because it is not part of the grid: the strip is a row under the wall and the shape is the
-  -- wall. See the client's `layouts.ts` for the arithmetic.
-  strip      INTEGER NOT NULL DEFAULT 0,
   -- One name to one wall, per account. Saving under a name already used is a conflict rather than
   -- a replace: a wall is several cells' worth of setting up, and quietly overwriting one because
   -- the name matched is the kind of loss somebody only notices later.
@@ -118,6 +116,49 @@ _SESSION_INDEX = (
 )
 
 
+#: Version 8: a wall holds only the cells of its grid. Each saved wall keeps one cell per place, the
+#: four layouts that drew more are filed under the grid of the same shape, and the count of the
+#: extra cells goes. Steps are written out, never imported: a step describes a database in the world.
+_PLACES_BY_NAME_8 = {
+    "center_stage": 1,
+    "center_stage_two": 2,
+    "center_stage_three": 3,
+    "center_stage_grid": 4,
+}
+_RENAMED_8 = (
+    ("center_stage", "single"),
+    ("center_stage_two", "side_by_side"),
+    ("center_stage_three", "side_by_side_by_side"),
+    ("center_stage_grid", "grid"),
+)
+_WITH_EXTRA_CELLS_8 = "SELECT id, layout, shape FROM theater_arrangements WHERE strip > 0"
+_DROP_EXTRA_CELLS_8 = "DELETE FROM theater_cells WHERE arrangement_id = ? AND position >= ?"
+_RENAME_LAYOUT_8 = "UPDATE theater_arrangements SET layout = ? WHERE layout = ?"
+_DROP_STRIP_8 = "ALTER TABLE theater_arrangements DROP COLUMN strip"
+
+
+def _places_8(layout: str, shape: str | None) -> int | None:
+    """How many places a stored wall's grid has: its shape's, else its layout name's."""
+    try:
+        held = json.loads(shape) if shape else None
+    except ValueError:
+        held = None
+    if isinstance(held, dict) and isinstance(held.get("slots"), list) and held["slots"]:
+        return len(held["slots"])
+    return _PLACES_BY_NAME_8.get(layout)
+
+
+async def _only_the_grid_8(connection: Connection) -> None:
+    for row in list(await connection.execute_fetchall(_WITH_EXTRA_CELLS_8)):
+        places = _places_8(str(row["layout"]), row["shape"])
+        # A wall whose grid cannot be read keeps its cells: the client draws one per place.
+        if places is not None:
+            await connection.execute(_DROP_EXTRA_CELLS_8, (row["id"], places))
+    for old, new in _RENAMED_8:
+        await connection.execute(_RENAME_LAYOUT_8, (new, old))
+    await connection.execute(_DROP_STRIP_8)
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_ARRANGEMENTS)
@@ -126,6 +167,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             await connection.execute(index)
         await connection.execute(_CREATE_SESSIONS)
         await connection.execute(_SESSION_INDEX)
+    if 0 < on_disk < 8:
+        await _only_the_grid_8(connection)
 
 
 # `users` comes from the identity component, so the key names a table that exists by the time this

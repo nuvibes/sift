@@ -69,6 +69,7 @@ from sift.slices.backup.service import (
     record_restored,
 )
 from sift.slices.backup.service import free_bytes as _free_bytes
+from sift.slices.backup.sizes import CarriedSizes, Folder
 
 log = get_logger(__name__)
 
@@ -312,10 +313,6 @@ def _walk(folder: Path) -> Iterator[tuple[Path, int]]:
                 yield Path(entry.path), entry.stat(follow_symlinks=False).st_size
 
 
-def _size(parts: list[CopiedFolder]) -> int:
-    return sum(size for part in parts for _, size in _walk(part.source))
-
-
 def _database_bytes(database: Path) -> int:
     """How big a snapshot of a live database can be: the file and its write-ahead log."""
     total = 0
@@ -477,6 +474,9 @@ class LibrariesService:
         self._backup = backup
         self._can_restart = can_restart
         self._ask_to_restart = ask_to_restart
+        # The Duplicate form's folders, listed off the event loop as it asks: the cache has many.
+        self._listed: list[Folder] = []
+        self._sizes = CarriedSizes(lambda: self._listed, database, backup.now)
 
     @property
     def folder(self) -> Path:
@@ -714,34 +714,33 @@ class LibrariesService:
                 folders.append(CopiedFolder(child, there / child.name))
         return folders
 
-    def _measure(self) -> dict[str, int]:
-        """What a duplicate costs, measured now. Blocking: it walks the cache."""
-        probe = self.folder / "measure"
-        records = _database_bytes(self._db.path) + _size(
-            self._copied_folders(probe, pictures=False)
-        )
-        everything = _database_bytes(self._db.path) + _size(
-            self._copied_folders(probe, pictures=True)
-        )
-        return {
-            "records_bytes": records,
-            "pictures_bytes": everything - records,
-            "free_bytes": _free_bytes(self.folder),
-        }
+    def _sized(self, *, pictures: bool = True) -> list[Folder]:
+        """The folders a duplicate copies, by where they are. Blocking: it lists the cache."""
+        copied = self._copied_folders(self.folder / "measure", pictures=pictures)
+        return [Folder(str(one.source), one.source) for one in copied]
 
     async def duplicate_plan(self) -> dict[str, Any]:
-        """What the Duplicate form says first: where, how big, the room there, what would refuse."""
-        measured = await asyncio.to_thread(self._measure)
+        """What the Duplicate form says first. Never walks: a size is None until the walk has it."""
+        self._listed = await asyncio.to_thread(self._sized)
+        self._sizes.ask()
+        records = self._sizes.total(await asyncio.to_thread(self._sized, pictures=False))
+        everything = self._sizes.total(self._listed)
+        database = await asyncio.to_thread(_database_bytes, self._db.path)
+        pictures = None if everything is None or records is None else everything - records
         return {
             "folder": str(self.folder),
             "refusal": self._backup.refusal_while_busy(),
-            **measured,
+            "records_bytes": None if records is None else database + records,
+            "pictures_bytes": pictures,
+            "free_bytes": await asyncio.to_thread(_free_bytes, self.folder),
+            "measuring": self._sizes.measuring,
         }
 
     async def ask_to_duplicate(
         self, name: str, *, pictures: bool, actor: Viewer, queue: JobQueue
     ) -> str:
-        """Queue a duplicate, having refused now whatever can be; the job checks again."""
+        """Queue a duplicate, having refused whatever can be without a walk. The job measures the
+        room afresh before it copies; here only sizes already known and complete can refuse."""
         root = await self._free_root(name)
         refusal = self._backup.refusal_while_busy()
         if refusal is not None:
@@ -752,10 +751,11 @@ class LibrariesService:
                 raise Busy(
                     "This library is already being duplicated. Try again when it has finished."
                 )
-        measured = await asyncio.to_thread(self._measure)
-        need = measured["records_bytes"] + (measured["pictures_bytes"] if pictures else 0)
-        if measured["free_bytes"] < need + ROOM_TO_SPARE:
-            raise NoRoom(_no_room(need))
+        known = self._sizes.total(await asyncio.to_thread(self._sized, pictures=pictures))
+        if known is not None:
+            need = known + await asyncio.to_thread(_database_bytes, self._db.path)
+            if await asyncio.to_thread(_free_bytes, self.folder) < need + ROOM_TO_SPARE:
+                raise NoRoom(_no_room(need))
         return await queue.enqueue(
             LIBRARY_DUPLICATE,
             {"name": root.name, "pictures": pictures},
@@ -803,7 +803,7 @@ class LibrariesService:
             done = await asyncio.to_thread(_database_bytes, database)
             await context.report_progress(min(done / max(total, 1), 0.99))
             for start in range(0, len(files), _COPY_BATCH):
-                if context.stopping() == "cancel":
+                if context.called_off():
                     raise JobCanceled
                 batch = [
                     (source, target) for source, target, _ in files[start : start + _COPY_BATCH]

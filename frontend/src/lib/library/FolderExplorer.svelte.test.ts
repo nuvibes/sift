@@ -111,6 +111,62 @@ describe('the folder explorer', () => {
 		expect(host.querySelector('.foot .marks')).not.toBeNull();
 	});
 
+	it("asks for each folder's cover without a count of the files under it", async () => {
+		const mock = serving();
+		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', view: 'thumbs' } });
+		await settle();
+
+		const covers = mock.mock.calls
+			.map(([url]) => new URL(String(url), 'http://sift.test'))
+			.filter((url) => url.pathname.endsWith('/assets'));
+		expect(covers.length).toBe(2);
+		for (const url of covers) {
+			expect(url.searchParams.get('limit')).toBe('1');
+			expect(url.searchParams.get('counted')).toBe('false');
+		}
+	});
+
+	it('asks for a cover only once its tile nears the screen', async () => {
+		const watching: { tell: IntersectionObserverCallback; watched: Element[] }[] = [];
+		vi.stubGlobal(
+			'IntersectionObserver',
+			class {
+				watched: Element[] = [];
+				constructor(tell: IntersectionObserverCallback) {
+					watching.push({ tell, watched: this.watched });
+				}
+				observe(element: Element) {
+					this.watched.push(element);
+				}
+				unobserve() {}
+				disconnect() {}
+			}
+		);
+		try {
+			const mock = serving();
+			mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', view: 'thumbs' } });
+			await settle();
+			const asked = () =>
+				mock.mock.calls.filter(([url]) =>
+					new URL(String(url), 'http://sift.test').pathname.endsWith('/assets')
+				).length;
+			expect(asked()).toBe(0);
+
+			// One tile comes near: one cover is asked for, the other still is not.
+			const [observer] = watching;
+			const target = observer.watched[0];
+			observer.tell(
+				[{ target, isIntersecting: true } as IntersectionObserverEntry],
+				{} as IntersectionObserver
+			);
+			flushSync();
+			await settle();
+			expect(asked()).toBe(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('asks to move rather than moving itself, because the address owns where you are', async () => {
 		serving();
 		const onmove = vi.fn();

@@ -74,13 +74,15 @@ async def disagreeing_people(
     The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
     folder in one go, so its mistakes come by the hundred under one name. The counts are of the same
     rows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,
-    and the rows it gathers are bounded by the read beneath (`tuning.FILED_FACES_AT_MOST`).
+    and it gathers every row the tab counts.
 
     Admin, like every list this feature offers. See `to_check`.
     """
     if not await service.enabled():
         return DisagreeingPeople()
     people = await service.disagreeing_people(viewer)
+    # The token the People wall's cards carry, minted the same way, so a portrait is kept.
+    art = face_version(viewer.cache_stamp)
     return DisagreeingPeople(
         people=[
             DisagreeingPersonView(
@@ -90,6 +92,11 @@ async def disagreeing_people(
                 source=one.source,
                 filed=say.text_of(one.filed),
                 filed_links=[link_of(link_of_piece(piece)) for piece in say.things_in(one.filed)],
+                cover_asset_id=one.cover.asset_id,
+                cover_upload_id=one.cover.upload_id,
+                cover_at_ms=one.cover.at_ms,
+                cover_frame=one.cover.frame,
+                art=art,
             )
             for one in people
         ],

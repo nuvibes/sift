@@ -706,7 +706,9 @@ def build(*, skip_vendor: bool, no_sign: bool) -> None:
     if skip_vendor:
         _check_the_vendored_tools_are_in(VENDOR, "--skip-vendor reuses vendor/bin, and it")
     build_runtime()
-    write_upgrade_fixture()
+    # A release's own dump; an unsigned build is not one and would overwrite the last release's.
+    if not no_sign:
+        write_upgrade_fixture()
     rebuild_addon()
     build_shell()
     installer = pack()

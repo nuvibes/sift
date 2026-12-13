@@ -119,8 +119,8 @@
 		opacity: 0;
 	}
 
-	/* A label, so it takes no pointer: a badge that did would eat the presses that choose a cell or
-	   swap a preview in, and at nought opacity it would be an invisible hole. */
+	/* A label, so it takes no pointer: a badge that did would eat the presses that choose a cell,
+	   and at nought opacity it would be an invisible hole. */
 	.at {
 		position: absolute;
 		z-index: 4;
@@ -154,7 +154,7 @@
 	}
 
 	/* Just chosen by its number. Three steps of the moderate token (in, held, out), because one each
-	   way is too quick for the eye to find the cell on a wall of nine. */
+	   way is too quick for the eye to find the cell on a full wall. */
 	.chose {
 		position: absolute;
 		inset: 0;

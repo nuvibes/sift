@@ -38,7 +38,7 @@ async def test_a_count_writes_the_kinds_to_read_and_the_folder_is_counted(
     await _run_count(job_queue, capabilities, service)
 
     # A `.webp` is a still until it is read, and an archive's members are stills.
-    assert await _to_read(job_queue, scan_id) == {"image": 3, "video": 1, "gif": 1}
+    assert await _to_read(job_queue, scan_id) == {"image": 3, "video": 1, "gif": 1, "bytes": 95}
     unread = await job_queue.files_to_read([jobs.SCAN])
     assert unread.uncounted == 0
     assert unread.by_kind == {"image": 3.0, "video": 1.0, "gif": 1.0}
@@ -77,4 +77,4 @@ async def test_a_scans_progress_is_files_read_and_a_finished_read_leaves_nothing
     await _run_scan(job_queue, capabilities, settings, service, reindexer, again)
 
     assert len(reported) == 4 and set(reported) <= {0.0, 1.0} and 1.0 in reported
-    assert await _to_read(job_queue, again) == {"image": 0}, "kept current as it reads"
+    assert await _to_read(job_queue, again) == {"image": 0, "bytes": 0}, "kept current as it reads"

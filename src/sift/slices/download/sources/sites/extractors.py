@@ -12,11 +12,13 @@ import re
 import time
 from collections.abc import Sequence
 from pathlib import PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode, urljoin, urlsplit
 
 import aiohttp
-from bs4 import BeautifulSoup
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 from sift.slices.download.sources.policy import PACE_MS_MAX
 from sift.slices.download.sources.progress import Progress, Report, nowhere
@@ -131,6 +133,9 @@ def _attr(tag: Any, name: str) -> str | None:
 
 
 def _soup(html: str) -> BeautifulSoup:
+    # Imported here: the parser and its encoding detection are needed only once a page is read.
+    from bs4 import BeautifulSoup
+
     return BeautifulSoup(html, "html.parser")
 
 

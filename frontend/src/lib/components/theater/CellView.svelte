@@ -14,6 +14,7 @@
 	import { attach, type Attachment, type PlaybackPlan } from '$lib/player/playback';
 	import { canDriveAnimations, driveAnimation, type Animation } from '$lib/player/animation';
 	import { restFor } from '$lib/player/dwell.svelte';
+	import { letGo, releaseVideo } from '$lib/player/let-go';
 	import { thumbUrl } from '$lib/entity/art';
 	import type { Cell, CellPicture } from '$lib/theater/cell.svelte';
 	import { settle } from '$lib/theater/element';
@@ -45,13 +46,8 @@
 		onpick: () => void;
 		/** Fill the screen, or stop. The shell's box, so the controls come with it. */
 		onfullscreen: () => void;
-		/** Where the wall's shape puts this cell, as a `grid-area`. Absent in the strip, which is not a
-		 *  grid. See `TheaterWall`. */
-		place?: string;
-		/** A preview in the strip. */
-		preview?: boolean;
-		/** What a double press does instead of filling the screen: a preview comes up into the wall. */
-		onpress?: () => void;
+		/** Where the wall's shape puts this cell, as a `grid-area`. See `TheaterWall`. */
+		place: string;
 	}
 
 	let {
@@ -64,9 +60,7 @@
 		echo = null,
 		onpick,
 		onfullscreen,
-		place = undefined,
-		preview = false,
-		onpress = undefined
+		place
 	}: Props = $props();
 
 	/** The cell's own box: what the menu hangs off, and what the marks are positioned against. */
@@ -357,10 +351,7 @@
 
 	/* Drop the source and reload. Removing the element is not enough: the memory and the socket both
 	   outlive it, and a paused element costs very nearly what a playing one does. */
-	function release(element: HTMLVideoElement): void {
-		element.removeAttribute('src');
-		element.load();
-	}
+	const release = releaseVideo;
 
 	function start(element: HTMLVideoElement): void {
 		// Nothing is awaited before this. An await between the press and the play loses the user
@@ -391,7 +382,7 @@
 	function known() {
 		if (!video) return;
 		cell.duration = Number.isFinite(video.duration) ? video.duration : 0;
-		/* Resume a clip from the strip, once the element knows its length. */
+		/* Resume a clip from where it had reached, once the element knows its length. */
 		if (cell.resumeAt !== null) {
 			const at = Math.min(cell.resumeAt, cell.duration || cell.resumeAt);
 			cell.resumeAt = null;
@@ -446,9 +437,6 @@
 		/* Told BEFORE, and outside, the counting question: a run of failures ending is a fact about
 		   playback, not a preference. */
 		cell.started();
-		/* And the wall, where Center Stage is decided, on the element's own start: an effect would
-		   fire on the swap it caused. */
-		wall.previewStarted(index, cell.playing?.id ?? null);
 		if (id === undefined) return;
 		onScreen(id);
 	}
@@ -553,12 +541,8 @@
 		wall.focus(index);
 	}
 
-	/* A double press fills the screen; in the strip it brings the preview up instead. */
+	/* A double press fills the screen. */
 	function pressedTwice() {
-		if (onpress) {
-			onpress();
-			return;
-		}
 		wall.focus(index);
 		onfullscreen();
 	}
@@ -600,6 +584,7 @@
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video
 						bind:this={video}
+						{@attach letGo}
 						class="picture"
 						class:arriving
 						{poster}
@@ -620,11 +605,12 @@
 				{:else if cell.playing && pictureUrl}
 					<!-- A photograph or a GIF: a photograph waits for the cell's timer, a GIF is
 					     given a length (`heldFor`). A button, so pressing a cell is reachable from
-					     a keyboard. -->
+					     a keyboard; named as the cell is, since what it holds is only a picture. -->
 					<Pressable
 						class="still"
 						feedback="none"
 						radius="md"
+						aria-label="Cell {number}"
 						onclick={pressed}
 						ondblclick={pressedTwice}
 					>

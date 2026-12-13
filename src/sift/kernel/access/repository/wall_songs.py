@@ -8,6 +8,7 @@ from sift.kernel.access.repository.walls import (
     _cut,
     _filtered,
     _narrowed,
+    _picked,
     _position,
     _row_narrowed,
     _wall,
@@ -259,7 +260,8 @@ def songs_query(where: str, rows: str = _NOTHING, *, plain: str | None = None) -
         return _row_narrowed(
             _SONGS_PLAIN[plain] if plain and not _narrowed(rows) else _SONGS_STORED, rows
         )
-    return _row_narrowed(_filtered(_SONGS_HEAD, _SONGS_ACCESS, where), rows)
+    statement = _filtered(_SONGS_HEAD, _SONGS_ACCESS, where)
+    return _row_narrowed(_picked(statement, "song_files sf", where), rows)
 
 
 def songs_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:

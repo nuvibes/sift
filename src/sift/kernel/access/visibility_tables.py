@@ -490,6 +490,29 @@ _HIDING_TABLES = {
     "song": ("song_user_state", "song_id"),
 }
 
+#: The memberships the verdict reads only through a grant naming their thing or a User hiding it,
+#: by kind: a change of one whose thing is neither moves the counts over it and no answer.
+PLAIN_MEMBERSHIPS = {
+    "asset_tags": "tag",
+    "asset_people": "person",
+    "collection_items": "collection",
+}
+
+# Whether the thing of membership row <<ROW>> is one no grant names and no User hides.
+_PLAIN = (
+    "(NOT EXISTS (SELECT 1 FROM <<STATE>> WHERE <<COLUMN>> = <<ROW>>.<<COLUMN>> AND hidden = 1)"
+    " AND NOT EXISTS (SELECT 1 FROM acl_grants WHERE object_type = '<<KIND>>'"
+    " AND object_id = <<ROW>>.<<COLUMN>>))"
+)
+
+
+def plain(table: str, row: str) -> str:
+    """Whether membership row `row` (NEW or OLD) of `table` names a plain thing (`_PLAIN`)."""
+    kind = PLAIN_MEMBERSHIPS[table]
+    state, column = _HIDING_TABLES[kind]
+    return _filled(_PLAIN, STATE=state, COLUMN=column, ROW=row, KIND=kind)
+
+
 #: The keys of the two tables whose own columns move a Site's reach, for their BEFORE guards.
 _USERNAME_KEYS: tuple[tuple[str, ...], ...] = (
     ("id",),

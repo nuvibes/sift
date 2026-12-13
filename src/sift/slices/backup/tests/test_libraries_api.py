@@ -9,9 +9,12 @@ supervisor is a recorder, so a test that makes a library does not restart the te
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 import shutil
+import threading
+import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -25,6 +28,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import WorkerPool
 from sift.kernel.wiring import part_of_app, provide
 from sift.main import create_app
+from sift.slices.backup import sizes
 from sift.slices.backup.libraries import (
     LIBRARIES,
     REGISTRY_FILENAME,
@@ -184,11 +188,13 @@ def test_a_busy_library_is_a_conflict_and_any_other_backup_refusal_is_the_files_
 
 
 def test_an_uploaded_backup_becomes_a_library_and_the_upload_is_not_kept(app: TestClient) -> None:
-    # A backup saved by hand answers where it went; the file itself is asked for by its name, as
+    # A backup saved by hand is listed where it went; the file itself is asked for by its name, as
     # a browser on another device asks for it.
-    saved = app.post("/api/backup/export")
-    assert saved.status_code == 200
-    exported = app.get(f"/api/backup/saved/{saved.json()['name']}")
+    service = part_of_app(app.app, BACKUP)  # type: ignore[arg-type]
+    portal = app.portal
+    assert portal is not None
+    saved = portal.call(functools.partial(service.run_scheduled, pressed=True))
+    exported = app.get(f"/api/backup/saved/{saved.name}")
     assert exported.status_code == 200
 
     answer = app.post(
@@ -218,11 +224,36 @@ def test_an_upload_that_is_no_sift_file_is_refused_and_leaves_no_library(app: Te
     assert "Junk" not in {one["name"] for one in app.get(LIBS).json()["libraries"]}
 
 
-def test_a_duplicate_is_planned_then_queued_as_a_task(app: TestClient) -> None:
-    plan = app.get(f"{LIBS}/duplicate")
-    assert plan.status_code == 200
-    assert plan.json()["records_bytes"] > 0
-    assert plan.json()["refusal"] is None
+def test_a_duplicate_is_planned_then_queued_as_a_task(
+    app: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The form asks for the plan as it opens; a walk of a large cache never stands between that
+    ask and its answer. Not measured yet is said, then the figures follow."""
+    released = threading.Event()
+    walked = sizes._measure
+
+    def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
+        released.wait(timeout=5)
+        return walked(folder, stop)
+
+    monkeypatch.setattr(sizes, "_measure", held_measure)
+    try:
+        plan = app.get(f"{LIBS}/duplicate")
+        assert plan.status_code == 200
+        first = plan.json()
+        assert first["measuring"] is True
+        assert (first["records_bytes"], first["pictures_bytes"]) == (None, None)
+        assert first["free_bytes"] > 0
+        assert first["refusal"] is None
+    finally:
+        released.set()
+
+    deadline = time.monotonic() + 10
+    while (answer := app.get(f"{LIBS}/duplicate").json())["measuring"]:
+        assert time.monotonic() < deadline, "the walk never finished"
+        time.sleep(0.02)
+    assert answer["records_bytes"] > 0
+    assert answer["pictures_bytes"] == 0
 
     queued = app.post(f"{LIBS}/duplicate", json={"name": "Copy", "pictures": False})
     assert queued.status_code == 202

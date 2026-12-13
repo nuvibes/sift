@@ -17,6 +17,7 @@ function feature(over: Partial<Feature> = {}): Feature {
 		last_run_canceled: false,
 		measured_by_another_model: 0,
 		references_without_pictures: 0,
+		counted: true,
 		never_scanned: 0,
 		scanned_under_older_rules: 0,
 		unread_files: 0,
@@ -42,4 +43,10 @@ it('says what it said before when nothing is unread', () => {
 		'Ready. Running on the CPU. 1 file not scanned for faces yet.'
 	);
 	expect(facesStatus(feature(), true, 'CPU')).toBe('Ready. Running on the CPU.');
+});
+
+it('says it is counting before the first count, never a nought', () => {
+	expect(facesStatus(feature({ counted: false, never_scanned: 0 }), true, 'CPU')).toBe(
+		'Ready. Running on the CPU. Calculating: counting the library.'
+	);
 });

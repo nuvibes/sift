@@ -65,6 +65,15 @@ AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
 #: What the Scan row and every pass after it say in place of a time while a folder is uncounted.
 NOT_KNOWN_UNTIL_COUNTED = "Not known until every folder is counted."
+#: What every pass says in place of a time before the first count of what it has left lands.
+CALCULATING_THE_COUNT = "Calculating: counting the library"
+_CALCULATING: dict[str, object] = {
+    "quick_seconds": None,
+    "slow_seconds": None,
+    "at_least": False,
+    "time_unknown": CALCULATING_THE_COUNT,
+    "calculating_seconds": None,
+}
 #: What sets the pace of the read, by the library folders on the share.
 PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
 #: The same, with what the share has given Sift over its last minutes of reading.
@@ -191,16 +200,17 @@ async def _families(
     presses: Mapping[Family, Presses] | None = None,
     live: Sequence[LiveWork] | None = None,
     unread: FilesToRead | None = None,
+    recount: float | None = None,
     pace: str | None = None,
     benchmark: bool = False,
     pool_bound: bool = True,
+    known: bool = True,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
-    describe a family whose live work is theirs; `unread` is what the walks have still to read."""
-    grouped: dict[Family, list[str]] = {family: [] for family in LONG_PASSES}
-    for job_type, family in registered_families().items():
-        if family in grouped:
-            grouped[family].append(job_type)
+    describe a family whose live work is theirs; `unread` is what the walks have still to read.
+    Until `known`, the first count of what each has left is under way: no row is priced, each
+    says it is calculating, and nothing is scored."""
+    grouped = _job_types_by_family()
     if unread is not None:
         arriving = _with_unread(work, arriving or {}, unread)[1]
         work, kinds = _with_unread(work, kinds or {}, unread)
@@ -223,18 +233,12 @@ async def _families(
         standing=standing or {},
         arriving=arriving or {},
     )
-    answer: dict[str, FamilyOfWork] = {}
-    alone: set[str] = set()
-    standing_of: dict[str, int] = {}
-    for family, types in grouped.items():
-        answer[family.value], by_presses_alone, standing_of[family.value] = await _family(
-            family, types, reads
-        )
-        if by_presses_alone:
-            alone.add(family.value)
+    answer, alone, standing_of = await _rows(grouped, reads)
     answer = pictured_in_the_read(answer, alone)
     figures: dict[str, Priced] = {}
-    if ledger is not None and pool is not None:
+    if not known:
+        answer = {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
+    elif ledger is not None and pool is not None:
         answer = await priced_together(
             answer,
             work,
@@ -246,6 +250,8 @@ async def _families(
             standing_of,
             counting=bool(unread and unread.uncounted),
             figures=figures,
+            unread=unread,
+            recount=recount,
         )
     answer = not_before_the_read(answer, alone)
     answer = not_known_yet(answer, uncounted=0 if unread is None else unread.uncounted, pace=pace)
@@ -256,6 +262,32 @@ async def _families(
         key: one.model_copy(update=_HOLD) if one.reason == PAUSED_FOR_THE_BENCHMARK else one
         for key, one in answer.items()
     }
+
+
+async def _rows(
+    grouped: Mapping[Family, list[str]], reads: _Reads
+) -> tuple[dict[str, FamilyOfWork], set[str], dict[str, int]]:
+    """Each long pass's row unpriced, the passes the presses alone describe, and each pass's files
+    waiting for their task's own run."""
+    answer: dict[str, FamilyOfWork] = {}
+    alone: set[str] = set()
+    standing_of: dict[str, int] = {}
+    for family, types in grouped.items():
+        answer[family.value], by_presses_alone, standing_of[family.value] = await _family(
+            family, types, reads
+        )
+        if by_presses_alone:
+            alone.add(family.value)
+    return answer, alone, standing_of
+
+
+def _job_types_by_family() -> dict[Family, list[str]]:
+    """Each long pass's registered job types, every long pass named even with none."""
+    grouped: dict[Family, list[str]] = {family: [] for family in LONG_PASSES}
+    for job_type, family in registered_families().items():
+        if family in grouped:
+            grouped[family].append(job_type)
+    return grouped
 
 
 @dataclass(frozen=True, slots=True)
@@ -520,6 +552,7 @@ def not_before_the_read(
                 "quick_seconds": None,
                 "slow_seconds": None,
                 "time_unknown": reading.time_unknown,
+                "calculating_seconds": reading.calculating_seconds,
             }
         else:
             update = {
@@ -549,6 +582,7 @@ def not_known_yet(
                     "quick_seconds": None,
                     "slow_seconds": None,
                     "time_unknown": NOT_KNOWN_UNTIL_COUNTED,
+                    "calculating_seconds": None,
                 }
             )
     return answer

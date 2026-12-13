@@ -162,7 +162,7 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
         await context.set_note("The library folder gave no answer, so nothing was counted.")
         return
     written = await context.queue.set_waiting_units(scan_id, counted.files)
-    await context.queue.set_to_read(scan_id, counted.kinds)
+    await context.queue.set_to_read(scan_id, counted.kinds, nbytes=counted.size)
     await context.set_note(
         f"{counted.files:,} file{'' if counted.files == 1 else 's'},"
         f" {size_said(counted.size)} to import."
@@ -283,6 +283,7 @@ class _ScanPass:
         self.indexed = 0
         self.to_read = 0
         self.unread: Counter[str] = Counter()
+        self.unread_bytes = 0
         self.opened = 0
         # A scan ends for the folder somebody pressed it on; any other only for its library folder.
         self.answers_for = under if named is None and context.job.requested_by else ROOT_REL_PATH
@@ -377,6 +378,8 @@ class _ScanPass:
         self.unread = Counter(
             kind_by_name(item, verdict) for item, _rel, verdict in self.decided if verdict.reads
         )
+        # Their bytes as the listing gave them, kept by the same rule as the kinds.
+        self.unread_bytes = sum(item.size for item, _rel, verdict in self.decided if verdict.reads)
         # Files read of files to read: what an earlier claim settled counts as read.
         self.to_read = to_read = reading
         await context.set_units(to_read)
@@ -480,7 +483,9 @@ class _ScanPass:
 
     async def write_unread(self) -> None:
         context = self.context
-        await context.queue.set_to_read(context.job.id, self.unread, worker_id=context.worker_id)
+        await context.queue.set_to_read(
+            context.job.id, self.unread, worker_id=context.worker_id, nbytes=self.unread_bytes
+        )
 
     async def hand_out(self) -> None:
         # Children, so a cancel takes them too; a batch at a time.
@@ -528,6 +533,7 @@ class _ScanPass:
             self.finished += 1
             if verdict.reads:
                 self.unread[kind_by_name(item, verdict)] -= 1
+                self.unread_bytes -= item.size
             if len(self.to_probe) >= PROBE_HANDOUT_BATCH:
                 await self.hand_out()
             if len(self.taken_in) - self.indexed >= PROBE_HANDOUT_BATCH:

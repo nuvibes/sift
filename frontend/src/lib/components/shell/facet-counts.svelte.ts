@@ -4,11 +4,13 @@
  * Asked when a filterable screen has drawn its first page, and again whenever the live feed says
  * the library moved, with the old numbers left drawn until the new ones land. "Counting..." is
  * then only for a question never asked on this tab. One batch in flight and one waiting, the
- * newest question, so a toggle asks each column once.
+ * newest question, so a toggle asks each column once; the batch out is stopped when the newest
+ * question asks the same columns over another set.
  */
 
 import { untrack } from 'svelte';
 import { api } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
 import { readStored, writeStored, clearStored } from '$lib/shell/remembered.svelte';
 import { session } from '$lib/shell/session.svelte';
 import { vault } from '$lib/shell/vault.svelte';
@@ -24,6 +26,8 @@ import {
 import { ableTo, screenBar } from './screen-bar.svelte';
 
 type Query = Record<string, string | string[]>;
+
+type Columns = components['schemas']['FacetColumns'];
 
 /** One question the panel asks: which noun, which columns, and the set they are counted over. */
 export interface FacetQuestion {
@@ -98,12 +102,88 @@ export function columnQuery(question: FacetQuestion, facet: string): Query {
 	return out;
 }
 
-/** The question as a key, in name order so the same filters in another order are one question. */
+/** A query's parameters in name order, so the same filters in another order are one question. */
+function inNameOrder(query: Query): [string, string | string[]][] {
+	return Object.entries(query).sort(([name], [other]) => name.localeCompare(other));
+}
+
+/** The question as a key. */
 function keyOf(question: FacetQuestion): string {
-	const asked = [question.query, question.within ?? {}].map((one) =>
-		Object.entries(one).sort(([name], [other]) => name.localeCompare(other))
-	);
+	const asked = [question.query, question.within ?? {}].map(inNameOrder);
 	return JSON.stringify([vault.generation, question.noun, question.facets, asked]);
+}
+
+/** The most columns one request to `/assets/facets/columns` may name. */
+const COLUMNS_PER_REQUEST = 16;
+
+/**
+ * The columns asked together: on a wall of files, those whose own question is the same go in one
+ * request; any other noun asks one column at a time.
+ */
+export function columnGroups(question: FacetQuestion): string[][] {
+	if (question.noun !== 'asset') return question.facets.map((facet) => [facet]);
+	const groups = new Map<string, string[]>();
+	for (const facet of question.facets) {
+		const same = JSON.stringify(inNameOrder(columnQuery(question, facet)));
+		groups.set(same, [...(groups.get(same) ?? []), facet]);
+	}
+	return [...groups.values()].flatMap((group) => {
+		const cut: string[][] = [];
+		for (let at = 0; at < group.length; at += COLUMNS_PER_REQUEST) {
+			cut.push(group.slice(at, at + COLUMNS_PER_REQUEST));
+		}
+		return cut;
+	});
+}
+
+/**
+ * One group's columns, by the name each was asked under: an alias (`folder`) is answered under the
+ * name it stands for (`in`), so a column the answer names that nobody asked for is the alias's.
+ * A group that could not be filled draws empty columns; the other groups still hold.
+ */
+async function counted(
+	question: FacetQuestion,
+	facets: string[],
+	signal: AbortSignal
+): Promise<(readonly [string, FacetValue[]])[]> {
+	try {
+		const query = { ...columnQuery(question, facets[0]), limit: 200 };
+		const columns =
+			question.noun === 'asset'
+				? (
+						await api.get<Columns>('/assets/facets/columns', {
+							query: { ...query, facet: facets },
+							signal
+						})
+					).columns
+				: [
+						await api.get<Counted>(facetRoute(question.noun), {
+							query: { ...query, facet: facets[0] },
+							signal
+						})
+					];
+		const unclaimed = columns.filter((one) => !facets.includes(one.facet));
+		return facets.map((facet) => {
+			const values =
+				(columns.find((one) => one.facet === facet) ?? unclaimed.shift())?.values ?? [];
+			/* The names beside the ids, kept for the chips, which hold only the id. */
+			rememberFacetNames(facet, values);
+			return [facet, values] as const;
+		});
+	} catch {
+		// A column that could not be filled draws nothing; the rest still holds.
+		return facets.map((facet) => [facet, [] as FacetValue[]] as const);
+	}
+}
+
+/** The same columns over another set: the answer on its way to the older one is no use. */
+function supersedes(older: FacetQuestion, newer: FacetQuestion): boolean {
+	return (
+		older.noun === newer.noun &&
+		older.facets.length === newer.facets.length &&
+		older.facets.every((facet, at) => newer.facets[at] === facet) &&
+		keyOf(older) !== keyOf(newer)
+	);
 }
 
 /** Where the live feed stands: an answer older than this is drawn while it is asked again. */
@@ -134,6 +214,9 @@ export class FacetCountStore {
 	/** The newest question a bell asked too soon, and the timer that asks it at the window's end. */
 	#later: FacetQuestion | null = null;
 	#timer: ReturnType<typeof setTimeout> | null = null;
+	/** The batch on its way and the question it answers, so a newer one can stop it. */
+	#abort: AbortController | null = null;
+	#asked: FacetQuestion | null = null;
 
 	/** The counts held for this question, current or about to be replaced; none if never asked. */
 	answerTo(question: FacetQuestion): Record<string, FacetValue[]> | undefined {
@@ -166,6 +249,7 @@ export class FacetCountStore {
 		}
 		if (this.#asking !== null) {
 			this.#waiting = question;
+			if (this.#asked !== null && supersedes(this.#asked, question)) this.#abort?.abort();
 			return;
 		}
 		this.#asking = `${key}|${now}`;
@@ -173,24 +257,19 @@ export class FacetCountStore {
 	}
 
 	async #fetch(question: FacetQuestion, key: string, now: string): Promise<void> {
+		const abort = new AbortController();
+		this.#abort = abort;
+		this.#asked = question;
 		try {
 			const answers = await Promise.all(
-				question.facets.map(async (facet) => {
-					try {
-						const answer = await api.get<Counted>(facetRoute(question.noun), {
-							query: { ...columnQuery(question, facet), facet, limit: 200 }
-						});
-						/* The names beside the ids, kept for the chips, which hold only the id. */
-						rememberFacetNames(facet, answer.values);
-						return [facet, answer.values] as const;
-					} catch {
-						// A column that could not be filled draws nothing; the rest still holds.
-						return [facet, [] as FacetValue[]] as const;
-					}
-				})
+				columnGroups(question).map((facets) => counted(question, facets, abort.signal))
 			);
-			this.#keep(key, { counts: Object.fromEntries(answers), bells: now, at: Date.now() });
+			/* A batch stopped for a newer question is nobody's answer, not a row of empty columns. */
+			if (abort.signal.aborted) return;
+			this.#keep(key, { counts: Object.fromEntries(answers.flat()), bells: now, at: Date.now() });
 		} finally {
+			this.#abort = null;
+			this.#asked = null;
 			this.#asking = null;
 			const next = this.#waiting;
 			this.#waiting = null;
@@ -212,6 +291,9 @@ export class FacetCountStore {
 	reset(): void {
 		this.#held = {};
 		this.#order = [];
+		this.#abort?.abort();
+		this.#abort = null;
+		this.#asked = null;
 		this.#asking = null;
 		this.#waiting = null;
 		this.#later = null;

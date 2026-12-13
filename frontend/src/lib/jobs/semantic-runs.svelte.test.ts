@@ -38,6 +38,7 @@ function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 		device: 'cpu',
 		indexed_frames: 0,
 		described_files: 0,
+		counted: true,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,

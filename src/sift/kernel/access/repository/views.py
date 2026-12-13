@@ -364,6 +364,9 @@ class AssetPage:
     total: int
     #: The size of the files the total counts, for this viewer.
     total_bytes: int = 0
+    #: A shuffled page's width (`shuffle_bits`), sent back with the seed for every later page of
+    #: the walk, so the walk stays one permutation as files arrive; None for any other order.
+    shuffle_width: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

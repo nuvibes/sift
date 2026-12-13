@@ -662,7 +662,7 @@ def test_a_square_cut_from_the_piece_is_the_square_cut_from_the_whole_picture(
     ever samples past it, and where the face sits at the edge of the picture, the piece stops at
     that same edge, so the smear measured there is the smear the whole picture would have given.
     """
-    from sift.slices.faces import crop
+    from sift.slices.faces import fitting
     from sift.slices.faces.tests.conftest import draw_face, landmarks_for, noisy_frame
 
     whole = noisy_frame(2560, 1440, seed=7)
@@ -671,8 +671,8 @@ def test_a_square_cut_from_the_piece_is_the_square_cut_from_the_whole_picture(
 
     piece = frames_module.cut(whole, box)
     moved = tuple((px - piece.left, py - piece.top) for px, py in points)
-    from_piece = crop.align(piece.pixels, moved)
-    from_whole = crop.align(whole, points)
+    from_piece = fitting.align(piece.pixels, moved)
+    from_whole = fitting.align(whole, points)
 
     assert piece.pixels.shape[0] < whole.shape[0] and piece.pixels.shape[1] < whole.shape[1]
     assert abs(from_piece.containment - from_whole.containment) < 1e-9

@@ -352,7 +352,29 @@ async def test_a_reading_is_taken_off_the_loop(no_tools: None) -> None:
     api.advance(busy=700, own=400)
     assert await reader.tick_off_loop(acting=False) is False
     assert threads and all(one != threading.get_ident() for one in threads)
-    # The pool's supervisor takes the reading this way; `tick` on the loop is for a test's clock.
+
+
+def test_the_pool_supervisor_takes_every_reading_off_the_loop() -> None:
+    """The pool's supervisor takes the reading off the loop at each of its calls, read from its
+    own code: `tick` on the loop is for a test's clock."""
+    import ast
+
     from sift.wiring import workers
 
-    assert "READER.tick_off_loop(" in Path(workers.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(Path(workers.__file__).read_text(encoding="utf-8"))
+    (supervisor,) = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "_others_busy"
+    ]
+    readings = [
+        node.func.attr
+        for node in ast.walk(supervisor)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Attribute)
+        and node.func.value.attr == "READER"
+    ]
+    assert readings and set(readings) == {"tick_off_loop"}, readings
+    returned = [node.value for node in ast.walk(supervisor) if isinstance(node, ast.Return)]
+    assert any(isinstance(value, ast.Await) for value in returned), "the reading is awaited"

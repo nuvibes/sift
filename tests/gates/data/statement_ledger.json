@@ -1,5 +1,5 @@
 {
- "3.50.4": {
+ "3.54.1": {
   "access.any_grant": {
    "stage": "db.read",
    "steps": {
@@ -22,7 +22,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1
+   "count": 5
   },
   "access.facet_presence": {
    "stage": "db.read",
@@ -30,7 +30,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1
+   "count": 2
   },
   "access.one_asset": {
    "stage": "db.read",
@@ -102,7 +102,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 3
+   "count": 4
   },
   "access.words_stand_on": {
    "stage": "db.read",
@@ -110,7 +110,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1
+   "count": 5
   },
   "auth.session_by_token": {
    "stage": "db.read",
@@ -271,40 +271,41 @@
   "delete:acl_grants#17414ca6": {
    "stage": "db.write",
    "steps": {
-    "20000": 5728,
-    "80000": 5728
+    "20000": 336,
+    "80000": 336
    },
    "count": 1
   },
   "delete:acl_grants#1c4214ce": {
    "stage": "db.write",
    "steps": {
-    "20000": 5728,
-    "80000": 5728
+    "20000": 352,
+    "80000": 352
    },
    "count": 1
   },
   "delete:acl_grants#af26916e": {
    "stage": "db.write",
    "steps": {
-    "20000": 5712,
-    "80000": 5712
+    "20000": 336,
+    "80000": 336
    },
    "count": 1
   },
   "delete:asset_locations#637e2906": {
    "stage": "db.write",
    "steps": {
-    "20000": 25520,
-    "80000": 18320
+    "20000": 57248,
+    "80000": 28832
    },
-   "count": 1
+   "count": 1,
+   "why": "a file's last copy leaving keeps the counts by thing and the copies stored twice in step through its triggers; flat with the library"
   },
   "delete:asset_people#bfac4959": {
    "stage": "db.write",
    "steps": {
-    "20000": 3936,
-    "80000": 3936
+    "20000": 2416,
+    "80000": 2416
    },
    "count": 1
   },
@@ -319,27 +320,20 @@
   "delete:asset_tags#08a540b4": {
    "stage": "db.write",
    "steps": {
-    "20000": 10832,
-    "80000": 11056
+    "20000": 32224,
+    "80000": 33936
    },
-   "count": 10
+   "count": 10,
+   "why": "untagging keeps the counts by thing in step through its trigger; flat with the library"
   },
   "delete:assets#9cddc538": {
    "stage": "db.write",
    "steps": {
-    "20000": 59808,
-    "80000": 58416
+    "20000": 94624,
+    "80000": 87328
    },
    "count": 1,
-   "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
-  },
-  "delete:assets_fts#4e33d47b": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 272,
-    "80000": 272
-   },
-   "count": 2
+   "why": "a file's delete keeps the counts by thing, the hidden-only state counts and the per-User refill in step through its triggers; flat with the library"
   },
   "delete:assets_fts#e8242a0c": {
    "stage": "db.write",
@@ -359,20 +353,33 @@
    "count": 2,
    "why": "one statement a page for the index rows a write replaces and the map rows it adds, in place of three statements per file"
   },
-  "delete:assets_fts_rows#3c4e59bf": {
+  "delete:dedup_pair_changes#5430a822": {
    "stage": "db.write",
    "steps": {
-    "20000": 240,
-    "80000": 240
+    "20000": 36192,
+    "80000": 144800
    },
-   "count": 2
+   "count": 1,
+   "why": "the change list let go of once the queue is grouped again: as long as the changes since the last grouping, every pair on a library just filed",
+   "per": "library"
   },
-  "delete:backlog_moved#25985015": {
+  "delete:default_cover_owed#ff40eb2e": {
    "stage": "db.write",
    "steps": {
-    "20000": 240064
+    "20000": 0,
+    "80000": 0
    },
-   "count": 1
+   "count": 2,
+   "why": "clears the covers owed once they are picked: rows owed, never the library"
+  },
+  "delete:duplicate_groups_kept#50b2b892": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 48
+   },
+   "count": 1,
+   "why": "the kept near-duplicate groups dropped when their key moves: a seek"
   },
   "delete:face_asset_people#3e908e85": {
    "stage": "db.write",
@@ -433,8 +440,8 @@
   "delete:people#e8951392": {
    "stage": "db.write",
    "steps": {
-    "20000": 4800,
-    "80000": 4800
+    "20000": 3216,
+    "80000": 3216
    },
    "count": 1
   },
@@ -473,8 +480,8 @@
   "delete:person_user_state#f46191c4": {
    "stage": "db.write",
    "steps": {
-    "20000": 3536,
-    "80000": 3536
+    "20000": 240,
+    "80000": 240
    },
    "count": 1
   },
@@ -519,24 +526,23 @@
    },
    "count": 5
   },
-  "delete:workbench_press_objects#fe37036e": {
+  "delete:workbench_press_objects#0b3a5176": {
    "stage": "db.write",
    "steps": {
-    "20000": 1216,
-    "80000": 832
+    "20000": 1248,
+    "80000": 864
    },
    "count": 1,
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "clears a press's objects once its totals are filed: rows owed, never the library"
   },
-  "delete:workbench_press_subjects#e9c6e2de": {
+  "delete:workbench_press_subjects#2f0cb1d0": {
    "stage": "db.write",
    "steps": {
-    "20000": 3236480,
-    "80000": 8656112
+    "20000": 432,
+    "80000": 304
    },
    "count": 1,
-   "why": "a merge re-sums every subject row its acts moved, one row per subject the press names, so the merge's totals grow with the people a library holds, not with its files",
-   "per": "person"
+   "why": "clears a press's subjects once its totals are filed: rows owed, never the library"
   },
   "delete:workbench_totals_owed#c246f14d": {
    "stage": "db.write",
@@ -570,58 +576,59 @@
   "insert:asset_tags#6687227f": {
    "stage": "db.write",
    "steps": {
-    "20000": 11760,
-    "80000": 12048
+    "20000": 32000,
+    "80000": 33520
    },
-   "count": 10
+   "count": 10,
+   "why": "tagging keeps the counts by thing in step through its trigger; flat with the library"
   },
   "insert:asset_tags#84170590": {
    "stage": "db.write",
    "steps": {
-    "20000": 30256,
-    "80000": 28400
+    "20000": 74896,
+    "80000": 64240
    },
    "count": 1,
-   "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
+   "why": "tagging keeps the counts by thing in step through its trigger; flat with the library"
   },
   "insert:asset_user_state#05509c68": {
    "stage": "db.write",
    "steps": {
-    "20000": 20912,
-    "80000": 18896
+    "20000": 34256,
+    "80000": 31280
    },
    "count": 1,
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "a first state row keeps the counts by thing and the hidden-only counts in step; flat with the library"
   },
   "insert:asset_user_state#7f09d6b1": {
    "stage": "db.write",
    "steps": {
-    "20000": 3632,
-    "80000": 3632
+    "20000": 1712,
+    "80000": 1712
    },
    "count": 1
   },
   "insert:asset_user_state#9ce0d1a0": {
    "stage": "db.write",
    "steps": {
-    "20000": 4672,
-    "80000": 4672
+    "20000": 2880,
+    "80000": 2880
    },
    "count": 1
   },
   "insert:asset_user_state#e84558e3": {
    "stage": "db.write",
    "steps": {
-    "20000": 13760,
-    "80000": 13360
+    "20000": 4160,
+    "80000": 4160
    },
    "count": 2
   },
   "insert:asset_user_state#f367f4b3": {
    "stage": "db.write",
    "steps": {
-    "20000": 14912,
-    "80000": 12960
+    "20000": 7280,
+    "80000": 7088
    },
    "count": 2
   },
@@ -648,7 +655,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 930
+   "count": 629
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -656,7 +663,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 930
+   "count": 629
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -665,6 +672,15 @@
     "80000": 32
    },
    "count": 11
+  },
+  "insert:duplicate_groups_kept#b05638d8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 32
+   },
+   "count": 1,
+   "why": "the near-duplicate groups kept under their key: one row"
   },
   "insert:jobs#db441ddc": {
    "stage": "db.write",
@@ -713,19 +729,19 @@
   "insert:visibility_step_fold#006827f2": {
    "stage": "db.write",
    "steps": {
-    "20000": 180288,
-    "80000": 163728
+    "20000": 650416,
+    "80000": 620512
    },
    "count": 2,
-   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 2,000 files at a time, so a page costs by its own size (the walk's share owes only at the larger size: at 20,000 files it moves fewer than 1,000 pairs and is counted in its own write)"
+   "why": "the fold, split into shared steps so every write compiles under the expression depth limit, also files the counts by thing and the per-User refill; flat with the library"
   },
   "insert:visibility_step_fold_page#56236f66": {
    "stage": "db.write",
    "steps": {
-    "80000": 708560
+    "80000": 717408
    },
-   "count": 3,
-   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 2,000 files at a time, so a page costs by its own size (the walk's share owes only at the larger size: at 20,000 files it moves fewer than 1,000 pairs and is counted in its own write)"
+   "count": 7,
+   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "insert:work_prices#efee5a69": {
    "stage": "db.write",
@@ -782,10 +798,11 @@
   "pragma:-#19baeb3e": {
    "stage": "db.write",
    "steps": {
-    "20000": 6704,
-    "80000": 6704
+    "20000": 8656,
+    "80000": 8656
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the whole schema, which holds more tables and triggers (the counts kept by thing, the refill marker, the copies stored twice, the pending pairs); flat with the library"
   },
   "pragma:-#3d394736": {
    "stage": "db.write",
@@ -899,8 +916,8 @@
   "select:asset_locations#0b61e840": {
    "stage": "db.write",
    "steps": {
-    "20000": 25376,
-    "80000": 25360
+    "20000": 7024,
+    "80000": 7024
    },
    "count": 41,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time"
@@ -908,8 +925,8 @@
   "select:asset_locations#0c91c39f": {
    "stage": "db.write",
    "steps": {
-    "20000": 242336,
-    "80000": 962304
+    "20000": 203040,
+    "80000": 803056
    },
    "count": 2,
    "scans": [
@@ -921,18 +938,18 @@
   "select:asset_locations#0dfe7fa6": {
    "stage": "db.write",
    "steps": {
-    "20000": 32256,
-    "80000": 32272
+    "20000": 7024,
+    "80000": 7024
    },
    "count": 161
   },
   "select:asset_locations#13eb00b0": {
    "stage": "db.write",
    "steps": {
-    "20000": 29040,
-    "80000": 29056
+    "20000": 7024,
+    "80000": 7024
    },
-   "count": 161
+   "count": 127
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -942,41 +959,30 @@
    },
    "count": 20
   },
-  "select:asset_locations#658fe017": {
-   "stage": "db.sweep",
-   "steps": {
-    "20000": 619296,
-    "80000": 2474864
-   },
-   "count": 1,
-   "scans": [
-    "asset_locations"
-   ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "select:asset_locations#7c68f7e0": {
    "stage": "db.write",
    "steps": {
-    "20000": 29520,
-    "80000": 29520
+    "20000": 7024,
+    "80000": 7024
    },
    "count": 161
-  },
-  "select:asset_locations#81bfaaf8": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 33440,
-    "80000": 33440
-   },
-   "count": 150
   },
   "select:asset_locations#89742260": {
    "stage": "db.write",
    "steps": {
-    "20000": 29248,
-    "80000": 29280
+    "20000": 7024,
+    "80000": 7024
    },
    "count": 161
+  },
+  "select:asset_locations#9158c3fe": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 29328,
+    "80000": 29280
+   },
+   "count": 106,
+   "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
    "stage": "db.read",
@@ -992,23 +998,33 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 145
+   "count": 94
+  },
+  "select:asset_locations#a7c88001": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 23616,
+    "80000": 23536
+   },
+   "count": 97,
+   "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
    "stage": "db.write",
    "steps": {
-    "20000": 44896,
-    "80000": 44912
+    "20000": 7024,
+    "80000": 7024
    },
-   "count": 161
+   "count": 146
   },
-  "select:asset_locations#d26caec8": {
+  "select:asset_locations#d68a36fe": {
    "stage": "db.write",
    "steps": {
-    "20000": 35840,
-    "80000": 35856
+    "20000": 26080,
+    "80000": 26016
    },
-   "count": 161
+   "count": 110,
+   "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#da2aa158": {
    "stage": "db.read",
@@ -1027,21 +1043,24 @@
    "count": 1,
    "why": "The queue page names the file each failed family failed on and keeps a quiet family listed while a step of it failed: one seek per family on ix_jobs_family."
   },
-  "select:asset_locations#e5b7f6b6": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 39168,
-    "80000": 39184
-   },
-   "count": 161
-  },
   "select:asset_locations#fb05fab9": {
    "stage": "db.write",
    "steps": {
-    "20000": 29520,
-    "80000": 29520
+    "20000": 33520,
+    "80000": 33520
    },
-   "count": 316
+   "count": 222,
+   "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
+  },
+  "select:asset_people#2030b6cc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "a people merge names the files of the person kept, which now holds every file of the people folded in, for the search index; one seek of the person's filings, sized by that person's files",
+   "per": "person"
   },
   "select:asset_people#a8bae942": {
    "stage": "db.read",
@@ -1167,44 +1186,44 @@
    },
    "count": 1
   },
-  "select:assets#00624922": {
+  "select:assets#24863be3": {
    "stage": "db.read",
    "steps": {
-    "20000": 799424,
-    "80000": 3198096
+    "20000": 229600,
+    "80000": 920816
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
-  "select:assets#02140b2c": {
+  "select:assets#282291a2": {
    "stage": "db.read",
    "steps": {
-    "20000": 275568,
-    "80000": 1105600
+    "20000": 271776,
+    "80000": 1087808
    },
-   "count": 1,
+   "count": 2,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
-  "select:assets#1fc1f571": {
+  "select:assets#2c05ca1b": {
    "stage": "db.read",
    "steps": {
-    "20000": 758528,
-    "80000": 3035200
+    "20000": 237968,
+    "80000": 954416
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
   "select:assets#3f418fd5": {
    "stage": "db.read",
@@ -1218,24 +1237,24 @@
    ],
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "select:assets#4a1d80e1": {
+  "select:assets#4d1d8ff0": {
    "stage": "db.read",
    "steps": {
-    "20000": 799424,
-    "80000": 3198096
+    "20000": 280288,
+    "80000": 1121904
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
   "select:assets#55ea207b": {
    "stage": "db.read",
    "steps": {
-    "20000": 900016,
-    "80000": 3600016
+    "20000": 680000,
+    "80000": 2720000
    },
    "count": 2,
    "scans": [
@@ -1244,18 +1263,14 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "select:assets#5f65504e": {
+  "select:assets#676aeaf6": {
    "stage": "db.read",
    "steps": {
-    "20000": 117072,
-    "80000": 470432
+    "20000": 1984,
+    "80000": 1984
    },
    "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "one page of the files stored more than once, from the kept list: priced by the page"
   },
   "select:assets#6aab5116": {
    "stage": "db.read",
@@ -1283,6 +1298,16 @@
    },
    "count": 1
   },
+  "select:assets#7aad476f": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 154176,
+    "80000": 620000
+   },
+   "count": 1,
+   "why": "what the keeper rules compare, for every file in a pair, read only when the queue is grouped again: no kept grouping, or a change the list cannot place",
+   "per": "library"
+  },
   "select:assets#87da1faf": {
    "stage": "db.read",
    "steps": {
@@ -1296,44 +1321,37 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "select:assets#b0d710b6": {
+  "select:assets#c168be84": {
    "stage": "db.read",
    "steps": {
-    "20000": 4912,
-    "80000": 6096
+    "20000": 137968,
+    "80000": 554432
    },
    "count": 1,
    "scans": [
-    "asset_locations"
+    "assets"
    ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the videos waiting for a fingerprint, read from the two indexes of the files waiting, never every video: as many as are waiting, every video on a library just filed",
+   "per": "library"
+  },
+  "select:assets#c693e33e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 280288,
+    "80000": 1121904
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the walk a count takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
   "select:assets#c93e113a": {
    "stage": "db.read",
    "steps": {
-    "20000": 960000,
-    "80000": 3840000
-   },
-   "count": 2,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "select:assets#fb3ce0a9": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 3024,
-    "80000": 3024
-   },
-   "count": 207
-  },
-  "select:assets#ffd34c29": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 318560,
-    "80000": 1275248
+    "20000": 740016,
+    "80000": 2960016
    },
    "count": 2,
    "scans": [
@@ -1345,8 +1363,8 @@
   "select:audio_fingerprints#1139ec80": {
    "stage": "db.read",
    "steps": {
-    "20000": 2096,
-    "80000": 8304
+    "20000": 1568,
+    "80000": 6112
    },
    "count": 1,
    "per": "library",
@@ -1358,14 +1376,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 12
-  },
-  "select:backlog_counts#ef357525": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 16
-   },
-   "count": 1
+   "count": 11
   },
   "select:backlog_files#234c6af5": {
    "stage": "db.write",
@@ -1373,15 +1384,16 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1738
+   "count": 1385
   },
-  "select:backlog_terms#401e5329": {
+  "select:backlog_terms#8395b906": {
    "stage": "db.write",
    "steps": {
     "20000": 32,
     "80000": 32
    },
-   "count": 14
+   "count": 11,
+   "why": "the kept counts' terms by signature: a seek"
   },
   "select:backlog_terms#8623b93d": {
    "stage": "db.write",
@@ -1399,24 +1411,6 @@
    },
    "count": 1
   },
-  "select:dedup_candidates#2baa27ce": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16,
-    "80000": 16
-   },
-   "count": 1
-  },
-  "select:dedup_candidates#cdbfc673": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 108608,
-    "80000": 434400
-   },
-   "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "select:dedup_candidates#d17f2beb": {
    "stage": "db.sweep",
    "steps": {
@@ -1425,18 +1419,45 @@
    },
    "count": 1
   },
+  "select:dedup_pair_changes#85797aae": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "count": 2,
+   "why": "the pairs' change list's newest mark, one row from the end of its key"
+  },
+  "select:dedup_pending#7785c047": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "the pending pairs' count kept by triggers: one row"
+  },
+  "select:default_cover_owed#2bef595c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1398,
+   "why": "whether any cover is owed: one row"
+  },
   "select:derivatives#000a7c47": {
    "stage": "db.read",
    "steps": {
-    "20000": 60048,
-    "80000": 240048
+    "20000": 80016,
+    "80000": 320016
    },
    "count": 1,
    "scans": [
     "assets"
    ],
    "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count by kind takes once while its kept count is first built in the background; every later read is kept"
   },
   "select:derivatives#00bcf9d6": {
    "stage": "db.read",
@@ -1507,15 +1528,15 @@
   "select:derivatives#a0c6fdb0": {
    "stage": "db.read",
    "steps": {
-    "20000": 60048,
-    "80000": 240048
+    "20000": 80016,
+    "80000": 320016
    },
    "count": 1,
    "scans": [
     "assets"
    ],
    "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count by kind takes once while its kept count is first built in the background; every later read is kept"
   },
   "select:derivatives#f132ac3a": {
    "stage": "db.read",
@@ -1533,13 +1554,14 @@
   "select:derivatives#fa5cb5d6": {
    "stage": "db.read",
    "steps": {
-    "80000": 240048
+    "80000": 320016
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the walk a count by kind takes once while its kept count is first built in the background; every later read is kept",
+   "per": "library"
   },
   "select:downloads#727e5698": {
    "stage": "db.read",
@@ -1556,6 +1578,15 @@
     "80000": 16
    },
    "count": 2
+  },
+  "select:duplicate_groups_kept#a7cfa15c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "the near-duplicate groups kept under their key: a seek"
   },
   "select:face_tracks#11b9355b": {
    "stage": "db.read",
@@ -1650,15 +1681,15 @@
   "select:folders#d99080bc": {
    "stage": "db.write",
    "steps": {
-    "20000": 2800,
-    "80000": 17840
+    "20000": 3904,
+    "80000": 25776
    },
    "count": 1,
    "scans": [
     "folder_ancestry"
    ],
    "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision",
+   "why": "the same plan costs about 40% more steps on this SQLite at both sizes; its growth with the folder tree is unchanged",
    "boot_why": "the check at boot that the stored folder ancestry matches the folder tree: it reads folders, which number in the hundreds on a library of a hundred thousand files, and no request may read a tree that disagrees with itself"
   },
   "select:folders#fea8adfd": {
@@ -1716,8 +1747,8 @@
   "select:job_family_tallies#3d334679": {
    "stage": "db.read",
    "steps": {
-    "20000": 50656,
-    "80000": 202336
+    "20000": 43424,
+    "80000": 173456
    },
    "count": 1
   },
@@ -1726,14 +1757,6 @@
    "steps": {
     "20000": 0,
     "80000": 0
-   },
-   "count": 1
-  },
-  "select:job_tallies#0908f707": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 208,
-    "80000": 208
    },
    "count": 1
   },
@@ -1754,6 +1777,14 @@
    "count": 1,
    "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
    "per": "library"
+  },
+  "select:job_tallies#78da5cb6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "count": 1
   },
   "select:job_tallies#89017114": {
    "stage": "db.read",
@@ -1782,16 +1813,6 @@
     "80000": 112
    },
    "count": 1
-  },
-  "select:jobs#04ae5861": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 4576,
-    "80000": 18320
-   },
-   "count": 2,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
   },
   "select:jobs#17ae2517": {
    "stage": "db.read",
@@ -1866,7 +1887,7 @@
     "20000": 176,
     "80000": 176
    },
-   "count": 2
+   "count": 1
   },
   "select:jobs#65eb48bf": {
    "stage": "db.read",
@@ -2203,6 +2224,15 @@
    },
    "count": 1
   },
+  "select:placeless_assets#5aa7098e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "whether an admin has a file with no row of theirs: the placeless files kept, and whether a filing of theirs runs, each a probe; the files are asked by a statement of their own only while that filing runs"
+  },
   "select:placeless_assets#ba93d151": {
    "stage": "db.read",
    "steps": {
@@ -2336,29 +2366,6 @@
    "count": 1,
    "why": "the Smart Search pane's described files, from the counts the records' triggers keep"
   },
-  "select:semantic_indexed#2b54a396": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 336,
-    "80000": 1216
-   },
-   "count": 1,
-   "why": "an admin's waiting files: the library's kept count less the files concealed from them, a range of the concealed index",
-   "per": "person"
-  },
-  "select:semantic_indexed#95128dca": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 60016,
-    "80000": 240016
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "asked before its kept term is built, the waiting count walks once while the term builds in the background",
-   "per": "library"
-  },
   "select:semantic_unrecorded#ce1c9c77": {
    "stage": "db.read",
    "steps": {
@@ -2395,10 +2402,19 @@
   "select:sqlite_master#03436766": {
    "stage": "db.write",
    "steps": {
-    "20000": 3024,
-    "80000": 3024
+    "20000": 3760,
+    "80000": 3760
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#173624b6": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4128,
+    "80000": 4128
+   },
+   "count": 2
   },
   "select:sqlite_master#1deab927": {
    "stage": "db.write",
@@ -2413,92 +2429,166 @@
   "select:sqlite_master#2f6283ec": {
    "stage": "db.write",
    "steps": {
-    "20000": 3488,
-    "80000": 3488
+    "20000": 4608,
+    "80000": 4608
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
   "select:sqlite_master#351d67de": {
    "stage": "db.write",
    "steps": {
-    "20000": 4208,
-    "80000": 4208
+    "20000": 4832,
+    "80000": 4832
+   },
+   "count": 1,
+   "boot_why": "three table names looked up in the schema before the workbench's steps: sized by the schema, not the library"
+  },
+  "select:sqlite_master#478b1c81": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3760,
+    "80000": 3760
    },
    "count": 1
   },
   "select:sqlite_master#4d63c500": {
    "stage": "db.write",
    "steps": {
-    "20000": 3184,
-    "80000": 3184
+    "20000": 3760,
+    "80000": 3760
+   },
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#529fbb92": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 3760,
+    "80000": 3760
+   },
+   "count": 1,
+   "why": "reads the schema to compare the stored triggers with the built ones; flat with the library"
+  },
+  "select:sqlite_master#551b5115": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4320,
+    "80000": 4320
+   },
+   "count": 1
+  },
+  "select:sqlite_master#55c96a63": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3760,
+    "80000": 3760
    },
    "count": 1
   },
   "select:sqlite_master#5f549a39": {
    "stage": "db.write",
    "steps": {
-    "20000": 2928,
-    "80000": 2928
+    "20000": 3776,
+    "80000": 3776
    },
-   "count": 37
+   "count": 37,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#80d92cbf": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4240,
+    "80000": 4240
+   },
+   "count": 1
   },
   "select:sqlite_master#82698199": {
    "stage": "db.write",
    "steps": {
-    "20000": 3184,
-    "80000": 3184
+    "20000": 3760,
+    "80000": 3760
    },
    "count": 1,
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
   "select:sqlite_master#8ed94938": {
    "stage": "db.write",
    "steps": {
-    "20000": 3392,
-    "80000": 3392
+    "20000": 4528,
+    "80000": 4528
    },
-   "count": 3
+   "count": 3,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#969fcfff": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3760,
+    "80000": 3760
+   },
+   "count": 1
   },
   "select:sqlite_master#a380ce30": {
    "stage": "db.write",
    "steps": {
-    "20000": 3056,
-    "80000": 3056
+    "20000": 3760,
+    "80000": 3760
    },
    "count": 1,
-   "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#a6fc32d6": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 5952,
+    "80000": 5952
+   },
+   "count": 3
   },
   "select:sqlite_master#adff5704": {
    "stage": "db.read",
    "steps": {
-    "20000": 2912,
-    "80000": 2912
+    "20000": 3760,
+    "80000": 3760
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
   "select:sqlite_master#c08cb70a": {
    "stage": "db.write",
    "steps": {
-    "20000": 3808,
-    "80000": 3808
+    "20000": 5056,
+    "80000": 5056
    },
-   "count": 1
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
-  "select:sqlite_master#f3582845": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 3104,
-    "80000": 3104
-   },
-   "count": 1
-  },
-  "select:sqlite_master#f804666d": {
+  "select:sqlite_master#e74c2b5a": {
    "stage": "db.write",
    "steps": {
     "20000": 3760,
     "80000": 3760
    },
    "count": 1
+  },
+  "select:sqlite_master#f3582845": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 4000,
+    "80000": 4000
+   },
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
+  },
+  "select:sqlite_master#f804666d": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4512,
+    "80000": 4512
+   },
+   "count": 1,
+   "why": "reads the schema, which holds more tables and triggers; flat with the library"
   },
   "select:stash_boxes#050c5c4f": {
    "stage": "db.read",
@@ -2515,6 +2605,15 @@
     "80000": 0
    },
    "count": 1
+  },
+  "select:stored_twice_totals#7837626d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "the copies stored twice, totals kept by triggers: one row"
   },
   "select:swap_sessions#777a62d0": {
    "stage": "db.read",
@@ -2684,6 +2783,25 @@
    },
    "count": 2
   },
+  "select:viewer_entity_counts#ac98556a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 656,
+    "80000": 2752
+   },
+   "count": 1,
+   "why": "the Folder column of the panel's opening page, read off the counts kept for it: one kept row per folder the viewer sees, the largest first",
+   "per": "folder"
+  },
+  "select:viewer_entity_counts#cdedffd5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 4384,
+    "80000": 4368
+   },
+   "count": 1,
+   "why": "a facet read from the counts kept per viewer: priced by the facet's values"
+  },
   "select:viewer_entity_counts#dc58010f": {
    "stage": "db.read",
    "steps": {
@@ -2710,14 +2828,38 @@
    },
    "count": 1
   },
-  "select:visibility_filing#19df3cde": {
+  "select:visibility_by_file#3087626f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
+  "select:visibility_by_file#54ed91b3": {
    "stage": "db.read",
    "steps": {
     "20000": 0,
     "80000": 0
    },
    "count": 1,
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "whether the counts by file are whole: one row"
+  },
+  "select:visibility_by_media#eb11cb5c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
+  "select:visibility_by_thing#3e662ed6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
   },
   "select:visibility_filing#462526b7": {
    "stage": "db.write",
@@ -2725,26 +2867,17 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 4,
+   "count": 10,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "select:visibility_owed#8f89a5dc": {
    "stage": "db.write",
    "steps": {
     "20000": 0,
-    "80000": 3008
+    "80000": 1504
    },
-   "count": 4,
-   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 2,000 files at a time, so a page costs by its own size (the walk's share owes only at the larger size: at 20,000 files it moves fewer than 1,000 pairs and is counted in its own write)"
-  },
-  "select:visibility_owed#90cdd705": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 0,
-    "80000": 0
-   },
-   "count": 1,
-   "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
+   "count": 10,
+   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "select:visibility_owed#ba25c682": {
    "stage": "db.write",
@@ -2752,7 +2885,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1757,
+   "count": 1398,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#c9f07d5a": {
@@ -2763,13 +2896,22 @@
    },
    "count": 1
   },
-  "select:work_prices#455f547d": {
-   "stage": "db.read",
+  "select:visibility_refill#bb2e9832": {
+   "stage": "db.write",
    "steps": {
-    "20000": 16,
     "80000": 16
    },
-   "count": 3
+   "count": 10,
+   "why": "the next User whose counts refill: one row"
+  },
+  "select:visibility_refill#f35c8071": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 48
+   },
+   "count": 1398,
+   "why": "whether any refill, filing or fold is owed: three probes of one row each"
   },
   "select:work_runs#55ccd370": {
    "stage": "db.read",
@@ -2880,7 +3022,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1757,
+   "count": 1398,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -2889,7 +3031,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 26
+   "count": 27
   },
   "settings.user_value": {
    "stage": "db.read",
@@ -2926,16 +3068,16 @@
   "update:asset_people#22cff55b": {
    "stage": "db.write",
    "steps": {
-    "20000": 3968,
-    "80000": 3968
+    "20000": 1872,
+    "80000": 1872
    },
    "count": 1
   },
   "update:asset_people#924adca5": {
    "stage": "db.write",
    "steps": {
-    "20000": 11936,
-    "80000": 12288
+    "20000": 7120,
+    "80000": 8112
    },
    "count": 1
   },
@@ -2947,13 +3089,6 @@
    },
    "count": 1
   },
-  "update:backlog_terms#5f6f0546": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 32
-   },
-   "count": 1
-  },
   "update:backlog_terms#db96fd1a": {
    "stage": "db.write",
    "steps": {
@@ -2961,6 +3096,24 @@
     "80000": 32
    },
    "count": 11
+  },
+  "update:collections#a17d6b29": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1168,
+    "80000": 1168
+   },
+   "count": 2,
+   "why": "picks a collection's cover from its own members when it loses one: priced by the collection, flat here"
+  },
+  "update:dedup_pair_floor#adc46d54": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "the change list's floor, one row"
   },
   "update:downloads#c3226fdd": {
    "stage": "db.write",
@@ -3015,10 +3168,11 @@
   "update:face_references#a8b4b4c8": {
    "stage": "db.write",
    "steps": {
-    "20000": 80,
+    "20000": 336,
     "80000": 16
    },
-   "count": 1
+   "count": 1,
+   "why": "a merge moves the losing person's face references, which keeps the faces counts in step through their triggers; flat with the library"
   },
   "update:face_rejected#20aae525": {
    "stage": "db.write",
@@ -3144,22 +3298,32 @@
    },
    "count": 1
   },
+  "update:people#3134f825": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1168,
+    "80000": 1168
+   },
+   "count": 1,
+   "why": "picks a person's cover from their own files when it loses one: priced by the person, flat here"
+  },
   "update:people#4383e0ff": {
    "stage": "db.write",
    "steps": {
-    "20000": 368,
-    "80000": 368
-   },
-   "count": 1
-  },
-  "update:people#4a7417ec": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 560,
-    "80000": 560
+    "20000": 624,
+    "80000": 624
    },
    "count": 1,
-   "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
+   "why": "a merge carries the losing person's cover over: the same plan costs more steps on this SQLite; flat with the library"
+  },
+  "update:people#dc6df720": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 3280,
+    "80000": 2048
+   },
+   "count": 2,
+   "why": "picks a person's cover from their own files when it loses one: priced by the person, flat here"
   },
   "update:people_aliases#e0736c0b": {
    "stage": "db.write",
@@ -3196,10 +3360,19 @@
   "update:person_user_state#f26335f6": {
    "stage": "db.write",
    "steps": {
-    "20000": 4512,
-    "80000": 4512
+    "20000": 224,
+    "80000": 224
    },
    "count": 1
+  },
+  "update:photo_sets#6c1df26c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 3152,
+    "80000": 2800
+   },
+   "count": 2,
+   "why": "picks a Photo Set's cover from its own members when it loses one: priced by the set, flat here"
   },
   "update:saved_searches#a74e3093": {
    "stage": "db.write",
@@ -3285,10 +3458,10 @@
    "stage": "db.write",
    "steps": {
     "20000": 16,
-    "80000": 45024
+    "80000": 21520
    },
-   "count": 4,
-   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 2,000 files at a time, so a page costs by its own size (the walk's share owes only at the larger size: at 20,000 files it moves fewer than 1,000 pairs and is counted in its own write)"
+   "count": 10,
+   "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "update:work_runs#6ea648a3": {
    "stage": "db.write",
@@ -3311,11 +3484,11 @@
   "update:workbench_decisions#79e6a7aa": {
    "stage": "db.write",
    "steps": {
-    "20000": 768,
-    "80000": 768
+    "20000": 1088,
+    "80000": 1088
    },
    "count": 1,
-   "why": "History reads each press by its label: a folded line is counted and named on one walk of the acts of its press that the vault leaves this viewer, seeked by the label (the walk folds every verb-less decision of the library into one press); an act that moves is labelled again with its press, the press it left parted and the one it joined merged, a few index seeks, flat with the library",
+   "why": "a merge re-points the decisions on the losing person: more steps on this schema, one more index on the table; flat with the library",
    "per": "library"
   },
   "with:downloads#0b33ebfc": {
@@ -3345,8 +3518,8 @@
   "with:jobs#2952c2b5": {
    "stage": "db.read",
    "steps": {
-    "20000": 528,
-    "80000": 528
+    "20000": 144,
+    "80000": 144
    },
    "count": 1
   },
@@ -3358,6 +3531,19 @@
    },
    "count": 1
   },
+  "with:json_each#0019e9f2": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 61792,
+    "80000": 240544
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the View status column on a stored total: only the files this viewer opened are grouped, every other file is the total less them",
+   "per": "viewer"
+  },
   "with:json_each#05f9a628": {
    "stage": "db.read",
    "steps": {
@@ -3366,58 +3552,40 @@
    },
    "count": 1
   },
-  "with:json_each#08186d72": {
+  "with:json_each#0c3721e8": {
    "stage": "db.read",
    "steps": {
-    "20000": 85984,
-    "80000": 154512
-   },
-   "count": 1,
-   "scans": [
-    "asset_tags",
-    "derivatives"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "with:json_each#0be2793d": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 51312,
-    "80000": 201376
-   },
-   "count": 1,
-   "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
-   "per": "library"
-  },
-  "with:json_each#0c2512c3": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 26672,
-    "80000": 23760
-   },
-   "count": 3
-  },
-  "with:json_each#0e005c0c": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 997680,
-    "80000": 3933376
+    "20000": 141104,
+    "80000": 387040
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the Filter panel's opening columns on a Username's wall, now narrowed to that Username as the wall is: one walk of the Username's files, which the synthetic library grows with its size",
+   "per": "library"
   },
-  "with:json_each#0fd4e87c": {
+  "with:json_each#0e1b1e7f": {
    "stage": "db.read",
    "steps": {
-    "20000": 2416,
-    "80000": 2416
+    "20000": 10992,
+    "80000": 42752
    },
-   "count": 1
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the Rating column beside the panel's other columns: only the files this viewer rated, read from their own rows",
+   "per": "viewer"
+  },
+  "with:json_each#0f47a9fd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 80,
+    "80000": 80
+   },
+   "count": 1,
+   "why": "a guest's page of the files they viewed, read from their own views"
   },
   "with:json_each#1460ac01": {
    "stage": "db.read",
@@ -3427,15 +3595,45 @@
    },
    "count": 1
   },
-  "with:json_each#15709396": {
+  "with:json_each#1b206813": {
    "stage": "db.read",
    "steps": {
-    "20000": 61120,
-    "80000": 112608
+    "20000": 112,
+    "80000": 112
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the hidden page driven by the concealed files' own index: priced by the page"
+  },
+  "with:json_each#1bd5d6af": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 238416,
+    "80000": 451696
+   },
+   "count": 1,
+   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
+  },
+  "with:json_each#1d83b672": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "a delete reads the song links of the files going, each sought by the file"
+  },
+  "with:json_each#1d91e7c7": {
+   "stage": "db.read",
+   "steps": {
+    "80000": 129040
+   },
+   "count": 1,
+   "scans": [
+    "asset_tags"
+   ],
+   "why": "a guest's page of one tag reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
   },
   "with:json_each#1fc6ea99": {
    "stage": "db.read",
@@ -3445,15 +3643,28 @@
    },
    "count": 1
   },
-  "with:json_each#228508a7": {
+  "with:json_each#22a30a54": {
    "stage": "db.read",
    "steps": {
-    "20000": 125168,
-    "80000": 242848
+    "20000": 16592,
+    "80000": 65792
    },
    "count": 1,
-   "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
-   "per": "library"
+   "scans": [
+    "assets"
+   ],
+   "why": "the Favorites column on a stored total: only the files this viewer hearted are grouped, every other file is the total less them",
+   "per": "viewer"
+  },
+  "with:json_each#267fa66d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 145424,
+    "80000": 490352
+   },
+   "count": 1,
+   "why": "every file of the most-filed person, read from that person's files",
+   "per": "person"
   },
   "with:json_each#2993778b": {
    "stage": "db.read",
@@ -3463,31 +3674,14 @@
    },
    "count": 1
   },
-  "with:json_each#2a26472e": {
+  "with:json_each#33085045": {
    "stage": "db.read",
    "steps": {
-    "20000": 339984,
-    "80000": 1359600
+    "20000": 26672,
+    "80000": 23680
    },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "with:json_each#2b02e8c3": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 69520,
-    "80000": 135952
-   },
-   "count": 1,
-   "scans": [
-    "asset_tags"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "count": 3,
+   "why": "the near-duplicate pairs' files read by id for a page of groups: flat with the library"
   },
   "with:json_each#366830a1": {
    "stage": "db.read",
@@ -3528,6 +3722,25 @@
    },
    "count": 1
   },
+  "with:json_each#41bf67cd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 31440,
+    "80000": 118432
+   },
+   "count": 1,
+   "why": "a page of the files this user viewed, most recent first: read from their own views, as many as they made",
+   "per": "viewer"
+  },
+  "with:json_each#426233af": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 304
+   },
+   "count": 1,
+   "why": "a guest's recent page from their own viewed rows: priced by the page"
+  },
   "with:json_each#43c832c8": {
    "stage": "db.read",
    "steps": {
@@ -3536,19 +3749,6 @@
    },
    "count": 1
   },
-  "with:json_each#4880742a": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 340240,
-    "80000": 1360240
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "with:json_each#488cc60a": {
    "stage": "db.read",
    "steps": {
@@ -3556,6 +3756,18 @@
     "80000": 10528
    },
    "count": 1
+  },
+  "with:json_each#511b2195": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 20752,
+    "80000": 23744
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the newest page walked in date order and stopped at the page: flat with the library"
   },
   "with:json_each#541860c4": {
    "stage": "db.read",
@@ -3578,33 +3790,27 @@
    },
    "count": 1
   },
-  "with:json_each#5e579e4c": {
+  "with:json_each#6571f71e": {
    "stage": "db.read",
    "steps": {
     "20000": 176,
     "80000": 176
    },
-   "count": 1
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the O count column on a stored total: only the files this viewer counted are grouped, every other file is the total less them",
+   "per": "viewer"
   },
-  "with:json_each#683e0cf7": {
+  "with:json_each#6d329745": {
    "stage": "db.read",
    "steps": {
-    "20000": 144416,
-    "80000": 484528
+    "20000": 124608,
+    "80000": 80128
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "with:json_each#6afcea55": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 510512,
-    "80000": 2041952
-   },
-   "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "one Username's page from its own files: falls as the library grows here"
   },
   "with:json_each#761f8d5d": {
    "stage": "db.read",
@@ -3614,18 +3820,6 @@
    },
    "count": 1
   },
-  "with:json_each#7af35273": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 912,
-    "80000": 560
-   },
-   "count": 1,
-   "scans": [
-    "collection_items"
-   ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "with:json_each#7c5a0957": {
    "stage": "db.read",
    "steps": {
@@ -3633,14 +3827,6 @@
     "80000": 3040
    },
    "count": 1
-  },
-  "with:json_each#7edc5982": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 6208,
-    "80000": 5152
-   },
-   "count": 3
   },
   "with:json_each#82613fe1": {
    "stage": "db.read",
@@ -3662,102 +3848,164 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "with:json_each#8e427dc9": {
+  "with:json_each#8df559c5": {
    "stage": "db.read",
    "steps": {
-    "20000": 335792,
-    "80000": 718896
+    "20000": 85520,
+    "80000": 154528
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "scans": [
+    "asset_tags",
+    "derivatives"
+   ],
+   "why": "a guest's page of one tag reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
   },
-  "with:json_each#916918b6": {
+  "with:json_each#922ecd43": {
    "stage": "db.read",
    "steps": {
-    "20000": 25328,
-    "80000": 36256
+    "20000": 2352,
+    "80000": 2352
+   },
+   "count": 1,
+   "why": "the songs one file is on, each link sought by the file"
+  },
+  "with:json_each#96c695a1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 26368,
+    "80000": 46000
+   },
+   "count": 1,
+   "why": "a guest's shuffled page reads every file the guest is shown by position; the guest is shown more files on the larger library",
+   "per": "library"
+  },
+  "with:json_each#9a50f4d9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 22704,
+    "80000": 30624
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "a page of videos, walked in the order's index"
   },
-  "with:json_each#91dc6a41": {
+  "with:json_each#9dac893b": {
    "stage": "db.read",
    "steps": {
-    "20000": 529104,
-    "80000": 2116224
-   },
-   "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
-  "with:json_each#93c3cc99": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 415696,
-    "80000": 1575472
+    "80000": 248208
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "a guest's page of one Username walks the files in the order's index until the page is full, each tested against the files the guest is shown; reading the Username's files instead costs the same, every file the guest is shown",
+   "per": "library"
   },
-  "with:json_each#95d88adc": {
+  "with:json_each#a284d98d": {
    "stage": "db.read",
    "steps": {
-    "20000": 16,
-    "80000": 16
+    "20000": 3920,
+    "80000": 3232
    },
-   "count": 1
+   "count": 3,
+   "why": "the total of the files a list names, each sought by its id: as long as the list"
   },
-  "with:json_each#991d8216": {
+  "with:json_each#a5bc20ba": {
    "stage": "db.read",
    "steps": {
-    "20000": 248688,
-    "80000": 471728
+    "20000": 21072,
+    "80000": 23792
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "scans": [
+    "assets"
+   ],
+   "why": "the by-name page walked in name order and stopped at the page: flat with the library"
   },
-  "with:json_each#9c7b3e15": {
+  "with:json_each#a7996780": {
    "stage": "db.read",
    "steps": {
-    "20000": 263120,
-    "80000": 331280
+    "20000": 60912,
+    "80000": 161696
+   },
+   "count": 1,
+   "why": "the files this user viewed, read from their own views for the page's order: as many as they made",
+   "per": "viewer"
+  },
+  "with:json_each#a7a01388": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 90784,
+    "80000": 188912
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the Filter panel's opening columns on a Username's wall, now narrowed to that Username as the wall is: one walk of the Username's files, which the synthetic library grows with its size",
+   "per": "library"
+  },
+  "with:json_each#ae368412": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 235968,
+    "80000": 52576
    },
    "count": 1,
    "scans": [
     "viewer_assets"
    ],
-   "why": "a folded History line is counted and named on one walk of the acts of its press that the vault leaves this viewer, so a page costs the presses it draws (the walk folds every verb-less decision of the library into one press); a folder's files: the admin's read starts from the folder's own copies, a guest's walks their own files so a folder of files kept from them costs what an empty one does",
-   "per": "library"
+   "why": "one folder's page: the planner reads the viewer's files at the smaller size and the folder's at the larger; does not grow"
   },
-  "with:json_each#a4a25ad2": {
+  "with:json_each#b51ba8f8": {
    "stage": "db.read",
    "steps": {
-    "20000": 266400,
-    "80000": 331392
+    "20000": 2197040,
+    "80000": 8790640
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the Resolution column on the whole wall groups every file the viewer may see by its band: no count is kept by band yet, so it walks the library until one is",
+   "per": "library"
+  },
+  "with:json_each#b8025378": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 128,
+    "80000": 128
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the Loops column on a stored total: only the files with a Loop are grouped, read from the Loops, every other file is the total less them"
+  },
+  "with:json_each#b9a8fde5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 214464,
+    "80000": 29200
    },
    "count": 1,
    "scans": [
     "viewer_assets"
    ],
-   "why": "a folded History line is counted and named on one walk of the acts of its press that the vault leaves this viewer, so a page costs the presses it draws (the walk folds every verb-less decision of the library into one press); a folder's files: the admin's read starts from the folder's own copies, a guest's walks their own files so a folder of files kept from them costs what an empty one does",
-   "per": "library"
+   "why": "a guest's page of one folder reads every file the guest is shown, never a list built over files hidden from them"
   },
-  "with:json_each#b48d1ea9": {
+  "with:json_each#c03e4bb0": {
    "stage": "db.read",
    "steps": {
-    "20000": 263072,
-    "80000": 283792
+    "20000": 576,
+    "80000": 576
    },
-   "count": 1
+   "count": 1,
+   "why": "the collections one file is in, each link sought by the file"
   },
   "with:json_each#c147a84f": {
    "stage": "db.read",
@@ -3785,23 +4033,65 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "with:json_each#cfeabf41": {
+  "with:json_each#cd2045e4": {
    "stage": "db.read",
    "steps": {
-    "20000": 371600,
-    "80000": 872048
+    "20000": 432,
+    "80000": 432
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "the newest file this viewer may see under each username on the page, one seek per username into its filings newest first, which stops at the first it may see"
   },
-  "with:json_each#d8dda200": {
+  "with:json_each#d26a1786": {
    "stage": "db.read",
    "steps": {
-    "20000": 10368,
-    "80000": 10304
+    "20000": 192,
+    "80000": 192
    },
-   "count": 1
+   "count": 1,
+   "why": "a delete reads what the files going were on, each link sought by the file"
+  },
+  "with:json_each#d61cd29e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 10320,
+    "80000": 10400
+   },
+   "count": 1,
+   "why": "a continued page from its keyset: priced by the page"
+  },
+  "with:json_each#d6fb10f7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 61088,
+    "80000": 112544
+   },
+   "count": 1,
+   "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
+  },
+  "with:json_each#d8baf407": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 12784,
+    "80000": 49680
+   },
+   "count": 1,
+   "why": "the rating column counts this user's own ratings, as many as they gave",
+   "per": "viewer"
+  },
+  "with:json_each#d8e44e28": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 292896,
+    "80000": 537680
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
   },
   "with:json_each#d8f09b48": {
    "stage": "db.read",
@@ -3813,37 +4103,44 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
-  "with:json_each#fa5bdc42": {
+  "with:json_each#db2bb3f7": {
    "stage": "db.read",
    "steps": {
-    "20000": 1071776,
-    "80000": 4278688
+    "20000": 373952,
+    "80000": 977008
    },
    "count": 1,
-   "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
-   "per": "library"
+   "why": "a Photo Set's page is in the set's own sequence, which no index holds: every file of the set is sorted",
+   "per": "photo_set"
   },
-  "with:json_each#fd40f20b": {
+  "with:json_each#dbd7d8e9": {
    "stage": "db.read",
    "steps": {
-    "20000": 1042896,
-    "80000": 4170672
+    "20000": 261648,
+    "80000": 282320
    },
    "count": 1,
-   "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
-   "per": "library"
+   "why": "a page's total and positions read for the files it shows: flat with the library"
   },
-  "with:json_each#fe74ca2c": {
+  "with:json_each#e77150dd": {
    "stage": "db.read",
    "steps": {
-    "20000": 20688,
-    "80000": 22640
+    "20000": 10032,
+    "80000": 37616
    },
    "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "a page of this user's favorites: read from their own hearts, as many as they pressed",
+   "per": "viewer"
+  },
+  "with:json_each#f646fbf1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 35776,
+    "80000": 62512
+   },
+   "count": 1,
+   "why": "this user's favorites, read from their own hearts for the page's order: as many as they pressed",
+   "per": "viewer"
   },
   "with:music_pairs#78d4552b": {
    "stage": "db.read",
@@ -3873,6 +4170,19 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
+  "with:viewer_assets#ec1570ec": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6144,
+    "80000": 13344
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "an admin's ledger page with the closings it holds back found from what is held back: as many as the files and things in their Hidden",
+   "per": "library"
+  },
   "with:viewer_entity_counts#0c106aeb": {
    "stage": "db.read",
    "steps": {
@@ -3896,16 +4206,6 @@
     "80000": 8112
    },
    "count": 1
-  },
-  "with:workbench_decisions#a11c1b03": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1376,
-    "80000": 1344
-   },
-   "count": 1,
-   "why": "History reads each press by its label: a folded line is counted and named on one walk of the acts of its press that the vault leaves this viewer, seeked by the label (the walk folds every verb-less decision of the library into one press); an act that moves is labelled again with its press, the press it left parted and the one it joined merged, a few index seeks, flat with the library",
-   "per": "library"
   }
  }
 }

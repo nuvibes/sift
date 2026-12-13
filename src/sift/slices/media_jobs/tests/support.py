@@ -4,10 +4,12 @@ the fingerprint job it hands out, and two watchers."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 # Registers the ledger's table, which a fingerprint write records an event into.
 import sift.slices.workbench.schema  # noqa: F401
@@ -18,9 +20,37 @@ from sift.kernel.jobs import (
     JobContext,
     JobQueue,
 )
-from sift.slices.media_jobs import jobs
+from sift.kernel.ml import steps
+from sift.slices.media_jobs import jobs, probing
+from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
+
+
+def counted_page(client: TestClient, **params: object) -> dict[str, Any]:
+    """The Tasks page once the first count after the start has landed: the first read is
+    answered at once, every pass saying it is calculating, and never waits for it."""
+    for _ in range(500):
+        body: dict[str, Any] = client.get("/api/jobs", params=params).json()
+        calculating = [
+            one for one in body["families"].values() if one["time_unknown"] == CALCULATING_THE_COUNT
+        ]
+        if not calculating:
+            return body
+        time.sleep(0.01)
+    raise AssertionError("the first count after the start never landed")
+
+
+def force_the_gap(monkeypatch: pytest.MonkeyPatch, gap: int) -> None:
+    """The index walk's answer forced in the preparation pool; every other step runs as it is."""
+    real = steps.POOL.run
+
+    def forced(step: steps.Step, picture: steps.Picture, params: Any, **kwargs: Any) -> Any:
+        if step == probing.WORST_GAP:
+            return {"gap": gap}
+        return real(step, picture, params, **kwargs)
+
+    monkeypatch.setattr(steps.POOL, "run", forced)
 
 
 async def probe_and_fingerprint(context: JobContext, **kwargs: Any) -> None:

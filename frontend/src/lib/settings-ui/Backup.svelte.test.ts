@@ -17,8 +17,11 @@ const savedNow = vi.hoisted(() => ({
 
 /* What the next backup holds, as the disk reported it. Empty unless a test fills it. */
 const parts = vi.hoisted(() => ({
-	now: [] as { label: string; files: number; bytes: number; included: boolean }[]
+	now: [] as { label: string; files: number | null; bytes: number | null; included: boolean }[],
+	/* The server is still measuring the folders. */
+	measuring: false
 }));
+const loadContents = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('$lib/bridge', () => ({
 	bridge: {
@@ -45,6 +48,14 @@ const made = vi.hoisted(() => [] as { load: () => Promise<void> }[]);
 /* The two rows about the FILE, declared only when a test asks for them. */
 const declared = vi.hoisted(() => ({ rows: false }));
 
+/* The backup task the pane follows, as its watcher last read it. */
+const savingTask = vi.hoisted(() => ({
+	running: false,
+	waiting: false,
+	fraction: 0,
+	position: null as number | null
+}));
+
 const get = vi.hoisted(() => vi.fn(async () => ({ folder: '', can_switch: true, libraries: [] })));
 
 vi.mock('$lib/api/client', () => ({
@@ -70,12 +81,14 @@ const FakeBackup = vi.hoisted(
 			keepDays = 7;
 			folder = '';
 			parts = parts.now;
+			measuring = parts.measuring;
 			unmarked = unmarkedNow.list;
 			recycleBin = unmarkedNow.bin;
 			problem = null;
 			done = null;
 			busy = backupRow.saving;
 			exporting = backupRow.saving;
+			saving = { ...savingTask };
 			working = backupRow.working;
 			loading = false;
 			loaded = true;
@@ -84,7 +97,7 @@ const FakeBackup = vi.hoisted(
 			constructor() {
 				made.push(this);
 			}
-			async loadContents() {}
+			loadContents = loadContents;
 			async loadUnmarked() {}
 			deleteUnmarked = deleteUnmarked;
 			saved = savedNow.backup;
@@ -153,6 +166,8 @@ beforeEach(() => {
 afterEach(() => {
 	host.remove();
 	parts.now = [];
+	parts.measuring = false;
+	vi.useRealTimers();
 	unmarkedNow.list = [];
 	unmarkedNow.bin = false;
 	declared.rows = false;
@@ -162,6 +177,7 @@ afterEach(() => {
 	backupRow.working = null;
 	savedNow.backup = null;
 	savedNow.copied = [];
+	Object.assign(savingTask, { running: false, waiting: false, fraction: 0, position: null });
 	canShowInFolder.mockReturnValue(false);
 	vi.clearAllMocks();
 });
@@ -200,6 +216,33 @@ it('draws saving and restoring as rows, with the button on the right, never unde
 	expect(host.textContent).toContain('A backup file');
 });
 
+it('says how far a running backup has got, from the share of its bytes written', async () => {
+	Object.assign(savingTask, { running: true, fraction: 0.416 });
+	await draw();
+
+	expect(host.querySelector('.saving')?.textContent?.trim()).toBe('Backing up\u{2026} 42%');
+});
+
+it('gives no figure while the database is copied and checked, before a byte is packed', async () => {
+	Object.assign(savingTask, { running: true, fraction: 0 });
+	await draw();
+
+	expect(host.querySelector('.saving')?.textContent?.trim()).toBe('Backing up\u{2026}');
+});
+
+it('says a backup asked for is waiting to start, never a share of nothing', async () => {
+	Object.assign(savingTask, { running: true, waiting: true, position: 1 });
+	await draw();
+
+	expect(host.querySelector('.saving')?.textContent?.trim()).toBe('Next to start');
+});
+
+it('says nothing of a backup when none runs', async () => {
+	await draw();
+
+	expect(host.querySelector('.saving')).toBeNull();
+});
+
 it('groups the count of what a backup holds, as every other count is', async () => {
 	parts.now = [
 		{ label: 'Confirmed faces', files: 500, bytes: 511 * 1024, included: true },
@@ -210,6 +253,36 @@ it('groups the count of what a backup holds, as every other count is', async () 
 	expect(host.textContent).toContain(
 		'confirmed faces (500 files, 511 KB), detected face pictures (24,000 files, 21 MB)'
 	);
+	expect(host.textContent).not.toContain('measuring');
+});
+
+/* The server answers at once with what it has measured; a folder it has not is the word Storage
+   folders uses, never a nought, and the pane reads again until the figures are in. */
+it('says a folder not measured yet is measuring, and reads again until it is', async () => {
+	vi.useFakeTimers();
+	parts.now = [
+		{ label: 'Confirmed faces', files: 3, bytes: 2048, included: true },
+		{ label: 'Detected face pictures', files: null, bytes: null, included: true }
+	];
+	parts.measuring = true;
+	await draw();
+
+	expect(host.textContent).toContain(
+		'confirmed faces (3 files, 2 KB), detected face pictures (measuring)'
+	);
+	expect(host.textContent).not.toContain('pictures (0');
+	loadContents.mockClear();
+	await vi.advanceTimersByTimeAsync(1_000);
+	expect(loadContents).toHaveBeenCalledTimes(1);
+});
+
+it('reads no more once every figure is in', async () => {
+	vi.useFakeTimers();
+	parts.now = [{ label: 'Confirmed faces', files: 3, bytes: 2048, included: true }];
+	await draw();
+	loadContents.mockClear();
+	await vi.advanceTimersByTimeAsync(3_000);
+	expect(loadContents).not.toHaveBeenCalled();
 });
 
 it('draws how many to keep and where, editable, while the cadence under Tasks is off', async () => {

@@ -134,6 +134,8 @@ class SuggestionsQueue(_FaceQueue):
             viewer,
             kind=(ToCheckKind.PERSON, ToCheckKind.MAY_BE),
             limit=PREVIEW,
+            # A card draws one face of each row: a person's first, a may-be group's first.
+            faces_per_card=1,
         )
         return Summary(
             name=SUGGESTIONS,

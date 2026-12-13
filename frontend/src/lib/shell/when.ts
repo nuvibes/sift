@@ -43,9 +43,9 @@ export function sayWhen(at: number, now: number): string {
 
 export const NOT_ENOUGH_TO_SAY = 'Not enough to say yet';
 
+/* `kernel/jobs/time_left.py` `window_of` rounds the same, and scores it against the real finish. */
 const STEPS: readonly { upTo: number; step: number; unit: number; name: string }[] = [
-	{ upTo: 20 * MINUTE, step: 5 * MINUTE, unit: MINUTE, name: 'minute' },
-	{ upTo: HOUR, step: 15 * MINUTE, unit: MINUTE, name: 'minute' },
+	{ upTo: HOUR, step: 5 * MINUTE, unit: MINUTE, name: 'minute' },
 	{ upTo: 6 * HOUR, step: HOUR, unit: HOUR, name: 'hour' },
 	{ upTo: 2 * DAY, step: 3 * HOUR, unit: HOUR, name: 'hour' },
 	{ upTo: Number.POSITIVE_INFINITY, step: DAY, unit: DAY, name: 'day' }
@@ -65,11 +65,24 @@ export function sayWindow(low: number | null | undefined, high: number | null | 
 	}
 	if (high < MINUTE) return 'under a minute';
 	if (high <= 5 * MINUTE) return 'a few minutes';
+	return inSteps(low, high);
+}
+
+/** Both ends rounded out to the step of the band `high` falls in; `high` is over five minutes. */
+function inSteps(low: number, high: number): string {
 	const band = STEPS.find((one) => high <= one.upTo) ?? STEPS[STEPS.length - 1];
 	const top = Math.ceil(high / band.step) * band.step;
 	const bottom = Math.floor(low / band.step) * band.step;
 	const count = (seconds: number) => Math.round(seconds / band.unit);
 	const units = (n: number) => `${counted(n)} ${band.name}${n === 1 ? '' : 's'}`;
+	/* A low end of five minutes or more is never rounded to nothing: to the finest step instead. */
+	const finest = STEPS[0].step;
+	if (bottom === 0 && low >= finest) {
+		const minutes = Math.round((Math.floor(low / finest) * finest) / MINUTE);
+		return top === HOUR
+			? `about ${counted(minutes)} minutes to an hour`
+			: `about ${counted(minutes)} minutes to ${units(count(top))}`;
+	}
 	if (bottom === 0) return top === HOUR ? 'under an hour' : `under ${units(count(top))}`;
 	if (top === HOUR) {
 		return bottom === HOUR ? 'about an hour' : `about ${counted(count(bottom))} minutes to an hour`;

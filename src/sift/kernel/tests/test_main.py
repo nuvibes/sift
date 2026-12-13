@@ -112,6 +112,19 @@ def _sign_in(client: TestClient, role: str) -> None:
     client.cookies.set(SESSION_COOKIE_NAME, token)
 
 
+def test_health_says_to_anyone_that_writing_stopped_on_a_damaged_library(
+    client: TestClient,
+) -> None:
+    """Nobody can sign in while nothing can be written, so the sign-in screen must be told."""
+    assert "writing" not in client.get("/health").json()
+    database = client.app.state.database  # type: ignore[attr-defined]
+    database.damage.found(source="test", detail="database disk image is malformed")
+    assert client.get("/health").json() == {"status": "ok", "writing": "stopped"}
+    _sign_in(client, "admin")
+    body = client.get("/health").json()
+    assert body["writing"] == "stopped" and "hardware" in body
+
+
 def test_health_hides_the_hardware_from_a_guest(client: TestClient) -> None:
     """A guest has no business sizing up the host: admin-gated, not merely authenticated."""
     _sign_in(client, "guest")

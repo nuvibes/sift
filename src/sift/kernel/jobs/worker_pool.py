@@ -17,12 +17,14 @@ from typing import Any, Protocol, runtime_checkable
 import structlog
 
 from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger
 from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
+    STOP_TO_HAND_BACK,
     TERMINAL_STATES,
     Job,
     JobBlocked,
@@ -73,7 +75,7 @@ from sift.kernel.jobs.registry import (
     registered_urgency,
     unlisted_job_types,
 )
-from sift.kernel.jobs.retrying import backoff, cannot_change, is_database_busy
+from sift.kernel.jobs.retrying import backoff, cannot_change, through_a_busy_database
 from sift.kernel.jobs.tuning import (
     HEARTBEAT_SECONDS,
     PROGRESS_INTERVAL_SECONDS,
@@ -146,25 +148,6 @@ _NO_WORKSPACES = (
     "writing. Pass capabilities=SystemCapabilities(..., workspaces=Workspaces(path)) to "
     "WorkerPool; the composition root does this at boot (sift/wiring/workers.py)."
 )
-
-#: How long a finished job's own settle write waits out a database another writer holds.
-SETTLE_PATIENCE_SECONDS = 60.0
-
-
-async def _through_a_busy_database[T](job: Job, write: Callable[[], Awaitable[T]]) -> T:
-    """`write`, again after a doubling pause while the database is held, for up to
-    `SETTLE_PATIENCE_SECONDS`: finished work is not run twice for a lock its settle met."""
-    began, pause = time.monotonic(), 0.25
-    while True:
-        try:
-            return await write()
-        except Exception as error:
-            if not is_database_busy(error) or time.monotonic() - began >= SETTLE_PATIENCE_SECONDS:
-                raise
-        log.info("job.settle_waited", job_id=job.id, seconds=round(time.monotonic() - began, 2))
-        await asyncio.sleep(pause)
-        pause = min(pause * 2, 8.0)
-
 
 _PAUSED_MID_JOB = "stopped part way through because somebody paused it"
 
@@ -257,12 +240,18 @@ class JobContext:
         return self._workspace_used
 
     def told_to_stop(self, reason: str | None) -> None:
-        """What the last heartbeat heard; the worker pool's to call."""
+        """What a heartbeat heard, or the pool's stop, which only a cancel overtakes."""
+        if self._stop == STOP_TO_HAND_BACK and reason != STOP_TO_CANCEL:
+            return
         self._stop = reason
 
     def stopping(self) -> str | None:
-        """What this job is asked to do as of the last heartbeat: None, `pause` or `cancel`."""
+        """What this job is asked to do: None, `pause`, `cancel`, or `hand back` at a stop."""
         return self._stop
+
+    def called_off(self) -> bool:
+        """Whether to end at the next boundary raising `JobCanceled`: cancelled, or Sift stopping."""
+        return self._stop in (STOP_TO_CANCEL, STOP_TO_HAND_BACK)
 
     @property
     def payload(self) -> dict[str, Any]:
@@ -320,6 +309,13 @@ class JobContext:
         self.noted = note
         await self.queue.set_note(self.job.id, self.worker_id, note)
 
+    async def carry_forward(self, payload: Mapping[str, Any]) -> None:
+        """End on a hand back at a stop with `payload` as the work still to do: the row stays one
+        row, back in the line with its attempt given back, and its next run starts from `payload`,
+        so work already done is not done again. Never returns: raises `JobCanceled`."""
+        await self.queue.carry_forward(self.job.id, self.worker_id, payload)
+        raise JobCanceled(f"job {self.job.id} is handed back: Sift is stopping")
+
     async def enqueue_child(
         self, job_type: str, payload: Mapping[str, Any] | None = None, **options: Any
     ) -> str:
@@ -350,12 +346,15 @@ class JobContext:
         return await self.queue.enqueue_children(self.job.id, children, priority=priority, at=at)
 
     async def raise_if_canceled(self) -> None:
-        """Stop if the job was cancelled or taken away; also a heartbeat, refreshing `stopping`."""
+        """Stop if the job was cancelled, taken away or handed back at a stop; also a heartbeat,
+        refreshing `stopping`."""
         beat = await self.queue.beat(self.job.id, self.worker_id)
         if beat is None:
             self._stop = STOP_TO_CANCEL
             raise JobCanceled(f"job {self.job.id} is no longer this worker's")
-        self._stop = beat.stop
+        self.told_to_stop(beat.stop)
+        if self._stop == STOP_TO_HAND_BACK:
+            raise JobCanceled(f"job {self.job.id} is handed back: Sift is stopping")
 
 
 def _check_concurrency(concurrency: int) -> None:
@@ -440,6 +439,8 @@ class WorkerPool:
         self._supervisor_task: asyncio.Task[None] | None = None
         #: The switch that makes a running job's heartbeat beat now, so a stop lands in one beat.
         self._wake: dict[str, asyncio.Event] = {}
+        #: The jobs running now, so a stop tells each at once (`STOP_TO_HAND_BACK`).
+        self._running: dict[str, JobContext] = {}
         self._unlisten: Callable[[], None] | None = None
         #: What somebody paused, written through to the queue and read back at the start.
         self.holding = Holding(self._waking.wake_all, keep=self._keep_holds)
@@ -527,10 +528,15 @@ class WorkerPool:
         A job cut off by the shutdown gets its attempt back: the interruption was our own.
         """
         self._stop.set()
+        # Told before the grace, so a job that checks between its pages ends inside it.
+        for context in list(self._running.values()):
+            context.told_to_stop(STOP_TO_HAND_BACK)
         # A pause pressed a moment before the stop is kept for the next start.
         await self.holding.kept()
-        # Before the wait: a stop cut short by its grace or a watchdog still charges nothing.
-        await self._queue.mark_stopping()
+        # Before the wait: a stop cut short by its grace or a watchdog still charges nothing. A
+        # damaged library takes no writes, and the workers are still stopped.
+        with contextlib.suppress(LibraryDamaged):
+            await self._queue.mark_stopping()
         tasks = [worker.task for worker in (*self._workers, *self._retiring)]
         if self._watchdog_task is not None:
             tasks.append(self._watchdog_task)
@@ -550,7 +556,8 @@ class WorkerPool:
         await asyncio.gather(*tasks, return_exceptions=True)
         self._stop_listening()
         # After the gather, so only what the shutdown interrupted is still running.
-        await self._queue.release_running()
+        with contextlib.suppress(LibraryDamaged):
+            await self._queue.release_running()
         log.info("jobs.pool.stop")
 
     def _stop_listening(self) -> None:
@@ -697,6 +704,7 @@ class WorkerPool:
             )
         began = time.monotonic()
         wake = self._wake[job.id] = asyncio.Event()
+        self._running[job.id] = context
         # The runner's tasks and threads file their time to this job; the heartbeat's do not.
         cost = JobCost()
         with costing(cost):
@@ -708,7 +716,7 @@ class WorkerPool:
         finally:
             # A reclaim by another worker of this pool owns the event now.
             if self._wake.get(job.id) is wake:  # pragma: no branch
-                del self._wake[job.id]
+                del self._wake[job.id], self._running[job.id]
             beat.cancel()
             if not runner.done():
                 runner.cancel()
@@ -773,7 +781,7 @@ class WorkerPool:
             log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id)
             return "lost"
 
-        landed, paused, held, state, outcome = await _through_a_busy_database(
+        landed, paused, held, state, outcome = await through_a_busy_database(
             job, lambda: self._settle_row(job, worker_id, error, pressed)
         )
         outcome = _settled_as(outcome, paused=paused, state=state)

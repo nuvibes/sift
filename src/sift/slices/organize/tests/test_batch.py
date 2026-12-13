@@ -16,10 +16,14 @@ from typing import Any
 
 import pytest
 
+# Registers `workbench_decisions`, the table a receipt is written to (see `test_ledger_door`).
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import naming as kernel_naming
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import ContentStore, Location, LocationStatus
 from sift.kernel.db import Database
+from sift.kernel.ledger import Actor, record_event
+from sift.kernel.ledger import Reversal as LedgerReversal
 from sift.kernel.naming import TOKENS, fill
 from sift.kernel.workbench import Recorded, Reversal
 from sift.slices.organize.batch import (
@@ -171,14 +175,37 @@ async def test_date_is_the_day_the_file_was_added_and_n_counts_the_batch(
 
 
 class _Recorder:
-    """Keeps what a receipt would say. The receipt's own table is the workbench's to test."""
+    """Writes a receipt through the ledger's door as the workbench does, and keeps what each one
+    was opened with; `kept` reads them back as they stand, every later rename added."""
 
     def __init__(self) -> None:
         self.said: list[dict[str, Any]] = []
+        self.ids: list[str] = []
 
     async def record_on(self, connection: Any, **said: Any) -> str:
         self.said.append(said)
-        return f"receipt-{len(self.said)}"
+        receipt_id = await record_event(
+            connection,
+            actor=Actor.user(said["user_id"]),
+            verb=said["verb"],
+            subject=said["subjects"],
+            payload=said["payload"],
+            receipt=LedgerReversal(queue=said["queue"], title=said["title"], detail=said["detail"]),
+        )
+        self.ids.append(receipt_id)
+        return receipt_id
+
+    async def kept(self, database: Database) -> list[dict[str, Any]]:
+        kept = []
+        for receipt_id in self.ids:
+            row = await database.fetch_one(
+                "SELECT title, payload, (SELECT COUNT(*) FROM workbench_decision_subjects s"
+                " WHERE s.decision_id = d.id) AS subjects FROM workbench_decisions d WHERE id = ?",
+                (receipt_id,),
+            )
+            assert row is not None
+            kept.append(dict(row))
+        return kept
 
 
 async def _nothing(ids: Sequence[str]) -> None:
@@ -209,9 +236,10 @@ async def test_a_batch_renames_every_file_and_writes_one_receipt_that_undoes_it_
         "Trip 3.webm",
     ]
     assert len(recorder.said) == 1
-    receipt = recorder.said[0]
-    assert receipt["queue"] == QUEUE
+    assert recorder.said[0]["queue"] == QUEUE
+    (receipt,) = await recorder.kept(temp_db)
     assert len(json.loads(receipt["payload"])["moves"]) == 3
+    assert (receipt["title"], receipt["subjects"]) == ("Renamed 3 files", 3)
 
     # One of them renamed again since: it keeps its newer name, and the other two go back.
     await organizer.rename(two.asset.id, new_name="kept.mkv", actor=admin)
@@ -280,7 +308,8 @@ async def test_undo_walks_a_renumbered_run_backwards_so_each_name_is_free_when_i
     assert sorted(path.name for path in managed.path.iterdir()) == ["x - 1.mp4", "x - 2.mp4"]
 
     receipts = BatchRenameReceipts(organizer, touched=_nothing)
-    assert await receipts.reverse(admin, "receipt-1", recorder.said[0]["payload"]) == Reversal(
+    (receipt,) = await recorder.kept(temp_db)
+    assert await receipts.reverse(admin, "receipt-1", receipt["payload"]) == Reversal(
         put_back=2, of=2
     )
 
@@ -477,9 +506,244 @@ class _Task:
     async def report_progress(self, fraction: float) -> None:
         self.reported.append(fraction)
 
+    #: The stop word the task hears once `stop_after` files are done.
+    stop_word = "paused"
+
     def stopping(self) -> str | None:
         stop = self._stop_after is not None and len(self.reported) >= self._stop_after
-        return "paused" if stop else None
+        return self.stop_word if stop else None
+
+    async def carry_forward(self, payload: dict[str, Any]) -> None:
+        from sift.kernel.jobs import JobCanceled
+
+        self.payload = dict(payload)
+        raise JobCanceled("handed back")
+
+
+async def test_a_batch_handed_back_at_a_stop_renames_only_the_rest_when_it_runs_again(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """Sift stopping part way: the row carries on with the files not yet renamed, `{n}` counts
+    on, no file gets the template filled over the name it was already given, and the batch
+    writes one receipt for every file it renamed."""
+    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+    from sift.slices.organize.batch import rename_batch
+
+    files = [
+        await add_file(managed, name, source=source)
+        for name, source in (
+            ("one.mp4", "accepted.mp4"),
+            ("two.mkv", "accepted.mkv"),
+            ("three.webm", "accepted.webm"),
+        )
+    ]
+    recorder = _Recorder()
+    renamer = BatchRenamer(organizer, temp_db, recorder, touched=_nothing)
+    task = _Task(
+        {
+            "actor_id": admin.id,
+            "asset_ids": [one.asset.id for one in files],
+            "template": "{name} {n}",
+            "on_clash": "number",
+        },
+        stop_after=1,
+    )
+    task.stop_word = STOP_TO_HAND_BACK
+
+    with pytest.raises(JobCanceled):
+        await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    (handed,) = await recorder.kept(temp_db)
+    assert len(json.loads(handed["payload"])["moves"]) == 1, "on the receipt as it was made"
+    assert task.notes == []
+    assert task.payload["asset_ids"] == [one.asset.id for one in files[1:]]
+    assert task.payload["first"] == 2
+    assert sorted(path.name for path in managed.path.iterdir()) == [
+        "one 1.mp4",
+        "three.webm",
+        "two.mkv",
+    ]
+
+    again = _Task(task.payload)
+    await rename_batch(again, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    assert sorted(path.name for path in managed.path.iterdir()) == [
+        "one 1.mp4",
+        "three 3.webm",
+        "two 2.mkv",
+    ]
+    assert again.notes == ["Renamed 3 files."]
+    (receipt,) = await recorder.kept(temp_db)
+    assert len(json.loads(receipt["payload"])["moves"]) == 3
+    assert (receipt["title"], receipt["subjects"]) == ("Renamed 3 files", 3)
+
+
+async def test_a_batch_handed_back_on_its_last_file_simply_ends(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    from sift.kernel.jobs import STOP_TO_HAND_BACK
+    from sift.slices.organize.batch import rename_batch
+
+    one = await add_file(managed, "one.mp4")
+    recorder = _Recorder()
+    renamer = BatchRenamer(organizer, temp_db, recorder, touched=_nothing)
+    task = _Task(
+        {"actor_id": admin.id, "asset_ids": [one.asset.id], "template": "Trip {n}"},
+        stop_after=1,
+    )
+    task.stop_word = STOP_TO_HAND_BACK
+
+    await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    assert task.notes == ["Renamed 1 file."]
+    assert len(recorder.said) == 1
+
+
+async def _three(managed: Library, add_file: Any) -> list[Any]:
+    return [
+        await add_file(managed, name, source=source)
+        for name, source in (
+            ("one.mp4", "accepted.mp4"),
+            ("two.mkv", "accepted.mkv"),
+            ("three.webm", "accepted.webm"),
+        )
+    ]
+
+
+async def test_a_batch_handed_back_and_cancelled_while_it_waits_has_its_receipt(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """No stretch runs after a cancel of a waiting row: the receipt the first stretch wrote names
+    the file it renamed, History has it, and Undo takes back exactly that one."""
+    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+    from sift.slices.organize.batch import rename_batch
+
+    files = await _three(managed, add_file)
+    told: list[Sequence[str]] = []
+
+    async def touched(ids: Sequence[str]) -> None:
+        told.append(list(ids))
+
+    recorder = _Recorder()
+    renamer = BatchRenamer(organizer, temp_db, recorder, touched=touched)
+    task = _Task(
+        {
+            "actor_id": admin.id,
+            "asset_ids": [one.asset.id for one in files],
+            "template": "Trip {n}",
+            "on_clash": "number",
+        },
+        stop_after=1,
+    )
+    task.stop_word = STOP_TO_HAND_BACK
+    with pytest.raises(JobCanceled):
+        await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    (receipt,) = await recorder.kept(temp_db)
+    assert (receipt["title"], receipt["subjects"]) == ("Renamed 1 file", 1)
+    assert task.payload["receipt_id"] == recorder.ids[0]
+    assert told == [[files[0].asset.id]], "the search index hears of it before the hand back"
+    reversal = await BatchRenameReceipts(organizer, touched=_nothing).reverse(
+        admin, recorder.ids[0], receipt["payload"]
+    )
+    assert (reversal.put_back, reversal.of) == (1, 1)
+    assert sorted(path.name for path in managed.path.iterdir()) == [
+        "one.mp4",
+        "three.webm",
+        "two.mkv",
+    ]
+
+
+async def test_a_stretch_that_fails_part_way_has_a_receipt_for_what_it_renamed(
+    organizer: Organizer,
+    temp_db: Database,
+    access: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.slices.organize.batch import rename_batch
+
+    files = await _three(managed, add_file)
+    rename = organizer.rename
+    calls: list[str] = []
+
+    async def fails_second(asset_id: str, **kwargs: Any) -> Any:
+        calls.append(asset_id)
+        if len(calls) == 2:
+            raise OSError("the share went away")
+        return await rename(asset_id, **kwargs)
+
+    monkeypatch.setattr(organizer, "rename", fails_second)
+    recorder = _Recorder()
+    renamer = BatchRenamer(organizer, temp_db, recorder, touched=_nothing)
+    task = _Task(
+        {"actor_id": admin.id, "asset_ids": [one.asset.id for one in files], "template": "T {n}"}
+    )
+
+    with pytest.raises(OSError, match="share"):
+        await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
+
+    (receipt,) = await recorder.kept(temp_db)
+    assert len(json.loads(receipt["payload"])["moves"]) == 1
+    monkeypatch.setattr(organizer, "rename", rename)
+    reversal = await BatchRenameReceipts(organizer, touched=_nothing).reverse(
+        admin, recorder.ids[0], receipt["payload"]
+    )
+    assert (reversal.put_back, reversal.of) == (1, 1)
+    assert (managed.path / "one.mp4").exists()
+
+
+async def test_a_receipt_taken_back_while_the_batch_runs_is_not_added_to(
+    organizer: Organizer,
+    temp_db: Database,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """The renames after it go on a new receipt of their own, so each Undo takes back only what
+    its own line names."""
+    files = await _three(managed, add_file)
+    recorder = _Recorder()
+    renamer = BatchRenamer(organizer, temp_db, recorder, touched=_nothing)
+    planned = await renamer.plan(
+        [one.asset.id for one in files], "Trip {n}", on_clash="number", actor=admin
+    )
+
+    async def taken_back_after_the_first(done: int, of: int) -> bool:
+        if done == 1:
+            async with temp_db.write() as connection:
+                await connection.execute(
+                    "UPDATE workbench_decisions SET reversed_at = 1 WHERE id = ?",
+                    (recorder.ids[0],),
+                )
+        return True
+
+    applied = await renamer.carry_out(
+        planned, "Trip {n}", actor=admin, progress=taken_back_after_the_first
+    )
+
+    assert applied.renamed == 3 and applied.receipt_id == recorder.ids[1]
+    first, second = await recorder.kept(temp_db)
+    assert (first["title"], first["subjects"]) == ("Renamed 1 file", 1)
+    assert (second["title"], second["subjects"]) == ("Renamed 2 files", 2)
+    assert len(json.loads(second["payload"])["moves"]) == 2
 
 
 async def test_a_batch_in_a_folder_served_from_another_machine_is_handed_to_a_task_once(

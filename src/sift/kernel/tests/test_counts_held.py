@@ -97,6 +97,14 @@ async def test_a_starts_questions_and_the_awaiting_count_seek_rather_than_walk(
 ) -> None:
     from sift.kernel.content import duplicates, identity_probes
 
+    # A walk of an index kept only of the files waiting costs those files, not the library.
+    partial = {
+        str(row["name"])
+        for row in await temp_db.fetch_all(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'assets'"
+            " AND sql LIKE '% WHERE %'"
+        )
+    }
     for statement, params in (
         (identity_counts._ANY_UNREAD, ("probe",)),
         (identity_counts._COUNT_UNREAD, ("probe",)),
@@ -107,7 +115,12 @@ async def test_a_starts_questions_and_the_awaiting_count_seek_rather_than_walk(
             "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
             params,
         )
-        walks = [row["detail"] for row in plan if str(row["detail"]) in ("SCAN a", "SCAN assets")]
+        walks = [
+            str(row["detail"])
+            for row in plan
+            if str(row["detail"]).split(" USING ")[0] in ("SCAN a", "SCAN assets")
+            and not any(str(row["detail"]).endswith(f" INDEX {name}") for name in partial)
+        ]
         assert not walks, statement
 
 

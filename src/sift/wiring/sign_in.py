@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import Future
+
 from fastapi import FastAPI
 
 from sift.kernel.config import Settings
@@ -14,6 +17,33 @@ from sift.slices import auth, settings_hub, vault
 from sift.wiring.built import Storage
 
 
+class DecoyAhead(auth.Hasher):
+    """The machine's hasher, its decoy hash begun on a thread the moment it is made.
+
+    The decoy costs what a password check does, and the first sign-in waits for it; begun as the
+    start begins, it is made while the library opens rather than after the server listens.
+    """
+
+    def __init__(self, params: auth.Argon2Params) -> None:
+        super().__init__(params)
+        self._decoy: Future[str] = Future()
+        threading.Thread(target=self._make_decoy, name="auth.decoy_ahead", daemon=True).start()
+
+    def _make_decoy(self) -> None:
+        try:
+            self._decoy.set_result(super().dummy_hash())
+        except BaseException as failure:
+            self._decoy.set_exception(failure)
+
+    def dummy_hash(self) -> str:
+        return self._decoy.result()
+
+
+def hasher_for(hardware: HardwareReport) -> auth.Hasher:
+    """A hasher tuned to this machine, its decoy already being made."""
+    return DecoyAhead(auth.resolve_argon2_params(hardware.total_ram_bytes))
+
+
 def build_auth(
     app: FastAPI,
     settings: Settings,
@@ -23,9 +53,12 @@ def build_auth(
     hub: settings_hub.SettingsService,
     master_keys: auth.MasterKeyStore,
     tunnels: TunnelStore,
+    *,
+    hasher: auth.Hasher | None = None,
 ) -> None:
     """Users and sessions, with a hasher tuned to this machine."""
-    hasher = auth.Hasher(auth.resolve_argon2_params(hardware.total_ram_bytes))
+    if hasher is None:
+        hasher = hasher_for(hardware)
     provide(app, auth.MASTER_KEYS, master_keys)
 
     async def may_reopen_with_pin(user_id: str) -> bool:

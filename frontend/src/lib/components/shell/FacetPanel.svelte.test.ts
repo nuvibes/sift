@@ -22,21 +22,42 @@ const asked: string[] = [];
 /** Which ROUTE each column was counted by. A facet belongs to a noun, and so does the route. */
 const routes: string[] = [];
 
+/*
+ * A wall of files asks its columns together (`/assets/facets/columns`); the stand-ins below answer
+ * each column as the one-column route would, so what they record is still one entry per column.
+ */
+const byColumn = vi.hoisted(() => {
+	type Asked = { query?: Record<string, unknown> };
+	return (one: (path: string, options?: Asked) => Promise<unknown>) =>
+		async (path: string, options?: Asked) => {
+			if (path !== '/assets/facets/columns') return one(path, options);
+			const facets = [options?.query?.facet ?? ''].flat().map(String);
+			const columns = await Promise.all(
+				facets.map((facet) =>
+					one('/assets/facets', { ...options, query: { ...options?.query, facet } })
+				)
+			);
+			return { columns };
+		};
+});
+
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/api/client', () => ({
 	api: {
-		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
-			asked.push(String(options?.query?.facet ?? path));
-			routes.push(path);
-			/*
-			 * A real value with a distinctive count: a panel that draws nothing would satisfy "it
-			 * did not say Counting..." without being right.
-			 */
-			return {
-				facet: String(options?.query?.facet ?? ''),
-				values: [{ value: 'video', count: 4242 }]
-			};
-		})
+		get: vi.fn(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				asked.push(String(options?.query?.facet ?? path));
+				routes.push(path);
+				/*
+				 * A real value with a distinctive count: a panel that draws nothing would satisfy "it
+				 * did not say Counting..." without being right.
+				 */
+				return {
+					facet: String(options?.query?.facet ?? ''),
+					values: [{ value: 'video', count: 4242 }]
+				};
+			})
+		)
 	},
 	ApiError: class extends Error {}
 }));
@@ -351,11 +372,10 @@ describe('a column that admits it is hiding values', () => {
 
 	async function boxesAfter(howMany: number) {
 		const { api } = await import('$lib/api/client');
-		vi.mocked(api.get).mockImplementation(answering(howMany) as never);
+		vi.mocked(api.get).mockImplementation(byColumn(answering(howMany)) as never);
 		draw();
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		/* As many turns as the counts take to land. */
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 		return {
 			boxes: host?.querySelectorAll('input.narrow').length ?? 0,
@@ -403,19 +423,17 @@ describe('a column whose values are a LADDER', () => {
 
 	async function drawDurationAnswering(values: { value: string; count: number }[]) {
 		const { api } = await import('$lib/api/client');
-		vi.mocked(api.get).mockImplementation((async (
-			path: string,
-			options?: { query?: Record<string, unknown> }
-		) => {
-			const facet = String(options?.query?.facet ?? '');
-			asked.push(facet || path);
-			routes.push(path);
-			return { facet, values: facet === 'duration' ? values : [] };
-		}) as never);
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				asked.push(facet || path);
+				routes.push(path);
+				return { facet, values: facet === 'duration' ? values : [] };
+			}) as never
+		);
 		draw({ lead: ['duration'] });
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		/* As many turns as the counts take to land. */
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 	}
 
@@ -651,14 +669,13 @@ describe('what a column draws', () => {
 	/** Answer every column with exactly these values. */
 	async function answering(values: unknown[]) {
 		const { api } = await import('$lib/api/client');
-		vi.mocked(api.get).mockImplementation((async (
-			path: string,
-			options?: { query?: Record<string, unknown> }
-		) => {
-			asked.push(String(options?.query?.facet ?? path));
-			routes.push(path);
-			return { facet: String(options?.query?.facet ?? ''), values };
-		}) as never);
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				asked.push(String(options?.query?.facet ?? path));
+				routes.push(path);
+				return { facet: String(options?.query?.facet ?? ''), values };
+			}) as never
+		);
 	}
 
 	it('reads the COUNT the server sends, which is of the noun and not of files', async () => {
@@ -781,25 +798,23 @@ describe('a column of numbers, and a column the wall is made of', () => {
 		/* One row per year, and a ladder reads upwards: "31" above "24" because more files are under
 		   it is a column somebody has to read twice. */
 		const { api } = await import('$lib/api/client');
-		vi.mocked(api.get).mockImplementation((async (
-			_path: string,
-			options?: { query?: Record<string, unknown> }
-		) => {
-			const facet = String(options?.query?.facet ?? '');
-			const values =
-				facet === 'age'
-					? [
-							{ value: '31', count: 9 },
-							{ value: '24', count: 40 },
-							{ value: '27', count: 3 }
-						]
-					: [];
-			return { facet, values };
-		}) as never);
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				const values =
+					facet === 'age'
+						? [
+								{ value: '31', count: 9 },
+								{ value: '24', count: 40 },
+								{ value: '27', count: 3 }
+							]
+						: [];
+				return { facet, values };
+			}) as never
+		);
 		draw({ lead: ['age'] });
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		/* As many turns as the counts take to land. */
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 
 		expect(firstColumn()).toEqual(['24', '27', '31']);
@@ -823,17 +838,15 @@ describe('a named-thing column of files', () => {
 			{ value: 'none', count: 9 },
 			...Array.from({ length: 6 }, (_, at) => ({ value: `t${at}`, count: 1 }))
 		];
-		vi.mocked(api.get).mockImplementation((async (
-			_path: string,
-			options?: { query?: Record<string, unknown> }
-		) => {
-			const facet = String(options?.query?.facet ?? '');
-			return { facet, values: facet === 'tags' ? values : [] };
-		}) as never);
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				return { facet, values: facet === 'tags' ? values : [] };
+			}) as never
+		);
 		draw({ lead: ['tags'] });
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		/* As many turns as the counts take to land. */
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 
 		const column = host?.querySelector('.column');
@@ -852,17 +865,15 @@ describe('the Tags column of a wall of things', () => {
 		values: unknown[]
 	) {
 		const { api } = await import('$lib/api/client');
-		vi.mocked(api.get).mockImplementation((async (
-			_path: string,
-			options?: { query?: Record<string, unknown> }
-		) => {
-			const asked = String(options?.query?.facet ?? '');
-			return { facet: asked, values: asked === facet ? values : [] };
-		}) as never);
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
+				const asked = String(options?.query?.facet ?? '');
+				return { facet: asked, values: asked === facet ? values : [] };
+			}) as never
+		);
 		draw({ subject, lead: [facet] });
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		/* As many turns as the counts take to land. */
+		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
 		const first = host?.querySelector('.column');
 		return [...(first?.querySelectorAll('.value .name') ?? [])].map((one) => one.textContent);

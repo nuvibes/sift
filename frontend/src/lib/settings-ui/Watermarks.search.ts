@@ -3,6 +3,7 @@
  * on the pane and the result a search finds cannot say two different things. */
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
 import type { WatermarkStatus } from '$lib/library/watermarks.svelte';
 
 /** The feature itself: the switch, where it stands, and when it runs. */
@@ -27,7 +28,7 @@ export const COPY = {
 		counts: (read: number, marks: number) =>
 			`${read.toLocaleString()} ${read === 1 ? 'file' : 'files'} scanned, ${marks.toLocaleString()} with a watermark.`,
 		waiting: (count: number, unread = 0) =>
-			`At least ${count.toLocaleString()} not scanned yet${unread > 0 ? `, and ${counted(unread)} more waiting to be scanned` : ''}.`,
+			`${filesSaid(count)} not scanned yet${unread > 0 ? `, and ${counted(unread)} more waiting to be scanned` : ''}.`,
 		unread: (count: number) => `${filesSaid(count)} waiting to be scanned.`,
 		done: 'Every file is scanned.'
 	},
@@ -70,11 +71,14 @@ export function watermarksStatusLine(
 	return [
 		COPY.status.ready(device),
 		COPY.status.counts(status.read_files, status.marks_found),
-		status.waiting_files > 0
-			? COPY.status.waiting(status.waiting_files, unread)
-			: unread > 0
-				? COPY.status.unread(unread)
-				: COPY.status.done
+		/* No figure yet while the library's kept counts are built: never "Every file is scanned". */
+		status.counted === false
+			? `${COUNTING_THE_LIBRARY}.`
+			: status.waiting_files > 0
+				? COPY.status.waiting(status.waiting_files, unread)
+				: unread > 0
+					? COPY.status.unread(unread)
+					: COPY.status.done
 	].join(' ');
 }
 

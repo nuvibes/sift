@@ -18,7 +18,11 @@ import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the No's receipt)
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access import sentences as say
-from sift.kernel.access.history_sources import _NAMING_FOLDER
+from sift.kernel.access.history_sources import (
+    _NAMING_FOLDER,
+    nearest_naming_folders,
+    nearest_naming_folders_of,
+)
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.faces import recognize, service_identified
@@ -26,7 +30,12 @@ from sift.slices.faces.models import Attribution, StartersShow, ToCheckKind
 from sift.slices.faces.queue import DisagreementsQueue, IdentifiedRecords
 from sift.slices.faces.receipts import DISAGREEMENTS_QUEUE, IDENTIFIED_QUEUE
 from sift.slices.faces.service import FaceService
-from sift.slices.faces.service_disagreements import NamingFolder, filed_from, filed_rows
+from sift.slices.faces.service_disagreements import (
+    NamingFolder,
+    _naming_folders,
+    filed_from,
+    filed_rows,
+)
 from sift.slices.faces.store import FiledOff, Store
 from sift.slices.faces.tests import test_routes as routes
 from sift.slices.faces.tests.conftest import RecordingReindexer, person_vector
@@ -578,7 +587,9 @@ async def test_the_folder_named_here_is_the_one_a_file_s_own_history_names(
 
         one = await library.fetch_one(_NAMING_FOLDER, (asset, WREN))
         assert one is not None
-        [batch] = await service._naming_folders(WREN, [asset], {})
+        nearest = await nearest_naming_folders_of(library, {WREN: [asset], new_id(): [asset]})
+        assert nearest == {WREN: await nearest_naming_folders(library, WREN, [asset])}
+        [batch] = _naming_folders(nearest[WREN], {})
         named = await library.fetch_one(
             "SELECT rel_path FROM folders WHERE id = ?", (batch.folder_id,)
         )
@@ -615,7 +626,8 @@ async def test_a_folder_the_viewer_may_not_see_is_counted_and_never_named(
     asset, _track = await _filed(library, service, WREN, None)
     await _in(library, asset, "Kept")
 
-    [hidden] = await service._naming_folders(WREN, [asset], {})
+    nearest = await nearest_naming_folders_of(library, {WREN: [asset]})
+    [hidden] = _naming_folders(nearest[WREN], {})
 
     assert (hidden.files, hidden.piece) == (1, None)
     assert say.text_of(filed_from("folder", [hidden])) == "Added from a folder name"
@@ -753,6 +765,39 @@ def _a_picture_of(client: TestClient, scene: Scene) -> str:
         ],
     )
     return revision
+
+
+def test_each_person_carries_her_cover_and_the_walls_token(
+    client: TestClient, scene: Scene
+) -> None:
+    """Her cover's address names its picture and carries the People wall's token, so it is kept."""
+    turn_on(client)
+    sign_in(client, "admin")
+    revision = _a_picture_of(client, scene)
+    filed, _ = _a_file_filed_under(client, scene, revision)
+    write(
+        db_path(client),
+        [
+            (
+                "UPDATE people SET cover_asset_id = ?, cover_at_ms = 1000 WHERE id = ?",
+                (filed, scene.person),
+            )
+        ],
+    )
+
+    people = client.get("/api/faces/disagreements").json()["people"]
+    card = client.get(f"/api/people/{scene.person}").json()
+
+    assert len(people) == 1
+    one = people[0]
+    assert (one["cover_asset_id"], one["cover_at_ms"], one["cover_upload_id"]) == (
+        card["cover_asset_id"],
+        card["cover_at_ms"],
+        card["cover_upload_id"],
+    )
+    assert one["cover_asset_id"] == filed
+    assert one["art"]
+    assert one["art"] == card["art"]
 
 
 def test_the_routes_gather_page_and_answer_with_an_undo(client: TestClient, scene: Scene) -> None:

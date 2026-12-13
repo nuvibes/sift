@@ -9,6 +9,7 @@ import type { Settled } from '../../shared/bridge';
 
 import { clearFetchedFiles } from './assets';
 import { Backend, BackendStartError, ORIGIN as LOCAL_ORIGIN, PORT } from './backend';
+import { openDoor, registerDoor, throughTheDoor } from './door';
 import {
 	firstRunRoute,
 	offeredDataLocation,
@@ -152,6 +153,7 @@ async function main(): Promise<void> {
 	};
 	registerLogArchive(trust, crashDialog.archive);
 	registerWindowStage(trust, frame.drawn);
+	registerDoor();
 	registerVerbs(trust, {
 		feedUrl: () => settings.feedUrl,
 		servers: {
@@ -288,7 +290,11 @@ async function main(): Promise<void> {
 	/* On screen immediately in Sift's own frame, unless Windows started Sift at sign-in (`reveal`). */
 	const window = mainWindow;
 	if (!signInStart) {
-		frame.open(window, SHELL_ORIGIN, () => {
+		const { dataDir } = openingAtStart(locations(settings).dataDir) ?? locations(settings);
+		const answerable = !isDevShell && settings.mode === 'standalone' && firstRunRoute(settings) === null;
+		const known = findLibrary(settings.libraries, dataDir) !== null;
+		const kind = openDoor({ answerable, dataDir, known }, () => frame.page, session.defaultSession.cookies);
+		frame.open(window, SHELL_ORIGIN, kind, () => {
 			if (shownOnce) return false;
 			reveal(window, true);
 			return true;
@@ -507,6 +513,7 @@ async function advanceFirstRun(): Promise<void> {
 
 	try {
 		const target = await prepareTarget();
+		if (target === LOCAL_ORIGIN) await throughTheDoor(LOCAL_ORIGIN, frame.gone, locations(settings).dataDir);
 		await loadPage(window, target);
 		reveal(window, false);
 	} catch (err) {

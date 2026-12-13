@@ -18,7 +18,11 @@ from sift.kernel.access.schema import (
     _CREATE_UNDO_ROWS,
     file_tags_in_a_tree,
 )
-from sift.kernel.access.schema_indexes import _CATALOG_82_INDEXES, _SONG_INDEXES
+from sift.kernel.access.schema_indexes import (
+    _CATALOG_82_INDEXES,
+    _SONG_INDEXES,
+    USERNAME_FILINGS_INDEX,
+)
 from sift.kernel.content import songs
 from sift.kernel.db import Connection
 from sift.kernel.migrations import check_allows, column_exists, table_exists, widen_a_check
@@ -134,11 +138,22 @@ async def let_go_of_broken_references(connection: Connection) -> None:
             await connection.execute(statement)
 
 
+async def username_filings_by_moment(connection: Connection) -> None:
+    """Step 98: a username's filings indexed by the moment each was filed as well."""
+    await connection.execute("DROP INDEX IF EXISTS ix_asset_usernames_username")
+    await connection.execute(USERNAME_FILINGS_INDEX)
+
+
 _LATER_STEPS = (
     (90, let_go_of_broken_references),
     (91, schema_columns.forget_the_arrangements),
     (92, default_covers.index_the_picks),
     (93, default_covers.pictures_only),
+    (94, edited.index_the_moments),
+    (95, default_covers.picked_once_per_write),
+    (96, default_covers.picks_walk_their_filings),
+    (97, default_covers.owed_without_a_key),
+    (98, username_filings_by_moment),
 )
 
 

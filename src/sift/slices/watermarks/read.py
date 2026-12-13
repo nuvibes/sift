@@ -4,18 +4,10 @@ only."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
-
-#: The publisher's order (`0` to `~`, then `!`); sorting it makes the reader return nonsense.
-ALPHABET = (
-    "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
-    "!\"#$%&'()*+,-./ "
-)
-
-#: Position zero is the decoder's separator; the last output is a space, as the publisher's.
-SYMBOLS = ("", *ALPHABET, " ")
 
 #: The model's training scale; larger reads no better, only slower.
 DETECT_LONG_SIDE = 960
@@ -58,12 +50,24 @@ _FLAT = 8.0
 #: A percentile of a few thousand samples is as good and much cheaper.
 _SAMPLE_STRIDE = 4
 
+#: Smaller and the reader answers with an empty line.
+TINY = 4
+
 
 @dataclass(frozen=True, slots=True)
-class Line:
-    text: str
-    confidence: float
-    crop: str
+class Piece:
+    name: str
+    pixels: np.ndarray
+
+
+def pieces_of(frame: np.ndarray, layout: Sequence[tuple[str, int, int]]) -> list[Piece]:
+    """A stacked frame cut back into its crops, each named with its width and height, top down."""
+    pieces = []
+    at = 0
+    for name, width, height in layout:
+        pieces.append(Piece(name=name, pixels=frame[at : at + height, :width]))
+        at += height
+    return pieces
 
 
 def detect_size(width: int, height: int) -> tuple[int, int]:
@@ -75,19 +79,32 @@ def detect_size(width: int, height: int) -> tuple[int, int]:
     )
 
 
-def stretch(crop: np.ndarray) -> np.ndarray:
-    """One crop with each channel stretched over its full range, through a 256-entry table."""
-    out = np.empty_like(crop)
+def stretch_tables(crop: np.ndarray) -> np.ndarray:
+    """Each channel's 256-entry table stretching it over its full range; a flat channel's table
+    leaves it as it is."""
+    tables = np.empty((crop.shape[2], 256), np.uint8)
     sample = crop[::_SAMPLE_STRIDE, ::_SAMPLE_STRIDE]
     values = np.arange(256, dtype=np.float32)
     for channel in range(crop.shape[2]):
         low, high = np.percentile(sample[:, :, channel], (_LOW_PERCENTILE, _HIGH_PERCENTILE))
         if high - low < _FLAT:
-            out[:, :, channel] = crop[:, :, channel]
+            tables[channel] = np.arange(256, dtype=np.uint8)
             continue
-        table = np.clip((values - low) * 255.0 / (high - low), 0, 255).astype(np.uint8)
-        out[:, :, channel] = table[crop[:, :, channel]]
+        tables[channel] = np.clip((values - low) * 255.0 / (high - low), 0, 255).astype(np.uint8)
+    return tables
+
+
+def apply_tables(crop: np.ndarray, tables: np.ndarray) -> np.ndarray:
+    """A crop, or any cut of it, through its channels' tables."""
+    out = np.empty_like(crop)
+    for channel in range(crop.shape[2]):
+        out[:, :, channel] = tables[channel][crop[:, :, channel]]
     return out
+
+
+def stretch(crop: np.ndarray) -> np.ndarray:
+    """One crop with each channel stretched over its full range."""
+    return apply_tables(crop, stretch_tables(crop))
 
 
 def resample(picture: np.ndarray, width: int, height: int) -> np.ndarray:
@@ -170,6 +187,22 @@ def strips(
     return found
 
 
+def cuts(crop: np.ndarray, answer: np.ndarray) -> list[np.ndarray]:
+    """The detector's strips cut out of the crop it was shown, less those too small to read."""
+    tall, wide = crop.shape[0], crop.shape[1]
+    down, across = answer.shape
+    found = []
+    for left, top, right, bottom in strips(answer):
+        cut = crop[
+            round(top * tall / down) : round(bottom * tall / down),
+            round(left * wide / across) : round(right * wide / across),
+        ]
+        if cut.shape[0] < TINY or cut.shape[1] < TINY:
+            continue
+        found.append(cut)
+    return found
+
+
 def for_reader(pieces: list[np.ndarray]) -> np.ndarray:
     """Several strips as one batch, scaled, padded right, with the channel order reversed."""
     scaled = []
@@ -185,21 +218,3 @@ def for_reader(pieces: list[np.ndarray]) -> np.ndarray:
         centred = (piece[:, :, ::-1].astype(np.float32) / 255.0 - 0.5) / 0.5
         batch[at, :, :, : piece.shape[1]] = np.transpose(centred, (2, 0, 1))
     return batch
-
-
-def decode(answer: np.ndarray) -> list[tuple[str, float]]:
-    """What the reader said per strip, with its confidence; repeats collapse before gaps drop."""
-    lines = []
-    for row in answer:
-        best = row.argmax(1)
-        strength = row.max(1)
-        symbols: list[str] = []
-        sureness: list[float] = []
-        previous = -1
-        for at, score in zip(best.tolist(), strength.tolist(), strict=True):
-            if at != 0 and at != previous:
-                symbols.append(SYMBOLS[at])
-                sureness.append(float(score))
-            previous = at
-        lines.append(("".join(symbols), float(np.mean(sureness)) if sureness else 0.0))
-    return lines

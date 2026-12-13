@@ -137,9 +137,10 @@ describe('which press is which shortcut', () => {
 		expect(matches(press('Spacebar'), 'player.playPause')).toBe(true);
 	});
 
-	it('answers to any of the nine cell keys, and to nothing else', () => {
+	it('answers to any of the four cell keys, and to nothing else', () => {
 		expect(matches(press('1'), 'theater.cell')).toBe(true);
-		expect(matches(press('9'), 'theater.cell')).toBe(true);
+		expect(matches(press('4'), 'theater.cell')).toBe(true);
+		expect(matches(press('5'), 'theater.cell')).toBe(false);
 		expect(matches(press('0'), 'theater.cell')).toBe(false);
 	});
 });
@@ -207,10 +208,10 @@ describe('the numbers a declaration writes out', () => {
 		/*
 		 * The one number in these declarations that is a copy of something else, and it is written
 		 * out in three places: the ceiling itself, the pattern the keys are tested against, and the
-		 * "1 to 9" a list prints. That is the shape this whole module exists to stop, and the gate
+		 * "1 to 4" a list prints. That is the shape this whole module exists to stop, and the gate
 		 * cannot see it: a key nobody can reach is not an UNDECLARED shortcut, it is a declared
-		 * one that has quietly stopped being true. A hand-written "1 to 4" beside code taking 1 to
-		 * 9 is the same fault the other way round.
+		 * one that has quietly stopped being true. A hand-written "1 to 9" beside code taking 1 to
+		 * 4 is the same fault the other way round.
 		 */
 		const cells = shortcut('theater.cell');
 
@@ -224,8 +225,8 @@ describe('what a list of them is built from', () => {
 	it('is the same declarations the keys are read from', () => {
 		/*
 		 * The load-bearing one: what a list shows has to come out of the same place `matches`
-		 * reads. A hand-written list beside the code that reads the keys drifts ("1 to 4" while
-		 * the code takes 1 to 9).
+		 * reads. A hand-written list beside the code that reads the keys drifts ("1 to 9" while
+		 * the code takes 1 to 4).
 		 */
 		for (const one of shortcutsIn('Theater')) {
 			expect(SHORTCUTS).toContain(one);

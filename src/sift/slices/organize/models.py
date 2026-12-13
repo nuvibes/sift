@@ -117,4 +117,6 @@ class OrganizeOptions(Wire):
     can_organize: bool
     reason: str | None = None
     undo_move_id: str | None = None
+    #: What `undo_move_id` would take back, so the press can say so.
+    undo_kind: Literal["rename", "move"] | None = None
     copies: list[OrganizeCopy] = Field(default_factory=list)

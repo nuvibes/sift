@@ -6,7 +6,7 @@ The runtime loads only in the model process; a missing device fails, never falls
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -21,6 +21,7 @@ from sift.kernel.ml.weights import Weight, WeightStore
 
 if TYPE_CHECKING:
     from sift.kernel.config import Settings
+    from sift.kernel.ml.steps import Picture, Step
 
 log = get_logger(__name__)
 
@@ -31,6 +32,15 @@ class DeviceUnavailable(Exception):
 
 class DeviceLost(DeviceUnavailable):
     """The device stopped answering under a session; the queue holds work that needs it."""
+
+
+class StepFailed(RuntimeError):
+    """A preparation step raised: `kind` is its error's class name, the message its words."""
+
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(f"{kind}: {message}")
+        self.kind = kind
+        self.message = message
 
 
 def _device_errors(onnxruntime: Any) -> tuple[type[BaseException], ...]:
@@ -303,6 +313,19 @@ class Runner:
             )
             self.unload()
             raise DeviceLost(self._broken) from error
+
+    def step(
+        self, step: Step, picture: Picture, params: Mapping[str, Any], *, timeout: float = 0.0
+    ) -> dict[str, Any]:
+        """A preparation step in this process, with this runner's models (`ml.steps`)."""
+        from sift.kernel.ml import steps
+
+        def infer(
+            weight: Weight, blob: np.ndarray, outputs: Sequence[str] | None = None
+        ) -> list[np.ndarray]:
+            return self.run(self.load(weight), blob, outputs=outputs)
+
+        return steps.run_here(step, picture, params, infer=infer)
 
     def encode(self, weight: Weight, text: str) -> tuple[list[int], int]:
         """Text as the symbols of a vocabulary file, and that vocabulary's end symbol."""

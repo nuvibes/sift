@@ -30,12 +30,12 @@
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';
+	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import {
 		FACES_PER_PAGE,
 		confirmGroups,
-		cropUrl,
 		faceGroup,
 		rejectFace,
 		rejectGroups,
@@ -238,7 +238,7 @@
 						aria-label="Open the file where this face was found"
 						onclick={() => openAsset(face.asset_id, [], face.picture_ms)}
 					>
-						<img src={cropUrl(face)} alt="" loading="lazy" />
+						<NearCrop {face} />
 					</Pressable>
 					<span class="pair">
 						<Tooltip label={`Not ${who}`}>

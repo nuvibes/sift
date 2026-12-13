@@ -926,7 +926,7 @@ class SearchService:
     async def _titled(self, viewer: Viewer, word: str, *, limit: int) -> list[tuple[str, str]]:
         """Files this viewer may see whose title matches, as (id, title)."""
         page = await self._access.visible_assets(
-            viewer, limit=limit, asset_filter=title_filter(word)
+            viewer, limit=limit, asset_filter=title_filter(word), count_total=False
         )
         # `one.asset.title`, not `one.title`. A scoped page holds VIEWS (the file plus what this
         # viewer may know about it), and the file is one level in. A `getattr` with a default would

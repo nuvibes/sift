@@ -21,11 +21,10 @@ from sift.kernel.access import Repository
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, registered_components
 from sift.slices.backup import service as backup_service
+from sift.slices.backup.packing import DATABASE_MEMBER, MANIFEST_MEMBER
 from sift.slices.backup.service import (
     _ZIP_MAGIC,
-    DATABASE_MEMBER,
     INCOMING_SUFFIX,
-    MANIFEST_MEMBER,
     SUPERSEDED_SUFFIX,
     BackupService,
     BackupTooNew,

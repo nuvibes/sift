@@ -114,6 +114,53 @@ def build_gallery_rows(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class PersonBlock:
+    """One person's part of a gallery: her rows, whether starters alone describe her, and how
+    many of her own references (never starters) the rows were made from."""
+
+    vectors: np.ndarray
+    starters_only: bool
+    own: int
+
+
+def gallery_blocks(
+    rows: Sequence[tuple[str, str, bytes]], *, groups: int = tuning.MATCH_GROUPS
+) -> dict[str, PersonBlock]:
+    """`build_gallery_rows`, kept per person, so a gallery is built again only for the people
+    whose references moved (`assembled`). Each person's rows are worked out from her own
+    references alone, so a part built apart is the part a whole build makes."""
+    built = build_gallery_rows(rows, groups=groups)
+    own: dict[str, int] = {}
+    for person_id, origin, _blob in rows:
+        own[person_id] = own.get(person_id, 0) + (origin != Origin.SEED.value)
+    at: dict[str, list[int]] = {}
+    for index, person_id in enumerate(built.people):
+        at.setdefault(person_id, []).append(index)
+    return {
+        person_id: PersonBlock(
+            vectors=built.vectors[where],
+            starters_only=person_id in built.starters_only,
+            own=own[person_id],
+        )
+        for person_id, where in at.items()
+    }
+
+
+def assembled(blocks: Mapping[str, PersonBlock]) -> tuple[Gallery, dict[str, int]]:
+    """The gallery a whole build makes from these people's parts, in its order, and each
+    person's count of her own references this model measured (absent rather than zero)."""
+    order = sorted(blocks)
+    if not order:
+        return Gallery(people=(), vectors=np.zeros((0, 0), dtype=np.float32)), {}
+    gallery = Gallery(
+        people=tuple(person for person in order for _ in range(len(blocks[person].vectors))),
+        vectors=np.concatenate([blocks[person].vectors for person in order]),
+        starters_only=frozenset(person for person in order if blocks[person].starters_only),
+    )
+    return gallery, {person: blocks[person].own for person in order if blocks[person].own}
+
+
 def best_match(
     vector: Vector,
     gallery: Gallery,

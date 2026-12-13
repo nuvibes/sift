@@ -40,8 +40,9 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue, register_handler
+from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
 from sift.kernel.jobs.families import Family
+from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
 from sift.kernel.naming import MOST_COLLISIONS, Facts, fill, numbered, without_unsafe
 from sift.kernel.vocabulary import Subject
@@ -159,6 +160,26 @@ class Applied:
 
 
 @dataclass(slots=True)
+class Done:
+    """What a batch has renamed so far, carried across a stop at a hand back to its one receipt."""
+
+    moves: list[str] = field(default_factory=list)
+    renamed: list[tuple[str, str]] = field(default_factory=list)
+    skipped: int = 0
+    reason: str | None = None
+    #: The plan's rows from this one on were not reached; None when the batch ran to its end.
+    stopped_at: int | None = None
+    #: The files the plan moves that were not reached.
+    unreached: int = 0
+    #: The receipt every rename is written onto as it is made, once the first one opens it.
+    receipt_id: str | None = None
+    #: Where in `moves` that receipt starts: a receipt taken back mid-batch is not added to.
+    receipt_from: int = 0
+    #: The files this stretch renamed, for the search index once it ends.
+    fresh: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class _Folder:
     """The names one folder holds, folded for comparison, as the plan goes down the batch."""
 
@@ -262,15 +283,16 @@ class ReadsNamingFacts(Protocol):
 
 
 async def library_facts(
-    organizer: ReadsNamingFacts, placed: Sequence[tuple[str, Place]]
+    organizer: ReadsNamingFacts, placed: Sequence[tuple[str, Place]], *, first: int = 1
 ) -> dict[str, Facts]:
     """What the template can say about each placed file, keyed by file. `{n}` is its place among
-    them, from 1, in the order given. The rows come through the organizer, which reads them from
+    them, from `first`, in the order given (a batch carried on after a stop counts on from where
+    it stopped). The rows come through the organizer, which reads them from
     the kernel's content store: what a file is called and who it was filed under are the kernel's
     facts, read where every other read of a file's row is scoped."""
     rows = await organizer.naming_facts([asset_id for asset_id, _ in placed])
     facts: dict[str, Facts] = {}
-    for nth, (asset_id, place) in enumerate(placed, start=1):
+    for nth, (asset_id, place) in enumerate(placed, start=first):
         found = rows.get(asset_id, {})
         added = found.get("added_at")
         facts[asset_id] = Facts(
@@ -326,14 +348,21 @@ class BatchRenamer:
         self._queue = queue
 
     async def plan(
-        self, asset_ids: Sequence[str], template: str, *, on_clash: OnClash, actor: Viewer
+        self,
+        asset_ids: Sequence[str],
+        template: str,
+        *,
+        on_clash: OnClash,
+        actor: Viewer,
+        first: int = 1,
     ) -> Plan:
-        """Every file's new name, from the disk as it is now. Writes nothing."""
+        """Every file's new name, from the disk as it is now, `{n}` counted from `first`. Writes
+        nothing."""
         wanted = list(dict.fromkeys(asset_ids))
         places = await self._organizer.places(wanted, actor=actor)
         ordered = [(one, places[one]) for one in wanted]
         placed = [(one, place) for one, place in ordered if isinstance(place, Place)]
-        facts = await library_facts(self._organizer, placed)
+        facts = await library_facts(self._organizer, placed, first=first)
         stems = {one: fill(template, facts[one]) for one, _ in placed}
         directories = {place.directory for _, place in placed}
         folders = {
@@ -376,57 +405,102 @@ class BatchRenamer:
         actor: Viewer,
         progress: Callable[[int, int], Awaitable[bool]] | None = None,
     ) -> Applied:
-        """Rename every file the plan moves, in order, then write the one receipt.
+        """Rename every file the plan moves, in order, each written onto the one receipt.
 
         `progress` is told how far along the batch is and answers whether to carry on; a task
         stopped half way keeps what it did, and its receipt names exactly that.
         """
-        moving = [row for row in planned.rows if row.moves]
-        moves: list[str] = []
-        renamed: list[tuple[str, str]] = []
-        skipped = 0
-        reason: str | None = None
-        for done, row in enumerate(moving, start=1):
-            try:
-                organized = await self._organizer.rename(
-                    row.asset_id, new_name=row.after, actor=actor, location_id=row.location_id
-                )
-            except OrganizeRefused as refused:
-                skipped += 1
-                reason = reason or str(refused)
-            else:
-                moves.append(organized.move_id)
-                renamed.append((organized.asset_id, organized.filename))
-            if progress is not None and not await progress(done, len(moving)):
-                skipped += len(moving) - done
-                break
-        receipt_id = await self._receipt(moves, renamed, template, actor) if moves else None
-        if renamed:
-            # The name and the path are both indexed. Once for the batch, not once a file.
-            await self._touched([asset_id for asset_id, _ in renamed])
-        log.info("organize.renamed_batch", renamed=len(renamed), skipped=skipped)
-        return Applied(renamed=len(renamed), skipped=skipped, receipt_id=receipt_id, reason=reason)
+        done = await self.stretch(planned, template, actor=actor, progress=progress)
+        return self.finish(done)
 
-    async def _receipt(
-        self, moves: list[str], renamed: list[tuple[str, str]], template: str, actor: Viewer
-    ) -> str:
-        """The one line in the record that says the batch happened, and whose Undo takes it back.
+    async def stretch(
+        self,
+        planned: Plan,
+        template: str,
+        *,
+        actor: Viewer,
+        progress: Callable[[int, int], Awaitable[bool]] | None = None,
+        done: Done | None = None,
+    ) -> Done:
+        """Rename the files the plan moves, in order, onto what `done` already holds, until
+        `progress` says to stop. Each rename is on the receipt before the next file is touched,
+        so a batch that ends any way at all, even with no stretch after this one, has one."""
+        done = done or Done()
+        moving = [(at, row) for at, row in enumerate(planned.rows) if row.moves]
+        try:
+            for reached, (at, row) in enumerate(moving, start=1):
+                try:
+                    organized = await self._organizer.rename(
+                        row.asset_id, new_name=row.after, actor=actor, location_id=row.location_id
+                    )
+                except OrganizeRefused as refused:
+                    done.skipped += 1
+                    done.reason = done.reason or str(refused)
+                else:
+                    await self._noted(
+                        done, organized.move_id, (organized.asset_id, organized.filename),
+                        template, actor,
+                    )  # fmt: skip
+                if progress is not None and not await progress(reached, len(moving)):
+                    if reached < len(moving):
+                        done.stopped_at = at + 1
+                        done.unreached = len(moving) - reached
+                    break
+        finally:
+            if done.fresh:
+                # The name and the path are both indexed. Once a stretch, not once a file.
+                await self._touched(done.fresh)
+        return done
+
+    def finish(self, done: Done) -> Applied:
+        """What the batch did, over all its stretches: its receipt is already written."""
+        skipped = done.skipped + done.unreached
+        log.info("organize.renamed_batch", renamed=len(done.renamed), skipped=skipped)
+        return Applied(
+            renamed=len(done.renamed),
+            skipped=skipped,
+            receipt_id=done.receipt_id,
+            reason=done.reason,
+        )
+
+    async def _noted(
+        self, done: Done, move_id: str, renamed: tuple[str, str], template: str, actor: Viewer
+    ) -> None:
+        """Write one rename onto the batch's receipt: the first opens it, every later one is
+        added to it, and one taken back meanwhile is left as it is for a new one.
 
         Its subjects are every renamed file, so the batch is on each file's own History; its
         payload is the moves in the order they were made, which is the order Undo walks backwards.
         """
-        files = "file" if len(renamed) == 1 else "files"
+        done.moves.append(move_id)
+        done.renamed.append(renamed)
+        done.fresh.append(renamed[0])
+        subject = Subject(kind="asset", id=renamed[0], name=renamed[1])
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            return await self._recorder.record_on(
+            title, payload = _said(done, template)
+            if done.receipt_id is not None and await extend_receipt(
+                connection, done.receipt_id, title=title, payload=payload, subjects=[subject]
+            ):
+                return
+            done.receipt_from = len(done.moves) - 1
+            title, payload = _said(done, template)
+            done.receipt_id = await self._recorder.record_on(
                 connection,
                 queue=QUEUE,
                 user_id=actor.id,
-                title=f"Renamed {len(renamed):,} {files}",
+                title=title,
                 detail="Undo puts every one of them back to the name it had.",
-                payload=json.dumps({"moves": moves, "template": template}),
-                subjects=[Subject(kind="asset", id=one, name=name) for one, name in renamed],
+                payload=payload,
+                subjects=[subject],
                 verb="renamed",
             )
+
+
+def _said(done: Done, template: str) -> tuple[str, str]:
+    """The open receipt's sentence and payload, over the moves written onto it so far."""
+    moves = done.moves[done.receipt_from :]
+    files = "file" if len(moves) == 1 else "files"
+    return f"Renamed {len(moves):,} {files}", json.dumps({"moves": moves, "template": template})
 
 
 # --- taking a batch back ----------------------------------------------------------------------------
@@ -531,9 +605,12 @@ def register_handlers(
 async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Repository) -> None:
     """Carry out a batch too large, or too far away, to wait for. Planned again from the disk now.
 
-    Stopping it half way (a pause or a cancel) keeps what it did and writes the receipt for exactly
+    Stopping it half way (a pause or a cancel) keeps what it did, and its receipt names exactly
     that: it is never run a second time, because the template would be filled again over names it
-    already gave.
+    already gave. Sift stopping hands it back instead with only the files not yet reached, `{n}`
+    counting on from where it stopped, and the receipt carried for the next stretch to add to.
+    Every rename is on the receipt as it is made, so a row cancelled while it waits, or a stretch
+    that fails part way, leaves a receipt for every file it renamed.
     """
     actor_id = context.require_str("actor_id", "this task needs the user that asked for it")
     template = context.require_str("template", "this task needs the template to fill")
@@ -547,15 +624,64 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     if actor is None:
         await context.set_note("Whoever asked for this no longer exists.")
         return
-    planned = await renamer.plan(asset_ids, template, on_clash=on_clash, actor=actor)
+    first = _counted(context.payload.get("first"), 1)
+    planned = await renamer.plan(asset_ids, template, on_clash=on_clash, actor=actor, first=first)
     await context.set_units(planned.moving)
 
     async def progress(done: int, of: int) -> bool:
         await context.report_progress(done / of)
         return context.stopping() is None
 
-    applied = await renamer.carry_out(planned, template, actor=actor, progress=progress)
-    await context.set_note(_note(applied))
+    done = await renamer.stretch(
+        planned, template, actor=actor, progress=progress, done=_done_of(context.payload)
+    )
+    if done.stopped_at is not None and context.stopping() == STOP_TO_HAND_BACK:
+        await context.carry_forward(_carried(context.payload, planned, done, first))
+    await context.set_note(_note(renamer.finish(done)))
+
+
+def _counted(value: object, least: int) -> int:
+    return value if isinstance(value, int) and value >= least else least
+
+
+def _done_of(payload: dict[str, object]) -> Done:
+    """What earlier stretches of a batch handed back at a stop renamed, from its payload."""
+    moves = payload.get("moves")
+    renamed = payload.get("renamed")
+    reason = payload.get("reason")
+    receipt_id = payload.get("receipt_id")
+    return Done(
+        receipt_id=receipt_id if isinstance(receipt_id, str) and receipt_id else None,
+        receipt_from=_counted(payload.get("receipt_from"), 0),
+        moves=[one for one in moves if isinstance(one, str)] if isinstance(moves, list) else [],
+        renamed=[
+            (str(pair[0]), str(pair[1]))
+            for pair in (renamed if isinstance(renamed, list) else [])
+            if isinstance(pair, list) and len(pair) == 2
+        ],
+        skipped=_counted(payload.get("skipped"), 0),
+        reason=reason if isinstance(reason, str) else None,
+    )
+
+
+def _carried(
+    payload: dict[str, object], planned: Plan, done: Done, first: int
+) -> dict[str, object]:
+    """The payload of the files not reached yet: `{n}` counts on past every placed file before
+    them, and what was renamed rides along to the receipt."""
+    at = done.stopped_at or len(planned.rows)
+    placed_before = sum(1 for row in planned.rows[:at] if row.before)
+    return {
+        **payload,
+        "asset_ids": [row.asset_id for row in planned.rows[at:]],
+        "first": first + placed_before,
+        "moves": done.moves,
+        "renamed": [[asset_id, name] for asset_id, name in done.renamed],
+        "skipped": done.skipped,
+        "reason": done.reason,
+        "receipt_id": done.receipt_id,
+        "receipt_from": done.receipt_from,
+    }
 
 
 def _note(applied: Applied) -> str:

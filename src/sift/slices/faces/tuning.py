@@ -131,3 +131,7 @@ COVER_MARGIN = 0.45
 COVER_LONG_SIDE = 1920
 
 CROP_QUALITY = 95
+
+#: The longest a working-out of the kept likenesses (`refresh_near`) may have taken for a read to
+#: wait for the next one, in seconds; a longer one runs behind the reads.
+NEAR_INLINE_SECONDS = 0.05

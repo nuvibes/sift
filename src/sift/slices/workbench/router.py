@@ -44,7 +44,9 @@ from sift.kernel.workbench import (
     ASSET,
     FACE,
     TAKEN_BACK,
+    Band,
     Preview,
+    Queue,
     Summary,
     TakenBack,
     Workbench,
@@ -121,8 +123,9 @@ def _preview(one: Preview, art: _Tokens) -> PreviewView:
     return PreviewView(kind=one.kind, id=one.id, href=one.href, art=art.of(one))
 
 
-def _queue(summary: Summary, art: _Tokens) -> QueueView:
+def _queue(summary: Summary, art: _Tokens, *, settled: bool = True) -> QueueView:
     return QueueView(
+        settled=settled,
         name=summary.name,
         title=summary.title,
         decision=summary.decision,
@@ -148,6 +151,23 @@ def _queue(summary: Summary, art: _Tokens) -> QueueView:
     )
 
 
+def _uncounted(queue: Queue) -> QueueView:
+    """A pile whose first count has not landed: what it declares, and no count yet."""
+    return QueueView(
+        name=queue.name,
+        title=queue.title,
+        decision="",
+        icon=None,
+        count=None,
+        settled=False,
+        band=queue.band.value,
+        group=queue.group,
+        group_title=queue.group_title,
+        purpose=queue.purpose,
+        pending=queue.band is not Band.RECORD,
+    )
+
+
 @router.get("")
 async def board(
     service: Annotated[WorkbenchService, Depends(_service)],
@@ -155,11 +175,25 @@ async def board(
     viewer: Annotated[Viewer, Depends(require_admin)],
     only: Annotated[list[str] | None, Query()] = None,
 ) -> BoardView:
-    """What needs somebody; a queue with nothing behind it is absent, never empty."""
-    found = await service.board(viewer, None if only is None else set(only))
-    art = await _tokens(access, viewer, _pictures(found))
+    """What needs somebody; a queue with nothing behind it is absent, never empty.
+
+    Without `only`, answered at once from what is kept: a pile still being counted comes back
+    not `settled`. With `only`, those piles' current answers, waited for."""
+    if only is not None:
+        found = await service.board(viewer, set(only))
+        art = await _tokens(access, viewer, _pictures(found))
+        return BoardView(queues=[_queue(one, art) for one in found.queues])
+    held = await service.at_once(viewer)
+    art = await _tokens(
+        access, viewer, _pictures(Board([one.summary for one in held if one.summary]))
+    )
     return BoardView(
-        queues=[_queue(one, art) for one in found.queues],
+        queues=[
+            _uncounted(one.queue)
+            if one.summary is None
+            else _queue(one.summary, art, settled=one.settled)
+            for one in held
+        ]
     )
 
 

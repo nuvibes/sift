@@ -31,8 +31,8 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import Callable, Sequence
-from typing import IO, Any
+from collections.abc import Callable, Mapping, Sequence
+from typing import IO, TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -40,10 +40,26 @@ from sift.kernel import device_load
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger, level_name, redacts_personal, timing_hook
-from sift.kernel.ml.runtime import _ANONYMOUS, _DEVICES, DeviceLost, DeviceUnavailable, Loaded
+from sift.kernel.ml.runtime import (
+    _ANONYMOUS,
+    _DEVICES,
+    DeviceLost,
+    DeviceUnavailable,
+    Loaded,
+)
+from sift.kernel.ml.shared import SharedArray, SharedBlock
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore
-from sift.kernel.subprocess import Priority, creation_flags, launch_prefix, step_aside
+from sift.kernel.subprocess import (
+    Priority,
+    PriorityHandle,
+    creation_flags,
+    launch_prefix,
+    step_aside,
+)
 from sift.kernel.threads import waits_on_storage
+
+if TYPE_CHECKING:
+    from sift.kernel.ml.steps import Picture, Step
 
 log = get_logger(__name__)
 #: The child's own records, relayed into this process's log under the worker's name.
@@ -103,10 +119,12 @@ ANSWER_TIMEOUT_SECONDS = 600.0
 
 _HEADER = struct.Struct(">I")
 
-#: The two records a frame can carry besides the plain values JSON has, each as a marked object.
-_RECORDS: dict[str, type[Weight | HardwareReport]] = {
+#: The records a frame can carry besides the plain values JSON has, each as a marked object. A
+#: shared array is its block's name, never its bytes (`ml.shared`).
+_RECORDS: dict[str, type[Weight | HardwareReport | SharedArray]] = {
     "$weight": Weight,
     "$hardware": HardwareReport,
+    "$shared": SharedArray,
 }
 
 
@@ -117,6 +135,8 @@ class _Frame:
         self.arrays: list[np.ndarray] = []
 
     def plain(self, value: Any) -> Any:
+        if isinstance(value, SharedBlock):
+            value = value.described
         if isinstance(value, np.ndarray):
             contiguous = np.ascontiguousarray(value)
             self.arrays.append(contiguous)
@@ -167,7 +187,8 @@ def send(pipe: IO[bytes], frame: dict[str, Any]) -> None:
     pipe.write(_HEADER.pack(len(header)))
     pipe.write(header)
     for one in shape.arrays:
-        pipe.write(one.tobytes())
+        # The array's own bytes, not a copy: `tobytes` copies under the interpreter lock.
+        pipe.write(one.reshape(-1).view(np.uint8))
     pipe.flush()
 
 
@@ -231,6 +252,10 @@ class ChildRunner:
         #: has not, or once the hold has passed.
         self._lost_at: float | None = None
         self._lost_why: str | None = None
+        #: Whether the child there is now has been put behind everything else (`_ask`).
+        self._aside = False
+        #: The id the child reported for itself, which a launcher's would hide.
+        self._pid = 0
 
     @property
     def device(self) -> str:
@@ -272,12 +297,40 @@ class ChildRunner:
             return loaded
 
     def run(
-        self, loaded: Loaded, blob: np.ndarray, *, outputs: Sequence[str] | None = None
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
     ) -> list[np.ndarray]:
         """Run one input through a loaded model and hand back its outputs, in declared order or
         in the order asked for. One input per ask: the pipe's cost is the bytes, so inputs worth
-        batching are stacked into one array by the caller.
+        batching are stacked into one array by the caller. An input already in a shared block
+        (`ml.shared`) crosses as its name and the child maps it.
         """
+        return [np.asarray(one) for one in self._run(loaded, blob, outputs, share=False)]
+
+    def run_shared(
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
+    ) -> list[SharedBlock]:
+        """`run`, with each output left in a shared block the caller now owns and releases: for
+        an answer that goes on to a step rather than into this process."""
+        return list(self._run(loaded, blob, outputs, share=True))
+
+    def _run(
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        outputs: Sequence[str] | None,
+        *,
+        share: bool,
+    ) -> list[Any]:
+        from sift.kernel.ml import steps
+
         # Timed with the wait for the child, which one model process serves one ask at a time.
         with timing_hook("ml.run", level="debug", feature=self._feature) as timing, self._lock:
             timing.acquired()
@@ -292,9 +345,43 @@ class ChildRunner:
                     "weight_id": loaded.weight.id,
                     "blob": blob,
                     "outputs": None if outputs is None else list(outputs),
+                    "share": share,
                 }
             )
-            return [np.asarray(one) for one in answer["outputs"]]
+            return list(steps.claim(list(answer["outputs"]), self._tell))
+
+    def step(
+        self,
+        step: Step,
+        picture: Picture,
+        params: Mapping[str, Any],
+        *,
+        timeout: float | None = None,
+    ) -> dict[str, Any]:
+        """A preparation step run in the child, beside the models, so it can prepare and infer in
+        one ask (`ml.steps`). `StepFailed` when the step raised."""
+        from sift.kernel.ml import steps
+
+        with (
+            timing_hook("ml.step", level="debug", feature=self._feature) as timing,
+            steps.placed(picture) as wire,
+            self._lock,
+        ):
+            timing.acquired()
+            held = self.broken
+            if held is not None:
+                raise DeviceUnavailable(held)
+            answer = self._ask(
+                {"op": "step", "step": step.name, "picture": wire, "params": dict(params)},
+                timeout=steps.STEP_TIMEOUT_SECONDS if timeout is None else timeout,
+            )
+            return dict(steps.claim(steps.answered(answer), self._tell))
+
+    def _tell(self, frame: dict[str, Any]) -> None:
+        """A frame the child answers nothing to. Holds `_lock`; the caller took it."""
+        if self._child is None:
+            raise OSError("the model process has ended")
+        send(_pipes(self._child)[0], frame)
 
     def encode(self, weight: Weight, text: str) -> tuple[list[int], int]:
         """Text as the symbols of a vocabulary file, read in the child, and its end symbol."""
@@ -310,18 +397,19 @@ class ChildRunner:
 
     # --- the child ----------------------------------------------------------------------------
 
-    def _ask(self, frame: dict[str, Any]) -> dict[str, Any]:
+    def _ask(self, frame: dict[str, Any], *, timeout: float | None = None) -> dict[str, Any]:
         """One request to the child, and its answer. Holds `_lock`; the caller took it."""
         child = self._child if self._child is not None else self._start()
         stdin, stdout = _pipes(child)
+        limit = ANSWER_TIMEOUT_SECONDS if timeout is None else timeout
         try:
             send(stdin, frame)
-            answer = self._answer(stdout)
+            answer = answer_within(stdout, limit)
         except TimeoutError:
             self._end(patience=0)
             raise DeviceUnavailable(
                 f"The model process did not answer {self._feature} within "
-                f"{ANSWER_TIMEOUT_SECONDS:.0f} seconds and was stopped. "
+                f"{limit:.0f} seconds and was stopped. "
                 "It is started again on the next ask."
             ) from None
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -332,8 +420,20 @@ class ChildRunner:
             ) from error
         if answer is None:
             self._end()
-            raise ChildStopped(self._feature, _how_it_ended(child.returncode))
-        if "error" not in answer:
+            raise ChildStopped(self._feature, how_it_ended(child.returncode))
+        if not self._aside:
+            # Its first ask read the runtime and the model at the disk's normal priority, which
+            # at the lowest takes minutes on a busy machine; from here on it sits behind
+            # everything else on the disk and in memory too, like any tool's reads.
+            step_aside(child)
+            # The child's own process too: under a launcher (a virtual environment's
+            # interpreter) the process `Popen` holds is not the one doing the work.
+            own = PriorityHandle(self._pid)
+            own.step_aside()
+            own.close()
+            self._aside = True
+        if "error" not in answer or answer.get("kind") == "step":
+            # A step's own failure is its answer; `steps.answered` raises it as `StepFailed`.
             return answer
         why = str(answer["error"])
         if answer.get("kind") == "weight":
@@ -375,8 +475,7 @@ class ChildRunner:
             daemon=True,
         ).start()
         _RUNNING.add(self)
-        # Behind everything else on the disk and in memory too, like any tool's reads.
-        step_aside(child)
+        self._aside = False
         device_load.own_child(child)
         self._child = child
         stdin, stdout = _pipes(child)
@@ -405,6 +504,7 @@ class ChildRunner:
             self._end()
             why = "it exited" if answer is None else str(answer["error"])
             raise DeviceUnavailable(f"The model process could not start ({why}).")
+        self._pid = int(answer.get("pid") or child.pid)
         log.info("ml.child.started", pid=child.pid, device=self._device, feature=self._feature)
         return child
 
@@ -421,27 +521,8 @@ class ChildRunner:
 
     @staticmethod
     def _answer(pipe: IO[bytes]) -> dict[str, Any] | None:
-        """One frame off the child's pipe, or TimeoutError after `ANSWER_TIMEOUT_SECONDS`.
-
-        The read is a thread so the wait for it can have a deadline; `_end` closes a late one.
-        """
-        box: list[dict[str, Any] | BaseException | None] = []
-
-        def read() -> None:
-            try:
-                box.append(receive(pipe))
-            except BaseException as error:  # carried across the thread, raised below
-                box.append(error)
-
-        reader = threading.Thread(target=read, name="ml-child-answer", daemon=True)
-        reader.start()
-        reader.join(ANSWER_TIMEOUT_SECONDS)
-        if reader.is_alive():
-            raise TimeoutError
-        got = box[0]
-        if isinstance(got, BaseException):
-            raise got
-        return got
+        """One frame off the child's pipe, or TimeoutError after `ANSWER_TIMEOUT_SECONDS`."""
+        return answer_within(pipe, ANSWER_TIMEOUT_SECONDS)
 
     def _end(self, *, patience: float = 5.0) -> None:
         """Stop the child, if there is one, and forget everything it held.
@@ -469,6 +550,31 @@ class ChildRunner:
         log.info("ml.child.stopped", pid=child.pid, feature=self._feature)
 
 
+def answer_within(pipe: IO[bytes], seconds: float) -> dict[str, Any] | None:
+    """One frame off a child's pipe, or TimeoutError after `seconds`.
+
+    The read is a thread so the wait for it can have a deadline; whoever gets the TimeoutError
+    ends the child, which closes the late read.
+    """
+    box: list[dict[str, Any] | BaseException | None] = []
+
+    def read() -> None:
+        try:
+            box.append(receive(pipe))
+        except BaseException as error:  # carried across the thread, raised below
+            box.append(error)
+
+    reader = threading.Thread(target=read, name="ml-child-answer", daemon=True)
+    reader.start()
+    reader.join(seconds)
+    if reader.is_alive():
+        raise TimeoutError
+    got = box[0]
+    if isinstance(got, BaseException):
+        raise got
+    return got
+
+
 def _pipes(child: subprocess.Popen[bytes]) -> tuple[IO[bytes], IO[bytes]]:
     """The child's two pipes, which `_start` asked for; typed as optional by the library."""
     assert child.stdin is not None and child.stdout is not None  # noqa: S101 (pipes were asked for)
@@ -489,7 +595,7 @@ def runtime_wont_start(feature: str, why: str) -> str:
     )
 
 
-def _how_it_ended(code: int) -> str:
+def how_it_ended(code: int) -> str:
     if code < 0:
         return f"it was ended by signal {-code}"
     # A Windows crash code reads as the hex its documentation uses.
@@ -529,7 +635,7 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
         answer = {}
     if done.returncode == 0 and "devices" in answer:
         return tuple(answer["devices"])
-    raise DeviceUnavailable(str(answer.get("error") or _how_it_ended(done.returncode)))
+    raise DeviceUnavailable(str(answer.get("error") or how_it_ended(done.returncode)))
 
 
 class DeviceQuestion:

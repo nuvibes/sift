@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AssetView from './AssetView.svelte';
 import { api } from '$lib/api/client';
 import { jobChanges } from '$lib/library/changes.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 
 const served = vi.hoisted(() => ({ detail: {} as Record<string, unknown> }));
 const attached = vi.hoisted(() => ({ attaches: 0, detaches: 0 }));
@@ -156,6 +157,7 @@ describe('a clip playing in the popout while its record changes', () => {
 			flushSync();
 			if (!host.querySelector('.stage video')?.getAttribute('src')) throw new Error('not playing');
 		});
+		pictureUp(host);
 		// Every first read has landed before the count is taken.
 		await vi.waitFor(() => {
 			if (!underReads().similar || !underReads().faces) throw new Error('not asked yet');

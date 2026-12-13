@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.migrations import column_exists
 
 COMPONENT = "file_moves"
-VERSION = 4
+VERSION = 5
 
 _CREATE_FILE_MOVES = """
 CREATE TABLE IF NOT EXISTS file_moves (
@@ -15,6 +16,9 @@ CREATE TABLE IF NOT EXISTS file_moves (
   location_id    TEXT,
   asset_id       TEXT,
   root_id        TEXT NOT NULL,
+  -- The library folder the file left; `root_id` is where it went. NULL on a row written before
+  -- this column, read as the root of `from_folder_id`, else as `root_id`.
+  from_root_id   TEXT,
   from_rel_path  TEXT NOT NULL,
   from_folder_id TEXT,
   to_rel_path    TEXT NOT NULL,
@@ -42,6 +46,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_FILE_MOVES)
         for index in _INDEXES:
             await connection.execute(index)
+    # Version 5: where a move came from, for a move between two library folders.
+    if 0 < on_disk < 5 and not await column_exists(connection, "file_moves", "from_root_id"):
+        await connection.execute("ALTER TABLE file_moves ADD COLUMN from_root_id TEXT")
 
 
 # SQLite resolves a foreign key's parent when a row is written, so no dependency is declared.

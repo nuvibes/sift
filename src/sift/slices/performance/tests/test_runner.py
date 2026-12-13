@@ -125,6 +125,8 @@ async def test_the_rates_are_read_once_per_profile_until_a_measurement_replaces_
     """The runner asks per task (once per file of a Build), and each ask would otherwise be a
     read of the rates table and a thread hop. The answer moves only when a measurement is saved."""
     store = await a_store(tmp_path)
+    # The fills behind start-up read too: done before anything is counted.
+    await store._db.after_boot_settled()
     reads = 0
     real = cast(Any, store._db.fetch_one)
 

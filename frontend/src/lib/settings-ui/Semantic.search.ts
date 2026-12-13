@@ -3,6 +3,7 @@
  * row on the pane and the result a search finds cannot say two different things. */
 import type { Searchable } from './search';
 import { counted } from '$lib/entity/entity-counts';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
 import type { SemanticStatus } from '$lib/search/semantic.svelte';
 
 /** Deleting every description, so the next run describes every file again. */
@@ -66,6 +67,9 @@ export function semanticStatusLine(
 	if (!status.supported) return status.problem ?? null;
 	if (!enabled) return status.indexed_frames > 0 ? COPY.status.offKept : COPY.status.off;
 	if (!status.ready) return status.problem ?? COPY.status.notReady;
+	/* No figure yet while the library's kept counts are built: never "0 not described yet". */
+	if (counts === undefined && status.counted === false)
+		return `${COPY.status.ready(device)} ${COUNTING_THE_LIBRARY}.`;
 	return `${COPY.status.ready(device)} ${COPY.status.counts(
 		counts?.done ?? status.described_files,
 		counts?.left ?? status.waiting_files,

@@ -19,7 +19,7 @@ from sift.kernel.access.constraints import (
 )
 from sift.kernel.access.repository.assets import (
     point_query,
-    shuffle_of,
+    shuffle_binds,
 )
 from sift.kernel.access.repository.entities import (
     entity_facet_query,
@@ -195,9 +195,9 @@ class RepositoryCore:
         hidden_only: bool = False,
         pinned_first: bool = False,
         seed: int | None = None,
+        library: int | None = None,
         bound: Mapping[str, object],
     ) -> dict[str, object]:
-        offset_of_shuffle, stride = shuffle_of(seed)
         # The filter's own parameters are merged in, never listed twice: a condition never bound
         # silently stops applying.
         return {
@@ -212,9 +212,9 @@ class RepositoryCore:
             "photo_set_id": photo_set_id,
             "hidden_only": 1 if hidden_only else 0,
             "pinned_first": 1 if pinned_first else 0,
-            # WHICH shuffle, bound on every statement, since the tail is chosen after this is built.
-            "shuffle_offset": offset_of_shuffle,
-            "shuffle_stride": stride,
+            # WHICH shuffle, bound on every statement, since the tail is chosen after this is built;
+            # its width from the library's highest row number (`library`).
+            **shuffle_binds(seed, library),
             **bound,
         }
 

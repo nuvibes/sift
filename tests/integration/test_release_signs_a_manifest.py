@@ -122,7 +122,8 @@ def test_an_unsigned_build_carries_no_manifest(
         monkeypatch.setattr(release, step, lambda **_given: None)
     # The upgrade fixture is made by the runtime the step above did not build, and written into the
     # tree; it has a test of its own. Left in, this case would need a runtime from an earlier build.
-    monkeypatch.setattr(release, "write_upgrade_fixture", lambda: None)
+    dumped: list[bool] = []
+    monkeypatch.setattr(release, "write_upgrade_fixture", lambda: dumped.append(True))
     monkeypatch.setattr(release, "_check_the_vendored_tools_are_in", lambda *_args: None)
     # The changelog has a gate of its own.
     monkeypatch.setattr(release, "check_the_changelog", lambda **_kwargs: "")
@@ -146,6 +147,9 @@ def test_an_unsigned_build_carries_no_manifest(
     argv = ["--skip-vendor", *(["--no-sign"] if unsigned else [])]
     assert release.main(argv) == 0
     assert (tmp_path / "vendor" / "THIRD-PARTY-NOTICES.txt").is_file()
+
+    # Only a release dumps its library for the next upgrade test.
+    assert dumped == ([] if unsigned else [True])
 
     manifest = tmp_path / f"{installer.name}.manifest.json"
     if unsigned:

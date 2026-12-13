@@ -3,16 +3,17 @@
 
 from __future__ import annotations
 
-from mimetypes import guess_type
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from sift import client
 from sift.kernel import lifecycle, wiring
 from sift.kernel.access import Viewer
+from sift.kernel.db_repair_run import REPAIR, RepairRefused, RepairState
 from sift.kernel.serving import serve_file
+from sift.kernel.wire import Wire
 from sift.slices import (
     auth,
     backup,
@@ -186,6 +187,19 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(workbench.ledger_router, prefix=API_PREFIX)
 
 
+class RepairView(Wire):
+    """A repair of the library: idle, running (which step, about how long left), done or failed.
+    What went wrong is in the log, which names files; the answer here is for anyone."""
+
+    state: str
+    step: str | None = None
+    seconds_left: int | None = None
+
+    @classmethod
+    def of(cls, state: RepairState) -> RepairView:
+        return cls(state=state.state, step=state.step, seconds_left=state.seconds_left)
+
+
 def build_routes(app: FastAPI) -> None:
     """Every route the application answers, in the order they are matched; the client is last."""
 
@@ -194,10 +208,40 @@ def build_routes(app: FastAPI) -> None:
         request: Request,
         viewer: Annotated[Viewer | None, Depends(auth.optional_viewer)],
     ) -> dict[str, Any]:
-        """Liveness for anyone; the hardware detail, a fingerprint, for an admin only."""
+        """Liveness for anyone; the hardware detail, a fingerprint, for an admin only. Writing
+        stopped on a damaged library is said to anyone, the sign-in screen included."""
+        database = wiring.part_or_none(request, wiring.DATABASE)
+        stopped = database is not None and database.damage.writing_stopped
         if viewer is None or not viewer.is_admin:
-            return {"status": "ok"}
-        return _health_detail(request)
+            return {"status": "ok", "writing": "stopped"} if stopped else {"status": "ok"}
+        detail = _health_detail(request)
+        if stopped:
+            detail["writing"] = "stopped"
+        return detail
+
+    @app.get(f"{API_PREFIX}/library/repair", response_model=RepairView)
+    async def repair_state(request: Request) -> RepairView:
+        """How a repair of the library stands, to anyone: it runs with the library closed, when
+        no sign-in can be read, and the sign-in screen shows it too."""
+        run = wiring.part_or_none(request, REPAIR)
+        return RepairView.of(run.state() if run is not None else RepairState("idle"))
+
+    @app.post(
+        f"{API_PREFIX}/library/repair",
+        response_model=RepairView,
+        status_code=202,
+        dependencies=[Depends(auth.csrf_protect)],
+    )
+    async def repair(
+        request: Request, admin: Annotated[Viewer, Depends(auth.require_admin)]
+    ) -> RepairView:
+        """Repair the damaged library: closed, rebuilt, proven, swapped, and opened again."""
+        run = wiring.part_of(request, REPAIR)
+        try:
+            run.start(by=admin.id)
+        except RepairRefused as refused:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+        return RepairView.of(run.state())
 
     _mount_slices(app)
 
@@ -221,6 +265,6 @@ def build_routes(app: FastAPI) -> None:
         return await serve_file(
             request,
             asset,
-            media_type=guess_type(asset.name)[0] or "application/octet-stream",
+            media_type=client.media_type_of(asset.name),
             headers={"Cache-Control": client.cache_control_for(path, asset)},
         )

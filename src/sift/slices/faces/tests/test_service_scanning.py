@@ -65,7 +65,6 @@ pytestmark = pytest.mark.integration
 clip = test_service.clip
 library = test_service.library
 other_clip = test_service.other_clip
-restore_pipeline = test_service.restore_pipeline
 
 
 # --- getting the models onto the machine ----------------------------------------------------

@@ -9,6 +9,7 @@ import os
 import re
 import struct
 import subprocess
+import sys
 import zlib
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -28,6 +29,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue, worker_pool
 from sift.kernel.sorting import sort_key
 from sift.testing.library import hidden_row
+from sift.testing.threads_left import described, threads_holding_the_exit
 
 if TYPE_CHECKING:
     from _collections_abc import dict_items, dict_keys, dict_values
@@ -65,6 +67,22 @@ def pytest_configure() -> None:
         manager = logging.Logger.manager
         if not isinstance(manager.loggerDict, _LoggerRegistry):
             manager.loggerDict = _LoggerRegistry(manager.loggerDict)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Fail a run that leaves a thread its exit would wait on for ever, naming each one."""
+    held = threads_holding_the_exit()
+    if not held:
+        return
+    # nosemgrep: sift-no-print-or-raw-logger (the run's own answer, after its log is closed)
+    sys.stderr.write(
+        f"\n{len(held)} thread(s) outlived the tests and would keep this process from exiting:\n"
+    )
+    for thread in held:
+        sys.stderr.write(described(thread))  # nosemgrep: sift-no-print-or-raw-logger
+    sys.stderr.flush()
+    session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.fixture(scope="session", autouse=True)

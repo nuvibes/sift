@@ -4,6 +4,7 @@ import { net, protocol } from 'electron';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { doorResponse } from './door';
 import { clientFiles } from './paths';
 
 /** The scheme, and the one host under it. A URL of any other shape is refused. */
@@ -29,6 +30,9 @@ export function serveShellPages(): void {
 		/* One host, and nothing else. Without this, `sift-shell://anything/../../secret` is a URL
 		 * somebody could put in front of this handler. */
 		if (url.host !== 'app') return new Response('Not found', { status: 404 });
+		/* The door is held in memory: nothing is read from the disk before it is drawn. */
+		const door = doorResponse(url);
+		if (door !== null) return door;
 
 		const target = resolveWithin(root, url.pathname);
 		if (target === null) return new Response('Not found', { status: 404 });

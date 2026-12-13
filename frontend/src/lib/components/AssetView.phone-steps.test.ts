@@ -6,6 +6,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AssetView from './AssetView.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { finger } from '$lib/components/player/finger.svelte';
 
@@ -86,6 +87,7 @@ async function pressCtrlRight(onphone: boolean): Promise<number> {
 		flushSync();
 		if (!host.querySelector('.stage')) throw new Error('nothing drawn yet');
 	});
+	pictureUp(host);
 	window.dispatchEvent(
 		new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true })
 	);

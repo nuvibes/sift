@@ -23,6 +23,8 @@
 		detailLines?: number;
 		/** What a press on the card does, where it opens something. See the header. */
 		opens?: CardOpens;
+		/** The question is a link to the address `opens` names, for a card with no other link to it. */
+		linked?: boolean;
 	}
 
 	let {
@@ -32,7 +34,8 @@
 		detail,
 		answers,
 		detailLines = 0,
-		opens
+		opens,
+		linked = false
 	}: Props = $props();
 </script>
 
@@ -53,7 +56,9 @@ the card's own button or link. -->
 			<!-- The foot, pushed down so a row's questions and buttons line up. -->
 			<div class="foot">
 				{#if question}
-					<SectionHeading band>{@render question()}</SectionHeading>
+					<SectionHeading band href={linked && typeof opens === 'string' ? opens : undefined}
+						>{@render question()}</SectionHeading
+					>
 				{/if}
 				{#if detail}
 					<p class="detail" style:--detail-lines={detailLines || null}>{@render detail()}</p>

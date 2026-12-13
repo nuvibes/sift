@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from sift.kernel.access import (
     Made,
@@ -27,6 +29,9 @@ from sift.slices.faces.store_records import (
     _reference,
 )
 
+#: How many files `answered_by_folders` reads in one turn of the event loop.
+_FILES_A_TURN = 2000
+
 #: The references a comparison may be made against: all of somebody's own, and her starters only
 #: while in use AND she has no own reference under the same model (a merge or a model change can
 #: leave both kinds standing). Bound as `(recognizer, recognizer)`.
@@ -47,6 +52,20 @@ _GALLERY_VECTORS = (
     "ORDER BY r.person_id, r.id"
 )
 
+#: The same for the people a json array names, each read by her own references.
+_GALLERY_VECTORS_OF = (
+    "SELECT r.person_id, r.origin, r.embedding FROM json_each(?3) AS p "
+    "CROSS JOIN face_references AS r ON r.person_id = p.value "
+    "WHERE r.recognizer = ?1 AND (r.origin != 'seed' OR (r.retired_at IS NULL AND NOT EXISTS ("
+    "SELECT 1 FROM face_references AS own WHERE own.person_id = r.person_id "
+    "AND own.origin != 'seed' AND own.recognizer = ?2))) "
+    "ORDER BY r.person_id, r.id"
+)
+
+#: The newest move of anybody's references, and who moved after a stamp (`face_reference_moves`).
+_NEWEST_MOVE = "SELECT COALESCE(MAX(moved), 0) AS moved FROM face_reference_moves"
+_MOVED_SINCE = "SELECT person_id FROM face_reference_moves WHERE moved > ?"
+
 
 class PeopleStore(PicturesStore):
     """The people the face feature knows: the roster, the counts of their references, their aliases."""
@@ -60,38 +79,30 @@ class PeopleStore(PicturesStore):
         )
         return 0 if row is None else int(row["n"])
 
-    async def roster(self, prefix: str = "") -> list[tuple[str, str, int, str | None, int]]:
-        """Everybody who has reference faces here: id, name, how many, one crop, how many starters.
+    async def roster(self, prefix: str = "") -> list[tuple[str, str, int, int]]:
+        """Everybody who has reference faces here: id, name, how many, how many starters.
 
         How many counts her OWN pictures; starters are counted apart so the screen can mark
         somebody known by starters alone (asked about, never named). Retired starters are not
         listed. Keyed on having references, not on being a Person: a person with none is not
-        recognizable. Named by joining `people` and ordered by name.
+        recognizable. Named by joining `people` and ordered by name. The counts are the kept
+        ones (`face_reference_counts`), so no reference is read.
         """
         rows = await self._db.fetch_all(
             """
-            SELECT r.person_id AS person_id,
+            SELECT c.person_id AS person_id,
                    p.name      AS name,
-                   SUM(r.origin != 'seed') AS faces,
-                   MIN(r.crop_path) AS crop,
-                   SUM(r.origin = 'seed') AS starters
-              FROM face_references r
-              JOIN people p ON p.id = r.person_id
+                   c.faces     AS faces,
+                   c.starters  AS starters
+              FROM face_reference_counts c
+              JOIN people p ON p.id = c.person_id
              WHERE (? = '' OR p.name LIKE ? ESCAPE '\\')
-               AND (r.origin != 'seed' OR r.retired_at IS NULL)
-             GROUP BY r.person_id, p.name
-             ORDER BY COALESCE(p.name_sort, p.name), r.person_id
+             ORDER BY COALESCE(p.name_sort, p.name), c.person_id
             """,
             (prefix, f"%{prefix}%"),
         )
         return [
-            (
-                str(row["person_id"]),
-                str(row["name"]),
-                int(row["faces"]),
-                row["crop"],
-                int(row["starters"]),
-            )
+            (str(row["person_id"]), str(row["name"]), int(row["faces"]), int(row["starters"]))
             for row in rows
         ]
 
@@ -118,24 +129,16 @@ class PeopleStore(PicturesStore):
         )
         return {str(row["person_id"]): int(row["faces"]) for row in rows}
 
-    async def reference_stamp(self) -> tuple[int, str, int]:
-        """A cheap value that changes whenever the reference faces do.
+    async def reference_stamp(self) -> int:
+        """A value that rises whenever a reference face is added, changed or taken away: the
+        newest move the writers of `face_reference_moves` kept, one seek of its index."""
+        row = await self._db.fetch_one(_NEWEST_MOVE, ())
+        return 0 if row is None else int(row["moved"])
 
-        The count, the highest id and how many starters are retired: ids are minted under a floor
-        that never goes down, so any insert or removal moves one of the first two, and retiring a
-        starter (an UPDATE) moves the third. Read from the table, so it cannot go out of step
-        with it; compared for being different, never for being higher.
-        """
-        row = await self._db.fetch_one(
-            "SELECT COUNT(*) AS held, COALESCE(MAX(id), '') AS newest, "
-            "COUNT(retired_at) AS retired FROM face_references",
-            (),
-        )
-        return (
-            (0, "", 0)
-            if row is None
-            else (int(row["held"]), str(row["newest"]), int(row["retired"]))
-        )
+    async def references_moved_since(self, stamp: int) -> list[str]:
+        """Who had a reference added, changed or taken away after `stamp`."""
+        rows = await self._db.fetch_all(_MOVED_SINCE, (stamp,))
+        return [str(row["person_id"]) for row in rows]
 
     async def reference_gallery(self, recognizer: str) -> dict[str, list[Reference]]:
         """Everybody's reference faces described by this model, by person: a gallery blending
@@ -151,6 +154,17 @@ class PeopleStore(PicturesStore):
         """The gallery as (person, origin, stored vector) rows, for `matching.build_gallery_rows`:
         the same rows as `reference_gallery`, read without building a record per face."""
         rows = await self._db.fetch_all(_GALLERY_VECTORS, (recognizer, recognizer))
+        return [
+            (str(row["person_id"]), str(row["origin"]), bytes(row["embedding"])) for row in rows
+        ]
+
+    async def reference_vectors_of(
+        self, recognizer: str, people: Sequence[str]
+    ) -> list[tuple[str, str, bytes]]:
+        """`reference_vectors` for some people only: what a held gallery builds again."""
+        rows = await self._db.fetch_all(
+            _GALLERY_VECTORS_OF, (recognizer, recognizer, json.dumps(list(people)))
+        )
         return [
             (str(row["person_id"]), str(row["origin"]), bytes(row["embedding"])) for row in rows
         ]
@@ -285,5 +299,10 @@ class PeopleStore(PicturesStore):
 
     async def answered_by_folders(self, asset_ids: Iterable[str]) -> dict[str, frozenset[str]]:
         """Who the folders each file sits in were answered as, by file; a file under none is
-        absent."""
-        return await people_answered_for(self._db, asset_ids)
+        absent. Read a bounded number of files a turn: a rematch asks for every unnamed face's
+        file, and the rows are gathered on the event loop."""
+        wanted = await asyncio.to_thread(lambda: list(dict.fromkeys(asset_ids)))
+        found: dict[str, frozenset[str]] = {}
+        for start in range(0, len(wanted), _FILES_A_TURN):
+            found.update(await people_answered_for(self._db, wanted[start : start + _FILES_A_TURN]))
+        return found

@@ -10,11 +10,12 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 #: Either side of the estimate: the range is the estimate over this to it times this.
-RATIO = 1.6
+RATIO = 1.3
 #: A shown end moves only when the new figure is this far off it ...
 MOVE_BY = 0.10
-#: ... and has stayed off for this long, in seconds.
+#: ... and has stayed off for this long, in seconds; one that falls, this long.
 MOVE_AFTER = 60.0
+MOVE_DOWN_AFTER = 30.0
 #: A pass with work waiting, none running and nothing finished for this long has stopped.
 STALLED_AFTER = 120.0
 #: The live pace of a run is never read over less than this, in seconds.
@@ -30,7 +31,9 @@ ANY_KIND = ""
 Key = tuple[str, str]
 
 #: The words' steps (`frontend/src/lib/shell/when.ts`): up to how long, rounded out to how much.
-_STEPS = ((1200.0, 300), (3600.0, 900), (21600.0, 3600), (172800.0, 10800), (math.inf, 86400))
+_STEPS = ((3600.0, 300), (21600.0, 3600), (172800.0, 10800), (math.inf, 86400))
+#: A low end of at least this is never rounded to nothing: it is rounded to `_STEPS`' first step.
+LOW_KEPT_FROM = 300.0
 
 
 def work(left: Mapping[Key, float], prices: Mapping[Key, float]) -> float | None:
@@ -66,11 +69,27 @@ class Import:
     read_pace: float | None = None
     #: False while the read waits on its share's places rather than on the pool's workers.
     pool_bound: bool = True
+    #: The bytes of the files the read has left, and the bytes and the files a second it has read
+    #: over the same minutes, where known.
+    read_bytes: float | None = None
+    bytes_pace: float | None = None
+    files_pace: float | None = None
+
+
+def per_file_and_byte(per_file: float, per_byte: float) -> float:
+    """The read's seconds left where each file costs some seconds of its own and each byte some
+    more: the time is a mix of the figure priced by files and the one priced by bytes, so lies
+    between them, and their geometric middle is off by at most the root of their ratio."""
+    return math.sqrt(per_file * per_byte)
 
 
 def read_seconds(job: Import) -> float | None:
     """The read's seconds left at its own pace, None where it cannot be priced; bound by the pool,
-    no sooner than all the work less what the passes have queued, over every worker."""
+    no sooner than all the work less what the passes have queued, over every worker. On a share
+    with the bytes known, between its pace in files and its pace in bytes."""
+    if not job.pool_bound and job.read_bytes is not None and job.bytes_pace and job.files_pace:
+        files = sum(job.read.values())
+        return per_file_and_byte(files / job.files_pace, job.read_bytes / job.bytes_pace)
     read = work(job.read, job.prices)
     if read is None or not job.read_pace:
         return None
@@ -82,13 +101,20 @@ def read_seconds(job: Import) -> float | None:
     return max(own, (read + passes - queued) / max(1, job.workers))
 
 
-def after_the_read(worked: float, pace: float, read: float, freed: float) -> float | None:
+def after_the_read(
+    worked: float, pace: float, read: float, freed: float, alone: float | None = None
+) -> float | None:
     """A pass's seconds left: `worked` worker seconds at its own `pace` while the read runs for
-    `read` seconds, then at that and the `freed` worker seconds a second the read's end hands it."""
+    `read` seconds, then at that and the `freed` worker seconds a second the read's end hands it.
+    What is left at the read's end costs `alone`, the same items priced as they cost with no read
+    beside them, where that is known: beside a read from a share they cost several times more."""
     if worked <= pace * read:
         return worked / pace if pace > 0 else 0.0
     after = pace + freed
-    return None if after <= 0 else read + (worked - pace * read) / after
+    left = worked - pace * read
+    if alone is not None and worked > 0:
+        left = alone * left / worked
+    return None if after <= 0 else read + left / after
 
 
 #: What a rate is of: items finished, bytes read, or worker seconds of finished work.
@@ -149,6 +175,8 @@ class Throughput:
         # [minute, busy seconds, items, bytes, worker seconds]
         self._minutes: deque[list[float]] = deque(maxlen=RATE_MINUTES_HELD)
         self._worked_at: float | None = None
+        # When a rate was last said to be due (`ready_in`): it is quoted then, and never later.
+        self._promised: float | None = None
 
     def _now(self, now: float) -> list[float]:
         minute = now // 60
@@ -161,6 +189,7 @@ class Throughput:
     def busy(self, now: float, seconds: float) -> None:
         if self._worked_at is not None and now - self._worked_at > BATCH_GAP_SECONDS:
             self._minutes.clear()
+            self._promised = None
         self._worked_at = now
         self._now(now)[1] += max(0.0, min(seconds, TICK_AT_MOST))
 
@@ -170,8 +199,26 @@ class Throughput:
         minute[3] += nbytes
         minute[4] += worked
 
-    def rate(self, now: float, of: int = ITEMS, over: float = RATE_OVER) -> Rate | None:
-        """The rate over the newest `over` busy seconds, or None before there is one to quote."""
+    def rate(
+        self, now: float, of: int = ITEMS, over: float = RATE_OVER, *, filling: bool = True
+    ) -> Rate | None:
+        """The rate over the newest `over` busy seconds, or None before there is one to quote;
+        `filling` False quotes it while the newest minute still outruns those before it."""
+        busy, items, amount, rates = self._over(now, of, over)
+        if amount <= 0 or busy <= 0:
+            return None
+        mean = amount / busy
+        due = self._promised is not None and now >= self._promised
+        if not due and (busy < RATE_AFTER or items < RATE_FEWEST):
+            return None
+        if not due and filling and len(rates) >= 2 and rates[0] > RISING_AT_MOST * max(rates[1:]):
+            return None
+        spread = 1.0 + (statistics.pstdev(rates) / mean if len(rates) >= 2 else 1.0)
+        return Rate(mean, min(SPREAD_MOST, max(SPREAD_LEAST, spread)), items, busy)
+
+    def _over(self, now: float, of: int, over: float) -> tuple[float, float, float, list[float]]:
+        """Busy seconds, items and amount over the newest `over` busy seconds, and the minutes'
+        rates, newest first."""
         self._now(now)
         busy = items = amount = 0.0
         rates: list[float] = []
@@ -184,17 +231,28 @@ class Throughput:
             amount += minute[2 + of]
             if seconds >= SPREAD_BUSY_AT_LEAST:
                 rates.append(minute[2 + of] / seconds)
-        if busy < RATE_AFTER or items < RATE_FEWEST or amount <= 0:
-            return None
-        mean = amount / busy
-        if len(rates) >= 2 and rates[0] > RISING_AT_MOST * max(rates[1:]):
-            return None
-        spread = 1.0 + (statistics.pstdev(rates) / mean if len(rates) >= 2 else 1.0)
-        return Rate(mean, min(SPREAD_MOST, max(SPREAD_LEAST, spread)), items, busy)
+        return busy, items, amount, rates
+
+    def ready_in(self, now: float) -> float | None:
+        """Seconds until `rate` quotes one, never more than the last answer less the time since,
+        and the rate is quoted when they run out; None while nothing has finished to say how long.
+        A rate waits for `RATE_AFTER` busy seconds and `RATE_FEWEST` items at the pace so far."""
+        if self.rate(now) is not None:
+            return 0.0
+        busy, items, _amount, _rates = self._over(now, ITEMS, RATE_OVER)
+        if items <= 0 or busy <= 0:
+            return None if self._promised is None else max(0.0, self._promised - now)
+        need = max(RATE_AFTER - busy, (RATE_FEWEST - items) * busy / items, 0.0)
+        # A rate the minutes would quote but for the newest outrunning them: a minute more.
+        need = need or 60.0
+        due = now + need
+        self._promised = due if self._promised is None else min(self._promised, due)
+        return max(0.0, self._promised - now)
 
     def clear(self) -> None:
         self._minutes.clear()
         self._worked_at = None
+        self._promised = None
 
 
 def band(seconds: float) -> tuple[float, float]:
@@ -236,7 +294,11 @@ def window_of(quick: float, slow: float) -> tuple[int, int]:
     if slow <= 300:
         return 0, 300
     step = next(step for up_to, step in _STEPS if slow <= up_to)
-    return int(quick // step * step), int(math.ceil(slow / step) * step)
+    low = quick // step * step
+    if low == 0 and quick >= LOW_KEPT_FROM:
+        finest = _STEPS[0][1]
+        low = quick // finest * finest
+    return int(low), int(math.ceil(slow / step) * step)
 
 
 class Steady:
@@ -258,11 +320,23 @@ class Steady:
             if not off:
                 self._off_since.pop(key, None)
                 return quick_now, slow_now
-            if now - self._off_since.setdefault(key, now) < MOVE_AFTER and slow_now > 0:
+            # A figure that falls is held for less than one that rises.
+            hold = MOVE_DOWN_AFTER if slow < slow_now else MOVE_AFTER
+            if now - self._off_since.setdefault(key, now) < hold and slow_now > 0:
                 return quick_now, slow_now
         self._shown[key] = (now, quick, slow)
         self._off_since.pop(key, None)
         return quick, slow
+
+    def held(self, key: Hashable, now: float) -> tuple[float, float] | None:
+        """The shown range counted down to `now`, unchanged; None when none is shown or it ran out."""
+        shown = self._shown.get(key)
+        if shown is None:
+            return None
+        at, quick, slow = shown
+        if slow - (now - at) <= 0:
+            return None
+        return max(0.0, quick - (now - at)), slow - (now - at)
 
     def forget(self, key: Hashable) -> None:
         self._shown.pop(key, None)

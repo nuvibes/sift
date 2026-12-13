@@ -397,6 +397,34 @@ async def test_a_move_to_the_top_of_a_library_has_a_folder_to_name(
     assert events[1].what == "This file was moved to the top of the library"
 
 
+async def test_a_move_to_the_top_of_a_library_folder_names_that_folder(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    """Two library folders each have a top, so "the top of the library" cannot say which; the
+    library folder itself is named and linked, as any folder a move lands in."""
+    await make_file(temp_db)
+    await temp_db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+        (ROOT, "library", "/library", ADDED_AT),
+    )
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, '', ?)",
+        ("top-folder", ROOT, "Shoots"),
+    )
+    await temp_db.execute(
+        "INSERT INTO file_moves (id, kind, location_id, asset_id, root_id, from_rel_path,"
+        " to_rel_path, moved_by, moved_at, undone_at) VALUES (?, 'move', NULL, ?, ?, ?, ?, NULL,"
+        " ?, NULL)",
+        (MOVE, ASSET, ROOT, "old/clip.mp4", "clip.mp4", MOVED_AT),
+    )
+
+    events = await history_of_asset(temp_db, access, actors.admin, ASSET)
+
+    assert events[1].what == "This file was moved to Shoots"
+    linked = [piece for piece in events[1].pieces if piece.kind == "folder"]
+    assert [(piece.id, piece.text) for piece in linked] == [("top-folder", "Shoots")]
+
+
 async def test_a_filing_says_what_it_can_when_the_site_or_the_username_is_missing(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:

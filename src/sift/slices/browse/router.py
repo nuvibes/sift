@@ -76,6 +76,7 @@ from sift.slices.browse.models import (
     AssetPageResponse,
     AssetSummary,
     EnrichedBy,
+    FacetColumns,
     FileHistoryPage,
     FilterProblem,
     Membership,
@@ -166,11 +167,8 @@ async def _narrowed(
     # `need` is the last row of the page being asked for.
     narrowed = await engine.narrow(viewer, request.query_params, by_meaning=by_meaning, need=need)
 
-    # The username's narrowing, folded into whatever the query language already said.
-    asset_filter = narrowed.asset_filter
-
     # The order, once it is known whether there are words to be close TO.
-    ordering = ordering_for(sort, asset_filter, by_meaning=by_meaning)
+    ordering = ordering_for(sort, narrowed.asset_filter, by_meaning=by_meaning)
 
     # `after` continues the page from the row named, on the sort's own index: one seek rather than a
     # walk past every row an offset counts.
@@ -181,11 +179,21 @@ async def _narrowed(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "this wall cannot be continued from a row"
         )
 
-    if username:
-        asset_filter = replace(
-            asset_filter, where=AllOf((asset_filter.where, Where("usernames", (username,))))
-        )
-    return narrowed, asset_filter, ordering
+    return narrowed, _to_username(narrowed.asset_filter, username), ordering
+
+
+def _to_username(asset_filter: AssetFilter, username: str | None) -> AssetFilter:
+    """A wall's filter narrowed to the files of the Username `?username=` names, if any."""
+    if not username:
+        return asset_filter
+    return replace(asset_filter, where=AllOf((asset_filter.where, Where("usernames", (username,)))))
+
+
+async def _wall_filter(
+    request: Request, engine: FilterEngine, viewer: Viewer, username: str | None
+) -> AssetFilter:
+    """What a wall's counts and draws narrow by, without a model: the query and `?username=`."""
+    return _to_username(await engine.constrain(viewer, request.query_params), username)
 
 
 async def _page_response(
@@ -205,6 +213,7 @@ async def _page_response(
         items=items,
         total=result.total,
         total_bytes=result.total_bytes,
+        shuffle_width=result.shuffle_width,
         limit=limit,
         offset=offset,
         username=(
@@ -237,6 +246,7 @@ async def _anchor_offset(
     photo_set: str | None,
     ordering: str,
     seed: int | None,
+    shuffle_width: int | None = None,
 ) -> int:
     """Where the anchor sits in this screen's results, or where the page was when it is gone."""
     at = await access.position_of(
@@ -252,8 +262,9 @@ async def _anchor_offset(
         # first is a position in a different list, and the page lands one file wide of it.
         photo_set_id=photo_set,
         sort=ordering,
-        # And the same shuffle.
+        # And the same shuffle, as wide as the walk it is a place in.
         seed=seed,
+        shuffle_width=shuffle_width,
     )
     # Not found is where the page was (`near`), or the top, not a refusal. See `resume_at`.
     return resume_at(at, near)
@@ -344,13 +355,14 @@ async def list_assets(
     sort: Annotated[str | None, Query()] = None,
     #: WHICH shuffle, for the one order that has more than one of them.
     seed: Annotated[int | None, Query(ge=0, le=SHUFFLE_MODULUS - 1)] = None,
-    #: How the words are answered.
+    #: The shuffle's width as its first page answered it, sent back with `seed` for every later
+    #: page and anchor, so files added meanwhile cannot reshuffle the walk.
+    shuffle_width: Annotated[int | None, Query(ge=0, le=64)] = None,
     meaning: Annotated[bool | None, Query()] = None,
+    counted: Annotated[bool, Query()] = True,
 ) -> AssetPageResponse:
-    """A page of what this viewer may see, newest first.
-
-    **WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**
-    """
+    """A page of what this viewer may see, newest first; `counted` false: `total` is the rows read.
+    **WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**"""
     narrowed, asset_filter, ordering = await _narrowed(
         request,
         engine,
@@ -363,7 +375,6 @@ async def list_assets(
         username=username,
         need=offset + limit,
     )
-
     # Where the anchor sits in THIS screen's results, read as the page below is.
     if start is not None:
         offset = await _anchor_offset(
@@ -377,8 +388,8 @@ async def list_assets(
             photo_set=photo_set,
             ordering=ordering,
             seed=seed,
+            shuffle_width=shuffle_width,
         )
-
     result = await service.page(
         viewer,
         limit=limit,
@@ -389,13 +400,13 @@ async def list_assets(
         asset_filter=asset_filter,
         sort=ordering,
         seed=seed,
+        shuffle_width=shuffle_width,
         after=after,
+        count_total=counted,
     )
-
     items = await _summaries(
         request, service, access, content, database, viewer, result, narrowed.left_out
     )
-
     return await _page_response(access, viewer, username, items, result, narrowed, limit, offset)
 
 
@@ -408,6 +419,7 @@ async def asset_facets(
     facet: Annotated[str, Query()],
     hidden: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    username: Annotated[str | None, Query()] = None,
 ) -> FacetCounts:
     """What the files this query reaches are made of, along one dimension, with counts."""
     wanted = FACETS_RENAMED.get(facet, facet)
@@ -417,13 +429,53 @@ async def asset_facets(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     facet = wanted
 
-    asset_filter = await engine.constrain(viewer, request.query_params)
+    asset_filter = await _wall_filter(request, engine, viewer, username)
     counted = await service.facets(
         viewer, facet, asset_filter=asset_filter, hidden_only=hidden, limit=limit
     )
     return FacetCounts(
         facet=facet,
         values=[FacetValue(value=row.value, count=row.count, label=row.label) for row in counted],
+    )
+
+
+#: The most columns one request names: every column a wall draws, with room to spare.
+MAX_FACET_COLUMNS = 16
+
+
+@router.get("/assets/facets/columns")
+async def asset_facet_columns(
+    request: Request,
+    engine: Annotated[FilterEngine, Depends(_filters)],
+    service: Annotated[BrowseService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    facet: Annotated[list[str], Query(min_length=1, max_length=MAX_FACET_COLUMNS)],
+    hidden: Annotated[bool, Query()] = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    username: Annotated[str | None, Query()] = None,
+) -> FacetColumns:
+    """`/assets/facets` for several dimensions of one query, each answered as that one is, the
+    columns that group the files it keeps read together. A repeated dimension is asked once."""
+    wanted = [FACETS_RENAMED.get(one, one) for one in facet]
+    for asked, one in zip(facet, wanted, strict=True):
+        # Refused in the words the one-column form uses, for the reason it gives.
+        if one not in FACETS or (one in ADMIN_FACETS and not viewer.is_admin):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {asked!r}")
+    asset_filter = await _wall_filter(request, engine, viewer, username)
+    counted = await service.facet_columns(
+        viewer, wanted, asset_filter=asset_filter, hidden_only=hidden, limit=limit
+    )
+    return FacetColumns(
+        columns=[
+            FacetCounts(
+                facet=one,
+                values=[
+                    FacetValue(value=row.value, count=row.count, label=row.label)
+                    for row in counted[one]
+                ],
+            )
+            for one in dict.fromkeys(wanted)
+        ]
     )
 
 
@@ -435,13 +487,14 @@ async def random_asset(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     avoiding: Annotated[str | None, Query()] = None,
+    username: Annotated[str | None, Query()] = None,
 ) -> AssetSummary:
     """Something else to look at, chosen at random out of the set the address describes.
 
     **The query in the address narrows the draw, exactly as it narrows a page.**
     """
     # `constrain` rather than `narrow`: the words are answered by the index, not by a model.
-    asset_filter = await engine.constrain(viewer, request.query_params)
+    asset_filter = await _wall_filter(request, engine, viewer, username)
     view = await service.something_else(viewer, avoiding=avoiding, asset_filter=asset_filter)
     if view is None:
         raise _missing()

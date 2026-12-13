@@ -38,6 +38,22 @@ class _Pool:
         self.said.append("pool.start")
 
 
+class _Checked:
+    """A library whose start-up check has found it sound."""
+
+    damage = SimpleNamespace(writing_stopped=False)
+
+    def __init__(self) -> None:
+        self.held: set[asyncio.Task[None]] = set()
+
+    async def checked(self) -> None:
+        return None
+
+    def stop_on_close(self, task: asyncio.Task[None]) -> None:
+        self.held.add(task)
+        task.add_done_callback(self.held.discard)
+
+
 def _ready(bus: _Bus) -> FastAPI:
     app = FastAPI()
     for part in (player.SEGMENT_CACHE, photo_sets.SERVICE, semantic.WHOLE_PICTURE):
@@ -57,10 +73,18 @@ def _parts(said: list[str]) -> dict[str, Any]:
     return {
         "settings": SimpleNamespace(data_dir=Path(".")),
         "hardware": SimpleNamespace(answers_kept=False),
-        "store": SimpleNamespace(content=None),
+        "store": SimpleNamespace(content=None, database=_Checked()),
         "built": built,
         "pool": _Pool(said),
     }
+
+
+@pytest.fixture(autouse=True)
+def _no_stop_asked() -> Any:
+    """A stop asked by another test in this process would hold every worker here."""
+    lifespan.STOP_ASKED.clear()
+    yield
+    lifespan.STOP_ASKED.clear()
 
 
 @pytest.fixture
@@ -214,3 +238,200 @@ def test_the_process_age_is_none_where_the_operating_system_will_not_say(
     monkeypatch.setattr(sift_main, "_WINDOWS", False)
     monkeypatch.setattr(Path, "read_text", unreadable)
     assert sift_main.since_the_process_began_ms() is None
+
+
+#: What the start-up never waits for before the socket listens: the file's check, the owed work,
+#: the workers, the first-screen hold, the second hardware probe and the statistics refresh owed
+#: by a start with no schema step all run after ready.
+_AFTER_READY_ONLY = {
+    "checked",
+    "refresh_owed_statistics",
+    "catch_up",
+    "start",
+    "first_screen_or",
+    "probe_again",
+    "_after_ready",
+}
+
+
+def _awaited_before_ready() -> dict[str, set[str]]:
+    """Every name `start_up` awaits, through the lifespan's own functions it awaits, by caller."""
+    import ast
+
+    tree = ast.parse(Path(lifespan.__file__).read_text(encoding="utf-8"))
+    functions = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef)
+    }
+    found: dict[str, set[str]] = {}
+    todo = ["start_up"]
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        found[name] = set()
+        for node in ast.walk(functions[name]):
+            if not isinstance(node, ast.Await) or not isinstance(node.value, ast.Call):
+                continue
+            target = node.value.func
+            callee = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
+            found[name].add(callee)
+            if callee in functions:
+                todo.append(callee)
+    return found
+
+
+@pytest.mark.unit
+def test_sign_in_answers_before_the_heavy_start_up_work() -> None:
+    """The socket listens once `start_up` returns; nothing it awaits is the after-ready work."""
+    awaited = _awaited_before_ready()
+    assert {"_ground", "_build_features", "_before_the_workers"} <= set(awaited)
+    waited = {(caller, name) for caller, names in awaited.items() for name in names}
+    assert {pair for pair in waited if pair[1] in _AFTER_READY_ONLY} == set()
+
+
+@pytest.mark.unit
+def test_the_after_ready_work_is_a_task_the_start_up_does_not_wait_for() -> None:
+    import ast
+
+    tree = ast.parse(Path(lifespan.__file__).read_text(encoding="utf-8"))
+    start_up = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "start_up"
+    )
+    tasks = [
+        call
+        for call in ast.walk(start_up)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and call.func.attr == "create_task"
+        and call.args
+        and isinstance(call.args[0], ast.Call)
+        and getattr(call.args[0].func, "id", "") == "_after_ready"
+    ]
+    assert len(tasks) == 1
+
+
+@pytest.mark.unit
+def test_the_owed_statistics_refresh_is_a_task_the_start_up_does_not_wait_for() -> None:
+    import ast
+
+    tree = ast.parse(Path(lifespan.__file__).read_text(encoding="utf-8"))
+    start_up = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "start_up"
+    )
+    tasks = [
+        call
+        for call in ast.walk(start_up)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and call.func.attr == "create_task"
+        and call.args
+        and isinstance(call.args[0], ast.Call)
+        and getattr(call.args[0].func, "attr", "") == "refresh_owed_statistics"
+    ]
+    assert len(tasks) == 1
+
+
+@pytest.fixture
+def stop_asked() -> Any:
+    lifespan.STOP_ASKED.set()
+    yield lifespan.STOP_ASKED
+    lifespan.STOP_ASKED.clear()
+
+
+@pytest.mark.unit
+async def test_a_stop_asked_before_the_workers_start_starts_none(
+    said: list[str], stop_asked: Any
+) -> None:
+    """The stop waits on every worker it finds started, so none is started once it is asked."""
+    await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
+
+    assert said == ["catch_up"]
+
+
+@pytest.mark.unit
+def test_running_requests_are_given_a_bounded_grace_at_a_stop() -> None:
+    """Unbounded, one slow read or one open stream holds the stop, and the shell kills at last."""
+    settings = SimpleNamespace(host="127.0.0.1", port=5171)
+    config = sift_main.server_config(settings)  # type: ignore[arg-type]
+
+    assert config.timeout_graceful_shutdown == sift_main.REQUESTS_GRACE_SECONDS
+    assert 0 < sift_main.REQUESTS_GRACE_SECONDS <= 5
+    assert config.access_log is False and config.log_config is None
+
+
+@pytest.mark.unit
+def test_a_stop_by_signal_is_heard_by_the_work_behind_ready() -> None:
+    handled: list[int] = []
+    server = SimpleNamespace(handle_exit=lambda sig, frame: handled.append(sig))
+    sift_main.note_every_stop(server)
+    try:
+        server.handle_exit(2, None)
+        assert handled == [2]
+        assert lifespan.STOP_ASKED.is_set()
+    finally:
+        lifespan.STOP_ASKED.clear()
+
+
+@pytest.mark.unit
+def test_a_restart_or_a_parent_letting_go_says_so_before_the_server_stops() -> None:
+    server = SimpleNamespace(should_exit=False)
+    try:
+        sift_main.ask_to_stop(server)
+        assert server.should_exit is True
+        assert lifespan.STOP_ASKED.is_set()
+    finally:
+        lifespan.STOP_ASKED.clear()
+
+
+@pytest.mark.unit
+async def test_the_starts_reading_of_the_device_is_not_waited_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first reading only begins the series: the start goes on with the standing verdict and
+    the reading lands behind it, in time for the pool's next look, which waits for it."""
+    from sift.kernel import device_load
+    from sift.wiring import workers
+
+    let_go = asyncio.Event()
+    readings: list[bool] = []
+
+    class _Reader:
+        busy = False
+
+        async def tick_off_loop(self, *, acting: bool) -> bool:
+            await let_go.wait()
+            readings.append(acting)
+            return True
+
+    monkeypatch.setattr(device_load, "READER", _Reader())
+    config = workers._PoolConfig.__new__(workers._PoolConfig)
+
+    assert await config._others_busy(acting=True) is False
+    assert readings == []
+    let_go.set()
+    assert await config._others_busy(acting=False) is True
+    assert readings == [True, False]
+
+
+@pytest.mark.unit
+def test_the_worker_pool_waits_only_its_short_grace_at_a_stop() -> None:
+    import ast
+
+    from sift.wiring import workers
+
+    tree = ast.parse(Path(workers.__file__).read_text(encoding="utf-8"))
+    graces = [
+        keyword.value
+        for call in ast.walk(tree)
+        if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "WorkerPool"
+        for keyword in call.keywords
+        if keyword.arg == "shutdown_grace"
+    ]
+    assert [getattr(one, "id", None) for one in graces] == ["STOP_GRACE_SECONDS"]
+    assert 0 < workers.STOP_GRACE_SECONDS <= 3

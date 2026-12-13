@@ -245,7 +245,13 @@ class Claiming(SwitchboardReads):
 
         The count and the claim share one short `write()` block, so no other writer starts a capped
         type between them; readiness and quiet hours are asked BEFORE the lock.
+
+        Nothing is claimed before the file's start-up check has answered, nor ever once it is
+        found damaged: every job writes.
         """
+        await self._db.checked()
+        if self._db.damage.writing_stopped:
+            return None
         now = self._now()
         held_back = await self._not_ready_types()
         # QUIET HOURS, asked before the lock for the reason readiness is: it is a settings read.

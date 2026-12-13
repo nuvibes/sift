@@ -19,6 +19,7 @@ vi.mock('$lib/api/client', () => ({
 import TheaterWall, { between } from './TheaterWall.svelte';
 import { bezier } from '$lib/shell/motion.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
+import { LAYOUTS, MOST_CELLS } from '$lib/theater/layouts';
 import type { PlaybackPlan } from '$lib/player/playback';
 import { stage } from '$lib/components/shell/stage.svelte';
 import { wallChrome } from '$lib/theater/chrome.svelte';
@@ -148,7 +149,7 @@ describe('a file deleted elsewhere', () => {
 		flushSync();
 		const grid = host.querySelector('.grid') as HTMLElement;
 		expect(grid.classList.contains('settling')).toBe(true);
-		for (const cell of wall.inFocus)
+		for (const cell of wall.cells)
 			cell.coming = { id: `file-${cell.key}`, width: 9, height: 16 } as Playable;
 		flushSync();
 		expect(grid.classList.contains('settling')).toBe(false);
@@ -350,8 +351,8 @@ describe('the keyboard and the wall\u2019s chrome', () => {
 });
 
 /*
- * The bar's band: held under the pictures while the bar is up, by the strip where there is one and
- * by the grid where there is not, so the gap above the bar is the top's 8px either way. jsdom lays
+ * The bar's band: held under the pictures by the grid while the bar is up, so the gap above the
+ * bar is the top's 8px. jsdom lays
  * nothing out, so the classes and the sums are pinned and `e2e/theater.spec.ts` measures the pixels.
  */
 describe('the band the bar sits in', () => {
@@ -378,18 +379,6 @@ describe('the band the bar sits in', () => {
 		expect(gridOf().classList.contains('held'), 'the pictures ran under the bar').toBe(true);
 	});
 
-	it('is held by the strip where there is one', () => {
-		const wall = draw();
-		wall.strip = 2;
-		flushSync();
-		reachTheTop();
-		expect(gridOf().classList.contains('held')).toBe(false);
-		expect(
-			host.querySelector('.strip.clear'),
-			'the strip stopped holding the band open'
-		).toBeTruthy();
-	});
-
 	it('arrives and leaves on the bars\u2019 own token and curves, so a cell never dips', () => {
 		const source = readFileSync(
 			join(dirname(fileURLToPath(import.meta.url)), 'TheaterWall.svelte'),
@@ -401,69 +390,27 @@ describe('the band the bar sits in', () => {
 		expect(source, 'the band was given back on a curve the top bar does not leave on').toContain(
 			'gap: 8px;\ntransition: margin-block-end var(--dur-slow) var(--ease-in);\n}'
 		);
-		expect(source).toContain('.strip.clear {\n--strip-room: var(--band);\n}');
 		expect(source, 'the room eased under the cells while the wall moved them').toContain(
-			'.wall.following .grid,\n.wall.following .strip {\ntransition: none;\n}'
+			'.wall.following .grid {\ntransition: none;\n}'
 		);
 	});
 });
 
 /*
- * The strip's height is worked out (`stripHeight`) and written on it; unmeasured, it is the least.
+ * EVERY VIDEO THE WALL MOUNTS IS A CELL OF ITS GRID. Each holds one of the six connections a
+ * browser opens to a server, so the count of mounted cells is the count of streams.
  */
-describe('the strip\u2019s height', () => {
-	it('is written on the strip, at its least before the wall is measured', () => {
+describe('the cells the wall mounts', () => {
+	it('mounts one cell per place of the layout, all inside the grid', () => {
 		const wall = draw();
-		wall.strip = 2;
-		flushSync();
-		const least = Math.floor(Math.min(148, Math.max(72, window.innerHeight * 0.16)));
-		const strip = host.querySelector('.strip') as HTMLElement;
-		expect(strip.style.getPropertyValue('--strip-tall')).toBe(`${least}px`);
-	});
-});
-
-/*
- * The strip grows down into the band while the chrome is hidden, and returns when the bars appear.
- * The band under the strip is the bar's; with the bar gone it is added to the strip's own height,
- * and the sum is the same in both states so the grid above never moves. jsdom lays nothing out, so
- * the class and the rule are held here and `e2e/theater.spec.ts` measures the pixels.
- */
-describe('the strip and the band under it', () => {
-	function stripOf() {
-		return host.querySelector('.strip') as HTMLElement;
-	}
-
-	/** A hand at the top edge of the wall, which is what brings the chrome up. jsdom measures every
-	 *  box at nought, so a pointer at y=0 is inside the top band. */
-	function reachTheTop() {
-		document.dispatchEvent(new MouseEvent('pointermove', { clientY: 0 }));
-		flushSync();
-	}
-
-	it('spreads while the chrome is hidden and draws back when it comes up', () => {
-		const wall = draw();
-		wall.strip = 2;
-		flushSync();
-		expect(stripOf().classList.contains('spread'), 'the strip left the band empty').toBe(true);
-
-		reachTheTop();
-		expect(
-			stripOf().classList.contains('spread'),
-			'the strip stayed spread under a bar that is up'
-		).toBe(false);
-	});
-
-	it('hands the band over as one box, so the grid above it never moves', () => {
-		/* The spread height is the resting height PLUS the band, and the margin goes to nothing:
-		   the same total, on the same token and curve, so the strip's top edge holds still. */
-		const here = dirname(fileURLToPath(import.meta.url));
-		const source = readFileSync(join(here, 'TheaterWall.svelte'), 'utf8').replace(/\t/g, '');
-		expect(source).toContain(
-			'.strip.clear.spread {\nblock-size: calc(var(--strip-tall) + var(--strip-room));\nmargin-block-end: 0px;\n}'
-		);
-		expect(source).toContain(
-			'margin-block-end var(--dur-slow) var(--ease),\nblock-size var(--dur-slow) var(--ease);'
-		);
+		for (const one of LAYOUTS) {
+			wall.setLayout(one.id);
+			flushSync();
+			const mounted = host.querySelectorAll('section.cell');
+			expect(mounted, one.id).toHaveLength(one.shape.slots.length);
+			expect(host.querySelectorAll('.grid section.cell')).toHaveLength(mounted.length);
+			expect(mounted.length).toBeLessThanOrEqual(MOST_CELLS);
+		}
 	});
 });
 

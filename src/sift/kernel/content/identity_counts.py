@@ -153,8 +153,10 @@ UNREAD_KINDS: Mapping[str, frozenset[str]] = {
 
 
 def _of_kinds(kinds: frozenset[str]) -> str:
-    """An `UNREAD_KINDS` entry as a condition; only those constants go in."""
-    return "(" + " OR ".join(f"a.media_type = '{one}'" for one in sorted(kinds)) + ")"
+    """An `UNREAD_KINDS` entry as a condition; only those constants go in. The unary plus keeps
+    `ix_assets_media` out: the unread files are walked through `ix_assets_unread`, few once read,
+    where the kind's index walks every file of the kind."""
+    return "(" + " OR ".join(f"+a.media_type = '{one}'" for one in sorted(kinds)) + ")"
 
 
 #: Not yet read and not given up on: it is coming. Binds the read's verdict product.
@@ -574,6 +576,14 @@ class Counts(StoreCore):
 
         return await self._held((statement, *params), count)
 
+    async def count_lacking_kept(self, lacks: Sequence[Lack]) -> Lacking | None:
+        """`count_lacking` off the kept counts alone, for a screen that polls: None while a term
+        is not built yet, and it is built behind the answer, never a walk of the library."""
+        if not lacks:
+            return Lacking(each=(), files=0)
+        kept = await self._kept.totals(_kept_terms(lacks, [True] * len(lacks), None))
+        return None if kept is None else _lacking_of(kept, len(lacks))
+
     async def count_lacking_by_kind(
         self,
         lacks: Sequence[Lack],
@@ -632,18 +642,33 @@ class Counts(StoreCore):
         params.append(user_id)
         flags = [True] * len(lacks)
         if admin:
-            every = await self.count_lacking(lacks)
-            statement = _lacking_statement(lacks, flags, statement=_COUNT_LACKING_CONCEALED)
-            (held,) = await self._db.fetch_all(statement, params)
-            return Lacking(
-                each=tuple(n - int(held[f"n{i}"]) for i, n in enumerate(every.each)),
-                files=every.files - int(held["files"]),
-            )
+            return await self._less_concealed(await self.count_lacking(lacks), user_id, lacks)
         statement = _lacking_statement(lacks, flags, statement=_COUNT_LACKING_VISIBLE)
         (row,) = await self._db.fetch_all(statement, params)
         return Lacking(
             each=tuple(int(row[f"n{n}"]) for n in range(len(lacks))),
             files=int(row["files"]),
+        )
+
+    async def count_lacking_visible_kept(
+        self, user_id: str, lacks: Sequence[Lack]
+    ) -> Lacking | None:
+        """An admin's `count_lacking_visible` off the kept counts alone, for a screen that polls:
+        None while a term is not built yet, built behind the answer, never a walk of the library."""
+        every = await self.count_lacking_kept(lacks)
+        if every is None or not lacks:
+            return every
+        return await self._less_concealed(every, user_id, lacks)
+
+    async def _less_concealed(self, every: Lacking, user_id: str, lacks: Sequence[Lack]) -> Lacking:
+        """The library's count less the files concealed from this admin."""
+        statement = _lacking_statement(
+            lacks, [True] * len(lacks), statement=_COUNT_LACKING_CONCEALED
+        )
+        (held,) = await self._db.fetch_all(statement, [*_term_params(lacks), user_id])
+        return Lacking(
+            each=tuple(n - int(held[f"n{i}"]) for i, n in enumerate(every.each)),
+            files=every.files - int(held["files"]),
         )
 
     async def unread_count(self) -> int:

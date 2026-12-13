@@ -3,8 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadCode: vi.fn(async () => undefined) }));
 
+import { preloadCode } from '$app/navigation';
 import AuthCard from './AuthCard.svelte';
 import { api, ApiError } from '$lib/api/client';
 
@@ -68,6 +69,14 @@ describe('signing in', () => {
 		const where = render('login');
 
 		expect(where.querySelector('button[type="submit"]')?.classList.contains('full')).toBe(true);
+	});
+
+	it('takes typing in the username at once, and fetches where it lands while it is filled in', () => {
+		vi.mocked(preloadCode).mockClear();
+		const where = render('login');
+
+		expect(document.activeElement).toBe(where.querySelector('input[name="username"]'));
+		expect(preloadCode).toHaveBeenCalledWith('/browse');
 	});
 });
 

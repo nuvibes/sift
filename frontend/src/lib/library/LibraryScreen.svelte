@@ -385,6 +385,7 @@
 						verbs={rootVerbs(root)}
 						ids={[root.id]}
 						menuLabel={`More for ${root.name}`}
+						label={root.name}
 						onpress={() => openOut(root.id)}
 						expanded={opened.has(root.id)}
 						ontoggle={() => openOut(root.id)}

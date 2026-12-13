@@ -40,6 +40,7 @@ NOT_RESULTS: dict[tuple[str, str], str] = {
     ("semantic_files", "revision"): "the same key, for the files' index",
     ("semantic_frame_keys", "revision"): "the same key, for the frames' file keys",
     ("semantic_file_keys", "revision"): "the same key, for the files' keys",
+    ("semantic_frame_vectors", "revision"): "the same key, for the frames in a plain table",
     ("watermark_reads", "revision"): "copied from the file's scan row in the same write; the "
     "count compares watermark_scans.revision",
 }

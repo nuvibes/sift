@@ -15,7 +15,7 @@ import weakref
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import HTTPException, status
 from starlette.requests import Request
@@ -63,6 +63,30 @@ def chosen_from_row(row: Mapping[str, Any] | Row) -> ChosenCover:
         at_ms=at_ms,
         upload_id=upload_id,
         frame=frame_of(row["cover_frame"], asset_id=asset_id, at_ms=at_ms, upload_id=upload_id),
+    )
+
+
+class _ScopedCover(Protocol):
+    """A row the scoped read answered, carrying the cover columns as this viewer may know them."""
+
+    @property
+    def cover_asset_id(self) -> str | None: ...
+    @property
+    def cover_at_ms(self) -> int | None: ...
+    @property
+    def cover_upload_id(self) -> str | None: ...
+    @property
+    def cover_frame(self) -> CoverFrame | None: ...
+
+
+def chosen_of(scoped: _ScopedCover) -> ChosenCover:
+    """The cover a scoped row names: a file this viewer may not see is already withheld there,
+    with its moment and frame, so the route needs no second read of the row."""
+    return ChosenCover(
+        asset_id=scoped.cover_asset_id,
+        at_ms=scoped.cover_at_ms,
+        upload_id=scoped.cover_upload_id,
+        frame=scoped.cover_frame,
     )
 
 

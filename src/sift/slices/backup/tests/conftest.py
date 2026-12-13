@@ -95,7 +95,7 @@ def database_in(archive: Path) -> Path:
     with a SQLite client would."""
     import zipfile
 
-    from sift.slices.backup.service import DATABASE_MEMBER
+    from sift.slices.backup.packing import DATABASE_MEMBER
 
     unpacked = archive.with_name(archive.name + ".member.sqlite3")
     with zipfile.ZipFile(archive) as packed:

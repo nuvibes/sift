@@ -1644,3 +1644,84 @@ describe("the development shell", () => {
     expect(scene.trust(`${LOCAL}/browse`)).toBeNull();
   });
 });
+
+describe("the door at start", () => {
+  let home: string;
+  const KNOWN = [{ ...LIBRARY, name: "Library", lastOpened: 1 }];
+  const needsSetup = (needs: boolean) =>
+    new Response(JSON.stringify({ needs_setup: needs }), { status: 200 });
+  const signedIn = () =>
+    new Response("{}", {
+      status: 200,
+      headers: { "set-cookie": "sift_session=tok; HttpOnly; Max-Age=60; Path=/; SameSite=lax" },
+    });
+  const atHome = (stub: Stub) => {
+    stub.paths["userData"] = home;
+  };
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "sift-door-start-"));
+  });
+  afterEach(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it("is a form for a library with somebody to sign in, and the library waits for the press", async () => {
+    scene.answers.push(needsSetup(false));
+    const electron = await boot({ mode: "standalone", ...LIBRARY, libraries: KNOWN }, atHome);
+    const door = electron.WebContentsView.instances[0];
+
+    expect(door?.loaded[0]).toContain("/door?kind=sign-in");
+    expect(windowOf(electron).shown).toBe(1);
+    /* The server is up, and nothing is loaded under the door until somebody signs in through it. */
+    expect(scene.fetched).toEqual([`${LOCAL}/api/auth/status`]);
+    expect(windowOf(electron).loaded).toEqual([]);
+
+    scene.answers.push(signedIn());
+    const press = electron.handlers.get("sift:doorSignIn");
+    expect(await press?.({ sender: door?.webContents }, "alex", "pw")).toEqual({ ok: true });
+    await settle();
+
+    /* Signed in already: the old sign-in went first, the new one is in the jar, then the page. */
+    expect(electron.cookiesRemoved).toEqual([[LOCAL, "sift_session"]]);
+    expect(electron.cookiesSet.map((one) => one.name)).toEqual(["sift_session"]);
+    expect(windowOf(electron).loaded).toEqual([LOCAL]);
+    expect(fs.readFileSync(path.join(home, "door.json"), "utf8")).toContain("true");
+  });
+
+  it("loads the library at once when its server says there is nobody to sign in yet", async () => {
+    scene.answers.push(needsSetup(true));
+    const electron = await boot({ mode: "standalone", ...LIBRARY, libraries: KNOWN }, atHome);
+
+    expect(windowOf(electron).loaded).toEqual([LOCAL]);
+    expect(fs.readFileSync(path.join(home, "door.json"), "utf8")).toContain("false");
+  });
+
+  it("only says Sift is starting for a library never opened, a client, or first run", async () => {
+    /* The client and the first run know a library with somebody in it, and still ask nothing. */
+    for (const settings of [
+      { mode: "standalone" as const, ...LIBRARY },
+      { mode: "client" as const, ...LIBRARY, libraries: KNOWN },
+      { ...LIBRARY, libraries: KNOWN },
+    ]) {
+      resetScene();
+      const electron = await boot(settings, atHome);
+      expect(electron.WebContentsView.instances[0]?.loaded[0]).toContain("/door?kind=starting");
+    }
+    expect(scene.fetched).toEqual([]);
+  });
+
+  it("loads the library when the door has gone before anybody signed in", async () => {
+    scene.answers.push(needsSetup(false));
+    const electron = await boot({ mode: "standalone", ...LIBRARY, libraries: KNOWN }, atHome);
+    expect(windowOf(electron).loaded).toEqual([]);
+
+    /* Taken away by something else (here a page saying it painted): the library's own sign-in
+       is the way in, never a window waiting on a form nobody can see. */
+    const stage = electron.handlers.get("sift:windowStage");
+    await stage?.({ senderFrame: { url: `${SHELL}/start`, parent: null } }, "painted", null);
+    await settle();
+    expect(electron.WebContentsView.instances[0]?.closed).toBe(true);
+    expect(windowOf(electron).loaded).toEqual([LOCAL]);
+  });
+});

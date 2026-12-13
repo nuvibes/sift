@@ -21,6 +21,7 @@ import pytest
 from sift.composition import SwapFaceDescriptions
 from sift.kernel import wiring
 from sift.kernel.access import Role, Viewer
+from sift.kernel.db_damage import DamageWatch
 from sift.kernel.jobs.families import Family
 from sift.kernel.tests.test_main_wiring import (
     _Hub,
@@ -105,6 +106,17 @@ class _Boxes:
         return self.nobody
 
 
+class _Database:
+    """A sound library: keeps what its daily check is told about the quiet hours."""
+
+    def __init__(self) -> None:
+        self.quiet_open: Any = None
+        self.damage = DamageWatch()
+
+    def declare_quiet_hours(self, quiet_open: Any) -> None:
+        self.quiet_open = quiet_open
+
+
 async def _built_tasks(
     monkeypatch: pytest.MonkeyPatch,
     hub: _Hub,
@@ -158,7 +170,7 @@ async def _built_tasks(
         state[wiring.LEDGER.name] = book
     state.update(parts or {})
     queue = _TasksQueue()
-    store = store or SimpleNamespace(content="content", database="database")
+    store = store or SimpleNamespace(content="content", database=_Database())
     await task_wiring.build_tasks(
         cast(Any, SimpleNamespace(state=SimpleNamespace(**state))),
         cast(Any, store),
@@ -344,7 +356,7 @@ async def test_the_tasks_read_their_folders_and_load_a_dry_runs_viewer_through_t
 
     store = SimpleNamespace(
         content="content",
-        database="database",
+        database=_Database(),
         library=SimpleNamespace(roots=roots),
         access=SimpleNamespace(load_viewer=load_viewer),
     )
@@ -353,6 +365,8 @@ async def test_the_tasks_read_their_folders_and_load_a_dry_runs_viewer_through_t
     assert await handed["folders"]() == [tasks.TaskPart(key="r1", label="Home", path="C:/Home")]
     assert await handed["viewer_for"]("u1") is _PRESSER
     assert await handed["viewer_for"]("gone") is None
+    # The library's daily check is told when the quiet hours are open.
+    assert callable(store.database.quiet_open)
 
 
 async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it_meets(

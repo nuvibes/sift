@@ -1,0 +1,315 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The Filter panel's counts of people and folder names per kind of file, so a column under one
+kind (Theater's people, Photos' folders) reads the kind's stored rows rather than every file of it;
+and of each file's type and Site, whole and per kind of file (`BY_FILE`).
+
+Kept by the same triggers and fold as every other count. A library that had none is filled after
+start-up, a page of files per write in the order of their ids: the counts hold every file up to
+`upto`, the kinds' sources read no file past it, so a write meanwhile moves exactly what is counted,
+and a column reads them only once `done` (`whole`). Each set of kinds keeps its own marker, so a
+set added later is filled while the others are read.
+
+`visibility` reads these kinds while it loads, so its names are imported where they are used.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from sift.kernel.access import visibility_by_thing, visibility_settled
+from sift.kernel.access import visibility_tables as vt
+from sift.kernel.db_writer import PagePacer
+from sift.kernel.log import get_logger
+
+if TYPE_CHECKING:
+    from sift.kernel.access.visibility_kinds import Counted
+    from sift.kernel.db import Connection, Database
+
+log = get_logger("sift.kernel.access.visibility")
+
+#: How far the counts of a set of kinds hold the library: every file whose id is at most `upto`, or
+#: every file once `done`. One row, in a table named for the set.
+_CREATE = """
+CREATE TABLE IF NOT EXISTS <<MARKER>> (
+  id   INTEGER PRIMARY KEY CHECK (id = 1),
+  upto TEXT NOT NULL,
+  done INTEGER NOT NULL
+)
+"""
+
+# A library made from nothing, or rebuilt: every count is made whole by the rebuild.
+_WHOLE = (
+    "INSERT INTO <<MARKER>> (id, upto, done) VALUES (1, '', 1)"
+    " ON CONFLICT (id) DO UPDATE SET upto = '', done = 1"
+)
+
+# A library that had none of these counts: none held yet, so the fill starts from the first file.
+_UNFILLED = "INSERT INTO <<MARKER>> (id, upto, done) VALUES (1, '', 0) ON CONFLICT (id) DO NOTHING"
+
+_HELD = "SELECT upto, done FROM <<MARKER>> WHERE id = 1"
+_HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '<<MARKER>>'"
+
+# Whether the counts hold every file, for a column deciding whether to read them.
+_WHOLE_NOW = "SELECT done FROM <<MARKER>> WHERE id = 1"
+
+# The files the counts hold so far, over the membership row's file `<<ID>>`.
+_KEPT = " JOIN <<MARKER>> bm ON bm.done = 1 OR <<ID>> <= bm.upto"
+
+_MOVED = "UPDATE <<MARKER>> SET upto = ? WHERE id = 1"
+_FINISHED = "UPDATE <<MARKER>> SET done = 1 WHERE id = 1"
+
+# Each kind's memberships, a file's kind before the thing it is counted under. `<<KEPT>>` is the
+# files the counts hold, or nothing for the fill.
+_SOURCES = {
+    "media_person": (
+        "(SELECT mp.asset_id, ma.media_type || '/' || mp.person_id AS media_person"
+        " FROM asset_people mp JOIN assets ma ON ma.id = mp.asset_id<<KEPT>>)",
+        "mp.asset_id",
+    ),
+    # As `place`: a folder's own name, a file once under it however many copies sit there.
+    "media_place": (
+        "(SELECT ml.asset_id, ma.media_type || '/' || mf.name AS media_place"
+        " FROM asset_locations ml JOIN folders mf ON mf.id = ml.folder_id"
+        " JOIN assets ma ON ma.id = ml.asset_id<<KEPT>>)",
+        "ml.asset_id",
+    ),
+    # The files of a kind carrying any person, for the people column's Has row.
+    "media_has_people": (
+        "(SELECT mh.asset_id, ma.media_type AS media_has_people"
+        " FROM asset_people mh JOIN assets ma ON ma.id = mh.asset_id<<KEPT>>)",
+        "mh.asset_id",
+    ),
+}
+
+#: The kinds' names, in the order the kernel's list carries them.
+BY_MEDIA_KINDS = tuple(_SOURCES)
+
+#: Where a kind of file ends and the thing it is counted under begins, in an `object_id`.
+SEPARATOR = "/"
+
+# A file's own type and the Sites it is filed under, whole and per kind of file, as the `filetype`
+# and `sites` columns read them: a type lowered, never empty; a Site by id, a file once under it.
+_FILE_SOURCES = {
+    "filetype": (
+        "(SELECT ft.id AS asset_id, LOWER(ft.container) AS filetype FROM assets ft<<KEPT>>"
+        " WHERE ft.container <> '')",
+        "ft.id",
+    ),
+    "filed_site": (
+        "(SELECT fs.asset_id, fu.site_id AS filed_site FROM asset_usernames fs"
+        " JOIN usernames fu ON fu.id = fs.username_id<<KEPT>> WHERE fu.site_id IS NOT NULL)",
+        "fs.asset_id",
+    ),
+    "media_filetype": (
+        "(SELECT mt.id AS asset_id, mt.media_type || '/' || LOWER(mt.container) AS media_filetype"
+        " FROM assets mt<<KEPT>> WHERE mt.container <> '')",
+        "mt.id",
+    ),
+    "media_site": (
+        "(SELECT ms.asset_id, msa.media_type || '/' || msu.site_id AS media_site"
+        " FROM asset_usernames ms JOIN usernames msu ON msu.id = ms.username_id"
+        " JOIN assets msa ON msa.id = ms.asset_id<<KEPT>> WHERE msu.site_id IS NOT NULL)",
+        "ms.asset_id",
+    ),
+    # The files of a kind filed under any username, for the Sites column's Has row.
+    "media_has_sites": (
+        "(SELECT mhs.asset_id, mhsa.media_type AS media_has_sites FROM asset_usernames mhs"
+        " JOIN assets mhsa ON mhsa.id = mhs.asset_id<<KEPT>>)",
+        "mhs.asset_id",
+    ),
+}
+
+#: The second set's names, in the order the kernel's list carries them.
+BY_FILE_KINDS = tuple(_FILE_SOURCES)
+
+# The kinds counted per file, not per row: a file reaches one Site through two usernames.
+_ONCE_A_FILE = (
+    frozenset({"media_place", "media_has_people", "filed_site", "media_site", "media_has_sites"})
+    | visibility_by_thing.KINDS
+)
+
+# What each kind is kept on: its table, the columns an update moves it by, and the table's keys.
+_PEOPLE_KEYS = (("asset_id", "person_id"),)
+_FILE_KEYS = (("id",), ("identity",))
+_FILED_KEYS = (("asset_id", "username_id"),)
+_KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
+    "media_person": ("asset_people", "UPDATE", _PEOPLE_KEYS),
+    "media_place": (
+        "asset_locations",
+        "UPDATE OF asset_id, root_id, folder_id, status",
+        (("id",), ("root_id", "rel_path")),
+    ),
+    "media_has_people": ("asset_people", "UPDATE", _PEOPLE_KEYS),
+    "filetype": ("assets", "UPDATE OF container", _FILE_KEYS),
+    "filed_site": ("asset_usernames", "UPDATE", _FILED_KEYS),
+    "media_filetype": ("assets", "UPDATE OF media_type, container", _FILE_KEYS),
+    "media_site": ("asset_usernames", "UPDATE", _FILED_KEYS),
+    "media_has_sites": ("asset_usernames", "UPDATE", _FILED_KEYS),
+    **visibility_by_thing.KEPT_ON,
+}
+
+
+@dataclass(frozen=True)
+class Fill:
+    """One set of kinds filled after start-up, and the marker saying how far it holds."""
+
+    marker: str
+    sources: dict[str, tuple[str, str]]
+
+    def sql(self, template: str) -> str:
+        return template.replace("<<MARKER>>", self.marker)
+
+    def source(self, kind: str, *, kept: bool) -> str:
+        template, ident = self.sources[kind]
+        held = self.sql(_KEPT).replace("<<ID>>", ident) if kept else ""
+        return template.replace("<<KEPT>>", held)
+
+
+#: Theater's people and Photos' folders.
+BY_MEDIA = Fill("visibility_by_media", _SOURCES)
+#: Every file's type and Sites, whole and per kind.
+BY_FILE = Fill("visibility_by_file", _FILE_SOURCES)
+#: The panel's columns under one Site or person (`visibility_by_thing`).
+BY_THING = Fill("visibility_by_thing", visibility_by_thing.SOURCES)
+FILLS = (BY_MEDIA, BY_FILE, BY_THING)
+
+CREATE = BY_MEDIA.sql(_CREATE)
+WHOLE = BY_MEDIA.sql(_WHOLE)
+WHOLE_NOW = BY_MEDIA.sql(_WHOLE_NOW)
+#: Whether the counts of each file's type and Sites hold every file.
+FILE_WHOLE_NOW = BY_FILE.sql(_WHOLE_NOW)
+#: Whether the counts under each Site and person hold every file.
+THING_WHOLE_NOW = BY_THING.sql(_WHOLE_NOW)
+
+
+def kinds() -> tuple[Counted, ...]:
+    """Every kind of both sets, each over the files its counts hold so far."""
+    from sift.kernel.access.visibility_kinds import Counted
+
+    return tuple(
+        Counted(
+            kind,
+            fill.source(kind, kept=True),
+            kind,
+            _KEPT_ON[kind][0],
+            _KEPT_ON[kind][1],
+            keys=_KEPT_ON[kind][2],
+            distinct=kind in _ONCE_A_FILE,
+        )
+        for fill in FILLS
+        for kind in fill.sources
+    )
+
+
+# --- the fill --------------------------------------------------------------------------------
+
+#: The most files counted per write, and the first page's size: the background fill sizes each
+#: page by what the last one held the writer for (`db_writer.PagePacer`), since a page of files
+#: costs several times more in a library with more people and folders on each file.
+FILL_PAGE = 2_000
+FILL_FIRST_PAGE = 100
+
+#: The pause while a share's counts are owed past its press: those files are folded first.
+OWED_PAUSE_SECONDS = 1.0
+
+# The last file of the next page, in id order; NULL when nothing is left.
+_NEXT_UPTO = "SELECT MAX(id) AS upto FROM (SELECT id FROM assets WHERE id > ? ORDER BY id LIMIT ?)"
+
+# One kind's counts of the page's files, added to what the counts hold. Users first, so each file
+# is a seek on the verdict's key.
+_FILL_PAGE = (
+    "INSERT INTO viewer_entity_counts (user_id, kind, object_id, permitted, concealed,"
+    " permitted_bytes, concealed_bytes, permitted_ms, concealed_ms)"
+    " SELECT v.user_id, '<<KIND>>', m.<<KIND>>, <<FILES>>, <<CONCEALED>>, 0, 0, 0, 0"
+    " FROM <<SOURCE>> m CROSS JOIN users u"
+    " CROSS JOIN viewer_assets v ON v.user_id = u.id AND v.asset_id = m.asset_id"
+    " WHERE m.asset_id > :after AND m.asset_id <= :upto"
+    " GROUP BY v.user_id, m.<<KIND>>"
+    " ON CONFLICT (user_id, kind, object_id) DO UPDATE"
+    " SET permitted = permitted + excluded.permitted, concealed = concealed + excluded.concealed"
+)
+
+
+def _fill_statements(fill: Fill) -> tuple[str, ...]:
+    return tuple(
+        vt._filled(
+            _FILL_PAGE,
+            KIND=kind,
+            SOURCE=fill.source(kind, kept=False),
+            FILES=(vt._FILES_COUNTED if kind in _ONCE_A_FILE else vt._ROWS_COUNTED)[0],
+            CONCEALED=(vt._FILES_COUNTED if kind in _ONCE_A_FILE else vt._ROWS_COUNTED)[1],
+        )
+        for kind in fill.sources
+    )
+
+
+_FILLED = {fill.marker: _fill_statements(fill) for fill in FILLS}
+FILL_STATEMENTS = _FILLED[BY_MEDIA.marker]
+
+
+async def mark_unfilled(connection: Connection, fill: Fill = BY_MEDIA) -> None:
+    """A step's first half, safe to run again: the set's marker, at nothing held unless a rebuild
+    already made its counts whole (`BY_MEDIA` version 21, `BY_FILE` 23, `BY_THING` 25)."""
+    await connection.execute(fill.sql(_CREATE))
+    await connection.execute(fill.sql(_UNFILLED))
+
+
+async def make_whole(connection: Connection) -> None:
+    """Every set's marker at whole, for a rebuild that counts every file."""
+    for fill in FILLS:
+        await connection.execute(fill.sql(_CREATE))
+        await connection.execute(fill.sql(_WHOLE))
+
+
+async def fill_page(
+    connection: Connection, limit: int = FILL_PAGE, fill: Fill = BY_MEDIA
+) -> bool | None:
+    """Count the next `limit` files of one set in this write. True when more is left, False when
+    its counts are whole, None when a share's counts are owed and this page waits for their fold."""
+    held = next(iter(await connection.execute_fetchall(fill.sql(_HELD))), None)
+    if held is None or held["done"]:
+        return False
+    if await connection.execute_fetchall(visibility_settled.ANY_OWED):
+        return None
+    after = str(held["upto"])
+    rows = list(await connection.execute_fetchall(_NEXT_UPTO, (after, limit)))
+    upto = rows[0]["upto"] if rows else None
+    if upto is None:
+        await connection.execute(fill.sql(_FINISHED))
+        log.info("visibility.by_media_filled", marker=fill.marker)
+        return False
+    for statement in _FILLED[fill.marker]:
+        await connection.execute(statement, {"after": after, "upto": upto})
+    await connection.execute(fill.sql(_MOVED), (upto,))
+    return True
+
+
+async def fill_in_background(database: Database) -> None:
+    """After start-up: each set's counts filled a page per write until whole. A stop leaves `upto`
+    where the last write put it, and the next start goes on from there."""
+    try:
+        for fill in FILLS:
+            if not await database.fetch_all(fill.sql(_HOLDS)):
+                continue
+            held = await database.fetch_one(fill.sql(_HELD))
+            if held is None or held["done"]:
+                continue
+            log.info("visibility.by_media_filling", marker=fill.marker, upto=str(held["upto"]))
+            pacer = PagePacer(FILL_FIRST_PAGE, most=FILL_PAGE)
+            while True:
+                async with database.write() as connection:
+                    began = time.monotonic()
+                    more = await fill_page(connection, pacer.size, fill)
+                if more is False:
+                    break
+                if more:
+                    pacer.held((time.monotonic() - began) * 1000)
+                await asyncio.sleep(pacer.pause if more else OWED_PAUSE_SECONDS)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        # Left where the last write put it: the next start goes on from there.
+        log.exception("visibility.by_media_fill_stopped")

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from sift.slices.faces.store_found import FoundStore
 from sift.slices.faces.store_grouping import ByHandStore
+from sift.slices.faces.store_kept import KeptStore
 from sift.slices.faces.store_models import ModelsStore
 from sift.slices.faces.store_people import PeopleStore
 from sift.slices.faces.store_piles import PilesStore
@@ -54,6 +55,7 @@ __all__ = [
 class Store(
     FoundStore,
     RemovalsStore,
+    KeptStore,
     PilesStore,
     ByHandStore,
     ReferencesStore,

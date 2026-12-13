@@ -8,13 +8,28 @@ under the data directory, as a reference crop cannot be rebuilt.
 
 from __future__ import annotations
 
+import json
+import re
+from collections.abc import Awaitable, Callable, Sequence
+
 from sift.kernel.access.visibility import WAITING_FACES_KIND, Counted, register_counted
 from sift.kernel.content.backlog import marks
-from sift.kernel.db import Connection, register_schema_initializer
-from sift.kernel.migrations import check_allows, column_exists, widen_a_check
+from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
+from sift.kernel.log import get_logger
+from sift.kernel.migrations import check_allows, column_exists, table_exists, widen_a_check
+from sift.slices.faces.schema_kept import (
+    KEPT_47,
+    KEPT_48,
+    KEPT_49,
+    KEPT_REFILLS,
+    KEPT_TRIGGERS,
+)
+from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
+
+log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 44
+VERSION = 51
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -354,6 +369,53 @@ _PERSON_RECENT_INDEX = (
     " ON face_tracks(person_id, attributed_at, id) WHERE person_id IS NOT NULL"
 )
 
+# The proposals, surest first, in `Store.proposed`'s own order, so a page is read without a sort.
+_SUGGESTED_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_face_tracks_suggested"
+    " ON face_tracks(confidence IS NULL, confidence DESC, id DESC)"
+    " WHERE person_id IS NOT NULL AND attribution = 'suggested'"
+)
+
+#: Version 46: how many unnamed faces each group holds, kept by the face writes themselves, so
+#: the groups that may be somebody are found by an index read instead of counting every face.
+_CREATE_PILE_UNNAMED = """
+CREATE TABLE IF NOT EXISTS face_pile_unnamed (
+  pile_id TEXT PRIMARY KEY,
+  unnamed INTEGER NOT NULL
+) WITHOUT ROWID
+"""
+_PILE_UNNAMED_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_face_pile_unnamed_size ON face_pile_unnamed(unnamed, pile_id)"
+)
+#: A face counts while it is in a group and has no person; each write moves the one or two groups
+#: it touches. A group at nought has no row.
+_PILE_UNNAMED_OFF = (
+    "UPDATE face_pile_unnamed SET unnamed = unnamed - 1"
+    " WHERE pile_id = OLD.pile_id AND OLD.person_id IS NULL;"
+    " DELETE FROM face_pile_unnamed WHERE pile_id = OLD.pile_id AND unnamed <= 0;"
+)
+_PILE_UNNAMED_ON = (
+    "INSERT INTO face_pile_unnamed (pile_id, unnamed) SELECT NEW.pile_id, 1"
+    " WHERE NEW.pile_id IS NOT NULL AND NEW.person_id IS NULL"
+    " ON CONFLICT(pile_id) DO UPDATE SET unnamed = unnamed + 1;"
+)
+_PILE_UNNAMED_TRIGGERS = (
+    "CREATE TRIGGER IF NOT EXISTS face_pile_unnamed_added AFTER INSERT ON face_tracks"
+    f" BEGIN {_PILE_UNNAMED_ON} END",
+    "CREATE TRIGGER IF NOT EXISTS face_pile_unnamed_removed AFTER DELETE ON face_tracks"
+    f" BEGIN {_PILE_UNNAMED_OFF} END",
+    "CREATE TRIGGER IF NOT EXISTS face_pile_unnamed_moved AFTER UPDATE OF pile_id, person_id"
+    f" ON face_tracks BEGIN {_PILE_UNNAMED_OFF} {_PILE_UNNAMED_ON} END",
+)
+#: Counted once from the faces, for a library that had faces before the count was kept.
+_PILE_UNNAMED_FILL = (
+    "DELETE FROM face_pile_unnamed",
+    "INSERT INTO face_pile_unnamed (pile_id, unnamed)"
+    " SELECT pile_id, COUNT(*) FROM face_tracks"
+    " WHERE pile_id IS NOT NULL AND person_id IS NULL GROUP BY pile_id",
+)
+PILE_UNNAMED = (_CREATE_PILE_UNNAMED, _PILE_UNNAMED_INDEX, *_PILE_UNNAMED_TRIGGERS)
+
 # Faces a task found on a day, which Insights adds up by `created_at`.
 _TRACKS_BY_DAY_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_face_tracks_created ON face_tracks(created_at)"
@@ -361,11 +423,23 @@ _TRACKS_BY_DAY_INDEX = (
 
 _PILES_BY_STATUS_INDEX = "CREATE INDEX IF NOT EXISTS ix_face_piles_status ON face_piles(status)"
 
+# A file's faces with everything a folder reader counts of them (`evidence._FACES_OVER`), and a
+# file's scan status, each read from the index alone.
+_TRACKS_BY_FILE_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_face_tracks_asset"
+    " ON face_tracks(asset_id, person_id, pile_id, attribution, id)"
+)
+_SCANS_BY_FILE_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_face_scans_status ON face_scans(asset_id, status)"
+)
+
 _INDEXES = (
     _ATTRIBUTED_INDEX,
     _TRACKS_BY_DAY_INDEX,
-    "CREATE INDEX IF NOT EXISTS ix_face_tracks_asset ON face_tracks(asset_id)",
+    _TRACKS_BY_FILE_INDEX,
+    _SCANS_BY_FILE_INDEX,
     _PERSON_RECENT_INDEX,
+    _SUGGESTED_INDEX,
     # A pile's faces; an identified face has left its pile.
     "CREATE INDEX IF NOT EXISTS ix_face_tracks_pile ON face_tracks(pile_id) "
     "WHERE pile_id IS NOT NULL",
@@ -572,19 +646,42 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _steps_from_40(connection: Connection, on_disk: int) -> None:
-    if 0 < on_disk < 40:
-        await connection.execute(_CREATE_FOLDER_LEFT_OUT)
-    if 0 < on_disk < 41:
-        await _add_columns(connection, "face_packs", {"library": _PACKS_LIBRARY})
-        await connection.execute(_INDEX_PACKS_LIBRARY)
-        await connection.execute(_CREATE_OWN_LIBRARY)
-    if on_disk < 42:
-        for statement in _MARKS:
-            await connection.execute(statement)
-    if 0 < on_disk < 43:
-        await connection.execute(_CREATE_FOLDER_READ)
-    if 0 < on_disk < 44:
-        await _add_columns(connection, "pack_entry_faces", {"turned": _ENTRY_FACE_TURNED})
+    for version, step, fresh_too in _FROM_40:
+        if on_disk < version and (fresh_too or on_disk > 0):
+            await step(connection)
+
+
+async def _each(connection: Connection, statements: Sequence[str]) -> None:
+    for statement in statements:
+        await connection.execute(statement)
+
+
+_Step = Callable[[Connection], Awaitable[None]]
+
+
+def _running(*statements: str) -> _Step:
+    """A step that runs these statements in order."""
+
+    async def step(connection: Connection) -> None:
+        await _each(connection, statements)
+
+    return step
+
+
+async def _to_version_41(connection: Connection) -> None:
+    await _add_columns(connection, "face_packs", {"library": _PACKS_LIBRARY})
+    await connection.execute(_INDEX_PACKS_LIBRARY)
+    await connection.execute(_CREATE_OWN_LIBRARY)
+
+
+async def _to_version_44(connection: Connection) -> None:
+    await _add_columns(connection, "pack_entry_faces", {"turned": _ENTRY_FACE_TURNED})
+
+
+async def _to_version_50(connection: Connection) -> None:
+    await _each(connection, SEEN_50)
+    if await table_exists(connection, "viewer_entity_counts"):
+        await keep_seen_triggers(connection)
 
 
 _MARKS = marks(
@@ -600,6 +697,34 @@ _MARKS = marks(
     ),
 )
 
+#: (version, the step to it, whether a fresh library needs it too): a fresh library runs the
+#: CREATEs and then every step marked so, a library behind runs every step past its version.
+_FROM_40: tuple[tuple[int, _Step, bool], ...] = (
+    (40, _running(_CREATE_FOLDER_LEFT_OUT), False),
+    (41, _to_version_41, False),
+    (42, _running(*_MARKS), True),
+    (43, _running(_CREATE_FOLDER_READ), False),
+    (44, _to_version_44, False),
+    (45, _running(_SUGGESTED_INDEX), False),
+    (46, _running(*PILE_UNNAMED, *_PILE_UNNAMED_FILL), True),
+    # The review list's kept answers (`schema_kept`), worked out once from the faces.
+    (47, _running(*KEPT_47), True),
+    # The reference counts (`schema_kept`), and a person's page read by an index.
+    (48, _running(*KEPT_48), True),
+    # When each person's references last moved, so a gallery builds only her again.
+    (49, _running(*KEPT_49), True),
+    # The groups waiting per user by status and by size (`schema_waiting`).
+    (50, _to_version_50, True),
+    # A file's faces and scan status read from an index alone (`_TRACKS_BY_FILE_INDEX`).
+    (
+        51,
+        _running(
+            "DROP INDEX IF EXISTS ix_face_tracks_asset", _TRACKS_BY_FILE_INDEX, _SCANS_BY_FILE_INDEX
+        ),
+        False,
+    ),
+)
+
 
 async def _add_columns(connection: Connection, table: str, columns: dict[str, str]) -> None:
     """Add each column the table lacks, so a step taken twice is taken once."""
@@ -609,6 +734,39 @@ async def _add_columns(connection: Connection, table: str, columns: dict[str, st
 
 
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["content"], baseline=33)
+
+#: Every trigger that keeps a count or an answer of this feature, and what works each out again.
+_HELD_TRIGGERS = (*_PILE_UNNAMED_TRIGGERS, *KEPT_TRIGGERS)
+_HELD_REFILLS = (*_PILE_UNNAMED_FILL, *KEPT_REFILLS)
+HELD_TRIGGER_NAMES = tuple(
+    re.findall(r"CREATE TRIGGER IF NOT EXISTS (\w+)", " ".join(_HELD_TRIGGERS))
+)
+if len(HELD_TRIGGER_NAMES) != len(_HELD_TRIGGERS):  # pragma: no cover (an edit)
+    raise RuntimeError("a kept trigger is not named as the boot's check reads it")
+
+_PRESENT_TRIGGERS = (
+    "SELECT json_group_array(name) FROM sqlite_master"
+    " WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))"
+)
+
+
+async def keep_the_kept_triggers(connection: Connection) -> None:
+    """On every boot: a rebuild of a table these triggers sit on (`asset_people`, `face_tracks`)
+    drops them, and a count no write keeps is wrong from then on. One gone is put back, and what
+    they keep is worked out again from what is there."""
+    rows = list(
+        await connection.execute_fetchall(_PRESENT_TRIGGERS, (json.dumps(HELD_TRIGGER_NAMES),))
+    )
+    there = set(json.loads(str(rows[0][0])))
+    missing = [name for name in HELD_TRIGGER_NAMES if name not in there]
+    if not missing:
+        return
+    log.error("faces.triggers_restored", missing=missing, at="boot")
+    await _each(connection, (*_HELD_TRIGGERS, *_HELD_REFILLS))
+
+
+register_schema_invariant("faces_kept_triggers", keep_the_kept_triggers)
+register_schema_invariant("faces_pile_sizes", keep_seen_triggers)
 
 
 # The faces still waiting for a name, counted per user and group by the kernel's visibility layer.

@@ -10,8 +10,10 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import threading
 import time
 from collections.abc import Awaitable, Callable
+from concurrent.futures import Future
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TypeVar
@@ -220,6 +222,20 @@ def _user_from_row(row: Row) -> User:
     )
 
 
+def _made_aside(make: Callable[[], str]) -> Future[str]:
+    """`make` run on a thread of its own, its answer kept for every caller that waits for it."""
+    made: Future[str] = Future()
+
+    def run() -> None:
+        try:
+            made.set_result(make())
+        except BaseException as failure:
+            made.set_exception(failure)
+
+    threading.Thread(target=run, name="auth.dummy_hash", daemon=True).start()
+    return made
+
+
 class AuthService:
     """The one place auth logic lives, built at boot so a test can hand it its own parts."""
 
@@ -273,11 +289,19 @@ class AuthService:
         )
         # Argon2 on worker threads, capped so a login flood can neither stall nor exhaust memory.
         self._hash_slots = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
-        # So "no such user" cannot be told from "wrong password" by a stopwatch.
-        self._dummy_hash = hasher.dummy_hash()
+        # So "no such user" cannot be told from "wrong password" by a stopwatch. Hashed off the
+        # event loop, and every sign-in waits for it, known name or not (`_judge_login`).
+        self._dummy_hash = _made_aside(hasher.dummy_hash)
+        # Sessions begun while the library is damaged and nothing can be written: held in memory
+        # for this run only, by token hash, as (session id, user id, expiry).
+        self._held: dict[str, tuple[str, str, int]] = {}
 
     def _now(self) -> int:
         return int(self._clock())
+
+    def _writing(self) -> bool:
+        """False once the library is found damaged: sign-in then writes nothing."""
+        return not self._db.damage.writing_stopped
 
     async def _hash(self, fn: Callable[..., _T], *args: object) -> _T:
         """Run one Argon2 operation off the event loop, under the concurrency cap."""
@@ -385,8 +409,11 @@ class AuthService:
             security_event("login.tarpit", account=hashed(key), delay_seconds=round(delay, 3))
             await self._sleep(delay)
 
+        # Awaited whether or not the name exists, so a sign-in that arrives while it is still being
+        # made takes the same time either way.
+        dummy_hash = await asyncio.wrap_future(self._dummy_hash)
         row = await self._db.fetch_one(_USER_BY_USERNAME, (username,))
-        stored_hash = row["password_hash"] if row is not None else self._dummy_hash
+        stored_hash = row["password_hash"] if row is not None else dummy_hash
         verified = await self._hash(self._hasher.verify, stored_hash, password)
 
         if row is None or not verified or row["disabled"]:
@@ -401,7 +428,7 @@ class AuthService:
         if client:
             # Or every sign-in from one router would lengthen the next one's wait.
             self._client_tarpit.record_success(client)
-        if self._hasher.needs_rehash(stored_hash):
+        if self._hasher.needs_rehash(stored_hash) and self._writing():
             # A cheaper hash verifies faster than the dummy, an existence oracle: upgrade it now.
             upgraded = await self._hash(self._hasher.hash, password)
             await self._db.execute(_REHASH_LOGIN, (upgraded, row["id"]))
@@ -418,8 +445,11 @@ class AuthService:
 
     async def logout(self, token: str) -> None:
         """Revoke this token's session; the master key goes once no live session needs it."""
+        if self._held.pop(hash_token(token), None) is not None:
+            self._vault_unlocks.lock(hash_token(token))
+            return
         row = await self._db.fetch_one(_FIND_SESSION, (hash_token(token),))
-        if row is None:
+        if row is None or not self._writing():
             return
         user_id = row["user_id"]
         await self._db.execute(_DELETE_SESSION_BY_ID, (row["id"],))
@@ -436,20 +466,28 @@ class AuthService:
 
     async def resolve_session_state(self, token: str) -> ResolvedSession | None:
         """The user behind a session token and whether the app is locked on it, in one read."""
+        now = self._now()
+        held = self._held.get(hash_token(token))
+        if held is not None:
+            _id, user_id, expires = held
+            return ResolvedSession(user_id=user_id, locked=False) if expires > now else None
         row = await self._db.fetch_one(_FIND_SESSION, (hash_token(token),))
         if row is None:
             return None
-        now = self._now()
+        writing = self._writing()
         # Expiry outranks the lock, so a month-locked machine falls back to the password.
         if row["expires_at"] <= now:
-            await self._db.execute(_DELETE_SESSION_BY_ID, (row["id"],))
+            if writing:
+                await self._db.execute(_DELETE_SESSION_BY_ID, (row["id"],))
             return None
-        if now - row["last_seen_at"] >= SESSION_TOUCH_INTERVAL_SECONDS:
+        if writing and now - row["last_seen_at"] >= SESSION_TOUCH_INTERVAL_SECONDS:
             await self._db.execute(_TOUCH_SESSION, (now, row["id"]))
         return ResolvedSession(user_id=str(row["user_id"]), locked=row["locked_at"] is not None)
 
     async def note_device(self, token: str, client: Client) -> None:
         """Write on this session which device it runs on and its kind of window."""
+        if not self._writing():
+            return
         await self._db.execute(_NOTE_DEVICE, (client.device, client.kind, hash_token(token)))
 
     # --- the app lock ------------------------------------------------------------------------
@@ -873,7 +911,7 @@ class AuthService:
 
     async def _release_blocked_jobs(self) -> None:
         """Return every job that was waiting for a login to the queue; idempotent."""
-        if self._queue is not None:
+        if self._queue is not None and self._writing():
             await self._queue.unblock()
 
     async def _create_session(
@@ -886,6 +924,9 @@ class AuthService:
         token = new_token()
         now = self._now()
         expires = now + (self._session_ttl if ttl_seconds is None else ttl_seconds)
+        if not self._writing():
+            self._held[hash_token(token)] = (new_id(), user_id, expires)
+            return token, derive_csrf_token(token)
         await self._db.execute(
             _INSERT_SESSION,
             (new_id(), user_id, hash_token(token), now, now, expires),

@@ -46,6 +46,8 @@ export const COPY = {
 		imported: 'Tunnel imported. Turn it on to use it.',
 		use: (name: string) => `Use ${name}`,
 		replaceFor: (name: string) => `Replace the configuration for ${name}`,
+		replaced: (name: string) => `Configuration replaced for ${name}.`,
+		emptyFile: 'That file is empty — choose the configuration file from your provider.',
 		replace: 'Replace',
 		deleteNamed: (name: string) => `Delete the tunnel ${name}`,
 		import: 'Import a tunnel',

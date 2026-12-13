@@ -400,6 +400,7 @@ const PLAN = {
 	records_bytes: 800_000_000,
 	pictures_bytes: 12_400_000_000,
 	free_bytes: 200_000_000_000,
+	measuring: false,
 	refusal: null
 };
 
@@ -434,6 +435,35 @@ it('duplicates by NAME, with the pictures as asked, and stays on this library', 
 	expect(serverBootId).not.toHaveBeenCalled();
 	expect(wentTo).toEqual([]);
 	expect(said()).toMatch(/Waiting to start|Duplicating/);
+});
+
+it('says the pictures are measuring until the server has their size, reading again each second', async () => {
+	vi.useFakeTimers();
+	let plan: object = { ...PLAN, records_bytes: null, pictures_bytes: null, measuring: true };
+	get.mockImplementation(async (url: string) => {
+		if (url === '/libraries/duplicate') return structuredClone(plan);
+		if (url === '/jobs') return { jobs: [], total: 0 };
+		return structuredClone(SERVER);
+	});
+	await draw();
+	button('Duplicate\u{2026}').click();
+	await settle();
+	expect(said()).toContain(`(${PANE.measuring}). Without them, Sift generates the pictures again`);
+	expect(said(), 'the room is read at once').toContain('free on the drive your libraries are on');
+	const asked = () => get.mock.calls.filter(([url]) => url === '/libraries/duplicate').length;
+	expect(asked()).toBe(1);
+
+	await vi.advanceTimersByTimeAsync(1_000);
+	await settle();
+	expect(asked(), 'still measuring: read again').toBe(2);
+
+	plan = PLAN;
+	await vi.advanceTimersByTimeAsync(1_000);
+	await settle();
+	expect(said()).toContain('12 GB. Without them');
+	expect(said()).not.toContain(PANE.measuring);
+	await vi.advanceTimersByTimeAsync(3_000);
+	expect(asked(), 'measured: no more reads').toBe(3);
 });
 
 it('puts the pictures switch on the control column, the row as wide as the pane', async () => {

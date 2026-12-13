@@ -23,7 +23,6 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_line import Actor, Event, by_of
 from sift.kernel.access.history_press_totals import (
     RESUM,
-    SUM_OWED,
     TOTAL_ALL,
     TOTALS_TABLES,
     TOTALS_TRIGGERS,
@@ -545,8 +544,10 @@ async def _keep_the_triggers(connection: Connection, *, added: bool) -> None:
         await connection.execute(_LABEL_ALL)
         present = {}
     remade = await _made_again(connection, TOTALS_TRIGGERS, present)
-    for statement in TOTAL_ALL if added or remade or len(totalled) < 3 else SUM_OWED:
-        await connection.execute(statement)
+    # Anything owed otherwise is summed when the write commits (`sum_what_is_owed`).
+    if added or remade or len(totalled) < 3:
+        for statement in TOTAL_ALL:
+            await connection.execute(statement)
 
 
 #: The totals' tables a record already has; both, where they were kept.

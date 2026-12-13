@@ -130,18 +130,6 @@ Finds new, changed and removed files in your library folders.
 - **Choices**: As files are imported, During quiet hours, Only when I press it
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="tasks.enrichment.when"></a>
-
-### Look up new files on stash-boxes
-
-Looks up new files on the stash-boxes you added, once their fingerprints are ready.
-
-- **Path**: [Settings > Tasks and Activity > Look up new files on stash-boxes](/settings/tasks#tasks.enrichment.when)
-- **When it runs**: Only when I press it
-- **Choices**: As files are imported, During quiet hours, Only when I press it
-- **More in**: [Settings > Stash-boxes](/settings/stash-boxes)
-- **Who sets it**: an admin, for everyone on this Sift
-
 <a id="tasks.duplicates.when"></a>
 
 ### Find duplicate files
@@ -177,15 +165,16 @@ Sends each file's music fingerprint and length to AcoustID, never the file, to n
 - **More in**: [Settings > Music](/settings/music)
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="tasks.shoots.when"></a>
+<a id="tasks.enrichment.when"></a>
 
-### Find shoots
+### Look up new files on stash-boxes
 
-Finds runs of one creator's photos taken together, to suggest as Photo Sets.
+Looks up new files on the stash-boxes you added, once their fingerprints are ready.
 
-- **Path**: [Settings > Tasks and Activity > Find shoots](/settings/tasks#tasks.shoots.when)
-- **When it runs**: As files are imported
+- **Path**: [Settings > Tasks and Activity > Look up new files on stash-boxes](/settings/tasks#tasks.enrichment.when)
+- **When it runs**: Only when I press it
 - **Choices**: As files are imported, During quiet hours, Only when I press it
+- **More in**: [Settings > Stash-boxes](/settings/stash-boxes)
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="tasks.suggestions.when"></a>
@@ -195,6 +184,17 @@ Finds runs of one creator's photos taken together, to suggest as Photo Sets.
 Suggests a person for a folder that holds one person's files, for you to confirm.
 
 - **Path**: [Settings > Tasks and Activity > Suggest People from your folders](/settings/tasks#tasks.suggestions.when)
+- **When it runs**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when I press it
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="tasks.shoots.when"></a>
+
+### Find shoots
+
+Finds runs of one creator's photos taken together, to suggest as Photo Sets.
+
+- **Path**: [Settings > Tasks and Activity > Find shoots](/settings/tasks#tasks.shoots.when)
 - **When it runs**: As files are imported
 - **Choices**: As files are imported, During quiet hours, Only when I press it
 - **Who sets it**: an admin, for everyone on this Sift
@@ -379,18 +379,6 @@ Records every step of each download in the log.
 - **Default**: Off
 - **Who sets it**: an admin, for everyone on this Sift
 
-<a id="shoots.auto_file"></a>
-
-### Create Photo Sets from shoots
-
-A shoot is a run of one creator's photos taken together: the same place, light and outfit. When on, each one Sift finds becomes a Photo Set.
-
-When off, each suggested shoot waits in Organize under Shoots until you choose Create Photo Set. When on, every shoot becomes a Photo Set as soon as Sift finds it. Each one is recorded in History, where you can undo it.
-
-- **Path**: [Settings > Tasks and Activity > Create Photo Sets from shoots](/settings/tasks#shoots.auto_file)
-- **Default**: Off
-- **Who sets it**: an admin, for everyone on this Sift
-
 <a id="suggestions.read_metadata"></a>
 
 ### Find usernames in photo details
@@ -413,4 +401,16 @@ When off, Sift ignores filenames, and Sites and usernames already added stay. It
 
 - **Path**: [Settings > Tasks and Activity > Add usernames from filenames](/settings/tasks#suggestions.file_from_filenames)
 - **Default**: On
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="shoots.auto_file"></a>
+
+### Create Photo Sets from shoots
+
+A shoot is a run of one creator's photos taken together: the same place, light and outfit. When on, each one Sift finds becomes a Photo Set.
+
+When off, each suggested shoot waits in Organize under Shoots until you choose Create Photo Set. When on, every shoot becomes a Photo Set as soon as Sift finds it. Each one is recorded in History, where you can undo it.
+
+- **Path**: [Settings > Tasks and Activity > Create Photo Sets from shoots](/settings/tasks#shoots.auto_file)
+- **Default**: Off
 - **Who sets it**: an admin, for everyone on this Sift

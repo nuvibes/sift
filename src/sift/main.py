@@ -8,6 +8,8 @@ from sift.kernel import crash_record  # noqa: F401
 
 # isort: split
 
+import asyncio
+import atexit
 import json
 import os
 
@@ -40,17 +42,24 @@ from sift.kernel.db import (
     inspect_database,
     library_database,
 )
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.http import is_https
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobSwitchedOff
-from sift.kernel.log import LOG_FILENAME, configure_logging, get_logger, tell_the_shell
+from sift.kernel.log import (
+    LOG_FILENAME,
+    configure_logging,
+    get_logger,
+    stop_writing,
+    tell_the_shell,
+)
 from sift.kernel.version import app_version
 from sift.kernel.wire import Refused
 
 # Imported for its side effect: it declares the look-and-feel preferences, gone without it.
 from sift.slices import theming  # noqa: F401
 from sift.slices.backup import COPIED_NOTE, leave_origin_note, make_its_own_library
-from sift.wiring.lifespan import lifespan
+from sift.wiring.lifespan import STOP_ASKED, lifespan
 from sift.wiring.routes import build_routes
 from sift.wiring.tasks import retire_the_switches_into_whens
 
@@ -130,6 +139,11 @@ def _add_error_handlers(app: FastAPI) -> None:
     async def _switched_off(request: Request, exc: JobSwitchedOff) -> JSONResponse:
         """Work that is switched off: 409, not 403, since the way through is a setting."""
         return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(LibraryDamaged)
+    async def _damaged(request: Request, exc: LibraryDamaged) -> JSONResponse:
+        """A write on a damaged library: 503 with the sentence, as the way through is a repair."""
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     @app.exception_handler(Exception)
     async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
@@ -369,6 +383,8 @@ def main() -> None:
         log_file=settings.data_dir / LOG_FILENAME,
         max_bytes=settings.log_max_bytes,
         backups=settings.log_backups,
+        # A disk held by other work then holds the writing thread, never the event loop.
+        on_a_thread=True,
     )
     log.info(
         "boot.imported",
@@ -377,8 +393,36 @@ def main() -> None:
         modules=len(sys.modules),
     )
 
+    server = uvicorn.Server(server_config(settings))
+    listener.rearm(server)
+    note_every_stop(server)
+    if settings.stop_on_stdin_eof:
+        stop_when_the_parent_lets_go(server)
+        # A restart is honest only where a parent holds this process and will start it again.
+        lifecycle.stops_with(lambda: ask_to_stop(server))
+        say_when_listening(server, tell_the_shell)
+    serve_to_the_end(server)
+    code = lifecycle.RESTART_EXIT_CODE if lifecycle.was_asked_to_restart() else 0
+    exit_within(LEFTOVER_THREADS_SECONDS, code)
+    if code:
+        raise SystemExit(code)
+
+
+#: How long a request still running at a stop is given before it is cancelled and the lifespan's
+#: own teardown begins. Unbounded, one slow read or an open stream holds the stop for ever.
+REQUESTS_GRACE_SECONDS = 3
+
+#: How long the interpreter's own exit may wait on threads still at work (a read of a slow disk,
+#: a hash of a large file) once everything is closed, before the process ends without them.
+LEFTOVER_THREADS_SECONDS = 2.0
+
+
+def server_config(settings: Settings) -> Any:
+    """The web server's settings: this app, this address, no log of its own, a bounded stop."""
+    import uvicorn
+
     # The app object, not "sift.main:app", which would import this module a second time.
-    config = uvicorn.Config(
+    return uvicorn.Config(
         app,
         host=settings.host,
         port=settings.port,
@@ -386,17 +430,64 @@ def main() -> None:
         access_log=False,
         # Keeps uvicorn from replacing the redacting handlers with its own.
         log_config=None,
+        timeout_graceful_shutdown=REQUESTS_GRACE_SECONDS,
     )
-    server = uvicorn.Server(config)
-    listener.rearm(server)
-    if settings.stop_on_stdin_eof:
-        stop_when_the_parent_lets_go(server)
-        # A restart is honest only where a parent holds this process and will start it again.
-        lifecycle.stops_with(lambda: setattr(server, "should_exit", True))
-        say_when_listening(server, tell_the_shell)
-    server.run()
-    if lifecycle.was_asked_to_restart():
-        raise SystemExit(lifecycle.RESTART_EXIT_CODE)
+
+
+def ask_to_stop(server: Any) -> None:
+    """What Ctrl-C sets, after saying so to the work behind ready, which then starts nothing."""
+    STOP_ASKED.set()
+    server.should_exit = True
+
+
+def note_every_stop(server: Any) -> None:
+    """A stop by signal says so too, as a stop through stdin or a restart does."""
+    handle_exit = server.handle_exit
+
+    def noted(sig: int, frame: Any) -> None:
+        STOP_ASKED.set()
+        handle_exit(sig, frame)
+
+    server.handle_exit = noted
+
+
+def serve_to_the_end(server: Any) -> None:
+    """Run the server on a loop of its own, closed without joining threads still at work: the
+    standard runner waits up to five minutes for them, `exit_within` two seconds."""
+    factory = server.config.get_loop_factory()
+    loop = factory() if factory is not None else asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(server.serve())
+    finally:
+        try:
+            left = asyncio.all_tasks(loop)
+            for task in left:
+                task.cancel()
+            if left:
+                loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
+            loop.run_until_complete(loop.shutdown_asyncgens())
+        finally:
+            loop.close()
+
+
+def exit_within(seconds: float, code: int) -> None:
+    """End the process with `code` if the interpreter's own exit has not ended it in `seconds`,
+    naming the threads it was still waiting for. The library is closed by then."""
+
+    def cut_short() -> None:
+        time.sleep(seconds)
+        waited_for = sorted(
+            one.name
+            for one in threading.enumerate()
+            if one.is_alive() and not one.daemon and one is not threading.main_thread()
+        )
+        log.warning("boot.exit_cut_short", threads=waited_for, seconds=seconds)
+        # What the exit would have run after the threads: child processes ended, the log written.
+        atexit._run_exitfuncs()
+        stop_writing()
+        os._exit(code)
+
+    threading.Thread(target=cut_short, name="exit-watch", daemon=True).start()
 
 
 def stop_when_the_parent_lets_go(server: object) -> None:
@@ -413,8 +504,8 @@ def stop_when_the_parent_lets_go(server: object) -> None:
                 pass
         except (OSError, ValueError):
             pass
-        # What Ctrl-C sets: the server finishes, runs the shutdown, and returns from `run`.
-        server.should_exit = True  # type: ignore[attr-defined]
+        # The server finishes, runs the shutdown, and returns from `serve`.
+        ask_to_stop(server)
 
     threading.Thread(target=watch, name="parent-watch", daemon=True).start()
 

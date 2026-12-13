@@ -214,18 +214,8 @@ class Auditor:
 
     def _judge_face(self, image: Path, picture: np.ndarray, found: Detection) -> Candidate:
         """The checks on the one face, in the picture it is measured in, against the bar."""
-        detection = self._detector.refine(picture, found)
-        aligned = cropping.align(picture, detection.landmarks)
+        _, aligned, measured = self._detector.look_closer(picture, found, self._bar.values)
         chip = aligned.chip
-        measured = quality_module.assess(
-            detection.box,
-            detection.landmarks,
-            chip,
-            containment=aligned.containment,
-            min_pixels=self._bar.min_pixels,
-            min_sharpness=self._bar.min_sharpness,
-            min_frontality=self._bar.min_frontality,
-        )
         turned = self._keep_turned and quality_module.asked_only(measured)
         if not measured.accepted and not turned:
             # Named by the check that refused it (`Quality.failed`), so code and sentence agree.

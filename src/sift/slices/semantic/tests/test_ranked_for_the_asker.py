@@ -9,15 +9,18 @@ from __future__ import annotations
 
 import importlib
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from sift.kernel.access import SIMILARITY, Repository, Role, Viewer
-from sift.kernel.db import Database
+from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
 from sift.slices.search.filters import FilterCompiler
+from sift.slices.semantic import kept, kept_files
 from sift.slices.semantic import store as store_module
 from sift.slices.semantic.search import SemanticSearch
 from sift.slices.semantic.similar import Similar, Tier
@@ -191,7 +194,11 @@ async def test_an_admins_answer_and_statement_are_unchanged(
     unscoped = await library.store.nearest(unit(1.0), revision=REVISION, limit=400)
 
     assert found == unscoped
-    assert asked == [store_module._NEAREST, store_module._NEAREST]
+    # The frames' copy is read in the background after the first ask; until it is whole, the table.
+    reading_the_copy = (kept._COUNTED, kept_files.KeptFrames.batch)
+    # The second ask may find it whole already; either way no scoped statement is run.
+    rest = [one for one in asked if one not in reading_the_copy]
+    assert rest[0] == store_module._NEAREST and set(rest) == {store_module._NEAREST}
 
 
 async def test_a_shut_vault_is_not_ranked_and_an_open_one_is(library: Library) -> None:
@@ -241,4 +248,156 @@ async def test_an_admin_ranks_files_by_the_plain_statement(
     )
 
     assert len(found) == 1 + VISIBLE + HIDDEN_NEARER
-    assert asked == [store_module._NEAREST_FILES]
+    # The copy kept in memory is read in the background after the first ask.
+    reading_the_copy = (kept._COUNTED, kept_files.KeptFiles.batch)
+    assert [one for one in asked if one not in reading_the_copy] == [store_module._NEAREST_FILES]
+
+
+async def test_the_copy_in_memory_ranks_among_the_askers_files_as_the_table_does(
+    library: Library,
+) -> None:
+    askers = [library.guest, library.keeper, replace(library.keeper, show_hidden=True)]
+    by_table = [
+        await library.store.nearest_files(unit(1.0), revision=REVISION, limit=10, asker=asker)
+        for asker in askers
+    ]
+    kept = kept_files.kept_for(library.db)
+    if kept._loading is not None:
+        await kept._loading
+    assert kept._held is not None
+
+    by_copy = [
+        await library.store.nearest_files(unit(1.0), revision=REVISION, limit=10, asker=asker)
+        for asker in askers
+    ]
+
+    assert [[one for one, _ in found] for found in by_copy] == [
+        [one for one, _ in found] for found in by_table
+    ]
+
+
+async def test_the_frames_copy_ranks_among_the_askers_files_as_the_table_does(
+    library: Library,
+) -> None:
+    askers = [
+        library.guest,
+        library.admin,
+        library.keeper,
+        replace(library.keeper, show_hidden=True),
+    ]
+    by_table = [
+        await library.store.nearest(unit(1.0), revision=REVISION, limit=limit, asker=asker)
+        for asker in askers
+        for limit in (10, 400)
+    ]
+    kept = kept_files.frames_kept_for(library.db)
+    if kept._loading is not None:
+        await kept._loading
+    assert kept._held is not None
+
+    by_copy = [
+        await library.store.nearest(unit(1.0), revision=REVISION, limit=limit, asker=asker)
+        for asker in askers
+        for limit in (10, 400)
+    ]
+
+    assert by_copy == by_table
+    guest_sees = {library.subject, *library.visible}
+    assert {one.asset_id for one in by_copy[1]} == guest_sees
+    assert [one.asset_id for one in by_copy[0]] == [library.subject, *library.visible[:9]]
+
+
+# --- the guard: a guest's look search asks visibility once, by key, at any size ------------------
+
+
+@pytest.fixture
+def hearing() -> Iterator[list[StatementRun]]:
+    heard: list[StatementRun] = []
+    statement_budget().heard = heard
+    try:
+        yield heard
+    finally:
+        statement_budget().heard = None
+
+
+async def _guest_search_at(
+    size: int, tmp_path: Path, heard: list[StatementRun], *, far: bool = False
+) -> list[StatementRun]:
+    """A guest shown every other file of `size`, or with `far` the furthest eighth."""
+    first = size - size // 8 if far else 0
+    shown = [index >= first if far else index % 2 == 0 for index in range(size)]
+    database = Database(tmp_path / f"guest{size}{far}.sqlite3")
+    await database.connect()
+    try:
+        await database.initialize_schema()
+        guest = await create_user(database, Role.GUEST)
+        files = [new_id() for _ in range(size)]
+        async with database.write() as c:
+            for root in ("mine", "theirs"):
+                await c.execute(
+                    "INSERT INTO library_roots (id, name, abs_path, created_at)"
+                    " VALUES (?, ?, ?, 0)",
+                    (root, root, f"/library/{root}"),
+                )
+            await c.execute(
+                "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect,"
+                " created_at) VALUES ('g', 'root', 'mine', ?, 'share', 0)",
+                (guest.id,),
+            )
+            for index, asset_id in enumerate(files):
+                await c.execute(
+                    "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
+                    " VALUES (?, ?, 1, 'image', 0)",
+                    (asset_id, f"digest-{asset_id}"),
+                )
+                await c.execute(
+                    "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path,"
+                    " filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, NULL, ?, ?, 0, 0)",
+                    (new_id(), asset_id, "mine" if shown[index] else "theirs", asset_id, asset_id),
+                )
+        store = VectorStore(database)
+        for index, asset_id in enumerate(files):
+            await store.put(asset_id, [(0, unit(1.0, 0.001 * (index + 1)))], revision=REVISION)
+        await store.nearest(unit(1.0), revision=REVISION, limit=1)
+        kept = kept_files.frames_kept_for(database)
+        if kept._loading is not None:
+            await kept._loading
+        heard.clear()
+        found = await store.nearest(unit(1.0), revision=REVISION, limit=2, asker=guest)
+        assert [one.asset_id for one in found] == [
+            f for f, s in zip(files, shown, strict=True) if s
+        ][:2]
+        return list(heard)
+    finally:
+        await database.close()
+
+
+async def test_a_guests_look_search_asks_visibility_once_and_not_by_what_they_see(
+    tmp_path: Path, hearing: list[StatementRun]
+) -> None:
+    small = await _guest_search_at(60, tmp_path, hearing)
+    large = await _guest_search_at(600, tmp_path, hearing)
+
+    def seen(runs: list[StatementRun]) -> list[StatementRun]:
+        return [run for run in runs if run.name.startswith("select:json_each")]
+
+    assert len(seen(small)) == len(seen(large)) == 1
+    # Sized from the guest's share, the one ask over every row fills the page: their files are
+    # never read as a whole.
+    assert [run for run in large if "viewer_assets" in run.sql] == seen(large)
+    assert [run.name for run in small] == [run.name for run in large]
+    # One seek per ranked file: a walk of the guest's files would grow tenfold here.
+    assert sum(run.steps for run in seen(large)) <= 1.5 * sum(run.steps for run in seen(small))
+
+
+async def test_a_guest_whose_files_sit_far_down_is_ranked_among_them_in_two_asks(
+    tmp_path: Path, hearing: list[StatementRun]
+) -> None:
+    small = await _guest_search_at(240, tmp_path, hearing, far=True)
+    large = await _guest_search_at(960, tmp_path, hearing, far=True)
+
+    def asked(runs: list[StatementRun]) -> list[str]:
+        return [run.sql for run in runs if "viewer_assets" in run.sql]
+
+    assert len(asked(small)) == len(asked(large)) == 2
+    assert [run.name for run in small] == [run.name for run in large]

@@ -12,6 +12,7 @@ function status(over: Partial<Status> = {}): Status {
 		device: 'cpu',
 		read_files: 10,
 		marks_found: 2,
+		counted: true,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,
@@ -25,7 +26,7 @@ const READY = 'Ready. Running on the CPU. 10 files scanned, 2 with a watermark.'
 
 it('says the files not read yet after the page still to read', () => {
 	expect(watermarksStatusLine(status({ waiting_files: 500, unread_files: 2 }), true, 'CPU')).toBe(
-		`${READY} At least 500 not scanned yet, and 2 more waiting to be scanned.`
+		`${READY} 500 files not scanned yet, and 2 more waiting to be scanned.`
 	);
 });
 
@@ -37,7 +38,16 @@ it('never says every file is scanned while files are not read yet', () => {
 
 it('says what it said before when nothing is unread', () => {
 	expect(watermarksStatusLine(status({ waiting_files: 3 }), true, 'CPU')).toBe(
-		`${READY} At least 3 not scanned yet.`
+		`${READY} 3 files not scanned yet.`
+	);
+	expect(watermarksStatusLine(status({ waiting_files: 1 }), true, 'CPU')).toBe(
+		`${READY} 1 file not scanned yet.`
 	);
 	expect(watermarksStatusLine(status(), true, 'CPU')).toBe(`${READY} Every file is scanned.`);
+});
+
+it('says it is counting, never that every file is scanned, before the first count', () => {
+	expect(watermarksStatusLine(status({ counted: false }), true, 'CPU')).toBe(
+		`${READY} Calculating: counting the library.`
+	);
 });

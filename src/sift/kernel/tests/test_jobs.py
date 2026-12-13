@@ -1474,3 +1474,13 @@ async def test_a_files_first_read_goes_before_older_work_of_its_urgency(
 
     claimed = [await job_queue.claim(WORKER, limits={"read": 1}) for _ in range(3)]
     assert [job.id for job in claimed if job is not None] == [first, *older]
+
+
+async def test_nothing_is_claimed_once_the_library_is_found_damaged(job_queue: JobQueue) -> None:
+    """Every job writes, so none starts on a library that has stopped taking writes."""
+    noop_handler("probe")
+    await job_queue.enqueue("probe")
+    job_queue._db.damage.noticed(
+        sqlite3.DatabaseError("database disk image is malformed"), source="a test"
+    )
+    assert await job_queue.claim(WORKER) is None

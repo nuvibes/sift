@@ -11,7 +11,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
-from sift.kernel.workbench import Reversal, Summary, Workbench
+from sift.kernel.workbench import Held, Reversal, Summary, Workbench
 from sift.slices.workbench.store import Store
 
 log = get_logger(__name__)
@@ -41,6 +41,10 @@ class WorkbenchService:
 
     async def board(self, viewer: Viewer, only: Collection[str] | None = None) -> Board:
         return Board(queues=await self._workbench.board(viewer, only))
+
+    async def at_once(self, viewer: Viewer) -> list[Held]:
+        """The board without waiting on a slow pile: see `Workbench.at_once`."""
+        return await self._workbench.at_once(viewer)
 
     async def undo(self, viewer: Viewer, decision_id: str) -> Reversal:
         """Put back what one decision did, claimed first so two presses cannot both reverse it."""

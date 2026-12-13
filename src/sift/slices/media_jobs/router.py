@@ -240,6 +240,8 @@ async def _families_and_holds(
         presses=presses,
         live=live,
         unread=unread,
+        recount=None if counted.settled else counted.recount_in,
+        known=counted.known,
         pace=await _paced_by(library),
         pool_bound=_pool_bound(),
         benchmark=await queue.held_by_exclusive(),
@@ -325,7 +327,8 @@ async def _work_of(
         for kind, by_state in summary.states.items()
     }
     work_ahead.observe((kind for kind, one in summary.run.items() if one.outstanding > 0), finished)
-    counted = await work_ahead.counted()
+    # Never waits, a process's first read included: that one is said still counting.
+    counted = await work_ahead.counted(wait=False)
     ahead, wanted = counted.waiting, counted.wanted
     # Every kind either half knows about: a counter with no jobs yet, or jobs with no counter.
     work: dict[str, KindOfWork] = {}

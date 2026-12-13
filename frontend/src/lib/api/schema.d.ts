@@ -35,8 +35,7 @@ export interface paths {
         };
         /**
          * List Assets
-         * @description A page of what this viewer may see, newest first.
-         *
+         * @description A page of what this viewer may see, newest first; `counted` false: `total` is the rows read.
          *     **WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**
          */
         get: operations["list_assets_api_assets_get"];
@@ -100,6 +99,27 @@ export interface paths {
          * @description What the files this query reaches are made of, along one dimension, with counts.
          */
         get: operations["asset_facets_api_assets_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/facets/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Facet Columns
+         * @description `/assets/facets` for several dimensions of one query, each answered as that one is, the
+         *     columns that group the files it keeps read together. A repeated dimension is asked once.
+         */
+        get: operations["asset_facet_columns_api_assets_facets_columns_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1477,7 +1497,7 @@ export interface paths {
         };
         /**
          * Contents
-         * @description What the next backup would hold beside the database, with sizes read from the disk.
+         * @description What the next backup would hold beside the database, with the sizes measured so far.
          */
         get: operations["contents_api_backup_contents_get"];
         put?: never;
@@ -1499,7 +1519,10 @@ export interface paths {
         put?: never;
         /**
          * Export Now
-         * @description Take a backup now into the backup folder, kept as saved by hand, and say where it went.
+         * @description Queue a backup into the backup folder, kept as saved by hand, and answer at once.
+         *
+         *     202: the backup is a task, minutes long on a large library, which the screen follows. A
+         *     backup already asked for, or other work holding the library, is a 409 with its sentence.
          */
         post: operations["export_now_api_backup_export_post"];
         delete?: never;
@@ -2860,7 +2883,7 @@ export interface paths {
          *     The tab's rows gathered by person, which is the shape they arrive in: a pass files a whole
          *     folder in one go, so its mistakes come by the hundred under one name. The counts are of the same
          *     rows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,
-         *     and the rows it gathers are bounded by the read beneath (`tuning.FILED_FACES_AT_MOST`).
+         *     and it gathers every row the tab counts.
          *
          *     Admin, like every list this feature offers. See `to_check`.
          */
@@ -3196,7 +3219,8 @@ export interface paths {
          * @description Who Sift can already recognize, searchable by name: People with reference faces.
          *
          *     Admin-only, since the gallery is curation; held to the People wall, so somebody a shut vault
-         *     holds back is not named.
+         *     holds back is not named. `offset` and `limit` take a page, everyone by default; `total` and
+         *     `shareable` count everyone matching either way.
          */
         get: operations["known_people_api_faces_known_get"];
         put?: never;
@@ -4742,8 +4766,8 @@ export interface paths {
         /**
          * Duplicate Plan
          * @description Where a duplicate of this library would go, how big it is with and without the pictures
-         *     Sift made, the room there is, and what would refuse one right now. Asked when the form opens,
-         *     not with the list: it walks the cache.
+         *     Sift made, the room there is, and what would refuse one right now. The sizes are measured
+         *     off the request: until they are, they are null and `measuring` is true.
          */
         get: operations["duplicate_plan_api_libraries_duplicate_get"];
         put?: never;
@@ -5046,6 +5070,31 @@ export interface paths {
          *     subjects.
          */
         delete: operations["delete_quarantined_api_library_quarantine__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repair State
+         * @description How a repair of the library stands, to anyone: it runs with the library closed, when
+         *     no sign-in can be read, and the sign-in screen shows it too.
+         */
+        get: operations["repair_state_api_library_repair_get"];
+        put?: never;
+        /**
+         * Repair
+         * @description Repair the damaged library: closed, rebuilt, proven, swapped, and opened again.
+         */
+        post: operations["repair_api_library_repair_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5685,7 +5734,8 @@ export interface paths {
         };
         /**
          * Person Cover
-         * @description The still this person is drawn as, at whichever moment was chosen.
+         * @description The still this person is drawn as, at whichever moment was chosen: named by the row the
+         *     scoped read answered, which withholds a file this viewer may not see.
          */
         get: operations["person_cover_api_people__person_id__cover_get"];
         /**
@@ -6915,6 +6965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/semantic/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare
+         * @description Begin loading what a search by look reads with, ahead of the first one; never waits.
+         */
+        post: operations["prepare_api_semantic_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/semantic/status": {
         parameters: {
             query?: never;
@@ -7546,7 +7616,8 @@ export interface paths {
         };
         /**
          * Site Cover
-         * @description The still this site is drawn as, or the site's own logo when nobody has chosen one.
+         * @description The still this site is drawn as, or the site's own logo when nobody has chosen one: named
+         *     by the row the scoped read answered.
          */
         get: operations["site_cover_api_sites__site_id__cover_get"];
         /**
@@ -10394,6 +10465,9 @@ export interface paths {
         /**
          * Board
          * @description What needs somebody; a queue with nothing behind it is absent, never empty.
+         *
+         *     Without `only`, answered at once from what is kept: a pile still being counted comes back
+         *     not `settled`. With `only`, those piles' current answers, waited for.
          */
         get: operations["board_api_workbench_get"];
         put?: never;
@@ -10433,7 +10507,8 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness for anyone; the hardware detail, a fingerprint, for an admin only.
+         * @description Liveness for anyone; the hardware detail, a fingerprint, for an admin only. Writing
+         *     stopped on a damaged library is said to anyone, the sign-in screen included.
          */
         get: operations["health_health_get"];
         put?: never;
@@ -10657,11 +10732,6 @@ export interface components {
             /** Name */
             name: string;
             shape?: components["schemas"]["ShapeBody"] | null;
-            /**
-             * Strip
-             * @default 0
-             */
-            strip: number;
         };
         /**
          * ArrangementOut
@@ -10677,11 +10747,6 @@ export interface components {
             /** Name */
             name: string;
             shape: components["schemas"]["ShapeBody"] | null;
-            /**
-             * Strip
-             * @default 0
-             */
-            strip: number;
         };
         /**
          * Arrangements
@@ -10938,6 +11003,8 @@ export interface components {
              * @default []
              */
             problems: components["schemas"]["FilterProblem"][];
+            /** Shuffle Width */
+            shuffle_width: number | null;
             /** Total */
             total: number;
             /** Total Bytes */
@@ -11053,6 +11120,14 @@ export interface components {
          * @enum {string}
          */
         Attribution: "matched" | "suggested" | "confirmed";
+        /**
+         * BackupStarted
+         * @description The task saving the backup a press asked for, for the screen to follow.
+         */
+        BackupStarted: {
+            /** Job Id */
+            job_id: string;
+        };
         /**
          * Bar
          * @description One bar of a chart: a day, a month, an hour or a weekday, as its axis names it.
@@ -12125,13 +12200,13 @@ export interface components {
         };
         /**
          * ContentPart
-         * @description One folder a backup can carry beside the database, and what it holds right now.
+         * @description One folder a backup can carry beside the database, and what it held when last measured.
          */
         ContentPart: {
             /** Bytes */
-            bytes: number;
+            bytes: number | null;
             /** Files */
-            files: number;
+            files: number | null;
             /** Included */
             included: boolean;
             /** Label */
@@ -12144,6 +12219,8 @@ export interface components {
          * @description What the next backup would hold beside the database. The screen says it in one sentence.
          */
         ContentsView: {
+            /** Measuring */
+            measuring: boolean;
             /** Parts */
             parts: components["schemas"]["ContentPart"][];
         };
@@ -12324,11 +12401,20 @@ export interface components {
          * @description One person the Disagreements tab is about, with the line saying where her name came from.
          */
         DisagreeingPersonView: {
+            /** Art */
+            art: string | null;
             /**
              * Count
              * @default 0
              */
             count: number;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
             /**
              * Filed
              * @default
@@ -12683,10 +12769,12 @@ export interface components {
             folder: string;
             /** Free Bytes */
             free_bytes: number;
+            /** Measuring */
+            measuring: boolean;
             /** Pictures Bytes */
-            pictures_bytes: number;
+            pictures_bytes: number | null;
             /** Records Bytes */
-            records_bytes: number;
+            records_bytes: number | null;
             /** Refusal */
             refusal: string | null;
         };
@@ -12923,6 +13011,11 @@ export interface components {
          * @description What the settings screen draws; `ready` is apart from `enabled`, as models may be missing.
          */
         FaceSettingsView: {
+            /**
+             * Counted
+             * @default true
+             */
+            counted: boolean;
             /** Depth */
             depth: string;
             /** Device */
@@ -13045,6 +13138,14 @@ export interface components {
             track_ids?: string[];
         };
         /**
+         * FacetColumns
+         * @description Several of a wall's columns at once, in the order they were asked for.
+         */
+        FacetColumns: {
+            /** Columns */
+            columns: components["schemas"]["FacetCounts"][];
+        };
+        /**
          * FacetCounts
          * @description A wall's rows along one dimension; a value the viewer may not know of is absent.
          */
@@ -13119,6 +13220,11 @@ export interface components {
              * @default 0
              */
             at_once: number;
+            /**
+             * Calculating Seconds
+             * @description While the time left is still being worked out (`time_unknown` is "Measuring."), the seconds until a figure is due: it counts down between reads, never rises, and a time follows when it runs out. Null where nothing has finished yet to say how long.
+             */
+            calculating_seconds: number | null;
             /**
              * Done
              * @description Files that have this family's work, counted from the library. With `total` it is the bar, and both are defined at rest, so a finished library draws a full bar rather than an empty one whenever nothing is outstanding.
@@ -14993,6 +15099,11 @@ export interface components {
              */
             items: components["schemas"]["KnownPerson"][];
             /**
+             * Shareable
+             * @default 0
+             */
+            shareable: number;
+            /**
              * Total
              * @default 0
              */
@@ -16847,6 +16958,8 @@ export interface components {
             copies: components["schemas"]["OrganizeCopy"][];
             /** Reason */
             reason: string | null;
+            /** Undo Kind */
+            undo_kind: ("rename" | "move") | null;
             /** Undo Move Id */
             undo_move_id: string | null;
         };
@@ -17899,8 +18012,11 @@ export interface components {
             aside: components["schemas"]["AsideView"] | null;
             /** Band */
             band: string;
-            /** Count */
-            count: number;
+            /**
+             * Count
+             * @description How many are waiting, or null for a pile not counted yet: its card is drawn as loading and its own request (`only`) brings the count.
+             */
+            count: number | null;
             /** Decision */
             decision: string;
             /** Group */
@@ -17910,8 +18026,11 @@ export interface components {
              * @description What the whole GROUP is called, on the one queue that leads it. The board draws a group of two or more cards as ONE card wearing this name: a group is one page, and two cards pointing at two tabs of it is two ways in to one job. Null on every other member, and on a queue that stands alone.
              */
             group_title: string | null;
-            /** Icon */
-            icon: string;
+            /**
+             * Icon
+             * @description The pile's glyph, or null for a pile not counted yet: its card draws none.
+             */
+            icon: string | null;
             /** Name */
             name: string;
             /**
@@ -17931,6 +18050,12 @@ export interface components {
              * @description What this pile's card on the board is for, in one short sentence, the same for everybody: never a question, a count or a name. On the queue that leads a group it says what the group's page is for. Null on a record, which is never a card. See `kernel.workbench.Queue.purpose`.
              */
             purpose: string | null;
+            /**
+             * Settled
+             * @description Whether the count and pictures are this moment's. False on the board's own answer for a pile still being counted: what is here is its last answer, and asking for it by `only` waits for the current one.
+             * @default true
+             */
+            settled: boolean;
             /** Title */
             title: string;
             /**
@@ -18906,6 +19031,19 @@ export interface components {
             name: string;
         };
         /**
+         * RepairView
+         * @description A repair of the library: idle, running (which step, about how long left), done or failed.
+         *     What went wrong is in the log, which names files; the answer here is for anyone.
+         */
+        RepairView: {
+            /** Seconds Left */
+            seconds_left: number | null;
+            /** State */
+            state: string;
+            /** Step */
+            step: string | null;
+        };
+        /**
          * ReplaceTunnelConfigRequest
          * @description A reissued configuration for a tunnel that already exists.
          */
@@ -19341,22 +19479,6 @@ export interface components {
             query: string;
         };
         /**
-         * SavedBackupView
-         * @description The backup a press of Save a backup wrote, and where it went.
-         */
-        SavedBackupView: {
-            /** Folder */
-            folder: string;
-            /** Name */
-            name: string;
-            /** Path */
-            path: string;
-            /** Size Bytes */
-            size_bytes: number;
-            /** Taken At */
-            taken_at: number;
-        };
-        /**
          * SavedConnection
          * @description A site's saved cookies as derived facts; nothing saved is returned.
          */
@@ -19780,6 +19902,11 @@ export interface components {
          * @description What the settings screen draws, and what the feature can currently do.
          */
         SemanticStatus: {
+            /**
+             * Counted
+             * @default true
+             */
+            counted: boolean;
             /**
              * Described By Another Model
              * @default 0
@@ -22223,6 +22350,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
              * Saved
              * @default false
              */
@@ -22239,6 +22371,11 @@ export interface components {
         UnmarkedBackupsView: {
             /** Backups */
             backups: components["schemas"]["UnmarkedBackupView"][];
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
             /** Recycle Bin */
             recycle_bin: boolean;
         };
@@ -22674,6 +22811,11 @@ export interface components {
          *     the models". No `supported`: this needs nothing the application does not already have.
          */
         WatermarkStatus: {
+            /**
+             * Counted
+             * @default true
+             */
+            counted: boolean;
             /** Device */
             device: string;
             /** Enabled */
@@ -23099,7 +23241,9 @@ export interface operations {
                 username?: string | null;
                 sort?: string | null;
                 seed?: number | null;
+                shuffle_width?: number | null;
                 meaning?: boolean | null;
+                counted?: boolean;
             };
             header?: never;
             path?: never;
@@ -23199,6 +23343,7 @@ export interface operations {
                 facet: string;
                 hidden?: boolean;
                 limit?: number;
+                username?: string | null;
             };
             header?: never;
             path?: never;
@@ -23213,6 +23358,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacetCounts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_facet_columns_api_assets_facets_columns_get: {
+        parameters: {
+            query: {
+                facet: string[];
+                hidden?: boolean;
+                limit?: number;
+                username?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacetColumns"];
                 };
             };
             /** @description Validation Error */
@@ -23395,6 +23574,7 @@ export interface operations {
         parameters: {
             query?: {
                 avoiding?: string | null;
+                username?: string | null;
             };
             header?: never;
             path?: never;
@@ -25385,12 +25565,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedBackupView"];
+                    "application/json": components["schemas"]["BackupStarted"];
                 };
             };
         };
@@ -28090,6 +28270,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                offset?: number;
+                limit?: number | null;
             };
             header?: never;
             path?: never;
@@ -30650,6 +30832,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repair_state_api_library_repair_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairView"];
+                };
+            };
+        };
+    };
+    repair_api_library_repair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairView"];
                 };
             };
         };
@@ -34140,6 +34362,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    prepare_api_semantic_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -2,7 +2,7 @@
  * THE FILTER PANEL READS ONE CELL AND WRITES ALL OF THEM.
  *
  * The asymmetry is deliberate and it is the kind that gets straightened out later by somebody who
- * reads only one half of it: the panel counts against a query and a wall of nine sources has no
+ * reads only one half of it: the panel counts against a query and a wall of four sources has no
  * single query to count against, so the columns show one cell, while applying lands on every cell
  * the wall is addressing, which is the whole of what the All chip means.
  *
@@ -42,7 +42,7 @@ describe('which cell the panel is editing', () => {
 		expect(narrowingName(wall), 'the chips are about all of them').toBe('All cells');
 	});
 
-	/* A wall can SHRINK under an open panel (a layout with fewer places, a preview dropped), and
+	/* A wall can SHRINK under an open panel (a layout with fewer places, a feed removed), and
 	   `focused` is allowed to be past the end for the moment before the shape pulls it back. Read
 	   off the end, the panel gets an empty filter and draws it as if it were the cell's own. */
 	it('never points past the end of a wall that has just got smaller', () => {

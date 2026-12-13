@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sift.kernel.db_base import DatabaseError
+from sift.kernel.db_engine import carries_the_fix, say_the_engine
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -26,7 +27,16 @@ class SqliteCapabilities:
             "version": self.version,
             "fts5": self.fts5,
             "load_extension": self.load_extension,
+            "wal_reset_fixed": self.wal_reset_fixed,
         }
+
+    @property
+    def wal_reset_fixed(self) -> bool:
+        """Whether this version carries the write-ahead log reset fix (`db_engine`)."""
+        parts = [int(part) for part in self.version.split(".")[:3] if part.isdigit()]
+        if len(parts) != 3:
+            return False
+        return carries_the_fix((parts[0], parts[1], parts[2]))
 
 
 def _fts5_present(connection: sqlite3.Connection) -> bool:
@@ -93,6 +103,7 @@ def check_sqlite_capabilities(
         fts5=found.fts5,
         load_extension=found.load_extension,
     )
+    say_the_engine()
     if not found.load_extension:
         log.warning(
             "sqlite.no_extension_loading",

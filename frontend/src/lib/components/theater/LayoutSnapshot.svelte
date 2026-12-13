@@ -1,7 +1,6 @@
 <script lang="ts">
 	/*
-	 * A Saved Layout drawn: the shape with its places numbered and the strip under it, then what
-	 * each cell plays. The hover bubble and the save dialog both draw this, so they cannot disagree.
+	 * A Saved Layout drawn: the shape with its places numbered, then what each cell plays. The hover bubble and the save dialog both draw this, so they cannot disagree.
 	 */
 	import {
 		area,
@@ -24,7 +23,7 @@
 	import type { SavedCell } from '$lib/theater/presets.svelte';
 
 	interface Props {
-		wall: { layout: string; shape: unknown; strip?: number; cells: SavedCell[] };
+		wall: { layout: string; shape: unknown; cells: SavedCell[] };
 		/** Each cell's settings as well as its source, for the save dialog. */
 		detailed?: boolean;
 	}
@@ -33,10 +32,8 @@
 
 	// The fall-back the wall itself takes when it loads one, so the picture and the result agree.
 	const shape = $derived<Shape>(readShape(wall.shape) ?? layoutNamed(wall.layout).shape);
-	const places = $derived(shape.slots.length);
-	const strip = $derived(wall.strip ?? Math.max(0, wall.cells.length - places));
 	const shapeName = $derived.by(() => {
-		const id = named(shape, strip);
+		const id = named(shape);
 		return id ? layoutNamed(id).label : 'Custom';
 	});
 	const grid = $derived(template(shape));
@@ -48,7 +45,7 @@
 	}
 
 	// The same fall-backs `Cell` takes on load, so a row never promises what loading will not give.
-	function settings(cell: SavedCell, preview: boolean, from: string): string {
+	function settings(cell: SavedCell, from: string): string {
 		const kind = MEDIA_KIND_LABELS[cell.media_kind as MediaKind] ?? MEDIA_KIND_LABELS.video_gif;
 		const end = isLoopMode(cell.end_behaviour) ? cell.end_behaviour : 'loop_all';
 		const timer = cell.timer_seconds
@@ -62,23 +59,22 @@
 			timer,
 			`Shape: ${aspect}`
 		].slice(kind === from ? 1 : 0);
-		return (preview ? ['Preview', ...parts] : parts).join(', ');
+		return parts.join(', ');
 	}
 
 	// Typed words have no chips, so they are said as typed; nothing set is the whole library.
+	// One per place: the wall draws no more than its shape holds.
 	const cells = $derived(
-		wall.cells.map((cell, at) => {
+		wall.cells.slice(0, shape.slots.length).map((cell, at) => {
 			const from = cell.source.trim() || 'Everything';
 			return {
 				at: at + 1,
 				parts: typedParts(cell.source, FIELDS),
 				from,
-				settings: settings(cell, at >= places, from)
+				settings: settings(cell, from)
 			};
 		})
 	);
-	const inFocus = $derived(cells.slice(0, places));
-	const previews = $derived(cells.slice(places));
 </script>
 
 <div class="snapshot">
@@ -87,19 +83,12 @@
 	{/if}
 	<!-- The property through the CSSOM: the app's policy refuses style attributes. -->
 	<div class="preview" style:--wall={grid}>
-		{#each inFocus as one, at (one.at)}
+		{#each cells as one, at (one.at)}
 			<div class="stall" style:grid-area={area(shape.slots[at])}>
 				<span class="at">{one.at}</span>
 			</div>
 		{/each}
 	</div>
-	{#if previews.length > 0}
-		<div class="preview under">
-			{#each previews as one (one.at)}
-				<div class="stall"><span class="at">{one.at}</span></div>
-			{/each}
-		</div>
-	{/if}
 
 	<ul class="sources">
 		{#each cells as one (one.at)}
@@ -149,17 +138,6 @@
 		gap: 3px;
 		inline-size: 260px;
 		block-size: 140px;
-	}
-
-	/* Taller than the real strip looks, so 'Everything' is not cut in half. */
-	.preview.under {
-		display: flex;
-		block-size: 40px;
-	}
-
-	.preview.under .stall {
-		flex: 1;
-		min-inline-size: 0;
 	}
 
 	.stall {

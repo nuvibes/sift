@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the one writer says while it is held, and when the write-ahead log is offered a fold."""
+"""What the one writer says while it is held, how long a background page may hold it, and when
+the write-ahead log is offered a fold."""
 
 from __future__ import annotations
 
@@ -21,11 +22,13 @@ log = get_logger(__name__)
 #: How often the write-ahead log is offered a fold: rarely, since a landed one is a burst of copying.
 CHECKPOINT_INTERVAL_SECONDS = 300.0
 
-#: How often the keeper looks at the log's size, and the size at which it copies the log back
-#: without the write lock: about the 1,000 pages SQLite's own copy waits for, which commits do not
-#: run here (`Database._open`).
+#: How often the keeper looks at the log's size, and the size at which it copies the log back in
+#: a turn of the writer's own (commits never copy it, `Database._open`): about 256 pages, so each
+#: turn's flush to disk is short. A turn at that size is taken only between writes; one past
+#: `MUST_COPY_AT_BYTES`, which only sustained writing reaches, waits its turn among them.
 LOG_LOOK_SECONDS = 0.25
-COPY_BACK_AT_BYTES = 4 * 1024 * 1024
+COPY_BACK_AT_BYTES = 1024 * 1024
+MUST_COPY_AT_BYTES = 8 * 1024 * 1024
 
 
 #: Below this much reclaimed, folding the log is not worth a line in anybody's log.
@@ -76,16 +79,50 @@ class _WaitsSaid:
         self._said, self._quietly, self._worst_ms = now, 0, 0.0
 
 
+#: What one page of background work aims to hold the writer for: a press queued behind it waits
+#: at most about twice this, since a page's cost moves with the files in it.
+PAGE_HOLD_TARGET_MS = 25.0
+
+#: The pause after a page, as a share of its own hold: the background work takes at most four
+#: fifths of the writer, however its pages are sized.
+PAGE_PAUSE_SHARE = 0.25
+
+
+class PagePacer:
+    """The size of a background fill's next page, steered by what the last page held the writer
+    for: cut in proportion after a page over `target_ms`, grown at most twofold after one under it,
+    and kept between `least` and `most`. A page's cost per item differs by library and by machine,
+    so no fixed size holds it under the target everywhere."""
+
+    def __init__(
+        self, first: int, *, most: int, least: int = 1, target_ms: float = PAGE_HOLD_TARGET_MS
+    ) -> None:
+        self.size = max(least, min(most, first))
+        self.pause = 0.0
+        self._least = least
+        self._most = most
+        self._target_ms = target_ms
+
+    def held(self, held_ms: float) -> None:
+        """The page just written held the writer `held_ms`: the next one sized and paused by it."""
+        wanted = self.size * self._target_ms / max(held_ms, 1.0)
+        self.size = int(max(self._least, min(self._most, 2 * self.size, wanted)))
+        self.pause = held_ms * PAGE_PAUSE_SHARE / 1000
+
+
 def _writer_still_held(
     connection: _JudgedWriter, began: float, every: float, next_one: list[asyncio.TimerHandle]
 ) -> None:
     """Said once, then again every `every` seconds until the block's end cancels `next_one`, which
-    always holds the next: a line cancelled at its first would go on for ever, every few seconds."""
+    always holds the next: a line cancelled at its first would go on for ever, every few seconds.
+    It names the block's longest statement so far, the one running counted at its time so far."""
+    statement, statement_ms = connection.costliest()
     log.warning(
         "db.writer_held",
         seconds=round(time.monotonic() - began, 1),
         statements=connection.statements,
-        statement=connection.last_statement,
+        statement=statement,
+        statement_ms=round(statement_ms),
     )
     next_one[:] = [
         asyncio.get_running_loop().call_later(
@@ -101,11 +138,12 @@ async def keep_the_log_folded(
     interval: float = CHECKPOINT_INTERVAL_SECONDS,
     look: float = LOG_LOOK_SECONDS,
     copy_at: int = COPY_BACK_AT_BYTES,
+    must_copy_at: int = MUST_COPY_AT_BYTES,
 ) -> None:
-    """Keep the write-ahead log small until told to stop: copied back without the write lock once
-    it reaches `copy_at`, and offered a fold on a timer. Offered, never forced: a fold is skipped
-    while the writer is held and taken at a later tick, and without this the moment the log needs
-    never arrives under continuous background work."""
+    """Keep the write-ahead log small until told to stop: copied back in a turn of the writer's
+    once it reaches `copy_at`, and offered a fold on a timer. Offered, never forced: a fold is
+    skipped while the writer is held and taken at a later tick, and without this the moment the log
+    needs never arrives under continuous background work. Nothing is copied into a damaged file."""
     step = min(look, interval)
     # Counted in looks rather than read off a clock, so a fold falls on a look whatever the timer's
     # resolution.
@@ -117,25 +155,41 @@ async def keep_the_log_folded(
         if stop.is_set():
             return
         looks += 1
+        if database.damage.writing_stopped:
+            continue
         try:
             # Sized either side, because the pragma cannot say how much it reclaimed.
             before = await asyncio.to_thread(_log_bytes, database.path)
             if looks < looks_per_fold or database.writer_is_held():
-                if before >= copy_at:
-                    await database.copy_the_log_back()
+                await _copy_back_past(database, before, copy_at, must_copy_at)
+                continue
+            folded, remaining = await database.fold_the_log_back(between_writes=True)
+            if remaining < 0:
+                # A write came first: offered again at the next look.
                 continue
             looks = 0
-            folded, remaining = await database.fold_the_log_back()
             after = await asyncio.to_thread(_log_bytes, database.path)
-            if folded and before - after >= RECLAIM_WORTH_SAYING_BYTES:
-                log.info(
-                    "db.log_folded",
-                    reclaimed_mb=round((before - after) / 1_000_000, 1),
-                    log_mb=round(after / 1_000_000, 1),
-                )
-            elif not folded:
-                # Not a failure; a quiet line so a log that never shrinks has an explanation.
-                log.debug("db.log_busy", log_mb=round(after / 1_000_000, 1), pages=remaining)
+            _say_folded(folded, before, after, remaining)
         except Exception:
             # Housekeeping does not get to take the application down with it.
             log.exception("db.log_fold_failed")
+
+
+async def _copy_back_past(database: Database, size: int, copy_at: int, must_copy_at: int) -> None:
+    """Copy the log back once it stands at `copy_at`, between writes; at `must_copy_at`, now."""
+    if size >= must_copy_at:
+        await database.copy_the_log_back()
+    elif size >= copy_at:
+        await database.copy_the_log_back(between_writes=True)
+
+
+def _say_folded(folded: bool, before: int, after: int, remaining: int) -> None:
+    if folded and before - after >= RECLAIM_WORTH_SAYING_BYTES:
+        log.info(
+            "db.log_folded",
+            reclaimed_mb=round((before - after) / 1_000_000, 1),
+            log_mb=round(after / 1_000_000, 1),
+        )
+    elif not folded:
+        # Not a failure; a quiet line so a log that never shrinks has an explanation.
+        log.debug("db.log_busy", log_mb=round(after / 1_000_000, 1), pages=remaining)

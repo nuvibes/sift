@@ -9,14 +9,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
-import { MOST_CELLS, writeShape, type Shape } from './layouts';
+import { LAYOUTS, MOST_CELLS, writeShape, type Shape } from './layouts';
 import { Cell, type Playable } from './cell.svelte';
 import { showing, Wall } from './wall.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 
-/* A saved custom wall of six, two rows of three: past the top of the ladder, so the one kind of wall
-   a removal still leaves with a hole to heal. */
+/* A saved custom wall: one wide cell over two, a shape no layout names. */
+const WIDE_OVER_TWO: Shape = {
+	rows: 2,
+	cols: 2,
+	slots: [
+		{ row: 0, col: 0, rowSpan: 1, colSpan: 2 },
+		{ row: 1, col: 0, rowSpan: 1, colSpan: 1 },
+		{ row: 1, col: 1, rowSpan: 1, colSpan: 1 }
+	]
+};
+
+/* Six in two rows of three: more cells than the largest layout, so no wall may draw it. */
 const SIX: Shape = {
 	rows: 2,
 	cols: 3,
@@ -69,7 +79,6 @@ describe('what a wall opens on', () => {
 							{
 								settings: [
 									{ key: 'theater.autoplay', value: true },
-									{ key: 'theater.center_stage', value: 'newest' },
 									{ key: 'theater.timer_seconds', value: 30 },
 									{ key: 'theater.resume', value: true }
 								]
@@ -83,7 +92,6 @@ describe('what a wall opens on', () => {
 		await wall.open();
 
 		expect(wall.paused, 'autoplay on, and the wall opened held').toBe(false);
-		expect(wall.newestTakesFocus).toBe(true);
 		expect(wall.cells.map((cell) => cell.timerSeconds)).toEqual(wall.cells.map(() => 30));
 		expect(wall.resumes).toBe(true);
 	});
@@ -167,6 +175,15 @@ describe('what a wall opens on', () => {
 			expect(served.asked, 'the wall asked more than once for one filter').toBe(1);
 			expect(served.asks[0].limit, 'the ask was not sized to the wall').toBe('3');
 			expect(served.pages, 'a cell filled itself from the first page instead of drawing').toBe(0);
+		});
+
+		it('draws without asking for a total it never reads', async () => {
+			const served = serving([[file('a'), file('b'), file('c')]]);
+			const wall = new Wall();
+
+			await wall.open();
+
+			expect(served.asks[0].counted, 'the draw had the whole wall counted').toBe('false');
 		});
 
 		it('gives the draw a deadline, so a wall cannot open onto an ask that never answers', async () => {
@@ -375,344 +392,39 @@ describe('the shape', () => {
 	});
 });
 
-describe('Center stage', () => {
-	/* The arrangement itself: a focus half that is an ordinary wall, and a strip that is not part of
-	   its grid. Everything below is about the seam between the two. */
-	it('opens as one feed in focus with five previews under it', () => {
+/*
+ * HOW MANY VIDEOS A WALL STREAMS: one per place of its shape, and never more than the largest
+ * layout. Each cell is a video holding one of the six connections a browser opens to a server.
+ */
+describe('the cells a wall draws', () => {
+	it('are the places of its shape and nothing beside them, in every layout', () => {
 		const wall = new Wall();
-
-		wall.setLayout('center_stage');
-
-		expect(wall.inFocus, 'the focus half is the shape').toHaveLength(1);
-		expect(wall.previews, 'the strip is the number beside it').toHaveLength(5);
-		expect(wall.cells, 'and the cells are one list of both').toHaveLength(6);
-		expect(wall.centerStage).toBe(true);
-		expect(wall.layout, 'stored under its own name, not as a wall of one').toBe('center_stage');
+		for (const one of LAYOUTS) {
+			wall.setLayout(one.id);
+			expect(wall.cells, one.id).toHaveLength(one.shape.slots.length);
+			expect(wall.cells.length).toBeLessThanOrEqual(MOST_CELLS);
+		}
 	});
 
-	/* The fault this guards is silent: `reshape` releases every cell past the last drawn one, and
-	   counting the shape's places alone would release all five previews the moment the focus half
-	   changed shape, with the strip still on screen, drawing cells that had been let go. */
-	/* The fault this guards is silent: `reshape` releases every cell past the last drawn one, and
-	   counting the shape's places alone would release all five previews the moment the focus half
-	   changed shape, with the strip still on screen, drawing cells that had been let go. */
-	it('keeps the previews when the focus half changes shape', () => {
+	it('stop at the largest layout however many are added', () => {
 		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.previews[0].source = 'cats';
-		/* And a state that is not `empty`, because that is what being RELEASED looks like: a source
-		   survives being let go and the run does not, so asserting on the words alone cannot see the
-		   fault this test is here for. */
-		wall.previews.forEach((cell) => (cell.state = 'ready'));
-
-		wall.setLayout('center_stage_grid');
-
-		expect(wall.inFocus).toHaveLength(4);
-		expect(wall.previews, 'the strip belongs to the wall, not to the shape').toHaveLength(5);
-		expect(wall.previews[0].source, 'and a preview keeps what was set on it').toBe('cats');
-		expect(
-			wall.previews.map((cell) => cell.state),
-			'and its run: a released preview is one that starts again from nothing'
-		).toEqual(['ready', 'ready', 'ready', 'ready', 'ready']);
+		wall.setLayout('single');
+		for (let n = 0; n < MOST_CELLS + 3; n += 1) wall.spawn();
+		for (let n = 0; n < MOST_CELLS + 3; n += 1) wall.duplicate(0);
+		expect(wall.cells).toHaveLength(MOST_CELLS);
+		expect(wall.canGrow).toBe(false);
 	});
 
-	/* And the other half of that rule: a preset with NO strip takes the strip away. The four
-	   Center stage presets are what grow the focus half with previews up, so leaving a strip
-	   alone would only contradict the picker: choosing Grid would leave five previews under a
-	   wall whose picture showed four plain squares. */
-	it('closes the strip when a layout with none is chosen', () => {
+	/* A stored wall that sends more cells than its shape has places: the extra are not drawn. */
+	it('draws only the places of a stored wall that sent more cells than its shape', () => {
 		const wall = new Wall();
-		wall.setLayout('center_stage_grid');
-		expect(wall.previews).toHaveLength(5);
-
-		wall.setLayout('grid');
-
-		expect(wall.previews, 'the picture showed four squares and no strip').toHaveLength(0);
-		expect(wall.cells).toHaveLength(4);
-	});
-
-	it('brings a preview up into the place the keyboard is on, and sends that one down', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.setLayout('side_by_side');
-		wall.addPreview();
-		wall.inFocus[1].source = 'was in focus';
-		const preview = wall.inFocus.length;
-		wall.previews[0].source = 'was waiting';
-		wall.focus(1);
-
-		wall.sendToFocus(preview);
-
-		expect(wall.inFocus[1].source, 'the preview came up where the keyboard was').toBe(
-			'was waiting'
-		);
-		expect(wall.previews[0].source, 'and what was there went down in its place').toBe(
-			'was in focus'
-		);
-		expect(wall.focused, 'the keyboard stays on the place, not on the cell').toBe(1);
-	});
-
-	/* A press on a preview chooses it, so the keyboard is on the strip when its double press
-	   brings it up: it still lands on the place last in focus. */
-	it('lands on the place last in focus when the preview itself was chosen first', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.setLayout('side_by_side');
-		wall.addPreview();
-		wall.inFocus[1].source = 'was in focus';
-		const preview = wall.inFocus.length;
-		wall.previews[0].source = 'was waiting';
-		wall.focus(1);
-		wall.focus(preview);
-
-		wall.sendToFocus(preview);
-
-		expect(wall.inFocus[1].source, 'the preview landed on the first place').toBe('was waiting');
-		expect(wall.focused).toBe(1);
-	});
-
-	/*
-	 * THE CLIP IN THE PICTURE, not another one out of the same source.
-	 *
-	 * Handing the focus cell the preview's SOURCE would throw the run away and pick something
-	 * fresh, so pressing a preview would put a different clip on the wall than the one that had just
-	 * been pressed.
-	 */
-	it('brings up the file the preview had, not a fresh one from its source', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		const preview = wall.previews[0];
-		preview.source = 'cats';
-		const pressed = { id: 'the-one-in-the-picture' } as unknown as Playable;
-		preview.playing = pressed;
-		preview.position = 12.5;
-		const taking = vi.spyOn(wall.inFocus[0], 'takeOver').mockResolvedValue();
-
-		wall.sendToFocus(wall.inFocus.length);
-
-		// The source, the file in the picture, and where that file had reached: all three, because
-		// the swap builds both elements again and a clip told none of them starts from the top.
-		expect(taking).toHaveBeenCalledWith(expect.objectContaining({ source: 'cats' }), pressed, 12.5);
-	});
-
-	it('refuses to promote a cell that is not in the strip', () => {
-		const wall = new Wall();
-		// TWO in focus and a different one chosen, so a promotion that went ahead would be visible.
-		// Asking it to promote the cell the keyboard is already on cannot fail: swapping a cell with
-		// itself is what a wall looks like when nothing happened.
-		wall.setLayout('side_by_side');
-		wall.inFocus[0].source = 'first';
-		wall.inFocus[1].source = 'second';
-		wall.focus(0);
-
-		wall.sendToFocus(1);
-
-		expect(
-			wall.inFocus.map((cell) => cell.source),
-			'a feed in focus is already in focus; there is nothing to bring up'
-		).toEqual(['first', 'second']);
-	});
-
-	/* A saved wall has to come back as the wall that was saved. The strip is stored beside the
-	   shape rather than inside it, so this is the one place the two halves are put back together. */
-	it('keeps the strip when a wall is saved and loaded again', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.inFocus[0].source = 'in focus';
-		wall.previews[0].source = 'first preview';
-		wall.previews[4].source = 'last preview';
-
-		const stored = wall.preset;
-		const opened = new Wall();
-		opened.adopt(stored);
-
-		expect(stored.strip, 'the strip is written down').toBe(5);
-		expect(opened.previews, 'and read back').toHaveLength(5);
-		expect(opened.inFocus[0].source).toBe('in focus');
-		expect(opened.previews[0].source).toBe('first preview');
-		expect(opened.previews[4].source, 'in the order they were in').toBe('last preview');
-	});
-
-	/* Four in focus once there is a strip, nine without one. Four is where a feed stops being big
-	   enough to be the thing you are watching, which is true whether the strip is full or not. */
-	it('caps the focus half at four once there is a strip', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage_grid');
-		expect(wall.inFocus, 'four up').toHaveLength(4);
-		expect(wall.canGrow, 'and no more while a strip is under them').toBe(false);
-
-		/* WITH A CELL TO SPARE, which is the only arrangement that asks the question.
-
-		   Four in focus and five waiting is nine, and nine is the wall, so the wall's OWN ceiling
-		   says no there whether the four is a cap or not, and a test that stops at the line above
-		   passes with the cap taken out. One preview short, eight cells are drawn and there is room
-		   in the list: the only thing that can refuse a fifth feed then is the four. */
-		wall.dropPreview(wall.inFocus.length);
-		expect(wall.previews, 'eight cells drawn, one spare').toHaveLength(4);
-		expect(wall.canGrow, 'and the four is what refuses, not the nine').toBe(false);
-
-		wall.closeStrip();
-		expect(wall.canGrow, 'without one, nine is the ceiling').toBe(true);
-	});
-
-	/* Nine cells in all, however they are divided. A strip capped at five as well would stop a
-	   wall of three in focus at eight while a wall of four reached nine: the same nine, and only
-	   one arrangement able to use them all. Five is what Center stage OPENS with. */
-	it('lets the strip take every cell the focus half is not using', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage_three');
-		expect(wall.cells, 'three up and five waiting').toHaveLength(8);
-		expect(wall.canPreview, 'and one cell of the nine still spare').toBe(true);
-
-		wall.addPreview();
-		expect(wall.previews).toHaveLength(6);
-		expect(wall.canPreview, 'and now there is not').toBe(false);
-
-		wall.setLayout('grid');
-		for (let n = 0; n < 9; n += 1) wall.addPreview();
-		expect(wall.previews.length + wall.inFocus.length, 'nine is the wall').toBe(MOST_CELLS);
-		expect(wall.canPreview).toBe(false);
-	});
-
-	/*
-	 * SENDING A FEED DOWN.
-	 *
-	 * It COPIES rather than moves: the reasoning is beside `sendToStrip`, and it is what this
-	 * asserts: the cell that was pressed still draws from what it drew from, and the preview draws
-	 * from the same thing. A move would leave a hole in the shape, and closing a hole means
-	 * reshaping the wall under somebody who only asked for a preview.
-	 */
-	it('copies a feed down into the strip and leaves the cell where it was', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		const before = wall.previews.length;
-		wall.at(0)!.source = 'harbour lights';
-
-		wall.sendToStrip(0);
-
-		expect(wall.previews, 'one more waiting').toHaveLength(before + 1);
-		expect(wall.previews[0].source, 'drawing from what was sent down').toBe('harbour lights');
-		expect(wall.at(0)?.source, 'and the cell carries on').toBe('harbour lights');
-	});
-
-	it('refuses to send a preview to the strip it is already in', () => {
-		// Otherwise the row would copy a preview beside itself, which is Duplicate and is offered on
-		// the wall's own cells. A preview's menu offers Bring this up instead.
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		const at = wall.inFocus.length;
-		const before = wall.previews.length;
-
-		wall.sendToStrip(at);
-
-		expect(wall.previews).toHaveLength(before);
-	});
-
-	/* Dropped from the MIDDLE of the strip, which is the only place the slide can be seen.
-
-	   The strip is the end of the list of nine and it shortens from the FRONT, so dropping the first
-	   preview needs no slide at all: the cell simply stops being drawn, and a test that drops that
-	   one passes with the slide deleted. Dropping the second means every source in front of it has
-	   to move along by one, and what proves it moved is the one BEFORE it still being there. */
-	it('slides the sources up when a preview is dropped', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.previews[0].source = 'first';
-		wall.previews[1].source = 'second';
-		wall.previews[2].source = 'third';
-		const at = wall.inFocus.length;
-
-		wall.dropPreview(at + 1);
-
-		expect(wall.previews).toHaveLength(4);
-		expect(wall.previews[0].source, 'the one in front of it moved along').toBe('first');
-		expect(wall.previews[1].source, 'and the one after it closed the gap').toBe('third');
-	});
-
-	/* A strip read off a stored wall is CLAMPED rather than trusted. The row is written by whatever
-	   version saved it, and a number bigger than the list can hold would draw previews out of cells
-	   that are not there: `previews` would be a slice starting before the shape's own places, so
-	   the same cell is both a feed and a preview. */
-	it('refuses a stored strip too big for the wall it is on', () => {
-		const wall = new Wall();
-		wall.setLayout('grid');
-		const stored = { ...wall.preset, strip: 99 };
+		wall.setLayout('single');
+		const stored = { ...wall.preset, cells: Array.from({ length: 6 }, () => wall.cells[0].saved) };
 
 		const opened = new Wall();
 		opened.adopt(stored);
 
-		expect(opened.previews, 'whatever the focus half is not using, and no more').toHaveLength(
-			MOST_CELLS - opened.inFocus.length
-		);
-		expect(opened.cells, 'nine is the wall').toHaveLength(MOST_CELLS);
-	});
-
-	/* The two modes, and the loop between them.
-
-	   Promoting sends the feed that was in focus DOWN into the strip, where it starts its next file a
-	   moment later, and a start in the strip is exactly what `newest` promotes on. Without the
-	   guard, one promotion is a wall that swaps back and forth for ever. */
-	it('promotes a preview that starts something new, but only in that mode', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		const at = wall.inFocus.length;
-		wall.previews[0].source = 'the newest';
-
-		wall.previewStarted(at, 'a-file');
-		expect(wall.inFocus[0].source, 'pick is the default and it waits to be asked').not.toBe(
-			'the newest'
-		);
-
-		wall.newestTakesFocus = true;
-		wall.previewStarted(at, 'another-file');
-		expect(wall.inFocus[0].source, 'newest brings it up on its own').toBe('the newest');
-	});
-
-	/*
-	 * A START IS NOT A NEW FILE.
-	 *
-	 * An element announces a start for a seek, for coming off a pause and after a stall. Promoting
-	 * on all of them would mean that choosing a preview from the bar and pressing back-5 took it
-	 * into focus, so one press moved the controls off the very cell being driven.
-	 */
-	it('does not promote a preview that has merely started the same file again', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.newestTakesFocus = true;
-		const at = wall.inFocus.length;
-		wall.previews[0].source = 'waiting';
-
-		// It reaches a file, which is news, and comes up.
-		wall.previewStarted(at, 'clip-one');
-		expect(wall.inFocus[0].source, 'the first start is a new file').toBe('waiting');
-
-		/* The cell that went DOWN announces the file it landed on, which the settling guard eats.
-		   See the test below. This one is that announcement, and it is not what is under test here. */
-		wall.previewStarted(at, 'clip-one');
-
-		// NOW the same cell announces the same file again: a seek, or coming off a pause. A mode
-		// reading every start as news would promote here, and the selection would jump off
-		// whatever the bar was driving.
-		wall.inFocus[0].source = 'settled';
-		wall.previews[0].source = 'still waiting';
-		wall.previewStarted(at, 'clip-one');
-
-		expect(wall.inFocus[0].source, 'and nothing moves').toBe('settled');
-	});
-
-	it('does not promote the feed it has just sent down into the strip', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		wall.newestTakesFocus = true;
-		wall.inFocus[0].source = 'was in focus';
-		const at = wall.inFocus.length;
-		wall.previews[0].source = 'came up';
-
-		wall.sendToFocus(at);
-		// The cell that went down starts its next file, which is a start in the strip.
-		wall.previewStarted(at, 'whatever-it-found');
-
-		expect(wall.inFocus[0].source, 'the wall settles instead of swapping back').toBe('came up');
+		expect(opened.cells).toHaveLength(1);
 	});
 });
 
@@ -863,16 +575,6 @@ describe('the sound', () => {
 
 		expect(heardCells(wall)).toEqual([0, 2, 3]);
 	});
-
-	it('hears only the cell asked for, by its place on the wall, when the wall has a strip', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		expect(wall.strip).toBeGreaterThan(0);
-
-		wall.solo(3);
-
-		expect(heardCells(wall)).toEqual([3]);
-	});
 });
 
 describe('arriving', () => {
@@ -993,8 +695,8 @@ describe('what is saved', () => {
 });
 
 describe('building the wall', () => {
-	/* The model in one line: a wall grows through the four shapes the picker offers, and a wall
-	 * already at the largest of them grows its strip instead. The ladder itself is tested where it
+	/* The model in one line: a wall grows through the four shapes the picker offers, and stops at
+	 * the largest of them. The ladder itself is tested where it
 	 * lives, in `layouts`; what is here is the part the wall owns: which cells are drawn, where a
 	 * new one lands, and what happens to the settings on the cells around it. */
 
@@ -1008,7 +710,7 @@ describe('building the wall', () => {
 		expect(wall.layout, 'a built wall is still one of the shapes').toBe('grid');
 	});
 
-	it('walks the whole ladder and then grows the strip', () => {
+	it('walks the whole ladder and stops at the top', () => {
 		/* The ladder end to end, because each rung is a different arithmetic: one to two and two to
 		   three add a column, three to four adds a row AND moves the third cell to the row below it,
 		   and four is where the wall stops being able to hold another big picture. */
@@ -1023,8 +725,7 @@ describe('building the wall', () => {
 		expect(wall.layout, 'the top of the ladder').toBe('grid');
 
 		wall.spawn();
-		expect(wall.inFocus, 'the wall itself takes no more').toHaveLength(4);
-		expect(wall.previews, 'so the new cell is a preview').toHaveLength(1);
+		expect(wall.cells, 'the wall takes no more').toHaveLength(4);
 	});
 
 	it('grows the same way whichever cell was pressed, because it is not told', () => {
@@ -1049,17 +750,6 @@ describe('building the wall', () => {
 
 		expect(wall.cells, 'a wall with nothing on it is not a state anybody meant').toHaveLength(1);
 		expect(wall.canShrink).toBe(false);
-	});
-
-	it('stops at the ceiling, and stops the wall itself four rungs before it', () => {
-		const wall = new Wall();
-		for (let n = 0; n < MOST_CELLS + 3; n += 1) wall.spawn();
-
-		expect(wall.cells, 'nine is the wall').toHaveLength(MOST_CELLS);
-		expect(wall.inFocus, 'four of which are the wall itself').toHaveLength(4);
-		expect(wall.previews, 'and five are the strip').toHaveLength(5);
-		expect(wall.canGrow).toBe(false);
-		expect(wall.canPreview).toBe(false);
 	});
 
 	it('takes the settings of the cell that was REMOVED, not of the last one', () => {
@@ -1152,26 +842,14 @@ describe('building the wall', () => {
 		expect(wall.cells.map((one) => one.source)).toEqual(['in:holiday', 'in:holiday']);
 	});
 
-	it('sends the copy to the strip when the wall itself is full, with what it was set to', () => {
-		/* Not a refusal: a full wall answering false would have the menu turn that into a toast,
-		   a press that teaches you the wall is full and does nothing else. The copy goes into the
-		   strip, carrying the original's settings, which is what a duplicate means. */
+	it('leaves a full wall as it is when asked for a copy', () => {
 		const wall = new Wall();
 		wall.setLayout('grid');
 		wall.all[1].source = 'in:holiday';
-		wall.all[1].aspect = 'tall';
-		wall.all[1].timerSeconds = 20;
-		expect(wall.layout, 'the wall has to be at the top rung for this to prove anything').toBe(
-			'grid'
-		);
 
 		wall.duplicate(1);
 
-		expect(wall.inFocus, 'the wall itself is unchanged').toHaveLength(4);
-		expect(wall.previews, 'and the copy is a preview').toHaveLength(1);
-		expect(wall.previews[0].source).toBe('in:holiday');
-		expect(wall.previews[0].aspect, 'a copy is everything the cell was set to').toBe('tall');
-		expect(wall.previews[0].timerSeconds).toBe(20);
+		expect(wall.cells, 'the wall is unchanged').toHaveLength(4);
 		expect(wall.cells[1].source, 'and the original is untouched').toBe('in:holiday');
 	});
 
@@ -1179,9 +857,7 @@ describe('building the wall', () => {
 	 * A DUPLICATE IS A COPY OF WHAT IS ON SCREEN, which is what the word says.
 	 *
 	 * `adopt` throws the run away and picks something fresh out of the source, so a duplicate
-	 * made through it would put a DIFFERENT file beside the cell you were watching. The promotion
-	 * out of the strip draws the same distinction with `takeOver` (see 'brings up the file the
-	 * preview had'); this is the same distinction on the same wall, one gesture away.
+	 * made through it would put a DIFFERENT file beside the cell you were watching.
 	 */
 	it('opens the copy on the clip the original has up, not on a fresh one', () => {
 		const wall = new Wall();
@@ -1204,38 +880,6 @@ describe('building the wall', () => {
 		   that never takes its source. */
 		taking.mockRestore();
 		adopting.mockRestore();
-	});
-
-	it('sends the same clip to the strip when the wall is full, rather than a fresh one', () => {
-		// The other half of `duplicate`, under the same rule: at the top rung the copy goes
-		// into the strip, and a strip showing a different file is the same fault in a smaller box.
-		const wall = new Wall();
-		wall.setLayout('grid');
-		wall.all[1].source = 'in:holiday';
-		const showing = { id: 'the-one-on-screen' } as unknown as Playable;
-		wall.all[1].playing = showing;
-		const taking = vi.spyOn(Cell.prototype, 'takeOver').mockResolvedValue();
-		const adopting = vi.spyOn(Cell.prototype, 'adopt').mockImplementation(() => {});
-
-		wall.duplicate(1);
-
-		expect(wall.previews).toHaveLength(1);
-		expect(taking).toHaveBeenCalledWith(expect.objectContaining({ source: 'in:holiday' }), showing);
-		expect(adopting).not.toHaveBeenCalled();
-		taking.mockRestore();
-		adopting.mockRestore();
-	});
-
-	it('does nothing for a preview, which is not a place in the shape', () => {
-		const wall = new Wall();
-		wall.setLayout('center_stage');
-		const previewAt = wall.shape.slots.length;
-		expect(wall.isPreview(previewAt), 'this test is about a preview position').toBe(true);
-		const before = wall.cells.length;
-
-		wall.duplicate(previewAt);
-
-		expect(wall.cells, 'the strip is grown by its own verbs, not by this one').toHaveLength(before);
 	});
 
 	/*
@@ -1291,16 +935,19 @@ describe('building the wall', () => {
 		expect(wall.cells[2]).toBe(fourth);
 	});
 
-	it('is in no preset once a cell is taken out of a wall past the top of the ladder', () => {
-		/* Neither adding nor removing can reach a shape that is not a preset any more, so the wall
-		   that has no name is a SAVED custom one of more than four: six, less one, heals. */
+	it('opens a saved custom wall in its own shape, under no preset name', () => {
+		const wall = new Wall();
+		wall.adopt({ layout: 'custom', shape: writeShape(WIDE_OVER_TWO), cells: [] });
+
+		expect(wall.cells).toHaveLength(3);
+		expect(wall.layout, 'a custom wall is not one of the presets').toBeNull();
+	});
+
+	it('opens a stored wall of more cells than the largest layout as its fallback instead', () => {
 		const wall = new Wall();
 		wall.adopt({ layout: 'custom', shape: writeShape(SIX), cells: [] });
-		expect(wall.cells).toHaveLength(6);
 
-		wall.remove(0);
-		expect(wall.cells).toHaveLength(5);
-		expect(wall.layout, 'a healed wall is not one of the presets').toBeNull();
+		expect(wall.cells, 'a stored wall streamed past the largest layout').toHaveLength(3);
 	});
 
 	it('saves a built wall under a name no preset answers to, in the shape the SERVER spells', () => {
@@ -1308,8 +955,7 @@ describe('building the wall', () => {
 		   server asks for `row_span` would have every save refused with a 422, and the reader takes
 		   either, so a wall saved and read back by the browser alone round-trips and hides it. */
 		const wall = new Wall();
-		wall.adopt({ layout: 'custom', shape: writeShape(SIX), cells: [] });
-		wall.remove(0);
+		wall.adopt({ layout: 'custom', shape: writeShape(WIDE_OVER_TWO), cells: [] });
 
 		expect(wall.preset.layout).toBe('custom');
 		expect(wall.preset.shape).toEqual(writeShape(wall.shape));
@@ -1670,7 +1316,7 @@ describe('talking to every cell in one go', () => {
 	 * THE FLASH IS FOR THE NUMBER, NOT FOR THE PRESS.
 	 *
 	 * Pressing a picture says which cell you meant by being the thing under the pointer; pressing
-	 * `3` says it with a digit, and on a wall of nine there is nothing joining the two until the
+	 * `3` says it with a digit, and on a wall of four there is nothing joining the two until the
 	 * wall answers. So the counter the wash replays on is bumped by one of the two and not the
 	 * other: if `focus` bumped it, every click on a cell would flash.
 	 */

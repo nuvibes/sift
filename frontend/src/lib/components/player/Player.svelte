@@ -8,6 +8,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { run } from '$lib/player/run.svelte';
+	import { letGo } from '$lib/player/let-go';
 	import { abLoop } from '$lib/player/loop.svelte';
 	import { clipTheStretch } from '$lib/edit/edit.svelte';
 	import { keepTheLast } from '$lib/player/snapshot';
@@ -83,21 +84,20 @@
 		/** What this file is to the account, as the server last said: a starting point. */
 		favorite?: boolean;
 		rating?: number | null;
-		/** Open another file, one this list may not hold; `runs` says whether it plays. Absent, the
-		 *  random control is dimmed: there is nowhere for it to send anybody. */
+		/** Open another file, which this list may not hold; `runs`: it plays. Absent, random is dimmed. */
 		onopen?: (id: string, runs: boolean) => void;
 		/** The file's own facts, for the panel somebody opens. */
 		file?: FileFacts | null;
-		/** Where a clip goes when it reaches its end and Play through is on: the next thing that
-		 *  PLAYS, where Next is the next one whatever it is. */
+		/** Where a clip goes at its end with Play through on: the next that PLAYS, not merely Next. */
 		onplayedthrough?: () => void;
-		/** A moment to be taken to, in milliseconds: a NEW object each time, so pressing the same
-		 *  face twice goes there again. */
+		/** Where to go, in milliseconds: a NEW object each time, so one face pressed twice goes again. */
 		seekTo?: { ms: number } | null;
 		/** Whether it is playing, reported as it changes, for a frame drawing its own play control. */
 		onplaystate?: (playing: boolean) => void;
 		/** The file's first frame is playing, once per file. */
 		onstarted?: () => void;
+		/** No frame is coming without a press, where `onstarted` never will. See `PlayerState`. */
+		onnoframe?: () => void;
 		/** How long the clip is, once the element knows. For a frame drawing its own progress line. */
 		ondurationknown?: (seconds: number) => void;
 		/** Open held: a clip handed between the two players while paused stays paused. */
@@ -120,6 +120,7 @@
 		onplan,
 		onplaystate,
 		onstarted,
+		onnoframe,
 		ondurationknown,
 		favorite = false,
 		rating = null,
@@ -798,6 +799,7 @@
 	{unasked}
 	{plan}
 	{overridden}
+	{onnoframe}
 	onretry={() => void load()}
 	onoverride={() => (overridden = true)}
 />
@@ -807,6 +809,7 @@
 	<!-- Not draggable while magnified: a native drag and a pan are one gesture, and the system's wins. -->
 	<video
 		bind:this={video}
+		{@attach letGo}
 		{poster}
 		draggable={draggable && !press.view.magnified}
 		playsinline

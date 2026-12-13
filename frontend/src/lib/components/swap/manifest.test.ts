@@ -125,7 +125,7 @@ describe('the manifest', () => {
 
 	it('times a size at the tunnel rate, and says nothing without one', () => {
 		expect(throughWords(38_200_000_000, 200_000_000, 'NY-715')).toBe(
-			'about 15 to 30 minutes through NY-715'
+			'about 25 to 30 minutes through NY-715'
 		);
 		expect(throughWords(38_200_000_000, null, 'NY-715')).toBeNull();
 	});

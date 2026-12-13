@@ -22,7 +22,6 @@
 	import { clipTheStretch } from '$lib/edit/edit.svelte';
 	import { SKIP_SECONDS } from '$lib/player/skip';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { saveSettings } from '$lib/settings-ui/settings';
 	import type { Quality } from '$lib/player/playback';
 	import type { Snippet } from 'svelte';
 	import type { Cell } from '$lib/theater/cell.svelte';
@@ -171,25 +170,6 @@
 
 	function pickQuality(quality: Quality) {
 		cell.changeQuality?.(quality);
-	}
-
-	/* Stage View's modes, written to the account's setting from the drawer. */
-	const CENTER_STAGE_KEY = 'theater.center_stage';
-
-	const modeLabel = $derived(
-		!wall.centerStage
-			? 'Previews come with a Stage View layout'
-			: wall.newestTakesFocus
-				? 'A preview comes up as soon as it starts something new'
-				: 'A preview comes up when you double-click it'
-	);
-
-	function setMode(newest: boolean) {
-		wall.newestTakesFocus = newest;
-		void saveSettings({ [CENTER_STAGE_KEY]: newest ? 'newest' : 'pick' }).catch(() => {
-			// The mode applied; remembering it failed, and the control will look wrong tomorrow.
-			toasts.show("That couldn't be saved as your preference", { tone: 'error' });
-		});
 	}
 
 	function openBelow(which: 'facts' | 'timer' | 'quality' | null) {
@@ -398,17 +378,6 @@
 			pressed={cell.timing || cell.timerSeconds !== null}
 			aria-expanded={cell.timing}
 			onclick={() => openBelow(cell.timing ? null : 'timer')}
-		/>
-	</Tooltip>
-
-	<Tooltip label={modeLabel} placement="top">
-		<Button
-			tone="ghost"
-			icon={wall.newestTakesFocus ? 'bolt' : 'touch_app'}
-			aria-label={modeLabel}
-			disabled={!wall.centerStage}
-			pressed={wall.centerStage && wall.newestTakesFocus}
-			onclick={() => setMode(!wall.newestTakesFocus)}
 		/>
 	</Tooltip>
 {/snippet}

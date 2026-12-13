@@ -19,6 +19,7 @@
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import FactRow from './FactRow.svelte';
+	import DatabaseEngine from './DatabaseEngine.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -297,6 +298,9 @@
 				/>
 			</LabelledRow>
 		</SettingGroup>
+	{/if}
+	{#if session.isAdmin}
+		<DatabaseEngine />
 	{/if}
 
 	{#if updates.waiting}

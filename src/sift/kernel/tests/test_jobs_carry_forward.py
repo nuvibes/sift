@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A job handed back at a stop with the work it has left: one row, back in the line with its
+attempt given back, its next run starting where the last one stopped."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from sift.kernel.jobs import (
+    STOP_TO_HAND_BACK,
+    JobContext,
+    JobQueue,
+    JobState,
+    WorkerPool,
+    register_handler,
+)
+from sift.kernel.tests.jobs_helpers import noop_handler, wait_for_state
+
+pytestmark = pytest.mark.usefixtures("clean_handlers")
+
+
+async def test_a_job_handed_back_carries_its_work_left_and_its_attempt_back(
+    job_queue: JobQueue,
+) -> None:
+    running = asyncio.Event()
+
+    async def handler(context: JobContext) -> None:
+        running.set()
+        while True:  # polls on purpose: a handler hears the stop by reading `stopping()`
+            if context.stopping() == STOP_TO_HAND_BACK:
+                break
+            await asyncio.sleep(0.01)
+        await context.carry_forward({"left": ["b", "c"], "first": 2})
+
+    register_handler("probe", handler, name="Test job")
+    job_id = await job_queue.enqueue("probe", {"left": ["a", "b", "c"]}, max_attempts=1)
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    await pool.start()
+    await asyncio.wait_for(running.wait(), timeout=10)
+    await pool.stop()
+
+    job = await job_queue.get(job_id)
+    assert job is not None
+    assert job.state == JobState.QUEUED
+    assert job.attempts == 0, "a hand back charges nothing"
+    assert job.payload == {"left": ["b", "c"], "first": 2}
+    rows = await job_queue._db.fetch_all("SELECT id FROM jobs")
+    assert [row["id"] for row in rows] == [job_id], "still the one row"
+
+
+async def test_a_payload_carried_forward_is_checked_as_a_new_one_is(job_queue: JobQueue) -> None:
+    noop_handler("probe")
+    job_id = await job_queue.enqueue("probe", {"left": ["a"]})
+    with pytest.raises(ValueError, match="looks like a file path"):
+        await job_queue.carry_forward(job_id, "nobody", {"left": ["C:/films/a.mp4"]})
+
+
+async def test_a_carry_forward_from_a_worker_that_no_longer_holds_the_job_writes_nothing(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe")
+    job_id = await job_queue.enqueue("probe", {"left": ["a"]})
+    assert await job_queue.carry_forward(job_id, "nobody", {"left": []}) is False
+    job = await job_queue.get(job_id)
+    assert job is not None and job.payload == {"left": ["a"]}
+
+
+async def test_a_real_failure_of_a_single_attempt_job_still_fails_it(job_queue: JobQueue) -> None:
+    async def handler(context: JobContext) -> None:
+        raise RuntimeError("the disk said no")
+
+    register_handler("probe", handler, name="Test job")
+    job_id = await job_queue.enqueue("probe", {"left": ["a"]}, max_attempts=1)
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    await pool.start()
+    try:
+        job = await wait_for_state(job_queue, job_id, JobState.FAILED)
+    finally:
+        await pool.stop()
+    assert job.payload == {"left": ["a"]}

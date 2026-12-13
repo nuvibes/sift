@@ -14,6 +14,20 @@ if TYPE_CHECKING:  # pragma: no cover - a type name only, never imported at runt
 Vector = tuple[float, ...]
 
 
+#: A pile's middle as it is written: numbers, or a row of a block of them (`recognize.pack`).
+type Middle = Vector | np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class Unnamed:
+    """Every appearance nobody is attached to, as one block: `vectors` holds a row of four-byte
+    floats per appearance, in the order of `track_ids` and `asset_ids`."""
+
+    track_ids: list[str]
+    asset_ids: list[str]
+    vectors: np.ndarray
+
+
 class Depth(StrEnum):
     """How hard a pass looks: how much of a file is examined, never what is accepted from it."""
 

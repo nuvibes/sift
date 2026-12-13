@@ -14,6 +14,7 @@ import pytest
 
 from sift.slices.theater.service import (
     CUSTOM,
+    LAYOUT_CELLS,
     MOST_CELLS,
     Cell,
     Shape,
@@ -83,31 +84,31 @@ class TestRefusingOne:
 
     def test_a_grid_of_nothing(self) -> None:
         with pytest.raises(Unusable, match="at least one row"):
-            _checked(CUSTOM, Shape(rows=0, cols=1, slots=()), 0, ())
+            _checked(CUSTOM, Shape(rows=0, cols=1, slots=()), ())
 
     def test_more_places_than_cells(self) -> None:
         with pytest.raises(Unusable, match="2 places"):
-            _checked(CUSTOM, _row(1, 1), 0, (_cell(),))
+            _checked(CUSTOM, _row(1, 1), (_cell(),))
 
     def test_more_cells_than_a_wall_holds(self) -> None:
         wide = _row(*([1] * (MOST_CELLS + 1)))
         with pytest.raises(Unusable, match=f"1 to {MOST_CELLS}"):
-            _checked(CUSTOM, wide, 0, tuple(_cell() for _ in range(MOST_CELLS + 1)))
+            _checked(CUSTOM, wide, tuple(_cell() for _ in range(MOST_CELLS + 1)))
 
     def test_a_cell_covering_no_squares(self) -> None:
         shape = Shape(rows=1, cols=1, slots=(Slot(row=0, col=0, row_span=0, col_span=1),))
         with pytest.raises(Unusable, match="covers no squares"):
-            _checked(CUSTOM, shape, 0, (_cell(),))
+            _checked(CUSTOM, shape, (_cell(),))
 
     def test_a_cell_outside_the_wall(self) -> None:
         shape = Shape(rows=1, cols=1, slots=(Slot(row=-1, col=0, row_span=1, col_span=1),))
         with pytest.raises(Unusable, match="sits outside"):
-            _checked(CUSTOM, shape, 0, (_cell(),))
+            _checked(CUSTOM, shape, (_cell(),))
 
     def test_a_cell_past_the_edge(self) -> None:
         shape = Shape(rows=1, cols=1, slots=(Slot(row=0, col=0, row_span=1, col_span=2),))
         with pytest.raises(Unusable, match="past the edge"):
-            _checked(CUSTOM, shape, 0, (_cell(),))
+            _checked(CUSTOM, shape, (_cell(),))
 
     def test_two_cells_over_one_square(self) -> None:
         shape = Shape(
@@ -119,80 +120,42 @@ class TestRefusingOne:
             ),
         )
         with pytest.raises(Unusable, match="share the square"):
-            _checked(CUSTOM, shape, 0, (_cell(), _cell()))
+            _checked(CUSTOM, shape, (_cell(), _cell()))
 
     def test_a_shaped_wall_filed_under_a_name_nothing_knows(self) -> None:
         """The shape draws, and the name it is filed under still has to mean something. Otherwise
         a wall stored under a typo would read back as a preset that does not exist."""
         with pytest.raises(Unusable, match="unknown layout"):
-            _checked("sideways", _row(1), 0, (_cell(),))
+            _checked("sideways", _row(1), (_cell(),))
 
     def test_a_shaped_wall_may_be_filed_under_a_preset_it_matches(self) -> None:
-        layout, shape, _strip, cells = _checked("side_by_side", _row(1, 1), 0, (_cell(), _cell()))
+        layout, shape, cells = _checked("side_by_side", _row(1, 1), (_cell(), _cell()))
         assert layout == "side_by_side"
         assert shape == _row(1, 1)
         assert len(cells) == 2
 
-    def test_a_wall_with_a_strip_carries_more_cells_than_the_shape_has_places(self) -> None:
-        """Center stage sends six cells for a shape with one place, and that is not a mistake.
+    def test_more_cells_than_places(self) -> None:
+        """A cell for each place and no more: a cell nothing draws would still stream."""
+        with pytest.raises(Unusable, match="1 places and there are 6 cells"):
+            _checked(CUSTOM, _row(1), tuple(_cell() for _ in range(6)))
 
-        The extra cells are the previews in the strip under the wall. Judging the shape alone
-        would refuse every Center stage wall at the moment somebody tries to keep one.
-        """
-        _layout, shape, strip, cells = _checked(
-            CUSTOM, _row(1), 5, tuple(_cell() for _ in range(6))
-        )
+    def test_no_layout_holds_more_cells_than_a_wall_may(self) -> None:
+        """Every name a wall may be filed under holds at most the cells a wall streams."""
+        assert max(LAYOUT_CELLS.values()) == MOST_CELLS
 
-        assert strip == 5
-        assert shape is not None and len(shape.slots) == 1
-        assert len(cells) == 6
+    def test_a_PRESET_wall_with_more_cells_than_its_layout_is_refused(self) -> None:
+        """A wall with no shape of its own is judged by its NAME: how many cells that layout holds."""
+        with pytest.raises(Unusable, match="single holds 1 cells, not 6"):
+            _checked("single", None, tuple(_cell() for _ in range(6)))
 
-    def test_a_strip_the_shape_leaves_no_room_for_is_refused(self) -> None:
-        """Nine cells in all, however they are divided between the places and the strip.
+    def test_a_name_that_drew_more_than_its_grid_is_unknown(self) -> None:
+        with pytest.raises(Unusable, match="unknown layout"):
+            _checked("center_stage", None, tuple(_cell() for _ in range(6)))
 
-        The strip has no cap of its own: a cap of five would stop a wall of three in focus at eight
-        while a wall of four reached nine.
-        """
-        with pytest.raises(Unusable, match="room for 8 previews"):
-            _checked(CUSTOM, _row(1), 9, tuple(_cell() for _ in range(10)))
-
-    def test_a_strip_may_take_every_cell_the_places_do_not(self) -> None:
-        _layout, _shape, strip, cells = _checked(
-            CUSTOM, _row(1, 1, 1), 6, tuple(_cell() for _ in range(9))
-        )
-        assert strip == 6
-        assert len(cells) == 9
-
-    def test_a_strip_that_does_not_account_for_every_cell_is_refused(self) -> None:
-        """The places and the strip together have to be exactly the cells sent.
-
-        One short is a wall that draws an empty rectangle; one over is a cell nothing draws, holding
-        a source somebody set up and will never see again.
-        """
-        with pytest.raises(Unusable, match="places and a strip"):
-            _checked(CUSTOM, _row(1), 2, tuple(_cell() for _ in range(4)))
-
-    def test_a_PRESET_wall_with_an_impossible_strip_is_refused(self) -> None:
-        """The one refusal on the preset path.
-
-        A wall with no shape of its own is judged by its NAME (how many cells that preset holds)
-        and the strip beside it is a separate number the same row carries, which nothing else
-        stops from being nonsense.
-
-        It matters because it is the shape a row from ANOTHER version arrives in. A preset name is
-        the one thing every version of Sift has understood, so an old client's wall reaches here
-        with a name, a cell count and whatever it happened to put in `strip`.
-        """
-        with pytest.raises(Unusable, match="a wall holds 9 cells"):
-            _checked("center_stage", None, MOST_CELLS + 1, tuple(_cell() for _ in range(6)))
-
-    def test_and_a_preset_wall_with_a_strip_inside_the_wall_is_taken(self) -> None:
+    def test_and_a_preset_wall_of_its_own_count_is_taken(self) -> None:
         """The positive control. Without it a refusal that fired for every preset would pass."""
-        layout, shape, strip, cells = _checked(
-            "center_stage", None, 5, tuple(_cell() for _ in range(6))
-        )
+        layout, shape, cells = _checked("grid", None, tuple(_cell() for _ in range(4)))
 
-        assert layout == "center_stage"
+        assert layout == "grid"
         assert shape is None, "a preset wall carries no shape of its own"
-        assert strip == 5
-        assert len(cells) == 6
+        assert len(cells) == 4

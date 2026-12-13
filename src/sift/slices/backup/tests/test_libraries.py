@@ -734,7 +734,8 @@ async def test_a_backup_too_old_to_bring_forward_is_refused_before_anything_is_u
     restore cannot swap in a file the next start refuses, and an import cannot make one."""
     import zipfile
 
-    from sift.slices.backup.service import DATABASE_MEMBER, BackupTooOld
+    from sift.slices.backup.packing import DATABASE_MEMBER
+    from sift.slices.backup.service import BackupTooOld
 
     exported = tmp_path / "exported.zip"
     await backup.export_to(exported)

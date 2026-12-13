@@ -32,6 +32,7 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.tests.support import counted_page
 from sift.testing.auth import establish_session
 from sift.testing.library import seed_asset, seed_root, write_rows
 
@@ -92,7 +93,7 @@ def _admin_with_files(client: TestClient, tmp_path: Path) -> Path:
 
 
 def _generate(client: TestClient) -> dict[str, object]:
-    page = client.get("/api/jobs", params={"fold": True}).json()
+    page = counted_page(client, fold=True)
     family: dict[str, object] = page["families"]["generate"]
     return family
 
@@ -308,7 +309,7 @@ def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_be
     row; the meaning task is Smart Search's and not one of Identify's lines; the regrouping is a
     chore nothing counts, which makes nobody's row the library's."""
     db_path = _admin_with_files(client, tmp_path)
-    before = client.get("/api/jobs", params={"fold": True}).json()["families"]
+    before = counted_page(client, fold=True)["families"]
 
     def row(
         job_id: str, job_type: str, state: str, payload: dict[str, object], by: str | None

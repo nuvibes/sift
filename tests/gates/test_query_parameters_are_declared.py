@@ -32,6 +32,7 @@ _VERBS = {"get", "post", "put", "patch", "delete", "head", "options"}
 _QUERY_LANGUAGE = {
     "/api/assets",
     "/api/assets/facets",
+    "/api/assets/facets/columns",
     "/api/assets/random",
     "/api/loops",
     "/api/collections/{collection_id}/items",

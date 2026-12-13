@@ -263,6 +263,31 @@ export function onAssetStateChange(apply: (state: AssetState) => void): void {
 	});
 }
 
+/** Files this tab just took off what it draws (hidden with the vault shut, removed, deleted), so a
+ * wall under the file's own screen drops the tile at the press, ahead of its re-read. */
+class FilesGone {
+	generation = $state(0);
+	last: readonly string[] = [];
+
+	left(ids: readonly string[]): void {
+		this.last = ids;
+		this.generation += 1;
+	}
+}
+
+export const filesGone = new FilesGone();
+
+/** Drop the rows about files that just left. */
+export function onFilesGone(apply: (ids: readonly string[]) => void): void {
+	let seen = untrack(() => filesGone.generation);
+	$effect(() => {
+		const now = filesGone.generation;
+		if (now === seen) return;
+		seen = now;
+		untrack(() => apply(filesGone.last));
+	});
+}
+
 /** Something was just written, BY THIS TAB, that a history records. */
 export const recorded = new Signal();
 

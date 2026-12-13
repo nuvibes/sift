@@ -42,6 +42,11 @@ _EMPTIED = (
     "DELETE FROM viewer_wall_totals"
     " WHERE user_id = <<ROW>>.user_id AND kind = <<ROW>>.kind AND permitted <= 0"
 )
+# A count dropped at the start of its User's refill: their totals are dropped whole with them.
+_REFILLED = (
+    " AND NOT EXISTS (SELECT 1 FROM visibility_refill r"
+    " WHERE r.user_id = OLD.user_id AND r.after = '')"
+)
 _ALIVE = "(<<ROW>>.permitted > 0)"
 _SHOWN = "(<<ROW>>.permitted - <<ROW>>.concealed > 0)"
 
@@ -72,6 +77,8 @@ def _one(event: str, dp: str, ds: str, row: str) -> tuple[str, str, str]:
     name = "vis_wall_totals_" + event.split()[0].lower()
     body = [vt._filled(one, ROW=row, DP=dp, DS=ds) for one in (_ENSURED, _MOVED, _EMPTIED)]
     when = dp + " != 0 OR " + ds + " != 0"
+    if event == "DELETE":
+        when = "(" + when + ")" + _REFILLED
     return (
         name,
         "viewer_entity_counts",

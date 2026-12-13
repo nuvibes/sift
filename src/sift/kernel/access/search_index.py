@@ -4,15 +4,22 @@ decided when it is read."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from collections.abc import Sequence
 from typing import Any
 
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import register_forgetting
 
-#: Assets per pass, so a rebuild can stop between passes.
+#: Assets per pass and per write, so no pass holds the writer long and a rebuild can stop between.
 BATCH = 500
+
+#: Map rows the orphan sweep reads in its first write; later writes are sized by `PagePacer`.
+SWEEP_FIRST_PAGE = 5_000
+SWEEP_MOST_PAGE = 100_000
 
 
 # Everything an asset can be found by, in one statement. All LEFT joins, so a file with nothing on
@@ -124,14 +131,6 @@ INSERT INTO assets_fts
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
-#: Which of a rebuild page's files another write has indexed since the rebuild emptied it.
-_ALREADY_WRITTEN = (
-    "SELECT asset_id FROM assets_fts_rows WHERE asset_id IN (SELECT value FROM json_each(?))"
-)
-
-_CLEAR = "DELETE FROM assets_fts"
-_CLEAR_ROWS = "DELETE FROM assets_fts_rows"
-
 #: Whether any asset has no row yet: one read of the number triggers keep (`search_unindexed`).
 _ANY_UNINDEXED = "SELECT n FROM search_unindexed WHERE id = 1"
 
@@ -155,6 +154,19 @@ DELETE FROM assets_fts_rows
  WHERE NOT EXISTS (SELECT 1 FROM assets a WHERE a.id = assets_fts_rows.asset_id)
 """
 
+#: The last map row of the next window of the sweep, read by rowid from where the last one ended.
+_WINDOW_END = """
+SELECT MAX(at) AS last FROM (SELECT m.rowid AS at FROM assets_fts_rows m
+                              WHERE m.rowid > :after ORDER BY m.rowid LIMIT :limit)
+"""
+
+#: The files of one window of the map that no longer exist.
+_ORPHANS_IN = """
+SELECT m.asset_id AS asset_id FROM assets_fts_rows m
+ WHERE m.rowid > :after AND m.rowid <= :last
+   AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.id = m.asset_id)
+"""
+
 
 async def index_assets(
     database: Database,
@@ -165,43 +177,56 @@ async def index_assets(
     sweep: bool = True,
 ) -> int:
     """Write the index for one asset, a named set, or all of them, the same rows by every path;
-    returns how many."""
-    if asset_ids is not None and not asset_ids:
-        return 0
-    if not rebuild:
-        async with database.write() as connection:
-            written = await _write_pages(connection, asset_id=asset_id, asset_ids=asset_ids)
-            if sweep:
-                await _sweep_orphans(connection)
-        return written
+    returns how many.
 
-    # One transaction per page, so the write lock is held briefly and a stopped run is finished by
-    # `index_new_assets`.
+    A named file's old rows go by rowid whether or not it still exists, so a removed file leaves
+    nothing behind without a sweep of the whole map; one write per page of files."""
+    if rebuild:
+        return await _rebuild(database)
+    if asset_id is not None or asset_ids is not None:
+        named = [asset_id] if asset_id is not None else list(dict.fromkeys(asset_ids or ()))
+        written = 0
+        for at in range(0, len(named), BATCH):
+            async with database.write() as connection:
+                written += await _write_named(connection, named[at : at + BATCH])
+        return written
     async with database.write() as connection:
-        await connection.execute(_CLEAR)
-        await connection.execute(_CLEAR_ROWS)
+        written = await _write_pages(connection, asset_id=None, asset_ids=None)
+        if sweep:
+            await _sweep_orphans(connection)
+    return written
+
+
+async def _rebuild(database: Database) -> int:
+    """Every file's rows replaced a page per write, then the rows of files gone swept. The index
+    is never emptied, so a search during a rebuild still finds, and no write clears it whole."""
     written = 0
     after: str | None = None
     while True:
         async with database.write() as connection:
             rows = await _read_page(connection, asset_id=None, asset_ids=None, after=after)
-            await _write_page(connection, await _not_written_since(connection, rows), replace=False)
+            await _write_page(connection, rows, replace=True)
         written += len(rows)
         if len(rows) < BATCH:
             break
         after = str(rows[-1]["asset_id"])
-    async with database.write() as connection:
-        await _sweep_orphans(connection)
+    await sweep_orphans(database)
     return written
 
 
 async def index_on(connection: Connection, asset_ids: Sequence[str]) -> int:
     """`index_assets` for a named set in the caller's own transaction; returns how many rows."""
-    if not asset_ids:
-        return 0
-    written = await _write_pages(connection, asset_id=None, asset_ids=asset_ids)
-    await _sweep_orphans(connection)
+    written = 0
+    for at in range(0, len(asset_ids), BATCH):
+        written += await _write_named(connection, asset_ids[at : at + BATCH])
     return written
+
+
+async def _write_named(connection: Connection, asset_ids: Sequence[str]) -> int:
+    """At most a page of named files: their old rows out, a gone file's included, theirs back."""
+    rows = await _read_page(connection, asset_id=None, asset_ids=asset_ids, after=None)
+    await _write_page(connection, rows, replace=True, named=asset_ids)
+    return len(rows)
 
 
 async def _read_page(
@@ -239,21 +264,29 @@ async def _write_pages(
         after = str(rows[-1]["asset_id"])
 
 
-async def _not_written_since(connection: Connection, rows: Sequence[Any]) -> list[Any]:
-    """The rows of a rebuild page no other write has indexed since, or a second insert would refuse
-    the page."""
-    if not rows:
-        return []
-    ids = [str(row["asset_id"]) for row in rows]
-    found = await connection.execute_fetchall(_ALREADY_WRITTEN, (json.dumps(ids),))
-    done = {str(row["asset_id"]) for row in found}
-    return [row for row in rows if str(row["asset_id"]) not in done]
-
-
 async def sweep_orphans(database: Database) -> None:
-    """The orphan sweep on its own, for a caller that wrote its sets with `sweep=False`."""
-    async with database.write() as connection:
-        await _sweep_orphans(connection)
+    """The rows of files that no longer exist, taken out a window of the map per write, each
+    window sized by what the last held the writer for."""
+    pacer = PagePacer(SWEEP_FIRST_PAGE, most=SWEEP_MOST_PAGE)
+    after = 0
+    while True:
+        async with database.write() as connection:
+            began = time.monotonic()
+            ends = list(
+                await connection.execute_fetchall(
+                    _WINDOW_END, {"after": after, "limit": pacer.size}
+                )
+            )
+            last = ends[0]["last"] if ends else None
+            if last is None:
+                return
+            gone = await connection.execute_fetchall(_ORPHANS_IN, {"after": after, "last": last})
+            await _write_page(
+                connection, [], replace=True, named=[str(r["asset_id"]) for r in gone]
+            )
+        after = int(last)
+        pacer.held((time.monotonic() - began) * 1000)
+        await asyncio.sleep(pacer.pause)
 
 
 async def _sweep_orphans(connection: Connection) -> None:
@@ -262,13 +295,16 @@ async def _sweep_orphans(connection: Connection) -> None:
     await connection.execute(_FORGET_ORPHANS)
 
 
-async def _write_page(connection: Connection, rows: Sequence[Any], *, replace: bool) -> None:
+async def _write_page(
+    connection: Connection, rows: Sequence[Any], *, replace: bool, named: Sequence[str] = ()
+) -> None:
     """Write one page of rows, every index row and then every map row: per row, the map's trigger
-    would flush FTS5 each time."""
-    if replace and rows:
-        named = json.dumps([str(row["asset_id"]) for row in rows])
-        await connection.execute(_DELETE_ROWS, (named,))
-        await connection.execute(_FORGET_ROWS, (named,))
+    would flush FTS5 each time. `replace` takes out the old rows of `named` first (the page's own
+    files when none are named), by rowid through the map."""
+    if replace and (rows or named):
+        ids = json.dumps(list(named) or [str(row["asset_id"]) for row in rows])
+        await connection.execute(_DELETE_ROWS, (ids,))
+        await connection.execute(_FORGET_ROWS, (ids,))
     rowids: list[tuple[str, int]] = []
     for row in rows:
         cursor = await connection.execute(

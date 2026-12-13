@@ -37,10 +37,14 @@ from sift.kernel.access.history_boxes import BOX_OF_A_ROW, thing_linked, unshown
 from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
 from sift.kernel.access.history_folds import (
     NO_RECEIPT,
+    NOTHING_TAKEN,
     RECEIPT_OF_A_FILING,
     RECEIPT_OF_A_TAGGING,
+    TAKEN_BY_A_FILING,
+    TAKEN_BY_A_TAGGING,
     Counted,
     counted_apart_from_receipts,
+    drawn_bound,
     drawn_receipts,
 )
 from sift.kernel.access.history_sources import _folders_seen
@@ -130,6 +134,8 @@ _SONG = (
 
 # Files put in a shelf or a Photo Set that the ledger did not record, read off `added_at`, only
 # those the viewer may see.
+# The unary plus keeps each file's check on `ix_workbench_subject`: by the thing's own index the
+# check would walk every receipt of the thing once per file in it.
 _SHELF_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) AS name,
@@ -140,8 +146,8 @@ SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) A
    AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
                      JOIN workbench_decisions d ON d.id = s.decision_id
                     WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND d.object_kind = 'collection'
-                      AND d.object_id = link.collection_id)
+                      AND d.verb = 'linked' AND +d.object_kind = 'collection'
+                      AND +d.object_id = link.collection_id)
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
@@ -156,8 +162,8 @@ SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) A
    AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
                      JOIN workbench_decisions d ON d.id = s.decision_id
                     WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND d.object_kind = 'photo_set'
-                      AND d.object_id = link.photo_set_id)
+                      AND d.verb = 'linked' AND +d.object_kind = 'photo_set'
+                      AND +d.object_id = link.photo_set_id)
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
@@ -181,8 +187,8 @@ SELECT link.asset_id AS id, COALESCE(NULLIF(a.title, ''), a.original_filename) A
    AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
                      JOIN workbench_decisions d ON d.id = s.decision_id
                     WHERE s.kind = 'asset' AND s.subject_id = link.asset_id
-                      AND d.verb = 'linked' AND d.object_kind = 'song'
-                      AND d.object_id = link.song_id)
+                      AND d.verb = 'linked' AND +d.object_kind = 'song'
+                      AND +d.object_id = link.song_id)
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
@@ -202,57 +208,71 @@ _SITE = (
 
 #: Every file this tag was put on, grouped by what decided it and by the machine's local day; only
 #: files this viewer may be shown.
-_TAG_FILES_SQL = """
+_TAG_FILES_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        {{BOX}} AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM asset_tags link
  WHERE link.tag_id = :subject AND {{SEEN}}
+)
  GROUP BY source, box, day, receipt
 """
 _TAG_FILES = splice(
-    _TAG_FILES_SQL, BOX=BOX_OF_A_ROW, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=RECEIPT_OF_A_TAGGING
+    _TAG_FILES_SQL,
+    BOX=BOX_OF_A_ROW,
+    SEEN=FILE_SEEN_BY_VIEWER,
+    RECEIPT=RECEIPT_OF_A_TAGGING,
+    TAKEN=TAKEN_BY_A_TAGGING,
 )
 _TAG_FILES_NO_LEDGER = splice(
-    _TAG_FILES_SQL, BOX=BOX_OF_A_ROW, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT
+    _TAG_FILES_SQL,
+    BOX=BOX_OF_A_ROW,
+    SEEN=FILE_SEEN_BY_VIEWER,
+    RECEIPT=NO_RECEIPT,
+    TAKEN=NOTHING_TAKEN,
 )
 
 #: Without the stash-box tables: NULL where the box would be.
-_TAG_FILES_NO_BOX_SQL = """
+_TAG_FILES_NO_BOX_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM asset_tags link
  WHERE link.tag_id = :subject AND {{SEEN}}
+)
  GROUP BY source, box, day, receipt
 """
 _TAG_FILES_NO_BOX = splice(
-    _TAG_FILES_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=RECEIPT_OF_A_TAGGING
+    _TAG_FILES_NO_BOX_SQL,
+    SEEN=FILE_SEEN_BY_VIEWER,
+    RECEIPT=RECEIPT_OF_A_TAGGING,
+    TAKEN=TAKEN_BY_A_TAGGING,
 )
 _TAG_FILES_NO_BOX_NO_LEDGER = splice(
-    _TAG_FILES_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT
+    _TAG_FILES_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
 )
 
 # A filing that is a download's own act, as its row says: the download's line already says it.
 _NOT_A_DOWNLOAD = "(link.source IS NULL OR link.source <> 'download')"
 
 #: Every filing made under this site, through its usernames.
-_SITE_FILES_SQL = """
+_SITE_FILES_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        {{BOX}} AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM usernames ac
   JOIN asset_usernames link ON link.username_id = ac.id
  WHERE ac.site_id = :subject AND {{SEEN}} AND {{DOWNLOADS}}
+)
  GROUP BY source, box, day, receipt
 """
 _SITE_FILES = splice(
@@ -261,6 +281,7 @@ _SITE_FILES = splice(
     SEEN=FILE_SEEN_BY_VIEWER,
     DOWNLOADS=_NOT_A_DOWNLOAD,
     RECEIPT=RECEIPT_OF_A_FILING,
+    TAKEN=TAKEN_BY_A_FILING,
 )
 _SITE_FILES_NO_LEDGER = splice(
     _SITE_FILES_SQL,
@@ -268,19 +289,21 @@ _SITE_FILES_NO_LEDGER = splice(
     SEEN=FILE_SEEN_BY_VIEWER,
     DOWNLOADS=_NOT_A_DOWNLOAD,
     RECEIPT=NO_RECEIPT,
+    TAKEN=NOTHING_TAKEN,
 )
 
 #: Without the stash-box tables: NULL where the box would be.
-_SITE_FILES_NO_BOX_SQL = """
+_SITE_FILES_NO_BOX_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM usernames ac
   JOIN asset_usernames link ON link.username_id = ac.id
  WHERE ac.site_id = :subject AND {{SEEN}} AND {{DOWNLOADS}}
+)
  GROUP BY source, box, day, receipt
 """
 _SITE_FILES_NO_BOX = splice(
@@ -288,9 +311,14 @@ _SITE_FILES_NO_BOX = splice(
     SEEN=FILE_SEEN_BY_VIEWER,
     DOWNLOADS=_NOT_A_DOWNLOAD,
     RECEIPT=RECEIPT_OF_A_FILING,
+    TAKEN=TAKEN_BY_A_FILING,
 )
 _SITE_FILES_NO_BOX_NO_LEDGER = splice(
-    _SITE_FILES_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, DOWNLOADS=_NOT_A_DOWNLOAD, RECEIPT=NO_RECEIPT
+    _SITE_FILES_NO_BOX_SQL,
+    SEEN=FILE_SEEN_BY_VIEWER,
+    DOWNLOADS=_NOT_A_DOWNLOAD,
+    RECEIPT=NO_RECEIPT,
+    TAKEN=NOTHING_TAKEN,
 )
 
 #: Grants on the thing itself, the object type bound so the admin-only rule is written once.
@@ -613,7 +641,12 @@ async def history_of_tag(
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _tag_files(here),
-                    {**seen_by(viewer), "subject": tag_id, "ledger": LEDGER_QUEUE},
+                    {
+                        **seen_by(viewer),
+                        "subject": tag_id,
+                        "ledger": LEDGER_QUEUE,
+                        "drawn": drawn_bound(drawn_receipts(decided)),
+                    },
                 ),
                 drawn_receipts(decided),
             ),
@@ -693,7 +726,12 @@ async def history_of_site(
             counted_apart_from_receipts(
                 await database.fetch_all(
                     _site_files(here),
-                    {**seen_by(viewer), "subject": site_id, "ledger": LEDGER_QUEUE},
+                    {
+                        **seen_by(viewer),
+                        "subject": site_id,
+                        "ledger": LEDGER_QUEUE,
+                        "drawn": drawn_bound(drawn_receipts(decided)),
+                    },
                 ),
                 drawn_receipts(decided),
             ),

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import threading
 import weakref
 from functools import cache
@@ -237,3 +238,92 @@ def _job_ids(api: Any, job: int) -> list[int]:
     api.QueryInformationJobObject(job, _PROCESS_IDS, ctypes.byref(held), ctypes.sizeof(held), None)
     listed = min(_IDS_ASKED, int(held.NumberOfProcessIdsInList))
     return [int(one) for one in held.ProcessIdList[:listed]]
+
+
+#: `JobObjectBasicAndIoAccountingInformation`: the job's processor time and its I/O counters.
+_IO_ACCOUNTING = 8
+
+
+@cache
+def _io_accounting() -> Any:
+    """`JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION`, flattened."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Both(ctypes.Structure):
+        _fields_ = (
+            *((name, ctypes.c_int64) for name in ("User", "Kernel", "PeriodUser", "PeriodKernel")),
+            *((name, wintypes.DWORD) for name in ("Faults", "Total", "Active", "Terminated")),
+            *(
+                (name, ctypes.c_ulonglong)
+                for name in (
+                    "ReadOperationCount",
+                    "WriteOperationCount",
+                    "OtherOperationCount",
+                    "ReadTransferCount",
+                    "WriteTransferCount",
+                    "OtherTransferCount",
+                )
+            ),
+        )
+
+    return Both
+
+
+@cache
+def _job_api() -> Any:
+    """kernel32 with the job calls typed (an untyped handle is truncated), or None off Windows."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+    except (OSError, AttributeError):
+        return None
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.SetPriorityClass.restype = wintypes.BOOL
+    kernel32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.GetPriorityClass.restype = wintypes.DWORD
+    kernel32.GetPriorityClass.argtypes = [wintypes.HANDLE]
+    kernel32.CreateIoCompletionPort.restype = wintypes.HANDLE
+    kernel32.CreateIoCompletionPort.argtypes = [
+        wintypes.HANDLE,
+        wintypes.HANDLE,
+        ctypes.c_size_t,
+        wintypes.DWORD,
+    ]
+    kernel32.GetQueuedCompletionStatus.restype = wintypes.BOOL
+    kernel32.GetQueuedCompletionStatus.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.POINTER(ctypes.c_size_t),
+        ctypes.POINTER(ctypes.c_void_p),
+        wintypes.DWORD,
+    ]
+    kernel32.TerminateJobObject.restype = wintypes.BOOL
+    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.QueryInformationJobObject.restype = wintypes.BOOL
+    kernel32.QueryInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+    ]
+    return kernel32

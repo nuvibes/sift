@@ -105,6 +105,7 @@ COPIED: dict[str, str] = {
     "kernel/ml/weights.py::WeightStore._install_local": "a model's weights, not media",
     "kernel/ml/weights.py::_extract": "a model's weights, not media",
     "slices/backup/libraries.py::_copy_files": "Sift's own data folders, not media",
+    "kernel/db_repair.py::repair_database": "the library's own database, rebuilt and set aside in Sift's data folder, not media",
     "slices/backup/service.py::_extract_database": "Sift's own database, restored",
     "slices/backup/service.py::_extract_folder": "Sift's own data folder, restored",
     "slices/media_jobs/sprites.py::_fill_gaps": "frames a decode wrote, in Sift's own scratch",

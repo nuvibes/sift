@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import aiosqlite
 import pytest
@@ -1380,6 +1380,7 @@ def test_the_probe_answers_in_a_shape_a_log_line_can_carry() -> None:
         "version": probed.version,
         "fts5": probed.fts5,
         "load_extension": probed.load_extension,
+        "wal_reset_fixed": probed.wal_reset_fixed,
     }
 
 
@@ -1487,19 +1488,35 @@ async def test_a_read_from_another_thread_takes_the_driver_rather_than_the_conne
 
 
 @pytest.mark.unit
-def test_the_probe_measures_a_real_read_of_the_file(tmp_path: Path) -> None:
+def test_the_probe_measures_a_real_read_of_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A constant expression never opens a read transaction, so it measures the same on a local
     disk and on a network share, which would certify every machine. This is what says the probe
-    is not that: it returns a real, positive reading against a real file."""
+    is not that: a finite, positive reading of the probe statement, run on a read-only connection
+    to this file for every warm-up and every timed read. Counted, never held to a time."""
     database_path = tmp_path / "probe.sqlite3"
     connection = sqlite3.connect(database_path)
     connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
     connection.commit()
     connection.close()
+    opened: list[str] = []
+    ran: list[str] = []
+    real_connect = sqlite3.connect
 
+    def connect(target: str, *args: Any, **kwargs: Any) -> sqlite3.Connection:
+        opened.append(str(target))
+        probe: sqlite3.Connection = real_connect(target, *args, **kwargs)
+        probe.set_trace_callback(ran.append)
+        return probe
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
     measured = db_module.time_a_point_read(database_path)
 
-    assert 0 < measured < db_module.POINT_READ_LIMIT_SECONDS
+    assert 0 < measured < float("inf")
+    assert opened == [db_module._read_only_uri(database_path)]
+    reads = db_module._PROBE_WARMUP_READS + db_module._PROBE_READS
+    assert ran.count(db_module._PROBE_STATEMENT) == reads
 
 
 @pytest.mark.unit

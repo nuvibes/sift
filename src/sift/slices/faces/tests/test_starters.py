@@ -280,6 +280,15 @@ async def test_a_file_whose_face_matches_nobody_is_no_disagreement_whatever_her_
     await store.attribute(track, elsewhere, confidence=0.8, attribution=Attribution.MATCHED)
     assert len(await store.filed_but_unrecognised(RECOGNIZER, most=10)) == 1
 
+    # Filed under a second somebody too: every row unless a bound is asked for.
+    other = await make_person(temp_db, "Orla Tennant")
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id, source, decided_at) VALUES (?, ?, ?, 0)",
+        (picture.asset.id, other, Store.FILED_BY_A_PASS[0]),
+    )
+    assert len(await store.filed_but_unrecognised(RECOGNIZER)) == 2
+    assert len(await store.filed_but_unrecognised(RECOGNIZER, most=1)) == 1
+
 
 async def test_a_pack_never_carries_a_starter_out(
     service: FaceService, store: Store, person: str

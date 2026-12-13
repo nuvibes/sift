@@ -8,6 +8,7 @@ from sift.kernel.access.repository.walls import (
     _cut,
     _filtered,
     _narrowed,
+    _picked,
     _position,
     _row_narrowed,
     _wall,
@@ -233,7 +234,8 @@ def collections_query(where: str, rows: str = _NOTHING, *, plain: str | None = N
             _COLLECTIONS_PLAIN[plain] if plain and not _narrowed(rows) else _COLLECTIONS_STORED,
             rows,
         )
-    return _row_narrowed(_filtered(_COLLECTIONS_HEAD, _COLLECTIONS_ACCESS, where), rows)
+    statement = _filtered(_COLLECTIONS_HEAD, _COLLECTIONS_ACCESS, where)
+    return _row_narrowed(_picked(statement, "collection_items ci", where), rows)
 
 
 def collections_position(where: str = _NOTHING, rows: str = _NOTHING) -> str:

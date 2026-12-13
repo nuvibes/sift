@@ -307,6 +307,7 @@
 									name={entry.name}
 									mark
 									bare
+									lazy
 								/>
 							</span>
 
@@ -446,11 +447,14 @@
 
 				{#if read}
 					<p class="readback" role="status">
-						<Badge
-							state={readIsGood(read) ? 'done' : 'failed'}
-							label={readIsGood(read) ? 'Read' : 'Not a cookie file'}
-							wordless
-						/>
+						<!-- The sentence beside it says the same, so the mark is not read out a second time. -->
+						<span aria-hidden="true"
+							><Badge
+								state={readIsGood(read) ? 'done' : 'failed'}
+								label={readIsGood(read) ? 'Read' : 'Not a cookie file'}
+								wordless
+							/></span
+						>
 						{readBack(read, name)}
 					</p>
 				{/if}

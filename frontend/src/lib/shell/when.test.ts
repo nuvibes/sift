@@ -344,13 +344,22 @@ describe('sayWindow', () => {
 		expect(sayWindow(70, 4 * MINUTE)).toBe('a few minutes');
 		expect(sayWindow(12 * MINUTE, 12 * MINUTE)).toBe('about 10 to 15 minutes');
 		expect(sayWindow(33 * MINUTE, 44 * MINUTE)).toBe('about 30 to 45 minutes');
-		expect(sayWindow(8 * MINUTE, 50 * MINUTE)).toBe('under an hour');
-		expect(sayWindow(40 * MINUTE, 55 * MINUTE)).toBe('about 30 minutes to an hour');
+		expect(sayWindow(4 * MINUTE, 50 * MINUTE)).toBe('under 50 minutes');
+		expect(sayWindow(4 * MINUTE, 58 * MINUTE)).toBe('under an hour');
+		expect(sayWindow(8 * MINUTE, 50 * MINUTE)).toBe('about 5 to 50 minutes');
+		expect(sayWindow(40 * MINUTE, 55 * MINUTE)).toBe('about 40 to 55 minutes');
+		expect(sayWindow(40 * MINUTE, 58 * MINUTE)).toBe('about 40 minutes to an hour');
 		expect(sayWindow(HOUR, HOUR)).toBe('about an hour');
 		expect(sayWindow(2.2 * HOUR, 4.6 * HOUR)).toBe('a few hours');
 		expect(sayWindow(100 * MINUTE, 130 * MINUTE)).toBe('about 1 to 3 hours');
 		expect(sayWindow(18 * HOUR, 26 * HOUR)).toBe('about 18 to 27 hours');
 		expect(sayWindow(2.5 * DAY, 2.9 * DAY)).toBe('about 2 to 3 days');
+	});
+
+	it('never rounds a low end of five minutes or more to nothing', () => {
+		expect(sayWindow(20 * MINUTE, 70 * MINUTE)).toBe('about 20 minutes to 2 hours');
+		expect(sayWindow(7 * MINUTE, 3 * HOUR)).toBe('about 5 minutes to 3 hours');
+		expect(sayWindow(4 * MINUTE, 70 * MINUTE)).toBe('under 2 hours');
 	});
 
 	it('says one figure only where both ends land on the same step', () => {
@@ -382,7 +391,7 @@ describe('sayAtLeast', () => {
 
 	it('says the least the work takes, rounded down to its step', () => {
 		expect(sayAtLeast(7 * MINUTE)).toBe('at least 5 minutes');
-		expect(sayAtLeast(50 * MINUTE)).toBe('at least 45 minutes');
+		expect(sayAtLeast(52 * MINUTE)).toBe('at least 50 minutes');
 		expect(sayAtLeast(HOUR)).toBe('at least an hour');
 		expect(sayAtLeast(5.9 * HOUR)).toBe('at least 5 hours');
 		expect(sayAtLeast(20 * HOUR)).toBe('at least 18 hours');

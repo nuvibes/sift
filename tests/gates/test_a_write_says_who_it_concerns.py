@@ -94,18 +94,29 @@ SILENT: dict[str, str] = {
     "faces.store_models.keep_folder_read": "the folders a facial fingerprints import has read whole, a record for the import itself: no screen lists them",
     "kernel.content.identity_derivatives._write_pictures": "the bytes behind rows `add_derivative` announced",
     "kernel.content.identity_probes.probe_still_current": "marks a probe current; nothing a screen draws changes",
+    "kernel.content.duplicate_groups.keep": "a grouping just made, kept for the next read, which checks it against the pairs shown now; the answer is the same either way",
+    "dedup.index._apply": "the near-duplicate index and its triggers, its only writer; no screen draws the index",
+    "semantic.store.frame_vectors_filled": "copies frames' numbers already stored into the plain table; every answer reads the same",
+    "semantic.prints.fill": "copies the hashes already in `assets` into the Similar mirror; every answer reads the same",
+    "semantic.kept_prints._read_as": "takes out the Similar mirror's rows of gone files the copy has seen; no screen draws them",
+    "dedup.changes.let_go": "forgets pair changes a grouping just kept no longer reads; no screen draws them",
+    "kernel.access.visibility_by_media.fill_in_background": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
+    "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
+    "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
     # The two halves of clearing the Smart Search index: `clear` announces once every batch has
     # landed, which is the one moment the size on the settings screen is right.
     "semantic.store._delete_in_batches": "a batch of `clear`, which announces when all have landed",
     "semantic.store._forget_in_batches": "a batch of `clear`, which announces when all have landed",
     # The passes' kept counts: folded forward from the files marked since the last read. The
     # counts are what a screen reads, and the read that folds them is the one that announces.
-    "kernel.content.backlog.totals": "folds the kept counts forward; the rows are not drawn",
+    "kernel.content.backlog._totals_writing": "folds the kept counts forward; the rows are not drawn",
+    "kernel.content.backlog._fold_pending": "folds the kept counts forward; the rows are not drawn",
     "kernel.content.backlog._ensure": "folds the kept counts forward; the rows are not drawn",
     # The pause as the library was left, written behind the press that announces it; no screen
     # draws the table, the Tasks screen reads the pool.
     "kernel.jobs.holding._changed": "the kept copy of a pause the press announces; no screen draws the table",
     "kernel.content.backlog._build": "folds the kept counts forward; the rows are not drawn",
+    "kernel.content.backlog._check": "stamps a kept count as checked, or forgets one a walk disagreed with so the next read builds it again; the rows are not drawn",
     # A long pass's kept price, written as its run closes: the run's own close announces, and the
     # jobs page re-reads the price with it.
     "kernel.jobs.ledger._keep_prices": "written as a run closes, whose close announces",
@@ -132,7 +143,6 @@ SILENT: dict[str, str] = {
         " Insights to read later; no screen draws it"
     ),
     # Work whose result the job queue reports, which announces for itself.
-    "backup.service.snapshot_into": "writes a file, not a row; the queue reports the job",
     "backup.service._restore": "replaces the database wholesale; nothing survives to be told",
     "backup.service.set_schedule": (
         "the Backup preferences, saved through the settings writer it is handed"
@@ -494,6 +504,10 @@ SILENT: dict[str, str] = {
         "the search index for one file or many, which no screen lists; a search reads it afresh"
         " each time it runs, and the edit that changed the text announces"
     ),
+    "kernel.access.search_index._rebuild": (
+        "every file's search index rows replaced a page at a time, which no screen lists; a"
+        " search reads the index afresh each time it runs"
+    ),
     "kernel.access.search_index.index_new_assets": (
         "the files with no index row yet, indexed by the search job; no screen lists the index"
     ),
@@ -574,15 +588,19 @@ SILENT: dict[str, str] = {
     "kernel.covers.forget": (
         "a stored picture nothing points at any more, dropped with its file; no screen lists them"
     ),
-    "kernel.db.refresh_statistics": (
+    "kernel.db_boot.refresh_statistics": (
         "the query planner's statistics read again; every row answers the same"
     ),
     "kernel.db.execute": (
         "the database's own one-statement door; every caller is read as a write where it stands"
         " (`_db.execute(`) and judged there"
     ),
-    "kernel.db.initialize_schema": (
+    "kernel.db_boot._step": (
         "the schema brought up to date at start-up, or under a restore that replaces the"
+        " database, with nobody connected to tell"
+    ),
+    "kernel.db_boot._settle_after_steps": (
+        "the schema's invariants held at start-up, or under a restore that replaces the"
         " database, with nobody connected to tell"
     ),
     "kernel.jobs.ledger.settle": (

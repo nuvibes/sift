@@ -307,6 +307,22 @@ describe('the read-back in front of Save', () => {
 		expect(button('Save cookies').disabled).toBe(true);
 	});
 
+	/* The mark's word is the sentence's first word: read out once, by the sentence. */
+	it('reads the read-back once to a screen reader', async () => {
+		await render({ site: 'sunhollow' });
+
+		mocks.post.mockResolvedValueOnce({ cookies: 0, domains: [], expires_at: null, expired: false });
+		await paste('a shopping list');
+
+		const said = document.querySelector('.readback .badge .said');
+		expect(said?.textContent).toBe('Not a cookie file');
+		expect(
+			said?.closest('[aria-hidden="true"]'),
+			'the badge is read before its sentence'
+		).not.toBeNull();
+		expect(document.querySelector('.readback')?.getAttribute('role')).toBe('status');
+	});
+
 	it('refuses cookies that have already run out, which look fine to the eye', async () => {
 		await render({ site: 'sunhollow' });
 
@@ -456,6 +472,21 @@ describe('the table', () => {
 		const drawn = [...document.querySelectorAll('ul.sites > li > .mark > .avatar')];
 		expect(drawn.length).toBe(4);
 		for (const one of drawn) expect(one.classList.contains('bare')).toBe(true);
+	});
+
+	/* A picture beside the Site's written name: nothing to press, focus or hear twice. */
+	it("keeps the Site's mark a picture rather than a control", async () => {
+		await render();
+
+		const drawn = [...document.querySelectorAll<HTMLElement>('ul.sites > li > .mark *')];
+		expect(drawn.length).toBeGreaterThan(0);
+		for (const one of drawn) {
+			expect(one.getAttribute('role') ?? 'presentation').toBe('presentation');
+			expect(one.hasAttribute('tabindex')).toBe(false);
+			expect(['BUTTON', 'A', 'INPUT']).not.toContain(one.tagName);
+		}
+		for (const picture of document.querySelectorAll('ul.sites > li > .mark img'))
+			expect(picture.getAttribute('alt')).toBe('');
 	});
 
 	it('narrows the list to what is typed, by name or by address', async () => {

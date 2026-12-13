@@ -118,10 +118,7 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
         if not await self.enabled():
             return []
         # The last is her starters in use (`Store.roster`).
-        return [
-            (person_id, name, faces, starters)
-            for person_id, name, faces, _, starters in await self._store.roster(prefix)
-        ]
+        return await self._store.roster(prefix)
 
     async def reference_strengths(self, viewer: Viewer | None = None) -> Strengths:
         """Everybody's `Strength` in one answer, for a picker drawing several people."""

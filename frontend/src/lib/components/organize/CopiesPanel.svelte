@@ -20,6 +20,11 @@
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import { openAsset } from '$lib/player/asset-view';
 	import { thumbUrl } from '$lib/entity/art';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { whenNear } from '$lib/grid/near';
+
+	/* The pictures asked for: those that have come near the screen. */
+	const near = new SvelteSet<string>();
 	import { anchorIn, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -209,9 +214,12 @@
 									The same picture on every tile; the path tells them apart.
 									-->
 									<img
-										src={thumbUrl({ id: asset.asset_id, art: asset.art })}
+										src={near.has(copy.location_id)
+											? thumbUrl({ id: asset.asset_id, art: asset.art })
+											: undefined}
 										alt=""
-										loading="lazy"
+										decoding="async"
+										{@attach whenNear(() => near.add(copy.location_id))}
 									/>
 								</Pressable>
 

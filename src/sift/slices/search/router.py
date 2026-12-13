@@ -125,17 +125,17 @@ async def suggest(
     # With no word being typed, a chosen filter is inserted at the end.
     at = word.at if word else len(q)
 
-    # Matched anywhere in a name, as people type the part they remember.
-    across = await service.suggest_across(viewer, prefix, anywhere=True) if word is not None else []
-
-    # The whole trailing run of words first, since names have spaces; the last word is the fallback.
+    # The whole trailing run of words first, since names have spaces; the last word is asked only
+    # when the run matches nothing. Matched anywhere in a name, as people type the part they recall.
     phrase = phrase_prefix(q)
-    matched_at = at
-    if phrase is not None:
-        wider = await service.suggest_across(viewer, phrase.prefix, anywhere=True)
-        if wider:
-            across = wider
-            matched_at = phrase.at
+    across = (
+        await service.suggest_across(viewer, phrase.prefix, anywhere=True)
+        if phrase is not None
+        else []
+    )
+    matched_at = phrase.at if across and phrase is not None else at
+    if not across and word is not None:
+        across = await service.suggest_across(viewer, prefix, anywhere=True)
 
     return Suggestions(
         replace_from=at,

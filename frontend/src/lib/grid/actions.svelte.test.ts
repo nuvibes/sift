@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
 import { api } from '$lib/api/client';
+import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { collections } from '$lib/library/collections.svelte';
 import { Selection } from '$lib/components/common';
 import { people } from '$lib/people/people.svelte';
@@ -422,6 +423,30 @@ describe('hiding from the bar', () => {
 			['/assets/vault', { body: { asset_ids: ['a', 'b'], vault: true } }]
 		]);
 		expect(mocked.put).not.toHaveBeenCalled();
+	});
+
+	it('tells every wall the files left at the press, before the answer', async () => {
+		let answer: (value: unknown) => void = () => undefined;
+		mocked.post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+		const { actions } = around([file('a')]);
+		const before = filesGone.generation;
+
+		const pressed = actions.hide(['a'], true);
+
+		expect(filesGone.generation).toBe(before + 1);
+		expect(filesGone.last).toEqual(['a']);
+		answer({ ...done, changed: 1 });
+		await pressed;
+	});
+
+	it('has every wall read again when the hide fails', async () => {
+		mocked.post.mockRejectedValue(new Error('down'));
+		const { actions } = around([file('a')]);
+		const before = libraryChanges.generation;
+
+		await actions.hide(['a'], true);
+
+		expect(libraryChanges.generation).toBe(before + 1);
 	});
 });
 

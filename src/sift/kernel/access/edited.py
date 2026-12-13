@@ -82,6 +82,15 @@ CREATE TABLE IF NOT EXISTS asset_edits (
 ) WITHOUT ROWID
 """
 
+#: A file's moments in the order the Edited sort reads them, newest first.
+INDEX_EDITED_AT = "CREATE INDEX IF NOT EXISTS ix_asset_edits_at ON asset_edits(edited_at)"
+
+
+async def index_the_moments(connection: Connection) -> None:
+    """Catalog step 94: the index the Edited sort walks."""
+    await connection.execute(INDEX_EDITED_AT)
+
+
 #: The record tables that carry `edited_at` themselves.
 EDITED_TABLES: tuple[str, ...] = (
     "people",

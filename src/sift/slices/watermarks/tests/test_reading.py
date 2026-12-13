@@ -12,7 +12,7 @@ import pytest
 
 from sift.kernel import lanes
 from sift.kernel.config import Settings
-from sift.slices.watermarks import frames, read, signatures
+from sift.slices.watermarks import frames, read, signatures, spoken
 
 pytestmark = pytest.mark.anyio
 
@@ -170,18 +170,18 @@ def test_the_reader_is_given_a_grown_strip_because_the_finder_answers_with_a_shr
 def test_a_run_of_one_symbol_is_one_letter_and_the_separator_keeps_a_double_apart() -> None:
     """The one thing about the decoder that is not obvious: dropping the separator before the
     repeats are collapsed turns every genuine double letter into a single one."""
-    blank, a, b = 0, 1 + read.ALPHABET.index("a"), 1 + read.ALPHABET.index("b")
-    scores = np.zeros((1, 6, len(read.SYMBOLS)), np.float32)
+    blank, a, b = 0, 1 + spoken.ALPHABET.index("a"), 1 + spoken.ALPHABET.index("b")
+    scores = np.zeros((1, 6, len(spoken.SYMBOLS)), np.float32)
     for at, symbol in enumerate([a, a, a, blank, a, b]):
         scores[0, at, symbol] = 1.0
-    assert read.decode(scores)[0][0] == "aab"
+    assert spoken.decode(scores)[0][0] == "aab"
 
 
 def test_the_alphabet_is_the_publishers_order_and_covers_the_models_outputs() -> None:
-    assert len(read.ALPHABET) == 95
-    assert read.SYMBOLS[0] == ""
-    assert len(read.SYMBOLS) == 97
-    assert read.ALPHABET.startswith("0123456789")
+    assert len(spoken.ALPHABET) == 95
+    assert spoken.SYMBOLS[0] == ""
+    assert len(spoken.SYMBOLS) == 97
+    assert spoken.ALPHABET.startswith("0123456789")
 
 
 # --- the crops --------------------------------------------------------------------------------
@@ -208,17 +208,22 @@ def test_a_crop_is_never_reduced_below_its_own_size_and_never_enlarged_past_use(
 
 def test_the_stacked_picture_is_cut_back_into_the_crops_it_was_made_of() -> None:
     across, down = frames.stacked_size(1920, 1080)
-    raw = bytes(across * down * 3)
-    pieces = frames.unstack(raw, 1920, 1080)
+    raw = bytes(at % 251 for at in range(across * down * 3))
+    stacked = frames.unstack(raw, 1920, 1080)
+    assert stacked is not None and stacked.frame.shape == (down, across, 3)
+    pieces = read.pieces_of(stacked.frame, stacked.layout)
     assert [piece.name for piece in pieces] == ["band", "corner"]
     assert sum(piece.pixels.shape[0] for piece in pieces) == down
     assert pieces[0].pixels.shape[1] == across
+    assert pieces[1].pixels.shape[1] == stacked.layout[1][1] < across
+    below = pieces[0].pixels.shape[0]
+    assert np.array_equal(pieces[1].pixels, stacked.frame[below:, : stacked.layout[1][1]])
 
 
 def test_a_short_read_is_nothing_rather_than_half_a_picture() -> None:
     """What a decoder killed part way through writing leaves. Read as a crop with no text in it,
     it would mark the file as looked at and carrying no mark."""
-    assert frames.unstack(b"\x00" * 30, 1920, 1080) == []
+    assert frames.unstack(b"\x00" * 30, 1920, 1080) is None
 
 
 def test_a_still_is_read_from_the_beginning_and_a_video_a_quarter_of_the_way_in() -> None:
@@ -286,10 +291,11 @@ async def test_a_frame_a_tasks_one_decode_prepared_is_not_read_again(
     ready = media.PreparedFrames()
     ready.put_raw(target, asked, [bytes(asked.frame_bytes)])
     with media.prepared(ready):
-        pieces = await frames.read(
+        stacked = await frames.read(
             target, media_type="image", width=640, height=480, duration_ms=None, settings=settings
         )
-    assert [piece.name for piece in pieces] == ["band", "corner"]
+    assert stacked is not None
+    assert [name for name, _, _ in stacked.layout] == ["band", "corner"]
 
     async def refused(argv: list[str], **rest: object) -> bytes:
         raise ToolFailed("ffmpeg failed: Decode error rate 1", returncode=69, said="")

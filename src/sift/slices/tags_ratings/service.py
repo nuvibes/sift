@@ -350,30 +350,43 @@ class TagService:
         parent: str | None,
         actor: Actor,
     ) -> None:
-        """Write what a tag means, its category, aliases and parent, all replaced whole."""
+        """Write what a tag means, its category, aliases and parent, all replaced whole. The event
+        names only the fields the save changed, each with what it ended up as; a save that changed
+        nothing records nothing."""
         name = await self._name_of(tag_id)
+        before = await self.record_of(tag_id)
         wanted = (parent or "").strip()
         parent_id = await self._parent_named(tag_id, wanted, actor=actor) if wanted else None
         held = await self._alias_moments(tag_id)
+        words = [one for one in dict.fromkeys(one.strip() for one in aliases) if one]
+        held_words = before.get("aliases")
+        after: dict[str, object] = {
+            "description": (description or "").strip() or None,
+            "category": (category or "").strip() or None,
+            "aliases": words,
+            "parent": wanted or None,
+        }
+        moved = {
+            "description": after["description"] != before.get("description"),
+            "category": after["category"] != before.get("category"),
+            # A set: the same words in another order are the same record.
+            "aliases": sorted(words) != sorted(held_words if isinstance(held_words, list) else []),
+            "parent": parent_id != before.get("parent_id"),
+        }
+        changed = {key: value for key, value in after.items() if moved[key]}
         async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
             await self._write_record(
                 connection, tag_id, description, category, aliases, held=held, now=self._now()
             )
             await connection.execute(_SET_TAG_PARENT, (parent_id, tag_id))
-            # Replaced whole, so the payload says what the tag ended up with.
-            await record_event(
-                connection,
-                actor=actor,
-                verb="edited",
-                subject=Subject(kind="tag", id=tag_id, name=name),
-                payload=json.dumps(
-                    {
-                        "aliases": [one for one in aliases if one.strip()],
-                        "category": category,
-                        "parent": wanted or None,
-                    }
-                ),
-            )
+            if changed:
+                await record_event(
+                    connection,
+                    actor=actor,
+                    verb="edited",
+                    subject=Subject(kind="tag", id=tag_id, name=name),
+                    payload=json.dumps(changed),
+                )
 
     async def _parent_named(self, tag_id: str, wanted: str, *, actor: Actor) -> str:
         """The tag a typed parent names, made when it names none. Raises `TagLoop`."""

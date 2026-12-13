@@ -16,17 +16,17 @@
 	import { canPreview, HoverPreviews } from '$lib/grid/hover-preview.svelte';
 	import { aspectOf } from '$lib/grid/justify';
 	import {
-		findSimilar,
 		SEMANTIC_ENABLED_KEY,
 		type SimilarItem,
 		type SimilarPage
 	} from '$lib/search/semantic.svelte';
+	import { lookalikes } from '$lib/player/lookalikes';
 	import SettingLink from '$lib/components/common/SettingLink.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { fetchSettingValues } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { likeWall } from '$lib/search/like';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 
 	interface Props {
 		id: string;
@@ -54,17 +54,50 @@
 	/* A string, so a replaced record object does not re-run everything for the same file. */
 	const heldId = $derived(id);
 
+	/* Asked only once the place it would stand in comes near the screen: the strip sits under
+	   the picture, and a file opened, or stepped past with Next and Previous, without anybody
+	   scrolling down to it would otherwise ask for its lookalikes every time. Somewhere with no
+	   observer asks at once. */
+	const SEEN_AHEAD = '0px 0px 300px 0px';
+	let seen = $state(typeof IntersectionObserver === 'undefined');
+
+	function watchSeen(element: Element): (() => void) | undefined {
+		if (typeof IntersectionObserver === 'undefined') return undefined;
+		const observer = new IntersectionObserver(
+			(entries) => (seen = entries[entries.length - 1].isIntersecting),
+			{ rootMargin: SEEN_AHEAD }
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}
+
+	/** The file whose lookalikes were asked for, so scrolling past again asks nothing. */
+	let askedFor: string | null = null;
+
+	/* The read on its way, called off when the file changes or the strip goes. */
+	let asking: AbortController | null = null;
+	onDestroy(() => asking?.abort());
+
 	$effect(() => {
-		// Anything held for the last file goes first.
 		const asked = heldId;
-		page = null;
+		// Anything held for the last file goes first, and its read with it.
+		untrack(() => {
+			if (askedFor === asked) return;
+			page = null;
+			askedFor = null;
+			asking?.abort();
+			asking = null;
+		});
+		if (!seen || askedFor === asked) return;
+		askedFor = asked;
+		const call = (asking = new AbortController());
 		void (async () => {
 			try {
-				const found = await findSimilar(asked);
+				const found = await lookalikes(asked, call.signal);
 				if (asked === heldId) page = found;
 			} catch {
-				// A feature nobody switched on: the strip simply does not appear.
-				if (asked === heldId) page = null;
+				// Called off, or a feature nobody switched on: the strip simply does not appear.
+				if (asked === heldId && !call.signal.aborted) page = null;
 			}
 		})();
 	});
@@ -118,7 +151,10 @@
 	</Tooltip>
 {/snippet}
 
-{#if cannotCompare || items.length > 0}
+<!-- Where the strip would begin, watched for coming near the screen. Out of the flow, so it takes
+     no room and no gap; empty, so it has no size. -->
+<span class="watch" aria-hidden="true" {@attach watchSeen}
+></span>{#if cannotCompare || items.length > 0}
 	<section class="similar">
 		<!-- The heading is a link to the whole answer. -->
 		<Fold
@@ -181,6 +217,10 @@
 {/if}
 
 <style>
+	.watch {
+		position: absolute;
+	}
+
 	.similar {
 		display: flex;
 		flex-direction: column;

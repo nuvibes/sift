@@ -1543,7 +1543,7 @@ describe('looking closer at a moving picture', () => {
  * The wall bar's aim report, on the two surfaces that do not want it.
  *
  * `PlayerBar` has `onaim` for Theater: pointing at a verb washes the cell it is about to act on,
- * because a wall has up to nine and nothing on the bar says which. The full-size player and the
+ * because a wall has up to four and nothing on the bar says which. The full-size player and the
  * mini panel hand it nothing, since there is one thing on screen.
  *
  * `aims` is an empty object when `onaim` is absent, so the controls on those two surfaces carry no

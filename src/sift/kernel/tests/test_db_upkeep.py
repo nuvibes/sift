@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+import time
 from pathlib import Path
 
 import pytest
@@ -97,7 +100,7 @@ async def test_a_failed_fold_does_not_take_the_keeper_down(
 
     tried_again = asyncio.Event()
 
-    async def angry() -> tuple[bool, int]:
+    async def angry(**_asked: object) -> tuple[bool, int]:
         nonlocal calls
         calls += 1
         if calls >= 2:
@@ -194,7 +197,7 @@ async def test_a_log_that_could_not_be_started_over_is_a_quiet_line_and_not_a_fa
         db_writer.log, "debug", lambda event, **fields: said_lines.append((event, fields))
     )
 
-    async def busy() -> tuple[bool, int]:
+    async def busy(**_asked: object) -> tuple[bool, int]:
         return False, 12
 
     monkeypatch.setattr(database, "fold_the_log_back", busy)
@@ -220,7 +223,7 @@ async def test_a_keeper_told_to_stop_before_it_starts_does_nothing_at_all(
     await database.connect()
     folds = 0
 
-    async def counted() -> tuple[bool, int]:
+    async def counted(**_asked: object) -> tuple[bool, int]:
         nonlocal folds
         folds += 1
         return True, 0
@@ -377,7 +380,9 @@ async def test_a_log_copied_back_is_written_over_rather_than_grown(tmp_path: Pat
         for _ in range(200):
             await database.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
         one_burst = log_file.stat().st_size
-        pages, copied = await database.copy_the_log_back()
+        copied_back = await database.copy_the_log_back()
+        assert copied_back is not None
+        pages, copied = copied_back
         assert pages == copied > 0, "everything in the log was copied"
         for _ in range(200):
             await database.execute("INSERT INTO wide (blob) VALUES (?)", ("y" * 4000,))
@@ -398,13 +403,13 @@ async def test_the_keeper_copies_a_grown_log_and_folds_only_while_the_writer_is_
     copied = asyncio.Event()
     folded = asyncio.Event()
 
-    async def copy() -> tuple[int, int]:
+    async def copy(**_asked: object) -> tuple[int, int]:
         nonlocal copies
         copies += 1
         copied.set()
         return 0, 0
 
-    async def fold() -> tuple[bool, int]:
+    async def fold(**_asked: object) -> tuple[bool, int]:
         nonlocal folds
         folds += 1
         folded.set()
@@ -428,25 +433,159 @@ async def test_the_keeper_copies_a_grown_log_and_folds_only_while_the_writer_is_
         await database.close()
 
 
-async def test_a_log_the_writer_keeps_growing_is_copied_again_without_the_lock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Each copy finds the writer added more: copied again beside the writer up to the cap of
-    tries, and left for a later look rather than taken under the lock while under the page cap."""
-    from sift.kernel import db_upkeep
-
+@pytest.mark.unit
+async def test_the_copy_waits_its_turn_behind_a_write(tmp_path: Path) -> None:
+    """The log is copied back on the writer and between its transactions, never beside one."""
     database = Database(tmp_path / "test.sqlite3")
     await database.connect()
     try:
-        pages = iter([100, 600, 1_100])
+        await database.execute("CREATE TABLE wide (id INTEGER PRIMARY KEY, blob TEXT)")
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
+            # Another task's, as the keeper is: not inside this write.
+            copying = asyncio.create_task(
+                database.copy_the_log_back(), context=contextvars.Context()
+            )
+            await asyncio.sleep(0.05)
+            assert not copying.done(), "it copied while a write was open"
+        copied_back = await asyncio.wait_for(copying, timeout=5.0)
+        assert copied_back is not None
+        pages, copied = copied_back
+        assert pages == copied > 0
+    finally:
+        await database.close()
 
-        async def growing(_connection: object) -> tuple[int, int]:
-            return next(pages), 100
 
-        monkeypatch.setattr(db_upkeep, "_copy_back", growing)
-        monkeypatch.setattr(db_upkeep, "_MOST_LOG_COPIES", 2)
-        monkeypatch.setattr(db_upkeep, "_COPY_UNDER_GUARD_PAGES", 10)
-        assert await database.copy_the_log_back() == (1_100, 100)
+@pytest.mark.unit
+async def test_a_checkpoint_is_never_started_while_a_write_waits(tmp_path: Path) -> None:
+    """Most of a checkpoint is its flush to disk, and every write queues behind it: the keeper's
+    ordinary turns are taken only while no write is held or waiting."""
+    database = Database(tmp_path / "test.sqlite3")
+    await database.connect()
+    started: list[str] = []
+    real = database._checkpoint
+
+    async def watched(mode: str, *, between_writes: bool = False) -> object:
+        answer = await real(mode, between_writes=between_writes)  # type: ignore[arg-type]
+        if answer is not None:
+            started.append(mode)
+        return answer
+
+    database._checkpoint = watched  # type: ignore[assignment,method-assign]
+    stop = asyncio.Event()
+    try:
+        await database.execute("CREATE TABLE wide (id INTEGER PRIMARY KEY, blob TEXT)")
+        for _ in range(20):
+            await database.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
+        keeper = asyncio.create_task(
+            keep_the_log_folded(database, stop, interval=0.02, look=0.005, copy_at=1),
+            context=contextvars.Context(),
+        )
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
+            await asyncio.sleep(0.1)
+            assert started == [], "a checkpoint began while a write was held"
+            assert await database.copy_the_log_back(between_writes=True) is None
+        await asyncio.sleep(0.1)
+        assert started, "and one is taken once the writes let it"
+        stop.set()
+        await keeper
+    finally:
+        await database.close()
+
+
+@pytest.mark.unit
+async def test_a_closed_database_is_whole_in_its_own_file(tmp_path: Path) -> None:
+    """A restore copies the closed file and deletes its log: every write must be in the file by
+    then, folded by the writer as the last connection open."""
+    database = Database(tmp_path / "closed.sqlite3", readers=4)
+    await database.connect()
+    await database.execute("CREATE TABLE wide (id INTEGER PRIMARY KEY, blob TEXT)")
+    for _ in range(50):
+        await database.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
+    await database.fetch_all("SELECT count(*) FROM wide")
+    await database.close()
+    log_file = tmp_path / "closed.sqlite3-wal"
+    assert not log_file.exists() or log_file.stat().st_size == 0
+    alone = tmp_path / "alone.sqlite3"
+    alone.write_bytes((tmp_path / "closed.sqlite3").read_bytes())
+    connection = sqlite3.connect(alone)
+    try:
+        assert connection.execute("SELECT count(*) FROM wide").fetchone()[0] == 50
+    finally:
+        connection.close()
+
+
+@pytest.mark.unit
+async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path) -> None:
+    """Starting the log over needs every reader on the newest picture; one on an older picture
+    turns the fold away at once rather than keep every write waiting behind it."""
+    database = Database(tmp_path / "held.sqlite3")
+    await database.connect()
+    await database.checked()
+    reader = sqlite3.connect(f"{(tmp_path / 'held.sqlite3').as_uri()}?mode=ro", uri=True)
+    try:
+        await database.execute("CREATE TABLE wide (id INTEGER PRIMARY KEY, blob TEXT)")
+        await database.execute("INSERT INTO wide (blob) VALUES (?)", ("x" * 4000,))
+        reader.execute("BEGIN")
+        reader.execute("SELECT count(*) FROM wide").fetchall()
+        for _ in range(20):
+            await database.execute("INSERT INTO wide (blob) VALUES (?)", ("y" * 4000,))
+        began = time.monotonic()
+        folded, remaining = await database.fold_the_log_back()
+        assert time.monotonic() - began < 2.0, "the writer waited for the reader"
+        assert not folded and remaining > 0
+    finally:
+        reader.close()
+        await database.close()
+
+
+@pytest.mark.unit
+async def test_the_log_stays_small_under_sustained_writes(tmp_path: Path) -> None:
+    """Writers and readers busy together, the keeper copying in turns of the writer's: the log is
+    folded back as it goes and never grows to the size of everything written."""
+    database = Database(tmp_path / "busy.sqlite3", readers=4)
+    await database.connect()
+    log_file = tmp_path / "busy.sqlite3-wal"
+    stop = asyncio.Event()
+    keeper_stop = asyncio.Event()
+    largest = 0
+    row = "x" * 8_000
+    try:
+        await database.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, payload TEXT)")
+        for one in range(20):
+            await database.execute("INSERT INTO jobs VALUES (?, ?)", (one, row))
+
+        async def beat(one: int) -> None:
+            for _ in range(60):
+                await database.execute("UPDATE jobs SET payload = ? WHERE id = ?", (row, one))
+                await asyncio.sleep(0)
+
+        async def read() -> None:
+            while not stop.is_set():
+                await database.fetch_all("SELECT id, length(payload) FROM jobs")
+                await asyncio.sleep(0)
+
+        async def measure() -> None:
+            nonlocal largest
+            while not stop.is_set():
+                largest = max(largest, db_module._log_bytes(database.path))
+                await asyncio.sleep(0.002)
+
+        keeper = asyncio.create_task(
+            keep_the_log_folded(
+                database, keeper_stop, interval=10.0, look=0.005, copy_at=256 * 1024
+            )
+        )
+        watchers = [asyncio.create_task(read()) for _ in range(3)]
+        watchers.append(asyncio.create_task(measure()))
+        await asyncio.gather(*(beat(one) for one in range(20)))
+        stop.set()
+        keeper_stop.set()
+        await asyncio.gather(keeper, *watchers)
+        written = 20 * 60 * len(row)
+        assert largest < written / 4, (largest, written)
+        assert log_file.stat().st_size < written / 4
     finally:
         await database.close()
 
@@ -458,7 +597,7 @@ async def test_a_look_under_the_copy_point_copies_nothing(
     await database.connect()
     copies: list[int] = []
 
-    async def counted() -> tuple[int, int]:
+    async def counted(**_asked: object) -> tuple[int, int]:
         copies.append(1)
         return 0, 0
 

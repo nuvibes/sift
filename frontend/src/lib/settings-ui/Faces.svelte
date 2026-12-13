@@ -9,6 +9,7 @@
 		LabelledRow,
 		MoreAbout,
 		NarrowBox,
+		Pager,
 		Problem,
 		ProgressBar,
 		Scroller,
@@ -42,7 +43,6 @@
 		fetchModels,
 		forgetFaces,
 		regroupFaces,
-		knownPeople,
 		type KnownPerson,
 		startersOffer,
 		useStarters,
@@ -54,7 +54,7 @@
 	import { exportPack, importPack, type PackImported } from '$lib/people/fingerprint-packs';
 	import type { WaitingFingerprints } from '$lib/people/fingerprint-offers';
 	import { folderImport } from '$lib/people/folder-import.svelte';
-	import { refusedMark } from '$lib/swap/refused';
+	import { KnownList } from './known-list.svelte';
 	// The download is followed OUTSIDE this component.
 	import { modelFetch } from '$lib/people/faces-runs.svelte';
 	import { faceRemoval } from '$lib/jobs/watch-removal.svelte';
@@ -174,28 +174,10 @@
 	}
 	let packError = $state<string | null>(null);
 
-	/* Who Sift can already identify, re-read on every keystroke: the reference gallery can be
-	 * hundreds of People, and the server is what knows which of them have faces attached. */
-	let known = $state<KnownPerson[]>([]);
-	let knownTotal = $state(0);
+	/* Who Sift can already identify (`KnownList`), searched by the box above the list. */
 	let lookingFor = $state('');
-	let knownLoaded = $state(false);
-	let knownFailed = $state(false);
-	let knownDeclined = $state<string | null>(null); // the server's sentence while it is off
-
-	async function readKnown() {
-		try {
-			const answer = await knownPeople(lookingFor.trim());
-			known = answer.items;
-			knownTotal = answer.total;
-			knownDeclined = answer.declined ?? null;
-			knownLoaded = true;
-			knownFailed = false;
-		} catch {
-			knownLoaded = false;
-			knownFailed = true;
-		}
-	}
+	const knownList = new KnownList();
+	const readKnown = () => knownList.read(lookingFor.trim());
 
 	/* Starter pictures: counted before the press, which asks a stash-box for each. */
 	let starterPeople = $state<number | null>(null);
@@ -264,10 +246,8 @@
 	}
 	/* How many the file would carry. A person known by starter pictures alone has nothing of their
 	   own to export, and one kept local or out of swaps is refused, as a swap refuses them. */
-	const shareable = $derived(
-		known.filter((one) => one.id && one.faces > 0 && !refusedMark(one)).length
-	);
-	const exportable = $derived(knownLoaded && shareable + (waitingCarried ?? 0) > 0);
+	const shareable = $derived(knownList.shareable);
+	const exportable = $derived(knownList.loaded && shareable + (waitingCarried ?? 0) > 0);
 
 	/* A folder import that ends changes both lists the export row counts. */
 	let importSeen = folderImport.outcome;
@@ -542,11 +522,11 @@
 				oninput={() => void readKnown()}
 			/>
 
-			{#if knownDeclined}
-				<Empty scope="block">{knownDeclined}</Empty>
-			{:else if !knownLoaded}
+			{#if knownList.declined}
+				<Empty scope="block">{knownList.declined}</Empty>
+			{:else if !knownList.loaded}
 				<Problem message="Couldn't load this list." />
-			{:else if known.length === 0}
+			{:else if knownList.people.length === 0}
 				<Empty scope="block">
 					{lookingFor.trim()
 						? `No one matches "${lookingFor.trim()}".`
@@ -554,8 +534,8 @@
 				</Empty>
 			{:else}
 				<p class="quiet small">
-					{knownTotal}
-					{knownTotal === 1 ? 'person' : 'people'}.
+					{knownList.total}
+					{knownList.total === 1 ? 'person' : 'people'}.
 				</p>
 				<!--
 					The name goes to that person's own page. Reading this list is almost always
@@ -573,7 +553,7 @@
 						     needs is given on a box inside it, as the Scroller asks. -->
 						<div class="known-room">
 							<DataRows
-								items={known}
+								items={knownList.onPage}
 								key={(person: KnownPerson) => person.id || person.name}
 								label={COPY.lists.people.name}
 								columns={KNOWN_COLUMNS}
@@ -602,6 +582,7 @@
 						</div>
 					</Scroller>
 				</div>
+				{#if knownList.paged}<Pager {...knownList.pager} />{/if}
 				<!--
 					What the Confirmed faces column counts, folded under the numbers it explains.
 				-->
@@ -711,9 +692,9 @@
 						>{consentEntry?.label ?? ENABLED_KEY}</SettingLink
 					>{COPY.pack.exportNeedsSwitch[1]}
 				</p>
-			{:else if knownFailed || waitingFailed}
+			{:else if knownList.failed || waitingFailed}
 				<p class="status">{COPY.pack.couldNotRead}</p>
-			{:else if knownLoaded && waitingCarried !== null && !lookingFor.trim()}
+			{:else if knownList.loaded && waitingCarried !== null && !lookingFor.trim()}
 				<p class="status">{COPY.pack.known(shareable, waitingCarried)}</p>
 			{/if}
 		</ActionRow>

@@ -187,12 +187,13 @@ _UNFINISHED_BY_TYPE = (
 
 # What ends a pass (`Ledger.settle`): the same, less rows put off to later, which begin the next
 # run, and while a job has the queue to itself, all but what runs and its own kind. The tallies,
-# less the few put off (`ix_jobs_queued_later`), which no tally can tell from the rest.
+# less the few put off (`ix_jobs_queued_later`), which no tally can tell from the rest. Named, as
+# the claim names it: sampled statistics can price the state index cheaper on a long queue.
 _DUE_BY_TYPE = """
 SELECT type, SUM(n) AS pending FROM (
   SELECT type, state, n FROM job_tallies WHERE state IN ('queued', 'running', 'blocked')
   UNION ALL
-  SELECT type, 'queued', -COUNT(*) FROM jobs
+  SELECT type, 'queued', -COUNT(*) FROM jobs INDEXED BY ix_jobs_queued_later
    WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > :now GROUP BY type
 )
  WHERE :everything OR state = 'running' OR type IN (SELECT value FROM json_each(:alone))
@@ -226,6 +227,9 @@ SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_r
    AND json_type(payload, '$.root_id') = 'text'
    AND json_type(payload, '$.asset_id') IS NULL
 """
+
+#: The key of a walk's `to_read` that holds the bytes of its files still to read, beside the kinds.
+TO_READ_BYTES = "bytes"
 
 # A walk's files still to read by kind: while it waits, or while this worker holds it.
 _SET_TO_READ = (
@@ -494,22 +498,34 @@ class Reads(QueueCore):
         for row in rows:
             answer.uncounted += int(row["uncounted"])
             kinds = json.loads(row["to_read"]) if row["to_read"] else {}
+            nbytes = kinds.pop(TO_READ_BYTES, None)
             whole = sum(kinds.values())
+            left = whole if row["left"] is None else float(row["left"])
             for kind, files in kinds.items():
                 if files > 0:
-                    left = whole if row["left"] is None else float(row["left"])
                     share = left * files / whole
                     answer.by_kind[kind] = answer.by_kind.get(kind, 0.0) + share
+            if nbytes is not None and whole > 0:
+                # The bytes were written with the kinds: what is left of them, as of the files.
+                answer.bytes += nbytes * min(1.0, max(0.0, left / whole))
+                answer.sized += max(0.0, min(left, whole))
         return answer
 
     async def set_to_read(
-        self, job_id: str, kinds: Mapping[str, int], *, worker_id: str | None = None
+        self,
+        job_id: str,
+        kinds: Mapping[str, int],
+        *,
+        worker_id: str | None = None,
+        nbytes: int | None = None,
     ) -> bool:
-        """Write a walk's files still to read by kind, while it waits or while `worker_id` holds it."""
+        """Write a walk's files still to read by kind, and their bytes, while it waits or while
+        `worker_id` holds it."""
+        kept: dict[str, int] = dict(kinds)
+        if nbytes is not None:
+            kept[TO_READ_BYTES] = max(0, nbytes)
         async with self._writing() as connection:
-            rows = await _fetch(
-                connection, _SET_TO_READ, (json.dumps(dict(kinds)), job_id, worker_id)
-            )
+            rows = await _fetch(connection, _SET_TO_READ, (json.dumps(kept), job_id, worker_id))
         return bool(rows)
 
     async def unfinished_among(self, job_ids: Sequence[str]) -> set[str]:

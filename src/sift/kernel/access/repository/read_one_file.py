@@ -25,6 +25,7 @@ from sift.kernel.access.repository.views import (
     _is_object_id,
 )
 from sift.kernel.access.viewer import Viewer
+from sift.kernel.archives import ArchiveRefused
 from sift.kernel.content import (
     Asset,
     DerivativeKind,
@@ -192,15 +193,19 @@ class OneFileReads(RepositoryCore):
 
     async def locate(self, viewer: Viewer, asset_id: str) -> Path | None:
         """The file to serve for an asset this viewer may have, or None: the scoped way from an
-        asset to a path, so no slice needs the content store. The first present copy wins; None is
-        "not allowed" and "nowhere to read it" alike."""
+        asset to a path, so no slice needs the content store. The first present copy that can be
+        read wins, so an archive that is gone or unreadable passes to the next copy; None is "not
+        allowed" and "nowhere to read it" alike."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
         for row in rows:
             location = location_from_row(row)
             if location.status is LocationStatus.PRESENT:
-                return await self._content.path_of(location)
+                try:
+                    return await self._content.path_of(location)
+                except ArchiveRefused:
+                    continue
         return None
 
     async def locate_derivative(

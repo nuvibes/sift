@@ -11,7 +11,7 @@
 	import { thumbUrl } from '$lib/entity/art';
 	import { runNowVerb, type Verb } from '$lib/grid/verbs';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
-	import FileActions from '$lib/components/FileActions.svelte';
+	import FileActions, { askOrganize, type OrganizeAsk } from '$lib/components/FileActions.svelte';
 	import FileRecordPanel from '$lib/components/FileRecordPanel.svelte';
 	import FileBandRows from '$lib/components/FileBandRows.svelte';
 	import { FileBand } from '$lib/components/file-band.svelte';
@@ -199,6 +199,8 @@
 	const band = new FileBand(() => id);
 
 	let failed = $state(false);
+	/* The Options menu's read, begun with the file's and once per file (a rename puts its own). */
+	let organizing = $state.raw<OrganizeAsk | null>(null);
 
 	/* The name on disk, else the one it came in under: all there is when no copy can be read. */
 	const label = $derived(asset ? (asset.filename ?? asset.original_filename ?? null) : null);
@@ -362,7 +364,8 @@
 		file: { media_type: string },
 		canOrganize: boolean,
 		rename: () => void,
-		undo: (() => void) | null
+		undo: (() => void) | null,
+		undoLabel: string
 	): Verb[] {
 		const verbs: Verb[] = [];
 		if (canOrganize) {
@@ -377,7 +380,7 @@
 		if (undo) {
 			verbs.push({
 				id: 'undo-move',
-				label: 'Undo move',
+				label: undoLabel,
 				icon: 'settings_backup_restore',
 				group: 'change',
 				run: undo
@@ -462,6 +465,7 @@
 		thread.reset();
 		if (recordTab === 'history') void thread.load(id, () => id);
 		const held = takeRecord(wanted);
+		if (organizing?.id !== wanted) organizing = askOrganize(wanted);
 		askedAt = bellsRung();
 		band.step(() => {
 			void thread.load(wanted, () => id);
@@ -474,11 +478,15 @@
 			if (wanted !== id) return;
 			asset = loaded;
 			onloaded?.(loaded);
+			// A hidden file draws no picture, so the panel has none to wait for.
+			if (loaded.concealed) band.pictured();
 			/* A still times its own dwell and reports it when left, so a picture counts as viewed. */
 			if (loaded.media_type !== 'video') sitting.start(wanted, panelPlace(wanted));
 		} catch {
 			// A 404 covers both "gone" and "not yours", and says the same thing either way.
-			if (wanted === id) failed = true;
+			if (wanted !== id) return;
+			failed = true;
+			band.pictured();
 		}
 	}
 
@@ -604,6 +612,7 @@
 						{onopen}
 						{onplayedthrough}
 						onstarted={() => (band.pictured(), onstarted?.())}
+						onnoframe={() => band.pictured()}
 						{seekTo}
 						{place}
 						onplan={(next) => (plan = next)}
@@ -714,13 +723,15 @@
 							rating={file.rating}
 							oCount={file.o_count}
 						/>
+						<!-- Not held for the picture: its one small read is what the Options menu's rows
+						     need, unlike the panel's dozen, and it is begun beside the file's own. -->
 						<FileActions
 							id={shownId}
-							held={band.settled !== shownId}
 							filename={label}
+							first={organizing}
 							onrenamed={() => void load()}
 						>
-							{#snippet children({ canOrganize, rename, undo })}
+							{#snippet children({ canOrganize, rename, undo, undoLabel })}
 								<!-- One control, two doors: what somebody came to press, and the rarer verbs. A phone's
 								     bar gives each its own square, with Share and Show info between. -->
 								{#if phoneWidth.yes}
@@ -767,7 +778,7 @@
 												...listed,
 												...enriching,
 												...changing,
-												...ownVerbs(file, canOrganize, rename, undo),
+												...ownVerbs(file, canOrganize, rename, undo, undoLabel),
 												...destroys
 											]}
 											ids={on}
@@ -793,7 +804,7 @@
 													...listed,
 													...enriching,
 													...changing,
-													...ownVerbs(file, canOrganize, rename, undo),
+													...ownVerbs(file, canOrganize, rename, undo, undoLabel),
 													...destroys
 												]}
 												ids={on}

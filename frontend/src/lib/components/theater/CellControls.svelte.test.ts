@@ -1,6 +1,6 @@
 /* WHAT THE BAR IS ABOUT TO ACT ON, SAID ON THE WALL.
  *
- * One bar drives whichever cell is chosen, out of up to nine on screen, and nothing on the bar
+ * One bar drives whichever cell is chosen, out of up to four on screen, and nothing on the bar
  * itself can say which one: the answer is a rectangle somewhere else entirely. The filter button
  * washes its target; everything else here that acts on a cell must too, or the same press could
  * land on a different picture from the one somebody had in mind.
@@ -141,23 +141,6 @@ describe('pointing at a verb on the wall bar', () => {
 		point(button);
 		expect(wall.aiming).toBe('every');
 	});
-
-	it('says nothing for a control that is about the WALL rather than about a cell', () => {
-		// Center stage's mode is a property of the wall: no cell changes, so no cell is washed. A
-		// mark that appears for everything means nothing.
-		const wall = draw();
-		wall.addPreview();
-		flushSync();
-		control('More controls').click();
-		flushSync();
-		const mode = host.querySelector(
-			'button[aria-label="A preview comes up when you double-click it"]'
-		) as HTMLElement | null;
-		if (!mode) throw new Error('the mode control was not drawn');
-
-		point(mode);
-		expect(wall.aiming, 'a control that changes no cell washed one').toBeNull();
-	});
 });
 
 /*
@@ -290,7 +273,7 @@ describe('the control that plays something else', () => {
 /*
  * THE DRAWER IS ONE SHAPE.
  *
- * Save as Loop, Quality and Center stage's mode each apply only some of the time. Drawn only then,
+ * Save as Loop and Quality each apply only some of the time. Drawn only then,
  * the drawer would grow and shrink between a video and a GIF and every icon after them would move. They are
  * always drawn and dimmed with the reason as their label instead.
  */
@@ -389,10 +372,10 @@ describe('the drawer keeps one shape', () => {
 		expect(wall.cells[0].endBehaviour).not.toBe('loop_all');
 	});
 
-	it('draws all fourteen, Clip then Screenshot first, the four that do not apply dimmed with the reason', () => {
+	it('draws all thirteen, Clip then Screenshot first, the three that do not apply dimmed with the reason', () => {
 		draw();
 		const all = drawer();
-		expect(all).toHaveLength(14);
+		expect(all).toHaveLength(13);
 		// Where the player's drawer keeps them, and through the same two controls. Nothing is
 		// playing in this cell, so Clip says so rather than going.
 		expect(all[0].getAttribute('aria-label')).toBe('Nothing is playing to clip');
@@ -402,12 +385,11 @@ describe('the drawer keeps one shape', () => {
 		expect(off).toEqual([
 			'Nothing is playing to clip',
 			'Mark both ends of a loop to save it',
-			'This file has one size',
-			'Previews come with a Stage View layout'
+			'This file has one size'
 		]);
 	});
 
-	it('is the same fourteen once a clip has sizes, and once the wall has a strip', () => {
+	it('is the same thirteen once a clip has sizes', () => {
 		const wall = draw();
 		const cell = wall.all[0];
 		cell.plan = {
@@ -418,16 +400,8 @@ describe('the drawer keeps one shape', () => {
 			]
 		} as unknown as NonNullable<typeof cell.plan>;
 		flushSync();
-		expect(drawer()).toHaveLength(14);
+		expect(drawer()).toHaveLength(13);
 		expect(control('Quality').hasAttribute('disabled')).toBe(false);
-
-		// A strip starts its previews, which moves every cell's plan on; the mode is what is asked.
-		wall.addPreview();
-		flushSync();
-		expect(host.querySelectorAll('.tray .panel button')).toHaveLength(14);
-		expect(control('A preview comes up when you double-click it').hasAttribute('disabled')).toBe(
-			false
-		);
 	});
 });
 

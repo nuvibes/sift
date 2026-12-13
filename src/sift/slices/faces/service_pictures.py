@@ -43,6 +43,16 @@ class PicturesMixin(FaceServiceBase):
 
         return await asyncio.to_thread(located)
 
+    async def stored_picture(self, crop_path: str) -> Path | None:
+        """The file a stored crop names, or None where it is gone; checks no permission, so
+        `see_crop` comes first."""
+
+        def located() -> Path | None:
+            picture = self._store.resolve(crop_path)
+            return picture if picture.is_file() else None
+
+        return await asyncio.to_thread(located)
+
     async def cover_file(self, track_id: str) -> Path | None:
         """A display-sized picture of this face, cut from its frame once and kept, or None, where
         the caller falls back to the recognizer's square."""

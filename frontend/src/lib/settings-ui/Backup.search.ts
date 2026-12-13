@@ -31,9 +31,16 @@ export const COPY = {
 		/* The Sift app on that computer opens the folder; anywhere else, a copy comes to this device. */
 		show: 'Show in folder',
 		copy: 'Download a copy',
-		copyLabel: (name: string) => `Download a copy of ${name}`
+		copyLabel: (name: string) => `Download a copy of ${name}`,
+		/* While the task runs: the share of its bytes written, as the Duplicate says its copy. */
+		saving: (percent: number) => `Backing up\u{2026} ${percent}%`,
+		/* Before the first byte is packed (the database copied and checked first): no figure yet. */
+		starting: 'Backing up\u{2026}',
+		lost: "Couldn't follow the backup. Tasks shows how it's going."
 	},
-	/** What the next file holds, read from the disk: `parts` is empty until the sizes are in. */
+	/** In place of a folder's size not measured yet, as Storage folders says it. */
+	measuring: 'measuring',
+	/** What the next file holds, read from the disk: `parts` is empty until the list is in. */
 	fileHolds: (parts: string) =>
 		`One file in the backup folder, beside the automatic backups, which Sift never deletes by itself. It holds the database${parts ? `, plus ${parts}` : ''}. On another device, you can download a copy once it's saved.`,
 	automatic: 'Automatic backups',

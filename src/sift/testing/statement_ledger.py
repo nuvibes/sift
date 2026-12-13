@@ -17,7 +17,7 @@ import re
 import sqlite3
 import tempfile
 from collections.abc import Awaitable, Callable, Iterator, MutableMapping
-from contextlib import contextmanager
+from contextlib import AsyncExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,12 +26,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.kernel.access import Repository
+from sift.kernel import workbench
+from sift.kernel.access import Repository, visibility_refill
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.db import LIBRARY_SIZED_TABLES, Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.wiring import DATABASE, part_of_app
 from sift.main import create_app
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
@@ -52,7 +54,8 @@ HELD_GROWTH = 1.5
 
 #: What a statement may be priced by, and the growth each allows: a page holds; the rest grow
 #: with the library, which is four times bigger at the second size, and the largest Photo Set
-#: 6.2 times.
+#: 6.2 times. `viewer` is the asking user's own rows (hearts, views, ratings, a guest's files),
+#: four times as many at the second size: held to them by `viewer_priced`.
 SUBJECTS = {
     "page": HELD_GROWTH,
     "file": 4.4,
@@ -60,7 +63,12 @@ SUBJECTS = {
     "folder": 4.4,
     "photo_set": 6.8,
     "library": 4.4,
+    "viewer": 4.4,
 }
+
+#: The walk that prices `viewer`: the smaller library with its users' own rows as many times as
+#: the larger library has them, so the pair differs in the viewer's rows and not the library.
+VIEWER_ROWS = SIZES[1] / SIZES[0]
 
 RECORD = Path(__file__).resolve().parents[3] / "tests" / "gates" / "data" / "statement_ledger.json"
 
@@ -167,7 +175,7 @@ def _everyones_reads(lib: FixtureLibrary, who: str) -> dict[str, str]:
     """What a screen reads on open, asked as the admin and as a guest alike: a file by id is one
     the asker is shown."""
     asset, video = (lib.guest_asset, lib.guest_video) if who == "guest" else (lib.asset, lib.video)
-    reads = {
+    return {
         "GET /api/auth/me": "/api/auth/me",
         "GET /api/settings": "/api/settings",
         "GET /api/settings/interface": "/api/settings/interface",
@@ -179,6 +187,70 @@ def _everyones_reads(lib: FixtureLibrary, who: str) -> dict[str, str]:
         "GET /api/library/folders": "/api/library/folders",
         "GET /api/library/roots": "/api/library/roots",
         "GET /api/insights/recaps": "/api/insights/recaps",
+        **_walls(lib),
+        "GET /api/people": "/api/people?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
+        "GET /api/tags": "/api/tags?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
+        "GET /api/sites": "/api/sites?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
+        "GET /api/collections": (
+            "/api/collections?prefix=&anywhere=true&sort=largest&limit=60&offset=0"
+        ),
+        "GET /api/photo-sets": (
+            "/api/photo-sets?prefix=&anywhere=true&limit=24&offset=0&sort=largest"
+        ),
+        "GET /api/songs": "/api/songs?prefix=&anywhere=true&limit=16&offset=0&sort=largest",
+        "GET /api/people/{id}": f"/api/people/{lib.person}",
+        "GET /api/related/person/{id}": f"/api/related/person/{lib.person}",
+        "GET /api/related/site/{id}": f"/api/related/site/{lib.site}",
+        "GET /api/related/tag/{id}": f"/api/related/tag/{lib.tag}",
+        "GET /api/related/collection/{id}": f"/api/related/collection/{lib.collection}",
+        "GET /api/related/photo_set/{id}": f"/api/related/photo_set/{lib.photo_set}",
+        "GET /api/related/song/{id}": f"/api/related/song/{lib.song}",
+        "GET /api/insights": "/api/insights?period=day",
+        "GET /api/downloads": "/api/downloads?limit=50&offset=0&show=all&sort=newest",
+        **_file_reads(asset, video),
+        **_facet_reads(lib),
+    }
+
+
+def _file_reads(asset: str, video: str) -> dict[str, str]:
+    """What a file's own page reads, of a file the asker is shown."""
+    return {
+        "GET /api/assets/{id}": f"/api/assets/{asset}",
+        "GET /api/assets/{id}/people": f"/api/assets/{asset}/people",
+        "GET /api/assets/{id}/filings": f"/api/assets/{asset}/filings",
+        "GET /api/assets/{id}/tags": f"/api/assets/{asset}/tags",
+        "GET /api/assets/{id}/organize": f"/api/assets/{asset}/organize",
+        "GET /api/assets/{id}/faces": f"/api/assets/{asset}/faces",
+        "GET /api/assets/{id}/same-music": f"/api/assets/{video}/same-music",
+        "GET /api/assets/{id}/replays": f"/api/assets/{video}/replays",
+        "GET /api/collections?asset=": f"/api/collections?asset={asset}",
+        "GET /api/photo-sets?asset=": f"/api/photo-sets?asset={asset}",
+        "GET /api/songs?asset=": f"/api/songs?asset={video}",
+    }
+
+
+def _facet_reads(lib: FixtureLibrary) -> dict[str, str]:
+    """The Filter panel's reads: single columns, and its columns five together as it asks them,
+    the page it opens on and the next, and the opening page on a Username's wall."""
+    reads = {
+        f"GET /api/assets/facets {facet}": f"/api/assets/facets?facet={facet}"
+        for facet in ("media", "rating", "tags", "people", "sites", "collections", "photo_sets")
+    }
+    for page, facets, wall in (
+        ("opening", ("media", "tags", "people", "in", "rating"), ""),
+        ("next", ("fav", "o_count", "viewed", "loops", "resolution"), ""),
+        ("username", ("media", "tags", "people", "in", "rating"), f"&username={lib.username}"),
+    ):
+        asked = "&".join(f"facet={facet}" for facet in facets)
+        reads[f"GET /api/assets/facets/columns {page}"] = (
+            f"/api/assets/facets/columns?{asked}{wall}&limit=200"
+        )
+    return reads
+
+
+def _walls(lib: FixtureLibrary) -> dict[str, str]:
+    """The walls of files a screen opens on."""
+    return {
         "GET /api/assets newest": "/api/assets?sort=newest&limit=100&offset=0",
         "GET /api/assets by name": "/api/assets?sort=name_az&limit=100&offset=0",
         "GET /api/assets shuffled": "/api/assets?sort=random&seed=3&limit=60&offset=0",
@@ -203,40 +275,7 @@ def _everyones_reads(lib: FixtureLibrary, who: str) -> dict[str, str]:
         "GET /api/assets collection": (
             f"/api/assets?collections={lib.collection}&sort=newest&limit=100&offset=0"
         ),
-        "GET /api/people": "/api/people?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
-        "GET /api/tags": "/api/tags?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
-        "GET /api/sites": "/api/sites?prefix=&anywhere=true&sort=largest&limit=60&offset=0",
-        "GET /api/collections": (
-            "/api/collections?prefix=&anywhere=true&sort=largest&limit=60&offset=0"
-        ),
-        "GET /api/photo-sets": (
-            "/api/photo-sets?prefix=&anywhere=true&limit=24&offset=0&sort=largest"
-        ),
-        "GET /api/songs": "/api/songs?prefix=&anywhere=true&limit=16&offset=0&sort=largest",
-        "GET /api/people/{id}": f"/api/people/{lib.person}",
-        "GET /api/related/person/{id}": f"/api/related/person/{lib.person}",
-        "GET /api/related/site/{id}": f"/api/related/site/{lib.site}",
-        "GET /api/related/tag/{id}": f"/api/related/tag/{lib.tag}",
-        "GET /api/related/collection/{id}": f"/api/related/collection/{lib.collection}",
-        "GET /api/related/photo_set/{id}": f"/api/related/photo_set/{lib.photo_set}",
-        "GET /api/related/song/{id}": f"/api/related/song/{lib.song}",
-        "GET /api/insights": "/api/insights?period=day",
-        "GET /api/downloads": "/api/downloads?limit=50&offset=0&show=all&sort=newest",
-        "GET /api/assets/{id}": f"/api/assets/{asset}",
-        "GET /api/assets/{id}/people": f"/api/assets/{asset}/people",
-        "GET /api/assets/{id}/filings": f"/api/assets/{asset}/filings",
-        "GET /api/assets/{id}/tags": f"/api/assets/{asset}/tags",
-        "GET /api/assets/{id}/organize": f"/api/assets/{asset}/organize",
-        "GET /api/assets/{id}/faces": f"/api/assets/{asset}/faces",
-        "GET /api/assets/{id}/same-music": f"/api/assets/{video}/same-music",
-        "GET /api/assets/{id}/replays": f"/api/assets/{video}/replays",
-        "GET /api/collections?asset=": f"/api/collections?asset={asset}",
-        "GET /api/photo-sets?asset=": f"/api/photo-sets?asset={asset}",
-        "GET /api/songs?asset=": f"/api/songs?asset={video}",
     }
-    for facet in ("media", "rating", "tags", "people", "sites", "collections", "photo_sets"):
-        reads[f"GET /api/assets/facets {facet}"] = f"/api/assets/facets?facet={facet}"
-    return reads
 
 
 def _admins_reads() -> dict[str, str]:
@@ -322,18 +361,25 @@ def _hearing() -> Iterator[_Heard]:
         budget.heard = None
 
 
-def walk(files: int, seed: int = SEED, directory: Path | None = None) -> Walk:
+def walk(
+    files: int, seed: int = SEED, directory: Path | None = None, viewer_rows: float = 1.0
+) -> Walk:
     """Build the library, boot the application over it, ask every request of the walk, and plan
-    each statement it ran with the values it bound."""
+    each statement it ran with the values it bound. `viewer_rows` (`fixture_library`)."""
     with tempfile.TemporaryDirectory(prefix="sift-ledger-", ignore_cleanup_errors=True) as scratch:
         where = directory or Path(scratch)
         db_path = where / "data" / DATABASE_FILENAME
         db_path.parent.mkdir(parents=True, exist_ok=True)
-        lib = asyncio.run(fixture_library(files, seed, db_path))
+        lib = asyncio.run(fixture_library(files, seed, db_path, viewer_rows))
         with _hearing() as heard, _conditions(where), pytest.MonkeyPatch.context() as patch:
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
+            # Pages sized by their hold would make the walk's figures depend on the machine.
+            patch.setattr(visibility_refill, "PACED", visibility_refill.Paced.largest)
             app = create_app()
             with TestClient(_Labelled(app)) as client:
+                # Inside the client, so its portal is open.
+                assert client.portal is not None
+                client.portal.call(_counted_behind_start, app)
                 who = _sign_in(db_path, lib)
                 give_pin(db_path, lib.admin)
                 statuses: dict[str, int] = {}
@@ -346,11 +392,47 @@ def walk(files: int, seed: int = SEED, directory: Path | None = None) -> Walk:
                     }
                     answer = client.request(ask.method, ask.path, json=ask.body, headers=headers)
                     statuses[f"{ask.who} {ask.label}"] = answer.status_code
+                    client.portal.call(_pages_done)
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
         for one in seen.values():
             one.scans = scanned(plan_of(db_path, one.sql, one.params), one.sql)
         return Walk(seen, statuses, lib)
+
+
+#: The work started behind `boot.ready` (`wiring.lifespan`): the statistics refresh, the catch-up.
+_BEHIND_START = frozenset({"db.statistics_owed", "boot.after_ready"})
+
+#: A read that makes a connection parse the schema.
+_SCHEMA_READ = "SELECT count(*) FROM sqlite_schema"
+
+
+async def _counted_behind_start(app: Any) -> None:
+    """Wait for the work behind the start, then have every connection read the schema. The
+    statistics refresh moves the schema cookie and plans change with the counts; and a connection
+    parses the schema on its first statement after the cookie moves, so which statement of the
+    walk pays for that would depend on timing."""
+    behind = [task for task in asyncio.all_tasks() if task.get_name() in _BEHIND_START]
+    await asyncio.gather(*behind, return_exceptions=True)
+    database = part_of_app(app, DATABASE)
+    async with AsyncExitStack() as borrowed:
+        for _ in range(database.readers):
+            reader = await borrowed.enter_async_context(database.read())
+            await reader.execute_fetchall(_SCHEMA_READ)
+    async with database.write() as writer:
+        await writer.execute_fetchall(_SCHEMA_READ)
+
+
+#: The work a request leaves running behind its answer: the pages a press left owed, and a
+#: survey the board stopped waiting for.
+_BEHIND_ANSWER = frozenset({visibility_refill.PAGES_TASK, workbench.SURVEY_TASK})
+
+
+async def _pages_done() -> None:
+    """Wait for the work a request left running, so the next request never races it and each
+    statement is counted for the request that started it."""
+    while behind := [t for t in asyncio.all_tasks() if t.get_name() in _BEHIND_ANSWER]:
+        await asyncio.gather(*behind, return_exceptions=True)
 
 
 async def _ask_the_probe(where: Path, lib: FixtureLibrary) -> None:
@@ -536,6 +618,31 @@ def growth(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[
                 f"{name}: grows {large.steps / max(small.steps, 1):.1f}x from {SIZES[0]:,} to"
                 f" {SIZES[1]:,} files (held: {allowed}x, {sorted(large.requests)[0]}). Bound it"
                 " by the page, or name what it is priced by: --raise NAME --per SUBJECT --why"
+            )
+    return problems
+
+
+def viewer_priced(
+    recorded: dict[str, Any], walks: dict[int, dict[str, Seen]], rowed: dict[str, Seen]
+) -> list[str]:
+    """A statement priced by the viewer's own rows grows from the smaller library to the larger no
+    more than it grows on the smaller library alone given as many rows (`VIEWER_ROWS`): what it
+    costs is those rows and not the library."""
+    problems = []
+    small_walk, large_walk = (walks.get(size, {}) for size in SIZES)
+    for name, kept in sorted(recorded.items()):
+        if kept.get("per") != "viewer":
+            continue
+        small, large, more = small_walk.get(name), large_walk.get(name), rowed.get(name)
+        if small is None or large is None or more is None:
+            problems.append(f"{name}: priced by the viewer's rows, and not run by all three walks")
+            continue
+        by_rows = max(more.steps / max(small.steps, 1), 1.0)
+        if large.steps > small.steps * by_rows * (1 + RISE_SHARE) + RISE_SLACK:
+            problems.append(
+                f"{name}: {large.steps:,} steps at {SIZES[1]:,} files, but {more.steps:,} on"
+                f" {SIZES[0]:,} files with as many of the viewer's rows: it costs the library."
+                " Bound it by the viewer's rows, or price it by what it is"
             )
     return problems
 

@@ -333,8 +333,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		 * declaration.
 		 */
 		id: 'theater.cell',
-		keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
-		shown: '1 to 9',
+		keys: ['1', '2', '3', '4'],
+		shown: '1 to 4',
 		does: 'Control that cell. Press twice for its next file, three times for the one before, or hold for slow motion, faster, or backwards',
 		area: 'Theater'
 	},

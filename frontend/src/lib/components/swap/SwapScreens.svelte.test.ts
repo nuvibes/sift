@@ -479,7 +479,7 @@ describe('the progress', () => {
 		const where = draw(SwapProgress, { session: session(), onend: () => (ended += 1) });
 		expect(where.textContent).toContain('12 of 38 files received');
 		expect(where.textContent).toContain('1.0 GB of 4.0 GB');
-		expect(where.textContent).toContain('About 30 to 45 minutes left');
+		expect(where.textContent).toContain('About 40 minutes left');
 		press(where, 'End the swap');
 		expect(ended).toBe(1);
 		expect(where.textContent).not.toMatch(ADDRESS);

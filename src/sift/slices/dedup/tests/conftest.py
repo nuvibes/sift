@@ -23,6 +23,9 @@ from typing import Any, Literal
 
 import pytest
 
+# The real remover writes one event per deleted file into the workbench slice's tables, registered
+# here as the application registers them at boot.
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root

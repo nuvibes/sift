@@ -19,7 +19,7 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 import { ApiError } from '$lib/api/client';
 import { presets, NameTaken } from './presets.svelte';
 
-const WALL = { layout: 'four', shape: { rows: 2, columns: 2 } as never, strip: 0, cells: [] };
+const WALL = { layout: 'four', shape: { rows: 2, columns: 2 } as never, cells: [] };
 const KEPT = { id: 'w-1', name: 'Evening', ...WALL };
 const OTHER = { id: 'w-2', name: 'Morning', ...WALL };
 
@@ -136,20 +136,13 @@ it('refuses a rename onto a name already used, through the same door', async () 
 	await expect(presets.update('w-1', 'Morning', WALL)).rejects.toBeInstanceOf(NameTaken);
 });
 
-it('renames a wall with a strip by sending the strip back with it', async () => {
-	// Without it the server reads a strip of 0 and refuses every Center stage wall.
-	const staged = { ...KEPT, strip: 5, cells: Array(9).fill({}) };
+it('renames a wall by sending the whole wall back under the new name', async () => {
+	const kept = { ...KEPT, cells: Array(4).fill({}) };
 
-	await presets.rename(staged as never, 'Late show');
+	await presets.rename(kept as never, 'Late show');
 
 	expect(mocks.patch).toHaveBeenCalledWith('/theater/arrangements/w-1', {
-		body: {
-			name: 'Late show',
-			layout: staged.layout,
-			shape: staged.shape,
-			strip: 5,
-			cells: staged.cells
-		}
+		body: { name: 'Late show', layout: kept.layout, shape: kept.shape, cells: kept.cells }
 	});
 });
 

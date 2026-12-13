@@ -14,10 +14,9 @@ from sift.kernel.access import (
     Recording,
     Repository,
     Viewer,
+    visibility_refill,
     visibility_settled,
 )
-from sift.kernel.audience import Audience
-from sift.kernel.changes import About, announce
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
@@ -77,8 +76,6 @@ _SHARED_KINDS: dict[ObjectType, str] = {
 #: Names come from here, not the kernel's grants query: the resolver needs no usernames.
 # By id, as the user list orders: a wall-clock second can go backwards and a ULID cannot.
 _USERNAMES = "SELECT id, username, role FROM users ORDER BY id"
-
-_ANY_OWED = "SELECT 1 AS owed FROM visibility_owed WHERE owed = 1 LIMIT 1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,47 +193,27 @@ class SharingService:
         return await self.grants_on(object_type, object_id)
 
     async def _fold_soon(self) -> None:
-        """File a large widening's pairs and fold its counts after the press, a page at a time."""
-        if (
-            await self._db.fetch_one(visibility_settled.ANY_FILING) is None
-            and await self._db.fetch_one(_ANY_OWED) is None
-        ):
+        """File a large widening's pairs, refill a large narrowing's counts and fold its counts
+        after the press, a page at a time."""
+        if await self._db.fetch_one(visibility_refill.ANY_PAGE) is None:
             return
         self._fold_asked = True
         if self._folding is None or self._folding.done():
             self._folding = asyncio.get_running_loop().create_task(self._fold())
 
     async def _fold(self) -> None:
+        """The pages a press left owed, by the one paced loop (`visibility_refill.next_page`); a
+        stop part way leaves the rest owed, taken up by the next press, write or start."""
+        paced = visibility_refill.Paced()
         try:
             while self._fold_asked:
                 self._fold_asked = False
-                while await self._file_page() or await self._fold_page():
-                    pass
+                more = await visibility_refill.next_page(self._db, paced)
+                while more:
+                    await asyncio.sleep(paced.pause)
+                    more = await visibility_refill.next_page(self._db, paced)
         except Exception:
             log.exception("sharing.fold_failed")
-
-    async def _file_page(self) -> bool:
-        """One page of a deferred widening filed, its files read first off the writer."""
-        filing = await self._db.fetch_one(visibility_settled.NEXT_FILING)
-        if filing is None:
-            return False
-        limit = visibility_settled.FILING_PAGE
-        sql, values = visibility_settled.filing_page(filing, limit)
-        files = [str(row["asset_id"]) for row in await self._db.fetch_all(sql, values)]
-        async with self._db.write() as connection:
-            await visibility_settled.file_page(connection, filing, files, limit)
-            announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
-        return True
-
-    async def _fold_page(self) -> bool:
-        async with self._db.write() as connection:
-            moved = await visibility_settled.fold_owed(
-                connection, visibility_settled.OWED_FOLD_PAGE
-            )
-            if moved:
-                announce(moved, About.LIBRARY)
-                log.info("sharing.counts_folded", users=len(moved.users))
-        return bool(moved)
 
     async def _recording(
         self,

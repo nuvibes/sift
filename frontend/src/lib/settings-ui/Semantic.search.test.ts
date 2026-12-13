@@ -14,6 +14,7 @@ function status(over: Partial<Status> = {}): Status {
 		device: 'cpu',
 		indexed_frames: 0,
 		described_files: 0,
+		counted: true,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,
@@ -38,5 +39,17 @@ it('says the files not read yet after the ones not described', () => {
 it('says what it said before when nothing is unread', () => {
 	expect(semanticStatusLine(status({ described_files: 1, waiting_files: 0 }), true, 'CPU')).toBe(
 		'Ready. Running on the CPU. 1 file described, 0 not described yet.'
+	);
+});
+
+it('says it is counting, never a figure of nothing, before the first count', () => {
+	expect(semanticStatusLine(status({ counted: false }), true, 'CPU')).toBe(
+		'Ready. Running on the CPU. Calculating: counting the library.'
+	);
+});
+
+it('says the running count while the library is counted', () => {
+	expect(semanticStatusLine(status({ counted: false }), true, 'CPU', { done: 2, left: 5 })).toBe(
+		'Ready. Running on the CPU. 2 files described, 5 not described yet.'
 	);
 });

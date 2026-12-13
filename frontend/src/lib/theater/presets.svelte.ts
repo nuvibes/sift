@@ -14,7 +14,7 @@ export class NameTaken extends Error {}
 
 export type { SavedCell };
 
-/** A wall as it is kept: the places first, then `strip` previews. */
+/** A wall as it is kept: its shape, and a cell for each place, in order. */
 type WallBody = Omit<components['schemas']['ArrangementBody'], 'name'>;
 
 const ROOT = '/theater/arrangements';
@@ -75,12 +75,11 @@ class Presets {
 		return changed;
 	}
 
-	/** Change only the name: the route takes a whole wall, so the kept one goes back, strip and all. */
+	/** Change only the name: the route takes a whole wall, so the kept one goes back whole. */
 	async rename(kept: Preset, name: string): Promise<Preset> {
 		return this.update(kept.id, name, {
 			layout: kept.layout,
 			shape: kept.shape as never,
-			strip: kept.strip,
 			cells: kept.cells
 		});
 	}

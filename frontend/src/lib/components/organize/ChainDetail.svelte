@@ -20,6 +20,11 @@
 	import { isMissing } from '$lib/api/client';
 	import { openAsset } from '$lib/player/asset-view';
 	import { thumbUrl } from '$lib/entity/art';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { whenNear } from '$lib/grid/near';
+
+	/* The pictures asked for: those that have come near the screen. */
+	const near = new SvelteSet<string>();
 	import {
 		Button,
 		Empty,
@@ -146,7 +151,12 @@
 						disabled={file.concealed}
 						aria-label="Open {nameOf(file)}"
 					>
-						<img src={thumbUrl(file)} alt="" loading="lazy" />
+						<img
+							src={near.has(file.id) ? thumbUrl(file) : undefined}
+							alt=""
+							decoding="async"
+							{@attach whenNear(() => near.add(file.id))}
+						/>
 					</Pressable>
 					{#if file.concealed}
 						<p class="unknown">Hidden. Unlock the vault to see this file.</p>

@@ -174,12 +174,12 @@ from sift.kernel.access.history_sources import (
     LEDGER_SAID,
     MOST_COPIES,
     Pressers,
-    _folders_seen,
     _move_events,
     _unread_sources,
     arrived_in,
     by_pressed,
     folder_ids,
+    folders_on,
     landing_folders,
     press_lines,
     pressers_of,
@@ -399,7 +399,7 @@ async def _folders_named(
 ) -> tuple[dict[tuple[str, str], str], str | None]:
     """The ids of the folders the file's moves and arrival name, and the arrival folder's own."""
     arrived_at = (
-        (str(moves[0]["root_id"]), str(moves[0]["from_rel_path"]))
+        (str(moves[0]["from_root_id"]), str(moves[0]["from_rel_path"]))
         if moves
         else (
             str(first_place["root_id"]),
@@ -417,9 +417,9 @@ async def _folders_named(
 def _places_named(moves: Sequence[Row], first_place: Row | None) -> list[tuple[str, str]]:
     """The folders the moves and the first place name, for one read of what the viewer may see."""
     places = [
-        (str(row["root_id"]), str(row[side]))
+        (str(row[root]), str(row[side]))
         for row in moves
-        for side in ("from_rel_path", "to_rel_path")
+        for root, side in (("from_root_id", "from_rel_path"), ("root_id", "to_rel_path"))
     ]
     if first_place is not None:
         first_path = first_place["archive_rel_path"] or first_place["rel_path"]
@@ -443,7 +443,7 @@ async def _pane_of(
     moves = list(await database.fetch_all(_MOVES, (asset_id,))) if "file_moves" in here else []
     first_place = await database.fetch_one(_FIRST_PLACE, (asset_id,))
     places = _places_named(moves, first_place)
-    folders_seen = await _folders_seen(access, viewer, places) if places else {}
+    folders_seen, tops = await folders_on(access, viewer, places) if places else ({}, {})
     arrival_folder = arrived_in(moves, first_place, folders_seen)
     named_folders, arrival_folder_id = await _folders_named(database, moves, first_place)
     produced = (
@@ -494,6 +494,7 @@ async def _pane_of(
         here=here,
         moves=moves,
         folders_seen=folders_seen,
+        tops=tops,
         arrival_folder=arrival_folder,
         folder_ids=named_folders,
         arrival_folder_id=arrival_folder_id,
@@ -540,7 +541,9 @@ async def _arrival_events(
             ),
         )
     ]
-    events.extend(_move_events(moves, who, pane.folders_seen, pane.folder_ids) if moves else ())
+    events.extend(
+        _move_events(moves, who, pane.folders_seen, pane.folder_ids, pane.tops) if moves else ()
+    )
     # EVERY DECISION WORDED THE ONE WAY the feed and the decision record word it
     # (`worded.decided_said`). Imported here: the reader imports this module for the face-match
     # rule, the cycle `ledger_events` avoids the same way.

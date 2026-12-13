@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The groups waiting, kept per user by status and by size, equal the same rows worked out fresh
+from the stored counts after every kind of write, and the walls read off them answer as the
+reads over the stored counts do, for an admin, an admin whose vault holds a file back, and a
+guest."""
+
+from __future__ import annotations
+
+import pytest
+
+from sift.kernel.access import Role, Viewer
+from sift.kernel.access.repository.read_waiting import _PAGES, _PILES_COUNTED
+from sift.kernel.config import Settings
+from sift.kernel.content import Ingested
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.tests.test_columns_of_kinds import _steps
+from sift.slices.faces.schema_waiting import SEEN_NOW, SIZES_NOW, keep_seen_triggers
+from sift.slices.faces.service import FaceService
+from sift.slices.faces.store import Store
+from sift.slices.faces.tests.conftest import make_person
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+    admin,
+    clip,
+    group,
+    library,
+    toward,
+)
+from sift.testing.fixtures import create_user
+from sift.testing.library import hidden_row
+
+pytestmark = pytest.mark.integration
+
+_KEPT_SEEN = "SELECT user_id, pile_id, status, open, shut FROM face_pile_seen"
+_KEPT_SIZES = "SELECT user_id, status, revealed, seen, piles FROM face_pile_sizes"
+
+#: The bounds the review list reads its walls by: everything, over the floor, under it.
+_BOUNDS = ((1, 0), (3, 0), (1, 2), (2, 4))
+
+
+async def _rows(database: Database, sql: str) -> list[tuple[object, ...]]:
+    return sorted(tuple(row) for row in await database.fetch_all(sql))
+
+
+async def _agree(service: FaceService, database: Database, viewers: list[Viewer]) -> None:
+    """Kept equals fresh, and each wall read off the kept rows equals the read it replaces."""
+    assert await _rows(database, _KEPT_SEEN) == await _rows(database, SEEN_NOW)
+    assert await _rows(database, _KEPT_SIZES) == await _rows(database, SIZES_NOW)
+    access = service._repository
+    for viewer in viewers:
+        for status in ("open", "ignored"):
+            for floor, ceiling in _BOUNDS:
+                for offset in (0, 1):
+                    kept = await access.waiting_pile_page(
+                        viewer, status, limit=2, offset=offset, floor=floor, ceiling=ceiling
+                    )
+                    fresh = await access.waiting_piles(
+                        viewer, status, limit=2, offset=offset, floor=floor, ceiling=ceiling
+                    )
+                    if not fresh[0]:
+                        # The old read's total rides on its rows, so a page past the end says 0.
+                        fresh = (
+                            fresh[0],
+                            await access.waiting_pile_count(
+                                viewer, status, floor=floor, ceiling=ceiling
+                            ),
+                        )
+                    assert kept == fresh
+                piles = await database.fetch_all("SELECT id FROM face_piles")
+                for pile in [str(row["id"]) for row in piles] + [new_id()]:
+                    assert await access.waiting_pile_place(
+                        viewer, status, pile, floor=floor, ceiling=ceiling
+                    ) == await access.waiting_pile_position(
+                        viewer, status, pile, floor=floor, ceiling=ceiling
+                    )
+
+
+async def test_the_kept_walls_follow_every_write(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    guest = await create_user(temp_db, Role.GUEST)
+    viewers = [admin, guest]
+    await _agree(service, temp_db, viewers)
+    made = []
+    for faces in (2, 3, 5, 5):
+        made.append(
+            await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), faces, settings)
+        )
+    await _agree(service, temp_db, viewers)
+    # A face named, a face moved to another group, a group set aside and back, a group gone.
+    ada = await make_person(temp_db, "Ada Lovelace")
+    await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE id = ?", (ada, made[1][1][0]))
+    await _agree(service, temp_db, viewers)
+    await temp_db.execute(
+        "UPDATE face_tracks SET pile_id = ? WHERE id = ?", (made[0][0], made[2][1][0])
+    )
+    await _agree(service, temp_db, viewers)
+    await temp_db.execute("UPDATE face_piles SET status = 'ignored' WHERE id = ?", (made[3][0],))
+    await _agree(service, temp_db, viewers)
+    await temp_db.execute("UPDATE face_piles SET status = 'open' WHERE id = ?", (made[3][0],))
+    await temp_db.execute("DELETE FROM face_piles WHERE id = ?", (made[2][0],))
+    await _agree(service, temp_db, viewers)
+    # The vault holding the file back from the admin.
+    statement, parameters = hidden_row("asset", clip.asset.id, admin.id)
+    await temp_db.execute(statement, parameters)
+    await _agree(service, temp_db, viewers)
+    await temp_db.execute("DELETE FROM users WHERE id = ?", (guest.id,))
+    await _agree(service, temp_db, [admin])
+
+
+async def test_a_trigger_dropped_is_put_back_and_the_rows_worked_out_again(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    await temp_db.execute("DROP TRIGGER face_pile_count_added")
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), 3, settings)
+    assert await _rows(temp_db, _KEPT_SEEN) != await _rows(temp_db, SEEN_NOW)
+    async with temp_db.write() as connection:
+        await keep_seen_triggers(connection)
+    await _agree(service, temp_db, [admin])
+
+
+async def test_a_page_of_groups_and_its_total_cost_the_same_however_many_groups_wait(
+    service: FaceService, temp_db: Database
+) -> None:
+    """The page walks the kept rows' index from the top and stops at its last row; the total sums
+    one row per size. Neither reads every group."""
+    bound: dict[str, object] = {
+        "viewer": "u",
+        "reveal": 1,
+        "pile_status": "open",
+        "pile_floor": 2,
+        "pile_ceiling": 30,
+    }
+    steps: list[tuple[int, int]] = []
+    for many in (60, 600):
+        await temp_db.execute("DELETE FROM face_pile_seen")
+        for at in range(many):
+            await temp_db.execute(
+                "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut)"
+                " VALUES ('u', ?, 'open', ?, ?)",
+                (f"p{at:05}", 1 + at % 40, 1 + at % 40),
+            )
+        steps.append(
+            (
+                _steps(temp_db.path, _PAGES[(1, True)], {**bound, "limit": 24, "offset": 0}),
+                _steps(temp_db.path, _PILES_COUNTED, bound),
+            )
+        )
+
+    assert steps[0] == steps[1], steps

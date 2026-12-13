@@ -247,9 +247,13 @@ async def _site_of(service: PeopleService, url: str) -> str | None:
 # --- what a viewer thinks of a person or a site -----------------------------------------
 
 
-async def _visible_person_or_404(access: Repository, viewer: Viewer, person_id: str) -> None:
-    if await access.visible_person(viewer, person_id) is None:
+async def _visible_person_or_404(
+    access: Repository, viewer: Viewer, person_id: str
+) -> PersonSuggestion:
+    person = await access.visible_person(viewer, person_id)
+    if person is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
+    return person
 
 
 async def _visible_site_or_404(access: Repository, viewer: Viewer, site_id: str) -> SiteSuggestion:

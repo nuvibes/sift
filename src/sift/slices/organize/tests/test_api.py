@@ -36,6 +36,8 @@ TOP_FOLDER = "01HX0000000000000000000102"
 ASSET_ID = "01HX0000000000000000000103"
 LEFT_FOLDER = "01HX0000000000000000000104"
 RIGHT_FOLDER = "01HX0000000000000000000105"
+OTHER_ROOT = "01HX0000000000000000000181"
+OTHER_TOP = "01HX0000000000000000000182"
 
 
 @pytest.fixture
@@ -252,6 +254,30 @@ def test_an_admin_can_move_a_file_to_another_folder(
     assert not (library / "clip.mp4").exists()
 
 
+def test_a_move_into_another_library_folder_is_undone_back_into_the_first(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    seed(client, library, tmp_path)
+    other = tmp_path / "photos"
+    other.mkdir()
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    seed_root(db_path, OTHER_ROOT, folder_id=OTHER_TOP, path=other, name="Photos")
+    sign_in(client, "admin")
+    moved = client.post("/api/assets/move", json={"asset_ids": [ASSET_ID], "folder_id": OTHER_TOP})
+    assert moved.json()["changed"] == 1
+    assert (other / "clip.mp4").exists()
+
+    offered = client.get(f"/api/assets/{ASSET_ID}/organize").json()
+    assert offered["undo_kind"] == "move"
+    response = client.post(f"/api/moves/{offered['undo_move_id']}/undo")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["folder_id"] == TOP_FOLDER
+    assert (library / "clip.mp4").exists()
+    assert not (other / "clip.mp4").exists()
+    assert client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"] is None
+
+
 def test_moving_to_a_folder_that_is_not_there_is_skipped_and_says_so(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
@@ -306,6 +332,32 @@ def test_a_read_only_library_says_they_do_not_and_why(
     assert "not allowed to write" in body["reason"]
 
 
+def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    """An archive no longer on disk leaves the actions off with a reason, never a server error:
+    the file is inside an archive, which is refused before the disk is looked at."""
+    seed(client, library, tmp_path)
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [
+            (
+                "UPDATE asset_locations SET archive_rel_path = 'gone.zip', member_path = 'a.jpg'"
+                " WHERE asset_id = ?",
+                (ASSET_ID,),
+            )
+        ],
+    )
+    sign_in(client, "admin")
+
+    response = client.get(f"/api/assets/{ASSET_ID}/organize")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["can_organize"] is False
+    assert body["reason"] == "This picture is inside an archive, so it keeps its name."
+
+
 def test_a_guest_is_told_the_actions_are_not_theirs(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
@@ -353,7 +405,10 @@ def test_after_a_rename_the_undo_is_offered(
         "move_id"
     ]
 
-    assert client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"] == move_id
+    offered = client.get(f"/api/assets/{ASSET_ID}/organize").json()
+    assert offered["undo_move_id"] == move_id
+    # The one undo takes back the last act, and says it is a rename.
+    assert offered["undo_kind"] == "rename"
 
     assert client.post(f"/api/moves/{move_id}/undo").status_code == 200
     assert (library / "clip.mp4").exists()

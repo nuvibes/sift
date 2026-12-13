@@ -692,6 +692,9 @@ async def test_what_is_left_is_what_is_LEFT_and_not_the_size_of_the_library(
     await content_store.record_probe(asset_id, width=16, height=16, duration_ms=None)
     viewer = await service.viewer_for(await _an_admin(service, tmp_path))
 
+    # The first poll starts the kept count and says it has no figure yet, never a walk.
+    assert await service.waiting_count(viewer) is None
+    await content_store._kept.settled()
     assert await service.waiting_count(viewer) == 1
 
     reader.moments = [Moment(pixels=picture(), at_ms=0)]
@@ -736,6 +739,27 @@ async def test_an_account_that_has_gone_resolves_to_nobody(wired: Any) -> None:
     service, _preferences, _embedder, _reader = wired
 
     assert await service.viewer_for("01HX0000000000000000000099") is None
+
+
+async def test_a_file_concealed_from_an_admin_is_not_waiting_for_them(
+    wired: Any, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    service, preferences, _embedder, _reader = wired
+    preferences.values[semantic_settings.ENABLED_KEY] = True
+    asset_id = await _an_asset(content_store, settings, tmp_path)
+    await content_store.record_probe(asset_id, width=16, height=16, duration_ms=None)
+    admin = await _an_admin(service, tmp_path)
+    viewer = await service.viewer_for(admin)
+    assert await service.waiting_count(viewer) is None
+    await content_store._kept.settled()
+    assert await service.waiting_count(viewer) == 1
+
+    await content_store._db.execute(
+        "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 1)"
+        " ON CONFLICT DO UPDATE SET concealed = 1",
+        (admin, asset_id),
+    )
+    assert await service.waiting_count(viewer) == 0
 
 
 async def _an_admin(service: SemanticService, tmp_path: Path) -> str:
@@ -830,14 +854,19 @@ async def test_a_file_the_pass_has_not_reached_gets_the_cheap_tier(
 async def test_the_cheap_tier_ranks_only_what_the_asker_may_see(
     temp_db: Database, content_store: ContentStore, settings: Settings
 ) -> None:
+    from sift.kernel.content.duplicates import DuplicateReads
     from sift.slices.semantic.similar import SimilarFinder
     from sift.testing.fixtures import create_user
 
     await temp_db.initialize_schema()
-    # The guest's own files hold only "mine": the scoped read answers nothing else.
-    rows: Any = Fingerprints(
-        ("mine", "0000000000000000"), ("other", "0000000000000001"), scoped_to=("mine",)
-    )
+    # Two files near each other, neither shared with the guest.
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO assets (id, identity, identity_version, media_type, added_at, phash)"
+            " VALUES (?, ?, 1, 'image', 0, ?)",
+            [("mine", "d-mine", "0000000000000000"), ("other", "d-other", "0000000000000001")],
+        )
+    rows = DuplicateReads(temp_db)
     service = SemanticService(
         store=VectorStore(temp_db),
         records=Records(temp_db),

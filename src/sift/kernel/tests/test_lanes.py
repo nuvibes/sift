@@ -10,9 +10,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -892,23 +894,39 @@ async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_
 async def test_a_stream_asked_for_gives_way_before_it_opens_and_a_later_ask_keeps_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(lanes_module, "VIEWING_LINGERS_SECONDS", 0.05)
+    # The lane's clock is the test's, and each end of the giving way runs when the test says, as
+    # its timer would: no answer here depends on how fast the machine is.
+    now = [1000.0]
+    clock = SimpleNamespace(monotonic=lambda: now[0], perf_counter=time.perf_counter)
+    monkeypatch.setattr(lanes_module, "time", clock)
+    monkeypatch.setattr(lanes_module, "VIEWING_LINGERS_SECONDS", 10.0)
     lanes = StorageLanes(network_reads_at_once=4)
     lanes_module.install(lanes)
     lane = lanes.lane_for(Path("/nas/a/x"))
+
+    def lapse() -> None:
+        handle = lane._unview
+        assert handle is not None, "no end of the giving way is waiting"
+        handle.cancel()
+        lane._view_lapsed()
 
     lanes_module.looked_at(Path("/nas/a/clip"))
     assert lane.places == 2, "half of four places while a stream is asked for"
     await lane.take(lanes_module.ORDINARY)
     await lane.take(lanes_module.ORDINARY)
     waiter = asyncio.create_task(lane.take(lanes_module.ORDINARY))
-    await asyncio.sleep(0.03)
+    await asyncio.sleep(0)
+    now[0] += 3.0
     lanes_module.looked_at(Path("/nas/a/clip"))
-    await asyncio.sleep(0.04)
+    now[0] += 7.0
+    lapse()
+    await asyncio.sleep(0)
     assert lane.places == 2 and not waiter.done(), "a later ask did not keep the share given way"
-    await asyncio.sleep(0.05)
+    now[0] += 3.0
+    lapse()
     assert lane.places == 4
-    assert waiter.done(), "the place was not handed on when the later ask lapsed"
+    handed, _ = await asyncio.wait([waiter], timeout=5.0)
+    assert handed, "the place was not handed on when the later ask lapsed"
     for _ in range(3):
         lane.give_back()
 

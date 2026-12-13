@@ -730,6 +730,8 @@ async def test_a_page_of_folders_is_read_in_the_same_number_of_statements(
                 temp_db, f"t{index}-d", named, person_id=HER, attribution=Attribution.CONFIRMED
             )
         asked = [*folders, TOP, EMPTY]
+        # The fills behind start-up write on their own; only this read is counted.
+        await temp_db.after_boot_settled()
         seen.clear()
         with monkeypatch.context() as patched:
             patched.setattr(db_module, "_judged", counted)

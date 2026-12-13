@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -20,7 +23,7 @@ from sift.kernel.jobs import (
     JobState,
     registered_handlers,
 )
-from sift.slices.backup import libraries
+from sift.slices.backup import libraries, sizes
 from sift.slices.backup.libraries import (
     HANDOFF_FILENAME,
     LIBRARY_DUPLICATE,
@@ -29,7 +32,7 @@ from sift.slices.backup.libraries import (
     NoRoom,
     register_library_handlers,
 )
-from sift.slices.backup.service import RESTORING, BackupService, Busy
+from sift.slices.backup.service import RESTORING, ROOM_TO_SPARE, BackupService, Busy
 
 pytestmark = pytest.mark.anyio
 
@@ -47,6 +50,9 @@ class Ran:
 
     def stopping(self) -> str | None:
         return self.stop
+
+    def called_off(self) -> bool:
+        return self.stop in ("cancel", "hand back")
 
     async def report_progress(self, fraction: float) -> None:
         self.progress.append(fraction)
@@ -186,11 +192,77 @@ async def test_the_pictures_come_along_when_asked_and_work_in_flight_never_does(
 async def test_the_plan_measures_the_pictures_apart_from_the_records(
     service: LibrariesService,
 ) -> None:
+    first = await service.duplicate_plan()
+    assert (first["records_bytes"], first["pictures_bytes"], first["measuring"]) == (
+        None,
+        None,
+        True,
+    )
+    await service._sizes.settled()
+
     plan = await service.duplicate_plan()
+    assert plan["measuring"] is False
     assert plan["pictures_bytes"] == len(b"thumbnail") + len(b"found")
     assert plan["records_bytes"] > len(b"confirmed") + len(b"cover")
     assert plan["refusal"] is None
     assert plan["folder"] == str(service.folder)
+
+
+@pytest.mark.usefixtures("made_things")
+async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
+    service: LibrariesService,
+    queue: JobQueue,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The form's figures may be minutes old: they let the press through, and the job, measuring
+    the room afresh before it copies anything, refuses in the press's own words."""
+    register_library_handlers(service)
+    await service.duplicate_plan()
+    await service._sizes.settled()
+    told = await service.duplicate_plan()
+    _write(settings.cache_dir / "covers" / "large.jpg", b"x" * 4096)
+    enough_for_the_figures = told["records_bytes"] + 1024 + ROOM_TO_SPARE
+    monkeypatch.setattr(libraries, "_free_bytes", lambda _place: enough_for_the_figures)
+
+    assert (await service.duplicate_plan())["records_bytes"] == told["records_bytes"]
+    await service.ask_to_duplicate("Copy", pictures=False, actor=MAKER, queue=queue)
+    assert (await queue.list(job_type=LIBRARY_DUPLICATE, limit=5)).total == 1
+    with pytest.raises(JobFailedPermanently) as refused:
+        await _duplicate(service, "Copy", pictures=False)
+    assert str(refused.value).startswith("There is not enough free space for the copy.")
+    assert not (service.folder / "Copy").exists()
+
+
+async def test_the_press_answers_while_the_folders_are_still_being_measured(
+    service: LibrariesService, queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """However large the library, the press never walks it: the job measures before it copies."""
+    register_library_handlers(service)
+    released = threading.Event()
+    walked = sizes._measure
+
+    def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
+        released.wait(timeout=5)
+        return walked(folder, stop)
+
+    def no_walk(_folder: Path) -> Iterator[tuple[Path, int]]:
+        raise AssertionError("the press walked the folders")
+
+    monkeypatch.setattr(sizes, "_measure", held_measure)
+    monkeypatch.setattr(libraries, "_walk", no_walk)
+    # No room at all, but the sizes are not known whole: only the job may refuse.
+    monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
+    try:
+        assert (await service.duplicate_plan())["measuring"] is True
+        queued = await asyncio.wait_for(
+            service.ask_to_duplicate("Copy", pictures=True, actor=MAKER, queue=queue), timeout=2
+        )
+        assert queued
+        assert service._sizes.measuring, "answered while the walk was still held"
+    finally:
+        released.set()
+    await service._sizes.settled()
 
 
 async def test_a_taken_name_is_refused_before_anything_is_queued(
@@ -237,6 +309,9 @@ async def test_the_handler_the_boot_registers_runs_the_duplicate(
 async def test_a_drive_without_room_is_refused(
     service: LibrariesService, queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """With sizes measured and whole, the press refuses at once; the job always checks again."""
+    await service.duplicate_plan()
+    await service._sizes.settled()
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
     with pytest.raises(NoRoom, match="not enough free space"):
         await service.ask_to_duplicate("Copy", pictures=False, actor=MAKER, queue=queue)

@@ -33,6 +33,12 @@ _CATALOG_82_INDEXES = (
 )
 
 
+#: A username's filings newest first, so the newest one a viewer may see is a seek that stops early.
+USERNAME_FILINGS_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_asset_usernames_username"
+    " ON asset_usernames(username_id, decided_at, asset_id)"
+)
+
 _CATALOG_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_asset_links_asset ON asset_links(asset_id)",
     "CREATE INDEX IF NOT EXISTS ix_asset_people_person ON asset_people(person_id)",
@@ -45,7 +51,7 @@ _CATALOG_INDEXES = (
     # What one of Sift's passes filed, for one username, sorted so a capped read stops early.
     "CREATE INDEX IF NOT EXISTS ix_asset_usernames_source"
     " ON asset_usernames(source, username_id, asset_id)",
-    "CREATE INDEX IF NOT EXISTS ix_asset_usernames_username ON asset_usernames(username_id)",
+    USERNAME_FILINGS_INDEX,
     "CREATE INDEX IF NOT EXISTS ix_collection_items_asset ON collection_items(asset_id)",
     "CREATE INDEX IF NOT EXISTS ix_collection_tags_tag ON collection_tags(tag_id)",
     "CREATE INDEX IF NOT EXISTS ix_cus_favorite"

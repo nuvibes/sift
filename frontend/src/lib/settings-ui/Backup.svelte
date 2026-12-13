@@ -29,6 +29,7 @@
 	import { bridge } from '$lib/bridge';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
+	import { sayWaiting } from '$lib/jobs/watch-download.svelte';
 
 	/* The backup task, as its row on Tasks says its last run, so a reload still says it. */
 	const BACKUP_TASK = 'backup';
@@ -108,13 +109,29 @@
 		return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 	}
 
-	/* One sentence, read from the disk: what the next file holds beside the database. */
+	/* One sentence, measured by the server off the request: what the next file holds beside the
+	   database. A folder not measured yet says so, never a nought. */
 	const holds = $derived.by(() => {
 		const taken = view.parts.filter((one) => one.included);
 		if (taken.length === 0) return '';
 		return taken
-			.map((one) => `${one.label.toLowerCase()} (${filesSaid(one.files)}, ${sayBytes(one.bytes)})`)
+			.map((one) => {
+				const size =
+					one.files === null || one.bytes === null
+						? COPY.measuring
+						: `${filesSaid(one.files)}, ${sayBytes(one.bytes)}`;
+				return `${one.label.toLowerCase()} (${size})`;
+			})
 			.join(', ');
+	});
+
+	/* While the server measures, read again each second until the figures are in; each answer is a
+	   new list, which sets the next read. */
+	const REREAD_MS = 1_000;
+	$effect(() => {
+		if (!view.measuring || !view.parts) return;
+		const again = setTimeout(() => void view.loadContents(), REREAD_MS);
+		return () => clearTimeout(again);
 	});
 
 	function pickFile(file: File) {
@@ -155,6 +172,15 @@
 			disabled={held}
 			onclick={() => void view.exportNow()}
 		/>
+		{#if view.saving.running}
+			<p class="saving" role="status">
+				{view.saving.waiting
+					? sayWaiting(view.saving.position)
+					: view.saving.fraction > 0
+						? COPY.now.saving(Math.round(view.saving.fraction * 100))
+						: COPY.now.starting}
+			</p>
+		{/if}
 		{#if view.saved}
 			{@const saved = view.saved}
 			<div class="saved" role="status">
@@ -348,6 +374,14 @@
 		gap: var(--space-3);
 		/* On the row's own edges: the words start where the row's name does and the button ends
 		   where every button on the pane ends. */
+		padding: 0 0 var(--space-3);
+		color: var(--sift-ink-2);
+		font: var(--text-body-sm);
+	}
+
+	/* How far the task has got, under the row that started it. */
+	.saving {
+		margin: 0;
 		padding: 0 0 var(--space-3);
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);

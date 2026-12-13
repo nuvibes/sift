@@ -182,12 +182,6 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'the phone menu, fixed'
 	},
 	{
-		screen: 'routes/opening/+page.svelte',
-		file: 'routes/opening/+page.svelte',
-		shows: [],
-		why: 'the window opening, before any library'
-	},
-	{
 		screen: 'routes/organize/+page.svelte',
 		file: 'routes/organize/+page.svelte',
 		shows: ['faces', 'people', 'tags', 'counts']

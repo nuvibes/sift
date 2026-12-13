@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { checkColumns } from '$lib/components/common/DataRows.svelte';
+import { CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY as COUNTING } from './calculating';
 import {
 	ACTIVITY_ACTIONS,
 	ACTIVITY_COLUMNS,
@@ -230,6 +231,7 @@ function page(
 						parts: [],
 						task: null,
 						time_unknown: null,
+						calculating_seconds: null,
 						pace: null,
 						for_task: null,
 						failed: 0,
@@ -257,6 +259,16 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(one.done).toBe('100,000 of 100,000');
 		expect(one.now).toBe('Up to date');
 		expect(one.when).toBe(NOTHING_WAITING);
+	});
+
+	it('says nothing under it while the server is counting the library', () => {
+		/* The first read after a start: no count yet, so "Nothing waiting" would be a guess. */
+		const [one] = passes(
+			page({ generate: { label: 'Generate', types: ['thumbnail'], time_unknown: COUNTING } })
+		);
+
+		expect(one.done).toBe('');
+		expect(one.when).toBe(COUNTING);
 	});
 
 	it('says how much of the library has the work while a pass is part way through', () => {
@@ -597,6 +609,29 @@ describe('the estimate, as a range in words', () => {
 		expect(priced({ ...floor, quick_seconds: 200, slow_seconds: 200 }).when).toBe(NOT_ENOUGH);
 		const unknown = 'Not known until every folder is counted.';
 		expect(priced({ ...floor, time_unknown: unknown }).when).toBe(unknown);
+	});
+
+	it('counts down to the time while it is still calculated, and never counts back up', () => {
+		const calculating = (seconds: number | null, now: number) =>
+			passes(
+				page({
+					identify: {
+						label: 'Identify',
+						outstanding: 3,
+						waiting: 10,
+						time_unknown: 'Measuring.',
+						calculating_seconds: seconds
+					}
+				}),
+				{ now }
+			)[0].when;
+		expect(calculating(65, 1000)).toBe('Calculating: 1:05');
+		// Between reads the clock alone moves it; a later read that says longer does not.
+		expect(calculating(65, 1010)).toBe('Calculating: 0:55');
+		expect(calculating(80, 1015)).toBe('Calculating: 0:50');
+		expect(calculating(30, 1020)).toBe('Calculating: 0:30');
+		expect(calculating(30, 1100)).toBe('Calculating: 0:00');
+		expect(calculating(null, 1100)).toBe(CALCULATING_FIRST_FILES);
 	});
 
 	it('says what sets the pace after the time left', () => {

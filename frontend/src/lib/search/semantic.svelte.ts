@@ -41,8 +41,8 @@ export type SimilarItem = components['schemas']['SimilarItem'];
 
 export type SimilarPage = components['schemas']['SimilarPage'];
 
-export function findSimilar(assetId: string): Promise<SimilarPage> {
-	return api.get<SimilarPage>(`/assets/${encodeURIComponent(assetId)}/similar`);
+export function findSimilar(assetId: string, signal?: AbortSignal): Promise<SimilarPage> {
+	return api.get<SimilarPage>(`/assets/${encodeURIComponent(assetId)}/similar`, { signal });
 }
 
 export type SemanticCoverage = components['schemas']['SemanticCoverage'];
@@ -53,6 +53,11 @@ export function semanticCoverage(): Promise<SemanticCoverage> {
 }
 
 export type SemanticAvailable = components['schemas']['SemanticAvailable'];
+
+/** Ask for the word model ahead of the first search by look; nothing waits on it or says it. */
+export function prepareByLook(): void {
+	api.post('/semantic/prepare').catch(() => undefined);
+}
 
 /** A courtesy, not a permission. */
 export function semanticAvailable(): Promise<SemanticAvailable> {

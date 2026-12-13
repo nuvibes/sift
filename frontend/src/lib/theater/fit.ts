@@ -73,32 +73,3 @@ export function feedHeight(
 	const room = box.width - gaps;
 	return room <= 0 ? null : tall * (room / pictures);
 }
-
-/** The strip's least height: 16% of the window, never under 72px or over 148px. */
-const STRIP_LEAST = { share: 0.16, floor: 72, ceiling: 148 };
-
-/**
- * How tall the strip's previews are: the height the stage leaves unused, from the least height up
- * to a feed in focus, and no taller than lets every preview fit across.
- */
-export function stripHeight(
-	shape: Shape,
-	wall: { width: number; height: number },
-	stage: readonly Aspect[],
-	previews: readonly Aspect[],
-	{ viewport, under, gap }: { viewport: number; under: number; gap: number }
-): number {
-	const least = Math.floor(
-		Math.min(STRIP_LEAST.ceiling, Math.max(STRIP_LEAST.floor, viewport * STRIP_LEAST.share))
-	);
-	// Worked from the wall's box with the strip at its least, so the two heights never chase.
-	const grid = wall.height - gap - least - under;
-	const tall = feedHeight(shape, { width: wall.width, height: grid }, stage, gap);
-	if (tall === null) return least;
-	const rows = Math.max(1, shape.rows);
-	const spare = grid - (tall * rows + gap * (rows - 1));
-	const across = previews.reduce<number>((sum, one) => sum + (one ?? ASSUMED), 0);
-	const fits =
-		across > 0 ? (wall.width - gap * (previews.length - 1)) / across : Number.POSITIVE_INFINITY;
-	return Math.floor(Math.max(least, Math.min(least + spare, tall, fits)));
-}

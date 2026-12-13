@@ -4,12 +4,18 @@ wants its pixels arranged its own way, and the wrong way quietly matches nothing
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 
 import numpy as np
 
+from sift.kernel.ml import steps
+from sift.kernel.ml.steps import Step
 from sift.slices.faces.models import Description, Vector
 from sift.slices.faces.runner import Loaded, RunnerLike
+
+#: Describing aligned faces, run beside the models (`sift.slices.faces.prepare`).
+DESCRIBE = Step("sift.slices.faces.prepare", "describe")
 
 #: How each family wants its pixels: whether to centre them around zero, and by how much.
 _CENTRED = {"accurate": True, "permissive": False}
@@ -45,20 +51,26 @@ class Recognizer:
         """Every aligned face of one file, described in one batched run of the model."""
         if not chips:
             return []
-        pixels = np.stack([np.asarray(chip, dtype=np.float32) for chip in chips])
-        if self._centre:
-            pixels = (pixels - 127.5) / 127.5
-        blob = np.ascontiguousarray(pixels.transpose(0, 3, 1, 2))
-        answered = np.asarray(self._runner.run(self._loaded, blob)[0])
-        if answered.shape[0] != len(chips):
-            raise ValueError(
-                f"the {self._loaded.weight.family} recognizer answered {answered.shape[0]} "
-                f"descriptions for {len(chips)} faces, so it does not read a batch"
+        try:
+            answer = self._runner.step(
+                DESCRIBE,
+                None,
+                {
+                    "weight": dataclasses.asdict(self._loaded.weight),
+                    "centre": self._centre,
+                    # As they are: the step reads them as four-byte floats, as the model does.
+                    "chips": np.stack([np.asarray(chip) for chip in chips]),
+                },
+                timeout=steps.STEP_TIMEOUT_SECONDS,
             )
-        raw = answered.reshape(len(chips), -1)
+        except steps.StepFailed as error:
+            # A model that does not read a batch is refused as it always was.
+            if error.kind == ValueError.__name__:
+                raise ValueError(error.message) from error
+            raise
         return [
-            Description(vector=tuple(normalise(one).tolist()), strength=float(np.linalg.norm(one)))
-            for one in raw
+            Description(vector=tuple(np.asarray(vector).tolist()), strength=float(strength))
+            for vector, strength in zip(answer["vectors"], answer["strengths"], strict=True)
         ]
 
     def recognisability(self, strength: float) -> float:
@@ -87,7 +99,7 @@ def similarity(first: Vector, second: Vector) -> float:
     return float(np.dot(np.asarray(first, dtype=np.float32), np.asarray(second, dtype=np.float32)))
 
 
-def pack(vector: Vector) -> bytes:
+def pack(vector: Vector | np.ndarray) -> bytes:
     """A vector as bytes for storage: little-endian four-byte floats."""
     return np.asarray(vector, dtype="<f4").tobytes()
 
@@ -95,3 +107,14 @@ def pack(vector: Vector) -> bytes:
 def unpack(raw: bytes) -> Vector:
     """A stored vector, back."""
     return tuple(np.frombuffer(raw, dtype="<f4").tolist())
+
+
+def unpack_rows(raws: Sequence[bytes]) -> np.ndarray:
+    """Stored vectors of one recognizer, back as one block, a row each: one read of all the bytes
+    joined, never a number at a time. No rows is a block of no rows."""
+    if not raws:
+        return np.zeros((0, 0), dtype="<f4")
+    width = len(raws[0])
+    if any(len(raw) != width for raw in raws):
+        raise ValueError("descriptions of different lengths cannot share one block")
+    return np.frombuffer(b"".join(raws), dtype="<f4").reshape(len(raws), width // 4)

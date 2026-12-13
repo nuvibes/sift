@@ -68,13 +68,7 @@
 	const THEATER: SettingBlock[] = [
 		{
 			heading: COPY.theater,
-			keys: [
-				'theater.layout',
-				'theater.center_stage',
-				'theater.autoplay',
-				'theater.timer_seconds',
-				'theater.resume'
-			],
+			keys: ['theater.layout', 'theater.autoplay', 'theater.timer_seconds', 'theater.resume'],
 			/* The default layout is the Layouts chooser on the wall, so it draws each shape as
 			   the wall's own chooser does, from the same glyph. */
 			pictures: { 'theater.layout': layoutPicture },

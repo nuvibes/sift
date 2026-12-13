@@ -284,7 +284,7 @@ class StashMigration(ReadMixin, DoorsMixin):
             tally.people += 1
             if ("person", one.name) in decided.without_files:
                 tally.people_without_files += 1
-            if context.stopping() == "cancel":
+            if context.called_off():
                 raise JobCanceled
 
     async def _merge(self, subject: Subject, local: str, one: Entity | Item, actor: Actor) -> None:
@@ -369,7 +369,7 @@ class StashMigration(ReadMixin, DoorsMixin):
                 if one.kind == "scene":
                     scenes[one.stash_id] = asset_id
             if done % BATCH == 0:
-                if context.stopping() == "cancel":
+                if context.called_off():
                     raise JobCanceled
                 await context.report_progress(0.15 + 0.7 * done / total)
         return scenes
@@ -553,7 +553,7 @@ class StashMigration(ReadMixin, DoorsMixin):
         for done, (row, asset_id) in enumerate(arrived, start=1):
             await self._land_one(row, asset_id, actor, key, tally, pictures=pictures)
             await self._waiting.landed(row.id)
-            if context.stopping() == "cancel":
+            if context.called_off():
                 raise JobCanceled
             await context.report_progress(done / len(arrived))
         await context.set_note(note_of_landing(len(arrived), tally))

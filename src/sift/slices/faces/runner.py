@@ -16,6 +16,7 @@ from sift.kernel.ml.child import ChildRunner as _ChildRunner
 from sift.kernel.ml.runtime import DeviceLost, DeviceUnavailable, Loaded
 from sift.kernel.ml.runtime import Runner as _Runner
 from sift.kernel.ml.runtime import resolve_provider as _resolve_provider
+from sift.kernel.ml.shared import SharedBlock
 from sift.slices.faces import weights
 
 __all__ = [
@@ -37,7 +38,7 @@ FEATURE = "Recognition"
 IN_FLIGHT: ContextVar[str | None] = ContextVar("faces_in_flight", default=None)
 
 
-def _said_the_input(loaded: Loaded, blob: np.ndarray) -> None:
+def _said_the_input(loaded: Loaded, blob: np.ndarray | SharedBlock) -> None:
     """The line a lost device leaves behind: the model, the shape it was handed, and the input."""
     log.error(
         "faces.device.lost_on",
@@ -62,13 +63,29 @@ class Runner(_Runner):
         super().__init__(weights.store(settings), hardware, device=device, feature=FEATURE)
 
     def run(
-        self, loaded: Loaded, blob: np.ndarray, *, outputs: Sequence[str] | None = None
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
     ) -> list[np.ndarray]:
+        array = blob.array if isinstance(blob, SharedBlock) else blob
         try:
-            return super().run(loaded, blob, outputs=outputs)
+            return super().run(loaded, array, outputs=outputs)
         except DeviceLost:
-            _said_the_input(loaded, blob)
+            _said_the_input(loaded, array)
             raise
+
+    def run_shared(
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
+    ) -> list[SharedBlock]:
+        """`run`, with each output in a block the caller owns, as the model's own process answers
+        (`ChildRunner.run_shared`)."""
+        return [SharedBlock.create(one) for one in self.run(loaded, blob, outputs=outputs)]
 
 
 class ChildRunner(_ChildRunner):
@@ -81,10 +98,27 @@ class ChildRunner(_ChildRunner):
         super().__init__(weights.store(settings), hardware, device=device, feature=FEATURE)
 
     def run(
-        self, loaded: Loaded, blob: np.ndarray, *, outputs: Sequence[str] | None = None
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
     ) -> list[np.ndarray]:
         try:
             return super().run(loaded, blob, outputs=outputs)
+        except DeviceLost:
+            _said_the_input(loaded, blob)
+            raise
+
+    def run_shared(
+        self,
+        loaded: Loaded,
+        blob: np.ndarray | SharedBlock,
+        *,
+        outputs: Sequence[str] | None = None,
+    ) -> list[SharedBlock]:
+        try:
+            return super().run_shared(loaded, blob, outputs=outputs)
         except DeviceLost:
             _said_the_input(loaded, blob)
             raise

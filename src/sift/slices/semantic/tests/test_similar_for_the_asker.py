@@ -18,6 +18,7 @@ from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.content.duplicates import DuplicateReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.slices.semantic.kept_files import prints_kept_for
 from sift.slices.semantic.similar import CANDIDATES, Similar, SimilarFinder
 from sift.testing.fixtures import create_user
 
@@ -132,6 +133,11 @@ async def library(temp_db: Database) -> Library:
     database: Any = counted
     no_content: Any = None
     finder = SimilarFinder(DuplicateReads(database), database)
+    # The copy read and held, so every ask below is measured against it.
+    kept = prints_kept_for(database)
+    await kept.near(database, "nobody")
+    await kept.read_through()
+    assert kept._held is not None
     access = Repository(temp_db, no_content)
     return Library(counted, access, finder, guest, admin, keeper, subjects, bits, hidden)
 
@@ -176,8 +182,8 @@ async def test_the_reads_do_not_follow_what_is_hidden(library: Library, who: str
     assert clear == crowded
 
 
-async def test_an_admin_with_nothing_hidden_keeps_the_whole_read(library: Library) -> None:
-    """The fingerprints alone with the vault open, and one seek more with it shut."""
+async def test_an_admin_with_nothing_hidden_reads_no_viewer_files(library: Library) -> None:
+    """The copy's mark alone with the vault open, and one seek more with it shut."""
     shut, shut_reads = await _strip(library, library.admin, "crowded")
     shut_named = list(library.counted.named)
     unlocked, open_reads = await _strip(
@@ -187,5 +193,5 @@ async def test_an_admin_with_nothing_hidden_keeps_the_whole_read(library: Librar
     assert set(shut) <= set(library.hidden)
     assert shut == unlocked
     assert (shut_reads, open_reads) == (2, 1)
-    # The whole read is the sweep, either way; the seek more is whether this admin hid anything.
-    assert (shut_named, library.counted.named) == (["fetch_one", "sweep_all"], ["sweep_all"])
+    # The copy's mark, either way; the seek more is whether this admin hid anything.
+    assert (shut_named, library.counted.named) == (["fetch_one", "fetch_one"], ["fetch_one"])

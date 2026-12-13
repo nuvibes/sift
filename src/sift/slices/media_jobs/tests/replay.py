@@ -61,6 +61,8 @@ class Job:
     claimed: float | None
     ended: float | None
     ok: bool
+    #: The file's bytes, where the recording has them.
+    size: int | None = None
 
 
 @dataclass
@@ -88,7 +90,8 @@ def load(name: str) -> Recording:
                 left[(part[1], part[2])] = int(part[3])
             elif part[0] == "job":
                 at = [None if not one else int(one) / 1000 for one in part[3:6]]
-                jobs.append(Job(part[1], part[2], at[0], at[1], at[2], part[6] == "1"))
+                size = int(part[7]) if len(part) > 7 and part[7] else None
+                jobs.append(Job(part[1], part[2], at[0], at[1], at[2], part[6] == "1", size))
     return Recording(jobs, marks, left)
 
 
@@ -121,6 +124,8 @@ class Said:
     waiting: int
     #: The time is the least the work takes, not a window.
     at_least: bool = False
+    #: While it says "Measuring.", the seconds until a figure is due.
+    calculating: int | None = None
 
 
 async def _nothing(_context: object) -> None:
@@ -157,6 +162,8 @@ async def replay(
     kept = [one["time"] for one in timed]
     for one in timed:
         one["time"] = clock
+    # A fresh hold on the shown figures: one left by an earlier play would hold this one's.
+    steady, pooled._STEADY = pooled._STEADY, time_left.Steady()
     try:
         await database.initialize_schema()
         book = Ledger(database, families_of=FAMILIES)
@@ -167,6 +174,7 @@ async def replay(
             clock.offset, clock.now = clock.offset + clock.now + 3600, 0.0
         return await _play(record, book, clock, workers, pool_bound)
     finally:
+        pooled._STEADY = steady
         for one, was in zip(timed, kept, strict=True):
             one["time"] = was
 
@@ -203,7 +211,12 @@ async def _play(
                 took = (at - (job.claimed or at)) * 1000
                 units = 0 if job.type in WALKS else 1
                 book.finished(
-                    job.type, duration_ms=took, ok=job.ok, media_type=job.kind, units=units
+                    job.type,
+                    duration_ms=took,
+                    ok=job.ok,
+                    media_type=job.kind,
+                    size_bytes=job.size,
+                    units=units,
                 )
             index += 1
         clock.now = upto
@@ -234,6 +247,9 @@ class _State:
         self.running: Counter[str] = Counter()
         self.waiting: Counter[str] = Counter()
         self.done: Counter[str] = Counter()
+        #: The bytes of the files the read has left, and how many files they are of.
+        self.unread_bytes = 0.0
+        self.sized = 0
         walking = counting = False
         for job in record.jobs:
             ended = job.ended is not None and job.ended <= at
@@ -241,6 +257,8 @@ class _State:
             if job.type in WALKS:
                 if claimed and not ended:
                     walking = walking or job.type == "scan"
+                    # A walk under way is the read's work due, as the queue counts it.
+                    self.active[job.type] += 1
                 if (job.queued is None or job.queued <= at or claimed) and not ended:
                     counting = counting or job.type == "scan_count"
                 continue
@@ -250,6 +268,9 @@ class _State:
                     self.left[(job.type, job.kind)] -= 1
             elif record.whole:
                 self.left[(job.type, job.kind)] += 1
+                if job.type == "probe" and job.size is not None:
+                    self.unread_bytes += job.size
+                    self.sized += 1
             if not ended and (claimed or job.queued is None or job.queued <= at):
                 self.active[job.type] += 1
                 self.running[job.type] += claimed
@@ -277,6 +298,10 @@ class _State:
             )
             for job_type, mix in kinds.items()
         }
+        # A walk under way is outstanding work nothing counts, as the queue's tally has it.
+        for walk in WALKS:
+            if self.active[walk]:
+                work[walk] = KindOfWork(done=0, outstanding=self.active[walk], failed=0)
         answer = await _families(
             work,
             book,
@@ -286,7 +311,9 @@ class _State:
             {t: {"running": n} for t, n in self.running.items()},
             held={},
             kinds=kinds,
-            unread=FilesToRead(uncounted=int(self.uncounted)),
+            unread=FilesToRead(
+                uncounted=int(self.uncounted), bytes=self.unread_bytes, sized=self.sized
+            ),
             benchmark=bench,
             pool_bound=bound,
         )
@@ -299,6 +326,7 @@ class _State:
                 row.time_unknown,
                 row.waiting,
                 row.at_least,
+                row.calculating_seconds,
             )
             for key, row in answer.items()
             if row.waiting > 0
@@ -406,3 +434,107 @@ def steadiness(said: list[Said], family: str) -> dict[str, float | None]:
         else None,
         "move": 100 * statistics.median(moves) if moves else None,
     }
+
+
+#: The bar a row's time left is held to, read once a minute as the ledger says it. After a row's
+#: first `MARK_AFTER` seconds, its words hold the real finish (within the ledger's minute) and are
+#: TIGHT: the high end at most `MARK_TIGHT` times the low (a low under a minute counts as one) or
+#: the two at most `MARK_SPAN` apart. From the first figure on, none is WILD, its middle off the
+#: real finish by more than `MARK_OFF` times and by more than `MARK_OFF_GRACE` seconds, and none
+#: RISES past `MARK_RISE` times what the last one counted down to (and five minutes) while the
+#: files left did not grow.
+MARK_AFTER = 120.0
+#: The share of a row's minutes, in percent, that are held and tight to meet the bar.
+MARK_SHARE = 80
+MARK_TIGHT = 3.0
+MARK_SPAN = 600.0
+MARK_OFF = 3.0
+MARK_OFF_GRACE = 300.0
+MARK_RISE = 1.5
+
+
+def _per_minute(said: list[Said]) -> list[Said]:
+    first: dict[str, float] = {}
+    return [one for one in said if round(one.at - first.setdefault(one.family, one.at)) % 60 == 0]
+
+
+def marked(record: Recording, said: list[Said]) -> dict[str, dict[str, int | None]]:
+    """Per row, its minutes against the bar: how many were scored, the share held, tight, both
+    and still measuring (in percent), and how many were wild or rose."""
+    begun: dict[str, float] = {}
+    for job in record.jobs:
+        at = job.queued if job.queued is not None else job.claimed
+        if job.type not in WALKS and at is not None:
+            family = FAMILIES[job.type].value
+            begun[family] = min(begun.get(family, at), at)
+    out: dict[str, dict[str, int | None]] = {}
+    for family, end in ends(record).items():
+        mine = [one for one in _per_minute(said) if one.family == family and one.at < end]
+        scored = held = tight = both = measuring = wild = rises = 0
+        last: tuple[float, int, int] | None = None
+        for one in mine:
+            truth = end - one.at
+            late = one.at >= begun.get(family, 0.0) + MARK_AFTER
+            scored += late
+            if one.quick is None or one.slow is None or one.at_least:
+                measuring += late
+                last = None
+                continue
+            low, high = time_left.window_of(one.quick, one.slow)
+            middle = (max(low, 60) * high) ** 0.5
+            wild += abs(middle - truth) > MARK_OFF_GRACE and not (
+                truth / MARK_OFF <= middle <= truth * MARK_OFF
+            )
+            if last is not None:
+                was_at, was_high, was_waiting = last
+                counted = was_high - (one.at - was_at)
+                rose = high > max(counted * MARK_RISE, counted + 300)
+                rises += rose and one.waiting <= was_waiting
+            last = (one.at, high, one.waiting)
+            if late:
+                is_held = low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE
+                is_tight = high <= MARK_TIGHT * max(low, 60) or high - low <= MARK_SPAN
+                held += is_held
+                tight += is_tight
+                both += is_held and is_tight
+        out[family] = {
+            "minutes": scored,
+            "held": _percent(held, scored),
+            "tight": _percent(tight, scored),
+            "held_and_tight": _percent(both, scored),
+            "measuring": _percent(measuring, scored),
+            "wild": wild,
+            "rises": rises,
+        }
+    return out
+
+
+def countdowns(said: list[Said]) -> dict[str, tuple[int, int]]:
+    """Per row, its "Measuring." countdown: how often it rose from one page to the next, and how
+    often the row still measured a page after the countdown had run out."""
+    out: dict[str, tuple[int, int]] = {}
+    for family in sorted({one.family for one in said}):
+        mine = [one for one in said if one.family == family]
+        rises = late = 0
+        for index, one in enumerate(mine):
+            if one.unknown != time_left.MEASURING or one.calculating is None:
+                continue
+            following = mine[index + 1] if index + 1 < len(mine) else None
+            if following is None or following.at - one.at > STEP:
+                continue
+            if following.unknown == time_left.MEASURING and following.calculating is not None:
+                rises += following.calculating > one.calculating
+            # The row's pages from here, while they follow on: one a poll after the zero measures.
+            due = one.at + one.calculating + STEP
+            for after in mine[index + 1 :]:
+                if after.at - due > STEP:
+                    break
+                if after.at >= due:
+                    late += after.unknown == time_left.MEASURING
+                    break
+        out[family] = (rises, late)
+    return out
+
+
+def _percent(part: int, whole: int) -> int | None:
+    return round(100 * part / whole) if whole else None

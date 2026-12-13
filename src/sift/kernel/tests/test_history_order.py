@@ -250,7 +250,10 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
     library says nothing, and a folder the reader may not see is said only as far as they may."""
     from sift.kernel.access.history_sources import arrived_in
 
-    moved = cast(Row, {"root_id": LIBRARY, "from_rel_path": "inbox/new/beach.mp4"})
+    moved = cast(
+        Row,
+        {"root_id": "elsewhere", "from_root_id": LIBRARY, "from_rel_path": "inbox/new/beach.mp4"},
+    )
     place = cast(
         Row, {"root_id": LIBRARY, "rel_path": "sorted/beach.mp4", "archive_rel_path": None}
     )

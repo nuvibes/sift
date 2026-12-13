@@ -275,11 +275,6 @@ const FIRST_ICON_USES = {
 		where:
 			'The sliver at the foot of a wall in Theater, while its bar is down — pointing at it brings the bar up.'
 	},
-	bolt: {
-		what: 'It happens automatically',
-		where:
-			'The wall drawer in Theater, on the Stage View mode — lit when a preview comes up the moment it starts something new. The hand beside it is the other half of the same control.'
-	},
 	bolt_boost: {
 		what: 'Turbo mode',
 		where:
@@ -289,11 +284,6 @@ const FIRST_ICON_USES = {
 		what: 'Using less of this device',
 		where:
 			"The sidebar's leaf, above the rule, in green: background work using a share of this device, a quarter unless you chose otherwise, because it's in use. Pressed, it becomes the bolt; on a phone, the same row heads More."
-	},
-	touch_app: {
-		what: 'It happens when you double-click it',
-		where:
-			'The wall drawer in Theater, on the Stage View mode — the mode where a preview waits to be pressed. The bolt is the other half of the same control.'
 	},
 	block: {
 		what: 'Turn off',

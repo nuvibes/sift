@@ -67,7 +67,13 @@ def test_an_order_no_index_walks_sorts_ids_before_it_reads_a_column() -> None:
         page = assets_query(sort, _NOTHING_FILTERED, arranged=False, counted=False)
         ids, _, columns = page.partition("\nSELECT a.*,")
         if sort in _SORTED_FIRST:
-            assert "paged(paged_id) AS (\nSELECT a.id\n" in ids, f"{sort} sorts every column"
+            # A ranked sort carries its scores beside the id (`assets._ranked_page`).
+            sorted_ids = (
+                "paged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
+                if sort in assets._MERGED_ORDERS
+                else "paged(paged_id) AS (\nSELECT a.id\n"
+            )
+            assert sorted_ids in ids, f"{sort} sorts every column"
             assert "LIMIT :limit OFFSET :offset" in ids and "LIMIT" not in columns
             assert assets._PAGED_IDS in columns, f"{sort} reads columns past its page"
         else:

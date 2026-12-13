@@ -68,7 +68,7 @@
 				id: one.name,
 				label: one.title,
 				href: `/organize/${one.name}`,
-				count: one.name === queue && litCount !== undefined ? litCount : one.count
+				count: one.name === queue && litCount !== undefined ? litCount : (one.count ?? undefined)
 			}))
 	);
 

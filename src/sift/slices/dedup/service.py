@@ -8,12 +8,12 @@ satisfies, so this slice holds no filesystem call of its own.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Literal, Protocol
+from functools import partial
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.catalog import (
@@ -26,6 +26,7 @@ from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import carried_sentence
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now, telling
+from sift.kernel.content.duplicate_groups import KeptGroupings
 from sift.kernel.content.duplicates import (
     Copy,
     DuplicateReads,
@@ -39,26 +40,40 @@ from sift.kernel.ids import new_id
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
-from sift.kernel.seams import SettingsSeam
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import Recorder
+from sift.slices.dedup.dials import _DIALS_SHOW as _DIALS_SHOW
+from sift.slices.dedup.dials import DEFAULT_RULE as DEFAULT_RULE
+from sift.slices.dedup.dials import KEEP_KEY as KEEP_KEY
+from sift.slices.dedup.dials import LEVEL_KEY as LEVEL_KEY
+from sift.slices.dedup.dials import MAX_DURATION_GAP_KEY as MAX_DURATION_GAP_KEY
+from sift.slices.dedup.dials import RULE_LABELS as RULE_LABELS
+from sift.slices.dedup.dials import RULES as RULES
+from sift.slices.dedup.dials import Dials as Dials
+from sift.slices.dedup.dials import _filter_params as _filter_params
+from sift.slices.dedup.dials import bound_rule as bound_rule
+from sift.slices.dedup.dials import duration_gap_from as duration_gap_from
+from sift.slices.dedup.dials import level_from as level_from
+from sift.slices.dedup.dials import read_dials as read_dials
+from sift.slices.dedup.dials import rule_from as rule_from
 from sift.slices.dedup.grouping import (
     DEFAULT_MAX_GROUP,
     Group,
     PairRow,
-    Rule,
     group_pairs,
 )
+from sift.slices.dedup.index import WHOLE_EVERY, KeptIndex
 from sift.slices.dedup.matcher import (
-    DEFAULT_ACCURACY,
-    DEFAULT_MAX_DURATION_GAP_MS,
-    LEVELS,
     Accuracy,
     Matcher,
     Pair,
 )
+from sift.slices.dedup.schema import MARK_TRIGGERS, missing_triggers
+
+if TYPE_CHECKING:
+    from sift.slices.dedup.changes import PairChanges
 
 log = get_logger(__name__)
 
@@ -142,8 +157,19 @@ class Settled:
     refused: tuple[str, ...]
 
 
+#: Pairs filed per write: about 40 to 70 ms of the writer on a library-sized table.
+FILED_PER_WRITE = 250
+
 #: Every pair already recorded, whatever was answered about it: a sweep never files one again.
 _RECORDED_PAIRS = "SELECT asset_a, asset_b, method FROM dedup_candidates"
+
+#: The count, with the triggers that keep it: one row, so the check costs the read it guards.
+_FINGERPRINT_CHANGES = """
+SELECT (SELECT changes FROM dedup_fingerprint_marks WHERE id = 1) AS changes,
+       (SELECT json_group_array(name) FROM sqlite_master
+         WHERE type = 'trigger' AND tbl_name = 'assets'
+           AND name IN (SELECT value FROM json_each(?))) AS present
+"""
 
 _INSERT_CANDIDATE = """
 INSERT INTO dedup_candidates
@@ -159,17 +185,6 @@ INSERT INTO dedup_candidates
 VALUES (?, ?, ?, ?, NULL, NULL, 'dismissed', ?)
 ON CONFLICT(asset_a, asset_b, method) DO NOTHING
 """
-
-#: Which waiting pairs the dials show: the one rule spliced into the page, the whole read and the
-#: count, with the dials bound from `_filter_params`. The threshold is per method, since each
-#: measures on its own scale. An unknown duration gap shows the pair rather than hiding it.
-_DIALS_SHOW = """distance <= CASE method
-         WHEN 'phash'       THEN :phash
-         WHEN 'video_phash' THEN :video_phash
-         WHEN 'videohash'   THEN :videohash
-         ELSE 0
-       END
-   AND (duration_gap_ms IS NULL OR :gap IS NULL OR duration_gap_ms <= :gap)"""
 
 #: One page of the pairs these dials show, closest first, by keyset.
 _PENDING = splice(
@@ -198,19 +213,15 @@ SELECT id, asset_a, asset_b, method, distance
     DIALS_SHOW=_DIALS_SHOW,
 )
 
-#: How many pairs the settings show, and how many are waiting in all, from one statement.
-_PENDING_COUNTS = splice(
-    """
-SELECT COUNT(*) AS held,
-       COUNT(CASE WHEN {{DIALS_SHOW}} THEN 1 END) AS shown
-  FROM dedup_candidates
- WHERE status = 'pending'
-""",
-    DIALS_SHOW=_DIALS_SHOW,
-)
+#: How many pairs are waiting in all, kept by the triggers on `dedup_candidates` (`schema`).
+_PENDING_HELD = "SELECT n FROM dedup_pending WHERE id = 1"
 
-#: How many pairs there are in all, whatever their state.
-_PAIRS_HELD = "SELECT COUNT(*) AS n FROM dedup_candidates"
+
+async def _pending(connection: Connection) -> int:
+    """The kept count of waiting pairs, on the caller's connection."""
+    rows = list(await connection.execute_fetchall(_PENDING_HELD))
+    return int(rows[0][0])
+
 
 _CANDIDATE = """
 SELECT id, asset_a, asset_b, method, distance, duration_gap_ms, status, created_at
@@ -272,48 +283,93 @@ class DedupService:
         self._groups: MarkedMemo[list[Group]] = MarkedMemo()
         #: How many writes to the pairs this service has made.
         self._moved = 0
+        #: The dials the groups were last asked at, so a scan can have them ready again.
+        self._asked: Dials | None = None
+        #: The groupings kept in the library, so a restart or a decision does not group again.
+        self._kept = KeptGroupings(database)
+        #: What changed in the pairs since a grouping was kept; made on the first groups read.
+        self._listed: PairChanges | None = None
+        #: The block index a scan keeps, so it compares only the files that changed.
+        self.index = KeptIndex(database, reads)
 
     def _now(self) -> int:
         return int(self._clock())
 
-    async def scan(self) -> int:
-        """Compare every fingerprint in the library and file the pairs worth asking about.
+    @property
+    def _changes(self) -> PairChanges:
+        if self._listed is None:
+            # Imported here: the start needs no groups.
+            from sift.slices.dedup.changes import PairChanges
+
+            self._listed = PairChanges(self._db)
+        return self._listed
+
+    async def scan(self, *, whole: bool = False) -> int:
+        """Compare the files whose fingerprint moved against the kept index, or every fingerprint
+        in the library where the index is not whole, too many moved, or `whole` is asked; file the
+        pairs worth asking about.
 
         Returns how many were newly filed. A pair already recorded keeps its status, since the scan
-        only inserts. The comparison runs on a thread; the writes stay on the loop.
+        only inserts. The comparison runs on a thread; the writes stay on the loop, a batch each.
         """
-        planned = await self.plan()
-        filed = 0
-        for pair in planned.pairs:
-            filed += await self._file(pair)
-        log.info("dedup.filed", assets=planned.compared, pairs=len(planned.pairs), filed=filed)
+        # Read before any fingerprint, so a file that moves during the scan stays listed.
+        taken = await self.index.changed()
+        top = None if whole else await self.index.indexed()
+        if top is None or len(taken) * WHOLE_EVERY > top:
+            fingerprints = await self._reads.fingerprints()
+            pairs: Sequence[Pair] = (await self._planned(fingerprints)).pairs
+            filed = await self._file_all(pairs)
+            # After the pairs, so a scan that stops between leaves the list as it was.
+            await self.index.rebuild(fingerprints, taken)
+            compared = len(fingerprints)
+        else:
+            pairs, edits = await self.index.compare(taken, top=top)
+            filed = await self._file_all(pairs)
+            # After the pairs, so a scan that stops between leaves its files listed.
+            await self.index.keep(edits)
+            compared = len(taken)
+        if filed and self._asked is not None:
+            # The scan moved the groups, so it pays for them rather than the next screen that asks.
+            await self.groups(self._asked)
+        log.info("dedup.filed", assets=compared, pairs=len(pairs), filed=filed)
         return filed
 
-    async def scan_unless_unchanged(self, compared: str | None) -> tuple[int, str]:
-        """`scan`, unless every fingerprint is as it was when `compared` was taken: then there is
-        nothing new to pair. How many pairs were filed, and the digest of what was read."""
-        fingerprints = await self._reads.fingerprints()
-        digest = await asyncio.to_thread(_digest_of, fingerprints)
-        if digest == compared:
-            log.info("dedup.unchanged", digest=digest[:12], assets=len(fingerprints))
-            return 0, digest
-        return await self.scan(), digest
+    async def _file_all(self, pairs: Sequence[Pair]) -> int:
+        """File these pairs a batch per write; how many were new."""
+        filed = 0
+        for start in range(0, len(pairs), FILED_PER_WRITE):
+            filed += await self._file(pairs[start : start + FILED_PER_WRITE])
+        return filed
+
+    async def fingerprint_changes(self) -> int:
+        """How many writes have moved what a scan compares, kept by the fingerprint writers'
+        own transactions (`schema`): equal to a count taken before a scan, nothing changed since.
+
+        Read with the triggers that keep it, which are put back first where any is gone: a count
+        nobody keeps would say nothing changed for as long as the process runs."""
+        triggers = json.dumps(MARK_TRIGGERS)
+        row = await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,))
+        missing = missing_triggers(None if row is None else row["present"])
+        if missing:
+            await self.index.restore(missing)
+            row = await self._db.fetch_one(_FINGERPRINT_CHANGES, (triggers,))
+        # A missing row reads as nothing counted.
+        return 0 if row is None or row["changes"] is None else int(row["changes"])
 
     async def plan(self) -> DuplicatePlan:
         """Compare every fingerprint and answer the pairs not recorded yet. Writes nothing."""
-        fingerprints = await self._reads.fingerprints()
+        return await self._planned(await self._reads.fingerprints())
+
+    async def _planned(self, fingerprints: Sequence[Fingerprint]) -> DuplicatePlan:
+        """`plan` over fingerprints already read."""
         matcher = Matcher()
-        # On a thread, so the comparison does not hold the loop for tens of seconds. Not a chunked
-        # fold: the block search is complete only over the whole set.
+        # On a thread, so the comparison does not hold the loop. Not a chunked fold: the block
+        # search is complete only over the whole set.
         pairs = await asyncio.to_thread(matcher.find, fingerprints)
-        # One read of what is recorded; `_file` still asks again for a pair filed meanwhile.
-        recorded = {
-            (str(row["asset_a"]), str(row["asset_b"]), str(row["method"]))
-            for row in await self._db.fetch_all(_RECORDED_PAIRS)
-        }
-        fresh = tuple(
-            pair for pair in pairs if (pair.asset_a, pair.asset_b, pair.method) not in recorded
-        )
+        # One read of what is recorded; `_file` still keeps a pair filed meanwhile as it is. The
+        # filter is on a thread too: a library's worth of pairs is tens of milliseconds.
+        recorded = await self._db.fetch_all(_RECORDED_PAIRS)
+        fresh = await asyncio.to_thread(_unrecorded, pairs, recorded)
         log.info(
             "dedup.scanned",
             assets=len(fingerprints),
@@ -323,41 +379,64 @@ class DedupService:
         )
         return DuplicatePlan(compared=len(fingerprints), pairs=fresh)
 
-    async def _file(self, pair: Pair) -> int:
-        """Record one pair, unless it is already recorded. Returns 1 if it was new."""
-        before = await self._db.fetch_one(
-            "SELECT 1 FROM dedup_candidates WHERE asset_a = ? AND asset_b = ? AND method = ?",
-            (pair.asset_a, pair.asset_b, pair.method),
-        )
-        if before is not None:
-            return 0
-        await self._say(
-            _INSERT_CANDIDATE,
-            (
-                new_id(),
-                pair.asset_a,
-                pair.asset_b,
-                pair.method,
-                pair.distance,
-                pair.duration_gap_ms,
-                self._now(),
-            ),
-        )
-        return 1
+    async def _file(self, pairs: Sequence[Pair]) -> int:
+        """Record these pairs in one write, each unless it is already recorded, whatever its status.
+        Returns how many were new."""
+        now = self._now()
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            # Every pair filed here is pending, so the kept count moves by the pairs that were new
+            # (`total_changes` counts the trigger keeping it as well).
+            before = await _pending(connection)
+            await connection.executemany(
+                _INSERT_CANDIDATE,
+                [
+                    (
+                        new_id(),
+                        pair.asset_a,
+                        pair.asset_b,
+                        pair.method,
+                        pair.distance,
+                        pair.duration_gap_ms,
+                        now,
+                    )
+                    for pair in pairs
+                ],
+            )
+            filed = await _pending(connection) - before
+        if filed:
+            self._moved += 1
+        return filed
 
     async def groups(self, dials: Dials) -> list[Group]:
         """Every group these dials make of the queue, most alike first.
 
         Computed rather than stored, since a group depends on the dials, and kept until a pair
-        moves: only `_say` and `dismiss` write pairs, and a file leaving takes its pairs by cascade.
-        Who may see what is decided at the route.
+        moves: only `_say`, `_file` and `dismiss` write pairs, and a file leaving takes its pairs by
+        cascade. Kept in the library too, across a restart and a decision, and checked against the
+        pairs changed since at every read (`KeptGroupings`, `PairChanges`). Who may see what is
+        decided at the route.
         """
-        (row,) = await self._db.fetch_all(_PAIRS_HELD)
+        self._asked = dials
+        # The change list's mark moves with every write to a waiting pair, a file's leaving too.
+        mark = await self._changes.mark()
         return await self._groups.get(
             (dials.level.value, dials.max_duration_gap_ms, dials.rule),
-            f"{self._moved}:{row['n']}",
-            lambda: self._grouped(dials),
+            f"{self._moved}:{mark}",
+            lambda: self._kept_or_grouped(dials, mark),
         )
+
+    async def _kept_or_grouped(self, dials: Dials, mark: int) -> list[Group]:
+        """The grouping kept for these dials while the pairs shown still make it, else grouped
+        again and kept."""
+        key = f"{dials.level.value}:{dials.max_duration_gap_ms}:{dials.rule}"
+        # `mark` is taken before the pairs are read: a change landing between is read again.
+        held = await self._kept.held(key, Group, partial(self._changes.changed, dials))
+        if held is not None:
+            return held
+        made = await self._grouped(dials)
+        await self._kept.keep(key, made, mark)
+        await self._changes.let_go(mark)
+        return made
 
     async def _grouped(self, dials: Dials) -> list[Group]:
         """Read the pairs, read what a rule compares, and cluster. The expensive half."""
@@ -385,18 +464,12 @@ class DedupService:
             group_pairs, pairs, facts=facts, rule=dials.rule, cap=DEFAULT_MAX_GROUP
         )
 
-    async def pending_counts(
-        self,
-        *,
-        level: Accuracy = DEFAULT_ACCURACY,
-        max_duration_gap_ms: int | None = DEFAULT_MAX_DURATION_GAP_MS,
-    ) -> tuple[int, int]:
-        """How many pairs these settings show, and how many are waiting in all."""
-        # Unpacked rather than guarded: a bare aggregate always answers one row.
-        (row,) = await self._db.fetch_all(
-            _PENDING_COUNTS, _filter_params(level, max_duration_gap_ms)
-        )
-        return int(row["shown"] or 0), int(row["held"] or 0)
+    async def pending_counts(self, dials: Dials) -> tuple[int, int]:
+        """How many pairs these dials show, and how many are waiting in all. Every pair shown is
+        in exactly one of the dials' groups, so the first is theirs; the second is kept."""
+        shown = sum(len(one.pairs) for one in await self.groups(dials))
+        (row,) = await self._db.fetch_all(_PENDING_HELD)
+        return shown, int(row["n"])
 
     async def places_of(self, asset_ids: Sequence[str]) -> dict[str, Place]:
         """Where each of these files currently sits, through the slice's declared reads
@@ -784,89 +857,10 @@ class DedupService:
         return removed > 0
 
 
-#: The keys the three dials are stored under, as strings: the registering package imports this one.
-LEVEL_KEY = "dedup.level"
-MAX_DURATION_GAP_KEY = "dedup.max_duration_gap_seconds"
-KEEP_KEY = "dedup.keep"
-
-#: Which file a rule keeps by default: resolution best survives a re-encode.
-DEFAULT_RULE: Rule = "higher_res"
-
-#: The five, in the order the screen offers them.
-RULES: tuple[Rule, ...] = ("higher_res", "larger", "smaller", "newer", "older")
-
-#: What each is called on screen, beside the values so the two cannot drift.
-RULE_LABELS: tuple[str, ...] = (
-    "Higher resolution",
-    "Larger file",
-    "Smaller file",
-    "Newer",
-    "Older",
-)
-
-
-def _digest_of(fingerprints: Sequence[Fingerprint]) -> str:
-    """Every field of every fingerprint a comparison reads, its version included."""
-    digest = hashlib.blake2b(digest_size=16)
-    for one in fingerprints:
-        digest.update(repr(one).encode())
-    return digest.hexdigest()
-
-
-def level_from(stored: object) -> Accuracy:
-    """The stored closeness, or the default where it is missing or unregistered."""
-    try:
-        return Accuracy(str(stored))
-    except ValueError:
-        return DEFAULT_ACCURACY
-
-
-def duration_gap_from(stored: object) -> int | None:
-    """The stored length rule as milliseconds, where zero means do not compare lengths at all."""
-    try:
-        seconds = int(str(stored))
-    except (TypeError, ValueError):
-        return DEFAULT_MAX_DURATION_GAP_MS
-    return seconds * 1000 if seconds > 0 else None
-
-
-def rule_from(stored: object) -> Rule:
-    """The stored keeper rule, or the default where it is missing or unregistered."""
-    return stored if stored in RULES else DEFAULT_RULE
-
-
-@dataclass(frozen=True, slots=True)
-class Dials:
-    """Everything the queue is read at, and the key the kept groups are kept under."""
-
-    level: Accuracy
-    max_duration_gap_ms: int | None
-    rule: Rule
-
-
-async def read_dials(settings: SettingsSeam) -> Dials:
-    """All three controls, read fresh, in the one place that turns stored words into numbers."""
-    return Dials(
-        level=level_from(await settings.get_app(LEVEL_KEY)),
-        max_duration_gap_ms=duration_gap_from(await settings.get_app(MAX_DURATION_GAP_KEY)),
-        rule=rule_from(await settings.get_app(KEEP_KEY)),
-    )
-
-
-async def bound_rule(settings: SettingsSeam) -> dict[str, object]:
-    """The dials in force as bound values, for a reader outside this slice, so no second copy exists."""
-    dials = await read_dials(settings)
-    return _filter_params(dials.level, dials.max_duration_gap_ms)
-
-
-def _filter_params(level: Accuracy, max_duration_gap_ms: int | None) -> dict[str, object]:
-    """The two dials, as the bound values the queue statements read, built in one place."""
-    return {
-        "phash": LEVELS["phash"][level],
-        "video_phash": LEVELS["video_phash"][level],
-        "videohash": LEVELS["videohash"][level],
-        "gap": max_duration_gap_ms,
-    }
+def _unrecorded(pairs: Sequence[Pair], recorded: Sequence[Row]) -> tuple[Pair, ...]:
+    """The pairs no row records yet, in the order found."""
+    held = {(str(row["asset_a"]), str(row["asset_b"]), str(row["method"])) for row in recorded}
+    return tuple(pair for pair in pairs if (pair.asset_a, pair.asset_b, pair.method) not in held)
 
 
 def _candidate_from_row(row: Row) -> Candidate:

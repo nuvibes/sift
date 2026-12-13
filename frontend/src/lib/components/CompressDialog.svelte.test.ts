@@ -242,11 +242,27 @@ describe('the compression sheet', () => {
 		);
 		await render();
 
-		expect(document.body.textContent).toContain('already meet this');
+		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
+			'1 file already meets this, so nothing will be done to it.'
+		);
 		// And does not offer to compress it. The server skips a file that already fits, so a button
 		// counting it promises work that the message afterwards says did not happen.
 		expect(button()?.disabled).toBe(true);
 		expect(button()?.textContent).toContain('Nothing to compress');
+	});
+
+	it('says it in the plural for several files that already meet the target', async () => {
+		answers.preflight.mockResolvedValue(
+			reply({
+				files: [verdict({ copy_only: true }), verdict({ copy_only: true })],
+				copy_only_count: 2
+			})
+		);
+		await render();
+
+		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
+			'2 files already meet this, so nothing will be done to them.'
+		);
 	});
 
 	it('counts only the files it is actually going to encode', async () => {

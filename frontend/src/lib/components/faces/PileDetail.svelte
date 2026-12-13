@@ -72,13 +72,13 @@
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import type { PickChoice, PickPage } from '$lib/components/common/verbs';
+	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import { people } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		FACES_PER_PAGE,
-		cropUrl,
 		faceGroup,
 		restoreGroup,
 		formatRange,
@@ -583,7 +583,7 @@
 							aria-label={`A face found at ${formatRange(face.started_ms, face.ended_ms)}`}
 							{...{ [TILE_ID]: face.track_id }}
 						>
-							<img src={cropUrl(face)} alt="" loading="lazy" />
+							<NearCrop {face} />
 							<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
 							{#if selection.has(face.track_id)}
 								<span class="tick" aria-hidden="true"><Icon name="check" size={16} /></span>

@@ -34,7 +34,7 @@ def pairs_above(
 
     The swap point for an approximate index, should the library outgrow comparing everything.
     """
-    if not vectors:
+    if len(vectors) == 0:
         return
     matrix = np.asarray(vectors, dtype=np.float32)
     count = len(matrix)
@@ -160,7 +160,9 @@ def agglomerate(
     return groups
 
 
-def pile_up(vectors: Sequence[Vector], *, join_above: float = tuning.PILE_JOIN) -> list[list[int]]:
+def pile_up(
+    vectors: Sequence[Vector] | np.ndarray, *, join_above: float = tuning.PILE_JOIN
+) -> list[list[int]]:
     """Group unidentified faces into piles, splitting rather than merging when unsure."""
     return agglomerate(vectors, join_above=join_above)
 
@@ -178,12 +180,15 @@ def nearest_pile(
 
 
 def nearest_piles(
-    vectors: Sequence[Vector], centroids: Sequence[Vector], *, join_above: float = tuning.PILE_JOIN
+    vectors: Sequence[Vector],
+    centroids: Sequence[Vector] | np.ndarray,
+    *,
+    join_above: float = tuning.PILE_JOIN,
 ) -> list[int | None]:
     """`nearest_pile` for a batch of new faces in one multiply."""
     if not vectors:
         return []
-    if not centroids:
+    if len(centroids) == 0:
         return [None] * len(vectors)
     scores = np.asarray(vectors, dtype=np.float32) @ np.asarray(centroids, dtype=np.float32).T
     best = scores.argmax(axis=1)
@@ -194,27 +199,30 @@ def nearest_piles(
 
 
 def carry_identities(
-    previous: Sequence[Vector], current: Sequence[Vector], *, join_above: float = tuning.PILE_JOIN
+    previous: Sequence[Vector] | np.ndarray,
+    current: Sequence[Vector] | np.ndarray,
+    *,
+    join_above: float = tuning.PILE_JOIN,
 ) -> dict[int, int]:
     """Which old pile each rebuilt pile is, by its middle: current -> previous, best pairs first,
-    each side used once, so a rebuild keeps the screen's piles."""
-    if not previous or not current:
+    each side used once, so a rebuild keeps the screen's piles.
+
+    Only the pairs over the line can be chosen, so only they are put in order: tens of thousands
+    of piles on each side make hundreds of millions of pairs, nearly all far apart. Equal scores
+    go the later pair first, as the whole matrix sorted and read backwards puts them.
+    """
+    if len(previous) == 0 or len(current) == 0:
         return {}
     scores = np.asarray(current, dtype=np.float32) @ np.asarray(previous, dtype=np.float32).T
-    order = np.argsort(scores, axis=None)[::-1]
+    rows, columns = np.nonzero(scores >= join_above)
+    order = np.argsort(scores[rows, columns], kind="stable")[::-1]
     carried: dict[int, int] = {}
     used: set[int] = set()
-    # A greedy matching fills every place first, so the loop leaves by a break.
-    for flat in order:  # pragma: no branch (exits by break, see above)
-        row, column = divmod(int(flat), len(previous))
-        if float(scores[row, column]) < join_above:
-            break
+    for row, column in zip(rows[order].tolist(), columns[order].tolist(), strict=True):
         if row in carried or column in used:
             continue
         carried[row] = column
         used.add(column)
-        if len(carried) == min(len(previous), len(current)):
-            break
     return carried
 
 

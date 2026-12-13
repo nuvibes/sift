@@ -4,11 +4,16 @@ arrangement is part of its description, as the wrong one quietly matches nothing
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pytest
 
+from sift.kernel.ml import steps
+from sift.kernel.ml.steps import Picture, Step
+from sift.kernel.ml.weights import Weight
 from sift.slices.faces import recognize
 from sift.slices.faces.recognize import Recognizer, recognisability
 from sift.slices.faces.runner import Loaded
@@ -17,12 +22,29 @@ from sift.slices.faces.weights import CATALOG
 pytestmark = pytest.mark.unit
 
 
-class Canned:
+class InProcess:
+    """Runs the describing step here, its model call answered by the test's own `run`."""
+
+    def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
+        raise NotImplementedError
+
+    def step(
+        self, step: Step, picture: Picture, params: Mapping[str, Any], *, timeout: float = 0.0
+    ) -> dict[str, Any]:
+        def infer(
+            weight: Weight, blob: np.ndarray, outputs: Sequence[str] | None = None
+        ) -> list[np.ndarray]:
+            return self.run(None, blob)
+
+        return steps.run_here(step, picture, params, infer=infer)
+
+
+class Canned(InProcess):
     def __init__(self, vector: np.ndarray) -> None:
         self.vector = vector
         self.blobs: list[np.ndarray] = []
 
-    def run(self, loaded: Loaded, blob: np.ndarray) -> list[np.ndarray]:
+    def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
         self.blobs.append(blob)
         return [self.vector.reshape(1, -1)]
 
@@ -101,14 +123,14 @@ def test_each_family_is_handed_its_picture_the_way_it_was_trained() -> None:
     assert permissive.blobs[0].max() == pytest.approx(255.0)
 
 
-class Batched:
+class Batched(InProcess):
     """A model that reads a batch: one row of its own out for each row in."""
 
     def __init__(self, rows: np.ndarray) -> None:
         self.rows = rows
         self.blobs: list[np.ndarray] = []
 
-    def run(self, loaded: Loaded, blob: np.ndarray) -> list[np.ndarray]:
+    def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
         self.blobs.append(blob)
         return [self.rows[: len(blob)]]
 

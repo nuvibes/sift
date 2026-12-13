@@ -18,7 +18,7 @@ import { api, ApiError } from '$lib/api/client';
 import { rereadInterfaceState } from '$lib/shell/interface-state.svelte';
 import { jobChanges, libraryChanges, recorded } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { PANEL_WAIT_MS } from './file-band.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true, canSave: false } }));
 /*
@@ -245,6 +245,7 @@ beforeEach(() => {
 	rereadInterfaceState();
 	showing.id = 'a-1';
 	wentAway.ids.length = 0;
+	vi.mocked(api.get).mockClear();
 	vi.mocked(api.put).mockClear();
 	vi.mocked(api.post).mockClear();
 	vi.mocked(api.post).mockResolvedValue({ changed: 1, skipped: 0, reason: null });
@@ -266,16 +267,27 @@ afterEach(() => {
 	if (instance) unmount(instance);
 	instance = null;
 	host.remove();
+	vi.useRealTimers();
 });
 
-async function show(): Promise<void> {
+/**
+ * Mounted with its record drawn, and its picture up. With `picture` false the picture is held on
+ * a fake clock, so the panel's cap on waiting for it passes only when a test moves that clock.
+ */
+async function show({ picture = true } = {}): Promise<void> {
+	if (!picture) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	host = document.createElement('div');
 	document.body.appendChild(host);
 	instance = mount(AssetViewProbe, { target: host });
-	await vi.waitFor(() => {
-		flushSync();
-		if (!host.querySelector('[role="tablist"]')) throw new Error('no record yet');
-	});
+	const drawn = () => (flushSync(), host.querySelector('[role="tablist"]') !== null);
+	if (picture) {
+		await vi.waitFor(() => expect(drawn(), 'no record yet').toBe(true));
+		pictureUp(host);
+		return;
+	}
+	// A millisecond of the fake clock a step: the answers are fakes, so a few steps draw it.
+	for (let step = 0; step < 100 && !drawn(); step += 1) await vi.advanceTimersByTimeAsync(1);
+	expect(drawn(), 'no record yet').toBe(true);
 }
 
 /** The strip's words, with their counts. */
@@ -336,7 +348,7 @@ describe('the three panes', () => {
 	});
 
 	it('reads the panel immediately when the picture cannot be drawn, not after the wait', async () => {
-		await show();
+		await show({ picture: false });
 		const panelReads = () =>
 			vi.mocked(api.get).mock.calls.filter(([path]) => String(path).endsWith('/people')).length;
 		expect(panelReads(), 'the panel read before the picture').toBe(0);
@@ -360,9 +372,8 @@ describe('the three panes', () => {
 
 	it('wears no history number until the thread answers, then its total', async () => {
 		/*
-		 * The thread is read once the picture is up (here, the panel's ceiling on waiting for it),
-		 * never before; until then the tab says the word alone, so no number is drawn to be taken
-		 * back.
+		 * The thread is read once the picture is up, never before; until then the tab says the word
+		 * alone, so no number is drawn to be taken back.
 		 */
 		served.history = [1, 2, 3].map((at) => ({
 			kind: 'added',
@@ -375,17 +386,15 @@ describe('the three panes', () => {
 			undo: null
 		}));
 
-		await show();
+		await show({ picture: false });
 		expect(strip()).toEqual(['About2', 'Media1', 'History']);
 		expect(served.historyAsks).toBe(0);
 
-		await vi.waitFor(
-			() => {
-				flushSync();
-				expect(strip()).toEqual(['About2', 'Media1', 'History3']);
-			},
-			{ timeout: PANEL_WAIT_MS + 1000 }
-		);
+		expect(pictureUp(host)).toBe(true);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(strip()).toEqual(['About2', 'Media1', 'History3']);
+		});
 		expect(served.historyAsks).toBe(1);
 	});
 
@@ -525,7 +534,8 @@ describe('what happened to the file', () => {
 				undo: null
 			}
 		];
-		await show();
+		// Before the picture is up: once it is, the thread is read for the tab's count.
+		await show({ picture: false });
 
 		expect(served.historyAsks).toBe(0);
 
@@ -739,9 +749,9 @@ describe('a write made while the pane is open', () => {
 	});
 
 	it('costs nothing for a file whose history was never opened', async () => {
-		await show();
+		await show({ picture: false });
 		recorded.changed();
-		await new Promise((done) => setTimeout(done, 400));
+		await vi.advanceTimersByTimeAsync(400);
 		expect(served.historyAsks).toBe(0);
 	});
 
@@ -912,6 +922,7 @@ describe("the fold on the file's own row", () => {
 			flushSync();
 			if (!host.querySelector('.acts')) throw new Error('nothing drawn yet');
 		});
+		pictureUp(host);
 	}
 
 	it('opens showing everything, and says so where it can be heard', async () => {
@@ -1053,6 +1064,7 @@ describe('the sections under the picture', () => {
 			flushSync();
 			if (!host.querySelector('.acts')) throw new Error('nothing drawn yet');
 		});
+		pictureUp(host);
 	}
 });
 

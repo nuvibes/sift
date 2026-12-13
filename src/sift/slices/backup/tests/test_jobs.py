@@ -66,6 +66,12 @@ class Ran:
     async def set_note(self, note: str) -> None:
         self.notes.append(note)
 
+    async def report_progress(self, fraction: float) -> None:
+        self.progress.append(fraction)
+
+    def called_off(self) -> bool:
+        return False
+
 
 @pytest.fixture
 async def queue(prepared_db: Database, fake_clock: FakeClock) -> JobQueue:

@@ -20,6 +20,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/assets"): Case(Policy.AUTHENTICATED),
     # Scoped in the same statement that picks the files: a count is a disclosure of its own.
     ("GET", "/api/assets/facets"): Case(Policy.AUTHENTICATED, query={"facet": "media"}),
+    ("GET", "/api/assets/facets/columns"): Case(Policy.AUTHENTICATED, query={"facet": "media"}),
     # The five entity walls' facets, counted over the rows the asking user may see.
     ("GET", "/api/people/facets"): Case(Policy.AUTHENTICATED, query={"facet": "gender"}),
     ("GET", "/api/sites/facets"): Case(Policy.AUTHENTICATED, query={"facet": "linked"}),
@@ -115,6 +116,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/semantic/status"): Case(Policy.ADMIN),
     # One boolean for the search box, never the reason behind it.
     ("GET", "/api/semantic/available"): Case(Policy.AUTHENTICATED),
+    # Whoever may search by look may ask for its model ahead of the first search.
+    ("POST", "/api/semantic/prepare"): Case(Policy.AUTHENTICATED),
     # Both counts are scoped by the statement that produces them.
     ("GET", "/api/semantic/coverage"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/semantic/models/fetch"): Case(Policy.ADMIN),

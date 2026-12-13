@@ -240,6 +240,96 @@ async def test_the_count_and_the_page_agree_about_every_file_that_can_be_opened(
         await database.close()
 
 
+async def test_settings_count_is_exactly_the_files_the_pass_will_open(tmp_path: Path) -> None:
+    """The line under the switch says a figure with no "up to": a file a folder refuses this read
+    for, or one given up on, is left out as the pass leaves it out."""
+    from sift.kernel.content import Within
+    from sift.slices.watermarks.service import PRODUCT
+
+    database = await _library(tmp_path)
+    content = ContentStore(database, cast(Any, None))
+    service = _service(database)
+    service._content = content
+
+    async def waiting() -> int | None:
+        await service.waiting()
+        await content._kept.settled()
+        return await service.waiting()
+
+    async def refused_by_its_folder() -> Within | None:
+        return Within(condition="a.id <> ?", params=(NEVER_READ,))
+
+    try:
+        assert await waiting() == 2
+        service.follow_folders(refused_by_its_folder)
+        assert await waiting() == 1
+        await content.record_verdict(READ_BY_AN_OLDER_MODEL, PRODUCT, code="no_frame", reason="x")
+        assert await waiting() == 0
+    finally:
+        await database.close()
+
+
+async def test_raising_the_matcher_reads_the_marked_files_again_and_the_figure_falls_to_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reading keeps only the mark's text, so a better matcher needs the file read again. The
+    figure counts what the pass then opens, and falls to nothing as the pass reads each one."""
+    from types import SimpleNamespace
+
+    from sift.slices.watermarks import frames, signatures
+
+    database = await _library(tmp_path)
+    await database.execute(
+        "INSERT INTO watermark_reads (asset_id, text, site, confidence, revision, matcher_version,"
+        " read_at) VALUES (?, 'x', '', 0.5, ?, ?, 0)",
+        (READ_ALREADY, weights.REVISION, signatures.MATCHER_VERSION),
+    )
+
+    class ReadsNothing(ModelsOnDisk):
+        async def read_frame(self, _stacked: object) -> list[object]:
+            return []
+
+    content = ContentStore(database, cast(Any, None))
+    service = _service(database, models=ReadsNothing())
+    service._content = content
+
+    async def resolve(_content: object, asset_id: str, **_: object) -> object:
+        asset = SimpleNamespace(
+            width=1920,
+            height=1080,
+            probed_at=1,
+            identity=f"identity-{asset_id}",
+            media_type="image",
+            duration_ms=0,
+        )
+        return SimpleNamespace(asset=asset, path=tmp_path / f"{asset_id}.jpg")
+
+    async def one_frame(*_: object, **__: object) -> object:
+        return object()
+
+    monkeypatch.setattr(media, "resolve_decodable", resolve)
+    monkeypatch.setattr(frames, "read", one_frame)
+
+    async def waiting() -> int | None:
+        await service.waiting()
+        await content._kept.settled()
+        return await service.waiting()
+
+    try:
+        assert await waiting() == 2
+        assert await service.unread_among(EVERY_FILE) == {NEVER_READ, READ_BY_AN_OLDER_MODEL}
+        monkeypatch.setattr(signatures, "MATCHER_VERSION", signatures.MATCHER_VERSION + 1)
+        assert await waiting() == 3
+        page = await service.unread_among(EVERY_FILE)
+        assert page == {NEVER_READ, READ_BY_AN_OLDER_MODEL, READ_ALREADY}
+        for asset_id in sorted(page):
+            await service.read_asset(asset_id)
+        assert await service.unread_among(EVERY_FILE) == set()
+        assert await waiting() == 0
+    finally:
+        await database.close()
+
+
 async def test_a_file_read_with_no_picture_in_it_is_given_up_on_and_leaves_the_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -13,7 +13,6 @@ import pytest
 # OTHER module collected in the same run happens to have imported it, and fails on its own;
 # the content suite carries the same line for the same reason.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel import mp4
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     ContentStore,
@@ -26,7 +25,7 @@ from sift.kernel.jobs import (
     JobQueue,
 )
 from sift.slices.media_jobs import jobs, tuning
-from sift.slices.media_jobs.tests.support import Context
+from sift.slices.media_jobs.tests.support import Context, force_the_gap
 from sift.testing.fixtures import LibraryRoot
 
 pytestmark = [pytest.mark.integration]
@@ -128,7 +127,7 @@ async def test_probe_starts_a_repair_for_a_badly_interleaved_file(
     The measurement is forced rather than fabricated on disk: ffmpeg re-interleaves cleanly
     whatever it is fed, at every setting, so a genuinely bad file cannot be generated here.
     """
-    monkeypatch.setattr(mp4, "worst_gap", lambda _path: tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
+    force_the_gap(monkeypatch, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
     context = await context_for("probe", {"asset_id": ingested_video.asset.id})
 
     await jobs.probe(context, settings=settings, hardware=hardware)

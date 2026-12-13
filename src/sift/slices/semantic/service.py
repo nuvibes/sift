@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -99,6 +100,7 @@ class SemanticService:
         similar: SimilarFinder | None = None,
     ) -> None:
         self._store = store
+        store.keep_within(hardware.total_ram_bytes)
         self._records = records
         self._content = content
         self._unread = PacedAnswer(partial(content.coming_count, VerdictProduct.MEANING.value))
@@ -110,6 +112,9 @@ class SemanticService:
         # The cheap tier; optional so a test of the model half needs no fingerprints.
         self._similar = similar
         self._embedder: Embedder | None = None
+        self._preparing: asyncio.Task[None] | None = None
+        #: The embedder whose word model a prepare has already asked for, loaded or not.
+        self._prepared_for: Embedder | None = None
 
     @property
     def settings(self) -> Settings:
@@ -225,6 +230,33 @@ class SemanticService:
                 raise
             return None
 
+    def prepare_words(self) -> None:
+        """Begin loading the word model a search by look reads with; returns at once. One load at
+        a time, none once asked for under the same settings, nothing while it cannot run."""
+        preparing = self._preparing
+        if preparing is not None and not preparing.done():
+            return
+        # A fresh context: the load belongs to no request.
+        task = asyncio.get_running_loop().create_task(
+            self._prepare_words(), name="semantic.prepare", context=contextvars.Context()
+        )
+        self._preparing = task
+        self._store.stop_on_close(task)
+
+    async def _prepare_words(self) -> None:
+        try:
+            if not (await self.readiness()).ready:
+                return
+            embedder = await self.embedder()
+            if embedder is self._prepared_for:
+                return
+            # Marked before the load: a model that will not load is not asked for again here.
+            self._prepared_for = embedder
+            await embedder.load_words()
+        except Exception as failure:
+            # The first search loads it instead, as without this.
+            log.warning("semantic.prepare.failed", error=str(failure))
+
     async def _reading(self) -> str | None:
         """The revision every index answer passes through, or None while the switch is off."""
         if not await self.enabled():
@@ -278,6 +310,12 @@ class SemanticService:
         if self._similar is None:
             return Similar(tier=Tier.MATCHES, neighbours=())
         return await self._similar.perceptual(asset_id, limit=limit, asker=asker)
+
+    async def start_copies(self) -> None:
+        """Begin reading what the searches rank in memory, behind the start; nothing while off."""
+        revision = await self._reading() if self._store.available else None
+        if revision is not None:
+            await self._store.start_copies(revision)
 
     async def nearest(
         self, vector: list[float], *, limit: int, asker: Viewer | None = None
@@ -349,14 +387,18 @@ class SemanticService:
         """The user a queued job acts for, or None; hidden files included: a job has no session."""
         return await self._repository.load_viewer(user_id, show_hidden=True)
 
-    async def waiting_count(self, viewer: Viewer) -> int:
-        """How many read files this user can see that the configured model has not described."""
+    async def waiting_count(self, viewer: Viewer) -> int | None:
+        """How many read files this user can see that the configured model has not described.
+
+        An admin's comes off the library's kept counts: None while they are being built, rather
+        than a walk of every file on the poll that finds them missing."""
         embedder = await self.embedder()
         # One count in the kernel, the Build sheet's own term, so the two numbers agree.
         lack = replace(self._records.lack(embedder.revision), product=VerdictProduct.MEANING)
-        counted = await self._content.count_lacking_visible(
-            viewer.id, [lack], admin=viewer.is_admin
-        )
+        if viewer.is_admin:
+            kept = await self._content.count_lacking_visible_kept(viewer.id, [lack])
+            return None if kept is None else kept.files
+        counted = await self._content.count_lacking_visible(viewer.id, [lack])
         return counted.files
 
     async def unread_count(self) -> int:

@@ -1,6 +1,6 @@
 /* The Faces pane, on the one Recognition layout. */
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
@@ -82,7 +82,24 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	fetchModels: mocks.fetchModels,
 	forgetFaces: vi.fn(),
 	regroupFaces: vi.fn(),
-	knownPeople: mocks.knownPeople,
+	/* The server's answer to one page: the mock names everyone matching, as a test writes them. */
+	knownPeople: async (
+		query: string,
+		signal?: AbortSignal,
+		page?: { limit: number; offset: number }
+	) => {
+		const answer = await mocks.knownPeople(query, signal, page);
+		const items: Array<{ faces: number; keep_local?: boolean; keep_from_swaps?: boolean }> =
+			answer.items;
+		const shareable = items.filter(
+			(one) => one.faces > 0 && !one.keep_local && !one.keep_from_swaps
+		).length;
+		return {
+			...answer,
+			shareable: answer.shareable ?? shareable,
+			items: page ? items.slice(page.offset, page.offset + page.limit) : items
+		};
+	},
 	startersOffer: mocks.startersOffer,
 	useStarters: mocks.useStarters,
 	scanLibrary: vi.fn(),
@@ -1151,4 +1168,57 @@ it('says nothing about the switch after a file taken in with recognition on', as
 	);
 
 	expect(host.textContent).not.toContain("won't recognize anyone");
+});
+
+describe('the people Sift can recognize, when there are many', () => {
+	const many = (count: number) =>
+		Array.from({ length: count }, (_, at) => ({
+			id: `p${at}`,
+			name: `Person ${String(at).padStart(4, '0')}`,
+			faces: 1,
+			starters: 0
+		}));
+	const names = () =>
+		[...host.querySelectorAll('.known-box .row.columned a.who')].map((one) => one.textContent);
+
+	it('draws one page of them, with a pager through the rest', async () => {
+		mocks.knownPeople.mockResolvedValue({ items: many(120), total: 120 });
+		await draw(true, {});
+
+		expect(names()).toHaveLength(50);
+		expect(names()[0]).toBe('Person 0000');
+		const next = host.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
+		expect(next, 'no pager was drawn under the list').not.toBeNull();
+
+		next?.click();
+
+		await vi.waitFor(() => expect(names()[0]).toBe('Person 0050'));
+		expect(names()).toHaveLength(50);
+		// Each page is asked of the server; the whole list is never.
+		const pages = mocks.knownPeople.mock.calls.map((call) => call[2]);
+		expect(pages).toContainEqual({ limit: 50, offset: 50 });
+		expect(pages.every((one) => one !== undefined)).toBe(true);
+	});
+
+	it('stops the read a keystroke started when the next keystroke comes', async () => {
+		await draw(true, {});
+		const signals: AbortSignal[] = [];
+		mocks.knownPeople.mockImplementation(
+			(_query: string, signal: AbortSignal) =>
+				new Promise((done) => {
+					signals.push(signal);
+					setTimeout(() => done({ items: [], total: 0 }), 5);
+				})
+		);
+		const box = host.querySelector<HTMLInputElement>('input.narrow')!;
+
+		box.value = 'Ad';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.value = 'Ada';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+
+		await vi.waitFor(() => expect(signals).toHaveLength(2), { interval: 1 });
+		expect(signals[0].aborted, 'the older read was left running').toBe(true);
+		expect(signals[1].aborted).toBe(false);
+	});
 });

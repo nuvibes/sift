@@ -15,13 +15,21 @@ with no folder at all.
 from __future__ import annotations
 
 import re
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
 
-from sift.kernel.access import Effect, ObjectType, Repository, visibility, visibility_settled
+from sift.kernel.access import (
+    Effect,
+    ObjectType,
+    Repository,
+    sites,
+    visibility,
+    visibility_settled,
+)
 from sift.kernel.access.visibility import VERSION
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -240,7 +248,7 @@ async def test_the_repair_rebuilds_what_a_missing_trigger_would_have_missed(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
     """The boot invariant: a trigger gone, a change missed, and the answers put back."""
-    await temp_db.execute("DROP TRIGGER vis_asset_user_state_insert")
+    await temp_db.execute("DROP TRIGGER vis_asset_user_state_insert_hidden")
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     async with temp_db.write() as connection:
         assert await visibility.differences(connection), "the drop should have opened a gap"
@@ -395,13 +403,52 @@ async def test_the_version_14_step_rebuilds_where_a_trigger_was_not_as_written(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
     """A trigger missing at 13 may have let a change go unseen, so the step rebuilds every answer
-    rather than rewriting the triggers over a stored answer that may be behind."""
+    rather than rewriting the triggers over a stored answer that may be behind. The change is made
+    with no trigger there: one written in place is past what SQLite from 3.54 compiles."""
+    async with temp_db.write() as connection:
+        await visibility._drop_triggers(connection)
+    await hide(temp_db, "asset", world.solo, actors.admin.id)
     await _written_as_version_13(temp_db)
     await temp_db.execute("DROP TRIGGER vis_asset_user_state_insert")
-    await hide(temp_db, "asset", world.solo, actors.admin.id)
     async with temp_db.write() as connection:
         assert await visibility.differences(connection)
         await visibility.initialize(connection, 13)
+    await _nothing_differs(temp_db)
+
+
+async def test_the_version_24_step_calls_the_shared_parts_of_a_fold_and_keeps_every_answer(
+    temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A library at 23 has no step for the parts every fold shares. The step writes them and
+    the triggers that call them, rebuilds nothing, and run again does nothing; a write after it
+    keeps every answer and count true."""
+    await hide(temp_db, "tag", world.tag, actors.guest.id)
+    shared = ["vis_recompute_fold_read", "vis_recompute_fold_answers"]
+    assert shared == [
+        "vis_recompute_" + step
+        for step in (visibility_settled.FOLD_READ, visibility_settled.FOLD_ANSWERS)
+    ]
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TRIGGER vis_recompute_fold_read")
+        await connection.execute("DROP TRIGGER vis_recompute_fold_answers")
+    stored = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
+
+    async def no_rebuild(_connection: object) -> None:
+        raise AssertionError("the step rebuilt the stored answers")
+
+    monkeypatch.setattr(visibility, "refresh_everything", no_rebuild)
+    for _ in range(2):
+        async with temp_db.write() as connection:
+            await visibility.initialize(connection, 23)
+    wanted = {name: visibility._body_of(ddl) for name, _t, ddl in visibility.triggers()}
+    present = _present(await temp_db.fetch_all(_VIS_TRIGGERS))
+    assert present == wanted
+    assert set(shared) <= set(present)
+    after = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
+    assert [tuple(row) for row in after] == [tuple(row) for row in stored]
+    monkeypatch.undo()
+    await hide(temp_db, "tag", world.tag, actors.guest.id, hidden=False)
+    await hide(temp_db, "asset", world.solo, actors.admin.id)
     await _nothing_differs(temp_db)
 
 
@@ -1138,3 +1185,186 @@ async def test_a_boot_before_the_filing_existed_has_nothing_deferred_to_file(
             "SELECT name FROM sqlite_master WHERE name LIKE 'visibility%'"
         )
     assert list(tables) == []
+
+
+_FIRST_STATE = (
+    "INSERT INTO asset_user_state (asset_id, user_id, favorite, rating, last_viewed_at, hidden,"
+    " updated_at) VALUES (?, ?, ?, ?, ?, ?, 0)"
+)
+
+
+async def _held_apart(temp_db: Database, world: World, actors: Actors) -> None:
+    """Every way a viewer's answer is narrowed: the admin's vault, a hidden person, a restricted
+    Site and a guest who sees a part."""
+    grant = (
+        "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
+        " VALUES (?, ?, ?, ?, ?, 0)"
+    )
+    await temp_db.execute(grant, (new_id(), "root", world.root, actors.guest.id, "share"))
+    await temp_db.execute(grant, (new_id(), "site", world.site, actors.guest.id, "restrict"))
+    await hide(temp_db, "person", world.person, actors.admin.id)
+    await hide(temp_db, "folder", world.other, actors.guest.id)
+
+
+async def test_every_write_of_a_state_row_keeps_every_answer_and_count_exactly(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """A heart or a rating moves nothing kept; a view, a hide and a row moved to another file or
+    user move what they read. After each, for the admin and the guest, nothing differs."""
+    await _held_apart(temp_db, world, actors)
+    for user in (actors.admin.id, actors.guest.id):
+        other = actors.guest.id if user == actors.admin.id else actors.admin.id
+        writes: list[tuple[str, tuple[object, ...]]] = [
+            (_FIRST_STATE, (world.solo, user, 1, None, None, 0)),
+            ("UPDATE asset_user_state SET rating = 4 WHERE user_id = ?", (user,)),
+            ("UPDATE asset_user_state SET last_viewed_at = 5 WHERE user_id = ?", (user,)),
+            ("UPDATE asset_user_state SET hidden = 1 WHERE user_id = ?", (user,)),
+            (
+                "UPDATE asset_user_state SET hidden = 0, last_viewed_at = NULL WHERE user_id = ?",
+                (user,),
+            ),
+            ("UPDATE asset_user_state SET asset_id = ? WHERE user_id = ?", (world.twin, user)),
+            ("UPDATE asset_user_state SET last_viewed_at = 9 WHERE user_id = ?", (user,)),
+            ("UPDATE asset_user_state SET asset_id = ? WHERE user_id = ?", (world.loose, user)),
+            ("UPDATE asset_user_state SET hidden = 1, last_viewed_at = NULL", ()),
+            ("UPDATE asset_user_state SET asset_id = ? WHERE user_id = ?", (world.solo, user)),
+            ("UPDATE asset_user_state SET user_id = ? WHERE user_id = ?", (other, user)),
+            ("DELETE FROM asset_user_state", ()),
+            (_FIRST_STATE, (world.twin, user, 0, 3, None, 0)),
+            ("DELETE FROM asset_user_state", ()),
+            (_FIRST_STATE, (world.twin, user, 0, None, 7, 0)),
+            (_FIRST_STATE, (world.solo, user, 0, None, None, 1)),
+            ("DELETE FROM asset_user_state", ()),
+        ]
+        for statement, params in writes:
+            await temp_db.execute(statement, params)
+            await _nothing_differs(temp_db)
+
+
+_STATE_TRIGGERS = (
+    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'asset_user_state'"
+    " AND name LIKE 'vis_%'"
+)
+
+
+def _write_steps(
+    path: Any, statement: str, params: tuple[object, ...], *, bare: bool = False
+) -> int:
+    """The steps of SQLite's machine one write takes with its triggers, rolled back; `bare`
+    without the visibility component's triggers on the state rows."""
+    connection = sqlite3.connect(path, isolation_level=None)
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    try:
+        connection.execute("PRAGMA recursive_triggers = ON")
+        # The schema is read before counting: reading it is the first statement's steps.
+        connection.execute("SELECT count(*) FROM sqlite_master").fetchall()
+        connection.execute("BEGIN")
+        for (name,) in connection.execute(_STATE_TRIGGERS).fetchall() if bare else []:
+            connection.execute(f'DROP TRIGGER "{name}"')  # nosemgrep: sift-no-string-built-sql
+        connection.set_progress_handler(step, 1)
+        connection.execute(statement, params)
+        connection.set_progress_handler(None, 1)
+        connection.execute("ROLLBACK")
+    finally:
+        connection.close()
+    return steps
+
+
+def _trigger_steps(path: Any, statement: str, params: tuple[object, ...]) -> int:
+    """The steps the visibility component's state triggers add to one write."""
+    return _write_steps(path, statement, params) - _write_steps(path, statement, params, bare=True)
+
+
+async def test_a_first_heart_or_rating_runs_no_trigger_program(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """The state triggers ask first whether the row is one a stored answer reads (hidden, or
+    viewed): what they add to a heart, a rating, a heart moved and their removal is the asking
+    alone (SQLite enters a trigger to read its guard), a small part of what a hide adds."""
+    await _held_apart(temp_db, world, actors)
+    user = actors.admin.id
+    path = temp_db.path
+    hiding = _trigger_steps(path, _FIRST_STATE, (world.solo, user, 0, None, None, 1))
+    viewing = _trigger_steps(path, _FIRST_STATE, (world.solo, user, 0, None, 5, 0))
+    # A view reads the file's members; a hide settles one answer and reads none, so it is the
+    # cheaper of the two, and the asking stays under both.
+    assert hiding < viewing // 3, (hiding, viewing)
+    most = viewing // 5
+    heart = (world.solo, user, 1, 4, None, 0)
+    assert _trigger_steps(path, _FIRST_STATE, heart) < min(most, hiding), (hiding, viewing)
+    await temp_db.execute(_FIRST_STATE, heart)
+    for statement, params in (
+        ("UPDATE asset_user_state SET rating = 2, favorite = 0 WHERE user_id = ?", (user,)),
+        ("UPDATE asset_user_state SET asset_id = ? WHERE user_id = ?", (world.twin, user)),
+        ("DELETE FROM asset_user_state WHERE user_id = ?", (user,)),
+    ):
+        assert _trigger_steps(path, statement, params) < most, statement
+
+
+async def test_the_version_26_step_narrows_the_state_triggers_and_keeps_every_answer(
+    temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A library at 25 fires its state triggers on every row. The step writes them anew, rebuilds
+    nothing, and run again does nothing; writes after it keep every answer and count true."""
+    await _held_apart(temp_db, world, actors)
+    async with temp_db.write() as connection:
+        for name, table, ddl in visibility.triggers():
+            if table == "asset_user_state":
+                # nosemgrep: sift-no-string-built-sql
+                await connection.execute(f'DROP TRIGGER "{name}"')
+                await connection.execute(re.sub(r" WHEN .* BEGIN\n", " BEGIN\n", ddl, count=1))
+    stored = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
+
+    async def no_rebuild(_connection: object) -> None:
+        raise AssertionError("the step rebuilt the stored answers")
+
+    monkeypatch.setattr(visibility, "refresh_everything", no_rebuild)
+    for _ in range(2):
+        async with temp_db.write() as connection:
+            await visibility.initialize(connection, 25)
+    wanted = {name: visibility._body_of(ddl) for name, _t, ddl in visibility.triggers()}
+    assert _present(await temp_db.fetch_all(_VIS_TRIGGERS)) == wanted
+    after = await temp_db.fetch_all("SELECT * FROM viewer_entity_counts ORDER BY 1, 2, 3")
+    assert [tuple(row) for row in after] == [tuple(row) for row in stored]
+    monkeypatch.undo()
+    await temp_db.execute(_FIRST_STATE, (world.solo, actors.guest.id, 1, None, 3, 1))
+    await _nothing_differs(temp_db)
+
+
+async def test_a_sites_files_are_walked_from_its_usernames_never_every_filing(
+    temp_db: Database, world: World
+) -> None:
+    """A share of a Site reads the files its Usernames are filed under, sought by Site: a walk of
+    every filing in the library to find them costs a second on a large one. Under a library's own
+    statistics: 186,451 filings over 116 Usernames on five Sites."""
+    await temp_db.execute("ANALYZE")
+    for table, index, stat in (
+        ("asset_usernames", "ix_asset_usernames_username", "186451 1622"),
+        ("asset_usernames", "ix_asset_usernames_source", "186451 37291 1567 1"),
+        ("asset_usernames", "sqlite_autoindex_asset_usernames_1", "186451 1 1"),
+        ("usernames", "ix_usernames_site", "116 24"),
+        ("usernames", "sqlite_autoindex_usernames_2", "116 24 1"),
+        ("usernames", "sqlite_autoindex_usernames_1", "116 1"),
+        ("sites", "ix_sites_parent", "5 5"),
+        ("sites", "sqlite_autoindex_sites_1", "5 1"),
+    ):
+        await temp_db.execute("DELETE FROM sqlite_stat1 WHERE tbl = ? AND idx = ?", (table, index))
+        await temp_db.execute("INSERT INTO sqlite_stat1 VALUES (?, ?, ?)", (table, index, stat))
+    members = sites.FILES_SITES_REACH.format(ancestors="= ?")
+    connection = sqlite3.connect(temp_db.path)
+    try:
+        connection.execute("ANALYZE sqlite_schema")
+        # nosemgrep: sift-no-string-built-sql
+        found = connection.execute("EXPLAIN QUERY PLAN " + members, (world.site,)).fetchall()
+    finally:
+        connection.close()
+    plan = " | ".join(str(row[3]) for row in found)
+    assert "SEARCH ac USING" in plan and "(site_id=?)" in plan, plan
+    assert "SEARCH aa USING" in plan and "(username_id=?)" in plan, plan
+    assert "SCAN aa" not in plan and "SCAN ac" not in plan, plan

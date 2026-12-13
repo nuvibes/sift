@@ -208,6 +208,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_task_timing.py src/sift/kernel/tests/test_work_ahead.py \
     src/sift/kernel/tests/test_failure_words.py src/sift/kernel/tests/test_jobs_line.py \
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
+    src/sift/kernel/tests/test_jobs_carry_forward.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
 # What Sift is running on. Its own gate, because measured as part of the queue's it would be
@@ -236,7 +237,7 @@ _cov_wiring() { _cov src/sift/kernel/tests/test_wiring.py src/sift/kernel/tests/
 # The country names a nationality is said by, on the server: the client has the same list and a
 # gate holds the two equal, so the server copy is read by the disagreement words and that gate.
 _cov_countries() { _cov src/sift/slices/stash_boxes/tests/test_disagreement_words.py tests/gates/test_country_names_agree.py --cov=sift.kernel.countries; }
-_cov_content() { _cov src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
+_cov_content() { _cov src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py src/sift/kernel/tests/test_duplicate_groups.py src/sift/kernel/tests/test_stored_twice.py --cov=sift.kernel.content.duplicate_groups --cov=sift.kernel.content.stored_twice --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
 # The library store decides what a root may be and moves real folders on disk. Its refusals (a
 # root that overlaps another, or that sits inside a directory Sift writes to) are the difference
 # between reading a person's files and writing into them.
@@ -291,7 +292,7 @@ _cov_access() {
 # scheduling setting that was assembled and quietly never applied. Both look like success.
 _cov_mp4() { _cov src/sift/kernel/tests/test_mp4.py --cov=sift.kernel.mp4; }
 
-_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py --cov=sift.kernel.subprocess --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs; }
+_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py --cov=sift.kernel.subprocess --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs; }
 # The proxy every download tool goes out through. A branch here that lets a private address past
 # is a tool reaching into the home network on a stranger's say-so, and it looks like a download.
 _cov_public_net() { _cov src/sift/kernel/tests/test_public_net.py --cov=sift.kernel.public_net; }
@@ -583,7 +584,7 @@ _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.la
 # here is reported as untested code.
 _cov_ml() {
   # The device-wide model store is exercised by its own test file.
-  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py --cov=sift.kernel.ml
+  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py --cov=sift.kernel.ml
 }
 # Searching by meaning. The lines worth a gate are the ones that do nothing visible when they work:
 # the whole feature going dark rather than the application when an add-on cannot be loaded, and a
@@ -623,8 +624,12 @@ _cov_db() {
     src/sift/kernel/tests/test_db_steps.py \
     src/sift/kernel/tests/test_library_preflight.py src/sift/kernel/tests/test_db_blocking.py \
     src/sift/kernel/tests/test_baseline_refusal.py src/sift/kernel/tests/test_db_inline_schema.py \
-    --cov=sift.kernel.db --cov=sift.kernel.db_base --cov=sift.kernel.db_library \
-    --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep
+    src/sift/kernel/tests/test_db_damage.py src/sift/kernel/tests/test_db_statistics_together.py \
+    src/sift/kernel/tests/test_db_behind_start.py \
+    --cov=sift.kernel.db --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
+    --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep \
+    --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
+    --cov=sift.kernel.db_repair_run
 }
 # What Sift writes down about itself, which is the only thing anybody has to go on when it is
 # misbehaving on a machine nobody can log in to. Two halves are load-bearing and neither shows when

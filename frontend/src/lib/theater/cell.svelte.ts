@@ -127,7 +127,7 @@ export class Cell {
 	/* Kept here because both bars draw them; `seek` is installed by the view while mounted. */
 	position = $state(0);
 
-	/** Where the next file should start, so a promoted preview does not restart. */
+	/** Where the next file should start, so a wall taken up again does not restart it. */
 	resumeAt = $state<number | null>(null);
 	problem = $state<string | null>(null);
 	duration = $state(0);
@@ -336,7 +336,7 @@ export class Cell {
 		void this.restart();
 	}
 
-	/** Take over another cell's source and file, from `at`: a promotion out of the strip. */
+	/** Take over another cell's source and file, from `at`: a copy, or a wall taken up again. */
 	async takeOver(saved: SavedCell, file: Playable | null, at = 0): Promise<void> {
 		this.#take(saved);
 		if (file === null) {
@@ -668,7 +668,7 @@ export class Cell {
 		this.#failures = 0;
 		this.#startedOn = this.playing?.id ?? null;
 		this.#prove();
-		/* Found on the element starting, so the opening draw has no nine cells asking together. */
+		/* Found on the element starting, so the opening draw has no four cells asking together. */
 		void this.#lookAhead();
 	}
 

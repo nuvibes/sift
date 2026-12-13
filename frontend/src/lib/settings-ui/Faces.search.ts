@@ -6,6 +6,7 @@ import { counted, filesSaid } from '$lib/entity/entity-counts';
 import type { FaceSettings } from '$lib/people/faces.svelte';
 import { NOT_ENOUGH_TO_SAY, onRecord } from '$lib/shell/when';
 import { describeWait } from '$lib/jobs/waiting';
+import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
 import { heldFaces } from '$lib/people/thin-fingerprints';
 
 /** The top of the pane: the switch and the status line. */
@@ -256,7 +257,9 @@ export function facesStatus(
 	const parts: string[] = [COPY.status.ready(device)];
 	const never = feature.never_scanned ?? 0;
 	const unread = feature.unread_files;
-	if (never > 0) parts.push(COPY.status.never(never, unread));
+	/* No figure yet while the library's kept counts are built, so none is said as nought. */
+	if (feature.counted === false) parts.push(`${COUNTING_THE_LIBRARY}.`);
+	else if (never > 0) parts.push(COPY.status.never(never, unread));
 	else if (unread > 0) parts.push(COPY.status.unread(unread));
 	if ((feature.scanned_under_older_rules ?? 0) > 0)
 		parts.push(COPY.status.older(feature.scanned_under_older_rules ?? 0));

@@ -298,6 +298,13 @@ class FamilyOfWork(Wire):
         description="The sentence the time left says instead of a time, or null: while a folder "
         "waits to be counted, nothing after the walk has a total to price.",
     )
+    calculating_seconds: int | None = Field(
+        default=None,
+        description="While the time left is still being worked out (`time_unknown` is "
+        '"Measuring."), the seconds until a figure is due: it counts down between reads, never '
+        "rises, and a time follows when it runs out. Null where nothing has finished yet to say "
+        "how long.",
+    )
     pace: str | None = Field(
         default=None,
         description="What sets the pace, in one sentence, or null: on the read, the network share "

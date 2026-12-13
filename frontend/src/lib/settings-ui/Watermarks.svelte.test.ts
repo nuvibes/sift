@@ -109,7 +109,7 @@ it('says where reading stands in one line, every number from the server', async 
 	await draw(true, { read_files: 40, marks_found: 21, waiting_files: 500 });
 
 	expect(line()).toBe(
-		'Ready. Running on the CPU. 40 files scanned, 21 with a watermark. At least 500 not scanned yet.'
+		'Ready. Running on the CPU. 40 files scanned, 21 with a watermark. 500 files not scanned yet.'
 	);
 });
 

@@ -63,6 +63,19 @@ def test_a_statement_growing_with_the_library_is_caught_unless_priced() -> None:
     assert ledger.growth(_recorded(1000, 4000, per="file"), _walks(1000, 16000)) != []
 
 
+def test_a_statement_priced_by_the_viewers_rows_is_held_to_them() -> None:
+    """Grown on the larger library as much as on the smaller one given as many of the viewer's
+    rows: those rows. Grown further: the library, refused."""
+    priced = _recorded(1000, 4000, per="viewer")
+    rowed = {"select:a#1": _seen(3900)}
+    assert ledger.viewer_priced(priced, _walks(1000, 4000), rowed) == []
+    assert ledger.viewer_priced(priced, _walks(1000, 4000), {"select:a#1": _seen(1100)}) != []
+    # Not run by the third walk: nothing proves it.
+    assert ledger.viewer_priced(priced, _walks(1000, 4000), {}) != []
+    # Any other pricing is not this check's.
+    assert ledger.viewer_priced(_recorded(1000, 4000, per="library"), _walks(1000, 4000), {}) == []
+
+
 def test_a_new_library_walk_is_caught_and_a_recorded_one_is_not() -> None:
     walked = _walks(10, 10, scans=["assets"])
     assert ledger.scans(_recorded(10, 10), walked) != []
@@ -146,6 +159,8 @@ async def test_a_dropped_index_shows_as_a_rise(tmp_path: Path) -> None:
     try:
         before = await _newest_page(tmp_path, lib)
         connection = sqlite3.connect(lib.path)
+        # Both indexes the newest page can seek a file's copies by: either alone stands in.
+        connection.execute("DROP INDEX ix_loc_present")
         connection.execute("DROP INDEX ix_loc_asset")
         connection.close()
         after = await _newest_page(tmp_path, lib)

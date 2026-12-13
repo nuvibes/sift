@@ -51,8 +51,6 @@ class ArrangementBody(Wire):
     #: The layout, or `custom`: what a wall without a usable shape is drawn as.
     layout: str
     shape: ShapeBody | None = None
-    #: How many of the cells are previews in the strip, after the shape's places.
-    strip: int = Field(default=0, ge=0, le=MOST_CELLS)
     cells: list[CellBody]
 
 
@@ -63,7 +61,6 @@ class ArrangementOut(Wire):
     name: str
     layout: str
     shape: ShapeBody | None = None
-    strip: int = Field(default=0, ge=0, le=MOST_CELLS)
     cells: list[CellBody]
 
 

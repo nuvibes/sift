@@ -29,7 +29,7 @@
 	const EMPTY_SENTENCE =
 		'Sift has done everything it can for you. New questions appear here as files are imported, ' +
 		'like a folder named after a person or a group of faces that may be one person.';
-	/* Whether anything is asking. */
+	/* Whether anything is asking: only once every question is counted, and counted at nought. */
 	const nothingWaiting = $derived(
 		queues.every((one) => one.band !== 'decision' || one.count === 0)
 	);

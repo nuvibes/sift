@@ -783,7 +783,12 @@ class PathService:
         """
         if not viewer.is_admin:
             return []
-        cards = cards_of(await self._workbench.board(viewer))
+        # What the board last answered, never a survey of its own: until the board has answered
+        # this viewer once, the milestone waits for a later visit.
+        board = await self._workbench.kept(viewer)
+        if board is None:
+            return []
+        cards = cards_of(board)
         for card in cards:
             for name in self._workbench.recorded_under(card.lead.group):
                 if name not in card.names:

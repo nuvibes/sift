@@ -116,6 +116,7 @@ function queue(over: Record<string, unknown> = {}) {
 		group: null,
 		pending: true,
 		preview: [],
+		settled: true,
 		...over
 	};
 }
@@ -244,6 +245,70 @@ describe('when nothing is waiting', () => {
 		expect(empty.querySelector('.title')).toBeNull();
 		expect(words(empty)).toContain('Nothing needs you right now.');
 		expect(names()).toEqual(['Folders that look like somebody', 'Skipped files']);
+	});
+});
+
+describe('a pile the board has not counted yet', () => {
+	const uncounted = {
+		count: null,
+		settled: false,
+		icon: '',
+		decision: '',
+		verb: '',
+		verb_one: '',
+		preview: []
+	};
+
+	it('draws its card loading, then its number once its own answer lands', async () => {
+		mocks.board.mockResolvedValue(
+			answer({ queues: [queue(uncounted), queue({ name: 'shoots', title: 'Shoots', count: 2 })] })
+		);
+
+		await render();
+
+		const [late, counted] = cards();
+		expect(late.querySelector('.bone')).not.toBeNull();
+		expect(late.querySelector('.n')).toBeNull();
+		expect(late.textContent).not.toContain('Nothing to review');
+		expect(counted.querySelector('.n')?.textContent).toBe('2');
+
+		mocks.held.found = answer({
+			queues: [queue({ count: 5 }), queue({ name: 'shoots', title: 'Shoots', count: 2 })]
+		});
+		flushSync();
+
+		expect(cards()[0].querySelector('.bone')).toBeNull();
+		expect(cards()[0].querySelector('.n')?.textContent).toBe('5');
+	});
+
+	it('does not say nothing is waiting while a question is still being counted', async () => {
+		mocks.board.mockResolvedValue(
+			answer({
+				queues: [
+					queue(uncounted),
+					queue({ name: 'shoots', title: 'Shoots', count: 0 }),
+					queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
+				]
+			})
+		);
+
+		await render();
+
+		expect(host.querySelector('.empty')).toBeNull();
+		expect(host.textContent).not.toContain('Nothing needs you right now.');
+
+		mocks.held.found = answer({
+			queues: [
+				queue({ count: 0 }),
+				queue({ name: 'shoots', title: 'Shoots', count: 0 }),
+				queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
+			]
+		});
+		flushSync();
+
+		expect(words(host.querySelector('.empty') as HTMLElement)).toContain(
+			'Nothing needs you right now.'
+		);
 	});
 });
 

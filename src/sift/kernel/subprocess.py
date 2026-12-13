@@ -28,7 +28,10 @@ from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
 from sift.kernel.subprocess_jobs import (
     _EXTENDED_LIMIT_INFORMATION,
+    _IO_ACCOUNTING,
     _OVER_MEMORY,
+    _io_accounting,
+    _job_api,
     _job_ids,
     _job_time,
     _kill_on_close_limits,
@@ -248,6 +251,56 @@ def step_aside(process: subprocess.Popen[bytes], priority: Priority = Priority.B
         lower_disk_and_memory(int(handle))
 
 
+#: `PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION`: what changing a priority needs.
+_MAY_SET_PRIORITY = 0x0200 | 0x1000
+_NORMAL_CLASS = getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0)
+
+
+class PriorityHandle:
+    """A child's processor priority, set as often as needed through a handle opened once by the
+    child's own id. A child started through a launcher (a virtual environment's interpreter
+    starts the real one) is not the process `Popen` holds, so the id is the one it reports.
+
+    On Windows only; elsewhere a lowered priority cannot be raised again without privileges, and
+    the child stays at the priority it was started with.
+    """
+
+    def __init__(self, pid: int) -> None:
+        self._handle: int | None = None
+        if not _UNIX_PRIORITY_TOOLS and _job_api() is not None:
+            self._handle = _job_api().OpenProcess(_MAY_SET_PRIORITY, False, pid) or None
+
+    @property
+    def held(self) -> bool:
+        return self._handle is not None
+
+    def set(self, priority: Priority) -> bool:
+        """Below normal for `BACKGROUND`, normal otherwise; False when it cannot be set."""
+        if self._handle is None:
+            return False
+        wanted = _BACKGROUND_CLASS if priority is Priority.BACKGROUND else _NORMAL_CLASS
+        return bool(_job_api().SetPriorityClass(self._handle, wanted))
+
+    def read(self) -> int | None:
+        """The priority class it has now, as Windows numbers it."""
+        if self._handle is None:
+            return None
+        return int(_job_api().GetPriorityClass(self._handle)) or None
+
+    def step_aside(self) -> bool:
+        """The disk's and memory's lowest priority, as `step_aside` gives a tool."""
+        return self._handle is not None and lower_disk_and_memory(self._handle)
+
+    def disk_and_memory(self) -> tuple[int, int] | None:
+        """Its disk and memory priorities now, as `read_disk_and_memory` reads them."""
+        return None if self._handle is None else read_disk_and_memory(self._handle)
+
+    def close(self) -> None:
+        handle, self._handle = self._handle, None
+        if handle is not None:
+            _job_api().CloseHandle(handle)
+
+
 def launch_prefix(priority: Priority) -> list[str]:
     """What to put in front of a tool's arguments to launch it at `priority`, on Unix.
 
@@ -399,61 +452,6 @@ async def _spawn(
 _JOBS: weakref.WeakKeyDictionary[subprocess.Popen[bytes], weakref.finalize[Any, Any]] = (
     weakref.WeakKeyDictionary()
 )
-
-
-@cache
-def _job_api() -> Any:
-    """kernel32 with the job calls typed (an untyped handle is truncated), or None off Windows."""
-    if sys.platform != "win32":
-        return None
-    import ctypes
-    from ctypes import wintypes
-
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
-    except (OSError, AttributeError):
-        return None
-    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-    kernel32.SetInformationJobObject.restype = wintypes.BOOL
-    kernel32.SetInformationJobObject.argtypes = [
-        wintypes.HANDLE,
-        ctypes.c_int,
-        ctypes.c_void_p,
-        wintypes.DWORD,
-    ]
-    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
-    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-    kernel32.CloseHandle.restype = wintypes.BOOL
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    kernel32.OpenProcess.restype = wintypes.HANDLE
-    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    kernel32.CreateIoCompletionPort.restype = wintypes.HANDLE
-    kernel32.CreateIoCompletionPort.argtypes = [
-        wintypes.HANDLE,
-        wintypes.HANDLE,
-        ctypes.c_size_t,
-        wintypes.DWORD,
-    ]
-    kernel32.GetQueuedCompletionStatus.restype = wintypes.BOOL
-    kernel32.GetQueuedCompletionStatus.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(wintypes.DWORD),
-        ctypes.POINTER(ctypes.c_size_t),
-        ctypes.POINTER(ctypes.c_void_p),
-        wintypes.DWORD,
-    ]
-    kernel32.TerminateJobObject.restype = wintypes.BOOL
-    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
-    kernel32.QueryInformationJobObject.restype = wintypes.BOOL
-    kernel32.QueryInformationJobObject.argtypes = [
-        wintypes.HANDLE,
-        ctypes.c_int,
-        ctypes.c_void_p,
-        wintypes.DWORD,
-        ctypes.c_void_p,
-    ]
-    return kernel32
 
 
 @cache
@@ -617,36 +615,6 @@ def tools_time() -> tuple[int, frozenset[int]]:
         used = _tools_ended + sum(_job_time(api, job) for job in jobs)
         ids = frozenset(one for job in jobs for one in _job_ids(api, job))
     return used, ids
-
-
-#: `JobObjectBasicAndIoAccountingInformation`: the job's processor time and its I/O counters.
-_IO_ACCOUNTING = 8
-
-
-@cache
-def _io_accounting() -> Any:
-    """`JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION`, flattened."""
-    import ctypes
-    from ctypes import wintypes
-
-    class Both(ctypes.Structure):
-        _fields_ = (
-            *((name, ctypes.c_int64) for name in ("User", "Kernel", "PeriodUser", "PeriodKernel")),
-            *((name, wintypes.DWORD) for name in ("Faults", "Total", "Active", "Terminated")),
-            *(
-                (name, ctypes.c_ulonglong)
-                for name in (
-                    "ReadOperationCount",
-                    "WriteOperationCount",
-                    "OtherOperationCount",
-                    "ReadTransferCount",
-                    "WriteTransferCount",
-                    "OtherTransferCount",
-                )
-            ),
-        )
-
-    return Both
 
 
 def _read_bytes(process: subprocess.Popen[bytes] | None) -> int:
@@ -958,6 +926,7 @@ __all__ = [
     "SubprocessResult",
     "TookTooLong",
     "ToolFailed",
+    "_job_api",
     "background_memory_limit",
     "background_rate",
     "creation_flags",

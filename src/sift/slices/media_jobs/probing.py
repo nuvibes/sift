@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from sift.kernel import heif, lanes, media, mp4
+from sift.kernel import heif, lanes, media
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     Asset,
@@ -27,7 +27,6 @@ from sift.kernel.ingress import (
 )
 from sift.kernel.jobs import (
     BACKGROUND_PRIORITY,
-    STOP_TO_CANCEL,
     JobCanceled,
     JobContext,
     JobQueue,
@@ -41,6 +40,8 @@ from sift.kernel.media import (
     Source,
     resolve_decodable,
 )
+from sift.kernel.ml import steps
+from sift.kernel.ml.steps import Step
 from sift.slices.media_jobs import ffmpeg, tuning
 from sift.slices.media_jobs.fingerprints import _has_its_fingerprints
 from sift.slices.media_jobs.job_types import (
@@ -63,6 +64,9 @@ from sift.slices.media_jobs.job_types import (
 from sift.slices.media_jobs.shared import Unusable, _asset_id, _made_for
 
 log = get_logger(__name__)
+
+#: One Python step per sample of the file's index: walked in the preparation pool, never here.
+WORST_GAP = Step("sift.slices.media_jobs.interleave", "worst_gap")
 
 
 async def probe(
@@ -115,7 +119,7 @@ async def _probe(
     probed, keep = await _read_and_keep(source, asset_id, settings=settings, answer=answer)
 
     # Read off the pool's heartbeat, which a stop wakes immediately: no write of its own.
-    if context.stopping() == STOP_TO_CANCEL:
+    if context.called_off():
         raise JobCanceled(f"job {context.job.id} was stopped while its file was read")
 
     #: A pass asked for the READING alone. See the return further down for what else it turns off.
@@ -219,7 +223,10 @@ async def _interleave_gap(source: Source, asset_id: str) -> int | None:
         return None
     with timing_hook("probe.interleave", asset_id=asset_id):
         async with lanes.reading(source.path):
-            return await asyncio.to_thread(mp4.worst_gap, source.path)
+            answer = await asyncio.to_thread(
+                steps.POOL.run, WORST_GAP, None, {"path": str(source.path)}
+            )
+    return None if answer["gap"] is None else int(answer["gap"])
 
 
 async def _record_reading(

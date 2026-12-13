@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import struct
 import time
-from collections.abc import Sequence
+import weakref
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 import numpy.typing as npt
@@ -21,6 +24,7 @@ from sift.kernel.forgetting import register_forgetting
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.sql_splice import splice
 from sift.kernel.wiring import Part
+from sift.slices.semantic.kept_files import frames_kept_for, kept_for
 
 log = get_logger(__name__)
 
@@ -71,6 +75,15 @@ _FORGET_FILES_OF_REVISION = "DELETE FROM semantic_files WHERE revision = ?"
 _KEEP_FRAME_KEY = "INSERT INTO semantic_frame_keys (frame, asset_id, revision) VALUES (?, ?, ?)"
 _FORGET_FRAME_KEYS = "DELETE FROM semantic_frame_keys WHERE asset_id = ?"
 _FORGET_FRAME_KEYS_OF_REVISION = "DELETE FROM semantic_frame_keys WHERE revision = ?"
+
+# Each frame's numbers in an ordinary table beside the vector table, written in the same
+# transaction, so a whole revision is read in key order (`kept_files.KeptFrames`).
+_KEEP_FRAME_VECTOR = (
+    "INSERT INTO semantic_frame_vectors (frame, asset_id, revision, at_ms, vector)"
+    " VALUES (?, ?, ?, ?, ?)"
+)
+_FORGET_FRAME_VECTOR = "DELETE FROM semantic_frame_vectors WHERE frame = ?"
+_FORGET_FRAME_VECTORS_OF_REVISION = "DELETE FROM semantic_frame_vectors WHERE revision = ?"
 _KEEP_FILE_KEY = "INSERT INTO semantic_file_keys (file, asset_id, revision) VALUES (?, ?, ?)"
 _FILE_KEY_OF = "SELECT file FROM semantic_file_keys WHERE asset_id = ?"
 _FORGET_FILE_KEY = "DELETE FROM semantic_file_keys WHERE asset_id = ?"
@@ -99,12 +112,17 @@ _FORGET_POOLED_REVISION = "DELETE FROM semantic_pooled WHERE revision = ?"
 #: Files with vectors and no record; the kernel says which of them are gone.
 _UNRECORDED_IDS = "SELECT asset_id FROM semantic_unrecorded"
 _COUNT = "SELECT COALESCE(SUM(frames), 0) AS total FROM semantic_counts"
+_COUNTED_FRAMES = "SELECT frames FROM semantic_counts WHERE revision = ?"
 _FRAMES_OF = "SELECT embedding FROM semantic_frames WHERE asset_id = ? AND revision = ?"
 # Made after the frames' table in the same write: holding it means holding both.
 _EXISTS = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'semantic_files'"
 # A batch per write; frames by rowid one at a time, since a vec0 IN over a scan would not use it.
 _SOME_FRAMES = "SELECT rowid FROM semantic_frames LIMIT ?"
 _CLEAR_FRAME = "DELETE FROM semantic_frames WHERE rowid = ?"
+_CLEAR_FRAME_VECTORS = (
+    "DELETE FROM semantic_frame_vectors"
+    " WHERE frame IN (SELECT frame FROM semantic_frame_vectors LIMIT ?)"
+)
 _CLEAR_POOLED = (
     "DELETE FROM semantic_pooled WHERE rowid IN (SELECT rowid FROM semantic_pooled LIMIT ?)"
 )
@@ -128,6 +146,19 @@ _NEAREST_AMONG = splice(
     " AND rowid IN (SELECT fk.frame FROM semantic_frame_keys fk"
     " WHERE fk.asset_id IN ({{VIEWER_FILES}})) ORDER BY distance",
     VIEWER_FILES=VIEWER_FILES,
+)
+# Which of a ranking's files the viewer may see, for the copies `kept_files` ranks: one seek of
+# the viewer's own key per ranked file, never a walk of what the viewer may see.
+_SEEN_AMONG = splice(
+    "SELECT j.value AS asset_id FROM json_each(:ids) j"
+    " WHERE EXISTS ({{VIEWER_FILES}} AND va.asset_id = j.value)",
+    VIEWER_FILES=VIEWER_FILES,
+)
+# How many files the viewer may see, from the count kept for them, so the copies' first ask is
+# wide enough to fill the page from the viewer's files alone.
+_SHOWN = (
+    "SELECT s.permitted - CASE WHEN :open = 1 THEN 0 ELSE s.concealed END AS shown"
+    " FROM viewer_stats s WHERE s.user_id = :viewer"
 )
 _NEAREST_FILES = (
     "WITH near AS (SELECT rowid, distance FROM semantic_files"
@@ -201,20 +232,25 @@ async def _forget_file(connection: Connection, asset_id: str) -> None:
 
 async def _forget_in(connection: Connection, asset_id: str) -> None:
     """Everything held about one file, inside the caller's write."""
-    keyed = await connection.execute_fetchall(_FRAMES_KEYED, (asset_id,))
+    keyed = [
+        (int(row[0]),) for row in await connection.execute_fetchall(_FRAMES_KEYED, (asset_id,))
+    ]
     if keyed:
-        await connection.executemany(_CLEAR_FRAME, [(int(row[0]),) for row in keyed])
+        await connection.executemany(_CLEAR_FRAME, keyed)
+        await connection.executemany(_FORGET_FRAME_VECTOR, keyed)
     await connection.execute(_FORGET_FRAME_KEYS, (asset_id,))
     await connection.execute(_FORGET_POOLED, (asset_id,))
     await _forget_file(connection, asset_id)
 
 
-async def _keep_file(connection: Connection, asset_id: str, revision: str, pooled: bytes) -> None:
-    """One file's pooled description, kept and put in the files' index in the caller's write."""
+async def _keep_file(connection: Connection, asset_id: str, revision: str, pooled: bytes) -> int:
+    """One file's pooled description, kept and put in the files' index in the caller's write;
+    returns its key there."""
     await connection.execute(_KEEP_POOLED, (asset_id, revision, pooled))
     await _forget_file(connection, asset_id)
     cursor = await connection.execute(_INSERT_FILE, (revision, pooled))
     await connection.execute(_KEEP_FILE_KEY, (cursor.lastrowid, asset_id, revision))
+    return int(cursor.lastrowid or 0)
 
 
 class VectorStore:
@@ -223,6 +259,28 @@ class VectorStore:
     def __init__(self, database: Database) -> None:
         self._database = database
         self._ready = False
+        self._kept = kept_for(database)
+        self._frames = frames_kept_for(database)
+        self._frames.filled = partial(frame_vectors_filled, database)
+
+    def keep_within(self, total_ram_bytes: int | None) -> None:
+        """How much memory this machine has, which sizes the copies searches rank in memory."""
+        self._kept.allowance.keep_within(total_ram_bytes)
+
+    async def start_copies(self, revision: str) -> None:
+        """Begin reading the copies searches rank in memory, where `revision` described anything."""
+        if not self.available or not await self.built():
+            return
+        found = await self._database.fetch_one(_COUNTED_FRAMES, (revision,))
+        if found is None or not found["frames"]:
+            return
+        # The frames first: theirs is the slower table, and the allowance gives them room first.
+        self._frames.start(self._database, revision)
+        self._kept.start(self._database, revision)
+
+    def stop_on_close(self, task: asyncio.Task[None]) -> None:
+        """Hold `task` until it ends or the database closes, which stops it."""
+        self._database.stop_on_close(task)
 
     @property
     def available(self) -> bool:
@@ -262,6 +320,9 @@ class VectorStore:
     ) -> None:
         """Replace everything held about one file with these frames, in one transaction."""
         await self.ensure_ready()
+        file = 0
+        pooled = b""
+        held: list[tuple[int, int, bytes]] = []
         with timing_hook("semantic.put", level="debug", frames=len(frames)) as timing:
             async with self._database.write() as connection:
                 timing.acquired()
@@ -272,18 +333,26 @@ class VectorStore:
                             f"a frame description has {len(vector)} numbers, and this index holds "
                             f"{DIMENSION}"
                         )
-                    cursor = await connection.execute(
-                        _INSERT, (revision, asset_id, at_ms, _pack(vector))
-                    )
+                    packed = _pack(vector)
+                    cursor = await connection.execute(_INSERT, (revision, asset_id, at_ms, packed))
+                    frame = int(cursor.lastrowid or 0)
+                    await connection.execute(_KEEP_FRAME_KEY, (frame, asset_id, revision))
                     await connection.execute(
-                        _KEEP_FRAME_KEY, (cursor.lastrowid, asset_id, revision)
+                        _KEEP_FRAME_VECTOR, (frame, asset_id, revision, at_ms, packed)
                     )
+                    held.append((frame, at_ms, packed))
                 # The whole-file description from the numbers in hand, sparing `describes` its scan.
-                pooled = _pooled([vector for _, vector in frames])
-                if pooled:
-                    await _keep_file(connection, asset_id, revision, _pack(pooled))
+                whole = _pooled([vector for _, vector in frames])
+                if whole:
+                    pooled = _pack(whole)
+                    file = await _keep_file(connection, asset_id, revision, pooled)
         # After the commit: a ranking taken while the write was open is kept under the old count.
         _moved()
+        self._frames.noted(asset_id, revision, held)
+        if pooled:
+            self._kept.noted(asset_id, revision, file, pooled)
+        else:
+            self._kept.forgotten(asset_id)
 
     async def forget(self, asset_id: str) -> None:
         """Drop everything held about one file. Safe when there is nothing."""
@@ -292,6 +361,8 @@ class VectorStore:
         async with self._database.write() as connection:
             await _forget_in(connection, asset_id)
         _moved()
+        self._kept.forgotten(asset_id)
+        self._frames.forgotten(asset_id)
 
     async def nearest(
         self,
@@ -309,24 +380,41 @@ class VectorStore:
             return []
         wanted = min(limit * OVERSAMPLE, K_LIMIT)
         among = None if asker is None else await ranked_among(self._database, asker)
+        rows = await self._frames.nearest(
+            self._database,
+            vector,
+            revision=revision,
+            frames=wanted,
+            among=None if among is None else partial(self._seen_by, among),
+            shown=await self._shown(among),
+        )
+        if rows is None:
+            rows = await self._nearest_frames_by_table(vector, revision, wanted, among)
+
+        best: dict[str, Neighbour] = {}
+        for asset_id, at_ms, distance in rows:
+            if asset_id in best:
+                # Rows arrive nearest first, so the first sighting of a file is its closest frame.
+                continue
+            best[asset_id] = Neighbour(asset_id=asset_id, at_ms=at_ms, distance=distance)
+            if len(best) == limit:
+                break
+        return list(best.values())
+
+    async def _nearest_frames_by_table(
+        self,
+        vector: Sequence[float],
+        revision: str,
+        wanted: int,
+        among: Mapping[str, object] | None,
+    ) -> list[tuple[str, int, float]]:
+        """The same ranking read through the vector table, while the copy is not whole."""
         if among is None:
             rows = await self._database.fetch_all(_NEAREST, (_pack(vector), wanted, revision))
         else:
             asked = {"vector": _pack(vector), "k": wanted, "revision": revision, **among}
             rows = await self._database.fetch_all(_NEAREST_AMONG, asked)
-
-        best: dict[str, Neighbour] = {}
-        for row in rows:
-            asset_id = str(row["asset_id"])
-            if asset_id in best:
-                # Rows arrive nearest first, so the first sighting of a file is its closest frame.
-                continue
-            best[asset_id] = Neighbour(
-                asset_id=asset_id, at_ms=int(row["at_ms"]), distance=float(row["distance"])
-            )
-            if len(best) == limit:
-                break
-        return list(best.values())
+        return [(str(row["asset_id"]), int(row["at_ms"]), float(row["distance"])) for row in rows]
 
     async def nearest_files(
         self,
@@ -342,11 +430,39 @@ class VectorStore:
             return ()
         asked = {"vector": _pack(vector), "k": min(limit, K_LIMIT), "revision": revision}
         among = None if asker is None else await ranked_among(self._database, asker)
+        kept = await self._kept.nearest(
+            self._database,
+            vector,
+            revision=revision,
+            limit=min(limit, K_LIMIT),
+            among=None if among is None else partial(self._seen_by, among),
+            shown=await self._shown(among),
+        )
+        if kept is not None:
+            return kept
         if among is None:
             rows = await self._database.fetch_all(_NEAREST_FILES, asked)
         else:
             rows = await self._database.fetch_all(_NEAREST_FILES_AMONG, {**asked, **among})
         return tuple((str(row["asset_id"]), float(row["distance"])) for row in rows)
+
+    async def _shown(self, among: Mapping[str, object] | None) -> int | None:
+        """How many files the viewer `among` binds may see; None where every file may be, or
+        where none are counted yet (a share just given is counted a moment after)."""
+        if among is None:
+            return None
+        row = await self._database.fetch_one(_SHOWN, among)
+        shown = 0 if row is None else int(row["shown"])
+        return shown or None
+
+    async def _seen_by(self, among: Mapping[str, object], asset_ids: list[str] | None) -> set[str]:
+        """Which of these files the viewer `among` binds may see; with None, all of them."""
+        if asset_ids is None:
+            rows = await self._database.fetch_all(VIEWER_FILES, among)
+        else:
+            asked = {**among, "ids": json.dumps(asset_ids)}
+            rows = await self._database.fetch_all(_SEEN_AMONG, asked)
+        return {str(row["asset_id"]) for row in rows}
 
     async def describes(self, asset_id: str, *, revision: str) -> list[float]:
         """One set of numbers for a whole file, or empty; pooled, else from its frames once."""
@@ -360,9 +476,11 @@ class VectorStore:
             return []
         pooled = _pooled([_unpack(row["embedding"]) for row in rows])
         if pooled:
+            packed = _pack(pooled)
             async with self._database.write() as connection:
-                await _keep_file(connection, asset_id, revision, _pack(pooled))
+                file = await _keep_file(connection, asset_id, revision, packed)
             _moved()
+            self._kept.noted(asset_id, revision, file, packed)
         return pooled
 
     async def describes_many(
@@ -415,6 +533,9 @@ class VectorStore:
                     await _forget_in(connection, left.pop())
             await asyncio.sleep(0)
         _moved()
+        for asset_id in gone:
+            self._kept.forgotten(asset_id)
+            self._frames.forgotten(asset_id)
         log.info("semantic.index.pruned", files=len(gone))
         return len(gone)
 
@@ -422,14 +543,20 @@ class VectorStore:
         """Throw the whole index away, pooled rows included; switching off does not do this."""
         if not self.available or not await self.built():
             return
+        async with self._database.write() as connection:
+            # Nothing is left to copy into the plain table, and a fill under way stops here.
+            await connection.execute(_PAID)
         await self._delete_in_batches(_CLEAR_POOLED)
         await self._forget_in_batches(_SOME_FILES, _FORGET_FILE)
         await self._forget_in_batches(_SOME_FRAMES, _CLEAR_FRAME)
+        await self._delete_in_batches(_CLEAR_FRAME_VECTORS)
         # Settings > Smart Search draws the index's size; told now, every batch committed.
         announce_now(EVERY_ADMIN, About.SETTINGS)
         for clear_keys in _CLEAR_KEYS:
             await self._delete_in_batches(clear_keys)
         _moved()
+        self._kept.reset()
+        self._frames.reset()
         log.info("semantic.index.cleared")
 
     async def _delete_in_batches(self, statement: str) -> None:
@@ -476,6 +603,7 @@ class VectorStore:
                 await connection.execute(_FORGET_FILES_OF_REVISION, (one,))
                 await connection.execute(_FORGET_FILE_KEYS_OF_REVISION, (one,))
                 await connection.execute(_FORGET_FRAME_KEYS_OF_REVISION, (one,))
+                await connection.execute(_FORGET_FRAME_VECTORS_OF_REVISION, (one,))
                 dropped += held[one]
         _moved()
         log.info("semantic.index.purged", revisions=len(stale), frames=dropped)
@@ -510,6 +638,12 @@ _SLOTS = (
     "SELECT rowid, chunk_id, chunk_offset FROM semantic_frames_rowids WHERE rowid BETWEEN ? AND ?"
 )
 _CHUNK = "SELECT vectors FROM semantic_frames_vector_chunks00 WHERE rowid = ?"
+# The moments: the add-on keeps `at_ms`, its second plain column, as eight bytes per slot.
+_MOMENTS_LAYOUT = (
+    "SELECT COUNT(*) FROM pragma_table_info('semantic_frames_metadatachunks01') WHERE name = 'data'"
+)
+_MOMENT_CHUNK = "SELECT data FROM semantic_frames_metadatachunks01 WHERE rowid = ?"
+_ONE_MOMENT = "SELECT at_ms FROM semantic_frames WHERE rowid = ?"
 _POOLED_OF = "SELECT asset_id, revision, pooled FROM semantic_pooled WHERE asset_id IN (?*)"
 _LAST_FILE = "SELECT COALESCE(MAX(file), 0) FROM semantic_file_keys"
 _INSERT_FILE_AT = "INSERT INTO semantic_files(rowid, revision, embedding) VALUES (?, ?, ?)"
@@ -531,8 +665,10 @@ class _Frames:
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
         self._chunked = False
+        self._timed = False
         self._slots: dict[int, tuple[int, int]] = {}
         self._chunk: tuple[int, bytes] | None = None
+        self._moments: tuple[int, bytes] | None = None
 
     async def settle(self, sample: int) -> None:
         """Read by chunk only where the layout is known and agrees with the table on `sample`."""
@@ -543,6 +679,10 @@ class _Frames:
         self._chunked = True
         await self.between(sample, sample)
         self._chunked = await self.read([sample]) == by_table
+        ((laid,),) = await self._connection.execute_fetchall(_MOMENTS_LAYOUT, ())
+        by_row = await self.moments([sample])
+        self._timed = self._chunked and bool(laid)
+        self._timed = self._timed and await self.moments([sample]) == by_row
 
     async def between(self, first: int, last: int) -> None:
         """Where the frames keyed `first` to `last` sit, read in one statement."""
@@ -564,6 +704,91 @@ class _Frames:
                 self._chunk = (chunk, bytes(held[0]))
             found.append(self._chunk[1][slot * width : (slot + 1) * width])
         return found
+
+    async def moments(self, frames: Sequence[int]) -> list[int]:
+        """When in its file each of these frames was taken."""
+        found: list[int] = []
+        for frame in frames:
+            if not self._timed:
+                ((at_ms,),) = await self._connection.execute_fetchall(_ONE_MOMENT, (frame,))
+                found.append(int(at_ms))
+                continue
+            chunk, slot = self._slots[frame]
+            if self._moments is None or self._moments[0] != chunk:
+                (held,) = await self._connection.execute_fetchall(_MOMENT_CHUNK, (chunk,))
+                self._moments = (chunk, bytes(held[0]))
+            found.append(
+                int.from_bytes(self._moments[1][slot * 8 : slot * 8 + 8], "little", signed=True)
+            )
+        return found
+
+
+# --- the plain copy of every frame's numbers, filled after the step that adds it ----------------
+
+_OWED = "SELECT after, upto FROM semantic_frame_vectors_owed"
+_OWED_KEYS = (
+    "SELECT frame, asset_id, revision FROM semantic_frame_keys"
+    " WHERE frame > ? AND frame <= ? ORDER BY frame LIMIT ?"
+)
+_FILL_FRAME_VECTOR = _KEEP_FRAME_VECTOR + " ON CONFLICT(frame) DO NOTHING"
+_FILLED_TO = "UPDATE semantic_frame_vectors_owed SET after = ?"
+_PAID = "DELETE FROM semantic_frame_vectors_owed"
+
+#: Frames copied per write; each write gives the writer back before the next.
+FILL_BATCH = 500
+
+#: Databases whose plain copy is known whole, so the question costs nothing once answered.
+_FILLED: weakref.WeakSet[Database] = weakref.WeakSet()
+
+
+async def frame_vectors_filled(database: Database) -> bool:
+    """Whether every frame's numbers are in the plain table, copying what is owed first, a batch a
+    write, in key order. Read and written in one transaction, so a frame forgotten meanwhile is
+    never copied back. Run in the background by the frames' copy, never by a step or a boot."""
+    if database in _FILLED:
+        return True
+    if await database.fetch_one(_OWED) is None:
+        _FILLED.add(database)
+        return True
+    copied = 0
+    began = time.monotonic()
+    while True:
+        async with database.write() as connection:
+            keys = [
+                row
+                for after, upto in await connection.execute_fetchall(_OWED, ())
+                for row in await connection.execute_fetchall(_OWED_KEYS, (after, upto, FILL_BATCH))
+            ]
+            # Nothing left, or nothing owed any more (a clear settles it): paid.
+            if not keys:
+                await connection.execute(_PAID)
+                break
+            frames = _Frames(connection)
+            await frames.settle(int(keys[0][0]))
+            numbers = [int(row[0]) for row in keys]
+            await frames.between(numbers[0], numbers[-1])
+            vectors = await frames.read(numbers)
+            moments = await frames.moments(numbers)
+            await connection.executemany(
+                # nosemgrep: sift-no-string-built-sql (two constants)
+                _FILL_FRAME_VECTOR,
+                [
+                    (frame, str(row[1]), str(row[2]), at_ms, vector)
+                    for frame, row, at_ms, vector in zip(
+                        numbers, keys, moments, vectors, strict=True
+                    )
+                ],
+            )
+            await connection.execute(_FILLED_TO, (numbers[-1],))
+            copied += len(numbers)
+        await asyncio.sleep(0)
+    log.info(
+        "semantic.frame_vectors.filled",
+        frames=copied,
+        seconds=round(time.monotonic() - began, 1),
+    )
+    _FILLED.add(database)
+    return True
 
 
 async def index_files(connection: Connection) -> None:
@@ -646,7 +871,13 @@ class _ForgetFromVectors:
     name = "vector-index"
 
     #: The vectors, their pooled reading and their keys; `semantic_indexed` has a real foreign key.
-    tables = ("semantic_frames", "semantic_pooled", "semantic_frame_keys", "semantic_file_keys")
+    tables = (
+        "semantic_frames",
+        "semantic_pooled",
+        "semantic_frame_keys",
+        "semantic_file_keys",
+        "semantic_frame_vectors",
+    )
 
     def __init__(self, database: Database) -> None:
         self._database = database

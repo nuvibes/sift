@@ -885,7 +885,7 @@ def test_a_runtime_that_cannot_start_is_said_in_each_features_words_and_kept(
     ],
 )
 def test_how_a_child_ended_is_said_the_way_its_system_names_it(code: int, said: str) -> None:
-    assert ml_child._how_it_ended(code) == said
+    assert ml_child.how_it_ended(code) == said
 
 
 # --- one decode of a still for every model pass -----------------------------------------------

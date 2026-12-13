@@ -30,6 +30,7 @@ function queue(over: Record<string, unknown> = {}) {
 		group_title: null,
 		pending: true,
 		preview: [],
+		settled: true,
 		...over
 	};
 }
@@ -57,7 +58,7 @@ async function draw(...queues: ReturnType<typeof queue>[]): Promise<void> {
 			card: {
 				lead: queues[0],
 				queues,
-				count: work.reduce((sum, one) => sum + one.count, 0)
+				count: work.reduce((sum, one) => sum + ((one.count as number | null) ?? 0), 0)
 			} as never
 		}
 	}) as Record<string, unknown>;
@@ -270,5 +271,40 @@ describe('which piles are settled', () => {
 		await draw(queue({ count: 2 }));
 
 		expect(host.querySelector('.caught-up')).toBeNull();
+	});
+});
+
+describe('a card still being counted', () => {
+	it('keeps its name and purpose, and draws bones where the figure and the stills go', async () => {
+		await draw(
+			queue({ count: null, settled: false, icon: '', verb: '', verb_one: '', decision: '' })
+		);
+
+		expect(words(host.querySelector('.section-heading') as HTMLElement)).toContain('Shoots');
+		expect(words(host.querySelector('.purpose') as HTMLElement)).toContain('one shoot');
+		expect(host.querySelector('.counting[aria-busy="true"] .bone')).not.toBeNull();
+		expect(host.querySelector('.n')).toBeNull();
+		expect(host.querySelector('.caught-up')).toBeNull();
+		expect(host.textContent).not.toContain(CAUGHT_UP);
+		expect(host.querySelector('.glyph')).toBeNull();
+		expect(host.querySelector('.door button')).not.toBeNull();
+	});
+
+	it('is counting while any of its work is, even beside a pile counted at nought', async () => {
+		await draw(
+			queue({ name: 'duplicates', group: 'duplicates', count: 0 }),
+			queue({ name: 'copies', group: 'duplicates', count: null, settled: false })
+		);
+
+		expect(host.querySelector('.bone')).not.toBeNull();
+		expect(host.querySelector('.n')).toBeNull();
+		expect(host.querySelector('.caught-up')).toBeNull();
+	});
+
+	it('draws a number it was given while a newer one is counted, as any number', async () => {
+		await draw(queue({ count: 6, settled: false }));
+
+		expect(host.querySelector('.n')?.textContent).toBe('6');
+		expect(host.querySelector('.bone')).toBeNull();
 	});
 });

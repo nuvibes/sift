@@ -7,7 +7,13 @@ from pydantic import Field
 
 from sift.kernel.access import AssetView, GrantMark
 from sift.kernel.jobs.failure_words import why_left_out
-from sift.kernel.wire import HistoryEvent, UndoPoint, Wire
+from sift.kernel.wire import FacetCounts, HistoryEvent, UndoPoint, Wire
+
+
+class FacetColumns(Wire):
+    """Several of a wall's columns at once, in the order they were asked for."""
+
+    columns: list[FacetCounts]
 
 
 class AssetSummary(Wire):
@@ -157,6 +163,9 @@ class AssetPageResponse(Wire):
     items: list[AssetSummary]
     total: int
     total_bytes: int | None = None
+    #: A shuffled page's width, for the wall to send back with its seed on every later page; null
+    #: for any other order.
+    shuffle_width: int | None = None
     limit: int
     offset: int
     #: False when meaning stopped before filling the page, so a short page is not read as empty.

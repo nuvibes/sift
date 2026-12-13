@@ -114,7 +114,7 @@
 		try {
 			/* The listing answers with the assets themselves, not a wrapper. */
 			const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-				query: { ...query, limit: HOW_MANY, sort: 'newest' }
+				query: { ...query, limit: HOW_MANY, sort: 'newest', counted: 'false' }
 			});
 			items = (answer.items ?? []).filter((one) => one?.id);
 		} catch {

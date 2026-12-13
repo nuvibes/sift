@@ -16,6 +16,7 @@ from sift.kernel.workbench import (
     KEPT_SUMMARIES,
     Band,
     Card,
+    Held,
     Preview,
     Recorded,
     Summary,
@@ -501,3 +502,100 @@ async def test_the_board_keeps_a_bounded_number_of_summaries(bus: ChangeBus) -> 
         await bench.board(Viewer(id="admin", role=Role.ADMIN, cache_stamp=stamp))
 
     assert len(bench._kept) == KEPT_SUMMARIES
+
+
+# --- the board answered at once ------------------------------------------------------------------
+
+
+class Gated(FakeQueue):
+    """A queue whose survey waits until the test opens its gate."""
+
+    def __init__(self, name: str, **kwargs: object) -> None:
+        super().__init__(name, **kwargs)  # type: ignore[arg-type]
+        self.gate = asyncio.Event()
+
+    async def survey(self, viewer: Viewer) -> Summary:
+        await self.gate.wait()
+        return await super().survey(viewer)
+
+
+def _said(held: list[Held]) -> list[tuple[str, int | None, bool]]:
+    return [
+        (one.queue.name, None if one.summary is None else one.summary.count, one.settled)
+        for one in held
+    ]
+
+
+async def test_a_slow_pile_never_holds_the_board(admin: Viewer, bus: ChangeBus) -> None:
+    """The board answers within its wait: the quick pile counted, the slow one not yet, and the
+    slow one's survey goes on behind and is kept when it lands, for the next answer."""
+    _ = bus
+    bench = Workbench()
+    slow = Gated("faces", count=3)
+    bench.register(FakeQueue("folders", count=2))
+    bench.register(slow)
+
+    assert _said(await bench.at_once(admin, wait=0.01)) == [
+        ("folders", 2, True),
+        ("faces", None, False),
+    ]
+    slow.gate.set()
+    await bench.board(admin, {"faces"})
+    assert _said(await bench.at_once(admin, wait=0.01)) == [
+        ("folders", 2, True),
+        ("faces", 3, True),
+    ]
+    assert slow.surveys == 1
+
+
+async def test_a_moved_pile_answers_with_its_last_count_until_the_new_one_lands(
+    admin: Viewer, bus: ChangeBus
+) -> None:
+    bench = Workbench()
+    slow = Gated("faces", count=3)
+    bench.register(slow)
+    slow.gate.set()
+    await bench.board(admin)
+
+    slow.gate.clear()
+    slow._count = 5
+    _told(bus, About.LIBRARY)
+    assert _said(await bench.at_once(admin, wait=0.01)) == [("faces", 3, False)]
+    slow.gate.set()
+    assert [one.count for one in await bench.board(admin)] == [5]
+    assert slow.surveys == 2
+
+
+async def test_a_failed_survey_answers_the_board_as_not_settled(
+    admin: Viewer, bus: ChangeBus
+) -> None:
+    _ = bus
+    bench = Workbench()
+
+    class Failing(FakeQueue):
+        async def survey(self, viewer: Viewer) -> Summary:
+            raise RuntimeError("the read failed")
+
+    bench.register(Failing("faces"))
+    assert _said(await bench.at_once(admin)) == [("faces", None, False)]
+
+
+async def test_the_kept_board_surveys_nothing_and_waits_for_every_pile(
+    admin: Viewer, bus: ChangeBus
+) -> None:
+    """What the board last answered, for a page that must not survey it: nothing until every pile
+    has answered once, then the last answers even after an announcement moved them."""
+    bench = Workbench()
+    folders = FakeQueue("folders", count=2)
+    quarantine = Narrow("quarantine", None, count=1)
+    bench.register(folders)
+    bench.register(quarantine)
+
+    assert await bench.kept(admin) is None
+    await bench.board(admin, {"folders"})
+    assert await bench.kept(admin) is None
+    await bench.board(admin)
+    _told(bus, About.LIBRARY)
+    kept = await bench.kept(admin)
+    assert [(one.name, one.count) for one in kept or []] == [("folders", 2), ("quarantine", 1)]
+    assert (folders.surveys, quarantine.surveys) == (1, 1)

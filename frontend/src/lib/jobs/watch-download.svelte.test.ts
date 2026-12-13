@@ -70,6 +70,16 @@ describe('a download nothing has picked up', () => {
 });
 
 describe('a download a worker has taken', () => {
+	it('picked up mid-way, holds the figure the queue gave at once, never 0% first', async () => {
+		mocked.get.mockResolvedValue(page(job('running', 0.37)) as never);
+
+		const watch = watcher();
+		await watch.resume();
+
+		expect(watch.fraction).toBe(0.37);
+		expect(mocked.get, 'no second read was needed for the figure').toHaveBeenCalledTimes(1);
+	});
+
 	it('says how far it has got, in the words the job itself uses', async () => {
 		mocked.get.mockResolvedValue(page(job('running', 0.42, 'the detector')) as never);
 

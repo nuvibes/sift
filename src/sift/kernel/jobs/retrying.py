@@ -3,10 +3,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
+import time
+from collections.abc import Awaitable, Callable
 
-from sift.kernel.jobs.queue_rows import JobHeld
+from sift.kernel.jobs.queue_rows import Job, JobHeld
+from sift.kernel.log import get_logger
+
+log = get_logger(__name__)
 
 #: The first retry's wait, and the longest any retry waits, in seconds.
 FIRST_WAIT = 30.0
@@ -63,6 +69,25 @@ def is_database_busy(error: BaseException) -> bool:
     """Another writer holds the database: the same moment finds the same lock."""
     said = str(error)
     return isinstance(error, sqlite3.OperationalError) and ("locked" in said or "busy" in said)
+
+
+#: How long a finished job's own settle write waits out a database another writer holds.
+SETTLE_PATIENCE_SECONDS = 60.0
+
+
+async def through_a_busy_database[T](job: Job, write: Callable[[], Awaitable[T]]) -> T:
+    """`write`, again after a doubling pause while the database is held, for up to
+    `SETTLE_PATIENCE_SECONDS`: finished work is not run twice for a lock its settle met."""
+    began, pause = time.monotonic(), 0.25
+    while True:
+        try:
+            return await write()
+        except Exception as error:
+            if not is_database_busy(error) or time.monotonic() - began >= SETTLE_PATIENCE_SECONDS:
+                raise
+        log.info("job.settle_waited", job_id=job.id, seconds=round(time.monotonic() - began, 2))
+        await asyncio.sleep(pause)
+        pause = min(pause * 2, 8.0)
 
 
 def _waits(error: BaseException) -> bool:

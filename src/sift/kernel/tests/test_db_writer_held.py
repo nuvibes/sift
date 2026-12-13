@@ -51,11 +51,67 @@ async def test_a_block_holding_the_writer_is_said_while_held_and_when_it_lets_go
     held = [fields for event, fields in warnings if event == "db.writer_held"]
     assert len(held) >= 2, "said every so many seconds while the block runs, not once"
     # The block's own two statements, then whatever the before-commit hooks ran.
-    assert any(f["statement"].startswith("insert:held") for f in held)
+    assert all(f["statement"] is not None for f in held)
     assert held[-1]["statements"] >= 2
     ended = [fields for event, fields in warnings if event == "db.write_held"]
     assert len(ended) == 1 and ended[0]["statements"] >= 2 and ended[0]["blocks"] == 1
     assert ended[0]["held_ms"] >= 150
+
+
+#: About a second of SQLite's own work on any machine, one statement.
+_SLOW = (
+    "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 3000000)"
+    " SELECT COUNT(*) FROM n"
+)
+
+
+async def test_a_held_block_names_its_longest_statement_not_its_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """A block's last statement is often a quick one after the slow one; the line names the slow
+    one, with its own time and the block's count."""
+    monkeypatch.setattr(db_module, "WRITER_HELD_SECONDS", 0.05)
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    database = Database(tmp_path / "longest.sqlite3")
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE quick (n INTEGER)")
+            await connection.execute_fetchall(_SLOW)
+            for n in range(3):
+                await connection.execute("INSERT INTO quick VALUES (?)", (n,))
+            assert cast(Any, connection).last_statement.startswith("insert:quick")
+    finally:
+        await database.close()
+
+    ended = [fields for event, fields in warnings if event == "db.write_held"]
+    assert len(ended) == 1
+    assert ended[0]["statement"].startswith("with:")
+    assert ended[0]["statements"] >= 5
+    assert 0 < ended[0]["statement_ms"] <= ended[0]["held_ms"]
+    # While the slow statement ran, the line named it at its time so far.
+    held = [fields for event, fields in warnings if event == "db.writer_held"]
+    assert held and all(one["statement"].startswith("with:") for one in held)
+
+
+async def test_the_next_block_forgets_the_last_one_s_longest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, warnings: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
+    database = Database(tmp_path / "afresh.sqlite3")
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute_fetchall(_SLOW)
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE after (n INTEGER)")
+    finally:
+        await database.close()
+
+    ended = [fields for event, fields in warnings if event == "db.write_held"]
+    assert ended[0]["statement"].startswith("with:")
+    assert not ended[-1]["statement"].startswith("with:")
 
 
 async def test_the_held_lines_stop_when_the_block_lets_go(
@@ -182,6 +238,28 @@ async def test_a_write_block_files_its_wait_for_the_writer_to_the_job_it_ran_for
     assert filed["writes"] == 2
     assert filed["writer_wait_ms"] >= 200
     assert len(said) == 1 and said[0]["waited_ms"] >= 200 and said[0]["blocks"] == 1
+
+
+def test_a_page_over_its_hold_is_cut_in_proportion_and_one_under_grows_at_most_twofold() -> None:
+    pacer = db_writer.PagePacer(100, most=1_000, target_ms=25.0)
+    pacer.held(100.0)
+    assert (pacer.size, pacer.pause) == (25, 0.025)
+    pacer.held(1.0)
+    assert pacer.size == 50, "twofold, not the 625 the hold alone would allow"
+    pacer.held(0.0)
+    assert pacer.size == 100, "a page too quick to time is grown, never divided by nothing"
+
+
+def test_a_paced_page_stays_between_its_least_and_its_most() -> None:
+    pacer = db_writer.PagePacer(800, most=1_000)
+    pacer.held(1.0)
+    assert pacer.size == 1_000
+    pacer = db_writer.PagePacer(5_000, most=1_000)
+    assert pacer.size == 1_000
+    pacer = db_writer.PagePacer(2, most=10, least=1)
+    pacer.held(10_000.0)
+    assert pacer.size == 1
+    assert pacer.pause == 10_000.0 * db_writer.PAGE_PAUSE_SHARE / 1000
 
 
 def test_waits_over_budget_are_said_once_a_window_with_the_count_and_the_worst(

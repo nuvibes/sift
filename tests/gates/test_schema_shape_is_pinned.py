@@ -26,7 +26,7 @@ What is deliberately NOT pinned:
   `waiting.keep_true`), which rewrite any whose text differs at every start, so a changed body
   reaches every library without a version; only which triggers exist, and on what, is pinned.
 
-The same pin holds the library an install opens by default, where the tests run beside one: a
+The same pin holds a library named in `PYTEST_SIFT_LIBRARY`, when a run names one: a
 library whose every component is at the pinned version has exactly the pinned schema. That is the
 property each component's first step depends on, since it creates the pinned shape and nothing
 brings a library at that version any further.
@@ -35,6 +35,7 @@ brings a library at that version any further.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,6 @@ from typing import Any
 import pytest
 
 import sift.main  # noqa: F401 (imported so every component registers itself)
-from sift.kernel.config import Settings
 from sift.kernel.db import Database, library_database, registered_components
 
 pytestmark = pytest.mark.gate
@@ -246,10 +246,9 @@ async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
     )
 
 
-def _installed_library() -> Path:
-    """The database of the library an install opens by default, from the default data folder."""
-    default = Settings.model_fields["data_dir"].default
-    return library_database(Path(default))
+#: Names the library folder or database file the test below reads; unset, it reads none. Not a
+#: `SIFT_` name: the settings refuse to start on one they do not know.
+LIBRARY_TO_READ = "PYTEST_SIFT_LIBRARY"
 
 
 @pytest.mark.regression
@@ -259,10 +258,14 @@ def test_the_library_here_has_the_pinned_schema() -> None:
     What each component's first step relies on: it creates the pinned shape, so a library that
     reached a version by the steps before it has to hold the same shape, or it and a new library
     part ways for good. Rows are neither read nor compared: this library has data.
+    Opt-in: runs only when `PYTEST_SIFT_LIBRARY` names a library folder or database file to read.
     """
-    database = _installed_library()
+    named = os.environ.get(LIBRARY_TO_READ, "")
+    if not named:
+        pytest.skip(f"{LIBRARY_TO_READ} names no library, so no library is opened")
+    database = library_database(Path(named))
     if not database.is_file():
-        pytest.skip(f"no installed library on this machine at {database}, so nothing to compare")
+        pytest.skip(f"no library at {database}, so nothing to compare")
     connection = sqlite3.connect(f"{database.absolute().as_uri()}?mode=ro", uri=True)
     try:
         versions = _versions(connection)

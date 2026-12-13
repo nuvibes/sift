@@ -134,50 +134,26 @@
 	</FileVerbs>
 {/if}
 
-<!-- Growing the wall and the strip from the cell's own menu. -->
+<!-- Growing the wall from the cell's own menu; dimmed at the largest layout rather than hidden. -->
 <ContextMenuGroup>
-	{#if wall.isPreview(index)}
-		<ContextMenuItem
-			label="Move to the wall"
-			icon="open_in_full"
-			onselect={() => wall.sendToFocus(index)}
-		/>
-		<ContextMenuItem
-			label="Remove this preview"
-			icon="close"
-			onselect={() => wall.dropPreview(index)}
-		/>
-		<ContextMenuItem label="Close the strip" icon="view_array" onselect={() => wall.closeStrip()} />
-	{:else}
-		<!-- One more cell: the next shape up, or the strip at the largest. -->
-		<ContextMenuItem label="Add a cell" icon="add" onselect={() => wall.spawn()} />
-		{#if wall.centerStage}
-			<ContextMenuItem
-				label="Close the strip"
-				icon="view_array"
-				onselect={() => wall.closeStrip()}
-			/>
-		{/if}
+	<ContextMenuItem
+		label="Add a cell"
+		icon="add"
+		disabled={!wall.canGrow}
+		onselect={() => wall.spawn()}
+	/>
 
-		<ContextMenuItem
-			label="Duplicate cell"
-			icon="file_copy"
-			onselect={() => wall.duplicate(index)}
-		/>
+	<ContextMenuItem
+		label="Duplicate cell"
+		icon="file_copy"
+		disabled={!wall.canGrow}
+		onselect={() => wall.duplicate(index)}
+	/>
 
-		<!-- A copy to the strip (`Wall.sendToStrip`); dimmed at nine rather than hidden. -->
-		<ContextMenuItem
-			label="Move to the strip"
-			icon="arrow_downward"
-			disabled={!wall.canPreview}
-			onselect={() => wall.sendToStrip(index)}
-		/>
-
-		<ContextMenuItem
-			label="Remove this feed"
-			icon="close"
-			disabled={!wall.canShrink}
-			onselect={() => wall.remove(index)}
-		/>
-	{/if}
+	<ContextMenuItem
+		label="Remove this feed"
+		icon="close"
+		disabled={!wall.canShrink}
+		onselect={() => wall.remove(index)}
+	/>
 </ContextMenuGroup>

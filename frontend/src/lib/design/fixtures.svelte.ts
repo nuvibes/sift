@@ -33,7 +33,7 @@ let asking: Promise<void> | null = null;
 async function ask(): Promise<void> {
 	try {
 		const assets = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-			query: { limit: 1 }
+			query: { limit: 1, counted: 'false' }
 		});
 		found.assetId = assets.items[0]?.id ?? null;
 	} catch {

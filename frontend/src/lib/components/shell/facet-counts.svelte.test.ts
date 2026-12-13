@@ -11,12 +11,19 @@ const sent = vi.hoisted(() => ({
 
 vi.mock('$lib/api/client', () => ({
 	api: {
-		get: vi.fn(async (_path: string, options?: { query?: Record<string, unknown> }) => {
-			const facet = String(options?.query?.facet ?? '');
-			sent.asked.push(`${facet}:${JSON.stringify(options?.query?.media ?? null)}`);
+		/* One entry per column, whether asked alone or several to a request. */
+		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+			const facets = [options?.query?.facet ?? ''].flat().map(String);
+			for (const facet of facets) {
+				sent.asked.push(`${facet}:${JSON.stringify(options?.query?.media ?? null)}`);
+			}
 			if (sent.gate) await sent.gate;
-			if (facet === 'broken') throw new Error('refused');
-			return { facet, values: [{ value: 'video', count: sent.count }] };
+			if (facets.includes('broken')) throw new Error('refused');
+			const columns = facets.map((facet) => ({
+				facet,
+				values: [{ value: 'video', count: sent.count }]
+			}));
+			return path.endsWith('/columns') ? { columns } : columns[0];
 		})
 	}
 }));

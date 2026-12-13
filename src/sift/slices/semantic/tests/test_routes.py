@@ -175,22 +175,45 @@ def test_status_reads_its_settings_once_and_an_admins_count_off_the_library(
             yield timing
 
     monkeypatch.setattr(db_module, "_judged", counted)
-    asked: list[bool] = []
+    asked: list[str] = []
     serving: list[asyncio.Task[Any] | None] = []
+    kept = ContentStore.count_lacking_visible_kept
     visible = ContentStore.count_lacking_visible
 
     async def spied(self: ContentStore, *args: Any, **options: Any) -> Any:
-        asked.append(bool(options.get("admin")))
+        asked.append("kept")
         serving.append(on_task())
+        return await kept(self, *args, **options)
+
+    async def walked(self: ContentStore, *args: Any, **options: Any) -> Any:
+        asked.append("walked")
         return await visible(self, *args, **options)
 
-    monkeypatch.setattr(ContentStore, "count_lacking_visible", spied)
+    monkeypatch.setattr(ContentStore, "count_lacking_visible_kept", spied)
+    monkeypatch.setattr(ContentStore, "count_lacking_visible", walked)
 
     assert client.get("/api/semantic/status").status_code == 200
     heard: Counter[str] = Counter(name for task, name in ran if task is serving[0])
     assert heard["settings.app_value"] == 0, sorted(heard.items())
     assert sum(n for name, n in heard.items() if name.startswith("select:app_settings")) == 1
-    assert asked == [True]
+    assert asked == ["kept"]
+
+
+def test_status_says_no_figure_while_the_library_is_counted(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While the kept counts are built the poll says so, rather than walking every file."""
+    from sift.kernel.content import ContentStore
+
+    async def building(self: ContentStore, *_: object) -> None:
+        return None
+
+    monkeypatch.setattr(ContentStore, "count_lacking_visible_kept", building)
+    sign_in(client, "admin")
+    switch_on(client)
+
+    body = client.get("/api/semantic/status").json()
+    assert (body["counted"], body["waiting_files"]) == (False, 0)
 
 
 def test_status_names_which_models_and_device_are_chosen(client: TestClient) -> None:
@@ -291,6 +314,47 @@ def test_anybody_signed_in_may_ask_whether_it_can_search_by_meaning(client: Test
 
 def test_nobody_signed_in_is_not_told_whether_it_can(client: TestClient) -> None:
     assert client.get("/api/semantic/available").status_code == 401
+
+
+def test_asking_for_the_word_model_answers_while_it_is_still_loading(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Anybody who may search by look may ask; the answer comes before the load ends."""
+    import asyncio
+    import threading
+
+    held = threading.Event()
+    started = threading.Event()
+    finished = threading.Event()
+
+    class Held:
+        async def load_words(self) -> None:
+            started.set()
+            await asyncio.to_thread(held.wait, 5)
+            finished.set()
+
+    embedder = Held()
+
+    async def can_run(self: SemanticService) -> Readiness:
+        return Readiness(supported=True, enabled=True, ready=True, family="stub", device="cpu")
+
+    async def the_stub() -> Held:
+        return embedder
+
+    monkeypatch.setattr(SemanticService, "readiness", can_run)
+    client.app.state.semantic.embedder = the_stub  # type: ignore[attr-defined]
+    sign_in(client, "guest")
+    try:
+        answer = client.post("/api/semantic/prepare")
+        assert answer.status_code == 204
+        assert not finished.is_set()
+        assert started.wait(5)
+    finally:
+        held.set()
+
+
+def test_nobody_signed_in_may_ask_for_the_word_model(client: TestClient) -> None:
+    assert client.post("/api/semantic/prepare").status_code == 403
 
 
 def test_anybody_signed_in_may_ask_how_much_has_been_described(client: TestClient) -> None:

@@ -170,8 +170,8 @@ PRESENCE_LINKS = {
 }
 
 
-def only_shown(dimension: str) -> str:
-    """Not a file whose every `dimension` this viewer hides; only a concealed file can be one."""
+def shown_link(dimension: str, file: str) -> str:
+    """Whether the file `file` names carries a `dimension` this viewer does not hide."""
     link, kind = PRESENCE_LINKS[dimension]
     hidden = (
         SITE_CONCEALED.format(site="pu.site_id")
@@ -179,11 +179,32 @@ def only_shown(dimension: str) -> str:
         else f"EXISTS (SELECT 1 FROM {kind}_user_state h WHERE h.{kind}_id = pl.{kind}_id"  # noqa: S608
         " AND h.user_id = :viewer AND h.hidden = 1)"
     )
+    return f"EXISTS (SELECT 1 FROM {link} WHERE pl.asset_id = {file} AND NOT {hidden})"  # noqa: S608
+
+
+def only_shown(dimension: str) -> str:
+    """Not a file whose every `dimension` this viewer hides; only a concealed file can be one."""
     return (
         "(:reveal_named = 1 OR :reveal = 0 OR a.id NOT IN (SELECT pc.asset_id FROM viewer_assets"  # noqa: S608
-        " pc WHERE pc.user_id = :viewer AND pc.concealed = 1 AND NOT EXISTS (SELECT 1 FROM"
-        f" {link} WHERE pl.asset_id = pc.asset_id AND NOT {hidden})))"
+        " pc WHERE pc.user_id = :viewer AND pc.concealed = 1 AND NOT"
+        f" {shown_link(dimension, 'pc.asset_id')}))"
     )
+
+
+def _mine(test: str, *, length: bool = False) -> str:
+    """Files whose state row for this viewer passes `test`: the rows read once and probed per file,
+    not a seek per file. `length` joins the file as `sa` for its duration."""
+    joined = " JOIN assets sa ON sa.id = s.asset_id" if length else ""
+    return (
+        f"a.id IN (SELECT s.asset_id FROM asset_user_state s{joined}"  # noqa: S608
+        f" WHERE s.user_id = :viewer AND {test})"
+    )
+
+
+#: Part-way through, by the player's rule, read inside `_mine`.
+_RESUMING_HERE = RESUMING.format(
+    duration="sa.duration_ms", position="s.resume_ms", minimum=":resume_min_ms"
+)
 
 
 # Every condition a filter can express, written once; `{}` (or `{0}`, read twice) is the only
@@ -232,17 +253,14 @@ PREDICATES: dict[str, str] = {
         "in_scope s ON s.folder_id = l.folder_id",
         admin_from="in_scope s CROSS JOIN asset_locations l ON l.folder_id = s.folder_id",
     ),
-    # Not a bare IN, which is NULL over a NULL column and stops applying under a NOT.
-    "media_type": "EXISTS (SELECT 1 FROM json_each({}) kind WHERE kind.value = a.media_type)",
+    # A list built once and probed per file, never a table function run per file. Exact under a
+    # NOT only because the column is NOT NULL: over a NULL a bare IN reads NULL. The unary plus
+    # keeps a page off the kinds index, which would read every file of a kind to sort them where
+    # the order's own index stops at the page; a count reads the kind from it (`_KINDS_LISTED`).
+    "media_type": "+a.media_type IN (SELECT value FROM json_each({}))",
     # Per user. An unrated file is in no rating range.
-    "rating_min": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.rating >= {})"
-    ),
-    "rating_max": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.rating <= {})"
-    ),
+    "rating_min": _mine("s.rating >= {}"),
+    "rating_max": _mine("s.rating <= {}"),
     # Per user, as a number: never pressed is nought, and the COALESCE keeps a negation applying.
     "o_count_min": (
         "COALESCE((SELECT s.o_count FROM asset_user_state s"
@@ -253,49 +271,31 @@ PREDICATES: dict[str, str] = {
         " WHERE s.asset_id = a.id AND s.user_id = :viewer), 0) <= {}"
     ),
     # The column rather than the row, which a heart alone also writes.
-    "rated": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.rating IS NOT NULL)"
-    ),
-    "viewed": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.last_viewed_at IS NOT NULL)"
-    ),
+    "rated": _mine("s.rating IS NOT NULL"),
+    "viewed": _mine("s.last_viewed_at IS NOT NULL"),
     # Viewed, or holding a place, which a short sitting writes alone. What `viewed:none` negates.
-    "opened": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"  # noqa: S608
-        " AND s.user_id = :viewer AND (s.last_viewed_at IS NOT NULL OR "
-        + RESUMING.format(
-            duration="a.duration_ms", position="s.resume_ms", minimum=":resume_min_ms"
-        )
-        + "))"
+    # The file's length is read only for a row not viewed, which the resuming rule needs it for.
+    "opened": _mine(
+        "(s.last_viewed_at IS NOT NULL OR EXISTS (SELECT 1 FROM assets sa"  # noqa: S608
+        " WHERE sa.id = s.asset_id AND " + _RESUMING_HERE + "))"
     ),
     # Seen through once: watch time counts a minute watched sixty times as an hour.
-    "finished": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.completed_at IS NOT NULL)"
-    ),
-    "started": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.last_viewed_at IS NOT NULL AND s.completed_at IS NULL)"
-    ),
+    "finished": _mine("s.completed_at IS NOT NULL"),
+    "started": _mine("s.last_viewed_at IS NOT NULL AND s.completed_at IS NULL"),
     # Part-way through, by the player's `RESUMING`; false for every row while resuming is off.
-    "resuming": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"  # noqa: S608
-        " AND s.user_id = :viewer AND "
-        + RESUMING.format(
-            duration="a.duration_ms", position="s.resume_ms", minimum=":resume_min_ms"
-        )
-        + ")"
-    ),
-    "favorite": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.favorite = 1)"
-    ),
+    "resuming": _mine(_RESUMING_HERE, length=True),
+    "favorite": _mine("s.favorite = 1"),
     # A predicate as well as a sort key: the page reads pins on their own (`list_assets`).
-    "pinned": (
-        "EXISTS (SELECT 1 FROM asset_user_state s WHERE s.asset_id = a.id"
-        " AND s.user_id = :viewer AND s.pinned = 1)"
+    "pinned": _mine("s.pinned = 1"),
+    # The files a viewer's own key sorts first (`KEYED_FIRST`): any state row (its view count is
+    # never NULL), a nonzero O count, a heart with a history.
+    "state_kept": _mine("1"),
+    "o_counted": _mine("s.o_count != 0"),
+    # A file whose record was edited (`kernel.access.edited`): a row of its own moment.
+    "edited_kept": "a.id IN (SELECT e.asset_id FROM asset_edits e)",
+    "hearted": (
+        "a.id IN (SELECT o.subject_id FROM opinions o WHERE o.user_id = :viewer"
+        " AND o.subject_kind = 'asset' AND o.kind = 'favorite' AND o.after = 1)"
     ),
     # Made on THIS FILE: a restricted root would put the whole library under `sharing:restricted`.
     "shared_here": (
@@ -314,6 +314,8 @@ PREDICATES: dict[str, str] = {
     },
     # No `loops:` value filter: a loop is a piece of the file, not a thing it is in.
     "has_loops": "EXISTS (SELECT 1 FROM loops lp WHERE lp.asset_id = a.id)",
+    # The same files as a list read once, so a read of them costs the Loops, not the library.
+    "looped": "a.id IN (SELECT lp.asset_id FROM loops lp)",
     # A face nobody named, outside a group somebody set aside: dismissed work must not come back.
     "has_unnamed_face": (
         "EXISTS (SELECT 1 FROM face_tracks ft"
@@ -464,13 +466,96 @@ PREDICATES: dict[str, str] = {
         (":text_likes", _LIKE_TERM),
         (":text_globs", "GLOB trm.value"),
     ),
-    # Terms too short for the trigram index, scanned.
-    "text_contains": _words_in(
-        f"NOT EXISTS (SELECT 1 FROM json_each(:text_contains) trm WHERE {_no_column(_LIKE_TERM)})",  # noqa: S608
-        ":text_contains",
-        (":text_contains", _LIKE_TERM),
+    # Terms too short for the trigram index: no index answers them, so each file the rest of the
+    # filter keeps is tested by its own indexed row. Asked alone, every file is tested anyway, and
+    # one pass over the index is cheaper (`_TEXT_SCANNED`).
+    "text_contains": (
+        "EXISTS (SELECT 1 FROM assets_fts_rows r CROSS JOIN assets_fts f"  # noqa: S608
+        " ON f.rowid = r.fts_rowid WHERE r.asset_id = a.id AND NOT EXISTS"
+        f" (SELECT 1 FROM json_each(:text_contains) trm WHERE {_no_column(_LIKE_TERM)}))"
     ),
 }
+
+#: `text_contains` for a filter nothing else narrows: one pass over the index, as a list.
+_TEXT_SCANNED = _words_in(
+    f"NOT EXISTS (SELECT 1 FROM json_each(:text_contains) trm WHERE {_no_column(_LIKE_TERM)})",  # noqa: S608
+    ":text_contains",
+    (":text_contains", _LIKE_TERM),
+)
+
+#: `title` for a term the titles' trigram index holds: its candidates, then the LIKE itself, so the
+#: answer is the LIKE's exactly. The index folds every case LIKE folds and more, so it never drops
+#: a file the LIKE keeps. Keyed through `asset_title_rows` (content schema).
+TITLE_INDEXED = (
+    "(a.id IN (SELECT m.asset_id FROM asset_titles_fts t CROSS JOIN asset_title_rows m"  # noqa: S608
+    " ON m.fts_rowid = t.rowid WHERE asset_titles_fts MATCH {0}) AND "
+    + PREDICATES["title"].replace("{}", "{1}")
+    + ")"
+)
+
+
+def _title_term(pattern: object) -> str | None:
+    """The literal a `like_anywhere` pattern asks for, when the trigram index can hold it: three
+    characters or more, no wildcard and no NUL inside (FTS5 ends a phrase at a NUL and refuses
+    it as unterminated); else None, and the LIKE answers alone. Inside the phrase's quotes every
+    other character is literal, a quote doubled, so no operator or column name typed can act."""
+    if not isinstance(pattern, str) or len(pattern) < 2:
+        return None
+    if not (pattern.startswith("%") and pattern.endswith("%")):
+        return None
+    term: list[str] = []
+    escaped = False
+    for char in pattern[1:-1]:
+        if escaped:
+            term.append(char)
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char in "%_":
+            return None
+        else:
+            term.append(char)
+    if escaped or len(term) < MIN_TEXT_TERM or "\x00" in term:
+        return None
+    return '"' + "".join(term).replace('"', '""') + '"'
+
+
+#: `media_type` for a read of every file the filter keeps: the kinds' rows off their index.
+_KINDS_LISTED = "a.rowid IN (SELECT k.rowid FROM assets k WHERE k.media_type IN (SELECT value FROM json_each({})))"
+
+#: `folder` for a page walked in its order's index: each file walked asks whether a copy of it is
+#: in the subtree, so the walk stops at the page rather than first listing the folder's copies. Any
+#: file the walk reaches is one this viewer may see, which `_seen` otherwise asks.
+_FOLDER_PROBED = (
+    "EXISTS (SELECT 1 FROM asset_locations l CROSS JOIN in_scope s ON s.folder_id = l.folder_id"
+    " WHERE l.asset_id = a.id AND s.grp = {})"
+)
+
+#: The conditions that are words.
+_WORD_KEYS = frozenset({"text_match", "text_contains"})
+
+#: The words no index answers, which leave a filter of nothing else unnarrowed. A word the index
+#: holds narrows like any other condition: its matches are few beside the library, and the short
+#: words are then tested on those files alone.
+_UNINDEXED_WORDS = frozenset({"text_contains"})
+
+
+def _narrows_besides_words(node: Node) -> bool:
+    """Whether a condition other than the words no index answers must hold for every file the
+    filter keeps."""
+    if isinstance(node, AllOf):
+        return any(_narrows_besides_words(part) for part in node.parts)
+    return not (isinstance(node, Where) and node.key in _UNINDEXED_WORDS)
+
+
+def _word_leaves(node: Node) -> set[str]:
+    """The word conditions anywhere in a tree."""
+    if isinstance(node, Where):
+        return {node.key} & _WORD_KEYS
+    if isinstance(node, Not):
+        return _word_leaves(node.part)
+    return {key for part in node.parts for key in _word_leaves(part)}
+
 
 #: How many parameters each template binds, derived so the two cannot disagree.
 _ARITY = {
@@ -656,14 +741,25 @@ class AssetFilter:
             and fts_contains(self.text) is None
         ):
             raise ConstraintError("that text contains nothing anything could be matched by")
+        # A word condition binds the filter's own text; with none to bind it asks nothing.
+        for key in _word_leaves(self.where):
+            words = fts_match if key == "text_match" else fts_contains
+            if words(self.text) is None:
+                raise ConstraintError(f"{key!r} needs words it can be matched by")
 
     def also(self, extra: Node) -> AssetFilter:
         """This filter with one more condition every row has to meet."""
         return replace(self, where=AllOf((self.where, extra)))
 
-    def predicate(self) -> tuple[str, dict[str, object]]:
-        """The filter as one SQL expression and its parameters, one conjunct of a fixed AND chain."""
-        emitter = _Emitter()
+    def predicate(
+        self, *, whole: bool = False, walked: bool = False
+    ) -> tuple[str, dict[str, object]]:
+        """The filter as one SQL expression and its parameters, one conjunct of a fixed AND chain.
+        `whole` is for a read of every file it keeps, a count or a column, not a page; `walked`
+        for a page walked in its order's index, whose files are each tested as it passes them."""
+        emitter = _Emitter(
+            scan_words=not _narrows_besides_words(self.where), whole=whole, walked=walked
+        )
         sql = emitter.emit(self.where)
         bound: dict[str, object] = dict(emitter.bound)
         match = fts_match(self.text)
@@ -689,9 +785,14 @@ class AssetFilter:
 class _Emitter:
     """Walks a tree and writes it out, naming each parameter it binds."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self, *, scan_words: bool = False, whole: bool = False, walked: bool = False
+    ) -> None:
         self.bound: dict[str, object] = {}
         self._next = 0
+        self._scan_words = scan_words
+        self._whole = whole
+        self._walked = walked
 
     def _name(self, value: object) -> str:
         name = f"p{self._next}"
@@ -701,7 +802,16 @@ class _Emitter:
 
     def emit(self, node: Node) -> str:
         if isinstance(node, Where):
+            if node.key == "text_contains" and self._scan_words:
+                return _TEXT_SCANNED
+            indexed = _title_term(node.values[0]) if node.key == "title" else None
+            if indexed is not None:
+                return TITLE_INDEXED.format(self._name(indexed), self._name(node.values[0]))
             template = PREDICATES[node.key]
+            if node.key == "media_type" and self._whole:
+                template = _KINDS_LISTED
+            elif node.key == "folder" and self._walked:
+                template = _FOLDER_PROBED
             if node.key in _SET_VALUED:
                 return template.format(self._name(json.dumps(list(node.values))))
             return template.format(*(self._name(value) for value in node.values))
@@ -711,6 +821,14 @@ class _Emitter:
         joiner = " AND " if isinstance(node, AllOf) else " OR "
         if not node.parts:
             return "1" if isinstance(node, AllOf) else "0"
+        # Any of several kinds is one list of them.
+        if isinstance(node, AnyOf) and all(
+            isinstance(part, Where) and part.key == "media_type" for part in node.parts
+        ):
+            kinds = tuple(
+                value for part in node.parts if isinstance(part, Where) for value in part.values
+            )
+            return self.emit(Where("media_type", kinds))
         return "(" + joiner.join(self.emit(part) for part in node.parts) + ")"
 
 
@@ -801,8 +919,10 @@ def _terms(text: str) -> list[str]:
 
 
 def _like(term: str) -> str:
-    """A term as a LIKE pattern body, with the wildcards made literal."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    """A term as a LIKE pattern body, with the wildcards made literal. A NUL goes: LIKE reads a
+    pattern only up to one, which would cut what was typed short, and no stored text holds one
+    (`kernel/text.py`)."""
+    return term.replace("\x00", "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 #: The read side of `kernel/text.py`'s rule, so nothing stored is stripped from a query.

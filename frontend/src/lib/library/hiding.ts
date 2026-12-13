@@ -25,6 +25,8 @@ interface HideOptions {
 	setMany?: SetVaultMany;
 	/** Take a row off the screen immediately, before the list is re-read. */
 	forget?: (id: string) => void;
+	/** Read the list again, for rows taken off at the press that did not go. */
+	restore?: () => void;
 	/** Whether what was hidden is still on screen afterwards. */
 	stays?: boolean;
 }
@@ -73,20 +75,21 @@ async function inOneRequest(
 	setMany: SetVaultMany,
 	options: HideOptions
 ): Promise<string[]> {
+	// Off the screen at the press, as a delete; whatever did not go comes back with a re-read.
+	const forget = options.forget;
+	if (forget) for (const id of ids) forget(id);
 	let done: BulkWriteDone;
 	try {
 		done = await setMany(ids, hide);
 	} catch (error) {
+		if (forget) options.restore?.();
 		refused(error, hide);
 		return [];
 	}
-	if (done.skipped === 0) {
-		for (const id of ids) options.forget?.(id);
-		return [...ids];
-	}
+	if (done.skipped === 0) return [...ids];
 	announceSkipped(done, options.noun);
-	// Some of it landed and this cannot say which, so nothing is edited in place and the wall reads
-	// itself again.
+	// Some of it landed and this cannot say which, so the wall reads itself again.
+	if (forget) options.restore?.();
 	if (done.changed > 0) libraryChanges.changed();
 	return [];
 }

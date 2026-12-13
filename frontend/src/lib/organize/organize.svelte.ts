@@ -5,6 +5,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import { type ToastWords } from '$lib/components/common/toast-pieces';
 import { recorded } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
+import { bandsOf, unsettledOf } from '$lib/organize/bands';
 
 /* One thing to draw on a card. */
 export type Preview = components['schemas']['PreviewView'];
@@ -26,6 +27,7 @@ export class Held {
 	async refresh(): Promise<Board> {
 		const asking = board().then((answer) => {
 			this.found = answer;
+			this.#countLate(answer);
 			return answer;
 		});
 		this.#asking = asking;
@@ -54,6 +56,33 @@ export class Held {
 		};
 		this.found = merged;
 		return merged;
+	}
+
+	/* The board answers at once with what it has; a card whose piles are still being counted asks
+	 * for them on its own, apart from every other card, and is filled in when its answer lands. A
+	 * card whose request fails keeps what it had. */
+	#countLate(answer: Board): void {
+		for (const band of bandsOf(answer.queues)) {
+			for (const card of band.cards) {
+				const late = unsettledOf(card);
+				if (late.length === 0) continue;
+				board(late).then(
+					(fresh) => this.#fill(fresh),
+					() => {}
+				);
+			}
+		}
+	}
+
+	/* A card's own answer, put into the board as it is NOW: only a pile that is still waiting for
+	 * its count is replaced, so a newer board that already brought it is never set back. */
+	#fill(fresh: Board): void {
+		const held = this.found;
+		if (held === null) return;
+		const now = new Map(fresh.queues.map((one) => [one.name, one]));
+		const landed = (one: Queue) => (one.settled === false ? now.get(one.name) : undefined);
+		if (!held.queues.some((one) => landed(one) !== undefined)) return;
+		this.found = { ...held, queues: held.queues.map((one) => landed(one) ?? one) };
 	}
 
 	/** The board, if it is not already here. For a screen that NEEDS it but does not own it. */

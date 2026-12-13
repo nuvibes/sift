@@ -27,6 +27,7 @@ from sift.kernel.jobs.worker_pool import WorkerPool, by_itself_job_types, job_na
 from sift.main import create_app
 from sift.slices.media_jobs import REBUILD_THUMBNAILS
 from sift.slices.media_jobs import jobs as media_jobs_jobs
+from sift.slices.media_jobs.tests.support import counted_page
 from sift.testing.auth import establish_session
 from sift.testing.jobs import seed_job
 from sift.testing.library import seed_asset, seed_root, write_rows
@@ -436,7 +437,7 @@ def test_the_work_tally_counts_the_whole_queue_and_not_the_page(client: TestClie
     sign_in(client, "admin")
 
     # Named by type: a probe nobody pressed that heads its own row is quiet on the unnamed list.
-    body = client.get("/api/jobs", params={"limit": 1, "type": "probe"}).json()
+    body = counted_page(client, limit=1, type="probe")
 
     assert len(body["jobs"]) == 1
     probes = body["by_type"]["probe"]
@@ -1248,8 +1249,11 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
     empty first, the count would still hold the files the run had just finished, and Activity
     would draw the finished pass as "Not started, under a minute" until the count caught up.
     Built with a count that never goes
-    stale on its own, so the only thing that can bring the new answer is the run ending.
+    stale on its own, so the only thing that can bring the new answer is the run ending. The read
+    that sees the end is handed the last count at once; the count it starts lands behind it.
     """
+    import asyncio
+
     from sift.kernel.access import Role, Viewer
     from sift.kernel.jobs import JobContext, JobQueue, register_handler
     from sift.kernel.jobs.work_ahead import WorkAhead
@@ -1286,10 +1290,15 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
         )
         return page.work["ending_kind"].waiting
 
+    # The first read of a start never waits; this one is after the first count has landed.
+    await ahead.counted()
     assert await waiting() == 3
     lacking = 0
     await queue.cancel(job_id)
 
+    assert await asyncio.wait_for(waiting(), 5.0) == 3, "the read waited for the count"
+    for _ in range(20):
+        await asyncio.sleep(0)
     assert await waiting() == 0, "a run that had ended was drawn from the count taken before it"
 
 
@@ -1476,7 +1485,7 @@ def test_the_scan_row_counts_what_its_walk_has_still_to_read(client: TestClient)
     )
     sign_in(client, "admin")
 
-    scan = client.get("/api/jobs").json()["families"]["scan"]
+    scan = counted_page(client)["families"]["scan"]
 
     assert (scan["done"], scan["total"], scan["waiting"]) == (0, 30, 30)
 

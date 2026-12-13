@@ -229,12 +229,82 @@ async def test_a_username_somebody_already_answered_for_is_not_reassigned(
     assert await _person_of(temp_db, username) == theirs
 
 
-def test_a_title_filter_narrows_the_title_dimension() -> None:
-    """`title_filter` owns the title dimension's name and its escaping, so no caller copies them."""
-    where, bound = title_filter("beach").predicate()
+#: Titles carrying what a LIKE or an FTS5 query would read as syntax, and the plain words beside.
+_TITLES = (
+    "beach day",
+    "BEACH house",
+    "my_clip one",
+    "myXclip two",
+    "50% off",
+    'say "hi" now',
+    "a*b star",
+    "x NEAR y",
+    "cats AND dogs",
+    "-minus lead",
+    "title:foo",
+    "ends with beach",
+)
 
-    assert "title" in where
-    assert bound["p0"] == "%beach%"
+#: Typed words, each matched literally: wildcards, quotes, FTS5 operators, a column filter, a NUL.
+_TYPED = (
+    "beach",
+    "my_clip",
+    "50%",
+    '"hi"',
+    '"',
+    "a*b",
+    "*",
+    "NEAR",
+    "x NEAR y",
+    "AND dogs",
+    "OR",
+    "-minus",
+    "title:foo",
+    "beach\x00 day",
+    "%",
+    "_",
+    "my",
+)
+
+
+async def test_a_title_filter_matches_what_was_typed_literally(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """`title_filter` finds the files whose title holds what was typed, read as plain characters
+    on both of its paths: the trigram index for three characters or more, the LIKE alone below.
+    No wildcard, quote, operator word or column name typed changes what is asked, and a NUL,
+    which would cut a LIKE pattern short, is dropped as stored text drops it."""
+    await _a_shelf_of_files(temp_db, world, len(_TITLES) - 3)
+    rows = await temp_db.fetch_all("SELECT id FROM assets ORDER BY rowid")
+    ids = [str(row["id"]) for row in rows]
+    assert len(ids) == len(_TITLES)
+    for asset_id, title in zip(ids, _TITLES, strict=True):
+        await temp_db.execute("UPDATE assets SET title = ? WHERE id = ?", (title, asset_id))
+
+    for typed in _TYPED:
+        asked = title_filter(typed)
+        where, _ = asked.predicate()
+        literal = typed.replace("\x00", "")
+        assert ("asset_titles_fts" in where) is (len(literal) >= 3), typed
+        page = await access.visible_assets(actors.admin, limit=50, asset_filter=asked)
+        wanted = {
+            asset_id
+            for asset_id, title in zip(ids, _TITLES, strict=True)
+            if literal.lower() in title.lower()
+        }
+        assert {item.asset.id for item in page.items} == wanted, typed
+
+
+async def test_a_title_pattern_holding_a_nul_is_answered_by_the_like_alone(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """FTS5 refuses a phrase cut by a NUL, so a pattern holding one is never sent to the index,
+    which would fail the read."""
+    await temp_db.execute("UPDATE assets SET title = 'beach day' WHERE id = ?", (world.solo,))
+    asked = AssetFilter(where=Where("title", ("%bea\\\x00ch%",)))
+    assert "asset_titles_fts" not in asked.predicate()[0]
+    page = await access.visible_assets(actors.admin, limit=50, asset_filter=asked)
+    assert world.twin not in {item.asset.id for item in page.items}
 
 
 def test_a_track_filter_narrows_the_music_dimension() -> None:
@@ -289,9 +359,12 @@ async def test_the_same_music_leaf_is_one_hop_both_ways_and_never_through_a_hidd
 
 
 def test_both_filters_escape_what_was_typed() -> None:
-    """Both filters escape what was typed, through `like_anywhere`."""
-    assert title_filter("my_clip").predicate()[1]["p0"] == like_anywhere("my_clip")
+    """Both filters escape what was typed, through `like_anywhere`: the title binds its LIKE and,
+    for its index, the same characters as one quoted phrase with a quote doubled."""
+    assert like_anywhere("my_clip") == "%my\\_clip%"
     assert music_filter("my_clip").predicate()[1]["p0"] == like_anywhere("my_clip")
+    bound = title_filter('my_"clip').predicate()[1]
+    assert (bound["p0"], bound["p1"]) == ('"my_""clip"', like_anywhere('my_"clip'))
 
 
 async def test_a_username_renamed_on_the_site_is_the_same_username(temp_db: Database) -> None:
@@ -749,14 +822,19 @@ async def test_a_page_continued_after_a_row_is_the_page_the_offset_would_have_gi
 async def test_a_shuffle_continued_after_a_row_is_the_rest_of_that_shuffle(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A shuffle continues from the last row seen, so new arrivals cannot repeat a row."""
+    """A shuffle continues from the last row seen with the width its first page said, so new
+    arrivals cannot repeat a row: here they carry the library past a power of two, which would
+    shuffle it anew for a walk that did not carry its width."""
     await _a_shelf_of_files(temp_db, world, 20)
     whole = await _shuffled(access, actors, 4242, limit=50)
-    first = await _shuffled(access, actors, 4242, limit=10)
+    began = await access.visible_assets(actors.admin, sort="random", seed=4242, limit=10)
+    first = [item.asset.id for item in began.items]
+    assert first == await _shuffled(access, actors, 4242, limit=10)
     by_offset = await _shuffled(access, actors, 4242, limit=10, offset=10)
+    width = began.shuffle_width
 
     continued = await access.visible_assets(
-        actors.admin, sort="random", seed=4242, limit=10, after=first[-1]
+        actors.admin, sort="random", seed=4242, limit=10, after=first[-1], shuffle_width=width
     )
     assert [item.asset.id for item in continued.items] == by_offset
 
@@ -774,8 +852,10 @@ async def test_a_shuffle_continued_after_a_row_is_the_rest_of_that_shuffle(
             (new_id(), asset_id, world.root, f"later-{index}.mp4", f"later-{index}.mp4"),
         )
     later = await access.visible_assets(
-        actors.admin, sort="random", seed=4242, limit=50, after=first[-1]
+        actors.admin, sort="random", seed=4242, limit=50, after=first[-1], shuffle_width=width
     )
+    afresh = await access.visible_assets(actors.admin, sort="random", seed=4242, limit=1)
+    assert afresh.shuffle_width != width, "the arrivals no longer pass a power of two"
     seen_later = {item.asset.id for item in later.items}
     assert not seen_later & set(first)
     assert seen_later & set(whole) == set(whole) - set(first)

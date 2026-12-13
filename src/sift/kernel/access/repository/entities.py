@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
-from sift.kernel.access.repository.wall_collections import _COLLECTIONS
+from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
     _VISIBLE_COLLECTIONS as _VISIBLE_COLLECTIONS,
 )
@@ -21,22 +21,26 @@ from sift.kernel.access.repository.wall_collections import (
 from sift.kernel.access.repository.wall_collections import collections_query as collections_query
 from sift.kernel.access.repository.wall_loops import loops_position as loops_position
 from sift.kernel.access.repository.wall_loops import loops_query as loops_query
-from sift.kernel.access.repository.wall_people import _A_USERNAME_SHOWS_ITS_PERSON, _PEOPLE
+from sift.kernel.access.repository.wall_people import (
+    _A_USERNAME_SHOWS_ITS_PERSON,
+    _PEOPLE,
+    _PEOPLE_STORED,
+)
 from sift.kernel.access.repository.wall_people import PERSON_BY_ID as PERSON_BY_ID
 from sift.kernel.access.repository.wall_people import people_position as people_position
 from sift.kernel.access.repository.wall_people import people_query as people_query
-from sift.kernel.access.repository.wall_photo_sets import _PHOTO_SETS
+from sift.kernel.access.repository.wall_photo_sets import _PHOTO_SETS, _PHOTO_SETS_STORED
 from sift.kernel.access.repository.wall_photo_sets import photo_sets_position as photo_sets_position
 from sift.kernel.access.repository.wall_photo_sets import photo_sets_query as photo_sets_query
-from sift.kernel.access.repository.wall_sites import _SITES
+from sift.kernel.access.repository.wall_sites import _SITES, _SITES_STORED
 from sift.kernel.access.repository.wall_sites import SITE_BY_ID as SITE_BY_ID
 from sift.kernel.access.repository.wall_sites import SITES_BY_ID as SITES_BY_ID
 from sift.kernel.access.repository.wall_sites import sites_position as sites_position
 from sift.kernel.access.repository.wall_sites import sites_query as sites_query
-from sift.kernel.access.repository.wall_songs import _SONGS
+from sift.kernel.access.repository.wall_songs import _SONGS, _SONGS_STORED
 from sift.kernel.access.repository.wall_songs import songs_position as songs_position
 from sift.kernel.access.repository.wall_songs import songs_query as songs_query
-from sift.kernel.access.repository.wall_tags import _TAGS
+from sift.kernel.access.repository.wall_tags import _TAGS, _TAGS_STORED
 from sift.kernel.access.repository.wall_tags import TAG_BY_ID as TAG_BY_ID
 from sift.kernel.access.repository.wall_tags import TAGS_BY_ID as TAGS_BY_ID
 from sift.kernel.access.repository.wall_tags import tags_position as tags_position
@@ -50,6 +54,7 @@ from sift.kernel.access.repository.walls import (
     _narrowed,
     _row_narrowed,
     _Wall,
+    _wall,
     shown,
 )
 from sift.kernel.access.repository.walls import ENTITY_SORT_KEYS as ENTITY_SORT_KEYS
@@ -69,10 +74,9 @@ from sift.kernel.sql_splice import splice
 # publishes what somebody was not shown. A concealed row never reaches a group here because it
 # never gets past the WHERE that the page uses.
 #
-# The counts are always the LIVE form, never the stored-count shortcut. A stored per-thing count
-# answers "how many files are under this thing", which is a different question from "how many
-# THINGS have this value", and the shortcut replaces the very CTE the file filter is spliced
-# into, so a facet built on it could not be filtered by a filter at all.
+# A wall a file filter narrows is counted LIVE: the stored-count form replaces the very CTE the
+# filter is spliced into. A wall nothing narrows reads the stored-count form, as its page does
+# (`*_query`), so the panel counts the same things the page lists without walking every membership.
 
 
 #: Every wall, in its pieces, by the noun it is a wall of. The keys are `ENTITY_FACETS`'s, checked
@@ -140,6 +144,26 @@ _FACET_STATEMENTS: dict[tuple[str, str], str] = {
     for key, facet in facets.items()
 }
 
+#: Each wall as its page reads it when no file filter narrows it: counted off the stored counts.
+_STORED_WALLS: dict[str, _Wall] = {
+    "person": _wall(_PEOPLE_STORED, "_PEOPLE_STORED"),
+    "site": _wall(_SITES_STORED, "_SITES_STORED"),
+    "tag": _wall(_TAGS_STORED, "_TAGS_STORED"),
+    "collection": _wall(_COLLECTIONS_STORED, "_COLLECTIONS_STORED"),
+    "photo_set": _wall(_PHOTO_SETS_STORED, "_PHOTO_SETS_STORED"),
+    "song": _wall(_SONGS_STORED, "_SONGS_STORED"),
+}
+
+if set(_STORED_WALLS) != set(_WALLS):  # pragma: no cover (a wall added without its stored form)
+    raise RuntimeError("a wall has no stored-count form for its unfiltered facets")
+
+#: The same dimensions over those walls, for a facet panel no file filter narrows.
+_STORED_FACET_STATEMENTS: dict[tuple[str, str], str] = {
+    (subject, key): _facet_statement(_STORED_WALLS[subject], facet)
+    for subject, facets in ENTITY_FACETS.items()
+    for key, facet in facets.items()
+}
+
 
 def _filter_spliced(statement: str, where: str) -> str:
     """A whole statement with a file filter at its seam: what `_filtered` does to two halves."""
@@ -159,6 +183,8 @@ def entity_facet_query(subject: str, facet: str, where: str, rows: str = _NOTHIN
     typed reaches the statement text. Both filters apply: the panel describes the wall as it
     is being looked at, not the library.
     """
+    if not _narrowed(where):
+        return _row_narrowed(_STORED_FACET_STATEMENTS[(subject, facet)], rows)
     return _row_narrowed(_filter_spliced(_FACET_STATEMENTS[(subject, facet)], where), rows)
 
 

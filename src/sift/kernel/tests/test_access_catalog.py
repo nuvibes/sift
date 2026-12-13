@@ -98,14 +98,28 @@ async def test_a_file_is_waiting_for_the_picture_pass_until_this_revision_reads_
         (world.twin,),
     )
 
-    assert await catalog.unread_by_picture(temp_db, "r1", limit=10) == [world.solo]
-    assert await catalog.unread_by_picture_among(temp_db, "r1", [world.solo, world.twin]) == {
-        world.solo
-    }
-    assert await catalog.unread_by_picture_among(temp_db, "r1", []) == set()
-    assert await catalog.count_unread_by_picture(temp_db, "r1", limit=10) == 1
+    assert await catalog.unread_by_picture(temp_db, "r1", matcher=1, limit=10) == [world.solo]
+    assert await catalog.unread_by_picture_among(
+        temp_db, "r1", [world.solo, world.twin], matcher=1
+    ) == {world.solo}
+    assert await catalog.unread_by_picture_among(temp_db, "r1", [], matcher=1) == set()
+    assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=1, limit=10) == 1
     # A new revision has read nothing yet.
-    assert await catalog.count_unread_by_picture(temp_db, "r2", limit=10) == 2
+    assert await catalog.count_unread_by_picture(temp_db, "r2", matcher=1, limit=10) == 2
+    # A reading kept by an older matcher is read again, by all three copies of the rule.
+    await temp_db.execute(
+        "INSERT INTO watermark_reads (asset_id, text, site, confidence, revision,"
+        " matcher_version, read_at) VALUES (?, 'x', '', 0.5, 'r1', 1, 0)",
+        (world.twin,),
+    )
+    assert await catalog.unread_by_picture(temp_db, "r1", matcher=2, limit=10) == sorted(
+        [world.solo, world.twin]
+    )
+    assert await catalog.unread_by_picture_among(
+        temp_db, "r1", [world.solo, world.twin], matcher=2
+    ) == {world.solo, world.twin}
+    assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=2, limit=10) == 2
+    assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=1, limit=10) == 1
 
 
 async def test_nothing_waits_for_a_picture_pass_that_was_never_installed(
@@ -113,9 +127,9 @@ async def test_nothing_waits_for_a_picture_pass_that_was_never_installed(
 ) -> None:
     await temp_db.execute("DROP TABLE watermark_refusals")
 
-    assert await catalog.unread_by_picture(temp_db, "r1", limit=10) == []
-    assert await catalog.unread_by_picture_among(temp_db, "r1", [world.solo]) == set()
-    assert await catalog.count_unread_by_picture(temp_db, "r1", limit=10) == 0
+    assert await catalog.unread_by_picture(temp_db, "r1", matcher=1, limit=10) == []
+    assert await catalog.unread_by_picture_among(temp_db, "r1", [world.solo], matcher=1) == set()
+    assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=1, limit=10) == 0
 
 
 # --- who made a row -------------------------------------------------------------------------------

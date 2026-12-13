@@ -19,6 +19,7 @@
 	import TopBar from '$lib/components/shell/TopBar.svelte';
 	import WindowBar from '$lib/components/shell/WindowBar.svelte';
 	import FilterBar from '$lib/components/shell/FilterBar.svelte';
+	import DamagedLibraryBanner from '$lib/components/shell/DamagedLibraryBanner.svelte';
 	import StaleBuildBanner from '$lib/components/shell/StaleBuildBanner.svelte';
 	import UpdateBanner from '$lib/components/shell/UpdateBanner.svelte';
 	import UnlockBanner from '$lib/components/shell/UnlockBanner.svelte';
@@ -33,7 +34,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { api } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
-	import { session } from '$lib/shell/session.svelte';
+	import { askSetupAhead, session } from '$lib/shell/session.svelte';
 	import { theme } from '$lib/theme/theme.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 	import { noteAddress } from '$lib/shell/navigation.svelte';
@@ -90,10 +91,12 @@
 	// would answer 401 (or 423 on the lock screen, a real session the server is refusing).
 	const AUTH_ROUTES = ['/login', '/setup', '/locked'];
 	const onAuthScreen = $derived(AUTH_ROUTES.includes(page.url.pathname));
+	/* The two of them that ask whether the instance has its admin before drawing a form. */
+	const SETUP_ASKERS = ['/login', '/setup'];
 
 	/* Screens the DESKTOP SHELL draws before there is a server at all: real routes, so they use the
 	 * same components and tokens rather than a second design system inside the shell. */
-	const SHELL_ROUTES = ['/connect', '/start', '/library-location', '/opening'];
+	const SHELL_ROUTES = ['/connect', '/start', '/library-location'];
 	const onShellScreen = $derived(SHELL_ROUTES.includes(page.url.pathname));
 
 	// Not a 401, which the session handles: the server down or broken. Without this nothing renders.
@@ -102,6 +105,8 @@
 	$effect(() => {
 		/* Not on a shell screen, which exists to choose which Sift to ask. */
 		if (onShellScreen) return;
+		/* The sign-in and setup screens' own question, sent beside this one rather than after it. */
+		if (untrack(() => SETUP_ASKERS.includes(page.url.pathname))) askSetupAhead();
 		session.load().catch(() => (unreachable = true));
 	});
 
@@ -419,7 +424,7 @@
 			launched
 	);
 
-	/* The desktop window's opening frame (`routes/opening`) goes once this page has drawn a
+	/* The desktop window's opening frame (the shell's own) goes once this page has drawn a
 	 * screen of its own, a frame after it is on the page; the sign-in form, a question or a
 	 * message is ready to use as drawn, and a framed screen once its first picture has loaded. */
 	const drawnScreen = $derived(onShellScreen || unreachable || (ready && onAuthScreen) || framed);
@@ -428,7 +433,7 @@
 		if (framed && !screenAsked) whenOnPage(null, () => (screenAsked = true));
 	});
 	$effect(() => {
-		if (!drawnScreen || toldDrawn || page.url.pathname === '/opening') return;
+		if (!drawnScreen || toldDrawn) return;
 		toldDrawn = true;
 		const usable = !framed;
 		/* The sign-in card waits on a question before it draws: the frame stays until it has. */
@@ -492,6 +497,7 @@
 	</main>
 {:else if ready && onAuthScreen}
 	<!-- No shell: these screens belong to somebody who is not inside the application yet. -->
+	<DamagedLibraryBanner />
 	{@render children()}
 	<Toaster />
 {:else if framed}
@@ -510,6 +516,7 @@
 				<div class="screenbar" class:sent={stage.filling && stage.barHidden}>
 					<FilterBar />
 				</div>
+				<DamagedLibraryBanner />
 				<StaleBuildBanner />
 				<UnlockBanner />
 				<UpdateBanner />

@@ -229,26 +229,27 @@ def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, want
     # can already say no to this read, and the Build must honour that the same way a file arriving
     # does.
     marks_service = wiring.part_of_app(app, watermarks.SERVICE)
-    products.register(
-        importing.Product(
-            key=watermarks.PRODUCT,
-            family=Family.IDENTIFY,
-            label="Watermarks",
-            help="The Site a file's watermark says it came from.",
-            switched_on=marks_switched_on,
-            lack=marks_service.lack,
-            lacking_among=marks_service.unread_among,
-            build=partial(watermarks.read_one, service=marks_service),
-            governed_by=watermarks.WATERMARK_READ,
-            doing="Reading the watermark on",
-            # `read_asset` reads the file every time it is asked.
-            again=True,
-            cannot_run=partial(marks_cannot_run, marks_service),
-            # Its one frame, the two crops cut by a graph of its own, which a task's one decode
-            # carries as it carries the faces' and meaning's moments.
-            frames=marks_frame_requests,
-        )
+    product = importing.Product(
+        key=watermarks.PRODUCT,
+        family=Family.IDENTIFY,
+        label="Watermarks",
+        help="The Site a file's watermark says it came from.",
+        switched_on=marks_switched_on,
+        lack=marks_service.lack,
+        lacking_among=marks_service.unread_among,
+        build=partial(watermarks.read_one, service=marks_service),
+        governed_by=watermarks.WATERMARK_READ,
+        doing="Reading the watermark on",
+        # `read_asset` reads the file every time it is asked.
+        again=True,
+        cannot_run=partial(marks_cannot_run, marks_service),
+        # Its one frame, the two crops cut by a graph of its own, which a task's one decode
+        # carries as it carries the faces' and meaning's moments.
+        frames=marks_frame_requests,
     )
+    products.register(product)
+    # Settings' count of what is left asks the folders as the pass does.
+    marks_service.follow_folders(partial(products.within, product))
 
 
 def _build_song_names(

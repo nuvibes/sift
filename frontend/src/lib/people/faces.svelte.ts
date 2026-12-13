@@ -722,15 +722,22 @@ function formatMoment(ms: number): string {
 export type KnownPerson = components['schemas']['KnownPerson'];
 type KnownPeople = components['schemas']['KnownPeople'];
 
-/* Who Sift can already recognize, searchable by name. */
+/* Who Sift can already recognize, searchable by name: one page of them when `page` is given,
+   everyone otherwise. `total` and `shareable` count everyone matching either way. */
 export async function knownPeople(
-	query: string
-): Promise<{ items: KnownPerson[]; total: number; declined?: string }> {
+	query: string,
+	signal?: AbortSignal,
+	page?: { limit: number; offset: number }
+): Promise<{ items: KnownPerson[]; total: number; shareable: number; declined?: string }> {
+	const paged = page ? { limit: String(page.limit), offset: String(page.offset) } : {};
 	/* Declined while recognition is off: a state, said in the server's words, never a fault. */
-	return api.get<KnownPeople>('/faces/known', { query: { q: query } }).catch((error: unknown) => {
-		if (!(error instanceof ApiError && error.status === 409)) throw error;
-		return { items: [], total: 0, declined: error.detail ?? error.message };
-	});
+	return api
+		.get<KnownPeople>('/faces/known', { query: { q: query, ...paged }, signal })
+		.then((answer) => ({ ...answer, shareable: answer.shareable ?? 0 }))
+		.catch((error: unknown) => {
+			if (!(error instanceof ApiError && error.status === 409)) throw error;
+			return { items: [], total: 0, shareable: 0, declined: error.detail ?? error.message };
+		});
 }
 
 export type StartersOffer = components['schemas']['StartersOffer'];

@@ -150,6 +150,83 @@ def test_the_watch_does_not_make_the_interpreter_ABORT_ON_ITS_WAY_OUT() -> None:
     assert finished.returncode == 0, f"exited {finished.returncode}: {finished.stderr}"
 
 
+@pytest.fixture(autouse=True)
+def _no_stop_left_asked() -> Iterator[None]:
+    """The watch says a stop was asked process-wide; no later test may inherit it."""
+    from sift.wiring.lifespan import STOP_ASKED
+
+    yield
+    STOP_ASKED.clear()
+
+
+def test_a_thread_still_at_work_after_the_server_stopped_does_not_hold_the_exit() -> None:
+    """The library is closed by then: a thread blocked in a slow read would otherwise hold the
+    process until the shell kills it. The exit keeps its code and names what it did not wait for."""
+    program = textwrap.dedent(
+        """
+        import threading, time
+        from sift.kernel.log import configure_logging
+        from sift.main import exit_within
+
+        configure_logging(on_a_thread=True)
+        threading.Thread(target=time.sleep, args=(600,), name="slow-read").start()
+        exit_within(0.2, 86)
+        raise SystemExit(86)
+        """
+    )
+    finished = subprocess.run(
+        [sys.executable, "-c", program], capture_output=True, text=True, timeout=60, check=False
+    )
+
+    assert finished.returncode == 86, finished.stderr
+    assert "boot.exit_cut_short" in finished.stdout and "slow-read" in finished.stdout
+
+
+def test_an_exit_with_nothing_left_running_is_the_ordinary_one() -> None:
+    program = textwrap.dedent(
+        """
+        from sift.kernel.log import configure_logging
+        from sift.main import exit_within
+
+        configure_logging(on_a_thread=True)
+        exit_within(30, 0)
+        """
+    )
+    finished = subprocess.run(
+        [sys.executable, "-c", program], capture_output=True, text=True, timeout=60, check=False
+    )
+
+    assert finished.returncode == 0, finished.stderr
+    assert "boot.exit_cut_short" not in finished.stdout
+
+
+def test_the_server_loop_ends_without_joining_threads_still_at_work() -> None:
+    """The standard runner joins the loop's thread pool for up to five minutes at its close."""
+    import asyncio
+    import threading
+
+    from sift.main import serve_to_the_end
+
+    release = threading.Event()
+
+    class _Server:
+        config = type("Config", (), {"get_loop_factory": staticmethod(lambda: None)})()
+
+        async def serve(self) -> None:
+            loop = asyncio.get_running_loop()
+            loop.run_in_executor(None, release.wait, 30)
+            await asyncio.sleep(0)
+
+    try:
+        serve_to_the_end(_Server())
+        assert not release.is_set()
+        assert any(
+            one.is_alive() for one in threading.enumerate() if one.name.startswith("asyncio")
+        )
+    finally:
+        release.set()
+
+
 def test_the_setting_is_off_unless_somebody_asks() -> None:
     """The watch is off unless asked for: a container started without `-i` has stdin at end of
     file."""

@@ -1,24 +1,35 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two watermark models, run in a child process, and one file's crops read through them."""
+"""The two watermark models, run in a child process, and one file's frame read through them. The
+picture work around them runs in the step pool, never in the server; the server only hands the
+arrays from one process to the next."""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ml import steps
 from sift.kernel.ml.child import ChildRunner
-from sift.kernel.ml.runtime import Runner
-from sift.slices.watermarks import read, weights
-from sift.slices.watermarks.frames import Piece
+from sift.slices.watermarks import weights
+from sift.slices.watermarks.frames import Stacked
 
 FEATURE = "Reading watermarks"
 
-#: Smaller and the reader answers with an empty line.
-_TINY = 4
+#: The steps' module and functions, by name: the server never imports the picture work.
+FINDER_INPUTS = steps.Step("sift.slices.watermarks.prepare", "finder_inputs")
+READER_INPUT = steps.Step("sift.slices.watermarks.prepare", "reader_input")
+
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    text: str
+    confidence: float
+    crop: str
 
 
 class Reader:
@@ -28,9 +39,10 @@ class Reader:
         self, settings: Settings, hardware: HardwareReport, *, device: str = "cpu"
     ) -> None:
         self._settings = settings
-        self._runner: Runner | ChildRunner = ChildRunner(
+        self._runner: ChildRunner = ChildRunner(
             weights.store(settings), hardware, device=device, feature=FEATURE
         )
+        self._pool: steps.StepPool = steps.POOL
 
     @property
     def broken(self) -> str | None:
@@ -45,38 +57,47 @@ class Reader:
         """Give the memory back, as switching the feature off does."""
         self._runner.unload()
 
-    async def read_crops(self, pieces: Sequence[Piece]) -> list[read.Line]:
-        if not pieces:
+    async def read_frame(self, stacked: Stacked | None) -> list[Line]:
+        """Every line of text on one file's crops; nothing for a frame that could not be read."""
+        if stacked is None:
             return []
-        return await asyncio.to_thread(self._read_crops, list(pieces))
+        return await asyncio.to_thread(self._read_frame, stacked)
 
-    def _read_crops(self, pieces: list[Piece]) -> list[read.Line]:
+    def _read_frame(self, stacked: Stacked) -> list[Line]:
+        # Here, not at the top: loaded with the first frame read, not at start.
+        from sift.slices.watermarks import spoken
+
         finder, reader = weights.working_set()
         found = self._runner.load(finder)
-        strips: list[np.ndarray] = []
-        whose: list[str] = []
-        for piece in pieces:
-            crop = read.stretch(piece.pixels)
-            answer = np.asarray(self._runner.run(found, read.for_detector(crop))[0])[0, 0]
-            tall, wide = crop.shape[0], crop.shape[1]
-            down, across = answer.shape
-            for left, top, right, bottom in read.strips(answer):
-                cut = crop[
-                    round(top * tall / down) : round(bottom * tall / down),
-                    round(left * wide / across) : round(right * wide / across),
-                ]
-                if cut.shape[0] < _TINY or cut.shape[1] < _TINY:
-                    continue
-                strips.append(cut)
-                whose.append(piece.name)
-        if not strips:
-            return []
-        # Loaded only once a file has text, so files with no mark never load it.
-        spoken = self._runner.run(self._runner.load(reader), read.for_reader(strips))[0]
-        return [
-            read.Line(text=text, confidence=confidence, crop=crop_name)
-            for (text, confidence), crop_name in zip(
-                read.decode(np.asarray(spoken)), whose, strict=True
-            )
-            if text.strip()
-        ]
+        layout = [list(place) for place in stacked.layout]
+        # The frame is copied into one block for both steps; every array after it crosses
+        # between the processes by its block's name, so none passes through here.
+        held: list[Any] = []
+        try:
+            with steps.place(stacked.frame) as frame:
+                fitted = self._pool.run(FINDER_INPUTS, frame, {"layout": layout})
+                held.append(fitted)
+                # One map per crop: the crops differ in size, and the finder reads each at its own.
+                maps = []
+                for blob in fitted["blobs"]:
+                    answer = self._runner.run_shared(found, blob)
+                    held.append(answer)
+                    maps.append(answer[0])
+                cut = self._pool.run(
+                    READER_INPUT,
+                    frame,
+                    {"layout": layout, "tables": fitted["tables"], "answers": maps},
+                )
+                held.append(cut)
+            if cut["batch"] is None:
+                return []
+            said = self._runner.run(self._runner.load(reader), cut["batch"])[0]
+            return [
+                Line(text=text, confidence=confidence, crop=str(crop))
+                for (text, confidence), crop in zip(
+                    spoken.decode(np.asarray(said)), cut["whose"], strict=True
+                )
+                if text.strip()
+            ]
+        finally:
+            steps.release_all(held)

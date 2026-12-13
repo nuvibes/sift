@@ -731,6 +731,7 @@
 	{verbs}
 	ids={[item.id]}
 	menuLabel={`More for ${named}`}
+	label={named}
 	onpress={onexpand ? () => onexpand?.(item.id) : undefined}
 	expanded={onexpand ? expanded : undefined}
 	ontoggle={onexpand ? () => onexpand?.(item.id) : undefined}

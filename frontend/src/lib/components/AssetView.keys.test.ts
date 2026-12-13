@@ -6,6 +6,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AssetView from './AssetView.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 
 const served = vi.hoisted(() => ({ detail: {} as Record<string, unknown> }));
 
@@ -115,6 +116,7 @@ async function show(detail: Record<string, unknown>, drawn: string) {
 		flushSync();
 		if (!host.querySelector(drawn)) throw new Error('nothing drawn yet');
 	});
+	pictureUp(host);
 	return { onnext, onprevious };
 }
 

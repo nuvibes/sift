@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import os
 import zipfile
-from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -19,6 +19,7 @@ from sift.kernel.content import (
     subtree_prefix,
 )
 from sift.kernel.jobs import (
+    JobCanceled,
     JobContext,
 )
 from sift.kernel.log import get_logger
@@ -202,6 +203,12 @@ async def _sweep(
     overlaps it. The rows are `_missing`'s answer, which a dry run counts; this marks them."""
     gone = 0
     found: list[str] = []
+
+    def unless_canceled() -> None:
+        # Read off the last heartbeat, so it costs nothing per row; what is marked stays marked.
+        if context.called_off():
+            raise JobCanceled(f"job {context.job.id} was called off during its sweep")
+
     async for location in _missing(
         context,
         root_id=root_id,
@@ -210,6 +217,7 @@ async def _sweep(
         seen=seen,
         only=only,
         unjudged=unjudged,
+        between_rows=unless_canceled,
     ):
         found.append(location.id)
         if len(found) >= MARKED_TOGETHER:
@@ -234,16 +242,19 @@ async def _missing(
     only: list[str] | None = None,
     moves: FolderMoves = NO_MOVES,
     unjudged: Iterable[str] = (),
+    between_rows: Callable[[], None] = lambda: None,
 ) -> AsyncIterator[Location]:
     """Every row a sweep would mark missing, a page of rows at a time. Writes nothing.
 
     A page at a time, never the whole library held at the same time. `moves` is for a plan: each row
-    is judged at the path the moves would give it, which is where the walk saw its file."""
+    is judged at the path the moves would give it, which is where the walk saw its file.
+    `between_rows` is asked before each row, and ends the walk by raising."""
     # A pass of named files concludes nothing about a row it was not handed.
     examined = None if only is None else set(only)
     skipped = tuple(unjudged)
     # The iterator yields only rows the library believes present.
     async for location in rows.library.iter_locations_in_root(root_id, under=under):
+        between_rows()
         where = moves.of(location)
         if examined is not None and not _was_examined(where, examined):
             continue

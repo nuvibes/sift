@@ -84,6 +84,46 @@ export async function serverBootId(): Promise<string | null> {
 	}
 }
 
+/**
+ * Whether the server has stopped writing because its library's database is damaged. Said to
+ * everyone, signed in or not: nobody can sign in while nothing can be written.
+ */
+export async function writingStopped(): Promise<boolean> {
+	try {
+		const response = await fetch('/health', { credentials: 'same-origin' });
+		if (!response.ok) return false;
+		const body = (await response.json()) as { writing?: unknown };
+		return body.writing === 'stopped';
+	} catch {
+		// A network blip is not damage; the next look asks again.
+		return false;
+	}
+}
+
+export interface SqliteEngine {
+	version: string;
+	/** Whether it carries the fix for the write-ahead log fault that can damage a library. */
+	fixed: boolean;
+}
+
+/** The SQLite the server runs on; null for anyone but an admin, or an older server. */
+export async function sqliteEngine(): Promise<SqliteEngine | null> {
+	try {
+		const response = await fetch('/health', { credentials: 'same-origin' });
+		if (!response.ok) return null;
+		const body = (await response.json()) as {
+			sqlite?: { version?: unknown; wal_reset_fixed?: unknown };
+		} | null;
+		const sqlite = body?.sqlite;
+		if (typeof sqlite?.version !== 'string' || typeof sqlite.wal_reset_fixed !== 'boolean') {
+			return null;
+		}
+		return { version: sqlite.version, fixed: sqlite.wal_reset_fixed };
+	} catch {
+		return null;
+	}
+}
+
 export async function fetchHealth(): Promise<ServerHealth | null> {
 	let body: unknown;
 	try {

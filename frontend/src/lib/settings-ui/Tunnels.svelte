@@ -111,8 +111,18 @@
 	async function replace(tunnel: Tunnel, files: FileList | null): Promise<void> {
 		const file = files?.[0];
 		if (!file) return;
-		await report(tunnels.replaceConfig(tunnel, await file.text()));
+		const text = await file.text();
+		// An empty body is refused by the request's shape, which carries no sentence of its own.
+		if (!text.trim()) {
+			toasts.show(COPY.emptyFile, { tone: 'error' });
+			return;
+		}
+		const refusal = await tunnels.replaceConfig(tunnel, text);
+		toasts.show(refusal ?? COPY.replaced(tunnel.name), { tone: refusal ? 'error' : 'success' });
 	}
+
+	/* Sent only when both are given: an empty one is refused without a sentence to show. */
+	const sendable = $derived(name.trim() !== '' && config.trim() !== '');
 
 	/** Reading a file rather than making somebody open it and copy what is inside. */
 	async function chosen(file: File | null | undefined): Promise<void> {
@@ -278,7 +288,8 @@
 					tone="primary"
 					type="submit"
 					icon="upload"
-					disabled={importing || tunnels.busy || session.secretsLocked}>{COPY.importButton}</Button
+					disabled={!sendable || importing || tunnels.busy || session.secretsLocked}
+					>{COPY.importButton}</Button
 				>
 			{/snippet}
 			{#snippet under()}

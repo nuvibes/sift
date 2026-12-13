@@ -27,14 +27,8 @@ if TYPE_CHECKING:
 log = get_logger("sift.kernel.access.visibility")
 
 #: Where a trigger hands a recompute over: a view per step that no row ever sits in, with one
-#: INSTEAD OF trigger. A trigger body cannot call a procedure, but it can write to a view, and the
-#: view's trigger runs in the same transaction with the same conflict handling, so writing one row
-#: there runs the step's statements exactly as if they were written in place. A view per step, not
-#: one view for all: a write to a view enters every trigger on it.
-#:
-#: That keeps the schema small: every half reads only the staged pairs, so in place they were the
-#: same text in every trigger, and every connection parses the whole schema; one copy of each step
-#: is the same rules parsed once.
+#: INSTEAD OF trigger, which runs in the same transaction with the same conflict handling. A view
+#: per step, not one for all: a write to a view enters every trigger on it.
 RECOMPUTE = "visibility_step_"
 
 _CREATE_STEP = "CREATE VIEW IF NOT EXISTS visibility_step_<<STEP>> (user_id) AS SELECT NULL WHERE 0"
@@ -45,6 +39,8 @@ _DROP_ONE_VIEW = "DROP VIEW IF EXISTS visibility_recompute"
 #: A call of one step. `touch` and `rows` work on the staged pairs; `user` re-decides one user.
 RUN = "INSERT INTO visibility_step_<<STEP>> (user_id) VALUES (NULL)"
 RUN_USER = "INSERT INTO visibility_step_user (user_id) VALUES (<<USER>>)"
+#: The user step's own call of the counts under each Site and person (`split_kinds`).
+USER_THINGS = "user_things"
 
 #: Scratch: the staged pairs' new answers, filled by the settle step and read by the give after it.
 CREATE = """
@@ -96,11 +92,8 @@ def steps() -> list[tuple[str, list[str]]]:
 # --- the counts, moved once per write ------------------------------------------------------------
 #
 # A row trigger records the pairs it reaches (`touch`): each pair's answer as the counts hold it,
-# and, the first time a file is reached, what the file is a member of, per counted kind. The rows
-# are re-decided where the change lands, so the write reads its own answers. The counts move once,
-# before the write commits (`fold_touched`), by the difference between those members and answers
-# and the ones the file now has: three statements for the whole write, in place of a recompute per
-# row. A large share marks its pairs owed instead, and they are folded after its press answers.
+# and, the first time a file is reached, its members per counted kind. The counts move once, before
+# the write commits, by the difference between those and what the file now has and is.
 
 #: The answer each touched pair's counts still hold (NULL: no row), and whether it is owed past
 #: this write. Every pair of one file carries the same `owed`, so a fold always takes a file whole.
@@ -165,14 +158,25 @@ CREATE TABLE IF NOT EXISTS visibility_filing (
 ) WITHOUT ROWID
 """
 
-#: A grant row that can only show a user more (a share made, a restrict taken away): the one kind
-#: filed after its press. A narrowing is decided in its own write, whatever its size.
+#: A grant row that can only show a user more (a share made, a restrict taken away): filed after its
+#: press, so a guest sees less than was granted until the last page and never more.
 WIDENING = {"INSERT": "NEW.effect = 'share'", "DELETE": "OLD.effect = 'restrict'"}
+
+#: A grant row that can only show a user less (a restrict made, a share taken away). A large one
+#: takes the user's rows of every file it reaches away in its press (`withdrawn`), and those files
+#: are then filed again, as a widening is: what another grant still shows comes back page by page,
+#: and what the grant hid is never seen after the press.
+NARROWING = {"INSERT": "NEW.effect = 'restrict'", "DELETE": "OLD.effect = 'share'"}
 
 
 def widening(event: str, tail: str) -> str | None:
     """The widening test for a grant trigger on `event`; none for an update's or its `_was` half."""
     return None if tail else WIDENING.get(event)
+
+
+def narrowing(event: str, tail: str) -> str | None:
+    """The narrowing test for a grant trigger on `event`; none for an update's or its `_was` half."""
+    return None if tail else NARROWING.get(event)
 
 
 #: Set by a caller that files what it defers (the sharing press): any other write decides in place.
@@ -195,6 +199,17 @@ TOUCH_CALL, ROWS_CALL = (RUN.replace("<<STEP>>", step) for step in (TOUCH, ROWS)
 #: The fold of a page of owed files, after a large share: the same fold under its own name, so a
 #: page (bounded by its size) and a write (bounded by what it touched) are each priced as they are.
 FOLD_PAGE = "fold_page"
+
+#: The parts every fold shares, each its own step: the members of the moved files not read yet,
+#: and the counts moved by the answers alone. A trigger body compiles as one program, and SQLite
+#: from 3.54 refuses a CTE in a program already holding `SQLITE_LIMIT_EXPR_DEPTH` cursors (1,000,
+#: its ceiling), so no step may carry the whole fold.
+FOLD_READ, FOLD_ANSWERS = "fold_read", "fold_answers"
+
+#: The same reads and moves of the kinds kept under one Site or person (`split_kinds`), and the
+#: side 1 read of them for the files this write touched.
+TOUCH_THINGS, FOLD_READ_THINGS = "touch_things", "fold_read_things"
+FOLD_ANSWERS_THINGS, FOLD_BEFORE = "fold_answers_things", "fold_before"
 
 #: From this many settled pairs a grant's counts are owed past its press: about 1,240 steps a pair
 #: at one million files, so at most about 100 ms counted while the press waits.
@@ -293,13 +308,15 @@ _FILE_MOVED = (
 )
 
 # NOT EXISTS, not OR IGNORE: a trigger's conflict clause gives way to the statement that fired it.
+# A pair past its User's refill is counted by the refill (`visibility_refill`), never recorded.
 _RECORD = (
     "INSERT INTO visibility_owed (asset_id, user_id, concealed)"
     " SELECT s.asset_id, s.user_id, v.concealed"
     " FROM visibility_pending s JOIN assets a ON a.id = s.asset_id"
     " LEFT JOIN viewer_assets v ON v.user_id = s.user_id AND v.asset_id = s.asset_id"
     " WHERE NOT EXISTS (SELECT 1 FROM visibility_owed o"
-    " WHERE o.asset_id = s.asset_id AND o.user_id = s.user_id)"
+    " WHERE o.asset_id = s.asset_id AND o.user_id = s.user_id) AND NOT EXISTS (SELECT 1"
+    " FROM visibility_refill r WHERE r.user_id = s.user_id AND s.asset_id > r.after)"
 )
 
 # A file touched again is folded by this write, every pair of it.
@@ -477,8 +494,8 @@ def _read_members(
                 READ=read("m.asset_id", one.kind),
             )
         )
-    if side == 0:
-        names = ([""] if file else []) + [one.kind for one in kinds if one.kind in own]
+    names = ([""] if file else []) + [one.kind for one in kinds if one.kind in own]
+    if side == 0 and names:
         marks = ", ".join(f"('#{name}')" for name in names)
         arms.append(vt._filled(_MARK_ARM, MARKS=marks))
     return vt._filled(_READ_MEMBERS, SIDE=str(side), ARMS=" UNION ALL ".join(arms)).replace(
@@ -499,32 +516,39 @@ def fold(
     paired = ", ".join(f"('{a.kind}', '{b.kind}')" for a, b in pairs)
     things, files = "m.kind != ''", "m.kind = ''"
     own = _own(kinds, pairs)
+    head, _rest = split_kinds(kinds)
     made = [
         _FILL_MOVED,
         # A file some of whose kinds a touch read, and whose answer moved: the rest read now, as
         # the counts hold them (unchanged in this write, or a touch would have read them), so the
         # sides below move it whole and the statements after them read no marks.
-        _read_members(kinds, 0, _MOVED_READ, own),
+        RUN.replace("<<STEP>>", FOLD_READ),
         # The kinds a touch read before its change: by what each file held against what it holds
-        # (nothing, for a file going, whose rows are already gone).
-        *([_read_members(kinds, 1, _READ_BEFORE, own)] if staying else []),
+        # (nothing, for a file going, whose rows are already gone). The kinds kept under one
+        # thing are read by a step of their own (`FOLD_BEFORE`), over the files this write touched.
+        *(
+            [RUN.replace("<<STEP>>", FOLD_BEFORE), _read_members(head, 1, _READ_BEFORE, own)]
+            if staying
+            else []
+        ),
         vt._filled(_COUNTS_MOVED, SIDES=vt._filled(_SIDES, WHICH=things), MOVED=_MOVED),
         vt._filled(_PAIRS_MOVED, PAIR_SIDES=vt._filled(_PAIR_SIDES, PAIRED=paired)),
         vt._filled(_STATS_MOVED, SIDES=vt._filled(_SIDES, WHICH=files), MOVED=_MOVED),
         _MOVED_READ_GO,
         # The rest, where only an answer moved: their members are what the counts hold, since a
         # change to a member is read before it lands, so each moves by the answer's difference.
-        *_answers_moved(kinds, pairs),
-        CLEAR_MOVED,
+        RUN.replace("<<STEP>>", FOLD_ANSWERS),
         _MEMBERS_PAID,
         _PAID,
     ]
     return [one.replace(ASSETS, assets) for one in made]
 
 
-def _answers_moved(kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]) -> list[str]:
-    """Per kind, pair and the totals: the counts moved by each pair's answer, for the files whose
-    members no touch read."""
+def _answers_moved(
+    kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]], *, file: bool = True
+) -> list[str]:
+    """Per kind, pair and the totals (not with `file` False): the counts moved by each pair's
+    answer, for the files whose members no touch read."""
 
     made = []
     for one in kinds:
@@ -553,18 +577,32 @@ def _answers_moved(kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Coun
                 TABLE_B=b.source,
             )
         )
-    made.append(vt._filled(_FILE_MOVED, ANSWER_MOVED=_ANSWER_MOVED, SUMS_MOVED=_BYTES_MOVED))
+    if file:
+        made.append(vt._filled(_FILE_MOVED, ANSWER_MOVED=_ANSWER_MOVED, SUMS_MOVED=_BYTES_MOVED))
     return made
+
+
+def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], list[Counted]]:
+    """The kinds read in a step's own statement, and the kinds kept under one Site or person
+    (`visibility_by_thing`), read in a step of their own: every statement of a trigger is one
+    program, and the engine opens a cursor for each table each of them reads."""
+    from sift.kernel.access.visibility_by_thing import KINDS
+
+    return [one for one in kinds if one.kind not in KINDS], [
+        one for one in kinds if one.kind in KINDS
+    ]
 
 
 def kinds_over(
     kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]]
 ) -> dict[str, list[Counted]]:
-    """Each counted table the verdict does not read, and the kinds its change can move: the
+    """Each counted table the verdict does not read (or reads only through a thing granted or
+    hidden, `PLAIN_MEMBERSHIPS`), and the kinds its change can move: the
     kinds whose members read it and the other side of every pair they are in. Not a file's own
     row: every kind that sums a size reads it."""
 
-    alone = sorted({one.table for one in kinds} - decided_by() - {"assets"})
+    tables = {one.table for one in kinds}
+    alone = sorted(tables - decided_by() - {"assets"} | tables & vt.PLAIN_MEMBERSHIPS.keys())
     made: dict[str, list[Counted]] = {}
     for table in alone:
         over = {one.kind for one in kinds if re.search(rf"\b{table}\b", one.source)}
@@ -595,7 +633,16 @@ def moving_steps(
     from sift.kernel.access import visibility as v
 
     own = _own(kinds, pairs)
-    touch = [_STALE_MEMBERS, _read_members(kinds, 0, _STAGED_THERE, own), _DUE_NOW, _RECORD]
+    head, things = split_kinds(kinds)
+    # A side 0 read marks what it read, and a kind marked by the file is read only while the file
+    # is not: the kinds under one thing are read first, then the rest with the file.
+    touch = [
+        _STALE_MEMBERS,
+        RUN.replace("<<STEP>>", TOUCH_THINGS),
+        _read_members(head, 0, _STAGED_THERE, own),
+        _DUE_NOW,
+        _RECORD,
+    ]
     rows = [
         vt._CLEAR_PLACES,
         v._FILL_STAGED_PLACES,
@@ -633,6 +680,28 @@ def moving_steps(
         *alone,
         (ROWS, rows),
         (OWE, [_OWE]),
+        (TOUCH_THINGS, [_read_members(things, 0, _STAGED_THERE, own, file=False)]),
+        (
+            FOLD_READ,
+            [
+                RUN.replace("<<STEP>>", FOLD_READ_THINGS),
+                _read_members(head, 0, _MOVED_READ, own),
+            ],
+        ),
+        (FOLD_READ_THINGS, [_read_members(things, 0, _MOVED_READ, own, file=False)]),
+        (
+            FOLD_BEFORE,
+            [_read_members(things, 1, _READ_BEFORE.replace(ASSETS, _TOUCHED), own, file=False)],
+        ),
+        (
+            FOLD_ANSWERS,
+            [
+                RUN.replace("<<STEP>>", FOLD_ANSWERS_THINGS),
+                *_answers_moved(head, pairs),
+                CLEAR_MOVED,
+            ],
+        ),
+        (FOLD_ANSWERS_THINGS, _answers_moved(things, (), file=False)),
         (FOLD, fold(kinds, pairs, _TOUCHED)),
         (FOLD_PAGE, [RUN_FOLD]),
         (GOING, going),
@@ -644,25 +713,44 @@ def moving_steps(
 #: and a widening decided in place holds it at most about half that.
 DEFER_FROM = 4_000
 
-#: Pairs filed per page: about 60 ms of the writer, and over `OWED_FROM`, so their counts are owed.
-FILING_PAGE = 2_000
+#: Pairs filed per page: about 15 microseconds a pair decided at a million files, so a page holds the
+#: writer about 20 ms; its counts are always owed, and folded by the pages after it.
+FILING_PAGE = 1_000
 
-# Whether the grant row `ROW` defers its pairs: a widening, by a caller that files, of many pairs.
+# Whether the grant row `ROW` defers its pairs: a widening or a narrowing, by a caller that files,
+# of many pairs.
 _DEFERRED = (
     "(<<WIDENING>> AND EXISTS (SELECT 1 FROM visibility_may_defer)"
     " AND (SELECT COUNT(*) FROM (SELECT 1 FROM (<<PAIRS>>) LIMIT <<N>>)) >= <<N>>)"
 )
-# The filing kept, started again from the first pair where one was under way.
+
+# A narrowing filed later: the user's rows of the files it reaches are staged and taken away, their
+# counts refilled (`visibility_refill`); the filing then decides each file again.
+_FILED_NOW = (
+    "EXISTS (SELECT 1 FROM visibility_filing f WHERE f.user_id = <<ROW>>.subject_user_id"
+    " AND f.object_type = <<ROW>>.object_type AND f.object_id = <<OBJECT>> AND f.after = '')"
+)
+_WITHDRAWN_STAGE = (
+    "INSERT INTO visibility_pending (user_id, asset_id)"
+    " SELECT DISTINCT p.user_id, p.asset_id FROM (<<PAIRS>>) p"
+    " CROSS JOIN viewer_assets v ON v.user_id = p.user_id AND v.asset_id = p.asset_id"
+    " WHERE <<NARROWING>> AND <<FILED_NOW>>"
+).replace("<<FILED_NOW>>", _FILED_NOW)
+_WITHDRAWN_REFILL = (
+    "INSERT INTO visibility_step_refill (user_id) SELECT <<ROW>>.subject_user_id"
+    " WHERE <<NARROWING>> AND <<FILED_NOW>>"
+).replace("<<FILED_NOW>>", _FILED_NOW)
+# The filing kept, started again from the first pair where one was under way. A grant on the whole
+# library names no object, and is filed under ''.
+GLOBAL = "global"
 _FILED_LATER = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
-    " SELECT <<ROW>>.subject_user_id, <<ROW>>.object_type, <<ROW>>.object_id WHERE <<DEFERRED>>"
+    " SELECT <<ROW>>.subject_user_id, <<ROW>>.object_type, <<OBJECT>> WHERE <<DEFERRED>>"
     " ON CONFLICT DO UPDATE SET after = ''"
 )
-
-_NOT_FILED_LATER = (
-    " WHERE NOT EXISTS (SELECT 1 FROM visibility_filing f WHERE f.user_id = <<ROW>>.subject_user_id"
-    " AND f.object_type = <<ROW>>.object_type AND f.object_id = <<ROW>>.object_id AND f.after = '')"
-)
+# As a limit, read once before the pairs: a filter would walk every pair of a grant just filed.
+_NOT_FILED_LATER = " LIMIT CASE WHEN " + _FILED_NOW + " THEN 0 ELSE -1 END"
+_EVERY_FILE_PAGE = "SELECT id AS asset_id FROM assets WHERE id > :after ORDER BY id LIMIT :limit"
 
 ANY_FILING = "SELECT 1 FROM visibility_filing LIMIT 1"
 NEXT_FILING = "SELECT user_id, object_type, object_id, after FROM visibility_filing LIMIT 1"
@@ -689,11 +777,13 @@ def filing_page(filing: Row, limit: int) -> tuple[str, dict[str, object]]:
     pairs = {
         "root": vt._ONE_USER_IN_ROOT.replace("{root}", "{object}"),
         "folder": vt._ONE_USER_UNDER_FOLDER.replace("{folder}", "{object}"),
-    }.get(kind) or vt._MEMBERS_OF[kind]
+    }.get(kind) or vt._MEMBERS_OF.get(kind)
     sql = (
         "SELECT DISTINCT asset_id FROM ("  # noqa: S608 (module constants and named values only)
         + pairs.format(user=":user", object=":object")
         + ") WHERE asset_id > :after ORDER BY asset_id LIMIT :limit"
+        if pairs
+        else _EVERY_FILE_PAGE
     )
     values = {
         "user": filing["user_id"],
@@ -704,12 +794,16 @@ def filing_page(filing: Row, limit: int) -> tuple[str, dict[str, object]]:
     return sql, values
 
 
-#: A filed page's steps, in order: settle, answer, owe the counts where many, settled.
+#: A filed page's steps, in order: settle, answer, owe the counts, settled. The counts are always
+#: owed, so a page holds the writer for its decisions alone and the fold pages move them.
 _PAGE_CALLS = (
-    *(RUN.replace("<<STEP>>", step) for step in (SETTLE, ANSWERS)),
-    OWE_IF_MANY,
-    RUN.replace("<<STEP>>", SETTLED),
+    "INSERT INTO visibility_step_settle (user_id) VALUES (NULL)",
+    "INSERT INTO visibility_step_answers (user_id) VALUES (NULL)",
+    "INSERT INTO visibility_step_owe (user_id) VALUES (NULL)",
+    "INSERT INTO visibility_step_settled (user_id) VALUES (NULL)",
 )
+if tuple(RUN.replace("<<STEP>>", s) for s in (SETTLE, ANSWERS, OWE, SETTLED)) != _PAGE_CALLS:
+    raise RuntimeError("a filed page calls the steps by their names")  # pragma: no cover
 
 
 async def file_page(connection: Connection, filing: Row, files: Sequence[str], limit: int) -> None:
@@ -741,9 +835,9 @@ async def file_what_is_deferred(connection: Connection) -> None:
 _HOLDS_FILING = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_filing'"
 
 
-#: How many owed files one fold takes after a large share: under a second of the writer on a
-#: library of 100,000 files (a page of 2,000 held it up to 1.3 s there).
-OWED_FOLD_PAGE = 1_000
+#: How many owed files one fold takes after a large share: about 55 microseconds a file whose
+#: answer moved, so a page holds the writer about 30 ms.
+OWED_FOLD_PAGE = 500
 
 
 #: The connections already seen holding this component's tables: asked once each, since a
@@ -835,26 +929,56 @@ def decided_by() -> frozenset[str]:
 
 
 def owing(
-    halves: _Recompute, pairs: str, *, row: str = "", widening: str | None = None
+    halves: _Recompute,
+    pairs: str,
+    *,
+    row: str = "",
+    widening: str | None = None,
+    narrowing: str | None = None,
+    withdrawn: str | None = None,
 ) -> list[str]:
     """`whole` for a grant: from `OWED_FROM` settled pairs its counts are owed past the write,
-    so the press answers once its rows are written. A `widening` of `DEFER_FROM` pairs or more
-    stages none: the grant row `row` is filed after it (`file_page`)."""
+    so the press answers once its rows are written. A `widening` or a `narrowing` of `DEFER_FROM`
+    pairs or more decides none in its press: the grant row `row` is filed after it (`file_page`),
+    a narrowing's rows of the files it reaches (of `withdrawn`, where narrower) taken away first."""
     made = halves.whole(pairs)
     if halves.version_13:
         return made
     owed = [*made[:4], OWE_IF_MANY, *made[4:]]
-    if widening is None:
+    if widening is None and narrowing is None:
         return owed
+    either = " OR ".join(f"({one})" for one in (widening, narrowing) if one is not None)
     deferred = (
-        _DEFERRED.replace("<<WIDENING>>", widening)
+        _DEFERRED.replace("<<WIDENING>>", f"({either})")
         .replace("<<PAIRS>>", pairs)
         .replace("<<N>>", str(DEFER_FROM))
     )
     # Counted once, by the filing: the pairs are staged unless it was just kept to start over.
-    owed[1] = owed[1] + _NOT_FILED_LATER.replace("<<ROW>>", row)
-    later = _FILED_LATER.replace("<<DEFERRED>>", deferred).replace("<<ROW>>", row)
-    return [later, *owed]
+    obj = "COALESCE(" + row + ".object_id, '')"
+    owed[1] = owed[1] + _NOT_FILED_LATER.replace("<<OBJECT>>", obj).replace("<<ROW>>", row)
+    later = (
+        _FILED_LATER.replace("<<DEFERRED>>", deferred)
+        .replace("<<OBJECT>>", obj)
+        .replace("<<ROW>>", row)
+    )
+    if narrowing is None:
+        return [later, *owed]
+    taken = (
+        vt._CLEAR_PENDING,
+        _WITHDRAWN_STAGE.replace("<<PAIRS>>", withdrawn or pairs),
+        _WITHDRAWN_REFILL,
+        vt._DELETE_STAGED,
+    )
+    return [
+        later,
+        *(
+            one.replace("<<NARROWING>>", narrowing)
+            .replace("<<OBJECT>>", obj)
+            .replace("<<ROW>>", row)
+            for one in taken
+        ),
+        *owed,
+    ]
 
 
 def going(halves: _Recompute, pairs: str) -> list[str]:
@@ -863,16 +987,6 @@ def going(halves: _Recompute, pairs: str) -> list[str]:
     if halves.version_13:
         return before
     return [*before, RUN.replace("<<STEP>>", GOING)]
-
-
-def user_step(halves: _Recompute) -> list[str]:
-    """A user rebuilt from nothing: what this write touched is folded first, so no file is left
-    recorded against members it no longer has, and the user then owes nothing."""
-    return [
-        RUN_FOLD,
-        *halves.rebuilt("NEW.user_id"),
-        DROP_USER_OWED.replace("<<USER>>", "NEW.user_id"),
-    ]
 
 
 def moving(

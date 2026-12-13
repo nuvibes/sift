@@ -12,6 +12,7 @@ from __future__ import annotations
 # arm; nothing here opens a database.
 import os
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +24,7 @@ from sift import main
 from sift.kernel import lanes, lifecycle, media, sampling, wiring
 from sift.kernel.config import ConfigError, Settings
 from sift.kernel.db import DatabaseError, readers_for
+from sift.kernel.db_damage import DamageWatch
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import BACKGROUND_PRIORITY, worker_pool
 from sift.kernel.jobs.families import Family
@@ -981,6 +983,59 @@ async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: 
     assert queue.priorities == [BACKGROUND_PRIORITY] * len(queue.asked)
 
 
+class _ScanOnPress(_ChosenShape):
+    """A settings hub where Scan runs only when pressed and everything else is as it came."""
+
+    async def get_app(self, key: str) -> str:
+        return "press" if key == "tasks.scan.when" else self.shape
+
+
+async def test_files_a_scan_left_unread_wait_for_a_press_of_scan(tmp_path: Path) -> None:
+    queue = _SettledQueue()
+
+    await catch_up.catch_up(
+        _CatchUpContent(unread=True),  # type: ignore[arg-type]
+        queue,  # type: ignore[arg-type]
+        _Marks(),  # type: ignore[arg-type]
+        _Fetches(),  # type: ignore[arg-type]
+        _ScanOnPress(),  # type: ignore[arg-type]
+        tmp_path,
+        _Recognition(),  # type: ignore[arg-type]
+        _Segments(),  # type: ignore[arg-type]
+        _Sets(),  # type: ignore[arg-type]
+        _Tiles(),  # type: ignore[arg-type]
+    )
+
+    assert media_jobs.READ_UNREAD not in queue.asked
+
+
+class _StartedWatcher:
+    def __init__(self, *_: object) -> None:
+        self.started = 0
+
+    async def start(self) -> None:
+        self.started += 1
+
+
+@pytest.mark.parametrize(("hub", "watches"), [(_ChosenShape(), True), (_ScanOnPress(), False)])
+async def test_folders_are_watched_only_while_scan_starts_on_its_own(
+    hub: _ChosenShape, watches: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi import FastAPI
+
+    from sift.slices import library_roots
+    from sift.wiring import watching
+
+    monkeypatch.setattr(library_roots, "LibraryWatcher", _StartedWatcher)
+    app = FastAPI()
+    store = SimpleNamespace(library=None)
+
+    watcher = await watching.start_watching(app, store, None, hub)  # type: ignore[arg-type]
+
+    assert isinstance(watcher, _StartedWatcher) and watcher.started == int(watches)
+    assert (wiring.part_of_app_or_none(app, library_roots.WATCHER) is not None) is watches
+
+
 # --- one feature's refusals, said in the words of the feature that asked
 
 
@@ -1060,6 +1115,8 @@ class _Uvicorn:
     def __init__(self) -> None:
         self.ran: dict[str, Any] = {}
         self.started = 0
+        # The codes the exit was bounded with, armed once the server has ended.
+        self.exits: list[tuple[int, int]] = []
 
     def Config(self, target: str, **kwargs: Any) -> dict[str, Any]:
         self.ran = {"target": target, **kwargs}
@@ -1076,6 +1133,10 @@ class _Uvicorn:
     def run(self) -> None:
         self.started += 1
 
+    def handle_exit(self, sig: int, frame: Any) -> None:
+        """uvicorn's own signal handler: asks the server to stop."""
+        self.should_exit = True
+
 
 def _stub_start(monkeypatch: pytest.MonkeyPatch, settings: Any, **over: Any) -> _Uvicorn:
     """Everything `main` touches before handing over to the server."""
@@ -1089,6 +1150,12 @@ def _stub_start(monkeypatch: pytest.MonkeyPatch, settings: Any, **over: Any) -> 
         over.get("check_sqlite_capabilities", lambda announce: None),
     )
     monkeypatch.setattr(main, "configure_logging", lambda *_a, **_kw: None)
+    # The server's own loop is uvicorn's business; the exit's bound would end the test process.
+    monkeypatch.setattr(main, "serve_to_the_end", lambda server: server.run())
+    monkeypatch.setattr(
+        main, "exit_within", lambda _s, code: uvicorn.exits.append((code, uvicorn.started))
+    )
+    monkeypatch.setattr(main, "STOP_ASKED", threading.Event())
     return uvicorn
 
 
@@ -1213,6 +1280,8 @@ class _Database:
         self.resizes = resizes
         self.readers = 12
         self.asked: list[int] = []
+        # A sound library: the ledger starts.
+        self.damage = DamageWatch()
 
     async def resize_readers(self, wanted: int) -> bool:
         self.asked.append(wanted)
@@ -1507,8 +1576,7 @@ async def _capture_pin_question(monkeypatch: pytest.MonkeyPatch, hub: Any) -> An
         return None
 
     monkeypatch.setattr(auth, "AuthService", service)
-    monkeypatch.setattr(auth, "Hasher", lambda _params: None)
-    monkeypatch.setattr(auth, "resolve_argon2_params", lambda _ram: None)
+    monkeypatch.setattr(sign_in, "hasher_for", lambda _hardware: None)
     monkeypatch.setattr(auth, "VaultUnlockStore", lambda: None)
     monkeypatch.setattr(sign_in, "provide", lambda *_a: None)
 
@@ -1599,6 +1667,10 @@ def test_a_backend_that_was_asked_to_restart_ends_with_a_code_a_supervisor_can_r
 
     assert ended.value.code == lifecycle.RESTART_EXIT_CODE
     assert uvicorn.started == 1
+    # The bound on the exit carries the same code, so a cut-short exit still restarts.
+    assert uvicorn.exits == [(lifecycle.RESTART_EXIT_CODE, 1)]
+    # And the work behind ready heard the stop the restart asked for.
+    assert getattr(main, "STOP_ASKED").is_set()  # noqa: B009 (the stub's event, set on the module)
 
 
 def test_a_backend_that_stopped_on_its_own_ends_the_ordinary_way(
@@ -1618,6 +1690,8 @@ def test_a_backend_that_stopped_on_its_own_ends_the_ordinary_way(
         lifecycle.forget()
 
     assert uvicorn.started == 1
+    # Bounded only once the server has ended, with the ordinary code.
+    assert uvicorn.exits == [(0, 1)]
 
 
 def test_a_backend_told_to_watch_its_stdin_starts_the_watch_before_serving(

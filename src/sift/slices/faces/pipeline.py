@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from sift.slices.faces import crop as cropping
 from sift.slices.faces import frames as framing
 from sift.slices.faces import quality as quality_module
 from sift.slices.faces import tracking, tuning
-from sift.slices.faces.detect import Detector
+from sift.slices.faces.detect import Detector, moved
 from sift.slices.faces.frames import Frame, Reader
 from sift.slices.faces.models import (
     Appearance,
@@ -51,6 +52,11 @@ class Bar:
         """
         pixels, sharpness, frontality = level
         return cls(min_pixels=pixels, min_sharpness=sharpness, min_frontality=frontality)
+
+    @property
+    def values(self) -> tuple[int, float, float]:
+        """The bar as the plain values a step is handed."""
+        return self.min_pixels, self.min_sharpness, self.min_frontality
 
 
 @dataclass(slots=True)
@@ -153,14 +159,16 @@ class Pipeline:
     ) -> Outcome:
         """One pass over one file, or the rest of one an earlier pass did not finish.
 
-        Every model call runs in a thread: ONNX holds the interpreter lock, and the event loop
-        serves the API and playback too.
+        The picture work runs beside the models (`prepare`), each ask on a thread so the event
+        loop serves the API and playback meanwhile.
         """
         planned = face_frames(duration_ms or 0, density=self._density)
         timestamps = planned if after_ms is None else tuple(t for t in planned if t > after_ms)
         started = time.monotonic()
+        lift = framing.enlargement(width, height) if width > 0 and height > 0 else (1.0, 1.0)
 
         spent = Spent()
+        scores: dict[Detection, float | None] = {}
         seen, stopped_early = await self._read(
             path,
             media_type=media_type,
@@ -169,16 +177,18 @@ class Pipeline:
             timestamps=timestamps,
             started=started,
             spent=spent,
+            lift=lift,
+            scores=scores,
         )
         examined = len(seen)
         reached = seen[-1][0].timestamp_ms if seen else None
-        lift = framing.enlargement(width, height) if width > 0 and height > 0 else (1.0, 1.0)
         found = await self._faces(
             path,
             media_type=media_type,
             width=width,
             height=height,
             seen=seen,
+            scores=scores,
             lift=lift,
             spent=spent,
         )
@@ -192,31 +202,22 @@ class Pipeline:
             duration_ms=duration_ms,
             seen=seen,
             found=found,
+            scores=scores,
             lift=lift,
             started=started,
             spent=spent,
             stopped_early=stopped_early,
         )
-        tally = found.tally
-        _log_spent(path, examined, looked_again, spent, tally)
-
-        appearances = tuple(_appearance(segment) for segment in found.merged)
-        return Outcome(
-            appearances=appearances,
+        _log_spent(path, examined, looked_again, spent, found.tally)
+        return _outcome(
+            found,
             spent=spent,
-            frames_examined=examined,
-            frames_planned=len(planned),
+            planned=planned,
+            timestamps=timestamps,
+            examined=examined,
             stopped_early=stopped_early,
-            frames_skipped=len(planned) - len(timestamps),
-            frames_attempted=len(timestamps),
             # Never backwards: an empty resumed tail must not lower the coverage.
             reached_ms=reached if reached is not None else after_ms,
-            refused_small=tally.small,
-            refused_closer=tally.closer,
-            refused_largest=tally.largest,
-            refused_blurred=tally.reasons[Finding.TOO_BLURRED],
-            refused_turned=tally.reasons[Finding.TURNED_AWAY],
-            refused_edge=tally.reasons[Finding.RUNS_OFF_EDGE],
             looked_again=looked_again,
         )
 
@@ -231,6 +232,7 @@ class Pipeline:
         duration_ms: int | None,
         seen: list[tuple[Frame, list[Detection]]],
         found: _Found,
+        scores: dict[Detection, float | None],
         lift: tuple[float, float],
         started: float,
         spent: Spent,
@@ -256,6 +258,8 @@ class Pipeline:
                     timestamps=again,
                     started=started,
                     spent=spent,
+                    lift=lift,
+                    scores=scores,
                 )
                 # A moment already held adds nothing and would read as a face standing still.
                 more = [item for item in more if item[0].timestamp_ms not in have]
@@ -268,6 +272,7 @@ class Pipeline:
                         width=width,
                         height=height,
                         seen=seen,
+                        scores=scores,
                         lift=lift,
                         spent=spent,
                     )
@@ -283,8 +288,13 @@ class Pipeline:
         timestamps: tuple[int, ...],
         started: float,
         spent: Spent,
+        lift: tuple[float, float],
+        scores: dict[Detection, float | None],
     ) -> tuple[list[tuple[Frame, list[Detection]]], bool]:
-        """The moments asked for, each with the faces found in it, and whether time ran out."""
+        """The moments asked for, each with the faces found in it, and whether time ran out.
+
+        Each face's score for the closer look lands in `scores`, measured while its frame is
+        beside the model; None under the size floor."""
         seen: list[tuple[Frame, list[Detection]]] = []
         stopped_early = False
         waiting = time.monotonic()
@@ -298,11 +308,16 @@ class Pipeline:
             spent.decoding += time.monotonic() - waiting
             # Off the event loop; see `run`.
             mark = time.monotonic()
-            found = await asyncio.to_thread(
-                self._detector.detect, frame.pixels, timestamp_ms=frame.timestamp_ms
+            ranked = await asyncio.to_thread(
+                self._detector.find,
+                frame.pixels,
+                timestamp_ms=frame.timestamp_ms,
+                lift=lift,
+                bar=self._bar.values,
             )
             spent.detecting += time.monotonic() - mark
-            seen.append((frame, found))
+            scores.update(ranked)
+            seen.append((frame, [face for face, _ in ranked]))
 
             # Only the time limit stops a pass; a later pass carries on from where it stopped.
             if self._budget is not None and time.monotonic() - started >= self._budget:
@@ -320,6 +335,7 @@ class Pipeline:
         width: int,
         height: int,
         seen: list[tuple[Frame, list[Detection]]],
+        scores: dict[Detection, float | None],
         lift: tuple[float, float],
         spent: Spent,
     ) -> _Found:
@@ -329,13 +345,10 @@ class Pipeline:
         for _, found in seen:
             linker.add(found)
 
-        # One thread hop per run rather than per call.
         mark = time.monotonic()
         by_time = {frame.timestamp_ms: frame for frame, _ in seen}
         tally = _Tally()
-        chosen = [
-            await asyncio.to_thread(self._choose, run, by_time, lift, tally) for run in linker.runs
-        ]
+        chosen = [self._choose(run, scores, lift, tally) for run in linker.runs]
         spent.describing += time.monotonic() - mark
 
         # The chosen faces read again at the file's own size; counted as decoding.
@@ -364,27 +377,28 @@ class Pipeline:
     def _choose(
         self,
         run: tracking.Run,
-        by_time: dict[int, Frame],
+        scores: Mapping[Detection, float | None],
         lift: tuple[float, float],
         tally: _Tally,
     ) -> list[Detection]:
-        """Measure every frame of a run and choose the best that clear the size floor.
+        """Choose the best frames of a run that clear the size floor, by the scores measured as
+        each frame was read (`_read`).
 
         Only the size floor is applied here, in the file's own pixels (`lift`); blur, angle and
-        edge are judged after the closer look, on refined landmarks. Runs in a thread.
+        edge are judged after the closer look, on refined landmarks.
         """
         scored: list[tuple[float, Detection]] = []
         for detection in run.detections:
-            frame = by_time.get(detection.timestamp_ms)
-            if frame is None:
+            if detection not in scores:
                 continue
-            own = _own_long_side(detection.box, lift)
+            own = quality_module.own_long_side(detection.box, lift)
             if own < self._bar.min_pixels:
                 tally.refuse_small(own, at=detection.timestamp_ms)
                 continue
-            aligned = cropping.align(frame.pixels, detection.landmarks)
-            # Ranks frames for the closer look; the verdict is taken in `_describe`.
-            scored.append((self._measure(detection, aligned).score, detection))
+            score = scores[detection]
+            # Ranks frames for the closer look; the verdict is taken in `_pick`.
+            if score is not None:  # pragma: no branch (scored wherever the floor is cleared)
+                scored.append((score, detection))
         return tracking.best_frames(scored) if scored else []
 
     async def _looks(
@@ -427,7 +441,7 @@ class Pipeline:
                 row.append(
                     _Look(
                         picture=piece.pixels,
-                        detection=_moved(_scaled(item, lift), -piece.left, -piece.top),
+                        detection=moved(_scaled(item, lift), -piece.left, -piece.top),
                         left=piece.left,
                         top=piece.top,
                         lift=lift,
@@ -439,22 +453,22 @@ class Pipeline:
     def _pick(self, looks: list[_Look], tally: _Tally) -> list[_Picked]:
         """Look closely at a run's chosen frames and keep those that clear the bar, to describe.
 
-        Runs in a thread.
+        Runs in a thread; the closer look itself runs beside the models.
         """
         described: list[_Picked] = []
-        turned: list[tuple[_Look, Detection, cropping.Aligned, Quality]] = []
+        turned: list[_Picked] = []
         for look in looks:
-            sharpened = self._detector.refine(look.picture, look.detection)
-            aligned = cropping.align(look.picture, sharpened.landmarks)
             # Measured again: degenerate landmarks or a cut off the picture's edge make a smear.
-            refined = self._measure(sharpened, aligned)
+            sharpened, aligned, refined = self._detector.look_closer(
+                look.picture, look.detection, self._bar.values
+            )
             if not refined.accepted:
                 if quality_module.asked_only(refined):
                     turned.append((look, sharpened, aligned, refined))
                     continue
                 tally.refuse_closer(refined, at=look.detection.timestamp_ms)
                 continue
-            described.append((look, sharpened, aligned))
+            described.append((look, sharpened, aligned, refined))
 
         # A run whose only faces are turned past the line keeps them (`quality.asked_only`).
         if described:
@@ -462,21 +476,21 @@ class Pipeline:
                 tally.refuse_closer(refined, at=look.detection.timestamp_ms)
             return described
         tally.turned_kept += len(turned)
-        return [(look, sharpened, aligned) for look, sharpened, aligned, _ in turned]
+        return turned
 
     def _describe_all(self, picked: list[list[_Picked]]) -> list[list[Described]]:
         """Every kept face of the file described: in one run of the model on a card, where a batch
         costs a third of one run per face, and one face at a time on the processor, where it does
         not. Runs in a thread; boxes come back in the reduced frame's pixels."""
-        chips = [aligned.chip for faces in picked for _, _, aligned in faces]
+        chips = [aligned.chip for faces in picked for _, _, aligned, _ in faces]
         if self._batched and len(chips) > 1:
             descriptions = iter(self._recognizer.embed_many(chips))
         else:
             descriptions = iter([self._recognizer.embed(chip) for chip in chips])
         return [
             [
-                self._described(look, sharpened, aligned, next(descriptions))
-                for look, sharpened, aligned in faces
+                self._described(look, sharpened, aligned, refined, next(descriptions))
+                for look, sharpened, aligned, refined in faces
             ]
             for faces in picked
         ]
@@ -486,15 +500,15 @@ class Pipeline:
         look: _Look,
         sharpened: Detection,
         aligned: cropping.Aligned,
+        refined: Quality,
         description: Description,
     ) -> Described:
-        """One face with its description, measured again with how firmly the recognizer
-        answered."""
+        """One face with its description, its measure taken again with how firmly the recognizer
+        answered (`quality.answered`)."""
         return Described(
             detection=look.back(sharpened),
-            quality=self._measure(
-                sharpened,
-                aligned,
+            quality=quality_module.answered(
+                refined,
                 strength=description.strength,
                 recognisability=self._recognizer.recognisability(description.strength),
             ),
@@ -502,29 +516,9 @@ class Pipeline:
             chip=aligned.chip,
         )
 
-    def _measure(
-        self,
-        detection: Detection,
-        aligned: cropping.Aligned,
-        *,
-        strength: float = 0.0,
-        recognisability: float = 1.0,
-    ) -> Quality:
-        return quality_module.assess(
-            detection.box,
-            detection.landmarks,
-            aligned.chip,
-            containment=aligned.containment,
-            strength=strength,
-            recognisability=recognisability,
-            min_pixels=self._bar.min_pixels,
-            min_sharpness=self._bar.min_sharpness,
-            min_frontality=self._bar.min_frontality,
-        )
 
-
-#: One face kept for describing: the look, its refined landmarks and its aligned chip.
-_Picked = tuple["_Look", Detection, cropping.Aligned]
+#: One face looked at closely: the look, its refined landmarks, its aligned chip and its measure.
+_Picked = tuple["_Look", Detection, cropping.Aligned, Quality]
 
 
 def _segment(run: tracking.Run, faces: list[Described]) -> tracking.Segment | None:
@@ -576,6 +570,38 @@ class _Tally:
     def _seen(self, long_side: int, at: int) -> None:
         if self.nearest is None or long_side > self.nearest[0]:
             self.nearest = (long_side, at)
+
+
+def _outcome(
+    found: _Found,
+    *,
+    spent: Spent,
+    planned: tuple[int, ...],
+    timestamps: tuple[int, ...],
+    examined: int,
+    stopped_early: bool,
+    reached_ms: int | None,
+    looked_again: int,
+) -> Outcome:
+    """What one pass found and refused, and how much of the file it covered."""
+    tally = found.tally
+    return Outcome(
+        appearances=tuple(_appearance(segment) for segment in found.merged),
+        spent=spent,
+        frames_examined=examined,
+        frames_planned=len(planned),
+        stopped_early=stopped_early,
+        frames_skipped=len(planned) - len(timestamps),
+        frames_attempted=len(timestamps),
+        reached_ms=reached_ms,
+        refused_small=tally.small,
+        refused_closer=tally.closer,
+        refused_largest=tally.largest,
+        refused_blurred=tally.reasons[Finding.TOO_BLURRED],
+        refused_turned=tally.reasons[Finding.TURNED_AWAY],
+        refused_edge=tally.reasons[Finding.RUNS_OFF_EDGE],
+        looked_again=looked_again,
+    )
 
 
 def _log_spent(path: Path, examined: int, looked_again: int, spent: Spent, tally: _Tally) -> None:
@@ -665,11 +691,6 @@ class _Look:
         )
 
 
-def _own_long_side(box: Box, lift: tuple[float, float]) -> float:
-    """A box's long side in the file's own pixels."""
-    return max(box.width * lift[0], box.height * lift[1])
-
-
 def _scaled(detection: Detection, lift: tuple[float, float]) -> Detection:
     """A detection in the reduced frame, carried into the file's own pixels."""
     scale_x, scale_y = lift
@@ -683,16 +704,6 @@ def _scaled(detection: Detection, lift: tuple[float, float]) -> Detection:
         ),
         score=detection.score,
         landmarks=tuple((x * scale_x, y * scale_y) for x, y in detection.landmarks),
-        timestamp_ms=detection.timestamp_ms,
-    )
-
-
-def _moved(detection: Detection, dx: int, dy: int) -> Detection:
-    box = detection.box
-    return Detection(
-        box=Box(x=box.x + dx, y=box.y + dy, width=box.width, height=box.height),
-        score=detection.score,
-        landmarks=tuple((x + dx, y + dy) for x, y in detection.landmarks),
         timestamp_ms=detection.timestamp_ms,
     )
 

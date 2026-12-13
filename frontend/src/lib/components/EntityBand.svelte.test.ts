@@ -285,4 +285,21 @@ describe('the band of things called something', () => {
 		expect(host.querySelector('.strip img')).toBeNull();
 		expect(host.querySelector('.strip .concealed')).not.toBeNull();
 	});
+
+	it('asks for its favourites without the total it never shows', async () => {
+		const asked: URL[] = [];
+		globalThis.fetch = vi.fn(async (url: URL | RequestInfo): Promise<Response> => {
+			const where = new URL(String(url), 'http://sift.test');
+			asked.push(where);
+			if (where.pathname.endsWith('/search/named')) return json({ items: [] });
+			return json({ items: [], total: 0 });
+		}) as unknown as typeof fetch;
+		drawn = mount(EntityBand, { target: host, props: { word: 'harbour' } });
+		await settle();
+
+		const strip = asked.filter((where) => where.pathname.endsWith('/assets'));
+		expect(strip).toHaveLength(1);
+		expect(strip[0].searchParams.get('counted')).toBe('false');
+		expect(strip[0].searchParams.get('limit')).toBe('8');
+	});
 });

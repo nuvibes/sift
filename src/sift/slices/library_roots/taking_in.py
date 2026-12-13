@@ -47,7 +47,6 @@ from sift.kernel.ingress import (
     verify_ingress,
 )
 from sift.kernel.jobs import (
-    STOP_TO_CANCEL,
     JobCanceled,
     JobContext,
 )
@@ -96,8 +95,8 @@ class Heartbeat:
         self._written = float("-inf")
 
     async def __call__(self) -> bool:
-        """Stop if the job was cancelled; whether this call wrote a beat."""
-        if self._context.stopping() == STOP_TO_CANCEL:
+        """Stop if the job was cancelled or handed back; whether this call wrote a beat."""
+        if self._context.called_off():
             raise JobCanceled(f"job {self._context.job.id} is no longer this worker's")
         now = time.monotonic()
         if now - self._written < BEAT_SECONDS:

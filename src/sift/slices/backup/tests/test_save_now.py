@@ -25,6 +25,13 @@ from sift.testing.fixtures import Actors, FakeClock
 pytestmark = pytest.mark.anyio
 
 
+async def _save(backup: BackupService, actors: Actors) -> Path:
+    """What the pressed backup task does: a run kept as saved by hand, then its History line."""
+    saved = await backup.run_scheduled(pressed=True)
+    await backup.record_saved(saved, actors.admin.id)
+    return saved
+
+
 async def test_a_press_saves_into_the_backup_folder_as_one_saved_by_hand(
     backup: BackupService,
     preferences: SettingsService,
@@ -34,7 +41,7 @@ async def test_a_press_saves_into_the_backup_folder_as_one_saved_by_hand(
 ) -> None:
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
 
-    saved = await backup.save_now(actors.admin)
+    saved = await _save(backup, actors)
 
     assert saved.parent == elsewhere.resolve()
     assert saved.is_file()
@@ -46,7 +53,7 @@ async def test_a_press_saves_into_the_backup_folder_as_one_saved_by_hand(
 async def test_with_no_folder_chosen_it_goes_where_the_automatic_ones_go(
     backup: BackupService, settings: Settings, actors: Actors
 ) -> None:
-    saved = await backup.save_now(actors.admin)
+    saved = await _save(backup, actors)
 
     assert saved.parent == settings.data_dir / "backups"
 
@@ -66,7 +73,7 @@ async def test_the_pane_lists_it_with_the_others_no_rule_takes(
     theirs = elsewhere / filename_for(fake_clock.now(), library="ba9876543210", saved=True)
     theirs.write_bytes(b"another library's")
 
-    saved = await backup.save_now(actors.admin)
+    saved = await _save(backup, actors)
 
     listed = await backup.unmarked()
     assert [(one.name, one.saved) for one in listed] == [
@@ -85,7 +92,7 @@ async def test_history_says_it_was_saved_and_where_and_nothing_of_what_it_holds(
 ) -> None:
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
 
-    saved = await backup.save_now(actors.admin)
+    saved = await _save(backup, actors)
 
     rows = await prepared_db.fetch_all(
         "SELECT d.actor_kind AS actor_kind, d.actor_id AS actor_id, d.payload AS payload,"
@@ -132,7 +139,7 @@ async def test_a_copy_is_handed_out_only_for_a_name_the_list_shows(
     actors: Actors,
 ) -> None:
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
-    saved = await backup.save_now(actors.admin)
+    saved = await _save(backup, actors)
     stranger = elsewhere / "holiday.zip"
     stranger.write_bytes(b"not a backup")
 

@@ -71,6 +71,17 @@ class Meaning:
     a_tunnel_would_help: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class SignedIn:
+    """A page one site answers differently to a signed-in visitor, written only where `seen`."""
+
+    #: Asked on the site's first host, e.g. "/api/me".
+    path: str
+    #: Found in the page's text only when the site took the visitor as signed in.
+    pattern: str
+    seen: str
+
+
 _A_PERSONS_SEGMENT = ("model", "pornstar", "users", "channels")
 
 
@@ -166,6 +177,9 @@ class SiteRecord:
     cookies_with_a_tool: CookieNeed | None = None
     walls: tuple[Wall, ...] = ()
     failure_words: tuple[Meaning, ...] = ()
+    #: None where no answer of the site is known to show a signed-in visitor: a check of its
+    #: Cookies cannot then prove anything, and says so.
+    signed_in: SignedIn | None = None
 
     #: Measured: some sites refuse yt-dlp's own TLS handshake, which no tunnel changes.
     impersonate: bool = False
@@ -746,6 +760,7 @@ __all__ = [
     "ExtractFn",
     "Meaning",
     "MediaKind",
+    "SignedIn",
     "SiteRecord",
     "UsernameRule",
     "by_key",

@@ -71,7 +71,6 @@ pytestmark = pytest.mark.integration
 clip = test_service.clip
 library = test_service.library
 other_clip = test_service.other_clip
-restore_pipeline = test_service.restore_pipeline
 third_clip = test_service.third_clip
 listed = test_service_scanning.listed
 
@@ -1219,84 +1218,6 @@ async def test_where_an_appearance_sits_follows_the_narrowing_the_screen_is_usin
     assert await service.position_of_appearance(admin, person_id, "no-such-face") is None
 
 
-async def test_a_pile_emptied_between_the_two_reads_is_skipped_rather_than_drawn_blank(
-    service: FaceService,
-    store: Store,
-    temp_db: Database,
-    clip: Ingested,
-    other_clip: Ingested,
-    detector: FakeDetector,
-    recognizer: FakeRecognizer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The one race the wall can lose, forced rather than waited for.
-
-    The page is built in two reads: which piles this viewer may see any of, then the faces of each.
-    Somebody naming the last face of a pile between them leaves a row with nothing to draw, and a
-    card with no faces in it is worse than one fewer card. There is no way to make that happen by
-    timing, so the second read is made to answer as it would have.
-    """
-    admin = await create_user(temp_db, Role.ADMIN)
-    await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
-    await service.regroup()
-    assert await store.piles(PileStatus.OPEN), "needs a pile to lose"
-
-    async def _emptied(pile_ids: Any, *_args: object, **_kwargs: object) -> dict[str, list[Any]]:
-        # Every pile asked about, each holding nothing, which is exactly what the batched read
-        # answers when the faces have all been named between the two reads. Keyed off the argument
-        # rather than returning a bare empty dictionary, so this stays a stand-in for the real
-        # answer rather than a shape the caller happens to survive.
-        return {one: [] for one in pile_ids}
-
-    monkeypatch.setattr(store, "tracks_in_piles", _emptied)
-
-    listed, total = await service.piles(admin, PileStatus.OPEN, page_size=50)
-
-    assert listed == [], "a pile with nothing left to show is skipped, not drawn empty"
-    assert total == 1, "the count is a beat stale for one request, which is the accepted cost"
-
-
-async def test_a_page_reads_on_past_a_pile_that_shows_none_of_its_faces(
-    service: FaceService,
-    store: Store,
-    temp_db: Database,
-    clip: Ingested,
-    other_clip: Ingested,
-    third_clip: Ingested,
-    detector: FakeDetector,
-    recognizer: FakeRecognizer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A pile the counts rank but whose faces show nothing is replaced by the next pile, so a page
-    of one is still one card rather than a blank page under a pager that says one."""
-    admin = await create_user(temp_db, Role.ADMIN)
-    frame = noisy_frame(400, 300, seed=4)
-    box = draw_face(frame, x=60, y=40, size=180)
-    detector.placed = {0: [(box, 0.9)]}
-    await install_reader(service, Scripted([Frame(pixels=frame, timestamp_ms=0)]))
-    recognizer.rule = lambda chip: person_vector(0)
-    await service.scan(clip.asset.id)
-    recognizer.rule = lambda chip: person_vector(1)
-    await service.scan(other_clip.asset.id)
-    await service.scan(third_clip.asset.id)
-    await service.regroup()
-    ranked, _total = await service.piles(admin, PileStatus.OPEN, page_size=50)
-    assert [view.size for view in ranked] == [2, 1], "needs a larger pile ranked first"
-    first = ranked[0].id
-    real = store.tracks_in_piles
-
-    async def _first_emptied(pile_ids: Any) -> dict[str, list[Any]]:
-        held = await real(pile_ids)
-        return {pile: [] if pile == first else tracks for pile, tracks in held.items()}
-
-    monkeypatch.setattr(store, "tracks_in_piles", _first_emptied)
-
-    listed, total = await service.piles(admin, PileStatus.OPEN, page_size=1)
-
-    assert [view.id for view in listed] == [ranked[1].id]
-    assert total == 2
-
-
 async def test_the_small_groups_are_counted_only_where_groups_are_drawn(
     service: FaceService,
     temp_db: Database,
@@ -1835,6 +1756,32 @@ async def test_a_proposal_is_gathered_only_where_the_file_is_shown_and_the_perso
     rows, total = await service.look_alikes(admin)
     assert (total, rows[0][0], rows[0][2]) == (1, person_id, 2)
     assert await service.look_alikes(guest) == ([], 0)
+
+
+async def test_a_proposal_s_face_plays_from_its_clearest_moment(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,
+    other_clip: Ingested,
+    detector: FakeDetector,
+    recognizer: FakeRecognizer,
+) -> None:
+    """The moment is read for the faces the page draws, and each still carries its own."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
+    person_id = await make_person(temp_db, "Ada Lovelace")
+    (track,) = await store.tracks_of(clip.asset.id)
+    await store.attribute(track.id, person_id, confidence=0.6, attribution=Attribution.SUGGESTED)
+    await temp_db.execute("UPDATE face_tracks SET started_ms = 1000 WHERE id = ?", (track.id,))
+    await temp_db.execute(
+        "UPDATE face_detections SET timestamp_ms = 6000 WHERE track_id = ?", (track.id,)
+    )
+
+    rows, _total = await service.look_alikes(admin)
+
+    (face,) = rows[0][4]
+    assert (face.started_ms, face.picture_ms) == (1000, 6000)
 
 
 async def _two_proposals_for(

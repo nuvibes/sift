@@ -16,7 +16,7 @@ interface KeptFile {
 
 /** A wall put away: the saved-wall shape, plus each cell's file, place and shuffle. */
 export interface KeptWall {
-	preset: { layout: string; shape: StoredShape; strip: number; cells: SavedCell[] };
+	preset: { layout: string; shape: StoredShape; cells: SavedCell[] };
 	playing: (KeptFile | null)[];
 	focused: number;
 	/* Whether the vault was open. A wall kept over an open vault is not taken up once it has shut. */
@@ -69,15 +69,10 @@ function readWall(value: unknown): KeptWall | null {
 	if (typeof value !== 'object' || value === null) return null;
 	const { preset, playing, focused } = value as Record<string, unknown>;
 	if (typeof preset !== 'object' || preset === null || !Array.isArray(playing)) return null;
-	const { layout, shape, strip, cells } = preset as Record<string, unknown>;
+	const { layout, shape, cells } = preset as Record<string, unknown>;
 	if (typeof layout !== 'string' || !Array.isArray(cells) || !cells.every(isCell)) return null;
 	return {
-		preset: {
-			layout,
-			shape: shape as StoredShape,
-			strip: typeof strip === 'number' ? strip : 0,
-			cells
-		},
+		preset: { layout, shape: shape as StoredShape, cells },
 		playing: playing.map(readFile),
 		focused: typeof focused === 'number' ? focused : 0,
 		vaultOpen: false

@@ -87,4 +87,6 @@ async def test_a_folders_files_cost_the_admin_the_folder_not_the_library(
     await temp_db.execute("ANALYZE")
     after = await _read(temp_db, actors.admin, folder)
     assert before[1:] == after[1:] == (3, sorted(inside))
-    assert after[0] == before[0]
+    # Under the larger library's statistics the page seeks its files by id and sorts them, a step
+    # for each file of the folder; the 400 files outside it add none.
+    assert 0 <= after[0] - before[0] <= len(inside), (before[0], after[0])

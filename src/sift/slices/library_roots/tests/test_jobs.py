@@ -25,6 +25,8 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import verify_ingress
 from sift.kernel.jobs import (
+    STOP_TO_CANCEL,
+    JobCanceled,
     JobContext,
     JobQueue,
     JobState,
@@ -1844,7 +1846,14 @@ async def test_a_machine_started_library_scan_leaves_its_parts_at_the_ordinary_p
     assert [one.priority for one in page.jobs] == [DEFAULT_PRIORITY]
 
 
-async def _sweep_one_gone_copy(tmp_path: Path, *, marked: bool, copies: int = 1) -> list[int]:
+async def _sweep_one_gone_copy(
+    tmp_path: Path,
+    *,
+    marked: bool,
+    copies: int = 1,
+    canceled_after: int | None = None,
+    writes: list[int] | None = None,
+) -> list[int]:
     """Sweep a root holding copies that are not on the disk, with `mark_many_missing` answering
     every one or none as `marked`; the size of each write.
 
@@ -1852,13 +1861,19 @@ async def _sweep_one_gone_copy(tmp_path: Path, *, marked: bool, copies: int = 1)
     real passes racing over one root cannot be ordered on demand, and the one fact that matters
     (the write found the row already missing) is exactly what `mark_many_missing` returns.
     """
-    writes: list[int] = []
+    writes = [] if writes is None else writes
+    read = 0
 
     async def locations(root_id: str, *, under: str) -> Any:
+        nonlocal read
         for n in range(copies):
+            read += 1
             yield SimpleNamespace(
                 id=f"copy-{n}", rel_path=f"holiday-{n}.mp4", inside_an_archive=False
             )
+
+    def stopping() -> str | None:
+        return STOP_TO_CANCEL if canceled_after is not None and read > canceled_after else None
 
     async def path_of(copy: Any) -> Path:
         return tmp_path / str(copy.rel_path)
@@ -1870,9 +1885,24 @@ async def _sweep_one_gone_copy(tmp_path: Path, *, marked: bool, copies: int = 1)
     context = SimpleNamespace(
         library=SimpleNamespace(iter_locations_in_root=locations),
         content=SimpleNamespace(path_of=path_of, mark_many_missing=mark_many_missing),
+        stopping=stopping,
+        called_off=lambda: stopping() is not None,
+        job=SimpleNamespace(id="the-scan"),
     )
     await sweeping._sweep(context, root_id="a-root", root_abs=tmp_path, under="", seen=set())  # type: ignore[arg-type]
     return writes
+
+
+async def test_a_sweep_canceled_part_way_stops_at_the_next_row_keeping_its_marks(
+    tmp_path: Path,
+) -> None:
+    writes: list[int] = []
+    with pytest.raises(JobCanceled):
+        await _sweep_one_gone_copy(
+            tmp_path, marked=True, copies=450, canceled_after=250, writes=writes
+        )
+    # The first page was written before the cancel; nothing after the row it was heard at.
+    assert writes == [200]
 
 
 async def test_a_moved_folder_s_old_copies_are_marked_missing_a_page_to_a_write(

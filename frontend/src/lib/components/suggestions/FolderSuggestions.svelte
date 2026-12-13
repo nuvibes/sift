@@ -31,6 +31,11 @@
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { thumbUrl } from '$lib/entity/art';
 	import { cropUrl, blankOnRefusal } from '$lib/people/faces.svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { whenNear } from '$lib/grid/near';
+
+	/* The pictures asked for, by row or file: those that have come near the screen. */
+	const near = new SvelteSet<string>();
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
@@ -336,10 +341,13 @@
 									the crop may be kept.
 									-->
 									<img
-										src={cropUrl({ track_id: row.face_id, art: row.face_art })}
+										src={near.has(row.id)
+											? cropUrl({ track_id: row.face_id, art: row.face_art })
+											: undefined}
 										alt=""
-										loading="lazy"
+										decoding="async"
 										onerror={blankOnRefusal}
+										{@attach whenNear(() => near.add(row.id))}
 									/>
 								{:else}
 									<span class="vacant"><Icon name="person" size={20} /></span>
@@ -411,9 +419,12 @@
 													(`ProposalView.art`).
 													-->
 													<img
-														src={thumbUrl({ id: assetId, art: row.art?.[assetId] ?? null })}
+														src={near.has(`${row.id}:${assetId}`)
+															? thumbUrl({ id: assetId, art: row.art?.[assetId] ?? null })
+															: undefined}
 														alt=""
-														loading="lazy"
+														decoding="async"
+														{@attach whenNear(() => near.add(`${row.id}:${assetId}`))}
 													/>
 												</Pressable>
 											{/each}

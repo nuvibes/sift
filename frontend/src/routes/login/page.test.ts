@@ -7,7 +7,10 @@ const asked = vi.hoisted(() => ({
 	refuse: null as null | ((why: Error) => void)
 }));
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => undefined) }));
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(async () => undefined),
+	preloadCode: vi.fn(async () => undefined)
+}));
 vi.mock('$lib/shell/session.svelte', () => ({
 	session: { isSignedIn: false },
 	needsSetup: vi.fn(

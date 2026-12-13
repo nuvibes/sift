@@ -6,11 +6,18 @@ from __future__ import annotations
 
 import functools
 import json
-from collections.abc import Callable
+import weakref
 from dataclasses import dataclass
 
 from sift.kernel.content.presence import HAS_A_PRESENT_COPY
-from sift.kernel.db import Connection, Database, PointRead, point_read, register_schema_invariant
+from sift.kernel.db import (
+    Connection,
+    Database,
+    PointRead,
+    before_commit,
+    point_read,
+    register_schema_invariant,
+)
 from sift.kernel.ledger import MOST_SUBJECTS, Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
@@ -108,9 +115,11 @@ _PREFIX = "default_cover_"
 # --- the templates
 
 #: The first file under the entity with a copy there to read, joined to `assets` so a file being
-#: deleted is never chosen.
+#: deleted is never chosen. CROSS JOIN: the entity's filings drive, in the order of their index,
+#: whatever the statistics say of the kinds of file; driven from every image instead, a pick costs
+#: the library.
 _FIRST = (
-    "SELECT m.asset_id FROM {{MEMBERSHIP}} JOIN assets a ON a.id = m.asset_id"
+    "SELECT m.asset_id FROM {{MEMBERSHIP}} CROSS JOIN assets a ON a.id = m.asset_id"
     " WHERE {{BELONGS}} AND {{PICTURE}} AND {{PRESENT}}{{KEPT}} ORDER BY {{ORDER}}, m.asset_id"
     " LIMIT 1"
 )
@@ -131,11 +140,31 @@ INDEXES = (
 )
 
 #: Whether the file is in somebody's Hidden: then it is the cover only where every file under the
-#: entity is.
+#: entity is. Users first (CROSS JOIN keeps the order): one seek per user into the concealed rows;
+#: the other way round, every concealed row in the library is walked for each file asked about.
 _IN_HIDDEN = (
-    "EXISTS (SELECT 1 FROM users u JOIN viewer_assets v"
+    "EXISTS (SELECT 1 FROM users u CROSS JOIN viewer_assets v"
     " ON v.user_id = u.id AND v.asset_id = {{FILE}} AND v.concealed = 1)"
 )
+
+#: The files whose place in somebody's Hidden moved in this write, so the picks they can move are
+#: made again once, when the write ends (`pick_again_once`); empty between writes. No foreign key:
+#: nothing in it outlives its write. No key either: a row is an append, so a hide of a whole library
+#: records its files at the cost of a scan; a file recorded twice is read once, as a set.
+CREATE_OWED = "CREATE TABLE IF NOT EXISTS default_cover_owed (asset_id TEXT NOT NULL)"
+_DROP_OWED = "DROP TABLE IF EXISTS default_cover_owed"
+
+_OWE = "INSERT INTO default_cover_owed (asset_id) VALUES ({{FILE}})"
+
+#: Everything of one kind a recorded file is filed under, the recorded files driving.
+_OWED_ENTITIES = (
+    "SELECT f.{{COLUMN}} FROM default_cover_owed o CROSS JOIN {{FILED_ON}} f"
+    " ON f.asset_id = o.asset_id"
+)
+
+_ANY_OWED = "SELECT 1 FROM default_cover_owed LIMIT 1"
+_CLEAR_OWED = "DELETE FROM default_cover_owed"
+_HOLDS_OWED = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'default_cover_owed'"
 
 _EMPTY = (
     "{{ROW}}.cover_asset_id IS NULL AND {{ROW}}.cover_upload_id IS NULL"
@@ -295,29 +324,32 @@ def _kind_triggers(kind: _Kind, hidden: bool) -> dict[str, str]:
     return triggers
 
 
-def _hidden_triggers(picked_again: Callable[[str], tuple[str, ...]]) -> dict[str, str]:
-    """The triggers on the stored verdict: a file going into Hidden, out of it, or out of sight."""
+def _hidden_triggers() -> dict[str, str]:
+    """The triggers on the stored verdict: a file going into Hidden, out of it, or out of sight is
+    recorded, and the picks it can move are made again once when the write ends
+    (`pick_again_once`). Made again per row, hiding a person of thousands of files walked her
+    files once for each of them."""
     triggers: dict[str, str] = {}
     # Only a row whose concealment moved fires anything.
     triggers[_PREFIX + "hidden_moved"] = _trigger(
         _PREFIX + "hidden_moved",
         "UPDATE OF concealed",
         "viewer_assets",
-        picked_again("NEW.asset_id"),
+        (splice(_OWE, FILE="NEW.asset_id"),),
         when="NEW.concealed IS NOT OLD.concealed",
     )
     triggers[_PREFIX + "hidden_new"] = _trigger(
         _PREFIX + "hidden_new",
         "INSERT",
         "viewer_assets",
-        picked_again("NEW.asset_id"),
+        (splice(_OWE, FILE="NEW.asset_id"),),
         when="NEW.concealed = 1",
     )
     triggers[_PREFIX + "hidden_gone"] = _trigger(
         _PREFIX + "hidden_gone",
         "DELETE",
         "viewer_assets",
-        picked_again("OLD.asset_id"),
+        (splice(_OWE, FILE="OLD.asset_id"),),
         when="OLD.concealed = 1",
     )
     return triggers
@@ -374,7 +406,7 @@ def _statements(hidden: bool = True) -> _Statements:
         when="NEW.media_type IS NOT OLD.media_type",
     )
     if hidden:
-        triggers.update(_hidden_triggers(picked_again))
+        triggers.update(_hidden_triggers())
     return _Statements(
         triggers=triggers,
         drop_triggers=tuple(splice(_DROP_TRIGGER, NAME=name) for name in triggers),
@@ -422,7 +454,10 @@ async def fill_every_empty(connection: Connection) -> dict[str, int]:
 
 
 async def _make_triggers(connection: Connection) -> None:
-    for ddl in _statements(await _reads_hidden(connection)).triggers.values():
+    hidden = await _reads_hidden(connection)
+    if hidden:
+        await connection.execute(CREATE_OWED)
+    for ddl in _statements(hidden).triggers.values():
         await connection.execute(ddl)
 
 
@@ -612,6 +647,70 @@ def _pick_again(kind: _Kind, who: str, tail: str = "") -> str:
     )
 
 
+@functools.cache
+def _picks_owed() -> tuple[str, ...]:
+    """Each kind's pick made again for everything filed with a file recorded in this write."""
+    return tuple(
+        _pick_again(
+            kind,
+            f"{kind.table}.id IN ("
+            + splice(
+                _OWED_ENTITIES,
+                COLUMN=kind.entity_of_new.removeprefix("NEW."),
+                FILED_ON=kind.filed_on,
+            )
+            + ")",
+        )
+        for kind in _KINDS
+    )
+
+
+#: The connections known to hold `default_cover_owed`, so a write that moved nothing in Hidden
+#: costs one read.
+_HOLDING: weakref.WeakSet[Connection] = weakref.WeakSet()
+
+
+async def pick_again_once(connection: Connection) -> None:
+    """Before a write commits: the pick of everything filed with a file whose place in Hidden
+    moved in it, made again once however many of its files moved. One read when none moved."""
+    if connection not in _HOLDING:
+        if not await connection.execute_fetchall(_HOLDS_OWED):
+            return
+        _HOLDING.add(connection)
+    if not await connection.execute_fetchall(_ANY_OWED):
+        return
+    for statement in _picks_owed():
+        await connection.execute(statement)
+    await connection.execute(_CLEAR_OWED)
+
+
+before_commit(pick_again_once)
+
+
+async def picked_once_per_write(connection: Connection) -> None:
+    """Catalog version 95: a file moving in or out of Hidden is recorded, and the picks it can
+    move are made again once when its write ends; whether a file is hidden is asked per user."""
+    for statement in drop_triggers():
+        await connection.execute(statement)
+    await _make_triggers(connection)
+
+
+async def picks_walk_their_filings(connection: Connection) -> None:
+    """Catalog version 96: each pick is driven from the entity's filings (`_FIRST`)."""
+    for statement in drop_triggers():
+        await connection.execute(statement)
+    await _make_triggers(connection)
+
+
+async def owed_without_a_key(connection: Connection) -> None:
+    """Catalog version 97: the recorded files kept without a key (`CREATE_OWED`); the table is
+    empty between writes, so it is made again."""
+    for statement in drop_triggers():
+        await connection.execute(statement)
+    await connection.execute(_DROP_OWED)
+    await _make_triggers(connection)
+
+
 async def out_of_hidden(connection: Connection) -> dict[str, int]:
     """Catalog version 89: the rule picks again wherever its pick is a hidden file and an unhidden
     one is there."""
@@ -658,6 +757,8 @@ async def keep_true(connection: Connection) -> None:
             await connection.execute(statement)
         await _make_triggers(connection)
         await fill_every_empty(connection)
+    # What a write that went round the hook (a migration's own connection) left recorded.
+    await pick_again_once(connection)
 
 
 register_schema_invariant("catalog_default_covers", keep_true)

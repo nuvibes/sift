@@ -203,6 +203,9 @@ class _Build:
     new: _Ids
     rows: _Rows
     described: list[bytes]
+    #: How many times the usual rows of the signed-in users' own the library carries: the admin's
+    #: hearts, views and ratings, and the share of the files each guest is shown.
+    viewer_rows: float = 1.0
 
     def catalog(self, table: str, count: int, word: str) -> list[str]:
         ids = [self.new() for _ in range(count)]
@@ -259,12 +262,12 @@ class _Files:
     asset_people: list[tuple[str, str]]
 
 
-def _plan(files: int, seed: int) -> tuple[_Rows, dict[str, Any]]:
+def _plan(files: int, seed: int, viewer_rows: float = 1.0) -> tuple[_Rows, dict[str, Any]]:
     """Every row of the library, decided before anything is written."""
     rng = random.Random(seed)  # noqa: S311 (reproducible, not secret)
     new = _Ids(rng)
     names = _cast()
-    build = _Build(files, rng, new, _Rows([]), _embeddings(rng))
+    build = _Build(files, rng, new, _Rows([]), _embeddings(rng), viewer_rows)
     tree = _folders(build)
     catalogs = _catalogs(build, names)
     made = _files(build, seed, tree, catalogs)
@@ -601,7 +604,9 @@ def _decisions(build: _Build, admin: str, people: list[str], asset_ids: list[str
                 EPOCH - n,
                 EPOCH,
             )
-            for n, aid in enumerate(build.sample(FILE_STATES_PER_FILE, asset_ids))
+            for n, aid in enumerate(
+                build.sample(FILE_STATES_PER_FILE * build.viewer_rows, asset_ids)
+            )
         ],
     )
 
@@ -620,7 +625,7 @@ def _grants(
         seen = 0
         order = roots[g:] + roots[:g]
         for root in order:
-            if seen >= GUEST_SHARE * len(locations):
+            if seen >= min(GUEST_SHARE * build.viewer_rows, 1) * len(locations):
                 break
             grants.append((new(), "root", root, guest, "share", EPOCH))
             seen += root_files[root]
@@ -694,11 +699,14 @@ def _shared_folder(folders: list[_Folder], locations: list[tuple[Any, ...]]) -> 
     return min(under, key=lambda fid: (abs(under[fid] - wanted), fid))
 
 
-async def fixture_library(files: int, seed: int, into: Path) -> FixtureLibrary:
+async def fixture_library(
+    files: int, seed: int, into: Path, viewer_rows: float = 1.0
+) -> FixtureLibrary:
     """Build a library of `files` files at `into` (a database file): the schema by its own
-    migrations, every row by the plan above, the stored answers by the backfill."""
+    migrations, every row by the plan above, the stored answers by the backfill. `viewer_rows`
+    multiplies the users' own rows alone (`_Build.viewer_rows`)."""
     started = time.perf_counter()
-    rows, ids = await asyncio.to_thread(_plan, files, seed)
+    rows, ids = await asyncio.to_thread(_plan, files, seed, viewer_rows)
     database = Database(into, readers=1)
     await database.connect()
     try:

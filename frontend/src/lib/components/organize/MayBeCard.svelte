@@ -156,7 +156,8 @@
 	}
 </script>
 
-<DecisionCard opens={herInput} detailLines={2}>
+<!-- The question links to her Needs your input when the "and N more" link is not drawn. -->
+<DecisionCard opens={herInput} linked={unseen === 0} detailLines={2}>
 	<!-- Each block opens its group's review, face by face. -->
 	<div class="strips" class:pair={shown.length === 2} class:three={shown.length === 3}>
 		{#each shown as group (group.pile_id)}

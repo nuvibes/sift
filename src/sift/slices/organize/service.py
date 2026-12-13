@@ -19,6 +19,7 @@ from typing import Literal
 
 from sift.kernel import filenames, places
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.archives import ArchiveRefused
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.content import (
@@ -31,7 +32,7 @@ from sift.kernel.content import (
     subtree_prefix,
 )
 from sift.kernel.content.mounts import is_remote
-from sift.kernel.db import Database
+from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -154,9 +155,9 @@ def working_name(filename: str, token: str) -> str:
 
 _INSERT_MOVE = """
 INSERT INTO file_moves
-  (id, kind, location_id, asset_id, root_id, from_rel_path, from_folder_id, to_rel_path,
-   to_folder_id, moved_by, moved_by_sift, reason, moved_at, undone_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+  (id, kind, location_id, asset_id, root_id, from_root_id, from_rel_path, from_folder_id,
+   to_rel_path, to_folder_id, moved_by, moved_by_sift, reason, moved_at, undone_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
 """
 
 _MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
@@ -295,12 +296,20 @@ class Organizer:
                 "recent move first."
             )
 
-        root = await self._writable_root(location.root_id)
+        if row["asset_id"] is not None and str(row["asset_id"]) != location.asset_id:
+            raise OrganizeRefused(
+                "That file has changed since it was moved, so Sift won't put it back."
+            )
+
+        # Back into the library folder it came from, which a move between two of them changed.
+        root = await self._writable_root(await self._source_root_id(row))
+        back = str(row["from_rel_path"])
+        await self._check_way_back(root, back)
         undone = await self._relocate(
             location,
             root,
-            to_rel_path=str(row["from_rel_path"]),
-            to_folder_id=row["from_folder_id"],
+            to_rel_path=back,
+            to_folder_id=await self._folder_back(root, back, row["from_folder_id"]),
             kind=str(row["kind"]),  # type: ignore[arg-type]
             mover=actor.id,
             record=False,
@@ -309,6 +318,64 @@ class Organizer:
         await self._say(_MARK_UNDONE, (self.now(), move_id))
         log.info("organize.undone", move_id=move_id, asset_id=undone.asset_id)
         return undone
+
+    async def _source_root_id(self, row: Row) -> str:
+        """The library folder a recorded move left. A row from before that was written down is read
+        as the root of the folder it left, while that folder is known, else as its destination's."""
+        if row["from_root_id"] is not None:
+            return str(row["from_root_id"])
+        if row["from_folder_id"] is not None:
+            folder = await self._library.get_folder(str(row["from_folder_id"]))
+            if folder is not None:
+                return folder.root_id
+        return str(row["root_id"])
+
+    async def _check_way_back(self, root: Root, rel_path: str) -> None:
+        """Refuse in a sentence that is true when the file's old place cannot take it back now.
+
+        Asked first for the sentence; the move itself still claims the name, so nothing is
+        overwritten if it is taken meanwhile.
+        """
+        root_path = Path(root.abs_path)
+        if not await asyncio.to_thread(root_path.is_dir):
+            raise OrganizeRefused(
+                f"Sift can't reach the library folder '{root.name}' right now, so it can't put "
+                "the file back. Check that the drive is connected."
+            )
+        try:
+            back = check_rel_path(rel_path)
+        except ValueError as refusal:  # pragma: no cover - the column only holds checked paths
+            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+        destination = await self._confined(root_path, root_path / back)
+        if not await asyncio.to_thread(destination.parent.is_dir):
+            raise OrganizeRefused(
+                "The folder the file came from is no longer there, so Sift can't put it back."
+            )
+        if await asyncio.to_thread(os.path.lexists, destination):
+            raise OrganizeRefused(
+                f"There's already something called '{destination.name}' where the file was, so "
+                "Sift can't put it back. Move or rename that one first."
+            )
+
+    async def _folder_back(self, root: Root, rel_path: str, recorded: object) -> str | None:
+        """The folder row the file goes back under: the one recorded while it is still that folder,
+        else the one at that path now, as a scan would make it."""
+        parent = _parent_rel_path(rel_path)
+        if recorded is not None:
+            folder = await self._library.get_folder(str(recorded))
+            if folder is not None and (folder.root_id, folder.rel_path) == (root.id, parent):
+                return folder.id
+        if parent:
+            return (await self._library.upsert_folder(root.id, parent)).id
+        top = await self._library.root_folder(root.id)
+        return None if top is None else top.id
+
+    async def undoable(self, asset_id: str) -> tuple[str, MoveKind] | None:
+        """The most recent rename or move of this asset not taken back, and which of the two it was."""
+        row = await self._db.fetch_one(_LATEST_FOR_ASSET, (asset_id,))
+        if row is None:
+            return None
+        return str(row["id"]), "rename" if row["kind"] == "rename" else "move"
 
     async def naming_facts(self, asset_ids: Sequence[str]) -> dict[str, dict[str, object]]:
         """What a naming template can read about each file, by id: the kernel's own read."""
@@ -366,8 +433,8 @@ class Organizer:
 
     async def last_move(self, asset_id: str) -> str | None:
         """The id of the most recent move of this asset that has not been taken back."""
-        row = await self._db.fetch_one(_LATEST_FOR_ASSET, (asset_id,))
-        return None if row is None else str(row["id"])
+        latest = await self.undoable(asset_id)
+        return None if latest is None else latest[0]
 
     async def copies(self, asset_id: str, *, actor: Viewer) -> list[tuple[Location, str | None]]:
         """Every place this file is stored, with why that copy cannot be renamed or moved (None
@@ -500,6 +567,8 @@ class Organizer:
         Both ends are confined by their real, symlink-followed paths. The disk moves first: a failed
         index write after it leaves a file the next scan reconnects.
         """
+        if location.inside_an_archive:
+            raise OrganizeRefused(INSIDE_AN_ARCHIVE)
         # Before anything moves: the path must be one the column will store.
         try:
             to_rel_path = check_rel_path(to_rel_path)
@@ -560,6 +629,7 @@ class Organizer:
                 after.id,
                 after.asset_id,
                 after.root_id,
+                before.root_id,
                 before.rel_path,
                 before.folder_id,
                 after.rel_path,
@@ -599,6 +669,10 @@ class Organizer:
             )
 
         location = locations[0]
+        # Its path is a copy pulled out of the archive: a rename, a move or a file made beside it
+        # would act on that copy.
+        if location.inside_an_archive:
+            raise OrganizeRefused(INSIDE_AN_ARCHIVE)
         return location, await self._writable_root(location.root_id)
 
     async def _writable_root(self, root_id: str) -> Root:
@@ -624,10 +698,14 @@ class Organizer:
     async def _path_of(self, location: Location) -> Path:
         try:
             return await self._content.path_of(location)
-        except (LookupError, ValueError) as failure:
+        except (LookupError, ValueError, ArchiveRefused) as failure:
             raise OrganizeRefused(
                 "Sift can't find that file where it expects it to be."
             ) from failure
+
+
+#: Why a file stored inside an archive is never renamed, moved or written beside.
+INSIDE_AN_ARCHIVE = "This picture is inside an archive, so it keeps its name."
 
 
 def _unlink_quietly(path: Path) -> None:
@@ -647,7 +725,7 @@ def _not_for_a_batch(locations: Sequence[Location]) -> str | None:
         )
     location = locations[0]
     if location.inside_an_archive:
-        return "This picture is inside an archive, so it keeps its name."
+        return INSIDE_AN_ARCHIVE
     if location.status is not LocationStatus.PRESENT:
         return "Sift can't find that file where it expects it to be."
     return None

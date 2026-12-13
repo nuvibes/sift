@@ -14,14 +14,35 @@ from typing import NamedTuple
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.threads import on_serving_thread
 
-# Declared, not read from the machine: Windows' registry serves fonts as octet-stream.
-for _suffix, _type in (
-    (".woff2", "font/woff2"),
-    (".woff", "font/woff"),
-    (".mjs", "text/javascript"),
-    (".webmanifest", "application/manifest+json"),
-):
-    mimetypes.add_type(_type, _suffix)
+# The kinds of file the build writes, declared rather than read from the machine: Windows' registry
+# serves fonts as octet-stream and can call a script text/plain, and reading it costs every start.
+_CLIENT_TYPES: Mapping[str, str] = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".css": "text/css",
+    ".json": "application/json",
+    ".webmanifest": "application/manifest+json",
+    ".txt": "text/plain",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".ico": "image/vnd.microsoft.icon",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+}
+
+
+def media_type_of(name: str) -> str:
+    """The Content-Type a client file is served with: the build's own kinds by name, any other
+    asked of the system's table, octet-stream where nobody knows it."""
+    known = _CLIENT_TYPES.get(Path(name).suffix.lower())
+    if known is not None:
+        return known
+    return mimetypes.guess_type(name)[0] or "application/octet-stream"
+
 
 #: Where the build writes the client. Empty in a checkout until someone builds it.
 CLIENT_DIR = Path(__file__).parent / "web"

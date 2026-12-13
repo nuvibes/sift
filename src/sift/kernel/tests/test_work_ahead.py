@@ -89,10 +89,12 @@ async def test_a_run_that_ends_sends_the_next_read_to_count_again() -> None:
 
     ahead.observe(set(), {"preview": 8})
     await ahead.waiting()
+    await _turns()
     assert asked.times == 2, "a run that had ended was read from the count taken before it did"
 
     ahead.observe(set(), {"preview": 8})
     await ahead.waiting()
+    await _turns()
     assert asked.times == 2, "nothing had ended, and the library was counted again anyway"
 
 
@@ -107,6 +109,7 @@ async def test_a_run_shorter_than_the_gap_between_two_reads_still_counts_again()
     await ahead.waiting()
     ahead.observe(set(), {"preview": 6})
     await ahead.waiting()
+    await _turns()
 
     assert asked.times == 2
 
@@ -122,6 +125,7 @@ async def test_a_carrier_that_ends_counts_as_a_run_ending() -> None:
     await ahead.waiting()
     ahead.observe(set(), {"generate_file": 2})
     await ahead.waiting()
+    await _turns()
 
     assert asked.times == 2
 
@@ -135,6 +139,7 @@ async def test_an_old_answer_is_handed_out_immediately_while_one_count_runs_behi
     """A whole count on a large library is over a second, so an answer that has only grown old is
     handed out as it stands rather than waited for, and the reads that follow while the count runs
     start no count of their own."""
+    told = _told(monkeypatch)
     # A clock that stands still: a count then costs nothing, and a window of nought is always over.
     monkeypatch.setattr(work_ahead, "monotonic", _Clock().now)
     counter = _gated(answer=7)
@@ -153,6 +158,7 @@ async def test_an_old_answer_is_handed_out_immediately_while_one_count_runs_behi
     counter.gate.set()
     await _turns()
     assert await ahead.waiting() == {"thumbnail": 5}, "the count behind the read never landed"
+    assert told == [], "an answer that had only grown old was handed out as wrong"
 
 
 async def test_reads_that_arrive_while_a_count_runs_wait_for_that_one_count() -> None:
@@ -170,10 +176,13 @@ async def test_reads_that_arrive_while_a_count_runs_wait_for_that_one_count() ->
     assert counter.times == 1, "every read that arrived during the count started one of its own"
 
 
-async def test_a_read_during_the_count_after_a_run_ended_waits_for_it_rather_than_another() -> None:
-    """A run ends and the next read waits for a fresh count. A read arriving while that count runs,
-    with nothing new ended, waits for the same count: had it started another, a screen asking once
-    a second would make every count wrong before it landed and never be handed an answer."""
+async def test_a_read_after_a_run_ended_is_handed_the_last_answer_unsettled_and_never_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A whole count under an import is seconds. The read after a run ends is handed the answer it
+    has, said unsettled, while one count runs behind it; a read with nothing new ended starts no
+    other, or a screen asking once a second would make every count wrong before it landed."""
+    told = _told(monkeypatch)
     counter = _gated(answer=4)
     counter.gate.set()
     ahead = WorkAhead(fresh_for=3600.0)
@@ -184,20 +193,29 @@ async def test_a_read_during_the_count_after_a_run_ended_waits_for_it_rather_tha
     counter.gate.clear()
     counter.answer = 0
     ahead.observe(set(), {"preview": 2})
-    first = asyncio.create_task(ahead.waiting())
-    await _turns()
+    first = await asyncio.wait_for(ahead.counted(), 1.0)
     ahead.observe(set(), {"preview": 2})
-    second = asyncio.create_task(ahead.waiting())
-    await _turns()
+    second = await asyncio.wait_for(ahead.counted(), 1.0)
+    assert (first.waiting, first.settled) == ({"preview": 4}, False)
+    assert (second.waiting, second.settled) == ({"preview": 4}, False)
+    assert told == [], "the page was told to read again before the count landed"
+    # The count after the run's end is due in what the last one took, at least a second.
+    assert first.recount_in is not None and first.recount_in >= 1.0
+
     counter.gate.set()
-
-    assert list(await asyncio.gather(first, second)) == [{"preview": 0}] * 2
+    await _turns()
+    landed = await ahead.counted()
+    assert (landed.waiting, landed.settled, landed.recount_in) == ({"preview": 0}, True, None)
     assert counter.times == 2, "a read with nothing new ended started a count of its own"
+    assert told == ["jobs"], "nothing told the page the unsettled answer had been replaced"
 
 
-async def test_a_run_that_ends_during_the_count_is_counted_again_before_anyone_is_told() -> None:
-    """The count began before the run ended, so it holds the files the run has since finished. A
-    read that saw the ending waits for a count begun after it."""
+async def test_a_run_that_ends_during_the_count_is_counted_again_before_anyone_is_told(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count began before the run ended, so it holds the files the run has since finished. It
+    lands unsettled and the count after it begins at once; only that one settles the answer."""
+    told = _told(monkeypatch)
     counter = _gated(answer=4)
     counter.gate.set()
     ahead = WorkAhead(fresh_for=3600.0)
@@ -207,17 +225,184 @@ async def test_a_run_that_ends_during_the_count_is_counted_again_before_anyone_i
 
     counter.gate.clear()
     ahead.observe(set(), {"preview": 2})
-    first = asyncio.create_task(ahead.waiting())
+    await ahead.counted()
     await _turns()
     counter.answer = 0
     ahead.observe(set(), {"preview": 3})
-    second = asyncio.create_task(ahead.waiting())
+    assert not (await ahead.counted()).settled
+    counter.gate.set()
     await _turns()
+
+    landed = await ahead.counted()
+    assert (landed.waiting, landed.settled) == ({"preview": 0}, True), "handed a count too old"
+    assert counter.times == 3
+    assert told == ["jobs"]
+
+
+async def test_the_first_read_when_a_run_ends_during_the_count_gets_the_count_after_it() -> None:
+    """The first read of a process has nothing to be handed, so it waits; for a count begun after
+    the last run it saw end, never for one begun before."""
+    counter = _gated(answer=4)
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counter.count)
+    first = asyncio.create_task(ahead.counted())
+    await _turns()
+    ahead.observe(set(), {"preview": 1})
+    second = asyncio.create_task(ahead.counted())
+    await _turns()
+    counter.answer = 0
+    # Lets the first count through and holds the one after it.
+    counter.gate.set()
+    counter.gate.clear()
+    assert (await first).waiting == {"preview": 4}
+    await _turns()
+    assert not second.done(), "the read was handed the count begun before the run ended"
+
+    counter.gate.set()
+    landed = await second
+    assert (landed.waiting, landed.settled) == ({"preview": 0}, True)
+    assert counter.times == 2
+
+
+async def test_a_first_read_woken_after_the_count_it_needs_has_landed_starts_no_other() -> None:
+    counter = _gated(answer=4)
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counter.count)
+    first = asyncio.create_task(ahead.counted())
+    await _turns()
+    ahead.observe(set(), {"preview": 1})
+    second = asyncio.create_task(ahead.counted())
+    await _turns()
+    counter.answer = 0
     counter.gate.set()
 
-    assert (await second) == {"preview": 0}, "a read was handed a count taken before the run ended"
+    landed = await second
     await first
-    assert counter.times == 3
+    assert (landed.waiting, landed.settled) == ({"preview": 0}, True)
+    assert counter.times == 2, "a read started a count after the one it needed had landed"
+
+
+async def test_a_first_read_that_does_not_wait_is_answered_at_once_and_told_when_the_count_lands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Tasks page's first read after a start: nothing counted yet, said not known, one count
+    behind it however many reads arrive, and the page told to read again once it lands."""
+    told = _told(monkeypatch)
+    counter = _gated(answer=4)
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counter.count)
+
+    for _ in range(3):
+        first = await asyncio.wait_for(ahead.counted(wait=False), 1.0)
+        assert (first.known, first.settled, first.waiting, first.recount_in) == (
+            False,
+            False,
+            {},
+            None,
+        )
+        await _turns()
+    assert counter.times == 1, "a read that found the count running started another"
+    assert told == []
+
+    counter.gate.set()
+    await _turns()
+    landed = await ahead.counted(wait=False)
+    assert (landed.known, landed.settled, landed.waiting) == (True, True, {"preview": 4})
+    assert told == ["jobs"], "nothing told the page the count had landed"
+
+
+async def test_an_answer_that_only_grew_old_is_counted_again_without_telling_the_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The page asks on its own beat while work is outstanding; only an answer handed out known
+    wrong rings the bell."""
+    told = _told(monkeypatch)
+    monkeypatch.setattr(work_ahead, "monotonic", _Clock().now)
+    asked = _counting()
+    ahead = WorkAhead(fresh_for=0.0)
+    ahead.register("probe", asked.count)
+    await ahead.waiting()
+    await ahead.waiting()
+    await _turns()
+    assert asked.times == 2
+    assert told == []
+
+
+async def test_the_answer_after_each_change_settles_on_what_a_fresh_count_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Files added, a product finished, a file removed, a file failed, a task canceled and a
+    restart: after each, the answer handed out is the last count, said unsettled where a run
+    ended, and once its count lands it is what a count taken fresh says."""
+    _told(monkeypatch)
+    library = _Library(lacking={"a", "b", "c"}, live={"a"})
+    ahead = library.ahead()
+    finished = 0
+
+    async def settled_against_fresh(*, ended: bool) -> None:
+        nonlocal finished
+        before = await ahead.counted()
+        if ended:
+            finished += 1
+            ahead.observe(set(), {"preview": finished})
+            handed = await asyncio.wait_for(ahead.counted(), 1.0)
+            assert (handed.waiting, handed.settled) == (before.waiting, False)
+        await _turns()
+        now, fresh = await ahead.counted(), await library.ahead().counted()
+        assert now.settled
+        assert (now.waiting, now.standing, now.arriving) == (
+            fresh.waiting,
+            fresh.standing,
+            fresh.arriving,
+        )
+
+    await settled_against_fresh(ended=False)
+    library.lacking |= {"d", "e"}  # files added
+    await settled_against_fresh(ended=True)
+    library.lacking.discard("a")  # a product finished
+    library.live.discard("a")
+    await settled_against_fresh(ended=True)
+    library.lacking.discard("b")  # a file removed
+    await settled_against_fresh(ended=True)
+    library.failed.add("c")  # a file failed: given up on, no longer waiting
+    await settled_against_fresh(ended=True)
+    library.live.add("d")
+    await settled_against_fresh(ended=True)
+    library.live.discard("d")  # a task canceled
+    await settled_against_fresh(ended=True)
+    ahead = library.ahead()  # a restart
+    finished = 0
+    await settled_against_fresh(ended=False)
+    assert (await ahead.waiting()) == {"preview": 2}
+
+
+class _Library:
+    """Files lacking a preview, the files live jobs are about, and those given up on."""
+
+    def __init__(self, *, lacking: set[str], live: set[str]) -> None:
+        self.lacking = lacking
+        self.live = live
+        self.failed: set[str] = set()
+
+    def ahead(self) -> WorkAhead:
+        async def live_files() -> list[str]:
+            return sorted(self.live)
+
+        async def split(live: Sequence[str]) -> Split:
+            waiting = self.lacking - self.failed
+            arriving = len(waiting & set(live))
+            return Split(len(waiting), len(waiting) - arriving, {"video": arriving})
+
+        ahead = WorkAhead(fresh_for=3600.0, live_files=live_files)
+        ahead.register_split("preview", split)
+        return ahead
+
+
+def _told(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """What the Tasks page was told to read again about."""
+    told: list[str] = []
+    monkeypatch.setattr(work_ahead, "announce_now", lambda _audience, about: told.append(about))
+    return told
 
 
 async def test_a_count_that_costs_more_is_reused_for_longer(

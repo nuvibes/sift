@@ -359,6 +359,7 @@
 														instead={drawn.instead}
 														name={found.name}
 														decorative
+														lazy
 													/>
 													<span class="who">
 														<span class="name">{found.name}</span>

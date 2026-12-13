@@ -3,13 +3,16 @@
 	"bits-first": {
 		"absentFromGallery": 0
 	},
+	"near-pictures": {
+		"askedAtOnce": 5
+	},
 	"capped-scroller": {
 		"cappedWithoutAHeight": 0
 	},
 	"client-coverage": {
-		"untouched": 7,
-		"lines": 86.5,
-		"uncovered_lines": 5833
+		"untouched": 0,
+		"lines": 86.77,
+		"uncovered_lines": 5828
 	},
 	"state-matrix": {
 		"undrawn": 0
@@ -35,7 +38,7 @@
 		"fields": 0
 	},
 	"one-scrollbar": {
-		"ownScroll": 1
+		"ownScroll": 0
 	},
 	"settings-row": {
 		"fields": 0
@@ -51,11 +54,11 @@
 	},
 	"design-fence": {
 		"svg": 1,
-		"literal-length": 50,
+		"literal-length": 47,
 		"box": 51,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 203
+		"literal-size": 201
 	},
 	"one-time-format": {
 		"written": 0
@@ -85,7 +88,7 @@
 		},
 		"contractions": {
 			"lib/design/icon-uses-more.ts": 10,
-			"lib/design/icon-uses.ts": 19,
+			"lib/design/icon-uses.ts": 18,
 			"lib/library/AddFolder.svelte": 3,
 			"lib/library/FolderExplorer.svelte": 2,
 			"lib/library/ledger.ts": 1,
@@ -154,8 +157,17 @@
 	"button-glyphs": {
 		"glyphedNavigations": 0
 	},
+	"accessible-names": {
+		"unnamed": 0,
+		"roleless": 0
+	},
 	"settings-fields": {
 		"bare": 0
+	},
+	"sign-in-door": {
+		"bytes": 2060,
+		"scripts": 0,
+		"fonts": 0
 	},
 	"code-shape": {
 		"lib_top_level": 1,

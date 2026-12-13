@@ -3,12 +3,17 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
+from typing import Any
+
 from sift.kernel.jobs.queue_handoffs import HandOffs
 from sift.kernel.jobs.queue_rows import (
     PAUSE_WITHDRAWN,
     STOP_TO_PAUSE,
     Beat,
     JobState,
+    _check_payload,
     _fetch,
     _for_the_record,
 )
@@ -179,6 +184,10 @@ _SET_UNITS = (
 
 _SET_NOTE = (
     "UPDATE jobs SET note = ?, updated_at = ? "
+    "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
+)
+_CARRY_FORWARD = (
+    "UPDATE jobs SET payload = ?, updated_at = ? "
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
 )
 
@@ -472,6 +481,17 @@ class Settling(HandOffs):
         async with self._writing() as connection:
             rows = await _fetch(
                 connection, _SET_NOTE, (_for_the_record(note), self._now(), job_id, worker_id)
+            )
+        return bool(rows)
+
+    async def carry_forward(self, job_id: str, worker_id: str, payload: Mapping[str, Any]) -> bool:
+        """Write a running job's payload anew: the work still to do when it is handed back at a
+        stop, so its next run starts there. Fenced on the claim, and checked as `enqueue` checks."""
+        body = dict(payload)
+        _check_payload(body)
+        async with self._writing() as connection:
+            rows = await _fetch(
+                connection, _CARRY_FORWARD, (json.dumps(body), self._now(), job_id, worker_id)
             )
         return bool(rows)
 

@@ -664,17 +664,25 @@ async def test_tightening_the_level_hides_a_pair_rather_than_forgetting_it(
     await _two_near_pictures(temp_db, managed, add_file)
     await service.scan()
 
-    shown, waiting = await service.pending_counts(level=Accuracy.HIGH)
+    shown, waiting = await service.pending_counts(dials(level=Accuracy.HIGH))
     assert (shown, waiting) == (0, 1), "the pair is hidden, not gone"
 
-    shown, waiting = await service.pending_counts(level=Accuracy.LOW)
+    shown, waiting = await service.pending_counts(dials(level=Accuracy.LOW))
     assert (shown, waiting) == (1, 1)
 
 
 async def test_the_counts_and_the_page_are_filtered_the_same_way(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """The count and the page apply `_DIALS_SHOW` the same way across every dial setting."""
+    """The groups and the pairs the change list places apply `_DIALS_SHOW` the same way across
+    every dial setting, and the count shown is the groups' pairs."""
+    from sift.kernel.sql_splice import splice
+    from sift.slices.dedup.service import _DIALS_SHOW, _filter_params
+
+    shown_ids = splice(
+        "SELECT id FROM dedup_candidates WHERE status = 'pending' AND {{SHOWN}}", SHOWN=_DIALS_SHOW
+    )
+
     # Two pairs differing in both dials: stills with no running time, and videos 390 s apart.
     await _two_near_pictures(temp_db, managed, add_file)
     await _two_near_videos_of_different_lengths(temp_db, managed, add_file)
@@ -684,8 +692,9 @@ async def test_the_counts_and_the_page_are_filtered_the_same_way(
     for level in Accuracy:
         for gap in (None, 0, 1, 10_000, 10_000_000):
             read = await pairs_in(service, dials(level=level, gap=gap))
-            shown, _ = await service.pending_counts(level=level, max_duration_gap_ms=gap)
-            assert read == shown, f"the listing and the count disagree at {level}/{gap}"
+            shown, _ = await service.pending_counts(dials(level=level, gap=gap))
+            checked = len(await temp_db.fetch_all(shown_ids, _filter_params(level, gap)))
+            assert read == shown == checked, f"the groups and the count disagree at {level}/{gap}"
             seen.add((read, shown))
 
     # And the sweep really did move. Two statements that always answered the same number would
@@ -829,10 +838,10 @@ async def test_the_groups_are_kept_until_a_pair_moves(
         (group,) = await service.groups(dials())
         await service.dismiss_group(group, actor=await _an_admin(temp_db))
         assert await service.groups(dials()) == [], "a pair answered leaves the queue"
-        assert folded == 4
+        assert folded == 3, "answered from the kept grouping, its group taken out"
 
         assert await service.restore_group(group.pairs)
         assert await pairs_in(service) == 1, "and one put back returns to it"
-        assert folded == 5
+        assert folded == 3, "a whole group put back finds the kept grouping again"
     finally:
         changes.listens(None)

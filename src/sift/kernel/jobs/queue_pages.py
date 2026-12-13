@@ -422,10 +422,26 @@ class Pages(QueueCore):
             }
             total = sum(by_state.values()) if folded is None else by_state.get(folded.value, 0)
             return JobPage(jobs=[_to_job(row) for row in rows], total=total, by_state=by_state)
+        total = await self._total(params, among, leaving_out, left_out, kept_quiet)
+        return JobPage(jobs=[_to_job(row) for row in rows], total=total)
+
+    async def _total(
+        self,
+        params: Mapping[str, Any],
+        among: Sequence[str] | None,
+        leaving_out: Sequence[str],
+        left_out: str | None,
+        kept_quiet: str | None,
+    ) -> int:
+        """`list`'s total for a page of rows: the tallies where only state and type filter it."""
         if params["parent_id"] is None and params["tops_only"] is None and params["among"] is None:
             total = await self._tallied({**params, "only_types": None})
             if left_out is not None:
                 total -= await self._tallied({**params, "only_types": left_out})
+        elif params["parent_id"] is None and params["tops_only"] is None and among is not None:
+            # Only types named: the tallies again, over the named types the listing keeps.
+            named = json.dumps(sorted(set(among) - set(leaving_out)))
+            total = await self._tallied({**params, "only_types": named})
         else:
             total = await self._counted(params, left_out)
         if kept_quiet is not None:
@@ -434,8 +450,7 @@ class Pages(QueueCore):
             asked = {**params, "quiet_types": kept_quiet}
             (hushed,) = await self._db.fetch_all(_quiet_total(asked), asked)
             total -= int(hushed["total"])
-
-        return JobPage(jobs=[_to_job(row) for row in rows], total=total)
+        return total
 
     async def _tallied(self, params: Mapping[str, Any]) -> int:
         (row,) = await self._db.fetch_all(_TALLIED_TOTAL, params)

@@ -5,6 +5,7 @@
 	 */
 	import { TILE_ID } from '$lib/components/common';
 	import { cropUrl, type Sighting } from '$lib/people/faces.svelte';
+	import { whenNear } from '$lib/grid/near';
 
 	interface Props {
 		faces: Sighting[];
@@ -52,6 +53,10 @@
 
 	const sweepable = $derived(sweepId ? { [TILE_ID]: sweepId } : {});
 
+	/* The crops are asked for once the row nears the screen; until then each cell holds its room. */
+	let near = $state(false);
+	const nearing = whenNear(() => (near = true));
+
 	/* The counter takes a cell, so it counts the cap LESS ONE. */
 	const standing = $derived(Math.max(faces.length, total ?? 0));
 	const hidden = $derived(most !== undefined && standing > most ? standing - (most - 1) : 0);
@@ -79,9 +84,10 @@
 		onpointercancel={onpointerup}
 		{onclickcapture}
 		{oncontextmenu}
+		{@attach nearing}
 	>
 		{#each shown as face (face.track_id)}
-			<img src={cropUrl(face)} alt="" loading="lazy" />
+			<img src={near ? cropUrl(face) : undefined} alt="" decoding="async" />
 		{/each}
 		{#if hidden > 0}
 			<span class="more">+{hidden.toLocaleString()}</span>
@@ -97,9 +103,10 @@
 		class:rows={most !== undefined}
 		class:across-2={across === 2}
 		class:across-3={across === 3}
+		{@attach nearing}
 	>
 		{#each shown as face (face.track_id)}
-			<img src={cropUrl(face)} alt="" loading="lazy" />
+			<img src={near ? cropUrl(face) : undefined} alt="" decoding="async" />
 		{/each}
 		{#if hidden > 0}
 			<span class="more">+{hidden.toLocaleString()}</span>

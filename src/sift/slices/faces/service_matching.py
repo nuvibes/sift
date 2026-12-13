@@ -7,9 +7,11 @@ recorded with a way to take it back.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 
 from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person, matched_sentence
 from sift.kernel.audience import EVERY_ADMIN
@@ -18,8 +20,8 @@ from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.kernel.workbench import payload_held
-from sift.slices.faces import matching, tuning
-from sift.slices.faces.models import AskedBy, Attribution
+from sift.slices.faces import matching, regroup_asks, tuning
+from sift.slices.faces.models import AskedBy, Attribution, Match
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, STOPPED_ASKING
 from sift.slices.faces.service_base import Configured
 from sift.slices.faces.service_learning import LearningMixin, _matched_payload
@@ -316,13 +318,15 @@ class MatchingMixin(LearningMixin):
         comparison was; the file is the caller's.
         """
         attached: dict[str, list[tuple[str, float]]] = {}
-        gallery = await self._gallery_for(configured.groups, configured.recognizer)
+        held = await self._references_for(configured.groups, configured.recognizer)
+        gallery = held.gallery
         if len(gallery) == 0:
             return attached
-        rejections = await self._store.rejections()
-        # How well Sift knows each person decides the bar (`tuning.bar_for`): once per file, over
-        # the pictures THIS model measured, the ones the gallery was built from.
-        counts = await self._store.reference_counts(recognizer=configured.recognizer)
+        # Only these faces' refusals: the file's, never the library's.
+        rejections = await self._store.rejections_of(track_ids)
+        # How well Sift knows each person decides the bar (`tuning.bar_for`), over the pictures
+        # THIS model measured: counted from the very rows the gallery was built from.
+        counts = held.counts
         answered = (
             (await self._store.answered_by_folders([asset_id])).get(asset_id, frozenset())
             if asset_id is not None
@@ -381,7 +385,8 @@ class MatchingMixin(LearningMixin):
         """
         await self._require_enabled()
         configured = await self.configuration()
-        gallery = await self._gallery_for(configured.groups, configured.recognizer)
+        held = await self._references_for(configured.groups, configured.recognizer)
+        gallery = held.gallery
         if len(gallery) == 0:
             return 0
 
@@ -389,7 +394,7 @@ class MatchingMixin(LearningMixin):
         ignored = await self._store.ignored_track_ids()
         # The bar belongs to the person a match lands on, counted over this model's pictures, as
         # `_attribute` reads it; once for the whole pass.
-        counts = await self._store.reference_counts(recognizer=configured.recognizer)
+        counts = held.counts
         # Who Sift knows from enough confirmed faces to name a group's question and to learn from
         # its own names, read once for the pass.
         confirmed = await self._store.confirmed_reference_counts(recognizer=configured.recognizer)
@@ -398,15 +403,19 @@ class MatchingMixin(LearningMixin):
         # 1. The questions standing, judged again.
         questions = {one.track_id: one for one in await self._store.asked(configured.recognizer)}
         answered = await self._store.answered_by_folders(one.asset_id for one in questions.values())
-        rulings = _judge_questions(
-            questions.values(),
-            ignored=ignored,
-            gallery=gallery,
-            rejections=rejections,
-            counts=counts,
-            named_from_groups=names_groups(confirmed, gallery),
-            configured=configured,
-            answered=answered,
+        # Every question against everybody, so in a thread: requests are answered meanwhile.
+        rulings = await asyncio.to_thread(
+            partial(
+                _judge_questions,
+                list(questions.values()),
+                ignored=ignored,
+                gallery=gallery,
+                rejections=rejections,
+                counts=counts,
+                named_from_groups=names_groups(confirmed, gallery),
+                configured=configured,
+                answered=answered,
+            )
         )
         tally.questions_landed(rulings, questions, await self._store.restate(rulings))
         # 2. EVERY FACE NOBODY IS ON, including the questions step 1 stopped asking.
@@ -459,19 +468,35 @@ class MatchingMixin(LearningMixin):
         """Step 2 of a re-match: every face nobody is on compared with everybody, into `tally`."""
         fresh: dict[str, tuple[str, float]] = {}
         rulings: list[Ruling] = []
-        unnamed = await self._store.unattributed(configured.recognizer)
-        answered = await self._store.answered_by_folders(asset_id for _, asset_id, _ in unnamed)
-        for track_id, asset_id, vector in unnamed:
-            if track_id in ignored:
-                continue
-            match = matching.best_match(
-                vector,
-                gallery,
-                rejected=rejections.get(track_id, ()),
-                floor=configured.suggest_above,
+        unnamed = await self._store.unattributed_block(configured.recognizer)
+        answered = await self._store.answered_by_folders(unnamed.asset_ids)
+        rows = [at for at, track_id in enumerate(unnamed.track_ids) if track_id not in ignored]
+        best: list[int] = []
+        how_sure: list[float] = []
+        if rows:
+            # In the preparation pool, by `matching.best_match` itself: a face at a time over
+            # every unnamed face is seconds of arithmetic the requests would otherwise wait on.
+            answer = await regroup_asks.ask(
+                regroup_asks.MATCHED,
+                unnamed.vectors,
+                {
+                    "people": list(gallery.people),
+                    "vectors": gallery.vectors,
+                    "floor": configured.suggest_above,
+                    "rejected": [
+                        [position, sorted(rejections[unnamed.track_ids[at]])]
+                        for position, at in enumerate(rows)
+                        if rejections.get(unnamed.track_ids[at])
+                    ],
+                },
+                rows=rows,
             )
-            if match is None:
+            best, how_sure = answer["best"].tolist(), answer["confidence"].tolist()
+        for position, at in enumerate(rows):
+            if best[position] < 0:
                 continue
+            track_id, asset_id = unnamed.track_ids[at], unnamed.asset_ids[at]
+            match = Match(person_id=gallery.people[best[position]], confidence=how_sure[position])
             # After the match, by the same function `_attribute` asks: the bar is the person's.
             outcome = matching.verdict(
                 match,

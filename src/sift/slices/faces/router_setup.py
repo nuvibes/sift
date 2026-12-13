@@ -23,6 +23,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import refused_over
 from sift.kernel.db import Database
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.serving import face_version
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.faces.jobs import (
@@ -82,8 +83,11 @@ async def face_settings_state(
     server. `enabled` and `ready` are two fields, so a fresh install reads as waiting for a
     download rather than broken."""
     configured = await service.configuration()
-    never_scanned, scanned_before = await service.backlog()
+    # Off the kept counts, so a poll never waits on a walk of the library while they are built.
+    backlog = await service.backlog_kept()
+    never_scanned, scanned_before = backlog or (0, 0)
     return FaceSettingsView(
+        counted=backlog is not None,
         enabled=await service.enabled(),
         ready=await service.ready(),
         family=configured.family,
@@ -207,41 +211,43 @@ async def known_people(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     q: Annotated[str, Query(max_length=120)] = "",
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int | None, Query(ge=1, le=MAX_PAGE_SIZE)] = None,
 ) -> KnownPeople:
     """Who Sift can already recognize, searchable by name: People with reference faces.
 
     Admin-only, since the gallery is curation; held to the People wall, so somebody a shut vault
-    holds back is not named.
+    holds back is not named. `offset` and `limit` take a page, everyone by default; `total` and
+    `shareable` count everyone matching either way.
     """
     if not await service.enabled():
         raise _off()
-    listed = await service.roster(q)
-    shown = await access.visible_people(viewer, [one[0] for one in listed])
-    found = [one for one in listed if one[0] in shown]
-    created_from = await service.created_from([one[0] for one in found])
+    page = await access.known_people_page(viewer, name=q, offset=offset, limit=limit)
+    created_from = await service.created_from([person.id for person, _, _ in page.people])
     art = face_version(viewer.cache_stamp)
     return KnownPeople(
         items=[
             KnownPerson(
-                id=person_id,
-                name=name,
+                id=person.id,
+                name=person.name,
                 faces=faces,
                 verdict=band_of(faces),
                 starters=starters,
                 # Her picture, as the People wall reads it for this viewer: withheld with the file.
-                cover_asset_id=shown[person_id].cover_asset_id,
-                cover_upload_id=shown[person_id].cover_upload_id,
-                cover_at_ms=shown[person_id].cover_at_ms,
-                cover_frame=shown[person_id].cover_frame,
-                cover_track_id=shown[person_id].cover_track_id,
+                cover_asset_id=person.cover_asset_id,
+                cover_upload_id=person.cover_upload_id,
+                cover_at_ms=person.cover_at_ms,
+                cover_frame=person.cover_frame,
+                cover_track_id=person.cover_track_id,
                 art=art,
-                keep_local=shown[person_id].keep_local,
-                keep_from_swaps=shown[person_id].keep_from_swaps,
-                from_fingerprints=created_from.get(person_id),
+                keep_local=person.keep_local,
+                keep_from_swaps=person.keep_from_swaps,
+                from_fingerprints=created_from.get(person.id),
             )
-            for person_id, name, faces, starters in found
+            for person, faces, starters in page.people
         ],
-        total=len(found),
+        total=page.total,
+        shareable=page.shareable,
     )
 
 

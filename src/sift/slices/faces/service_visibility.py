@@ -236,8 +236,37 @@ class VisibilityMixin(FaceServiceBase):
         track = await self._store.track(track_id)
         if track is None:
             return None
-        view = await self._repository.get_asset(viewer, track.asset_id)
-        if view is None or not await self._repository.can_view(viewer, track.asset_id):
+        return await self._see_file(viewer, track.asset_id)
+
+    async def see_crop(self, viewer: Viewer, track_id: str) -> tuple[FaceVisibility, str] | None:
+        """`see_face` and the stored picture of the face it is cut from, in two reads: the
+        appearance with its clearest face, then the file's own scoped read. None alike for an
+        unknown track, a file this viewer may not open and an appearance with no face left."""
+        found = await self._store.crop_of(track_id)
+        if found is None:
+            return None
+        asset_id, crop_path = found
+        seen = await self._see_file(viewer, asset_id)
+        if seen is None or crop_path is None:
+            return None
+        return seen, crop_path
+
+    async def _see_file(self, viewer: Viewer, asset_id: str) -> FaceVisibility | None:
+        """Whether this viewer may have the file's content, and whether it is in their vault.
+
+        One scoped read answers both: the file's row comes back exactly where the viewer may know
+        it exists, and a row that is not concealed, or is concealed with Hidden open, is one they
+        may have (`can_view`). Only a concealed file with Hidden shut asks `can_view` itself,
+        which refuses it, so the refusal is logged where it always was.
+        """
+        view = await self._repository.get_asset(viewer, asset_id)
+        if view is None:
+            return None
+        if (
+            view.concealed
+            and not viewer.show_hidden
+            and not await self._repository.can_view(viewer, asset_id)
+        ):
             return None
         return FaceVisibility(concealed=view.concealed)
 

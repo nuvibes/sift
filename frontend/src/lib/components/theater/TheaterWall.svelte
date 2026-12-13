@@ -20,7 +20,7 @@
 	import StallBar, { LEAST_FOR_THE_BAR } from './StallBar.svelte';
 	import type { CellEcho } from '$lib/theater/echoes';
 	import { area, template } from '$lib/theater/layouts';
-	import { feedHeight, stripHeight } from '$lib/theater/fit';
+	import { feedHeight } from '$lib/theater/fit';
 	import { FILTERS_PANEL, screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { EDGE_BAND, stage } from '$lib/components/shell/stage.svelte';
 	import { mini } from '$lib/player/mini.svelte';
@@ -82,7 +82,7 @@
 	/** Whether something has happened here recently: the clock every surface now runs. */
 	let stirred = $state(true);
 
-	/** Whether the pointer is at the top or the bottom of the wall. Only Center stage reads it. */
+	/** Whether the pointer is at the top or the bottom of the wall. */
 	let atAnEdge = $state(false);
 
 	/** Whether the pointer is on the bar itself, or in something the bar has opened. */
@@ -248,27 +248,11 @@
 	/* Unmeasured at the first paint, the bar is simply there rather than flickering in. */
 	const roomForTheBar = $derived(boxWide === 0 || boxWide >= LEAST_FOR_THE_BAR);
 
-	const hasStrip = $derived(wall.previews.length > 0 && !mini.wall);
-
 	/** The band kept under the pictures for the bar: its height, its float, and the top's gap again. */
 	const band = $derived(roomForTheBar ? barRoom + STEP + GAP : 0);
 
-	/* Without a strip the grid holds the band itself while the bar is up. */
-	const held = $derived(!hasStrip && !mini.wall && roomForTheBar && chromeUp);
-
-	let wallWide = $state(0);
-	let wallTall = $state(0);
-	let windowTall = $state(0);
-
-	const stripTall = $derived(
-		stripHeight(
-			wall.shape,
-			{ width: wallWide, height: wallTall },
-			wall.inFocus.map((one) => one.shape),
-			wall.previews.map((one) => one.shape),
-			{ viewport: windowTall, under: band, gap: GAP }
-		)
-	);
+	/* The grid holds the band itself while the bar is up. */
+	const held = $derived(!mini.wall && roomForTheBar && chromeUp);
 
 	/*
 	 * Filling the screen and letting go: the cells are drawn from where they stood to where the page
@@ -312,8 +296,6 @@
 		// This frame's room, not the last one's: the binding hears of it only once it is drawn.
 		boxWide = pictures.clientWidth;
 		boxTall = pictures.clientHeight;
-		wallWide = frame.clientWidth;
-		wallTall = frame.clientHeight;
 		flushSync();
 		const to = cellsBox();
 		if (to === null || k >= 1) return false;
@@ -392,7 +374,7 @@
 
 	/* Unseen while the opening draw has cells with no file yet, so none is drawn at a stand-in shape
 	   and then moves its neighbours when its file arrives. */
-	const settling = $derived(wall.opening && wall.inFocus.some((cell) => cell.shape === null));
+	const settling = $derived(wall.opening && wall.cells.some((cell) => cell.shape === null));
 
 	/* Every cell's shape comes from the CELL (`Cell.shape`), which this arithmetic and the cell's own
 	   `aspect-ratio` must share exactly. */
@@ -422,8 +404,6 @@
 	});
 </script>
 
-<svelte:window bind:innerHeight={windowTall} />
-
 <!-- `--wall` carries the shape as a custom property: the served policy refuses style attributes. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -431,8 +411,6 @@
 	class:following
 	data-theater-wall
 	bind:this={frame}
-	bind:clientWidth={wallWide}
-	bind:clientHeight={wallTall}
 	style:--wall={grid}
 	style:--feed-height={tall === null ? null : `${tall}px`}
 	style:--band="{band}px"
@@ -448,7 +426,7 @@
 			bind:clientWidth={boxWide}
 			bind:clientHeight={boxTall}
 		>
-			{#each wall.inFocus as cell, index (cell.key)}
+			{#each wall.cells as cell, index (cell.key)}
 				<CellView
 					{wall}
 					{cell}
@@ -464,43 +442,13 @@
 			{/each}
 		</div>
 
-		<!-- The strip: the feeds not watched yet, outside the grid; not in the corner panel. -->
-		{#if hasStrip}
-			<div
-				class="strip"
-				class:clear={roomForTheBar}
-				class:spread={!chromeUp}
-				style:--strip-tall="{stripTall}px"
-				role="group"
-				aria-label="Previews"
-			>
-				{#each wall.previews as cell, at (cell.key)}
-					{@const index = wall.inFocus.length + at}
-					<CellView
-						{wall}
-						{cell}
-						{index}
-						{marksUp}
-						{chromeUp}
-						{numbered}
-						echo={echoes[cell.key] ?? null}
-						preview
-						place={undefined}
-						onpress={() => wall.sendToFocus(index)}
-						onpick={() => openFilters(index)}
-						onfullscreen={onfullscreen ?? (() => {})}
-					/>
-				{/each}
-			</div>
-		{/if}
-
 		<!-- One bar for the whole wall, positioned against it. -->
 		<StallBar {wall} up={roomForTheBar} quiet={!chromeUp} bind:tall={barRoom} />
 	</div>
 </div>
 
 <style>
-	/* The frame: the grid of feeds, the strip under it, and the one bar over both, positioned on it. */
+	/* The frame: the grid of feeds, and the one bar over it, positioned on it. */
 	.wall {
 		position: relative;
 		flex: 1;
@@ -512,8 +460,7 @@
 	}
 
 	/* While the cells are drawn by `follow`, the room the page gives them lands immediately. */
-	.wall.following .grid,
-	.wall.following .strip {
+	.wall.following .grid {
 		transition: none;
 	}
 
@@ -548,50 +495,9 @@
 		transition: margin-block-end var(--dur-slow) var(--ease);
 	}
 
-	/* With the chrome up the strip sits above the bar's band; hidden, it grows down into it. One box
-	   handed between the two, so the strip's top edge and the grid never move. */
-	.strip.clear {
-		--strip-room: var(--band);
-	}
-
-	.strip.clear.spread {
-		block-size: calc(var(--strip-tall) + var(--strip-room));
-		margin-block-end: 0px;
-	}
-
-	.strip {
-		/* `--strip-tall` is written by `stripHeight`. */
-		--strip-room: 0px;
-		block-size: var(--strip-tall);
-		margin-block-end: var(--strip-room);
-		flex: none;
-		/* One token and curve on both, which keeps their sum still. */
-		transition:
-			margin-block-end var(--dur-slow) var(--ease),
-			block-size var(--dur-slow) var(--ease);
-		display: flex;
-		/*
-		 * `safe`, a guard: an overflowing centred row cannot scroll back past its start. It does not
-		 * bind while cells keep `min-inline-size: 0`; `theater.spec.ts` checks every preview is inside.
-		 */
-		justify-content: safe center;
-		align-items: flex-end;
-		gap: 8px;
-		/* Its own scrolling: in `Scroller` a real video would size the row screens wide. */
-		overflow-x: auto;
-		overflow-y: hidden;
-	}
-
-	/* The same corner on every feed, in the wall and in the strip, since an 8px gap shows every corner. */
-	.grid :global(.cell),
-	.strip :global(.cell) {
+	/* The same corner on every feed, since an 8px gap shows every corner. */
+	.grid :global(.cell) {
 		border-radius: var(--radius-sm);
 		overflow: hidden;
-	}
-
-	/* The strip's height; `min-inline-size: 0`, since a flex item will not shrink below its picture. */
-	.strip :global(.cell) {
-		block-size: 100%;
-		min-inline-size: 0;
 	}
 </style>

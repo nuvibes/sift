@@ -12,19 +12,19 @@ from fastapi.responses import FileResponse
 from sift.kernel.access import Viewer
 from sift.kernel.jobs.clock import reschedule
 from sift.kernel.settings_registry import SettingError
-from sift.kernel.wiring import part_of
+from sift.kernel.wiring import QUEUE, part_of
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.backup.jobs import ask_to_save
 from sift.slices.backup.models import (
+    BackupStarted,
     ContentPart,
     ContentsView,
     RestoreResult,
-    SavedBackupView,
     ScheduleUpdate,
     ScheduleView,
     UnmarkedBackupsView,
     UnmarkedBackupView,
 )
-from sift.slices.backup.naming import moment_in_name
 from sift.slices.backup.service import (
     AT_KEY,
     EVERY_DAYS_KEY,
@@ -59,24 +59,26 @@ def _refusal(error: BackupError) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
 
 
-@router.post("/export", response_model=SavedBackupView, dependencies=[Depends(csrf_protect)])
+@router.post(
+    "/export",
+    response_model=BackupStarted,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(csrf_protect)],
+)
 async def export_now(
     request: Request,
     admin: Annotated[Viewer, Depends(require_admin)],
-) -> SavedBackupView:
-    """Take a backup now into the backup folder, kept as saved by hand, and say where it went."""
-    service = _service(request)
+) -> BackupStarted:
+    """Queue a backup into the backup folder, kept as saved by hand, and answer at once.
+
+    202: the backup is a task, minutes long on a large library, which the screen follows. A
+    backup already asked for, or other work holding the library, is a 409 with its sentence.
+    """
     try:
-        saved = await service.save_now(admin)
+        job_id = await ask_to_save(_service(request), part_of(request, QUEUE), admin)
     except BackupError as error:
         raise _refusal(error) from error
-    return SavedBackupView(
-        name=saved.name,
-        folder=str(saved.parent),
-        path=str(saved),
-        taken_at=int(moment_in_name(saved.name) or service.now()),
-        size_bytes=(await asyncio.to_thread(saved.stat)).st_size,
-    )
+    return BackupStarted(job_id=job_id)
 
 
 @router.get("/saved/{name}", response_class=FileResponse)
@@ -99,9 +101,12 @@ async def contents(
     request: Request,
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> ContentsView:
-    """What the next backup would hold beside the database, with sizes read from the disk."""
-    listed = await _service(request).contents()
-    return ContentsView(parts=[ContentPart(**one) for one in listed])
+    """What the next backup would hold beside the database, with the sizes measured so far."""
+    service = _service(request)
+    listed = await service.contents()
+    return ContentsView(
+        parts=[ContentPart(**one) for one in listed], measuring=service.sizes.measuring
+    )
 
 
 @router.post("/restore", response_model=RestoreResult, dependencies=[Depends(csrf_protect)])
@@ -190,14 +195,20 @@ async def unmarked(
 
 
 async def _unmarked_view(service: BackupService) -> UnmarkedBackupsView:
+    folder = await service.folder_now()
     return UnmarkedBackupsView(
         backups=[
             UnmarkedBackupView(
-                name=one.name, taken_at=one.taken_at, size_bytes=one.size_bytes, saved=one.saved
+                name=one.name,
+                taken_at=one.taken_at,
+                size_bytes=one.size_bytes,
+                saved=one.saved,
+                path="" if folder is None else str(folder / one.name),
             )
             for one in await service.unmarked()
         ],
         recycle_bin=await service.recycles(),
+        folder="" if folder is None else str(folder),
     )
 
 

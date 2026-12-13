@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 
 from sift.kernel.access import sentences as say
@@ -22,6 +23,7 @@ from sift.kernel.access.history_unread import _unread_sources
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Piece
 from sift.kernel.access.viewer import Viewer
+from sift.kernel.content import ROOT_REL_PATH
 from sift.kernel.db import Database, Row, in_clause, point_read
 from sift.kernel.sql_splice import splice
 from sift.kernel.where import folder_said, whereabouts_from
@@ -55,8 +57,10 @@ __all__ = [
     "_unread_sources",
     "arrived_in",
     "by_pressed",
+    "folders_on",
     "naming_folders",
     "nearest_naming_folders",
+    "nearest_naming_folders_of",
     "press_lines",
     "pressers_of",
 ]
@@ -79,8 +83,8 @@ SELECT root_id, rel_path, archive_rel_path
 _MOVES = point_read(
     "history.moves",
     """
-SELECT id, kind, root_id, from_rel_path, to_rel_path, moved_by, moved_by_sift, reason, moved_at,
-       undone_at
+SELECT id, kind, root_id, COALESCE(from_root_id, root_id) AS from_root_id, from_rel_path,
+       to_rel_path, moved_by, moved_by_sift, reason, moved_at, undone_at
   FROM file_moves
  WHERE asset_id = ?
  ORDER BY moved_at ASC, id ASC
@@ -295,6 +299,47 @@ async def nearest_naming_folders(
     return {asset_id: about[folder_id] for asset_id, (_depth, folder_id) in nearest.items()}
 
 
+#: `_NAMING_FOLDERS` for many people at once: each `[file, person]` pair of `?` against the
+#: folders named for that person on that file's root. One read however many people there are.
+_NAMING_FOLDERS_OF = (
+    "SELECT p.value ->> 0 AS asset_id, p.value ->> 1 AS person_id, f.id AS folder_id, "
+    "f.root_id AS root_id, f.rel_path AS path, f.name AS name "
+    "FROM json_each(?) AS p "
+    "CROSS JOIN asset_locations AS loc ON loc.asset_id = p.value ->> 0 "
+    "CROSS JOIN folder_people AS fp ON fp.person_id = p.value ->> 1 "
+    "JOIN folders AS f ON f.id = fp.folder_id AND f.root_id = loc.root_id "
+    "WHERE f.rel_path = '' OR substr(loc.rel_path, 1, length(f.rel_path) + 1) = f.rel_path || '/'"
+)
+
+
+async def nearest_naming_folders_of(
+    database: Database, files: Mapping[str, Sequence[str]]
+) -> dict[str, dict[str, tuple[str, str, str, str]]]:
+    """`nearest_naming_folders` for each person of `files` (person -> her files), in one read:
+    by person, then by file, the folder that named her there."""
+    pairs = [
+        [asset_id, person_id]
+        for person_id, asset_ids in files.items()
+        for asset_id in dict.fromkeys(asset_ids)
+    ]
+    if not pairs:
+        return {}
+    nearest: dict[tuple[str, str], tuple[int, str]] = {}
+    about: dict[str, tuple[str, str, str, str]] = {}
+    for row in await database.fetch_all(_NAMING_FOLDERS_OF, (json.dumps(pairs),)):
+        path, folder_id = str(row["path"]), str(row["folder_id"])
+        about[folder_id] = (folder_id, str(row["root_id"]), path, str(row["name"]))
+        depth = (len(path), folder_id)
+        key = (str(row["person_id"]), str(row["asset_id"]))
+        held = nearest.get(key)
+        if held is None or depth > held:
+            nearest[key] = depth
+    found: dict[str, dict[str, tuple[str, str, str, str]]] = {}
+    for (person_id, asset_id), (_depth, folder_id) in nearest.items():
+        found.setdefault(person_id, {})[asset_id] = about[folder_id]
+    return found
+
+
 async def naming_folders(
     database: Database,
     access: Repository,
@@ -326,8 +371,20 @@ async def _folders_seen(
 ) -> Mapping[str, frozenset[str]]:
     """Of the folders on these (root id, relative path) places, those this reader may see now, by
     library (`kernel.where`)."""
+    return (await folders_on(access, viewer, places))[0]
+
+
+async def folders_on(
+    access: Repository, viewer: Viewer, places: Iterable[tuple[str, str]]
+) -> tuple[Mapping[str, frozenset[str]], dict[str, Piece]]:
+    """`_folders_seen`, and each library folder this reader may see, as a line names it."""
     folders = await access.visible_folders_on(viewer, places)
-    return whereabouts_from(viewer, folders, root_paths={}, profile=None).seen
+    tops = {
+        one.root_id: say.folder_named(one.id, one.name)
+        for one in folders
+        if one.rel_path == ROOT_REL_PATH and not one.concealed
+    }
+    return whereabouts_from(viewer, folders, root_paths={}, profile=None).seen, tops
 
 
 def arrived_in(
@@ -335,7 +392,7 @@ def arrived_in(
 ) -> tuple[str, str | None] | None:
     """The folder a file was in when Sift took it in, and how the reader may be told it."""
     if moves:
-        root_id, path = str(moves[0]["root_id"]), str(moves[0]["from_rel_path"])
+        root_id, path = str(moves[0]["from_root_id"]), str(moves[0]["from_rel_path"])
     elif first is not None:
         root_id = str(first["root_id"])
         path = str(first["archive_rel_path"] or first["rel_path"])
@@ -386,8 +443,10 @@ def _move_events(
     who: _Who,
     seen: Mapping[str, frozenset[str]],
     folders: Mapping[tuple[str, str], str] | None = None,
+    tops: Mapping[str, Piece] | None = None,
 ) -> list[Event]:
-    """A rename or a move, plus the moment it was taken back where it was."""
+    """A rename or a move, plus the moment it was taken back where it was; `tops` names each
+    library folder a move landed at the top of (`folders_on`)."""
     events: list[Event] = []
     undoable = ""
     if who.viewer.is_admin:
@@ -414,6 +473,7 @@ def _move_events(
                         where,
                         _landed(row, seen),
                         (folders or {}).get((str(row["root_id"]), say.moved_into(where))),
+                        (tops or {}).get(str(row["root_id"])),
                     )
                 ),
                 undo=Undo(kind="move", id=str(row["id"])) if str(row["id"]) == undoable else None,

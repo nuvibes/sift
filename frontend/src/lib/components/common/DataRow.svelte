@@ -71,6 +71,8 @@
 		ids?: string[];
 		/** Whose row it is, for the menu and the button's accessible name. "More for Photos". */
 		menuLabel?: string;
+		/** The row's name for a screen reader where it takes the focus: what the row is about. */
+		label?: string;
 		/**
 		 * A plain press anywhere on the row, also Enter or Space; a control inside keeps its own.
 		 */
@@ -98,6 +100,7 @@
 		verbs,
 		ids = [],
 		menuLabel = 'Actions',
+		label,
 		onpress,
 		onkeys
 	}: Props = $props();
@@ -168,10 +171,14 @@
 </script>
 
 {#snippet line()}
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<!-- A group, not a button: a button's content is presentational, which would hide the row's own
+	     menu and arrow from a screen reader. -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
 		class="row"
+		role={onpress || onkeys ? 'group' : undefined}
+		aria-label={onpress || onkeys ? label : undefined}
 		class:columned={declared !== undefined}
 		class:across
 		class:compact

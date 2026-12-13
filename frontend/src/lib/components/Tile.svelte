@@ -14,6 +14,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
 	import { length } from '$lib/library/facts';
+	import { letGo } from '$lib/player/let-go';
 	import type { components } from '$lib/api/schema';
 	import {
 		CLICK_THROUGH,
@@ -205,7 +206,15 @@
 
 			{#if playing && previewSrc}
 				<!-- Muted and inline, or the browser refuses to play it. -->
-				<video src={previewSrc} autoplay muted loop playsinline disablepictureinpicture></video>
+				<video
+					src={previewSrc}
+					autoplay
+					muted
+					loop
+					playsinline
+					disablepictureinpicture
+					{@attach letGo}
+				></video>
 			{/if}
 
 			<span class="scrim"></span>

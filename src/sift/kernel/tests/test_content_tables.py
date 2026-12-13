@@ -209,6 +209,36 @@ async def test_a_fresh_watch_history_does_not_also_run_the_resume_migration(
     assert [row["name"] for row in columns].count("resume_ms") == 1
 
 
+_USER_STATE_STEP_INDEXES = (
+    "ix_aus_rated",
+    "ix_aus_viewed_order",
+    "ix_aus_views",
+    "ix_aus_o_count",
+    "ix_aus_held",
+)
+_DROP_USER_STATE_STEP_INDEXES = (
+    "DROP INDEX ix_aus_rated",
+    "DROP INDEX ix_aus_viewed_order",
+    "DROP INDEX ix_aus_views",
+    "DROP INDEX ix_aus_o_count",
+    "DROP INDEX ix_aus_held",
+)
+
+
+async def test_a_watch_history_from_version_six_gets_every_later_index(temp_db: Database) -> None:
+    """Versions 7, 8 and 9 each add indexes; a library at 6 gets all of them in one boot."""
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        for statement in _DROP_USER_STATE_STEP_INDEXES:
+            await connection.execute(statement)
+        await schema.initialize_user_state(connection, on_disk=6)
+
+    rows = await temp_db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'asset_user_state'"
+    )
+    assert set(_USER_STATE_STEP_INDEXES) <= {row["name"] for row in rows}
+
+
 async def test_content_is_created_after_the_library_it_points_at() -> None:
     """`asset_locations` has foreign keys into the roots and folders. SQLite will create a table
     whose parent is missing and only complain at the first insert, which is a long way from the

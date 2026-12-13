@@ -86,3 +86,15 @@ it('ends every pick in the editor crop, held to 3:4, and hands the page its fram
 	expect((frame.w * (1600 / 900)) / frame.h).toBeCloseTo(3 / 4, 3);
 	expect(frame.h).toBeLessThan(1);
 });
+
+it('asks for the pictures it offers without the total it never shows', async () => {
+	drawn = mount(PickPicture, {
+		target: host,
+		props: { open: true, name: 'Somebody', query: { people: 'p1' }, onpick: vi.fn() }
+	}) as Record<string, unknown>;
+	await vi.waitFor(() => expect(mocks.get).toHaveBeenCalled());
+
+	const [path, options] = mocks.get.mock.calls[0] as [string, { query: Record<string, unknown> }];
+	expect(path).toBe('/assets');
+	expect(options.query).toMatchObject({ people: 'p1', counted: 'false' });
+});

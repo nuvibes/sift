@@ -90,8 +90,7 @@ def inspect_database(database: Path) -> LibraryReport:
         cursor = connection.execute("SELECT component, version FROM schema_version")
         on_disk = {str(name): int(version) for name, version in cursor.fetchall()}
     except sqlite3.DatabaseError as broken:
-        # "no such table" (a first boot interrupted) or "file is not a database": one class, so
-        # told apart by the message.
+        # A first boot interrupted, or not a database: one class, told apart by the message.
         if "no such table" in str(broken):
             return LibraryReport(database, VERDICT_EMPTY, {}, expected)
         return LibraryReport(database, VERDICT_UNREADABLE, {}, expected, error=str(broken))
@@ -163,13 +162,27 @@ def copy_database_aside(database: Path, *, now: float | None = None) -> Path:
     # empty database, and the snapshot of that would be reported as a good copy of nothing.
     if not database.is_file():
         raise FileNotFoundError(f"there is no database at {database}")
-    connection = sqlite3.connect(database)
+    # Read-only, as `adopt_database`'s source: a copy never writes the file it is taken from.
+    connection = sqlite3.connect(_read_only_uri(database), uri=True)
     connection.execute("PRAGMA trusted_schema=OFF")
     try:
         connection.execute("VACUUM INTO ?", (str(snapshot),))
     finally:
         connection.close()
     return snapshot
+
+
+def vacuum_into(database: Path, target: Path) -> None:
+    """A consistent copy of an open library at `target`. Blocking.
+
+    On a read-only connection of its own, so the writer goes on while it copies: the copy is one
+    read, of the picture as it stood when the read began, every write after it wholly left out."""
+    connection = sqlite3.connect(_read_only_uri(database), uri=True)
+    try:
+        connection.execute("PRAGMA trusted_schema=OFF")
+        connection.execute("VACUUM INTO ?", (str(target),))
+    finally:
+        connection.close()
 
 
 def adopt_database(source: Path, data_dir: Path) -> Path:

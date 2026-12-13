@@ -224,3 +224,20 @@ async def test_a_file_one_touch_read_in_part_moves_whole_when_its_answer_moves(
         await connection.execute(*hidden_row("asset", world.solo, actors.admin.id))
     assert await _owed(temp_db) == 0
     assert await _differences(temp_db) == []
+
+
+async def test_a_file_one_touch_read_in_part_moves_whole_when_a_name_hides_it(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """A Loop cut and the file's person hidden in one write. Hiding the file itself reads every
+    kind of it as the write lands; hiding a name moves its files' answers and reads none, so the
+    kinds not over `loops` (its folders, its kind, its Site, its totals) are read only by the fold."""
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO loops (id, asset_id, start_ms, end_ms, name, created_by, created_at)"
+            " VALUES (?, ?, 0, 1000, 'dawn', ?, 0)",
+            (new_id(), world.solo, actors.admin.id),
+        )
+        await connection.execute(*hidden_row("person", world.person, actors.admin.id))
+    assert await _owed(temp_db) == 0
+    assert await _differences(temp_db) == []

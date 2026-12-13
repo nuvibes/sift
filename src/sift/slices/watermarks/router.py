@@ -53,14 +53,15 @@ async def read_status(
     enabled = await service.enabled()
     ready, problem = await service.ready()
     store = weights.store(service.settings)
+    waiting = await service.waiting()
     return WatermarkStatus(
         enabled=enabled,
         ready=ready,
         device=await service.device(),
         read_files=await service.read_files(),
         marks_found=await service.marks_found(),
-        # Counted no further than a page.
-        waiting_files=await service.waiting(),
+        counted=waiting is not None,
+        waiting_files=waiting or 0,
         unread_files=await service.unread() if ready else 0,
         running_jobs=await _reading(queue),
         problem=problem,

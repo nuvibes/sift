@@ -21,6 +21,7 @@ from structlog.testing import capture_logs
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import db as db_module
 from sift.kernel.db import Database
+from sift.kernel.db_damage import DamageWatch
 from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
@@ -1200,8 +1201,8 @@ async def test_a_pass_with_no_run_on_record_is_priced_from_what_it_has_finished(
     )
     assert found is not None and found.items == 200
     middle = 42_802 * 2.0 / (10_000 * 2.0 / 300)
-    assert found.quick_seconds == pytest.approx(middle / 1.6, rel=0.01)
-    assert found.slow_seconds == pytest.approx(middle * 1.6, rel=0.01)
+    assert found.quick_seconds == pytest.approx(middle / time_left.RATIO, rel=0.01)
+    assert found.slow_seconds == pytest.approx(middle * time_left.RATIO, rel=0.01)
     ledger.finished("thumbnail", duration_ms=2000, ok=True, media_type="video", units=0)
     run = ledger.open_run(Family.GENERATE)
     assert run is not None and run.files["video"].ms == 0, "a fileless job prices no kind"
@@ -1523,6 +1524,8 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
     config._accelerator = SimpleNamespace(encoder=None)  # type: ignore[assignment]
     config._queue = SimpleNamespace(due_by_type=due)  # type: ignore[assignment]
     config._book = ledger
+    # A sound library: the tick settles the ledger.
+    config._store = SimpleNamespace(database=SimpleNamespace(damage=DamageWatch()))  # type: ignore[assignment]
     config._resize_shared = shared  # type: ignore[method-assign, assignment]
     config._own_caps = no_caps  # type: ignore[method-assign, assignment]
     config._divided = divided  # type: ignore[method-assign, assignment]
@@ -1535,3 +1538,18 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
     await config()
     assert ledger.prices(), "a step back is not a settings change"
     assert ledger._settings["previews together"] == 4
+
+
+async def test_an_items_price_with_no_read_beside_it_is_kept_apart(ledger: Ledger) -> None:
+    """A pass's items cost more while the read runs beside them: what they cost once it has ended
+    is kept apart, for the work left at its end."""
+    await ledger.settle({"probe": 3, "thumbnail": 3}, settings={})
+    ledger.started("thumbnail")
+    for _ in range(10):
+        ledger.finished("thumbnail", duration_ms=5000, ok=True, media_type="image")
+    await ledger.settle({"thumbnail": 3}, settings={})
+    for _ in range(10):
+        ledger.finished("thumbnail", duration_ms=1000, ok=True, media_type="image")
+    assert ledger.prices()[("thumbnail", "image")] == pytest.approx(3.0)
+    assert ledger.prices(alone=True)[("thumbnail", "image")] == pytest.approx(1.0)
+    assert not any(key[0] == "probe" for key in ledger.prices(alone=True))

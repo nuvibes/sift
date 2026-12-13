@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -169,41 +170,71 @@ _ITER_CHUNK = 64
 class _JudgedWriter(aiosqlite.Connection):
     """The write connection: every statement inside a write is named and timed like a read, so a
     press's own writes are in the log beside its reads. It counts the statements of the write
-    block it is in, so a block that holds the writer too long can say what it was running."""
+    block it is in, so a block that holds the writer too long can say what it was running, and
+    which of its statements held it longest (`costliest`)."""
 
     statements = 0
     last_statement: str | None = None
+    # Not `_running`: aiosqlite's connection keeps its own flag under that name.
+    _block_longest: tuple[str | None, float] = (None, 0.0)
+    _block_on: tuple[str, float] | None = None
 
     def began_block(self) -> None:
         self.statements = 0
         self.last_statement = None
+        self._block_longest = (None, 0.0)
+        self._block_on = None
 
     def _on_statement(self, sql: str) -> None:
         self.statements += 1
         self.last_statement = statement_name(sql)
+        self._block_on = (self.last_statement, time.monotonic())
+
+    def _ended(self) -> None:
+        self._block_longest = self.costliest()
+        self._block_on = None
+
+    def costliest(self) -> tuple[str | None, float]:
+        """The block's longest statement so far and its milliseconds, the one still running
+        counted at its time so far."""
+        if self._block_on is not None:
+            name, began = self._block_on
+            ms = (time.monotonic() - began) * 1000
+            if ms > self._block_longest[1]:
+                return name, ms
+        return self._block_longest
 
     @_a_result
     async def execute(self, sql: str, parameters: Iterable[Any] | None = None) -> aiosqlite.Cursor:
         self._on_statement(sql)
-        with _judged("db.write", sql, sql, _bound(parameters)) as timing:
-            _ran_on(timing, self)
-            return await super().execute(sql, parameters)
+        try:
+            with _judged("db.write", sql, sql, _bound(parameters)) as timing:
+                _ran_on(timing, self)
+                return await super().execute(sql, parameters)
+        finally:
+            self._ended()
 
     @_a_result
     async def executemany(self, sql: str, parameters: Iterable[Iterable[Any]]) -> aiosqlite.Cursor:
         self._on_statement(sql)
-        with _judged("db.write", sql, sql) as timing:
-            _ran_on(timing, self)
-            return await super().executemany(sql, parameters)
+        try:
+            with _judged("db.write", sql, sql) as timing:
+                _ran_on(timing, self)
+                return await super().executemany(sql, parameters)
+        finally:
+            self._ended()
 
     @_a_result
     async def execute_fetchall(
         self, sql: str, parameters: Iterable[Any] | None = None
     ) -> Iterable[sqlite3.Row]:
         self._on_statement(sql)
-        with _judged("db.write", sql, sql, _bound(parameters)) as timing:
-            _ran_on(timing, self)
-            return await super().execute_fetchall(sql, parameters)
+        try:
+            with _judged("db.write", sql, sql, _bound(parameters)) as timing:
+                _ran_on(timing, self)
+                return await super().execute_fetchall(sql, parameters)
+        finally:
+            self._ended()
 
 
 def _bound(parameters: Iterable[Any] | None) -> Params:

@@ -40,12 +40,14 @@ export async function jobProgress(
 
 /** A job of this kind that has not ended, with the state the queue last gave it, or null. */
 /* Not exported: the watch in this file is the only caller. */
-async function jobToFollow(type: string): Promise<{ id: string; state: string } | null> {
+async function jobToFollow(
+	type: string
+): Promise<{ id: string; state: string; progress: number } | null> {
 	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
 		query: { type, limit: 50 }
 	});
 	const job = page.jobs.find((one) => !isFinished(one.state));
-	return job ? { id: job.id, state: job.state } : null;
+	return job ? { id: job.id, state: job.state, progress: job.progress } : null;
 }
 
 /** The states a job is in before anything has picked it up. */
@@ -104,10 +106,10 @@ export class DownloadWatch {
 	}
 
 	/** Follow a run just started here. */
-	follow(jobId: string, state = 'queued'): void {
+	follow(jobId: string, state = 'queued', progress = 0): void {
 		this.jobId = jobId;
 		this.state = state;
-		this.fraction = 0;
+		this.fraction = progress;
 		this.note = null;
 		this.position = null;
 		this.outcome = null;
@@ -122,7 +124,8 @@ export class DownloadWatch {
 		const found = await jobToFollow(this.type).catch(() => null);
 		// Checked again: the read above is a round trip, and a run started while it was in flight
 		// is the one to follow.
-		if (found && !this.jobId) this.follow(found.id, found.state);
+		// With the figure that read gave, so a run picked up mid-way never shows 0% first.
+		if (found && !this.jobId) this.follow(found.id, found.state, found.progress);
 	}
 
 	/** Something outside failed to even start it. */

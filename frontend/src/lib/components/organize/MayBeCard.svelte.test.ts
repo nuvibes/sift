@@ -356,3 +356,26 @@ it('opens her own questions on a press on its ground', () => {
 
 	expect(host.querySelector('.card')?.classList.contains('opens')).toBe(true);
 });
+
+it('reaches her own questions from the keyboard through its question, the one link to them', () => {
+	render();
+
+	const links = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter(
+		(one) => one.getAttribute('href') === '/organize/known-people/person-1?show=suggested&via=faces'
+	);
+	expect(links, 'no link reaches what a press on the card opens').toHaveLength(1);
+	expect(links[0].closest('.section-heading')).not.toBeNull();
+	expect(readable(links[0])).toBe('These 3 groups may be Wren Halloway');
+});
+
+it('leaves the question as words where "and N more" already links there', () => {
+	const drawn = card();
+	drawn.groups = [...drawn.groups, { ...drawn.groups[2], pile_id: 'more-1' }];
+	render(vi.fn(), vi.fn(), drawn);
+
+	const links = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter(
+		(one) => one.getAttribute('href') === '/organize/known-people/person-1?show=suggested&via=faces'
+	);
+	expect(links).toHaveLength(1);
+	expect(links[0].classList.contains('unseen')).toBe(true);
+});

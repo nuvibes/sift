@@ -8,6 +8,8 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+import numpy as np
+
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.db import Connection, Row, in_clause
@@ -15,6 +17,7 @@ from sift.kernel.ids import new_id
 from sift.slices.faces import recognize, tracking
 from sift.slices.faces.models import (
     Attribution,
+    Middle,
     PileStatus,
     Vector,
 )
@@ -29,6 +32,31 @@ from sift.slices.faces.store_records import (
     _track,
     now_ms,
 )
+
+#: How many faces one write of a rebuild moves, or piles it deletes, at most: each is a recount
+#: of who may see a group, so this bounds how long the writer is held.
+FACES_PER_WRITE = 400
+
+
+def _batches(groups: Sequence[tuple[Middle, Sequence[str]]]) -> list[list[tuple[int, int, int]]]:
+    """The groups' faces in order, cut into writes of at most `FACES_PER_WRITE` faces each: each
+    write a list of (position, first, end), a group larger than one write spread over several."""
+    runs: list[list[tuple[int, int, int]]] = [[]]
+    room = FACES_PER_WRITE
+    for position, (_middle, track_ids) in enumerate(groups):
+        first = 0
+        while True:
+            if room == 0:
+                runs.append([])
+                room = FACES_PER_WRITE
+            end = min(len(track_ids), first + room)
+            runs[-1].append((position, first, end))
+            room -= end - first
+            first = end
+            if first >= len(track_ids):
+                break
+    return [run for run in runs if run]
+
 
 #: A proposal's own columns, in the order `Store._carry_proposals` writes them back.
 _PROPOSAL_COLUMNS = (
@@ -107,7 +135,7 @@ class PilesStore(PicturesStore):
 
     async def replace_piles(
         self,
-        groups: Sequence[tuple[Vector, Sequence[str]]],
+        groups: Sequence[tuple[Middle, Sequence[str]]],
         *,
         kept: Mapping[int, str] | None = None,
     ) -> list[str]:
@@ -136,45 +164,78 @@ class PilesStore(PicturesStore):
         """
         stamp = now_ms()
         kept = dict(kept or {})
-        made: list[str] = []
-        async with self._db.write() as connection:
+        made = [kept.get(position) or new_id() for position in range(len(groups))]
+        # Read before any face moves: the old piles' proposals, each with the faces it had.
+        async with self._db.read() as connection:
             leaving = await self._proposals_leaving(connection, list(kept.values()))
-            if kept:
+        # The piles written a bounded number of faces at a time, so no write holds the writer
+        # for long; a face is in one pile at every moment between them.
+        for batch in _batches(groups):
+            async with self._db.write() as connection:
+                for position, first, end in batch:
+                    centroid, track_ids = groups[position]
+                    await self._write_pile(
+                        connection,
+                        made[position],
+                        centroid,
+                        track_ids[first:end],
+                        stamp=stamp,
+                        size=len(track_ids) if first == 0 else None,
+                        new=position not in kept,
+                    )
+        # Every open pile the arithmetic made before and nothing kept, now holding only the faces
+        # no group took, goes, a bounded number a write; then the proposals follow their faces.
+        going = [
+            str(row["id"])
+            for row in await self._db.fetch_all(
+                "SELECT id FROM face_piles WHERE status = 'open' AND by_hand = 0 "
+                "AND id NOT IN (SELECT value FROM json_each(?))",
+                (json.dumps(made),),
+            )
+        ]
+        for at in range(0, len(going), FACES_PER_WRITE):
+            async with self._db.write() as connection:
                 sql, params = in_clause(
-                    "DELETE FROM face_piles WHERE status = 'open' AND by_hand = 0 "
-                    "AND id NOT IN (?*)",
-                    list(kept.values()),
+                    "DELETE FROM face_piles WHERE status = 'open' AND by_hand = 0 AND id IN (?*)",
+                    going[at : at + FACES_PER_WRITE],
                 )
                 await connection.execute(sql, params)
-            else:
-                await connection.execute(
-                    "DELETE FROM face_piles WHERE status = ? AND by_hand = 0", ("open",)
-                )
-            for position, (centroid, track_ids) in enumerate(groups):
-                pile_id = kept.get(position)
-                if pile_id is None:
-                    pile_id = new_id()
-                    await connection.execute(
-                        "INSERT INTO face_piles (id, status, centroid, size, created_at, "
-                        "updated_at) VALUES (?, 'open', ?, ?, ?, ?)",
-                        (pile_id, recognize.pack(centroid), len(track_ids), stamp, stamp),
-                    )
-                else:
-                    await connection.execute(
-                        "UPDATE face_piles SET centroid = ?, size = ?, updated_at = ? WHERE id = ?",
-                        (recognize.pack(centroid), len(track_ids), stamp, pile_id),
-                    )
-                made.append(pile_id)
-                sql, params = in_clause(
-                    "UPDATE face_tracks SET pile_id = ? WHERE id IN (?*)", list(track_ids)
-                )
-                await connection.execute(sql, (pile_id, *params))
-                await connection.execute(_STAMP_PILE, (pile_id,))
+        async with self._db.write() as connection:
             await self._carry_proposals(connection, leaving, groups, made)
             # Once per grouping, which runs when a batch of scanning has settled, never per file:
             # Faces > Groups on every admin's tabs draws the new groups.
             announce(EVERY_ADMIN, About.LIBRARY)
         return made
+
+    @staticmethod
+    async def _write_pile(
+        connection: Connection,
+        pile_id: str,
+        centroid: Middle,
+        track_ids: Sequence[str],
+        *,
+        stamp: int,
+        size: int | None,
+        new: bool,
+    ) -> None:
+        """Some faces of one pile of a rebuild moved in: with `size`, the pile's first, which makes
+        it or rewrites it in place first."""
+        if size is not None and new:
+            await connection.execute(
+                "INSERT INTO face_piles (id, status, centroid, size, created_at, "
+                "updated_at) VALUES (?, 'open', ?, ?, ?, ?)",
+                (pile_id, recognize.pack(centroid), size, stamp, stamp),
+            )
+        elif size is not None:
+            await connection.execute(
+                "UPDATE face_piles SET centroid = ?, size = ?, updated_at = ? WHERE id = ?",
+                (recognize.pack(centroid), size, stamp, pile_id),
+            )
+        sql, params = in_clause(
+            "UPDATE face_tracks SET pile_id = ? WHERE id IN (?*)", list(track_ids)
+        )
+        await connection.execute(sql, (pile_id, *params))
+        await connection.execute(_STAMP_PILE, (pile_id,))
 
     @staticmethod
     async def _proposals_leaving(
@@ -207,7 +268,7 @@ class PilesStore(PicturesStore):
     async def _carry_proposals(
         connection: Connection,
         leaving: Sequence[tuple[dict[str, Any], set[str]]],
-        groups: Sequence[tuple[Vector, Sequence[str]]],
+        groups: Sequence[tuple[Middle, Sequence[str]]],
         made: Sequence[str],
     ) -> None:
         """Put each proposal back on the pile that now holds more than half of its faces."""
@@ -236,14 +297,19 @@ class PilesStore(PicturesStore):
                 (pile_id, *(proposal[name] for name in _PROPOSAL_COLUMNS[1:])),
             )
 
-    async def open_piles_for_grouping(self) -> list[tuple[str, Vector]]:
-        """The piles the arithmetic made and may change: open, and not built by hand. Each with
-        its middle, which is what a new face is compared against."""
+    async def open_piles_for_grouping(self) -> tuple[list[str], np.ndarray]:
+        """The piles the arithmetic made and may change: open, and not built by hand. Their ids,
+        and their middles as one block in the same order, a row each: what a new face is
+        compared against."""
         rows = await self._db.fetch_all(
             "SELECT id, centroid FROM face_piles WHERE status = 'open' AND by_hand = 0 ORDER BY id",
             (),
         )
-        return [(str(row["id"]), recognize.unpack(bytes(row["centroid"]))) for row in rows]
+        # A row per group, so in a thread: the event loop answers requests meanwhile.
+        middles = await asyncio.to_thread(
+            lambda: recognize.unpack_rows([bytes(row["centroid"]) for row in rows])
+        )
+        return [str(row["id"]) for row in rows], middles
 
     async def turned_away(self, line: float) -> set[str]:
         """The appearances Sift may ask about and never names by itself: every one still open (no
@@ -333,7 +399,7 @@ class PilesStore(PicturesStore):
             # Once per grouping, as `replace_piles` says: the groups grew on Faces > Groups.
             announce(EVERY_ADMIN, About.LIBRARY)
 
-    async def add_piles(self, groups: Sequence[tuple[Vector, Sequence[str]]]) -> list[str]:
+    async def add_piles(self, groups: Sequence[tuple[Middle, Sequence[str]]]) -> list[str]:
         """New open piles beside the ones that exist. What an incremental grouping makes of the
         faces that joined nothing."""
         stamp = now_ms()
@@ -444,13 +510,14 @@ class PilesStore(PicturesStore):
         same model described, or it means nothing. Set-aside groups are not asked about: somebody
         dismissed them, and the rule `evidence.py` states for proposals holds here too.
         """
+        # The unnamed faces as their writers keep them (`face_pile_unnamed`), never counted here.
         rows = await self._db.fetch_all(
-            "SELECT p.id AS id, p.centroid AS centroid, COUNT(t.id) AS unnamed "
-            "  FROM face_piles AS p "
-            "  JOIN face_tracks AS t ON t.pile_id = p.id AND t.person_id IS NULL "
-            " WHERE p.status = 'open' AND p.recognizer = ? "
-            " GROUP BY p.id HAVING COUNT(t.id) >= ? ORDER BY p.id",
-            (recognizer, max(1, at_least)),
+            "SELECT p.id AS id, p.centroid AS centroid, k.unnamed AS unnamed "
+            "  FROM face_pile_unnamed AS k "
+            "  JOIN face_piles AS p ON p.id = k.pile_id "
+            " WHERE k.unnamed >= ? AND p.status = 'open' AND p.recognizer = ? "
+            " ORDER BY p.id",
+            (max(1, at_least), recognizer),
         )
         return [
             (str(row["id"]), recognize.unpack(bytes(row["centroid"])), int(row["unnamed"]))

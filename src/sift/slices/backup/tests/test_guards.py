@@ -117,6 +117,11 @@ async def test_a_scheduled_backup_due_while_busy_waits_instead_of_failing(
         async def set_progress(self, _fraction: float) -> None:
             raise AssertionError("a deferred backup reports nothing")
 
+        report_progress = set_progress
+
+        def called_off(self) -> bool:
+            return False
+
     async with backup.exclusively(DUPLICATING):
         await run_backup(Context(), service=backup, queue=queue)  # type: ignore[arg-type]
 

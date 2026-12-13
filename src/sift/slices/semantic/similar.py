@@ -15,6 +15,7 @@ from sift.kernel.content import perceptual
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
 from sift.kernel.log import get_logger
+from sift.slices.semantic.kept_files import prints_kept_for
 
 log = get_logger(__name__)
 
@@ -47,24 +48,46 @@ class SimilarFinder:
     async def perceptual(
         self, asset_id: str, *, limit: int = CANDIDATES, asker: Viewer | None = None
     ) -> Similar:
-        """The cheap tier: the visible files whose stored fingerprints sit nearest this one's."""
-        within = await self._within(asker)
-        if within is False:
-            return Similar(tier=Tier.MATCHES, neighbours=())
-        fingerprints = await self._reads.fingerprints(within=within)
-        found = await asyncio.to_thread(_nearest, fingerprints, asset_id, limit, None)
-        return Similar(tier=Tier.MATCHES, neighbours=found)
+        """The cheap tier: the visible files whose stored fingerprints sit nearest this one's.
 
-    async def _within(
-        self, asker: Viewer | None
-    ) -> tuple[str, Mapping[str, object]] | Literal[False] | None:
-        """The files `asker` may see as a statement; None ranks every file, False ranks none."""
+        Measured against the copy in memory, else the mirror's block indexes, else every
+        fingerprint read whole; the same files in the same order whichever answers."""
+        # Lazy: a start never asks for a file's Similar.
+        from sift.slices.semantic import prints
+
+        binds = await self._binds(asker)
+        if binds is False:
+            return Similar(tier=Tier.MATCHES, neighbours=())
+        near = await self._near(asset_id)
+        if near is None:
+            within = None if binds is None else (FINGERPRINTS_OF_VIEWER, binds)
+            fingerprints = await self._reads.fingerprints(within=within)
+            found = await asyncio.to_thread(_nearest, fingerprints, asset_id, limit, None)
+            return Similar(tier=Tier.MATCHES, neighbours=found)
+        ranked = prints.nearest_first(near)
+        if binds is None or self._database is None:
+            return Similar(tier=Tier.MATCHES, neighbours=tuple(ranked[:limit]))
+        seen = await prints.seen_among(self._database, binds, asset_id, ranked, limit)
+        return Similar(tier=Tier.MATCHES, neighbours=seen)
+
+    async def _near(self, asset_id: str) -> dict[str, float] | None:
+        """Every file within the near edge by share, or None where only the whole read can say."""
+        from sift.slices.semantic import prints
+
+        if self._database is None:
+            return None
+        found = await prints_kept_for(self._database).near(self._database, asset_id)
+        if found is None:
+            found = await prints.PrintsTable(self._database).near(asset_id)
+        return found
+
+    async def _binds(self, asker: Viewer | None) -> Mapping[str, object] | Literal[False] | None:
+        """What the viewer's files bind; None ranks every file, False ranks none."""
         if asker is None:
             return None
         if self._database is None:
             return False
-        binds = await ranked_among(self._database, asker)
-        return None if binds is None else (FINGERPRINTS_OF_VIEWER, binds)
+        return await ranked_among(self._database, asker)
 
 
 def _nearest(

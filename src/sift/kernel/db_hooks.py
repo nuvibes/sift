@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pieces around a write: the IN clause writer, the commit hooks and the log copy."""
+"""The pieces around a write: the IN clause writer and the commit hooks."""
 
 from __future__ import annotations
 
@@ -54,23 +54,3 @@ def after_commit(work: Callable[[], None]) -> None:
             "would run at a moment nobody chose. Open the write first, or do the work directly."
         )
     pending.append(work)
-
-
-#: The guarded copy runs only once an unguarded copy caught up (a copy with pages to write waits
-#: on the disk's flush, seconds under load); `_MOST_LOG_COPIES` unguarded copies a call at most.
-_COPY_UNDER_GUARD_PAGES = 0
-_MOST_LOG_COPIES = 8
-
-_LOG_CAP_PAGES = 65_536
-
-
-async def _copy_back(connection: aiosqlite.Connection) -> tuple[int, int]:
-    """One passive copy of the log on this connection: (pages in the log, pages copied)."""
-    cursor = await connection.execute("PRAGMA wal_checkpoint(PASSIVE)")
-    try:
-        row = await cursor.fetchone()
-    finally:
-        await cursor.close()
-    if row is None:  # pragma: no cover (the pragma always answers)
-        return 0, 0
-    return int(row[1]), int(row[2])

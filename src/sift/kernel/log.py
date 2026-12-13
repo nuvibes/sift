@@ -4,17 +4,19 @@ the standard library's logging primitives. Lines written before the library open
 
 from __future__ import annotations
 
+import atexit
 import functools
 import hashlib
 import logging
 import os
+import queue
 import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, MutableMapping
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
-from logging.handlers import RotatingFileHandler
+from logging.handlers import QueueHandler, QueueListener, RotatingFileHandler
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
@@ -87,7 +89,51 @@ _boot_level = logging.INFO
 
 def tell_the_shell(line: str) -> None:
     """One fixed word on stdout, which the desktop shell reads for the moment the socket opens."""
-    print(line, flush=True)
+    # One write with its newline, so a log line written by the writing thread cannot split it.
+    sys.stdout.write(f"{line}\n")
+    sys.stdout.flush()
+
+
+# The thread that writes every line: a stalled disk, a rotation or a full pipe then holds that
+# thread, never the event loop that logged the line.
+_listener: QueueListener | None = None
+_listener_lock = threading.Lock()
+# Chosen by the process's entry point (`sift.main`); a start that only builds the app writes inline.
+_on_a_thread = False
+
+
+def _written_on_a_thread_of_its_own(handlers: list[logging.Handler]) -> logging.Handler:
+    """The one handler the root keeps: it queues each rendered line for the writing thread."""
+    global _listener
+    stop_writing()
+    lines: queue.SimpleQueue[logging.LogRecord] = queue.SimpleQueue()
+    listener = QueueListener(lines, *handlers)
+    listener.start()
+    with _listener_lock:
+        _listener = listener
+    return QueueHandler(lines)
+
+
+def stop_writing() -> None:
+    """Write every queued line, let the writing thread go and close its files: at exit, and
+    before the handlers are replaced."""
+    global _listener
+    with _listener_lock:
+        listener, _listener = _listener, None
+    if listener is None:
+        return
+    listener.stop()
+    for handler in listener.handlers:
+        handler.close()
+
+
+def written_through() -> list[logging.Handler]:
+    """Every handler that writes lines: the root's own and those behind the writing thread."""
+    behind = list(_listener.handlers) if _listener is not None else []
+    return [*logging.getLogger().handlers, *behind]
+
+
+atexit.register(stop_writing)
 
 
 def _pin_driver_logger() -> None:
@@ -106,7 +152,7 @@ def apply_log_preferences(
     # Never louder than the boot level, so SIFT_LOG_LEVEL holds once the library opens.
     root.setLevel(logging.DEBUG if detailed else max(_boot_level, logging.INFO))
     _pin_driver_logger()
-    for handler in root.handlers:
+    for handler in written_through():
         if isinstance(handler, RotatingFileHandler):
             lowered = per_file_bytes < handler.maxBytes
             handler.maxBytes = per_file_bytes
@@ -203,11 +249,15 @@ def configure_logging(
     max_bytes: int = 0,
     backups: int = 0,
     warn_unredacted: bool = True,
+    on_a_thread: bool | None = None,
 ) -> None:
     """Install the logging pipeline at boot; every record, a library's too, is scrubbed.
-    `warn_unredacted` is False for a child, whose parent has already said it."""
-    global _redact_personal
+    `warn_unredacted` is False for a child, whose parent has already said it. `on_a_thread`
+    writes lines on a thread of their own; None keeps what the last call chose."""
+    global _redact_personal, _on_a_thread
     _redact_personal = redact_personal
+    if on_a_thread is not None:
+        _on_a_thread = on_a_thread
 
     level_name = level.upper()
 
@@ -235,30 +285,23 @@ def configure_logging(
         ],
     )
 
+    # On a thread, rendered on the caller's, where the context variables are; written as rendered.
+    as_rendered = logging.Formatter("%(message)s") if _on_a_thread else formatter
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(formatter)
+    handler.setFormatter(as_rendered)
     handlers: list[logging.Handler] = [handler]
-
     if log_file is not None and max_bytes > 0:
-        # A log file that cannot be opened is no reason to refuse to boot.
-        from sift.kernel.log_settings import largest_file_bytes
-
-        try:
-            log_file.parent.mkdir(parents=True, exist_ok=True)
-            # Not rolled at the start's own size: that would roll a long log at its first line and
-            # trim every older file to fit. The library's setting replaces this once it is read.
-            rotating = _CappedRotatingFileHandler(
-                log_file,
-                maxBytes=max(max_bytes, largest_file_bytes(backups)),
-                backupCount=backups,
-                encoding="utf-8",
-            )
-            rotating.setFormatter(formatter)
+        rotating = _log_file_handler(log_file, max_bytes, backups)
+        if rotating is not None:
+            rotating.setFormatter(as_rendered)
             handlers.append(rotating)
-        except OSError as exc:
-            # Printed: the logger being set up cannot carry this.
-            print(f"sift: could not open the log file {log_file}: {exc}", file=sys.stderr)
 
+    if _on_a_thread:
+        queued = _written_on_a_thread_of_its_own(handlers)
+        queued.setFormatter(formatter)
+        handlers = [queued]
+    else:
+        stop_writing()
     root = logging.getLogger()
     root.handlers = handlers
     root.setLevel(level_name)
@@ -266,15 +309,40 @@ def configure_logging(
     _boot_level = logging.getLevelNamesMapping().get(level_name, logging.INFO)
     _quiet_library_loggers()
     if not redact_personal and warn_unredacted:
-        # Said at every boot: whoever pastes this log later may not know.
-        get_logger(__name__).warning(
-            "log.unredacted",
-            detail=(
-                "Logs now contain file paths and usernames. They are no longer safe to share, "
-                "post in a bug report, or attach to a support request. Unset SIFT_LOG_UNREDACTED "
-                "to turn this back off."
-            ),
+        _say_unredacted()
+
+
+def _log_file_handler(log_file: Path, max_bytes: int, backups: int) -> logging.Handler | None:
+    """The rotating file handler, or None when the file cannot be opened: no reason to refuse
+    to boot."""
+    from sift.kernel.log_settings import largest_file_bytes
+
+    try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        # Not rolled at the start's own size: that would roll a long log at its first line and
+        # trim every older file to fit. The library's setting replaces this once it is read.
+        return _CappedRotatingFileHandler(
+            log_file,
+            maxBytes=max(max_bytes, largest_file_bytes(backups)),
+            backupCount=backups,
+            encoding="utf-8",
         )
+    except OSError as exc:
+        # Printed: the logger being set up cannot carry this.
+        print(f"sift: could not open the log file {log_file}: {exc}", file=sys.stderr)
+        return None
+
+
+def _say_unredacted() -> None:
+    """Said at every boot: whoever pastes this log later may not know."""
+    get_logger(__name__).warning(
+        "log.unredacted",
+        detail=(
+            "Logs now contain file paths and usernames. They are no longer safe to share, "
+            "post in a bug report, or attach to a support request. Unset SIFT_LOG_UNREDACTED "
+            "to turn this back off."
+        ),
+    )
 
 
 def _quiet_library_loggers() -> None:

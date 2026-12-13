@@ -179,6 +179,40 @@ describe('the session copy', () => {
 			session.viewer = undefined;
 		}
 	});
+
+	it('hands the sections from the same copy, so the shell and the screen share one read', async () => {
+		mocked.get.mockResolvedValue(ANSWER);
+		try {
+			signedInAs('the shell and the screen');
+			await fetchSettingValues();
+			const sections = await fetchSettings();
+			expect(mocked.get).toHaveBeenCalledTimes(1);
+			expect(sections.map((one) => one.name)).toEqual(['Library', 'Privacy', 'Playback']);
+			// A copy each, here too.
+			sections[1].settings[0].value = 'changed';
+			expect((await fetchSettings())[1].settings[0].value).toBe('placeholder');
+			expect(mocked.get).toHaveBeenCalledTimes(1);
+		} finally {
+			session.viewer = undefined;
+		}
+	});
+
+	it('never keeps or shares a read that a setting moved elsewhere overtook', async () => {
+		try {
+			signedInAs('overtaken');
+			let answer: (value: unknown) => void = () => {};
+			mocked.get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+			const before = fetchSettings();
+			mocked.get.mockResolvedValue({ sections: [{ name: 'After', settings: [] }] });
+			settingChanges.changed();
+			answer(ANSWER);
+			await before;
+			const after = await fetchSettings();
+			expect(after.map((one) => one.name)).toEqual(['After']);
+		} finally {
+			session.viewer = undefined;
+		}
+	});
 });
 
 describe('writing', () => {

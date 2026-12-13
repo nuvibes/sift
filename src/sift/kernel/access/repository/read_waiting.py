@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""How many faces of each group waiting for a name one viewer may see, off the stored per-user
+counts (`viewer_entity_counts`), never a row per face; the walls of groups off the faces feature's
+kept rows beside them (`face_pile_seen`, `face_pile_sizes`), never a row per group."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+
+from sift.kernel.access.repository.core import RepositoryCore
+from sift.kernel.access.viewer import Viewer
+from sift.kernel.access.visibility import WAITING_FACES_KIND
+from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.sql_splice import splice
+
+#: The faces of a group this viewer may see: the stored count, less what their vault holds back
+#: unless it reveals it. The reading `waiting_pile_page_query` makes.
+_SEEN = "c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END"
+
+#: The groups of one status this viewer sees any face of, split at `:at_least`, off the kept
+#: count of groups by size (`face_pile_sizes`): a row per size, never a row per group.
+_SIZES = """
+SELECT COALESCE(SUM(CASE WHEN seen >= :at_least THEN piles END), 0) AS at_least,
+       COALESCE(SUM(CASE WHEN seen < :at_least THEN piles END), 0) AS under
+  FROM face_pile_sizes
+ WHERE user_id = :viewer AND status = :pile_status AND revealed = :reveal
+"""
+
+#: How many groups a page of them pages through, off the same kept sizes.
+_PILES_COUNTED = """
+SELECT COALESCE(SUM(piles), 0) AS total_count
+  FROM face_pile_sizes
+ WHERE user_id = :viewer AND status = :pile_status AND revealed = :reveal
+   AND seen >= :pile_floor AND (:pile_ceiling = 0 OR seen <= :pile_ceiling)
+"""
+
+#: One page of the groups, the most faces this viewer may see first, the id breaking ties: a walk
+#: of `face_pile_seen`'s index in this order, `{{SEEN}}` the vault's column, `{{TOP}}` the ceiling.
+_PAGE = """
+SELECT pile_id, {{SEEN}} AS visible
+  FROM face_pile_seen
+ WHERE user_id = :viewer AND status = :pile_status AND {{SEEN}} >= :pile_floor{{TOP}}
+ ORDER BY {{SEEN}} DESC, pile_id
+ LIMIT :limit OFFSET :offset
+"""
+
+#: Where one group sits on that page's wall, counting from one: the groups of more faces, off
+#: the kept sizes, and the groups of as many with a smaller id, off the index.
+_PLACE = """
+SELECT (SELECT COALESCE(SUM(z.piles), 0) FROM face_pile_sizes z
+         WHERE z.user_id = :viewer AND z.status = :pile_status AND z.revealed = :reveal
+           AND z.seen > s.{{SEEN}} AND (:pile_ceiling = 0 OR z.seen <= :pile_ceiling))
+     + (SELECT COUNT(*) FROM face_pile_seen o
+         WHERE o.user_id = :viewer AND o.status = :pile_status AND o.{{SEEN}} = s.{{SEEN}}
+           AND o.pile_id < s.pile_id)
+     + 1 AS position
+  FROM face_pile_seen s
+ WHERE s.user_id = :viewer AND s.pile_id = :pile_id AND s.status = :pile_status
+   AND s.{{SEEN}} >= :pile_floor AND (:pile_ceiling = 0 OR s.{{SEEN}} <= :pile_ceiling)
+"""
+
+_CEILING = " AND {{SEEN}} <= :pile_ceiling"
+
+#: The statements by whether the vault's rows count (`reveal`) and whether a ceiling binds.
+_PAGES = {
+    (reveal, bounded): splice(_PAGE, SEEN=seen, TOP=splice(_CEILING, SEEN=seen) if bounded else "")
+    for reveal, seen in ((1, "open"), (0, "shut"))
+    for bounded in (True, False)
+}
+_PLACES = {reveal: splice(_PLACE, SEEN=seen) for reveal, seen in ((1, "open"), (0, "shut"))}
+
+#: The faces of each of some groups this viewer may see; a group they see none of is absent.
+_SEEN_OF = splice(
+    """
+SELECT c.object_id AS pile_id, {{SEEN}} AS seen
+  FROM json_each(:piles) p
+  JOIN viewer_entity_counts c
+    ON c.user_id = :viewer AND c.kind = '{{KIND}}' AND c.object_id = p.value
+ WHERE {{SEEN}} >= 1
+""",
+    SEEN=_SEEN,
+    KIND=WAITING_FACES_KIND,
+)
+
+
+class WaitingReads(RepositoryCore):
+    """The groups of faces waiting for a name, counted as one viewer may see them."""
+
+    async def waiting_pile_sizes(
+        self, viewer: Viewer, status: str, *, at_least: int
+    ) -> tuple[int, int]:
+        """How many groups of `status` this viewer sees at least `at_least` faces of, and how
+        many they see fewer of (but some): `waiting_pile_count` over both bounds in one read."""
+        row = await self._db.fetch_one(
+            _SIZES,
+            {
+                "viewer": viewer.id,
+                "reveal": self._reveal_existence(viewer),
+                "pile_status": status,
+                "at_least": max(1, at_least),
+            },
+        )
+        return (0, 0) if row is None else (int(row["at_least"]), int(row["under"]))
+
+    async def waiting_pile_page(
+        self,
+        viewer: Viewer,
+        status: str,
+        *,
+        limit: int,
+        offset: int,
+        floor: int = 1,
+        ceiling: int = 0,
+    ) -> tuple[list[tuple[str, int]], int]:
+        """One page of the groups of `status` waiting, each with how many faces this viewer may
+        see, the most first, and how many groups the wall holds. `floor` and `ceiling` bound a
+        group by those faces; one and no ceiling is every group."""
+        bound = self._pile_bounds(viewer, status, floor, ceiling)
+        rows = await self._db.fetch_all(
+            _PAGES[(int(bound["reveal"]), int(bound["pile_ceiling"]) > 0)],
+            {**bound, "limit": max(1, min(limit, MAX_PAGE_SIZE)), "offset": max(0, offset)},
+        )
+        total = await self._db.fetch_one(_PILES_COUNTED, bound)
+        page = [(str(row["pile_id"]), int(row["visible"])) for row in rows]
+        return page, 0 if total is None else int(total["total_count"])
+
+    async def waiting_pile_place(
+        self,
+        viewer: Viewer,
+        status: str,
+        pile_id: str,
+        *,
+        floor: int = 1,
+        ceiling: int = 0,
+    ) -> int | None:
+        """How far down `waiting_pile_page`'s wall a group sits, counting from zero, or None for a
+        group not there, one this viewer may see nothing of, and one outside the bounds, alike."""
+        if not pile_id:
+            return None
+        bound = self._pile_bounds(viewer, status, floor, ceiling)
+        row = await self._db.fetch_one(_PLACES[int(bound["reveal"])], {**bound, "pile_id": pile_id})
+        return None if row is None else int(row["position"]) - 1
+
+    def _pile_bounds(
+        self, viewer: Viewer, status: str, floor: int, ceiling: int
+    ) -> dict[str, int | str]:
+        """The bindings every read of one wall of groups takes, so they bound one wall."""
+        return {
+            "viewer": viewer.id,
+            "reveal": self._reveal_existence(viewer),
+            "pile_status": status,
+            "pile_floor": max(1, floor),
+            "pile_ceiling": max(0, ceiling),
+        }
+
+    async def waiting_faces_of(self, viewer: Viewer, pile_ids: Sequence[str]) -> dict[str, int]:
+        """How many unnamed faces of each of these groups this viewer may see, whatever the
+        group's status; a group they see none of is absent."""
+        wanted = list(dict.fromkeys(pile_ids))
+        if not wanted:
+            return {}
+        rows = await self._db.fetch_all(
+            _SEEN_OF,
+            {
+                "viewer": viewer.id,
+                "reveal": self._reveal_existence(viewer),
+                "piles": json.dumps(wanted),
+            },
+        )
+        return {str(row["pile_id"]): int(row["seen"]) for row in rows}

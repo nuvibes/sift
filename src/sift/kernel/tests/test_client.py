@@ -117,11 +117,12 @@ async def test_an_act_of_sifts_own_is_stamped_with_nothing(database: Database) -
 
 
 async def test_the_workbench_step_adds_the_two_columns_once(temp_db: Database) -> None:
+    # The table before the two columns, with the actor, verb and User the later steps index.
     async with temp_db.write() as connection:
         await connection.execute(
             "CREATE TABLE workbench_decisions (id TEXT PRIMARY KEY, queue TEXT NOT NULL,"
             " title TEXT NOT NULL, detail TEXT NOT NULL, payload TEXT NOT NULL,"
-            " decided_at INTEGER NOT NULL)"
+            " decided_at INTEGER NOT NULL, verb TEXT, actor_id TEXT, user_id TEXT)"
         )
         await workbench_schema.initialize_workbench(connection, 15)
         await workbench_schema.initialize_workbench(connection, 15)

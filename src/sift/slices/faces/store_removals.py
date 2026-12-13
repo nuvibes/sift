@@ -5,6 +5,7 @@ file's People with its faces after any of them."""
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -19,17 +20,11 @@ from sift.kernel.audience import EVERY_ADMIN, NOBODY
 from sift.kernel.changes import About, announce, who_may_see_a_file
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.ids import new_id
-from sift.kernel.vocabulary import (
-    VIA_FILENAME,
-    VIA_FOLDER,
-    VIA_METADATA,
-    VIA_WATERMARK,
-)
 from sift.slices.faces import recognize
 from sift.slices.faces.models import (
-    Attribution,
     Vector,
 )
+from sift.slices.faces.schema_kept import FILED_BY_A_PASS
 from sift.slices.faces.store_pictures import (
     _remove_pictures,
 )
@@ -37,13 +32,37 @@ from sift.slices.faces.store_records import (
     _NAMES_THE_FILE,
     _PILES_PER_READ,
     _RETIRE_STARTERS,
-    SOURCE_STASH_BOX,
     FiledFace,
     FiledOff,
     _track,
     now_ms,
 )
 from sift.slices.faces.store_tracks import TracksStore
+
+#: The kept disagreements for one model with their faces, in the tab's order. `?` bounds them.
+_KEPT_FILED = """
+SELECT t.*, d.person_id AS filed_person_id, d.source AS filed_source
+  FROM face_disagreements AS d
+  JOIN face_tracks AS t ON t.id = d.track_id
+ WHERE d.recognizer = ?
+ ORDER BY d.track_id, d.person_id
+ LIMIT ?
+"""
+
+#: Who each of some faces was refused as: one seek of the refusals' key a face.
+_REJECTIONS_OF = (
+    "SELECT r.track_id AS track_id, r.person_id AS person_id FROM json_each(?) AS t"
+    " CROSS JOIN face_rejections AS r ON r.track_id = t.value"
+)
+
+#: `_KEPT_FILED` about one person, by `ix_face_disagreements_person`, in the same order.
+_KEPT_FILED_OF = """
+SELECT t.*, d.person_id AS filed_person_id, d.source AS filed_source
+  FROM face_disagreements AS d
+  JOIN face_tracks AS t ON t.id = d.track_id
+ WHERE d.person_id = ? AND d.recognizer = ?
+ ORDER BY d.track_id
+"""
 
 
 class RemovalsStore(TracksStore):
@@ -52,9 +71,11 @@ class RemovalsStore(TracksStore):
     #: The words `asset_people.source` carries for a name a PASS of Sift's own put on a file: its
     #: own tuple, since `vocabulary.MADE_VIAS` spells the stash-box `stash`. `handle` (somebody
     #: joined a username by hand) and NULL (a person's hand or this slice) are left out.
-    FILED_BY_A_PASS = (VIA_FOLDER, VIA_FILENAME, SOURCE_STASH_BOX, VIA_METADATA, VIA_WATERMARK)
+    FILED_BY_A_PASS = FILED_BY_A_PASS
 
-    async def filed_but_unrecognised(self, recognizer: str, *, most: int) -> list[FiledFace]:
+    async def filed_but_unrecognised(
+        self, recognizer: str, *, most: int | None = None, person_id: str | None = None
+    ) -> list[FiledFace]:
         """Files a pass filed under somebody whose ONE face is named as somebody ELSE.
 
         Named means Sift recognized it (`MATCHED`) or somebody confirmed it (`CONFIRMED`) as a
@@ -62,33 +83,14 @@ class RemovalsStore(TracksStore):
         since a covered or poorly lit face matches nobody whoever it is, and a question is not a
         name. **Exactly one face**: with two, the other may be her. Narrowed on the RECOGNIZER,
         since another model's names were made against other numbers. A face already refused for
-        her is left out. Bounded by `FILED_FACES_AT_MOST`.
+        her is left out. Every row unless `most` bounds it, so a count of them is the true one;
+        named a person, only the rows about her, whatever `most` says.
         """
-        # `in_clause` answers with the list's own values alone, so the other bound values are
-        # spelled out beside it.
-        sql, _ = in_clause(
-            "SELECT t.*, ap.person_id AS filed_person_id, ap.source AS filed_source "
-            "FROM asset_people AS ap "
-            "JOIN face_scans AS s ON s.asset_id = ap.asset_id AND s.recognizer = ? "
-            "JOIN face_tracks AS t ON t.asset_id = ap.asset_id "
-            "WHERE ap.source IN (?*) "
-            "  AND t.person_id IS NOT NULL AND t.person_id != ap.person_id "
-            "  AND t.attribution IN (?, ?) "
-            "  AND (SELECT COUNT(*) FROM face_tracks AS o WHERE o.asset_id = ap.asset_id) = 1 "
-            "  AND NOT EXISTS (SELECT 1 FROM face_rejections AS x "
-            "                   WHERE x.track_id = t.id AND x.person_id = ap.person_id) "
-            "ORDER BY t.id, ap.person_id LIMIT ?",
-            self.FILED_BY_A_PASS,
-        )
-        rows = await self._db.fetch_all(
-            sql,
-            (
-                recognizer,
-                *self.FILED_BY_A_PASS,
-                Attribution.MATCHED.value,
-                Attribution.CONFIRMED.value,
-                most,
-            ),
+        # Kept per file by the writers of every table the rule reads (`schema_kept`).
+        rows = await (
+            self._db.fetch_all(_KEPT_FILED, (recognizer, -1 if most is None else most))
+            if person_id is None
+            else self._db.fetch_all(_KEPT_FILED_OF, (person_id, recognizer))
         )
         return [
             FiledFace(
@@ -450,6 +452,14 @@ class RemovalsStore(TracksStore):
                 "DELETE FROM face_rejections WHERE track_id = ? AND person_id = ?",
                 (track_id, person_id),
             )
+
+    async def rejections_of(self, track_ids: Sequence[str]) -> dict[str, set[str]]:
+        """`rejections` for some faces only: what a pass over one file asks, one seek a face."""
+        rows = await self._db.fetch_all(_REJECTIONS_OF, (json.dumps(list(track_ids)),))
+        out: dict[str, set[str]] = {}
+        for row in rows:
+            out.setdefault(str(row["track_id"]), set()).add(str(row["person_id"]))
+        return out
 
     async def rejections(self) -> dict[str, set[str]]:
         rows = await self._db.sweep_all(

@@ -32,6 +32,7 @@ from sift.kernel.ledger import (
     LedgerError,
     Object,
     Reversal,
+    extend_receipt,
     record_event,
 )
 from sift.kernel.vocabulary import LEDGER_QUEUE, Subject
@@ -250,6 +251,53 @@ async def test_a_receipt_may_name_as_many_subjects_as_its_undo_needs(
     )
 
     assert len(await _subjects(temp_db, event)) == 20
+
+
+async def test_a_receipt_is_added_to_until_it_is_taken_back(
+    temp_db: Database, access: Repository, actors: Actors, world: World
+) -> None:
+    """An act that writes its receipt as it goes adds to it; a line taken back, a plain event, or
+    no receipt at all is never added to."""
+    first = Subject(kind="asset", id="01HX0000000000000000000001", name="clip-1.mp4")
+    receipt = await _write(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="renamed",
+        subject=[first],
+        payload='{"moves": ["m1"]}',
+        receipt=Reversal(queue="batch-rename", title="1 file", detail="Undo puts it back."),
+    )
+    event = await _write(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="linked",
+        subject=Subject(kind="asset", id=world.solo, name="beach-walk.mp4"),
+    )
+    second = Subject(kind="asset", id=world.solo)
+
+    async def extended(receipt_id: str) -> bool:
+        async with temp_db.write() as connection:
+            return await extend_receipt(
+                connection,
+                receipt_id,
+                title="2 files",
+                payload='{"moves": ["m1", "m2"]}',
+                subjects=[second],
+            )
+
+    assert await extended(receipt)
+    row = await _row(temp_db, receipt)
+    assert (row["title"], row["payload"]) == ("2 files", '{"moves": ["m1", "m2"]}')
+    assert [one[1] for one in await _subjects(temp_db, receipt)] == sorted([first.id, world.solo])
+    assert all(name for _kind, _id, name in await _subjects(temp_db, receipt)), "named"
+    assert not await extended(event)
+    assert not await extended("01HX0000000000000000000000")
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE workbench_decisions SET reversed_at = 1 WHERE id = ?", (receipt,)
+        )
+    assert not await extended(receipt)
+    assert (await _row(temp_db, receipt))["title"] == "2 files"
 
 
 async def test_a_pass_hands_a_count_and_one_subject(

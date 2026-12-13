@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
@@ -22,6 +23,7 @@ from sift.kernel.access.history_line import (
 from sift.kernel.access.history_receipts import titled
 from sift.kernel.access.sentences import SIFT, Line
 from sift.kernel.db import Database, Row
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import KEPT_BY_THE_PRESS, LEDGER_QUEUE, VIA_DOWNLOAD
 
 
@@ -112,28 +114,43 @@ def _receipt_for(by_object: Mapping[tuple[str, str], str], kind: str, object_id:
 
 
 # Every thread folds a link row into the oldest standing receipt on that file whose object is the
-# linked thing, so the tabs cannot disagree. The unary plus keeps the planner on
-# `ix_workbench_subject`.
-RECEIPT_OF_A_NAMING = """(SELECT r.id FROM workbench_decision_subjects rs
-     JOIN workbench_decisions r ON r.id = rs.decision_id
-    WHERE rs.kind = 'asset' AND rs.subject_id = link.asset_id
-      AND r.queue <> :ledger AND r.reversed_at IS NULL
-      AND +r.object_kind = 'person' AND +r.object_id = link.person_id
-    ORDER BY r.decided_at ASC, r.id ASC LIMIT 1)"""
+# linked thing, so the tabs cannot disagree. A counting read asks only about the receipts its pane
+# draws (`:drawn`, a JSON array of their ids): `taken` holds each file one of them accounts for, so
+# the count is grouped in the database and a thing with tens of thousands of files answers a few
+# rows. The unary plus keeps the planner on `ix_workbench_subject`.
+_TAKEN_SQL = """WITH taken(asset_id, object_id, receipt) AS MATERIALIZED (
+  SELECT rs.subject_id, d.object_id, d.id
+    FROM json_each(:drawn) j
+    JOIN workbench_decisions d ON d.id = j.value
+    JOIN workbench_decision_subjects rs ON rs.decision_id = d.id AND rs.kind = 'asset'
+   WHERE d.object_kind = '{{KIND}}' AND d.queue <> :ledger AND d.reversed_at IS NULL
+     AND d.id = (SELECT r.id FROM workbench_decision_subjects oldest
+                   JOIN workbench_decisions r ON r.id = oldest.decision_id
+                  WHERE oldest.kind = 'asset' AND oldest.subject_id = rs.subject_id
+                    AND r.queue <> :ledger AND r.reversed_at IS NULL
+                    AND +r.object_kind = '{{KIND}}' AND +r.object_id = d.object_id
+                  ORDER BY r.decided_at ASC, r.id ASC LIMIT 1)
+)"""
+TAKEN_BY_A_NAMING = splice(_TAKEN_SQL, KIND="person")
+TAKEN_BY_A_TAGGING = splice(_TAKEN_SQL, KIND="tag")
+TAKEN_BY_A_FILING = splice(_TAKEN_SQL, KIND="username")
+#: Where the receipts are not installed: no `taken`, and `NO_RECEIPT` beside it.
+NOTHING_TAKEN = ""
 
-RECEIPT_OF_A_TAGGING = """(SELECT r.id FROM workbench_decision_subjects rs
-     JOIN workbench_decisions r ON r.id = rs.decision_id
-    WHERE rs.kind = 'asset' AND rs.subject_id = link.asset_id
-      AND r.queue <> :ledger AND r.reversed_at IS NULL
-      AND +r.object_kind = 'tag' AND +r.object_id = link.tag_id
-    ORDER BY r.decided_at ASC, r.id ASC LIMIT 1)"""
-
-RECEIPT_OF_A_FILING = """(SELECT r.id FROM workbench_decision_subjects rs
-     JOIN workbench_decisions r ON r.id = rs.decision_id
-    WHERE rs.kind = 'asset' AND rs.subject_id = link.asset_id
-      AND r.queue <> :ledger AND r.reversed_at IS NULL
-      AND +r.object_kind = 'username' AND +r.object_id = link.username_id
-    ORDER BY r.decided_at ASC, r.id ASC LIMIT 1)"""
+#: The drawn receipt a link row folds into, or NULL: read beside the matching `TAKEN_BY_A_*`. A
+#: counting read names it in a derived row and groups outside: grouped on directly, it is asked
+#: again for every group, each time a scan of `taken` with no index.
+RECEIPT_OF_A_NAMING = (
+    "(SELECT t.receipt FROM taken t"
+    " WHERE t.asset_id = link.asset_id AND t.object_id = link.person_id)"
+)
+RECEIPT_OF_A_TAGGING = (
+    "(SELECT t.receipt FROM taken t WHERE t.asset_id = link.asset_id AND t.object_id = link.tag_id)"
+)
+RECEIPT_OF_A_FILING = (
+    "(SELECT t.receipt FROM taken t"
+    " WHERE t.asset_id = link.asset_id AND t.object_id = link.username_id)"
+)
 
 NO_RECEIPT = "NULL"
 
@@ -158,6 +175,11 @@ async def receipts_on_a_file(database: Database, asset_id: str) -> dict[tuple[st
 def drawn_receipts(events: Sequence[Event]) -> set[str | None]:
     """The receipts a pane draws, the only ones a line may fold into."""
     return {one.receipt for one in events if one.kind == "decided"}
+
+
+def drawn_bound(drawn: Collection[str | None]) -> str:
+    """The drawn receipts as a counting read binds them (`:drawn`)."""
+    return json.dumps(sorted(one for one in drawn if one is not None))
 
 
 Counted = Mapping[str, Any]

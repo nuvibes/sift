@@ -9,7 +9,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	fill,
 	grown,
 	layout,
 	LAYOUTS,
@@ -17,7 +16,6 @@ import {
 	named,
 	readShape,
 	remove,
-	tighten,
 	template,
 	pictureOf,
 	area,
@@ -51,38 +49,48 @@ function picture(shape: Shape): string[] {
  * cell is theirs. */
 const ONE: Shape = { rows: 1, cols: 1, slots: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1 }] };
 
-/* Walls past the top of the ladder, which only a saved custom shape can be. Removing from these is
- * the one case left where a hole is healed rather than a rung picked. */
-const SIX: Shape = {
+/* A saved custom shape with a span in it: one wide cell over two. */
+const WIDE_OVER_TWO: Shape = {
 	rows: 2,
-	cols: 3,
-	slots: [0, 1, 2, 3, 4, 5].map((at) => ({
-		row: Math.floor(at / 3),
-		col: at % 3,
-		rowSpan: 1,
-		colSpan: 1
-	}))
-};
-const SEVEN_IN_A_ROW: Shape = {
-	rows: 1,
-	cols: 7,
-	slots: [0, 1, 2, 3, 4, 5, 6].map((col) => ({ row: 0, col, rowSpan: 1, colSpan: 1 }))
+	cols: 2,
+	slots: [
+		{ row: 0, col: 0, rowSpan: 1, colSpan: 2 },
+		{ row: 1, col: 0, rowSpan: 1, colSpan: 1 },
+		{ row: 1, col: 1, rowSpan: 1, colSpan: 1 }
+	]
 };
 
-/* The chooser's words and order: the grids by rows of one first, then Stage View with its strip. */
+/* The chooser's words and order: the grids by rows of one first. */
 describe('the Layouts chooser', () => {
-	it('names every grid Grid and every strip Stage View, 1x3 before 1x2 (L)', () => {
+	it('names every layout Grid, 1x3 before 1x2 (L)', () => {
 		expect(LAYOUTS.map((one) => one.label)).toEqual([
 			'Grid 1x1',
 			'Grid 1x2 (P)',
 			'Grid 1x3',
 			'Grid 1x2 (L)',
-			'Grid 2x2',
-			'Stage View 1x1',
-			'Stage View 1x2',
-			'Stage View 1x3',
-			'Stage View 2x2'
+			'Grid 2x2'
 		]);
+	});
+});
+
+/*
+ * HOW MANY VIDEOS A WALL STREAMS. Every cell is a video holding a connection, and a browser opens
+ * about six to one server: past that every other request (a press, a page) waits behind the
+ * videos. A layout is its grid and nothing beside it, so the largest layout is the ceiling.
+ */
+describe('the most cells a wall holds', () => {
+	it('is the largest layout, and every layout holds only the places of its grid', () => {
+		const largest = Math.max(...LAYOUTS.map((one) => one.shape.slots.length));
+		expect(MOST_CELLS).toBe(largest);
+		for (const one of LAYOUTS) {
+			expect(Object.keys(one).sort(), `${one.id} carries something beside its grid`).toEqual(
+				one.tooltip === undefined ? ['id', 'label', 'shape'] : ['id', 'label', 'shape', 'tooltip']
+			);
+		}
+	});
+
+	it('stays under the six connections a browser opens to one server', () => {
+		expect(MOST_CELLS).toBeLessThan(6);
 	});
 });
 
@@ -114,7 +122,7 @@ describe('adding a feed', () => {
 
 	it('stops at the top rather than growing a fifth place', () => {
 		const top = layout('grid').shape;
-		expect(grown(top), 'past the grid a new cell belongs to the strip').toBeNull();
+		expect(grown(top), 'the grid is the largest wall').toBeNull();
 	});
 
 	it('hands out a copy, never the preset itself', () => {
@@ -145,13 +153,6 @@ describe('adding a feed', () => {
 		};
 
 		expect(picture(grown(stacked) ?? stacked)).toEqual(['123']);
-	});
-
-	it('has nowhere to go from a wall of more cells than the ladder holds', () => {
-		const six = { ...layout('grid').shape, slots: [...layout('grid').shape.slots] };
-		six.slots.push({ row: 0, col: 0, rowSpan: 1, colSpan: 1 });
-
-		expect(grown(six)).toBeNull();
 	});
 });
 
@@ -206,70 +207,13 @@ describe('removing a feed', () => {
 		shape.slots[0].colSpan = 9;
 		expect(layout('side_by_side_by_side').shape.slots[0].colSpan).toBe(1);
 	});
-
-	it('heals a hole only where no rung names the count', () => {
-		/* Six in a two-by-three, one out: five is past the top of the ladder, so the space goes to a
-		   neighbour rather than the wall being redrawn as something it never was. */
-		const shape = remove(SIX, 5);
-		expect(shape.slots).toHaveLength(5);
-		expect(picture(shape).join('|')).not.toContain('.');
-		expect(picture(shape)).toEqual(['123', '455']);
-		expect(named(shape)).toBeNull();
-	});
-
-	it('drops a track nothing is left in, where it still heals', () => {
-		const shape = remove(SEVEN_IN_A_ROW, 6);
-		expect(shape.cols, 'a column of nothing was left behind').toBe(6);
-		expect(picture(shape)).toEqual(['123456']);
-	});
-});
-
-describe('holes', () => {
-	it('are filled by growing a cell along a whole edge', () => {
-		const holed: Shape = {
-			rows: 2,
-			cols: 2,
-			slots: [
-				{ row: 0, col: 0, rowSpan: 1, colSpan: 1 },
-				{ row: 0, col: 1, rowSpan: 1, colSpan: 1 },
-				{ row: 1, col: 0, rowSpan: 1, colSpan: 1 }
-			]
-		};
-		expect(picture(holed)).toEqual(['12', '3.']);
-		expect(picture(fill(holed))).toEqual(['12', '33']);
-	});
-
-	it('never grows a cell into an L to close one', () => {
-		/* One tall cell on the left and a hole beside only its lower half. The tall one cannot take
-		 * it (that would make an L), so the cell ABOVE the hole grows down into it instead, and
-		 * every cell on the wall is still a rectangle. */
-		const holed: Shape = {
-			rows: 2,
-			cols: 2,
-			slots: [
-				{ row: 0, col: 0, rowSpan: 2, colSpan: 1 },
-				{ row: 0, col: 1, rowSpan: 1, colSpan: 1 }
-			]
-		};
-		const closed = fill(holed);
-		expect(picture(closed)).toEqual(['12', '12']);
-		expect(closed.slots[0], 'the tall cell was stretched into an L').toEqual({
-			row: 0,
-			col: 0,
-			rowSpan: 2,
-			colSpan: 1
-		});
-	});
 });
 
 describe('what is stored', () => {
 	it('reads back a shape it wrote', () => {
-		/* A healed shape rather than a rung, because it is the one with a span in it: six with the
-		   last taken out is five, with the fifth grown across the gap, and `colSpan` is exactly what
-		   the two spellings of a stored shape disagree about. */
-		const shape = remove(SIX, 5);
-		expect(shape.slots[4].colSpan, 'this test needs a span to be about anything').toBe(2);
-		expect(readShape(JSON.parse(JSON.stringify(shape)))).toEqual(shape);
+		/* A custom shape rather than a rung, because it is the one with a span in it, and `colSpan`
+		   is exactly what the two spellings of a stored shape disagree about. */
+		expect(readShape(JSON.parse(JSON.stringify(WIDE_OVER_TWO)))).toEqual(WIDE_OVER_TWO);
 	});
 
 	it("reads the server's own spelling of a span", () => {
@@ -313,7 +257,7 @@ describe('what is stored', () => {
 
 	it('names a shape that is one of the presets, and nothing else', () => {
 		expect(named(layout('grid').shape)).toBe('grid');
-		expect(named(remove(SIX, 0))).toBeNull();
+		expect(named(WIDE_OVER_TWO)).toBeNull();
 	});
 
 	it('files a stacked pair as the landscape pair, so a wall saved stacked opens stacked', () => {
@@ -391,35 +335,5 @@ describe('a PICTURE of a shape, which is not the shape itself', () => {
 		const small = pictureOf({ rows: 3, cols: 1, slots: [] }, '6px');
 		const large = pictureOf({ rows: 3, cols: 1, slots: [] }, '24px');
 		expect(small.replace(/6px/g, 'SIDE')).toBe(large.replace(/24px/g, 'SIDE'));
-	});
-});
-
-describe('tightening', () => {
-	it('leaves a full wall alone', () => {
-		const shape = layout('grid').shape;
-		expect(tighten(shape)).toEqual(shape);
-	});
-
-	it('drops a ROW nothing sits in, and brings what is under it up', () => {
-		/* The column half of this is covered by removing a feed from a wall that is one row of
-		   three. The ROW half needs its own case: every preset is one row, or is square, so no
-		   other test reaches a wall with an empty row in the middle of it, and the arithmetic
-		   could be made to do nothing at all without one of them noticing.
-
-		   A stripe of empty wall is not a subtle failure. It is a band of ground across the middle
-		   of what is meant to be feeds against each other. */
-		const gap: Shape = {
-			rows: 3,
-			cols: 1,
-			slots: [
-				{ row: 0, col: 0, rowSpan: 1, colSpan: 1 },
-				{ row: 2, col: 0, rowSpan: 1, colSpan: 1 }
-			]
-		};
-
-		const tightened = tighten(gap);
-
-		expect(tightened.rows).toBe(2);
-		expect(picture(tightened)).toEqual(['1', '2']);
 	});
 });

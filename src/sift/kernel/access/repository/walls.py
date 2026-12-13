@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from sift.kernel.access.constraints import PREDICATES
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.db import PointRead, point_read
 
@@ -211,6 +212,26 @@ def _filtered(head: str, rest: str, where: str) -> str:
     """The two halves with a filter between them in a SECOND pair of parentheses, on a
     `WHERE 1 = 1`: the line between what was asked for and what may be shown is held twice."""
     return head + "\n     AND (" + where + ")\n" + rest
+
+
+#: A filter of named files and nothing else (`related_filter(asset=...)`), its parameter caught.
+_PICKED = re.compile(r"\(" + re.escape(PREDICATES["assets"]).replace(r"\{\}", r"(:p\d+)") + r"\)")
+
+
+def _picked(statement: str, link: str, where: str) -> str:
+    """The statement's narrowed count read from the files a filter of named files picks, each
+    looked up in `link`'s index, where a planner told of few link rows walks the link table end
+    to end in its own order instead. The filter still applies; any other leaves it as it is."""
+    found = _PICKED.fullmatch(where)
+    if found is None:
+        return statement
+    alias = link.split()[-1]
+    # A generated parameter's name (`:p0`), never a value.
+    picked = (
+        f"FROM (SELECT DISTINCT value FROM json_each({found.group(1)})) pick"  # noqa: S608
+        f" CROSS JOIN {link} ON {alias}.asset_id = pick.value"
+    )
+    return _one_seam(statement, link, "FROM " + link + "\n", picked + "\n")
 
 
 #: The one line a ROW filter replaces: it filters the THINGS, where the filter seam filters their

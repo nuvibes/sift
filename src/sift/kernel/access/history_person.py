@@ -40,8 +40,11 @@ from sift.kernel.access.history_entity import NAMES_A_FILE
 from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
 from sift.kernel.access.history_folds import (
     NO_RECEIPT,
+    NOTHING_TAKEN,
     RECEIPT_OF_A_NAMING,
+    TAKEN_BY_A_NAMING,
     counted_apart_from_receipts,
+    drawn_bound,
     drawn_receipts,
 )
 from sift.kernel.access.history_sources import _folders_seen
@@ -93,8 +96,9 @@ _PERSON = (
 #: Every file this person was put on, by source, box and day, counting only files this viewer may be
 #: shown.
 # Each group carries its receipt (`history_folds.RECEIPT_OF_A_NAMING`) so a card on this page
-# absorbs its own namings.
-_NAMED_SQL = """
+# absorbs its own namings, grouped over a derived row as that constant says.
+_NAMED_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        CASE WHEN link.source = 'stash_box' THEN (
          CASE WHEN link.box_id IS NOT NULL THEN (
@@ -108,29 +112,41 @@ SELECT link.source AS source,
        ) END AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM asset_people link
  WHERE link.person_id = :person AND {{SEEN}}
+)
  GROUP BY source, box, day, receipt
 """
-_NAMED = splice(_NAMED_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=RECEIPT_OF_A_NAMING)
-_NAMED_NO_LEDGER = splice(_NAMED_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT)
+_NAMED = splice(
+    _NAMED_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=RECEIPT_OF_A_NAMING, TAKEN=TAKEN_BY_A_NAMING
+)
+_NAMED_NO_LEDGER = splice(
+    _NAMED_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
+)
 
 #: The same without the stash-box tables; two fixed statements, since query text is never built.
-_NAMED_NO_BOX_SQL = """
+_NAMED_NO_BOX_SQL = """{{TAKEN}}
+SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at FROM (
 SELECT link.source AS source,
        NULL AS box,
        unixepoch(link.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        {{RECEIPT}} AS receipt,
-       COUNT(*) AS files,
-       MAX(link.decided_at) AS at
+       link.decided_at AS decided_at
   FROM asset_people link
  WHERE link.person_id = :person AND {{SEEN}}
+)
  GROUP BY source, box, day, receipt
 """
-_NAMED_NO_BOX = splice(_NAMED_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=RECEIPT_OF_A_NAMING)
-_NAMED_NO_BOX_NO_LEDGER = splice(_NAMED_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT)
+_NAMED_NO_BOX = splice(
+    _NAMED_NO_BOX_SQL,
+    SEEN=FILE_SEEN_BY_VIEWER,
+    RECEIPT=RECEIPT_OF_A_NAMING,
+    TAKEN=TAKEN_BY_A_NAMING,
+)
+_NAMED_NO_BOX_NO_LEDGER = splice(
+    _NAMED_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
+)
 
 _CONFIRMED = splice(
     """
@@ -378,7 +394,9 @@ async def _person_named_events(
     else:
         naming = _NAMED_NO_BOX if receipts_here else _NAMED_NO_BOX_NO_LEDGER
     for group in counted_apart_from_receipts(
-        await database.fetch_all(naming, {**seen, "ledger": LEDGER_QUEUE}),
+        await database.fetch_all(
+            naming, {**seen, "ledger": LEDGER_QUEUE, "drawn": drawn_bound(drawn_receipts(cards))}
+        ),
         drawn_receipts(cards),
     ):
         source = None if group["source"] is None else str(group["source"])

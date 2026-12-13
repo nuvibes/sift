@@ -40,8 +40,23 @@ class QueueView(Wire):
     name: str
     title: str
     decision: str
-    icon: str
-    count: int
+    icon: str | None = Field(
+        description="The pile's glyph, or null for a pile not counted yet: its card draws none."
+    )
+    count: int | None = Field(
+        description=(
+            "How many are waiting, or null for a pile not counted yet: its card is drawn as "
+            "loading and its own request (`only`) brings the count."
+        )
+    )
+    settled: bool = Field(
+        default=True,
+        description=(
+            "Whether the count and pictures are this moment's. False on the board's own answer "
+            "for a pile still being counted: what is here is its last answer, and asking for it "
+            "by `only` waits for the current one."
+        ),
+    )
     verb: str = ""
     #: The same phrase about one, sent beside `verb`: only the card knows the number it draws.
     verb_one: str = ""

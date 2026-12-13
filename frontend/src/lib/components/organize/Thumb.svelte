@@ -4,6 +4,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { cropUrl, blankOnRefusal } from '$lib/people/faces.svelte';
 	import type { IconName } from '$lib/design/icons';
+	import { whenNear } from '$lib/grid/near';
 
 	interface Props {
 		kind: string;
@@ -48,6 +49,10 @@
 		else lost = true;
 	}
 
+	/* Asked for once it nears the screen; the sized ground holds its place until then. */
+	let near = $state(false);
+	const nearing = whenNear(() => (near = true));
+
 	const src = $derived(
 		kind === 'asset'
 			? thumbUrl({ id, art, concealed })
@@ -72,11 +77,11 @@
 		{:else}
 			<img
 				class:whole={fit === 'whole'}
-				{src}
+				src={near ? src : undefined}
 				alt=""
-				loading="lazy"
 				decoding="async"
 				onerror={refused}
+				{@attach nearing}
 			/>
 		{/if}
 	</a>
@@ -84,11 +89,11 @@
 	<!-- Decoration: the card's words say what the pile is. -->
 	<img
 		class:whole={fit === 'whole'}
-		{src}
+		src={near ? src : undefined}
 		alt=""
-		loading="lazy"
 		decoding="async"
 		onerror={refused}
+		{@attach nearing}
 	/>
 {/if}
 

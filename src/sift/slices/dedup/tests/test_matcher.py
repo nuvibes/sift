@@ -8,11 +8,14 @@ other test here and never finishes on a large library.
 from __future__ import annotations
 
 import random
+from typing import Any
 
 import pytest
 
 from sift.kernel.content.duplicates import Fingerprint
+from sift.slices.dedup import matcher as matcher_module
 from sift.slices.dedup.matcher import (
+    BATCH_PAIRS,
     DEFAULT_ACCURACY,
     FRAME_HEX,
     LEVELS,
@@ -488,3 +491,122 @@ def test_two_copies_of_the_same_bytes_are_not_a_near_duplicate() -> None:
     original = a_hash(rng)
     same = [movie("a", original, digest="same"), movie("b", original, digest="same")]
     assert Matcher().find(same) == []
+
+
+# --- the search against comparing every pair -----------------------------------------------------
+
+
+def _every_pair(rows: list[Fingerprint], column: str, reach: int) -> set[tuple[str, str, int]]:
+    """What comparing every pair finds: the answer the block search must give, and no more."""
+    found = set()
+    for later, row in enumerate(rows):
+        for earlier in rows[:later]:
+            bits = (int(getattr(row, column), 16) ^ int(getattr(earlier, column), 16)).bit_count()
+            if bits <= reach and row.identity != earlier.identity:
+                first, second = sorted((row.asset_id, earlier.asset_id))
+                found.add((first, second, bits))
+    return found
+
+
+def _clustered(rng: random.Random, make: Any, count: int) -> list[Any]:
+    """Families of near copies at every distance up to two past the widest, among strangers, with
+    one family whose first block is shared by all, so one bucket holds many."""
+    rows = []
+    for family in range(count):
+        base = a_hash(rng)
+        rows.append(make(f"f{family:03d}-0", base))
+        for copy, bits in enumerate(range(NEAR_FRAME_BITS + 3), start=1):
+            rows.append(make(f"f{family:03d}-{copy}", nudged(base, bits, rng)))
+    crowd = rng.getrandbits(16)
+    rows.extend(
+        make(f"crowd-{one:03d}", f"{(rng.getrandbits(48) << 16) | crowd:016x}") for one in range(60)
+    )
+    rows.append(make("twin-a", rows[0].phash or rows[0].video_phash))
+    rng.shuffle(rows)
+    return rows
+
+
+@pytest.mark.parametrize("batch", [BATCH_PAIRS, 3])
+def test_the_block_search_finds_exactly_what_comparing_every_pair_finds(
+    batch: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stills and videos, against every pair compared: the same pairs at the same distances, in
+    batches of any size, a crowded bucket cut across several."""
+    monkeypatch.setattr(matcher_module, "BATCH_PAIRS", batch)
+    rng = fresh()
+    stills = _clustered(rng, still, 20)
+    movies = _clustered(rng, lambda name, value: movie(name, value), 20)
+
+    found = Matcher().find(stills + movies)
+
+    def seen(method: str) -> set[tuple[str, str, int]]:
+        return {(p.asset_a, p.asset_b, p.distance) for p in found if p.method == method}
+
+    assert seen("phash") == _every_pair(stills, "phash", WIDEST["phash"])
+    assert seen("video_phash") == _every_pair(movies, "video_phash", WIDEST["video_phash"])
+    assert len(found) == len({(p.asset_a, p.asset_b, p.method) for p in found}), "each pair once"
+
+
+def test_pairs_come_in_scan_order() -> None:
+    """Pairs come later file first, then earlier, so two scans of one library file alike."""
+    rng = fresh()
+    base = a_hash(rng)
+    rows = [still(f"s{one}", nudged(base, one % 3, rng)) for one in range(5)]
+
+    found = Matcher().find(rows)
+
+    assert [(p.asset_a, p.asset_b) for p in found] == [
+        ("s0", "s1"),
+        ("s0", "s2"),
+        ("s1", "s2"),
+        ("s0", "s3"),
+        ("s1", "s3"),
+        ("s2", "s3"),
+        ("s0", "s4"),
+        ("s1", "s4"),
+        ("s2", "s4"),
+        ("s3", "s4"),
+    ]
+
+
+def test_nothing_to_compare_finds_nothing() -> None:
+    """No fingerprints, and fingerprints that are not hex, find nothing and count nothing."""
+    matcher = Matcher()
+    rows = [still("a", "zzzzzzzzzzzzzzzz"), still("b", "zzzzzzzzzzzzzzzz")]
+
+    assert matcher.find([]) == []
+    assert matcher.find(rows) == []
+    assert matcher.comparisons == 0
+
+
+def test_a_loop_shares_frames_with_many_and_is_only_paired_where_enough_pair_off() -> None:
+    """A GIF whose frames repeat, beside one sharing twenty-four of them and one sharing twenty-three:
+    only the first is a pair, and only that pair is compared frame by frame."""
+    rng = fresh()
+    held = a_hash(rng)
+    original = [held] * 6 + frames_of(rng, VIDEO_FRAMES - 6)
+    close = original[:NEAR_VIDEO_FRAMES] + frames_of(rng, VIDEO_FRAMES - NEAR_VIDEO_FRAMES)
+    short = original[: NEAR_VIDEO_FRAMES - 1] + frames_of(rng, VIDEO_FRAMES - NEAR_VIDEO_FRAMES + 1)
+    matcher = Matcher()
+
+    found = matcher.find([video("a", original), video("b", close), video("c", short)])
+
+    assert [(p.asset_a, p.asset_b, p.distance) for p in found] == [("a", "b", 6)]
+    assert matcher.comparisons == 1
+
+
+def test_two_loops_of_the_same_two_frames_in_other_measures_are_compared_and_turned_down() -> None:
+    """Two GIFs made of the same two frames, fifteen and fifteen against twenty-five and five: every
+    frame has a near one in the other, so they are compared, and only twenty pair off."""
+    rng = fresh()
+    one, two = a_hash(rng), a_hash(rng)
+    matcher = Matcher()
+
+    found = matcher.find([video("a", [one] * 15 + [two] * 15), video("b", [one] * 25 + [two] * 5)])
+
+    assert found == []
+    assert matcher.comparisons == 1
+    assert (
+        matcher._frames_apart("".join([one] * 15 + [two] * 15), "".join([one] * 25 + [two] * 5))
+        == 10
+    )

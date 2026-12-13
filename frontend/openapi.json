@@ -440,13 +440,6 @@
                 "type": "null"
               }
             ]
-          },
-          "strip": {
-            "default": 0,
-            "maximum": 9.0,
-            "minimum": 0.0,
-            "title": "Strip",
-            "type": "integer"
           }
         },
         "required": [
@@ -488,13 +481,6 @@
                 "type": "null"
               }
             ]
-          },
-          "strip": {
-            "default": 0,
-            "maximum": 9.0,
-            "minimum": 0.0,
-            "title": "Strip",
-            "type": "integer"
           }
         },
         "required": [
@@ -502,7 +488,6 @@
           "name",
           "layout",
           "shape",
-          "strip",
           "cells"
         ],
         "title": "ArrangementOut",
@@ -1216,6 +1201,17 @@
             "title": "Problems",
             "type": "array"
           },
+          "shuffle_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shuffle Width"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -1246,6 +1242,7 @@
           "items",
           "total",
           "total_bytes",
+          "shuffle_width",
           "limit",
           "offset",
           "complete",
@@ -1481,6 +1478,20 @@
         ],
         "title": "Attribution",
         "type": "string"
+      },
+      "BackupStarted": {
+        "description": "The task saving the backup a press asked for, for the screen to follow.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "BackupStarted",
+        "type": "object"
       },
       "Bar": {
         "description": "One bar of a chart: a day, a month, an hour or a weekday, as its axis names it.",
@@ -3921,15 +3932,29 @@
         "type": "object"
       },
       "ContentPart": {
-        "description": "One folder a backup can carry beside the database, and what it holds right now.",
+        "description": "One folder a backup can carry beside the database, and what it held when last measured.",
         "properties": {
           "bytes": {
-            "title": "Bytes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
           },
           "files": {
-            "title": "Files",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
           },
           "included": {
             "title": "Included",
@@ -3957,6 +3982,10 @@
       "ContentsView": {
         "description": "What the next backup would hold beside the database. The screen says it in one sentence.",
         "properties": {
+          "measuring": {
+            "title": "Measuring",
+            "type": "boolean"
+          },
           "parts": {
             "items": {
               "$ref": "#/components/schemas/ContentPart"
@@ -3966,7 +3995,8 @@
           }
         },
         "required": [
-          "parts"
+          "parts",
+          "measuring"
         ],
         "title": "ContentsView",
         "type": "object"
@@ -4387,10 +4417,64 @@
       "DisagreeingPersonView": {
         "description": "One person the Disagreements tab is about, with the line saying where her name came from.",
         "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
           "count": {
             "default": 0,
             "title": "Count",
             "type": "integer"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
           },
           "filed": {
             "default": "",
@@ -4425,7 +4509,12 @@
           "count",
           "source",
           "filed",
-          "filed_links"
+          "filed_links",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "art"
         ],
         "title": "DisagreeingPersonView",
         "type": "object"
@@ -5394,13 +5483,31 @@
             "title": "Free Bytes",
             "type": "integer"
           },
+          "measuring": {
+            "title": "Measuring",
+            "type": "boolean"
+          },
           "pictures_bytes": {
-            "title": "Pictures Bytes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pictures Bytes"
           },
           "records_bytes": {
-            "title": "Records Bytes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Records Bytes"
           },
           "refusal": {
             "anyOf": [
@@ -5419,6 +5526,7 @@
           "records_bytes",
           "pictures_bytes",
           "free_bytes",
+          "measuring",
           "refusal"
         ],
         "title": "DuplicatePlan",
@@ -6080,6 +6188,11 @@
       "FaceSettingsView": {
         "description": "What the settings screen draws; `ready` is apart from `enabled`, as models may be missing.",
         "properties": {
+          "counted": {
+            "default": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
           "depth": {
             "title": "Depth",
             "type": "string"
@@ -6172,6 +6285,7 @@
           "last_run_canceled",
           "measured_by_another_model",
           "references_without_pictures",
+          "counted",
           "never_scanned",
           "scanned_under_older_rules",
           "unread_files",
@@ -6351,6 +6465,23 @@
         "title": "FacesWrite",
         "type": "object"
       },
+      "FacetColumns": {
+        "description": "Several of a wall's columns at once, in the order they were asked for.",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/FacetCounts"
+            },
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "FacetColumns",
+        "type": "object"
+      },
       "FacetCounts": {
         "description": "A wall's rows along one dimension; a value the viewer may not know of is absent.",
         "properties": {
@@ -6470,6 +6601,18 @@
             "description": "How many workers this family can occupy, which the estimate divides by. It travels with the figure because the figure assumes it.",
             "title": "At Once",
             "type": "integer"
+          },
+          "calculating_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While the time left is still being worked out (`time_unknown` is \"Measuring.\"), the seconds until a figure is due: it counts down between reads, never rises, and a time follows when it runs out. Null where nothing has finished yet to say how long.",
+            "title": "Calculating Seconds"
           },
           "done": {
             "default": 0,
@@ -6687,6 +6830,7 @@
           "reason",
           "task",
           "time_unknown",
+          "calculating_seconds",
           "pace",
           "for_task",
           "failed",
@@ -10731,6 +10875,11 @@
             "title": "Items",
             "type": "array"
           },
+          "shareable": {
+            "default": 0,
+            "title": "Shareable",
+            "type": "integer"
+          },
           "total": {
             "default": 0,
             "title": "Total",
@@ -10739,7 +10888,8 @@
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "shareable"
         ],
         "title": "KnownPeople",
         "type": "object"
@@ -14733,6 +14883,21 @@
             ],
             "title": "Reason"
           },
+          "undo_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rename",
+                  "move"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Kind"
+          },
           "undo_move_id": {
             "anyOf": [
               {
@@ -14749,6 +14914,7 @@
           "can_organize",
           "reason",
           "undo_move_id",
+          "undo_kind",
           "copies"
         ],
         "title": "OrganizeOptions",
@@ -17123,8 +17289,16 @@
             "type": "string"
           },
           "count": {
-            "title": "Count",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many are waiting, or null for a pile not counted yet: its card is drawn as loading and its own request (`only`) brings the count.",
+            "title": "Count"
           },
           "decision": {
             "title": "Decision",
@@ -17154,8 +17328,16 @@
             "title": "Group Title"
           },
           "icon": {
-            "title": "Icon",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pile's glyph, or null for a pile not counted yet: its card draws none.",
+            "title": "Icon"
           },
           "name": {
             "title": "Name",
@@ -17197,6 +17379,12 @@
             "description": "What this pile's card on the board is for, in one short sentence, the same for everybody: never a question, a count or a name. On the queue that leads a group it says what the group's page is for. Null on a record, which is never a card. See `kernel.workbench.Queue.purpose`.",
             "title": "Purpose"
           },
+          "settled": {
+            "default": true,
+            "description": "Whether the count and pictures are this moment's. False on the board's own answer for a pile still being counted: what is here is its last answer, and asking for it by `only` waits for the current one.",
+            "title": "Settled",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -17218,6 +17406,7 @@
           "decision",
           "icon",
           "count",
+          "settled",
           "verb",
           "verb_one",
           "band",
@@ -19552,6 +19741,44 @@
         "title": "RenameTunnelRequest",
         "type": "object"
       },
+      "RepairView": {
+        "description": "A repair of the library: idle, running (which step, about how long left), done or failed.\nWhat went wrong is in the log, which names files; the answer here is for anyone.",
+        "properties": {
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "state",
+          "step",
+          "seconds_left"
+        ],
+        "title": "RepairView",
+        "type": "object"
+      },
       "ReplaceTunnelConfigRequest": {
         "description": "A reissued configuration for a tunnel that already exists.",
         "properties": {
@@ -20433,40 +20660,6 @@
           "query"
         ],
         "title": "SaveSearchRequest",
-        "type": "object"
-      },
-      "SavedBackupView": {
-        "description": "The backup a press of Save a backup wrote, and where it went.",
-        "properties": {
-          "folder": {
-            "title": "Folder",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "path": {
-            "title": "Path",
-            "type": "string"
-          },
-          "size_bytes": {
-            "title": "Size Bytes",
-            "type": "integer"
-          },
-          "taken_at": {
-            "title": "Taken At",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "folder",
-          "path",
-          "taken_at",
-          "size_bytes"
-        ],
-        "title": "SavedBackupView",
         "type": "object"
       },
       "SavedConnection": {
@@ -21635,6 +21828,11 @@
       "SemanticStatus": {
         "description": "What the settings screen draws, and what the feature can currently do.",
         "properties": {
+          "counted": {
+            "default": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
           "described_by_another_model": {
             "default": 0,
             "title": "Described By Another Model",
@@ -21713,6 +21911,7 @@
           "device",
           "indexed_frames",
           "described_files",
+          "counted",
           "waiting_files",
           "unread_files",
           "running_jobs",
@@ -21763,7 +21962,7 @@
           "cells": {
             "anyOf": [
               {
-                "maximum": 9.0,
+                "maximum": 4.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -21811,7 +22010,7 @@
                   "maxLength": 1000,
                   "type": "string"
                 },
-                "maxItems": 9,
+                "maxItems": 4,
                 "type": "array"
               },
               {
@@ -22095,13 +22294,13 @@
         "description": "A wall's grid, and where each cell sits in it; whether they fit is the service's.",
         "properties": {
           "cols": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Cols",
             "type": "integer"
           },
           "rows": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Rows",
             "type": "integer"
@@ -22110,7 +22309,7 @@
             "items": {
               "$ref": "#/components/schemas/SlotBody"
             },
-            "maxItems": 9,
+            "maxItems": 4,
             "title": "Slots",
             "type": "array"
           }
@@ -23113,25 +23312,25 @@
         "description": "Where one cell sits in the grid: its top-left corner, and how many tracks it covers.",
         "properties": {
           "col": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 0.0,
             "title": "Col",
             "type": "integer"
           },
           "col_span": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Col Span",
             "type": "integer"
           },
           "row": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 0.0,
             "title": "Row",
             "type": "integer"
           },
           "row_span": {
-            "maximum": 9.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Row Span",
             "type": "integer"
@@ -27252,6 +27451,11 @@
             "title": "Name",
             "type": "string"
           },
+          "path": {
+            "default": "",
+            "title": "Path",
+            "type": "string"
+          },
           "saved": {
             "default": false,
             "title": "Saved",
@@ -27270,7 +27474,8 @@
           "name",
           "taken_at",
           "size_bytes",
-          "saved"
+          "saved",
+          "path"
         ],
         "title": "UnmarkedBackupView",
         "type": "object"
@@ -27285,6 +27490,11 @@
             "title": "Backups",
             "type": "array"
           },
+          "folder": {
+            "default": "",
+            "title": "Folder",
+            "type": "string"
+          },
           "recycle_bin": {
             "title": "Recycle Bin",
             "type": "boolean"
@@ -27292,7 +27502,8 @@
         },
         "required": [
           "backups",
-          "recycle_bin"
+          "recycle_bin",
+          "folder"
         ],
         "title": "UnmarkedBackupsView",
         "type": "object"
@@ -28453,6 +28664,11 @@
       "WatermarkStatus": {
         "description": "What the settings screen draws, and what the feature can currently do.\n\nEnabled without ready is the ordinary state just after it is turned on, and reads as \"fetch\nthe models\". No `supported`: this needs nothing the application does not already have.",
         "properties": {
+          "counted": {
+            "default": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
           "device": {
             "title": "Device",
             "type": "string"
@@ -28516,6 +28732,7 @@
           "device",
           "read_files",
           "marks_found",
+          "counted",
           "waiting_files",
           "unread_files",
           "running_jobs",
@@ -29429,7 +29646,7 @@
     },
     "/api/assets": {
       "get": {
-        "description": "A page of what this viewer may see, newest first.\n\n**WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**",
+        "description": "A page of what this viewer may see, newest first; `counted` false: `total` is the rows read.\n**WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**",
         "operationId": "list_assets_api_assets_get",
         "parameters": [
           {
@@ -29665,6 +29882,24 @@
           },
           {
             "in": "query",
+            "name": "shuffle_width",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 64,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shuffle Width"
+            }
+          },
+          {
+            "in": "query",
             "name": "meaning",
             "required": false,
             "schema": {
@@ -29677,6 +29912,16 @@
                 }
               ],
               "title": "Meaning"
+            }
+          },
+          {
+            "in": "query",
+            "name": "counted",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Counted",
+              "type": "boolean"
             }
           }
         ],
@@ -29827,6 +30072,22 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Username"
+            }
           }
         ],
         "responses": {
@@ -29852,6 +30113,92 @@
           }
         },
         "summary": "Asset Facets",
+        "tags": [
+          "browse"
+        ]
+      }
+    },
+    "/api/assets/facets/columns": {
+      "get": {
+        "description": "`/assets/facets` for several dimensions of one query, each answered as that one is, the\ncolumns that group the files it keeps read together. A repeated dimension is asked once.",
+        "operationId": "asset_facet_columns_api_assets_facets_columns_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "facet",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "title": "Facet",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hidden",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Hidden",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Username"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacetColumns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Asset Facet Columns",
         "tags": [
           "browse"
         ]
@@ -30086,6 +30433,22 @@
                 }
               ],
               "title": "Avoiding"
+            }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Username"
             }
           }
         ],
@@ -32818,7 +33181,7 @@
     },
     "/api/backup/contents": {
       "get": {
-        "description": "What the next backup would hold beside the database, with sizes read from the disk.",
+        "description": "What the next backup would hold beside the database, with the sizes measured so far.",
         "operationId": "contents_api_backup_contents_get",
         "responses": {
           "200": {
@@ -32840,14 +33203,14 @@
     },
     "/api/backup/export": {
       "post": {
-        "description": "Take a backup now into the backup folder, kept as saved by hand, and say where it went.",
+        "description": "Queue a backup into the backup folder, kept as saved by hand, and answer at once.\n\n202: the backup is a task, minutes long on a large library, which the screen follows. A\nbackup already asked for, or other work holding the library, is a 409 with its sentence.",
         "operationId": "export_now_api_backup_export_post",
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedBackupView"
+                  "$ref": "#/components/schemas/BackupStarted"
                 }
               }
             },
@@ -36732,7 +37095,7 @@
     },
     "/api/faces/disagreements": {
       "get": {
-        "description": "Everybody the Disagreements tab is about, the most files first, with how many of each.\n\nThe tab's rows gathered by person, which is the shape they arrive in: a pass files a whole\nfolder in one go, so its mistakes come by the hundred under one name. The counts are of the same\nrows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,\nand the rows it gathers are bounded by the read beneath (`tuning.FILED_FACES_AT_MOST`).\n\nAdmin, like every list this feature offers. See `to_check`.",
+        "description": "Everybody the Disagreements tab is about, the most files first, with how many of each.\n\nThe tab's rows gathered by person, which is the shape they arrive in: a pass files a whole\nfolder in one go, so its mistakes come by the hundred under one name. The counts are of the same\nrows the tab counts, so they add up to its number. Unpaged: one row per PERSON, never per file,\nand it gathers every row the tab counts.\n\nAdmin, like every list this feature offers. See `to_check`.",
         "operationId": "disagreeing_people_api_faces_disagreements_get",
         "responses": {
           "200": {
@@ -37589,7 +37952,7 @@
     },
     "/api/faces/known": {
       "get": {
-        "description": "Who Sift can already recognize, searchable by name: People with reference faces.\n\nAdmin-only, since the gallery is curation; held to the People wall, so somebody a shut vault\nholds back is not named.",
+        "description": "Who Sift can already recognize, searchable by name: People with reference faces.\n\nAdmin-only, since the gallery is curation; held to the People wall, so somebody a shut vault\nholds back is not named. `offset` and `limit` take a page, everyone by default; `total` and\n`shareable` count everyone matching either way.",
         "operationId": "known_people_api_faces_known_get",
         "parameters": [
           {
@@ -37601,6 +37964,35 @@
               "maxLength": 120,
               "title": "Q",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
             }
           }
         ],
@@ -40533,7 +40925,7 @@
     },
     "/api/libraries/duplicate": {
       "get": {
-        "description": "Where a duplicate of this library would go, how big it is with and without the pictures\nSift made, the room there is, and what would refuse one right now. Asked when the form opens,\nnot with the list: it walks the cache.",
+        "description": "Where a duplicate of this library would go, how big it is with and without the pictures\nSift made, the room there is, and what would refuse one right now. The sizes are measured\noff the request: until they are, they are null and `measuring` is true.",
         "operationId": "duplicate_plan_api_libraries_duplicate_get",
         "responses": {
           "200": {
@@ -41326,6 +41718,42 @@
         "tags": [
           "library"
         ]
+      }
+    },
+    "/api/library/repair": {
+      "get": {
+        "description": "How a repair of the library stands, to anyone: it runs with the library closed, when\nno sign-in can be read, and the sign-in screen shows it too.",
+        "operationId": "repair_state_api_library_repair_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Repair State"
+      },
+      "post": {
+        "description": "Repair the damaged library: closed, rebuilt, proven, swapped, and opened again.",
+        "operationId": "repair_api_library_repair_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Repair"
       }
     },
     "/api/library/roots": {
@@ -44075,7 +44503,7 @@
     },
     "/api/people/{person_id}/cover": {
       "get": {
-        "description": "The still this person is drawn as, at whichever moment was chosen.",
+        "description": "The still this person is drawn as, at whichever moment was chosen: named by the row the\nscoped read answered, which withholds a file this viewer may not see.",
         "operationId": "person_cover_api_people__person_id__cover_get",
         "parameters": [
           {
@@ -47653,6 +48081,21 @@
         ]
       }
     },
+    "/api/semantic/prepare": {
+      "post": {
+        "description": "Begin loading what a search by look reads with, ahead of the first one; never waits.",
+        "operationId": "prepare_api_semantic_prepare_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prepare",
+        "tags": [
+          "semantic"
+        ]
+      }
+    },
     "/api/semantic/status": {
       "get": {
         "description": "What this install can do, and why not when it cannot; answers on every install.",
@@ -49882,7 +50325,7 @@
     },
     "/api/sites/{site_id}/cover": {
       "get": {
-        "description": "The still this site is drawn as, or the site's own logo when nobody has chosen one.",
+        "description": "The still this site is drawn as, or the site's own logo when nobody has chosen one: named\nby the row the scoped read answered.",
         "operationId": "site_cover_api_sites__site_id__cover_get",
         "parameters": [
           {
@@ -57855,7 +58298,7 @@
     },
     "/api/workbench": {
       "get": {
-        "description": "What needs somebody; a queue with nothing behind it is absent, never empty.",
+        "description": "What needs somebody; a queue with nothing behind it is absent, never empty.\n\nWithout `only`, answered at once from what is kept: a pile still being counted comes back\nnot `settled`. With `only`, those piles' current answers, waited for.",
         "operationId": "board_api_workbench_get",
         "parameters": [
           {
@@ -57951,7 +58394,7 @@
     },
     "/health": {
       "get": {
-        "description": "Liveness for anyone; the hardware detail, a fingerprint, for an admin only.",
+        "description": "Liveness for anyone; the hardware detail, a fingerprint, for an admin only. Writing\nstopped on a damaged library is said to anyone, the sign-in screen included.",
         "operationId": "health_health_get",
         "responses": {
           "200": {

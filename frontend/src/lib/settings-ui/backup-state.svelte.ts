@@ -4,6 +4,8 @@ import { API_PREFIX, ApiError, api, type ApiPath } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { onRecord } from '$lib/shell/when';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { DownloadWatch } from '$lib/jobs/watch-download.svelte';
+import { COPY } from './Backup.search';
 import type { components } from '$lib/api/schema';
 
 /* LIVE: followed by lib/settings-ui/Backup.svelte (load and loadContents on the settings bell) */
@@ -29,7 +31,13 @@ const DEFAULT_KEEP_DAYS = 7;
 export type RestoreResult = components['schemas']['RestoreResult'];
 
 /** The backup Save a backup wrote: its folder and whole path on the computer running Sift. */
-type SavedBackup = components['schemas']['SavedBackupView'];
+type SavedBackup = UnmarkedBackup & { folder: string };
+
+/** The task a press of Save a backup queues. `BACKUP_RUN` in sift/slices/backup/jobs.py. */
+const BACKUP_JOB = 'backup_run';
+
+type BackupStarted = components['schemas']['BackupStarted'];
+type JobsPage = components['schemas']['JobsPage'];
 
 /** The address a copy of one listed backup is handed out at. */
 export const copyAddress = (name: string) =>
@@ -52,14 +60,24 @@ export class Backup {
 	unmarked = $state<UnmarkedBackup[]>([]);
 	recycleBin = $state(false);
 	besideSiftData = $state(true);
-	/** What the next backup holds beside the database, with sizes. */
+	/** What the next backup holds beside the database, with sizes; null where not measured yet. */
 	parts = $state<ContentPart[]>([]);
+	/** The server is measuring the folders now: read again until it has. */
+	measuring = $state(false);
+
+	/** The backup folder the list is of, as the computer running Sift names it. */
+	listedIn = $state('');
 
 	loaded = $state(false);
 	loading = $state(false);
 	busy = $state(false);
+	/** The task a press queued, followed as every long task on Settings is, closed tab or not. */
+	readonly saving = new DownloadWatch(BACKUP_JOB, () => this.#saved(), COPY.now.lost);
+
 	/** Save a backup is running: its press turns its arc while the rest of the pane waits. */
-	exporting = $state(false);
+	get exporting(): boolean {
+		return this.saving.running;
+	}
 	/** Whole-library work running anywhere, by the server's word, or null. */
 	working = $state<string | null>(null);
 	problem = $state<string | null>(null);
@@ -72,6 +90,7 @@ export class Backup {
 	arrive(): void {
 		this.done = null;
 		if (!this.exporting) this.saved = null;
+		void this.saving.resume();
 		void this.load();
 		void this.loadContents();
 		void this.loadUnmarked();
@@ -93,8 +112,11 @@ export class Backup {
 	/** What the next backup would hold beside the database. Read again after the switch moves. */
 	async loadContents(): Promise<void> {
 		try {
-			this.parts = (await api.get<ContentsView>('/backup/contents')).parts;
+			const view = await api.get<ContentsView>('/backup/contents');
+			this.parts = view.parts;
+			this.measuring = view.measuring;
 		} catch {
+			this.measuring = false;
 			/* A courtesy; the buttons work without it. */
 		}
 	}
@@ -127,6 +149,7 @@ export class Backup {
 	private applyUnmarked(view: UnmarkedBackups): void {
 		this.unmarked = view.backups;
 		this.recycleBin = view.recycle_bin;
+		this.listedIn = view.folder ?? '';
 	}
 
 	private apply(view: ScheduleView): void {
@@ -137,23 +160,42 @@ export class Backup {
 		this.working = view.working ?? null;
 	}
 
-	/** Save a backup into the backup folder; a toast says where, since it outlives the pane. */
+	/** Queue a backup into the backup folder; the press answers at once and the task is followed.
+	 *  A refusal, such as a backup already being saved, is the server's own sentence. */
 	async exportNow(): Promise<void> {
 		this.busy = true;
-		this.exporting = true;
 		this.problem = null;
 		this.done = null;
 		this.saved = null;
 		try {
-			this.saved = await api.post<SavedBackup>('/backup/export');
-			toasts.show(`Saved a backup in ${this.saved.folder}`);
-			await this.loadUnmarked();
+			const started = await api.post<BackupStarted>('/backup/export');
+			this.saving.follow(started.job_id);
 		} catch (error) {
 			toasts.show(refusal(error), { tone: 'error' });
 		} finally {
 			this.busy = false;
-			this.exporting = false;
 		}
+	}
+
+	/** The task ended: a toast says where the backup went, or the task's own sentence why not.
+	 *  One backup runs at a time, so the newest task of its kind is the one followed. */
+	async #saved(): Promise<string> {
+		const page = await api
+			.get<JobsPage>('/jobs', { query: { type: BACKUP_JOB, limit: 1 } })
+			.catch(() => null);
+		const job = page?.jobs?.[0];
+		await this.loadUnmarked();
+		if (job?.state === 'failed') {
+			toasts.show(job.error ?? job.note ?? UNREACHABLE, { tone: 'error' });
+			return '';
+		}
+		if (job?.state !== 'done') return '';
+		const made = this.unmarked.find((one) => one.saved && one.taken_at >= job.created_at);
+		if (made) {
+			this.saved = { ...made, folder: this.listedIn };
+			toasts.show(`Saved a backup in ${this.listedIn}`);
+		}
+		return '';
 	}
 
 	/** Hand a copy of one listed backup to this device's own downloads, by its name. */

@@ -54,10 +54,11 @@ async def face_crop(
     to somebody who may open that file, asked of the resolver; otherwise the 404 an unknown track
     gets. Not gated on the feature, so a crop already on screen still draws.
     """
-    seen = await service.see_face(viewer, track_id)
-    if seen is None:
+    found = await service.see_crop(viewer, track_id)
+    if found is None:
         raise _missing()
-    path = await service.crop_file(track_id)
+    seen, crop_path = found
+    path = await service.stored_picture(crop_path)
     if path is None:
         raise _missing()
     # A crop is never rewritten, so its address can be kept without asking; concealed, it is

@@ -2,7 +2,7 @@
  * Tapping and holding one key, told apart.
  *
  * Every case here is one that cannot be tried by hand: the whole thing is two timers, and "press it
- * twice quickly" is not a thing a person can perform reproducibly in front of a wall of nine videos.
+ * twice quickly" is not a thing a person can perform reproducibly in front of a wall of videos.
  * So the clock is fake and the awkward cases are the point: a hold that starts while a tap window
  * is open, a second key arriving mid-run, a keyup that never comes, and auto-repeat, which is the
  * one that turns a held key into a run of taps if nothing refuses it.

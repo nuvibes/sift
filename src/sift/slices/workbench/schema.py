@@ -8,7 +8,7 @@ from sift.kernel.db import Connection, register_schema_initializer, register_sch
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "workbench"
-VERSION = 19
+VERSION = 21
 
 # `actor_kind` and `actor_id` outlive a deleted user; `object_name` is the name at the time.
 _CREATE_DECISIONS = """
@@ -46,6 +46,22 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_workbench_actor ON workbench_decisions(actor_id, decided_at DESC)",
 )
 
+#: Version 20: one actor's first or latest decision on a queue, or of a verb, as a seek. Through
+#: `ix_workbench_actor` either walks everything the actor ever did.
+_ACTOR_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_workbench_actor_queue"
+    " ON workbench_decisions(actor_id, queue, decided_at)",
+    "CREATE INDEX IF NOT EXISTS ix_workbench_actor_verb"
+    " ON workbench_decisions(actor_id, verb, decided_at)",
+)
+
+#: Version 21: deleting a User sets `user_id` to NULL on its rows, and without this the foreign key
+#: walks every row of the history to find them.
+_USER_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_workbench_user ON workbench_decisions(user_id)"
+    " WHERE user_id IS NOT NULL"
+)
+
 # No foreign key on `subject_id`: a link vanishing with the person would rewrite the past.
 _CREATE_SUBJECTS = """
 CREATE TABLE IF NOT EXISTS workbench_decision_subjects (
@@ -65,7 +81,14 @@ _SUBJECT_INDEXES = (
 
 async def initialize_workbench(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
-        for statement in (_CREATE_DECISIONS, *_INDEXES, _CREATE_SUBJECTS, *_SUBJECT_INDEXES):
+        for statement in (
+            _CREATE_DECISIONS,
+            *_INDEXES,
+            *_ACTOR_INDEXES,
+            _USER_INDEX,
+            _CREATE_SUBJECTS,
+            *_SUBJECT_INDEXES,
+        ):
             await connection.execute(statement)
     if 0 < on_disk < 16:
         # Each only where it is missing, so a replayed step adds nothing.
@@ -74,6 +97,11 @@ async def initialize_workbench(connection: Connection, on_disk: int) -> None:
                 await connection.execute(statement)
     if on_disk < 19:
         await keep_presses(connection)
+    if 0 < on_disk < 20:
+        for statement in _ACTOR_INDEXES:
+            await connection.execute(statement)
+    if 0 < on_disk < 21:
+        await connection.execute(_USER_INDEX)
 
 
 register_schema_initializer(

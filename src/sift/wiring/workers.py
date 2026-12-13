@@ -3,13 +3,16 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
 
 from fastapi import FastAPI
 
 from sift.kernel import attention, budget, device_load, lanes, media, wiring
 from sift.kernel.config import get_settings
 from sift.kernel.db import readers_for
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import (
     JobQueue,
@@ -39,6 +42,10 @@ from sift.slices import (
 from sift.wiring.built import Storage
 
 log = get_logger(__name__)
+
+#: How long a stop waits for jobs in flight to reach their own stop before cancelling them, each
+#: then handed back uncharged. A person closing the app, and a container's stop, wait on it.
+STOP_GRACE_SECONDS = 2.0
 
 
 def _makers_of(products: importing.ProductRegistry) -> dict[str, tuple[str, ...]]:
@@ -82,6 +89,21 @@ class _PoolConfig:
         self._measuring = measuring
         self._measured_reads = measured_reads
 
+    #: The start's reading of the device, taken behind the start (`_others_busy`).
+    _first_reading: asyncio.Task[bool] | None = None
+
+    async def _others_busy(self, *, acting: bool) -> bool:
+        """Whether other programs keep the device busy. The start's reading only begins the series
+        and answers nothing yet, so it is taken behind the start and the standing verdict used."""
+        if self._first_reading is None:
+            self._first_reading = asyncio.create_task(
+                device_load.READER.tick_off_loop(acting=acting), name="device_load.first_reading"
+            )
+            return device_load.READER.busy
+        if not self._first_reading.done():
+            await self._first_reading
+        return await device_load.READER.tick_off_loop(acting=acting)
+
     async def __call__(self) -> tuple[int, dict[str, int]]:
         get_app = self._get_app
         full = performance.resolve_worker_count(
@@ -93,7 +115,7 @@ class _PoolConfig:
         busy_on = bool(await get_app(performance.BUSY_STEP_BACK_KEY))
         measuring = self._measuring()
         # Read whatever the setting says, so its log shows what it would have done.
-        others = await device_load.READER.tick_off_loop(acting=busy_on and not measuring)
+        others = await self._others_busy(acting=busy_on and not measuring)
         concurrency = attention.ATTENTION.workers(
             full,
             step_back=step_back,
@@ -111,11 +133,15 @@ class _PoolConfig:
         limits.update(await self._divided(concurrency))
         # The ledger closes runs whose family has nothing due and records the three pace settings.
         previews = await get_app(performance.GENERATION_LIMIT_KEY)
-        await self._book.settle(
-            unfinished,
-            settings=pace_settings(full, previews, share_reads),
-            stepped_back=attention.ATTENTION.holding,
-        )
+        # Nothing is recorded on a damaged library (the read-only start), nor once the start-up
+        # check finds damage while this records: the pool is still read and built.
+        if not self._store.database.damage.writing_stopped:
+            with suppress(LibraryDamaged):
+                await self._book.settle(
+                    unfinished,
+                    settings=pace_settings(full, previews, share_reads),
+                    stepped_back=attention.ATTENTION.holding,
+                )
         return concurrency, limits
 
     async def _resize_shared(self, full: int, concurrency: int) -> int:
@@ -242,7 +268,11 @@ async def build_workers(
         # Which product each maker's job type is for, from `Product.governed_by`.
         products_of=_makers_of(wiring.part_of_app(app, importing.PRODUCTS)),
     )
-    await book.start()
+    # A damaged library opens read-only (the read-only start): nothing is closed, nor once the
+    # start-up check finds damage while this closes.
+    if not store.database.damage.writing_stopped:
+        with suppress(LibraryDamaged):
+            await book.start()
     set_stage_sink(book.stage)
     provide(app, wiring.LEDGER, book)
     book.first_prices = wiring.part_of_app(app, performance.SELF_TEST_RUNNER).prices
@@ -278,6 +308,7 @@ async def build_workers(
         ledger=book,
         # A press for turbo mode or eco mode takes effect now, not at the next reconfigure.
         woken_by=(attention.ATTENTION.listen,),
+        shutdown_grace=STOP_GRACE_SECONDS,
     )
     # The pause as the library was left, held before the screens can ask.
     await pool.read_pause()

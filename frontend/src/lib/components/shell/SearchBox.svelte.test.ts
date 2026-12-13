@@ -43,7 +43,8 @@ vi.mock('$lib/api/client', () => ({
 				? { token: null, filters: [], matches: [], recent: [], replace_from: 0, for_query: '' }
 				: { text: '', clauses: [], terms: {}, problems: [] }
 		),
-		del: vi.fn(async () => undefined)
+		del: vi.fn(async () => undefined),
+		post: vi.fn(async () => undefined)
 	},
 	ApiError: class extends Error {}
 }));
@@ -741,6 +742,41 @@ describe('the search-by-meaning control', () => {
 		flushSync();
 
 		expect(asked().searchParams.get('q')).toBe('dog');
+	});
+
+	it('asks for the model once on switching to it, and not again while typing', async () => {
+		meaning.available = true;
+		at.url = new URL('http://localhost/search');
+		await box();
+		const prepares = () =>
+			vi.mocked(api.post).mock.calls.filter(([path]) => path === '/semantic/prepare').length;
+		vi.mocked(api.post).mockClear();
+		// A refusal is swallowed: no rejection is left unhandled and nothing is said.
+		vi.mocked(api.post).mockRejectedValueOnce(new Error('refused'));
+
+		control()!.click();
+		flushSync();
+		await tick();
+		for (const typed of ['d', 'do', 'dog']) {
+			field().value = typed;
+			field().dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		}
+
+		expect(prepares()).toBe(1);
+	});
+
+	it('asks nothing on switching back to the words', async () => {
+		meaning.available = true;
+		at.url = new URL('http://localhost/search?q=dog&meaning=1');
+		await box();
+		vi.mocked(api.post).mockClear();
+
+		wordsControl()!.click();
+		flushSync();
+
+		expect(asked().searchParams.has('meaning')).toBe(false);
+		expect(api.post).not.toHaveBeenCalled();
 	});
 
 	it('takes the order back off when the words control is pressed', async () => {

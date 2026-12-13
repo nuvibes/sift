@@ -6,7 +6,7 @@
 	import { area, template, type Layout } from '$lib/theater/layouts';
 
 	interface Props {
-		shape: Pick<Layout, 'shape' | 'strip'>;
+		shape: Pick<Layout, 'shape'>;
 	}
 
 	let { shape }: Props = $props();
@@ -21,32 +21,12 @@
 			<span class="block" style:grid-area={area(slot)}></span>
 		{/each}
 	</span>
-	<!-- The strip, or Center Stage would draw as a wall of one. -->
-	{#if shape.strip}
-		<span class="strip">
-			{#each { length: shape.strip } as _, at (at)}
-				<span class="block"></span>
-			{/each}
-		</span>
-	{/if}
 </span>
 
 <style>
 	.picture {
 		--glyph-scale: 2;
 		display: flex;
-		flex-direction: column;
-		gap: calc(2px * var(--glyph-scale));
-	}
-
-	.strip {
-		display: flex;
-		gap: calc(1px * var(--glyph-scale));
-		block-size: calc(4px * var(--glyph-scale));
-	}
-
-	.strip .block {
-		flex: 1;
 	}
 
 	.glyph {

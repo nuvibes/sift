@@ -8,12 +8,18 @@ recorded per file because two models' numbers mix without error and return wrong
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
+
 from sift.kernel.content.backlog import marks
-from sift.kernel.db import Connection, register_schema_initializer
+from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
+from sift.kernel.log import get_logger
 from sift.slices.semantic.store import index_files
 
+log = get_logger(__name__)
+
 COMPONENT = "semantic"
-VERSION = 5
+VERSION = 7
 
 _CREATE_INDEXED = """
 CREATE TABLE IF NOT EXISTS semantic_indexed (
@@ -158,25 +164,158 @@ SELECT revision, SUM(files), SUM(frames) FROM (
 )
 
 
+#: Each frame's numbers in an ordinary table beside the vector table, which a whole read of takes
+#: minutes, so the frames' copy (`kept_files.KeptFrames`) is read from here in key order. Written
+#: in the same transaction as the vector row; no foreign key, as `semantic_pooled` has none.
+_CREATE_FRAME_VECTORS = """
+CREATE TABLE IF NOT EXISTS semantic_frame_vectors (
+  frame    INTEGER PRIMARY KEY,
+  asset_id TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  at_ms    INTEGER NOT NULL,
+  vector   BLOB NOT NULL
+)
+"""
+
+#: The frames held before the plain table, still to be copied into it: keys after `after` up to
+#: `upto`. One row or none. Copied in the background (`store.frame_vectors_filled`), never here.
+_CREATE_OWED = """
+CREATE TABLE IF NOT EXISTS semantic_frame_vectors_owed (
+  after INTEGER NOT NULL,
+  upto  INTEGER NOT NULL
+)
+"""
+_OWE_EVERY_FRAME = (
+    "INSERT INTO semantic_frame_vectors_owed (after, upto)"
+    " SELECT 0, MAX(frame) FROM semantic_frame_keys HAVING MAX(frame) IS NOT NULL"
+)
+
+
+#: The two hashes a file's Similar compares, mirrored by the triggers below in the transaction of
+#: each write to `assets` (`prints` reads it): one row per file that has or had a fingerprint,
+#: both NULL once it has none, `mark` above every other row's after each write. The blocks of a
+#: 16-digit `phash` are indexed four digits at a time; every other `phash` by its length.
+_CREATE_PRINTS = (
+    """
+CREATE TABLE IF NOT EXISTS similar_prints (
+  asset_id  TEXT NOT NULL UNIQUE,
+  mark      INTEGER NOT NULL,
+  phash     TEXT,
+  videohash TEXT
+)
+""",
+    # The changes since a mark; the rows the fill wrote carry 0 and are no change.
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_mark ON similar_prints(mark) WHERE mark > 0",
+    # The gone files' rows, taken out once the copy has seen them.
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_gone ON similar_prints(mark)"
+    " WHERE phash IS NULL AND videohash IS NULL",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_block0 ON similar_prints(substr(phash, 1, 4))"
+    " WHERE length(phash) = 16 AND phash NOT GLOB '*[^0-9a-f]*'",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_block1 ON similar_prints(substr(phash, 5, 4))"
+    " WHERE length(phash) = 16 AND phash NOT GLOB '*[^0-9a-f]*'",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_block2 ON similar_prints(substr(phash, 9, 4))"
+    " WHERE length(phash) = 16 AND phash NOT GLOB '*[^0-9a-f]*'",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_block3 ON similar_prints(substr(phash, 13, 4))"
+    " WHERE length(phash) = 16 AND phash NOT GLOB '*[^0-9a-f]*'",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_loose ON similar_prints(length(phash))"
+    " WHERE phash <> '' AND NOT (length(phash) = 16 AND phash NOT GLOB '*[^0-9a-f]*')",
+    "CREATE INDEX IF NOT EXISTS ix_similar_prints_wide ON similar_prints(length(videohash))"
+    " WHERE videohash <> ''",
+    # The files `assets` held before the triggers, owed to the mirror from after this id.
+    "CREATE TABLE IF NOT EXISTS similar_prints_owed (after TEXT NOT NULL)",
+)
+
+#: Every file owed to the mirror, filled behind the start (`prints.PrintsTable.fill`).
+OWE_EVERY_PRINT = (
+    "DELETE FROM similar_prints_owed",
+    "INSERT INTO similar_prints_owed (after) VALUES ('')",
+)
+
+_MEMBER = "{0}.phash IS NOT NULL OR {0}.video_phash IS NOT NULL"
+
+#: One file's row as it is now, its mark above every other; no conflict clause, which the
+#: statement that fired the trigger would override.
+_PUT_PRINT = """
+  UPDATE similar_prints
+     SET mark = (SELECT COALESCE(MAX(mark), 0) + 1 FROM similar_prints WHERE mark > 0),
+         phash = {phash}, videohash = {videohash}
+   WHERE asset_id = {id};
+  INSERT INTO similar_prints (asset_id, mark, phash, videohash)
+  SELECT {id}, (SELECT COALESCE(MAX(mark), 0) + 1 FROM similar_prints WHERE mark > 0),
+         {phash}, {videohash}
+   WHERE NOT EXISTS (SELECT 1 FROM similar_prints WHERE asset_id = {id});
+"""
+
+PRINT_TRIGGERS = ("similar_print_added", "similar_print_removed", "similar_print_moved")
+
+_PRINT_TRIGGERS = (
+    "CREATE TRIGGER IF NOT EXISTS similar_print_added AFTER INSERT ON assets"
+    f" WHEN {_MEMBER.format('NEW')} BEGIN"
+    + _PUT_PRINT.format(id="NEW.id", phash="NEW.phash", videohash="NEW.videohash")
+    + "END",
+    "CREATE TRIGGER IF NOT EXISTS similar_print_removed AFTER DELETE ON assets"
+    f" WHEN {_MEMBER.format('OLD')} BEGIN"
+    + _PUT_PRINT.format(id="OLD.id", phash="NULL", videohash="NULL")
+    + "END",
+    "CREATE TRIGGER IF NOT EXISTS similar_print_moved"
+    " AFTER UPDATE OF phash, videohash, video_phash ON assets"
+    f" WHEN ({_MEMBER.format('NEW')} OR {_MEMBER.format('OLD')})"
+    " AND (NEW.phash IS NOT OLD.phash OR NEW.videohash IS NOT OLD.videohash"
+    " OR (NEW.video_phash IS NULL) IS NOT (OLD.video_phash IS NULL)) BEGIN"
+    + _PUT_PRINT.format(
+        id="NEW.id",
+        phash=f"CASE WHEN {_MEMBER.format('NEW')} THEN NEW.phash END",
+        videohash=f"CASE WHEN {_MEMBER.format('NEW')} THEN NEW.videohash END",
+    )
+    + "END",
+)
+
+#: How many of the mirror's triggers are on `assets`, given their names as a JSON list.
+PRESENT_PRINT_TRIGGERS = """
+SELECT COUNT(*) AS present FROM sqlite_master
+ WHERE type = 'trigger' AND tbl_name = 'assets' AND name IN (SELECT value FROM json_each(?))
+"""
+
+
+async def keep_the_print_triggers(connection: Connection) -> None:
+    """On every boot: a rebuild of `assets` drops its triggers, and the mirror would fall behind
+    unseen, so they are made again and the mirror emptied and owed whole."""
+    rows = list(
+        await connection.execute_fetchall(PRESENT_PRINT_TRIGGERS, (json.dumps(PRINT_TRIGGERS),))
+    )
+    if rows and int(rows[0][0]) == len(PRINT_TRIGGERS):
+        return
+    log.error("similar.triggers_restored", at="boot")
+    for statement in (*_PRINT_TRIGGERS, "DELETE FROM similar_prints", *OWE_EVERY_PRINT):
+        await connection.execute(statement)
+
+
+async def _each(connection: Connection, statements: Sequence[str]) -> None:
+    for statement in statements:
+        await connection.execute(statement)
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
-        await connection.execute(_CREATE_INDEXED)
-        for index in _INDEXES:
-            await connection.execute(index)
-        await connection.execute(_CREATE_POOLED)
+        await _each(connection, (_CREATE_INDEXED, *_INDEXES, _CREATE_POOLED))
     if on_disk < 3:
-        for statement in _CREATE_KEYS:
-            await connection.execute(statement)
+        await _each(connection, _CREATE_KEYS)
         await index_files(connection)
     # Version 4: a description written or forgotten marks its file for the passes' kept counts.
     if on_disk < 4:
-        for statement in marks("semantic_indexed"):
-            await connection.execute(statement)
+        await _each(connection, marks("semantic_indexed"))
     # Version 5: each model's files and frames, and the files held with no record, kept as rows.
     if on_disk < 5:
-        for statement in (_CREATE_COUNTS, _CREATE_UNRECORDED, *_TRIGGERS, *_FILL):
-            await connection.execute(statement)
+        await _each(connection, (_CREATE_COUNTS, _CREATE_UNRECORDED, *_TRIGGERS, *_FILL))
+    # Version 6: each frame's numbers in a plain table, what is already held owed to it.
+    if on_disk < 6:
+        await _each(connection, (_CREATE_FRAME_VECTORS, _CREATE_OWED, _OWE_EVERY_FRAME))
+    # Version 7: the hashes a file's Similar compares, mirrored by triggers; the files already
+    # held are owed to it and filled behind the start.
+    if on_disk < 7:
+        await _each(connection, (*_CREATE_PRINTS, *_PRINT_TRIGGERS, *OWE_EVERY_PRINT))
 
 
 # On the content component for the tables its marks write into.
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["content"], baseline=2)
+register_schema_invariant("similar_prints_triggers", keep_the_print_triggers)

@@ -17,8 +17,8 @@ from sift.kernel.jobs import (
     WorkerPool,
     folded_state,
     recover,
+    retrying,
     sweep,
-    worker_pool,
 )
 from sift.kernel.tests.jobs_helpers import (
     OTHER_WORKER,
@@ -1288,14 +1288,14 @@ async def test_a_settle_write_gives_up_on_anything_but_a_busy_database(
         raise sqlite3.OperationalError("no such table: jobs")
 
     with pytest.raises(sqlite3.OperationalError):
-        await worker_pool._through_a_busy_database(_a_job(), broken)
+        await retrying.through_a_busy_database(_a_job(), broken)
     assert tries == [1]
 
     async def locked() -> None:
         tries.append(1)
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(worker_pool, "SETTLE_PATIENCE_SECONDS", 0.0)
+    monkeypatch.setattr(retrying, "SETTLE_PATIENCE_SECONDS", 0.0)
     with pytest.raises(sqlite3.OperationalError):
-        await worker_pool._through_a_busy_database(_a_job(), locked)
+        await retrying.through_a_busy_database(_a_job(), locked)
     assert tries == [1, 1], "past its patience it gives up after one try"

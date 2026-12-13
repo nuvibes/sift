@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from sift.kernel.jobs import time_left
@@ -140,7 +142,7 @@ def test_a_batch_after_an_idle_gap_has_a_pace_of_its_own() -> None:
 
 
 def test_the_range_is_the_ratio_either_side() -> None:
-    assert time_left.band(160.0) == pytest.approx((100.0, 256.0))
+    assert time_left.band(130.0) == pytest.approx((100.0, 169.0))
 
 
 @pytest.mark.parametrize(
@@ -149,7 +151,11 @@ def test_the_range_is_the_ratio_either_side() -> None:
         (10, 50, (0, 60)),
         (100, 300, (0, 300)),
         (400, 1000, (300, 1200)),
-        (1000, 2000, (900, 2700)),
+        (1000, 2000, (900, 2100)),
+        (2000, 3500, (1800, 3600)),
+        # A low end of five minutes or more is never rounded to nothing.
+        (400, 4000, (300, 7200)),
+        (200, 4000, (0, 7200)),
         (8000, 20000, (7200, 21600)),
         (90000, 160000, (86400, 162000)),
         (200000, 300000, (172800, 345600)),
@@ -171,6 +177,65 @@ def test_a_shown_range_counts_down_and_moves_only_when_the_figure_stayed_off() -
     assert steady.show("scan", 30.0, 72.0, 170.0) == (70.0, 170.0)
     assert steady.show("scan", 40.0, 200.0, 400.0) == (60.0, 160.0)
     assert steady.show("scan", 100.0, 200.0, 400.0) == (200.0, 400.0)
+
+
+def test_a_figure_that_falls_moves_sooner_than_one_that_rises() -> None:
+    steady = Steady()
+    steady.show("scan", 0.0, 1000.0, 2000.0)
+    # Lower, off for half a minute: it moves; higher, off as long: it holds.
+    assert steady.show("scan", 10.0, 500.0, 900.0) == (990.0, 1990.0)
+    assert steady.show("scan", 40.0, 500.0, 900.0) == (500.0, 900.0)
+    assert steady.show("scan", 50.0, 2000.0, 4000.0) == (490.0, 890.0)
+    assert steady.show("scan", 80.0, 2000.0, 4000.0) == (460.0, 860.0)
+
+
+def test_the_wait_for_a_rate_counts_down_never_rises_and_ends_in_one() -> None:
+    throughput = time_left.Throughput()
+    assert throughput.ready_in(0.0) is None, "nothing finished: nothing to say how long"
+    throughput.busy(30.0, 15.0)
+    throughput.busy(45.0, 15.0)
+    throughput.done(45.0, 5)
+    # 30 busy seconds and 5 items: 90 more seconds for the two minutes, at 6 a minute 30 for 20.
+    assert throughput.ready_in(45.0) == pytest.approx(90.0)
+    throughput.busy(60.0, 15.0)
+    # Nothing finished in that quarter minute: a slower pace says longer, and is not believed.
+    assert throughput.ready_in(60.0) == pytest.approx(75.0)
+    for at in range(75, 135, 15):
+        throughput.busy(float(at), 15.0)
+    assert throughput.rate(120.0) is None
+    assert throughput.ready_in(120.0) == pytest.approx(15.0)
+    throughput.busy(135.0, 15.0)
+    # Five items, not twenty, when the wait it said runs out: quoted all the same.
+    assert throughput.rate(135.0) is not None
+    assert throughput.ready_in(135.0) == 0.0
+    throughput.clear()
+    assert throughput.ready_in(135.0) is None
+
+
+def test_a_read_from_a_share_is_priced_between_its_files_and_its_bytes() -> None:
+    job = Import(
+        read={("probe", "image"): 1000.0},
+        passes={},
+        prices={("probe", "image"): 1.0},
+        workers=4,
+        read_pace=1.0,
+        pool_bound=False,
+        read_bytes=1e9,
+        bytes_pace=10e6,
+        files_pace=2.5,
+    )
+    # 400 s by its files, 100 s by its bytes.
+    assert time_left.read_seconds(job) == pytest.approx(200.0)
+    assert time_left.read_seconds(replace(job, pool_bound=True)) == 1000.0
+    assert time_left.read_seconds(replace(job, read_bytes=None)) == 1000.0
+
+
+def test_what_is_left_at_the_reads_end_costs_what_it_does_with_no_read_beside_it() -> None:
+    # 1,000 worker seconds at 1 a second beside a 400 s read, 600 left, then at 1 + 2.
+    assert time_left.after_the_read(1000.0, 1.0, 400.0, 2.0) == pytest.approx(600.0)
+    # The same items cost a fifth as much with no read beside them.
+    assert time_left.after_the_read(1000.0, 1.0, 400.0, 2.0, 200.0) == pytest.approx(440.0)
+    assert time_left.after_the_read(300.0, 1.0, 400.0, 2.0, 60.0) == pytest.approx(300.0)
 
 
 def test_a_shown_range_that_ran_out_moves_immediately_and_a_forgotten_one_starts_again() -> None:
@@ -214,6 +279,14 @@ def test_one_item_costs_the_mean_of_its_types_prices_over_the_kinds_left() -> No
 
 
 def test_the_measured_window_is_the_work_at_the_runs_rate_or_over_the_workers() -> None:
-    assert time_left.measured(1600.0, 2.0, 8) == (500, 1280)
-    assert time_left.measured(1600.0, None, 4) == (250, 640)
-    assert time_left.measured(1600.0, None, 0) == (1000, 2560)
+    assert time_left.measured(1600.0, 2.0, 8) == (615, 1040)
+    assert time_left.measured(1600.0, None, 4) == (307, 520)
+    assert time_left.measured(1600.0, None, 0) == (1230, 2080)
+
+
+def test_a_held_range_counts_down_unchanged_until_it_runs_out() -> None:
+    steady = Steady()
+    assert steady.held("row", 0.0) is None, "nothing shown yet"
+    steady.show("row", 100.0, 30.0, 60.0)
+    assert steady.held("row", 140.0) == (0.0, 20.0)
+    assert steady.held("row", 160.0) is None, "ran out"

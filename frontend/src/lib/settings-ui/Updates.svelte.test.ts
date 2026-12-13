@@ -16,7 +16,8 @@ const followSwitch = vi.hoisted(() => vi.fn(() => new Promise<boolean>(() => {})
 vi.mock('./follow-switch', () => ({ followSwitch }));
 vi.mock('$lib/shell/health', async (actual) => ({
 	...(await actual<typeof import('$lib/shell/health')>()),
-	serverBootId: async () => 'run-1'
+	serverBootId: async () => 'run-1',
+	sqliteEngine: async () => ({ version: '3.50.4', fixed: false })
 }));
 
 vi.mock('$lib/jobs/tasks.svelte', () => ({

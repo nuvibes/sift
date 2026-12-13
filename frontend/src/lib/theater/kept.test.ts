@@ -7,7 +7,7 @@ const CELL = { source: 'tag:cars', media_kind: 'video_gif' } as SavedCell;
 
 function wall(): KeptWall {
 	return {
-		preset: { layout: 'single', shape: { rows: 1, cols: 1, slots: [] }, strip: 0, cells: [CELL] },
+		preset: { layout: 'single', shape: { rows: 1, cols: 1, slots: [] }, cells: [CELL] },
 		playing: [
 			{ id: 'k', at: 9, seed: 3, file: { id: 'k', original_filename: 'beach.mp4' } as Playable }
 		],

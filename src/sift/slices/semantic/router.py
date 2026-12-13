@@ -73,6 +73,7 @@ async def read_status(
     async with one_reading():
         readiness = await service.readiness()
         store = weights.store(service.settings)
+        waiting = await service.waiting_count(viewer) if readiness.supported else 0
         return SemanticStatus(
             supported=readiness.supported,
             enabled=readiness.enabled,
@@ -81,7 +82,8 @@ async def read_status(
             device=readiness.device,
             indexed_frames=await service.indexed_frames(),
             described_files=await service.described_count(),
-            waiting_files=await service.waiting_count(viewer) if readiness.supported else 0,
+            counted=waiting is not None,
+            waiting_files=waiting or 0,
             unread_files=await service.unread_count() if readiness.ready else 0,
             # Asked of the queue: a stopped run leaves as many files undone as a running one.
             running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE) + await _building(queue),
@@ -105,6 +107,19 @@ async def read_available(
     """Whether the search box should offer to search by meaning; yes or no, never why."""
     readiness = await service.readiness()
     return SemanticAvailable(available=readiness.ready)
+
+
+@router.post(
+    "/semantic/prepare",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def prepare(
+    service: Annotated[SemanticService, Depends(_service)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+) -> None:
+    """Begin loading what a search by look reads with, ahead of the first one; never waits."""
+    service.prepare_words()
 
 
 @router.get("/semantic/coverage")

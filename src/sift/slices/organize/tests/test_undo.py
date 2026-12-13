@@ -16,6 +16,7 @@ import pytest
 from sift.kernel.access import Viewer
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
+from sift.slices.organize import schema as organize_schema
 from sift.slices.organize.service import NotAllowed, NotFound, Organizer, OrganizeRefused
 from sift.testing.fixtures import FakeClock
 
@@ -89,7 +90,9 @@ async def test_undo_will_not_overwrite_something_that_took_the_old_name(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     (managed.path / "clip.mp4").write_bytes(b"something else entirely")
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(
+        OrganizeRefused, match=r"already something called 'clip\.mp4' where the file"
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "clip.mp4").read_bytes() == b"something else entirely"
@@ -266,3 +269,261 @@ async def test_an_asset_that_has_never_moved_has_nothing_to_undo(
 ) -> None:
     added = await add_file(managed, "clip.mp4")
     assert await organizer.last_move(added.asset.id) is None
+
+
+# --- between two library folders, and the records written before that was possible -----------
+
+
+async def test_undo_puts_a_file_moved_into_another_library_folder_back_in_the_first(
+    organizer: Organizer,
+    content_store: ContentStore,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """Undone within the library folder it went to, the file would be looked for at its old path
+    there: refused when that is its own new place, or put somewhere it never was."""
+    added = await add_file(managed, "clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+
+    undone = await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "clip.mp4").is_file()
+    assert not (second_managed.path / "clip.mp4").exists()
+    location = await content_store.location(added.location.id)
+    assert location is not None
+    assert (location.root_id, location.rel_path) == (managed.root.id, "clip.mp4")
+    assert location.folder_id == added.location.folder_id
+    assert undone.folder_id == added.location.folder_id
+    row = await temp_db.fetch_one("SELECT * FROM file_moves WHERE id = ?", (done.move_id,))
+    assert row is not None
+    assert row["from_root_id"] == managed.root.id
+    assert row["root_id"] == second_managed.root.id
+    assert row["undone_at"] is not None
+
+
+async def test_undo_of_one_copy_of_a_file_stored_twice_leaves_the_other_alone(
+    organizer: Organizer,
+    content_store: ContentStore,
+    library_store: Any,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    first = await add_file(managed, "clip.mp4")
+    second = await add_file(second_managed, "clip.mp4")
+    assert first.asset.id == second.asset.id
+    (second_managed.path / "sorted").mkdir()
+    sorted_folder = await library_store.upsert_folder(second_managed.root.id, "sorted")
+    done = await organizer.move(
+        first.asset.id, folder_id=sorted_folder.id, actor=admin, location_id=first.location.id
+    )
+    assert await organizer.undoable(first.asset.id) == (done.move_id, "move")
+
+    await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "clip.mp4").is_file()
+    assert (second_managed.path / "clip.mp4").is_file()
+    assert not (second_managed.path / "sorted" / "clip.mp4").exists()
+    places = {(one.root_id, one.rel_path) for one in await content_store.locations(first.asset.id)}
+    assert places == {(managed.root.id, "clip.mp4"), (second_managed.root.id, "clip.mp4")}
+
+
+async def test_a_record_written_before_its_source_was_kept_undoes_by_the_folder_it_left(
+    organizer: Organizer,
+    content_store: ContentStore,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "inbox/clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    await temp_db.execute("UPDATE file_moves SET from_root_id = NULL WHERE id = ?", (done.move_id,))
+
+    await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "inbox" / "clip.mp4").is_file()
+    location = await content_store.location(added.location.id)
+    assert location is not None
+    assert location.root_id == managed.root.id
+
+
+async def test_a_record_with_no_known_source_is_undone_where_it_landed_or_refused_truly(
+    organizer: Organizer,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """Neither end of the old row names where the file came from: the destination is all there is."""
+    added = await add_file(managed, "inbox/clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    await temp_db.execute(
+        "UPDATE file_moves SET from_root_id = NULL, from_folder_id = NULL WHERE id = ?",
+        (done.move_id,),
+    )
+
+    with pytest.raises(OrganizeRefused, match="folder the file came from is no longer there"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (second_managed.path / "clip.mp4").is_file()
+    assert await organizer.last_move(added.asset.id) == done.move_id
+
+
+async def test_undo_into_a_library_folder_that_was_removed_is_refused(
+    organizer: Organizer,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    # The root's own row, as its removal leaves it: the ledger line it also writes is not this test's.
+    await temp_db.execute("DELETE FROM library_roots WHERE id = ?", (managed.root.id,))
+
+    with pytest.raises(OrganizeRefused, match="no longer part of your library"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (second_managed.path / "clip.mp4").is_file()
+
+
+async def test_undo_into_a_library_folder_that_cannot_be_reached_is_refused(
+    organizer: Organizer,
+    library_store: Any,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    managed.path.rename(managed.path.with_name("unplugged"))
+
+    with pytest.raises(OrganizeRefused, match="can't reach the library folder 'Videos'"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (second_managed.path / "clip.mp4").is_file()
+
+
+async def test_undo_into_a_folder_that_has_gone_is_refused(
+    organizer: Organizer,
+    library_store: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "inbox/clip.mp4")
+    top = await library_store.root_folder(managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=top.id, actor=admin)
+    (managed.path / "inbox").rmdir()
+
+    with pytest.raises(OrganizeRefused, match="no longer there"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "clip.mp4").is_file()
+
+
+async def test_undo_of_a_file_whose_contents_changed_since_is_refused(
+    organizer: Organizer,
+    temp_db: Database,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """The place now holds another file of the library's: putting that one back is not the undo."""
+    added = await add_file(managed, "clip.mp4")
+    other = await add_file(managed, "other.jpg", source="accepted.jpg")
+    done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
+    await temp_db.execute(
+        "UPDATE asset_locations SET asset_id = ? WHERE id = ?",
+        (other.asset.id, added.location.id),
+    )
+
+    with pytest.raises(OrganizeRefused, match="changed since"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "holiday.mp4").is_file()
+
+
+async def test_what_undo_would_take_back_says_whether_it_is_a_rename_or_a_move(
+    organizer: Organizer,
+    clock: FakeClock,
+    library_store: Any,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "clip.mp4")
+    renamed = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
+    assert await organizer.undoable(added.asset.id) == (renamed.move_id, "rename")
+
+    clock.advance(60)
+    (managed.path / "sorted").mkdir()
+    folder = await library_store.upsert_folder(managed.root.id, "sorted")
+    moved = await organizer.move(added.asset.id, folder_id=folder.id, actor=admin)
+    assert await organizer.undoable(added.asset.id) == (moved.move_id, "move")
+
+
+async def test_the_record_says_where_the_file_came_from_after_that_folder_was_forgotten(
+    organizer: Organizer,
+    content_store: ContentStore,
+    library_store: Any,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """The folder's row is gone, so only the record names the library folder; the row comes back
+    as a scan would make it."""
+    added = await add_file(managed, "inbox/clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    assert await library_store.remove_folder(added.location.folder_id)
+
+    undone = await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / "inbox" / "clip.mp4").is_file()
+    location = await content_store.location(added.location.id)
+    assert location is not None
+    assert (location.root_id, location.rel_path) == (managed.root.id, "inbox/clip.mp4")
+    folder = await library_store.get_folder(undone.folder_id)
+    assert (folder.root_id, folder.rel_path) == (managed.root.id, "inbox")
+
+
+async def test_the_step_to_version_5_adds_where_a_move_came_from_once(temp_db: Database) -> None:
+    """A library from before: its rows keep NULL there, which undo reads as described above."""
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE IF EXISTS file_moves")
+        await connection.execute(
+            "CREATE TABLE file_moves (id TEXT PRIMARY KEY, kind TEXT NOT NULL, location_id TEXT,"
+            " asset_id TEXT, root_id TEXT NOT NULL, from_rel_path TEXT NOT NULL,"
+            " from_folder_id TEXT, to_rel_path TEXT NOT NULL, to_folder_id TEXT, moved_by TEXT,"
+            " moved_by_sift INTEGER NOT NULL DEFAULT 0, reason TEXT, moved_at INTEGER NOT NULL,"
+            " undone_at INTEGER)"
+        )
+        await connection.execute(
+            "INSERT INTO file_moves (id, kind, root_id, from_rel_path, to_rel_path, moved_at)"
+            " VALUES ('old', 'move', 'r', 'a.mp4', 'b/a.mp4', 1)"
+        )
+        await organize_schema.initialize(connection, 4)
+        await organize_schema.initialize(connection, 4)
+    row = await temp_db.fetch_one("SELECT from_root_id FROM file_moves WHERE id = 'old'")
+    assert row is not None
+    assert row["from_root_id"] is None

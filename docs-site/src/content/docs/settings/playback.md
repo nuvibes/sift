@@ -18,7 +18,7 @@ The first rows have no heading: resuming, photos on a playthrough, and converted
 - **Screenshots**: what happens when you take a screenshot of a video, and where a saved one goes.
 - **Popout**: whether a video keeps playing in the Mini player when you leave the popout.
 - **Remote**: whether a phone signed in as you can control this browser.
-- **Theater**: the layout Theater opens with, center stage, autoplay and how long each cell plays.
+- **Theater**: the layout Theater opens with, autoplay and how long each cell plays.
 
 ## Every setting
 
@@ -106,20 +106,7 @@ You can choose another from the wall itself.
 
 - **Path**: [Settings > Playback > Default layout when Theater opens](/settings/playback#theater.layout)
 - **Default**: Grid 1x3
-- **Choices**: Grid 1x1, Grid 1x2 (P), Grid 1x3, Grid 1x2 (L), Grid 2x2, Stage View 1x1, Stage View 1x2, Stage View 1x3, Stage View 2x2
-- **Who sets it**: each User, for themselves
-
-<a id="theater.center_stage"></a>
-
-### When a preview comes up
-
-Stage View shows up to four videos in focus with previews under them. Double-clicking a preview always brings it into focus.
-
-Something new means the next file in that preview's queue. Resuming after a pause, a seek or a stall isn't a new file, so it doesn't bring a preview into focus.
-
-- **Path**: [Settings > Playback > When a preview comes up](/settings/playback#theater.center_stage)
-- **Default**: When I double-click it
-- **Choices**: When I double-click it, As soon as it starts something new
+- **Choices**: Grid 1x1, Grid 1x2 (P), Grid 1x3, Grid 1x2 (L), Grid 2x2
 - **Who sets it**: each User, for themselves
 
 <a id="theater.autoplay"></a>

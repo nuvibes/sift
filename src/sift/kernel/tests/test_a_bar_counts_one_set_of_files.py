@@ -31,7 +31,10 @@ pytestmark = pytest.mark.unit
 _EPOCH = 1_700_000_000
 
 #: The seek into a file's copies, as an older and a newer SQLite each word it.
-_SEEKS_LOCATIONS = re.compile(r"SEARCH l (?:EXISTS )?USING INDEX ix_loc_asset \(asset_id=\?\)")
+_SEEKS_LOCATIONS = re.compile(
+    r"SEARCH l (?:EXISTS )?USING (?:COVERING INDEX ix_loc_present|INDEX ix_loc_asset)"
+    r" \(asset_id=\?\)"
+)
 
 
 async def _file(
@@ -242,7 +245,11 @@ async def test_a_count_a_bar_is_drawn_from_walks_the_library_once_and_seeks_the_
     walks = [step for step in steps if step.startswith("SCAN ")]
     # The files never read are a partial index of their own, walked instead of the library.
     unread = label == "unread" or label.startswith("coming ")
-    assert walks == ["SCAN a USING INDEX ix_assets_unread" if unread else "SCAN a"], (label, steps)
+    # A count by kind may walk the files in kind order (`ix_assets_media`): still one walk.
+    by_kind = label.endswith(" by kind")
+    whole = ["SCAN a", "SCAN a USING INDEX ix_assets_media"] if by_kind else ["SCAN a"]
+    allowed = ["SCAN a USING INDEX ix_assets_unread"] if unread else whole
+    assert len(walks) == 1 and walks[0] in allowed, (label, steps)
     if "asset_locations" in statement:
         # A newer SQLite runs a correlated EXISTS as a semi-join and names the step
         # "SEARCH l EXISTS USING ...": the same seek per file, so either wording is the seek.

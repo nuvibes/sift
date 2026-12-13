@@ -10,6 +10,9 @@ what. A cut that no longer puts the statement back together fails the import.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
+
 from sift.kernel.access.constraints import SEES_EVERY_FILE
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS as ADMIN_FACETS
 from sift.kernel.access.repository.asset_facets import FACET_LABELS as FACET_LABELS
@@ -21,14 +24,24 @@ from sift.kernel.access.repository.asset_orders import (
     _SEEK_AFTER,
     _SEEK_CLOSE,
     _SEEK_OPEN,
+    order_tail,
+    outer_order,
 )
 from sift.kernel.access.repository.asset_orders import DEFAULT_SORT as DEFAULT_SORT
+from sift.kernel.access.repository.asset_orders import KEYED_FIRST as KEYED_FIRST
+from sift.kernel.access.repository.asset_orders import MINE_ORDERED as MINE_ORDERED
+from sift.kernel.access.repository.asset_orders import ORDER_DRIVES as ORDER_DRIVES
+from sift.kernel.access.repository.asset_orders import ORDER_INDEXES as ORDER_INDEXES
 from sift.kernel.access.repository.asset_orders import RELEVANCE as RELEVANCE
 from sift.kernel.access.repository.asset_orders import SEEKABLE_SORTS as SEEKABLE_SORTS
 from sift.kernel.access.repository.asset_orders import SHUFFLE_MODULUS as SHUFFLE_MODULUS
 from sift.kernel.access.repository.asset_orders import SIMILARITY as SIMILARITY
 from sift.kernel.access.repository.asset_orders import SORT_KEYS as SORT_KEYS
+from sift.kernel.access.repository.asset_orders import library_of_width as library_of_width
 from sift.kernel.access.repository.asset_orders import seek_anchor as seek_anchor
+from sift.kernel.access.repository.asset_orders import seek_sides as seek_sides
+from sift.kernel.access.repository.asset_orders import shuffle_binds as shuffle_binds
+from sift.kernel.access.repository.asset_orders import shuffle_bits as shuffle_bits
 from sift.kernel.access.repository.asset_orders import shuffle_of as shuffle_of
 from sift.kernel.access.visibility import (
     ANY_COPY_MISSING,
@@ -288,27 +301,89 @@ _RANKED_JOINS = (
 if _JOINS.count(_RANKED_JOINS) != 1:  # pragma: no cover (an edit across the seam)
     raise RuntimeError("the visible-assets statement no longer joins the rankings in one place")
 
+#: The joins of a read that orders nothing, a count or a column: a ranking orders rows and keeps
+#: none out, and joined it scores every match the filter keeps.
+_COUNTED_JOINS = _JOINS.replace(_RANKED_JOINS, "")
+
 #: Walk the sort index, probe the verdict. For a user who may see most of the library.
 DRIVE_LIBRARY = "library"
 #: Walk the user's verdict rows, then sort them. For a user who may see little of it.
 DRIVE_VERDICT = "verdict"
+
+#: Always true; it tells the planner a library walk keeps few rows per file walked. Without it, a
+#: count of `assets` fresher than that of `viewer_assets` makes a page of sixty build a Bloom filter
+#: over every verdict the viewer has (the planner does so when the rows walked outnumber the
+#: table's), a pass over the library per page. COALESCE, so no rule folds it away. Both walks carry
+#: it, so the two differ in their join alone: the walk the verdict leads is joined in that order
+#: already, and the hint changes no row of either.
+LIBRARY_WALK_PINNED = " AND likelihood(COALESCE(a.added_at, 0) = COALESCE(a.added_at, 0), 0.0001)"
 
 _DRIVES = {
     DRIVE_LIBRARY: (
         _FROM_AT,
         _JOINS.replace(
             _VERDICT_JOIN,
-            "\n  CROSS JOIN viewer_assets v ON v.asset_id = a.id AND v.user_id = :viewer",
+            "\n  CROSS JOIN viewer_assets v ON v.asset_id = a.id AND v.user_id = :viewer"
+            + LIBRARY_WALK_PINNED,
         ),
     ),
     DRIVE_VERDICT: (
         "\n  FROM viewer_assets v",
         _JOINS.replace(
             _VERDICT_JOIN,
-            "\n  CROSS JOIN assets a ON a.id = v.asset_id AND v.user_id = :viewer",
+            "\n  CROSS JOIN assets a ON a.id = v.asset_id AND v.user_id = :viewer"
+            + LIBRARY_WALK_PINNED,
         ),
     ),
 }
+
+#: Walk the user's hidden files off their own index, then sort them. For a page of hidden files
+#: alone where the user has few: the sort index walks every file the user sees to find them.
+DRIVE_CONCEALED = "concealed"
+
+_DRIVES[DRIVE_CONCEALED] = (
+    "\n  FROM viewer_assets v INDEXED BY ix_viewer_assets_concealed",
+    _JOINS.replace(
+        _VERDICT_JOIN,
+        "\n  CROSS JOIN assets a ON a.id = v.asset_id AND v.user_id = :viewer AND v.concealed = 1"
+        + LIBRARY_WALK_PINNED,
+    ),
+)
+
+
+#: The viewer's own state rows walked first, in the order of a `KEYED_FIRST` sort's key: by sort, a
+#: drive whose index holds that order and the files it keys, so a page stops at its last row.
+_MINE_JOIN = (
+    "\n  LEFT JOIN asset_user_state mine ON mine.asset_id = a.id AND mine.user_id = :viewer"
+)
+
+if _JOINS.count(_MINE_JOIN) != 1:  # pragma: no cover (an edit across the seam)
+    raise RuntimeError("the visible-assets statement no longer joins the viewer's row in one place")
+
+_DRIVES.update(
+    {
+        "mine:" + sort: (
+            "\n  FROM asset_user_state mine",
+            _JOINS.replace(_MINE_JOIN, "").replace(
+                _VERDICT_JOIN,
+                "\n  CROSS JOIN assets a ON a.id = mine.asset_id AND mine.user_id = :viewer AND "
+                + keyed
+                + "\n  CROSS JOIN viewer_assets v ON v.asset_id = a.id AND v.user_id = :viewer",
+            ),
+        )
+        for sort, (_, keyed) in MINE_ORDERED.items()
+    }
+)
+
+# A file's moments, newest first off their index: the Edited sort's keyed files.
+_DRIVES["edits:edited"] = (
+    "\n  FROM asset_edits e",
+    _JOINS.replace(
+        _VERDICT_JOIN,
+        "\n  CROSS JOIN assets a ON a.id = e.asset_id"
+        "\n  CROSS JOIN viewer_assets v ON v.asset_id = a.id AND v.user_id = :viewer",
+    ),
+)
 
 
 def drive_for(permitted: int, library: int) -> str:
@@ -319,6 +394,12 @@ def drive_for(permitted: int, library: int) -> str:
     `library` is an upper bound, since an exact count is a pass over the table.
     """
     return DRIVE_VERDICT if permitted * permitted < 25 * max(library, 1) else DRIVE_LIBRARY
+
+
+def hidden_drive_for(shown: int, library: int) -> str:
+    """Which side a page of hidden files alone walks first, from how many of them the user is
+    shown: their own hidden files while those are few (`drive_for`), else the sort index."""
+    return DRIVE_CONCEALED if drive_for(shown, library) == DRIVE_VERDICT else DRIVE_LIBRARY
 
 
 # The arranged order that comes first whatever sort was named, read by the page and its position.
@@ -333,7 +414,7 @@ def _ordered_by(sort: str, *, arranged: bool = True) -> str:
     a read that named neither: they sort every row equal, but an expression cannot
     be answered from an index, so their presence alone makes every page a full sort.
     """
-    tail = _ORDER_TAILS.get(sort, _ORDER_TAILS[DEFAULT_SORT])
+    tail = order_tail(sort)
     # The `ORDER BY` keyword lives inside the arranged block, so leaving that out puts it back.
     return (_ORDERING + tail) if arranged else "\n ORDER BY\n" + tail
 
@@ -354,7 +435,7 @@ def facet_query(where: str, *, joins: str, value: str, label: str = "", extra: s
         + " AS facet_value, COUNT(DISTINCT a.id) AS files"
         + ((", " + label + " AS facet_label") if label else "")
         + _FROM_AT
-        + _JOINS
+        + _COUNTED_JOINS
         + joins
         + _WHERE_AT
         + _WHERE_OPEN
@@ -375,11 +456,155 @@ def facet_query(where: str, *, joins: str, value: str, label: str = "", extra: s
     )
 
 
+#: A column of the file an arm reads, and a column of its verdict, which `kept` does not hold.
+_FILE_COLUMN = re.compile(r"\ba\.(\w+)")
+_VERDICT_COLUMN = re.compile(r"\bv\.")
+
+
+def _reads_kept_only(*parts: str) -> bool:
+    """Whether an arm reads nothing of the verdict, so `kept` holds all it reads of the file."""
+    return not _VERDICT_COLUMN.search(" ".join(parts))
+
+
+def kept_columns(arms: Sequence[tuple[str, str, str, str]]) -> tuple[str, ...]:
+    """The columns of a file the panel's walk keeps beside its id (`facet_columns_query`): those
+    its arms read, so the file's row is read once, or never where the arms read only the id."""
+    read = {
+        column
+        for arm in arms
+        if _reads_kept_only(*arm)
+        for column in _FILE_COLUMN.findall(" ".join(arm))
+    }
+    return ("id", *sorted(read - {"id"}))
+
+
+def _counts_rows(joins: str, value: str, label: str, extra: str) -> bool:
+    """Whether an arm's rows are each a file once: the kept rows alone, nothing joined to them."""
+    return not joins and _reads_kept_only(value, label, extra)
+
+
+def _kept_arm(joins: str, extra: str) -> str:
+    """An arm's rows off the kept files alone, each a file once, each link walked from the file:
+    CROSS JOIN, as SQLite never puts a table of one before the file it hangs from."""
+    return "\n  FROM kept a" + joins.replace("\n  JOIN ", "\n  CROSS JOIN ") + "\n WHERE 1" + extra
+
+
+def _rejoined_arm(joins: str, extra: str) -> str:
+    """An arm that reads more of the file than was kept: the file and every rule again."""
+    return (
+        "\n  FROM kept CROSS JOIN assets a ON a.id = kept.id"
+        + _COUNTED_JOINS
+        + joins
+        + _WHERE_AT
+        + _WHERE_OPEN
+        + "1"
+        + _CONDITIONS
+        + extra
+    )
+
+
+def facet_columns_query(
+    where: str, arms: Sequence[tuple[str, str, str, str]], *, total: bool = False
+) -> str:
+    """Several `facet_query` columns of one filter from one walk: the files it keeps are read
+    once into `kept`, and each arm `(joins, value, label, extra)` groups them as `facet_query`
+    would, under `:column_<n>`, its rows its own `:limit`. `total` adds how many files it keeps,
+    under the next `:column_<n>`. Every rule is applied in `kept`, so an arm counts no file the
+    page would not show; an arm that reads only the kept columns groups them without the file's
+    row or its rules again, and with no join counts its rows, as `kept` holds each file once.
+    """
+    columns = kept_columns(arms)
+    kept = (
+        _CTES
+        + ",\nkept("
+        + ", ".join(columns)
+        + ") AS MATERIALIZED (\nSELECT "
+        + ", ".join("a." + column for column in columns)
+        + _FROM_AT
+        + _COUNTED_JOINS
+        + _WHERE_AT
+        + _WHERE_OPEN
+        + where
+        + _CONDITIONS
+        + "\n)"
+    )
+    read = [
+        f"\nSELECT * FROM (SELECT :column_{n} AS facet_key, "
+        + value
+        + " AS facet_value, "
+        + ("COUNT(*)" if _counts_rows(joins, value, label, extra) else "COUNT(DISTINCT a.id)")
+        + " AS files, "
+        + (label or "NULL")
+        + " AS facet_label"
+        + (
+            _kept_arm(joins, extra)
+            if _reads_kept_only(joins, value, label, extra)
+            else _rejoined_arm(joins, extra)
+        )
+        + "\n   AND ("
+        + value
+        + ") IS NOT NULL AND ("
+        + value
+        + ") <> ''"
+        + "\n GROUP BY facet_value"
+        + (", facet_label" if label else "")
+        + "\n ORDER BY files DESC, facet_value ASC"
+        + "\n LIMIT :limit)"
+        for n, (joins, value, label, extra) in enumerate(arms)
+    ]
+    if total:
+        read.append(
+            f"\nSELECT :column_{len(arms)} AS facet_key, NULL AS facet_value,"
+            " COUNT(*) AS files, NULL AS facet_label FROM kept"
+        )
+    return kept + "\nUNION ALL".join(read)
+
+
 #: The orders an index walks, so a page stops at its last row; no index holds the shuffle's key.
 _INDEX_ORDERED = SEEKABLE_SORTS - {"random"}
 
+#: The rest orders of the keyed sorts, by id alone: the primary key walks them.
+_ID_ORDERED = frozenset({"id_desc", "id_asc"})
+
 #: Where a page that sorts every row reads its columns: the ids it kept, and no others.
 _PAGED_IDS = "a.id IN (SELECT paged_id FROM paged)"
+
+#: The rankings' rows beside the kept files' in a ranked page's walk (`_ranked_page`).
+_MERGED_RANKINGS = (
+    "\nUNION ALL SELECT asset_id, 0, NULL, score, NULL FROM relevance"
+    "\nUNION ALL SELECT asset_id, 0, NULL, NULL, score FROM semantic"
+)
+
+#: A ranked page's rows joined to their own scores, which the page carries.
+_PAGE_SCORES = "\n  JOIN paged pg ON pg.paged_id = a.id"
+
+
+def _rescored(sort: str, scores: tuple[str, str], added: str, ident: str) -> str:
+    """A ranked sort's order with its scores, its date and its id read from other columns."""
+    tail = _ORDER_TAILS[sort]
+    olds = ("rl.score", "sm.score", "a.added_at", "a.id")
+    for old, new in zip(olds, (*scores, added, ident), strict=True):
+        tail = tail.replace(old, new)
+    left = re.findall(r"\b(?:rl|sm|a)\.\w+", tail)
+    if set(left) - {added, ident}:  # pragma: no cover (an edit of the tail)
+        raise RuntimeError(f"the {sort} order reads a column its ranked page does not carry")
+    return tail
+
+
+#: The sorts whose order is a ranking, each as its walk sorts the merged rows and as the page's
+#: second read sorts its own.
+_MERGED_ORDERS = {
+    sort: (
+        _rescored(
+            sort,
+            ("MIN(merged.rl_score)", "MIN(merged.sm_score)"),
+            "MAX(merged.added_at)",
+            "merged.id",
+        ),
+        _rescored(sort, ("pg.rl_score", "pg.sm_score"), "a.added_at", "a.id"),
+    )
+    for sort in (RELEVANCE, SIMILARITY)
+}
 
 
 def _sorts_ids_first(sort: str, *, arranged: bool) -> bool:
@@ -397,30 +622,43 @@ def assets_query(
     continued: bool = False,
     outer: str | None = None,
     narrowed: bool = False,
+    members: bool = False,
 ) -> str:
     """The visible-assets statement, filtered by `where` and ordered by `sort`.
 
     The resolve, the filter in its parentheses, then the permission rules and the window, so a
     filter can only narrow. `drive` names the side walked first (`drive_for`). `continued` starts
     after `:after_key` and `:after_id`, here so the count, which takes `where` alone, never does.
-    An order no index walks, or a `narrowed` page the planner may read from its members and sort,
-    sorts the ids first, then reads those rows alone under `outer` (by default `where`), as the
-    first step applied all of it.
+    An order no index walks, or a `narrowed` page, sorts the ids first, then reads those rows
+    alone under `outer` (by default `where`), as the first step applied all of it. A narrowed page
+    of the library walks its order's own index (`walks_order`); one of few files, `members`, is
+    read the way the planner finds them and sorted.
     """
     columns = _COLUMNS if counted else _COLUMNS.replace(_TOTAL_COLUMN, "")
     from_at, joins = _DRIVES[drive]
+    if narrowed and not (members or arranged or counted) and drive == DRIVE_LIBRARY:
+        index = ORDER_INDEXES.get(sort)
+        # Named, not left to the planner: the likelihood that keeps the verdict unfiltered also
+        # makes a sort of every kept file look cheap.
+        from_at = from_at if index is None else from_at + " INDEXED BY " + index
     narrowing = where + _SEEK_OPEN + _SEEK_AFTER[sort] + _SEEK_CLOSE if continued else where
     ordered = _ordered_by(sort, arranged=arranged)
     tail = _WHERE_AT + _WHERE_OPEN + narrowing + _CONDITIONS + ordered + _PAGE_TAIL
     if counted or not (narrowed or _sorts_ids_first(sort, arranged=arranged)):
         return _CTES + _COLUMNS_AT + columns + from_at + joins + tail
-    walked = from_at + (
-        joins if sort in (RELEVANCE, SIMILARITY) else joins.replace(_RANKED_JOINS, "")
-    )
-    walked += tail
     # The second read keeps every rule and the order, so it can only drop a row, never add one. A
     # narrowed page's ids already passed its filter, which would only build its members again.
     again = "1" if narrowed else where if outer is None else outer
+    if sort in _MERGED_ORDERS and not arranged:
+        kept = from_at + joins.replace(_RANKED_JOINS, "") + _WHERE_AT + _WHERE_OPEN + narrowing
+        return _ranked_page(sort, kept + _CONDITIONS, columns, again)
+    walked = from_at + (
+        # A ranking is a list without an index: the walk keeps its true size before it.
+        joins.replace(LIBRARY_WALK_PINNED, "")
+        if sort in _MERGED_ORDERS
+        else joins.replace(_RANKED_JOINS, "")
+    )
+    walked += tail
     return (
         _CTES
         + ",\npaged(paged_id) AS (\nSELECT a.id"
@@ -437,23 +675,58 @@ def assets_query(
         + _PAGED_IDS
         + _SEEK_CLOSE
         + _CONDITIONS
-        + ordered
+        + _ordered_by(outer_order(sort), arranged=arranged)
     )
 
 
-def assets_count_query(where: str) -> str:
+def _ranked_page(sort: str, kept: str, columns: str, again: str) -> str:
+    """A page in a ranking's order (`_MERGED_ORDERS`): the files the walk keeps and the rankings'
+    rows sorted together by id, each file's scores read off its own group, so no ranking is
+    searched once per file; the page's rows then read their scores off the page alone."""
+    merged, outer = _MERGED_ORDERS[sort]
+    return (
+        _CTES + ",\npaged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
+        " MIN(merged.rl_score), MIN(merged.sm_score) FROM ("
+        + "\nSELECT a.id AS id, 1 AS kept, a.added_at AS added_at,"
+        " NULL AS rl_score, NULL AS sm_score"
+        + kept
+        + _MERGED_RANKINGS
+        + "\n) merged\n GROUP BY merged.id HAVING MAX(merged.kept) = 1\n ORDER BY\n"
+        + merged
+        + _PAGE_TAIL
+        + ")"
+        + _COLUMNS_AT
+        + columns
+        + _FROM_AT
+        + _JOINS.replace(_RANKED_JOINS, _PAGE_SCORES)
+        + _WHERE_AT
+        + _WHERE_OPEN
+        + again
+        + _SEEK_OPEN
+        + _PAGED_IDS
+        + _SEEK_CLOSE
+        + _CONDITIONS
+        + "\n ORDER BY\n"
+        + outer
+    )
+
+
+def assets_count_query(where: str, drive: str | None = None) -> str:
     """How many files this viewer may see through the same filter, and their size: the page's
     other half, from the same seams, so the two cannot describe different files. Not a window on
-    the page, which would make every page cost the whole library (`_TOTAL_COLUMN`).
+    the page, which would make every page cost the whole library (`_TOTAL_COLUMN`). `drive` names
+    the side walked first (`_DRIVES`), where the planner is not to choose it.
     """
+    from_at, joins = (_FROM_AT, _JOINS) if drive is None else _DRIVES[drive]
+    joins = joins.replace(_RANKED_JOINS, "")
     return (
         _CTES
         # A file the vault holds back adds no bytes while it is shut, even as a locked tile.
         + "\nSELECT COUNT(*) AS total_count,"
         + "\n       COALESCE(SUM(CASE WHEN :reveal_named = 1 OR v.concealed = 0"
         + "\n                         THEN a.size_bytes END), 0) AS total_bytes"
-        + _FROM_AT
-        + _JOINS
+        + from_at
+        + joins
         + _WHERE_AT
         + _WHERE_OPEN
         + where
@@ -477,33 +750,35 @@ def point_query(where: str) -> str:
     )
 
 
-#: Which username each row is filed under, and when, joined only to the usernames asked about.
-_NEWEST_FILED_JOIN = (
-    "\n  JOIN asset_usernames filed ON filed.asset_id = a.id"
-    "\n   AND filed.username_id IN (SELECT value FROM json_each(:newest_of))"
+#: The filings of one username asked about, newest first, each joined to its file and then its
+#: verdict, in that order: the planner otherwise walks every verdict the viewer has on a large one.
+_NEWEST_FILED_FROM = (
+    "\n  FROM asset_usernames filed"
+    "\n  CROSS JOIN assets a ON a.id = filed.asset_id AND filed.username_id = n.value"
 )
+_NEWEST_FILED_JOINS = _COUNTED_JOINS.replace(_VERDICT_JOIN, "\n  CROSS" + _VERDICT_JOIN[2:])
 
 
 def newest_filed_query(where: str) -> str:
     """The newest file this viewer may see under each username in `:newest_of`, one each.
 
     The page's own seams with another projection, so the answer is a file the username's wall would
-    draw. Newest by when the filing was made, the id breaking a tie, whatever the wall's sort.
+    draw. Newest by when the filing was made, the id breaking a tie, whatever the wall's sort. One
+    seek per username, stopping at its first file this viewer may see.
     """
     return (
-        _CTES
+        _CTES  # noqa: S608 (module constants and named values only)
         + "\nSELECT username_id, asset_id FROM ("
-        + "\nSELECT filed.username_id AS username_id, a.id AS asset_id,"
-        + "\n       ROW_NUMBER() OVER (PARTITION BY filed.username_id"
-        + "\n                          ORDER BY filed.decided_at DESC, a.id DESC) AS nth"
-        + _FROM_AT
-        + _JOINS
-        + _NEWEST_FILED_JOIN
+        + "\nSELECT n.value AS username_id, (SELECT a.id"
+        + _NEWEST_FILED_FROM
+        + _NEWEST_FILED_JOINS
         + _WHERE_AT
         + _WHERE_OPEN
         + where
         + _CONDITIONS
-        + "\n) WHERE nth = 1"
+        + "\n ORDER BY filed.decided_at DESC, filed.asset_id DESC LIMIT 1) AS asset_id"
+        + "\n  FROM json_each(:newest_of) n"
+        + "\n) WHERE asset_id IS NOT NULL"
     )
 
 
@@ -575,31 +850,6 @@ def waiting_pile_position_query() -> str:
     """How far down that wall one group sits, counting from one, or no row at all: a group this
     viewer may see nothing of is not ranked, the same answer a group that does not exist gets."""
     return _WAITING_PILE_POSITION
-
-
-def position_query(sort: str, where: str, *, arranged: bool = True) -> str:
-    """Where one file sits in the order this query puts its rows in. One-based, or no row at all.
-
-    The address carries the FILE somebody was looking at, and this turns it back into a place. The
-    page's own statement with a ROW_NUMBER projection, so a file this viewer may not see has no
-    position, the answer a file that does not exist gets. Wrapped in a subquery, since a window
-    cannot appear in a WHERE.
-    """
-    return (
-        _CTES
-        + "\nSELECT position FROM ("
-        + "\nSELECT a.id AS ranked_id,"
-        + "\n       ROW_NUMBER() OVER ("
-        + _ordered_by(sort, arranged=arranged)
-        + "\n       ) AS position"
-        + _FROM_AT
-        + _JOINS
-        + _WHERE_AT
-        + _WHERE_OPEN
-        + where
-        + _CONDITIONS
-        + "\n)\n WHERE ranked_id = :position_of\n"
-    )
 
 
 _LOCATIONS_OF_ASSET = "SELECT * FROM asset_locations WHERE asset_id = ? ORDER BY first_seen_at, id"

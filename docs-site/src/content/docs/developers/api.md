@@ -44,6 +44,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/assets`: List Assets
 - `GET /api/assets/facets`: Asset Facets
+- `GET /api/assets/facets/columns`: Asset Facet Columns
 - `POST /api/assets/memberships`: Memberships Of Assets
 - `GET /api/assets/random`: Random Asset
 - `GET /api/assets/{asset_id}`: Get Asset
@@ -346,6 +347,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 ## Other
 
+- `GET /api/library/repair`: Repair State
+- `POST /api/library/repair`: Repair
 - `GET /health`: Health
 
 ## People
@@ -495,6 +498,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/semantic/coverage`: Read Coverage
 - `DELETE /api/semantic/index`: Remove Index
 - `POST /api/semantic/models/fetch`: Fetch Models
+- `POST /api/semantic/prepare`: Prepare
 - `GET /api/semantic/status`: Read Status
 
 ## Settings

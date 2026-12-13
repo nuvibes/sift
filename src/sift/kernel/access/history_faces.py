@@ -168,6 +168,17 @@ SELECT p.id AS person_id, p.name AS name, t.confidence AS confidence,
 )
 
 
+#: `_FACE_MATCHES` for many files in one read, each file's in the same order.
+_FACE_MATCHES_OF_FILES = """
+SELECT t.asset_id AS asset_id, t.person_id AS person_id, t.confidence AS confidence
+  FROM json_each(:files) j
+  JOIN face_tracks t ON t.asset_id = j.value
+  JOIN people p ON p.id = t.person_id
+ WHERE t.attribution = 'matched'
+ ORDER BY t.asset_id, t.attributed_at ASC, t.id ASC
+"""
+
+
 async def face_matches_of_asset(
     database: Database,
     asset_id: str,
@@ -217,12 +228,12 @@ async def face_sures(
         return {}
     wanted = set(pairs)
     found: dict[tuple[str, str], list[float | None]] = {}
-    for asset_id in sorted({asset for asset, _person in wanted}):
-        for row in await database.fetch_all(_FACE_MATCHES, (asset_id,)):
-            key = (asset_id, str(row["person_id"]))
-            if key in wanted:
-                sure = None if row["confidence"] is None else float(row["confidence"])
-                found.setdefault(key, []).append(sure)
+    files = json.dumps(sorted({asset for asset, _person in wanted}))
+    for row in await database.fetch_all(_FACE_MATCHES_OF_FILES, {"files": files}):
+        key = (str(row["asset_id"]), str(row["person_id"]))
+        if key in wanted:
+            sure = None if row["confidence"] is None else float(row["confidence"])
+            found.setdefault(key, []).append(sure)
     return found
 
 

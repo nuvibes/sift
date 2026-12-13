@@ -925,6 +925,8 @@ async def test_the_counts_beside_the_lookup_ask_a_page_in_the_same_number_of_sta
             ours = [one for one in seen if one not in _PER_FILE_IN_THE_KERNEL]
             return len(ours), (owed, again.not_known, again.files)
 
+        # The fills behind start-up read too: done before anything is counted.
+        await database.after_boot_settled()
         few, answer = await counts_after(3)
         assert answer == (4, 3, 3), "the library's own file is owed too"
         many, answer = await counts_after(6)

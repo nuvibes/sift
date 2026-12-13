@@ -6,6 +6,7 @@ first press of each box.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import cast
 
 import pytest
@@ -14,6 +15,8 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_events import first_presses
 from sift.kernel.access.history_feed import (
+    _ADMIN_PAGE,
+    _ADMIN_TOTAL,
     _FOLDED_KIND_PAGE,
     _FOLDED_MEMBERS,
     _FOLDED_PAGE,
@@ -27,7 +30,7 @@ from sift.kernel.access.history_presses import keep_presses
 from sift.kernel.db import Database, Params, Row
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
-from sift.testing.fixtures import Actors, World
+from sift.testing.fixtures import Actors, World, hide
 
 pytestmark = pytest.mark.anyio
 
@@ -62,9 +65,12 @@ class ForgetsBetweenReads:
         self._database = database
         self._forget: str | None = forget
 
+    async def fetch_one(self, statement: str, params: Params = ()) -> Row | None:
+        return await self._database.fetch_one(statement, params)
+
     async def fetch_all(self, statement: str, params: Params = ()) -> list[Row]:
         rows = await self._database.fetch_all(statement, params)
-        if statement is _FOLDED_PAGE and self._forget is not None:
+        if statement in (_FOLDED_PAGE, _ADMIN_PAGE) and self._forget is not None:
             forgotten, self._forget = self._forget, None
             await self._database.execute(
                 "DELETE FROM workbench_decisions WHERE id = ?", (forgotten,)
@@ -320,8 +326,16 @@ async def test_a_page_of_the_feed_reads_the_presses_it_draws(
         "limit": 50,
         "offset": 0,
         "event": "01HX0000000000000000000971",
+        "missing": 0,
     }
-    for statement in (_FOLDED_PAGE, _FOLDED_TOTAL, _FOLDED_KIND_PAGE, _FOLDED_MEMBERS):
+    for statement in (
+        _FOLDED_PAGE,
+        _FOLDED_TOTAL,
+        _FOLDED_KIND_PAGE,
+        _FOLDED_MEMBERS,
+        _ADMIN_PAGE,
+        _ADMIN_TOTAL,
+    ):
         plan = await temp_db.fetch_all(
             "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
             values,
@@ -359,3 +373,79 @@ async def test_a_narrowed_feed_keeps_a_press_whole(
     ]
     # The act the narrowing leaves out is no line's, so nothing is undone from it.
     assert await press_of(temp_db, actors.admin, "01HX00000000000000000009N2", kind="person") == []
+
+
+async def test_an_admin_count_read_from_what_is_held_back_equals_the_vault_asked_of_each_press(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """Presses naming a file in the admin's Hidden, a file without a row of theirs, a file gone
+    from the library, a hidden person and a hidden tag, and one naming nothing held back: the count
+    read from the held-back side is the count of every press asked of the vault, for each narrowing
+    and with Hidden open or shut, and `presses_recent` says it."""
+    admin = actors.admin.id
+    named = (
+        ("01HX00000000000000000009H1", "asset", world.solo, "tagged", "ledger"),
+        ("01HX00000000000000000009H2", "asset", world.twin, "tagged", "people"),
+        ("01HX00000000000000000009H3", "asset", "01HX00000000000000000009ZZ", "renamed", "ledger"),
+        ("01HX00000000000000000009H4", "person", world.person, "renamed", "people"),
+        ("01HX00000000000000000009H5", "tag", world.tag, "tagged", "ledger"),
+        ("01HX00000000000000000009H6", "asset", world.loose, "renamed", "ledger"),
+    )
+    for at, (event_id, kind, thing, verb, queue) in enumerate(named):
+        await temp_db.execute(
+            "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload,"
+            " decided_at, verb, actor_kind, actor_id, object_kind, object_id)"
+            " VALUES (?, ?, ?, 't', '', '{}', ?, ?, 'user', ?, 'tag', ?)",
+            (event_id, queue, admin, AT + at * 100_000, verb, admin, event_id),
+        )
+        await temp_db.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+            " VALUES (?, ?, ?)",
+            (event_id, kind, thing),
+        )
+    # One press of two acts whose closing names the hidden tag: the earlier act keeps it shown.
+    for event_id, at, thing in (
+        ("01HX00000000000000000009P1", AT + 1_000_000, world.loose),
+        ("01HX00000000000000000009P2", AT + 1_000_050, world.tag),
+    ):
+        await _tagged(temp_db, actors, event_id, at)
+        await temp_db.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+            " VALUES (?, ?, ?)",
+            (event_id, "asset" if thing == world.loose else "tag", thing),
+        )
+    await temp_db.execute(
+        "UPDATE viewer_assets SET concealed = 1 WHERE user_id = ? AND asset_id = ?",
+        (admin, world.solo),
+    )
+    # A file is without an admin's row only while it has no place.
+    await temp_db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (world.twin,))
+    await temp_db.execute(
+        "DELETE FROM viewer_assets WHERE user_id = ? AND asset_id = ?", (admin, world.twin)
+    )
+    await hide(temp_db, "person", world.person, admin)
+    await hide(temp_db, "tag", world.tag, admin)
+    seen = set()
+    for reveal in (0, 1):
+        for narrowed in (None, "tagged", "renamed"):
+            for decisions in (0, 1):
+                values = {
+                    "viewer": admin,
+                    "reveal": reveal,
+                    "admin": 1,
+                    "kind": None,
+                    "verb": narrowed,
+                    "decisions": decisions,
+                    "ledger": "ledger",
+                }
+                asked = int((await temp_db.fetch_all(_FOLDED_TOTAL, values))[0]["total"])
+                read = int(
+                    (await temp_db.fetch_all(_ADMIN_TOTAL, {**values, "missing": 1}))[0]["total"]
+                )
+                assert read == asked, (reveal, narrowed, decisions)
+                seen.add(asked)
+    assert len(seen) > 2, "the cases tell the counts apart"
+    # Hidden shut: the gone file's, the plain one's and the press of two; open: all but the file
+    # without a row.
+    assert (await presses_recent(temp_db, actors.admin))[1] == 3
+    assert (await presses_recent(temp_db, replace(actors.admin, show_hidden=True)))[1] == 6

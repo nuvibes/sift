@@ -327,6 +327,18 @@ def test_text_nobody_could_match_is_refused_rather_than_ignored() -> None:
     with pytest.raises(ConstraintError, match="nothing anything could be matched by"):
         AssetFilter(text="\udcff")
 
+    # A word condition with no words of its kind to bind is refused, never sent to the index.
+    for where, text in (
+        (Where("text_match"), None),
+        (Where("text_contains"), None),
+        (Not(AnyOf((Where("text_match"), Where("rated")))), None),
+        (Where("text_contains"), "beach"),
+        (Where("text_match"), "ja"),
+    ):
+        with pytest.raises(ConstraintError, match="needs words it can be matched by"):
+            AssetFilter(where=where, text=text)
+    assert AssetFilter(where=Where("text_contains"), text="ja").text == "ja"
+
     # Whitespace only is no text at all, as an empty box is.
     assert AssetFilter(text="   ").text is None
     assert AssetFilter(text="ja").text == "ja"

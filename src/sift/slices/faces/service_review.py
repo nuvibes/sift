@@ -4,21 +4,35 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from sift.kernel.access import Viewer
 from sift.kernel.access.repository import MAX_PAGE_SIZE
+from sift.kernel.covers import ChosenCover, chosen_of
 from sift.kernel.log import get_logger
 from sift.slices.faces import tuning
-from sift.slices.faces.models import PileStatus, ToCheckKind, ToCheckShow
+from sift.slices.faces.models import Attribution, PileStatus, ToCheckKind, ToCheckShow
 from sift.slices.faces.search import kept, searched_page
 from sift.slices.faces.service_may_be import MayBeMixin, ToCheckView
 from sift.slices.faces.service_visibility import Sighting
-from sift.slices.faces.store import FiledFace
+from sift.slices.faces.store import FiledFace, StoredTrack
+from sift.slices.faces.store_kept import Disagreeing, proposed_order
 
 log = get_logger(__name__)
 
 _WINDOWS_AT_MOST = 4
+
+_SUGGESTED = Attribution.SUGGESTED.value
+
+
+@dataclass(slots=True)
+class _ProposalWalk:
+    """How far `look_alikes` has read each person's proposals: the faces this viewer is shown so
+    far, how many of hers were read, and who may still have more."""
+
+    gathered: dict[str, list[tuple[StoredTrack, Sighting]]]
+    read: dict[str, int]
+    open_ended: set[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +52,8 @@ class FiledInReach:
     rows: list[FiledFace]
     shown: dict[str, bool]
     names: dict[str, str]
+    #: Each person's cover as the scoped read named it, for the address drawn beside her name.
+    covers: dict[str, ChosenCover] = field(default_factory=dict)
 
 
 def _tiers(kind: ToCheckKind | Collection[ToCheckKind] | None) -> frozenset[ToCheckKind] | None:
@@ -93,7 +109,7 @@ class ReviewMixin(MayBeMixin):
         start, total, unshown = max(0, offset), 0, 0
         # A pile showing no face leaves a gap filled from the next window, a few reads at most.
         for read in range(_WINDOWS_AT_MOST):
-            window, counted = await self._repository.waiting_piles(
+            window, counted = await self._repository.waiting_pile_page(
                 viewer,
                 status.value,
                 limit=wanted - len(out),
@@ -115,34 +131,50 @@ class ReviewMixin(MayBeMixin):
     async def _drawn_piles(
         self, viewer: Viewer, status: PileStatus, window: Sequence[tuple[str, int]], *, limit: int
     ) -> list[GroupView]:
-        """One window's piles as this viewer may see them; a pile showing no face is left out."""
-        held = await self._store.tracks_in_piles([pile_id for pile_id, _visible in window])
+        """One window's piles as this viewer may see them; a pile showing no face is left out.
+
+        Each pile's size is the kept count of its faces this viewer may see; only its first
+        `limit` faces are read, and a pile whose first faces the vault holds back is read whole.
+        """
+        each = max(1, limit)
+        held = await self._store.pile_heads([pile_id for pile_id, _visible in window], each=each)
         shown = await self._shown_of(
             viewer, [track.asset_id for tracks in held.values() for track in tracks]
         )
-
+        short = [
+            pile_id
+            for pile_id, visible in window
+            if sum(track.asset_id in shown for track in held[pile_id]) < min(each, visible)
+        ]
+        if short:
+            whole = await self._store.tracks_in_piles(short)
+            held.update(whole)
+            shown.update(
+                await self._shown_of(
+                    viewer, [track.asset_id for tracks in whole.values() for track in tracks]
+                )
+            )
+        faces_of = {
+            pile_id: [track for track in held[pile_id] if track.asset_id in shown][:limit]
+            for pile_id, _visible in window
+        }
         moments = await self._store.picture_moments(
-            [
-                track.id
-                for tracks in held.values()
-                for track in [one for one in tracks if one.asset_id in shown][:limit]
-            ]
+            [track.id for faces in faces_of.values() for track in faces]
         )
         out: list[GroupView] = []
-        for pile_id, _visible in window:
-            faces = [track for track in held.get(pile_id, []) if track.asset_id in shown]
-            if not faces:
+        for pile_id, visible in window:
+            if not any(track.asset_id in shown for track in held[pile_id]):
                 continue
             out.append(
                 GroupView(
                     id=pile_id,
                     status=status,
-                    size=len(faces),
+                    size=visible,
                     faces=[
                         await self._sighting(
                             viewer, track, moments=moments, locked=shown[track.asset_id]
                         )
-                        for track in faces[:limit]
+                        for track in faces_of[pile_id]
                     ],
                 )
             )
@@ -152,7 +184,7 @@ class ReviewMixin(MayBeMixin):
         self, viewer: Viewer, status: PileStatus, pile_id: str
     ) -> int | None:
         """Where a pile sits on the groups wall, or None whether hidden or absent."""
-        return await self._repository.waiting_pile_position(viewer, status.value, pile_id)
+        return await self._repository.waiting_pile_place(viewer, status.value, pile_id)
 
     async def pile(
         self,
@@ -208,6 +240,40 @@ class ReviewMixin(MayBeMixin):
                 return index
         return None
 
+    async def _walk_proposals(
+        self,
+        viewer: Viewer,
+        walk: _ProposalWalk,
+        names: dict[str, str | None],
+        asking: Sequence[str],
+        *,
+        each: int,
+    ) -> None:
+        """The next `each` of these people's proposals read, and those this viewer is shown kept;
+        a person with fewer than `each` left has no more."""
+        tracks: list[StoredTrack] = []
+        for skip in sorted({walk.read[one] for one in asking}):
+            level = [one for one in asking if walk.read[one] == skip]
+            found = await self._store.proposed_of(level, each=each, skip=skip)
+            for one in level:
+                hers = found.get(one, [])
+                walk.read[one] += len(hers)
+                if len(hers) < each:
+                    walk.open_ended.discard(one)
+                tracks.extend(hers)
+        shown = await self._shown_of(viewer, [track.asset_id for track in tracks])
+        for track in sorted(tracks, key=proposed_order):
+            if track.asset_id not in shown:
+                continue
+            # The moment is read below for the faces the page draws, not for every proposal.
+            sighting = await self._sighting(
+                viewer, track, moments={}, names=names, locked=shown[track.asset_id]
+            )
+            # A face behind a shut vault comes back with no id, which leaves it out.
+            if sighting.person_id is None:
+                continue
+            walk.gathered.setdefault(sighting.person_id, []).append((track, sighting))
+
     async def look_alikes(
         self,
         viewer: Viewer,
@@ -219,58 +285,136 @@ class ReviewMixin(MayBeMixin):
     ) -> tuple[list[tuple[str, str, int, float | None, list[Sighting]]], int]:
         """Who Sift proposed somebody for, one row per person, surest person first.
 
-        A withheld person is absent rather than nameless: a card asks to agree to a name.
+        A withheld person is absent rather than nameless: a card asks to agree to a name. Who is
+        counted, and how many faces each has, is the kept per-user count of proposals
+        (`face_bands`); the proposals are walked surest first only as far as the page needs.
         """
         if not await self.enabled():
             return [], 0
-        tracks = await self._store.proposed(most=tuning.SUGGESTIONS_AT_MOST)
-        shown = await self._shown_of(viewer, [track.asset_id for track in tracks])
-        names = await self._names_of(viewer, tracks)
-        moments = await self._store.picture_moments(
-            [track.id for track in tracks if track.asset_id in shown]
-        )
-        gathered: dict[str, list[Sighting]] = {}
-        for track in tracks:
-            if track.asset_id not in shown:
-                continue
-            sighting = await self._sighting(
-                viewer, track, moments=moments, names=names, locked=shown[track.asset_id]
-            )
-            # A withheld person comes back with no id, which drops the card.
-            if sighting.person_id is None or sighting.person_name is None:
-                continue
-            gathered.setdefault(sighting.person_id, []).append(sighting)
-
-        # `proposed` ordered the faces surest first, so nothing is sorted again here.
-        rows = [
-            (person_id, str(faces[0].person_name), len(faces), faces[0].confidence, faces)
-            for person_id, faces in gathered.items()
-            if kept(who, person_id)
-        ]
+        people = await self._proposed_people(viewer, who)
         begin = max(0, offset)
+        wanted = begin + max(0, limit)
+        names: dict[str, str | None] = {one: name for one, (name, _size) in people.items()}
+        # Each person's proposals read by her own index: her place is where her surest face this
+        # viewer is shown falls in the surest-first order of them all, so her first face is read
+        # for everyone, and a card's worth only for the people the page draws.
+        walk = _ProposalWalk(gathered={}, read=dict.fromkeys(people, 0), open_ended=set(people))
+        await self._walk_proposals(viewer, walk, names, sorted(people), each=1)
+        while unplaced := sorted(walk.open_ended - set(walk.gathered)):
+            await self._walk_proposals(viewer, walk, names, unplaced, each=faces_per_card)
+        ordered = sorted(walk.gathered.items(), key=lambda one: proposed_order(one[1][0][0]))
+        heads = [person_id for person_id, _faces in ordered[begin:wanted]]
+        while short := [
+            one
+            for one in heads
+            if one in walk.open_ended and len(walk.gathered[one]) < faces_per_card
+        ]:
+            await self._walk_proposals(viewer, walk, names, short, each=faces_per_card)
+        page = [
+            (
+                person_id,
+                people[person_id][0],
+                people[person_id][1],
+                [one for _t, one in walk.gathered[person_id]],
+            )
+            for person_id in heads
+        ]
+        moments = await self._store.picture_moments(
+            [face.track_id for *_card, faces in page for face in faces[:faces_per_card]]
+        )
         return [
-            (person_id, name, size, best, faces[:faces_per_card])
-            for person_id, name, size, best, faces in rows[begin : begin + limit]
-        ], len(rows)
+            (
+                person_id,
+                name,
+                size,
+                faces[0].confidence,
+                [
+                    replace(face, picture_ms=moments.get(face.track_id, face.started_ms))
+                    for face in faces[:faces_per_card]
+                ],
+            )
+            for person_id, name, size, faces in page
+        ], len(people)
+
+    async def _proposed_people(
+        self, viewer: Viewer, who: frozenset[str] | None
+    ) -> dict[str, tuple[str, int]]:
+        """Everybody with a proposal this viewer may be shown and may act on, with their name and
+        how many such faces, from the kept per-user counts. Unordered."""
+        unlocked = self._repository.reveals_named_rows(viewer)
+        bands = await self._store.face_bands(viewer.id, revealed=unlocked)
+        counted = {
+            person_id: band[_SUGGESTED]
+            for person_id, band in bands.items()
+            if band.get(_SUGGESTED, 0) > 0 and kept(who, person_id)
+        }
+        named = await self._repository.visible_people(viewer, sorted(counted))
+        return {person_id: (person.name, counted[person_id]) for person_id, person in named.items()}
 
     async def filed_faces_that_do_not_match(
         self, viewer: Viewer, *, limit: int, offset: int, who: frozenset[str] | None = None
     ) -> tuple[list[ToCheckView], int]:
-        """A page of files named for a person their one face does not match."""
-        reach = await self._filed_in_reach(viewer)
-        rows, total = searched_page(
-            reach.rows, who, lambda one: one.person_id, offset=offset, limit=limit
-        )
-        return await self._as_disagreements(viewer, reach, rows), total
+        """A page of files named for a person their one face does not match.
 
-    async def _filed_in_reach(self, viewer: Viewer) -> FiledInReach:
-        """Every disagreement this viewer may be told about, in the store's order, undrawn."""
+        Counted per person and paged by the kept rows (`face_disagreements`); only the page's
+        faces are read."""
+        if not await self.enabled():
+            return [], 0
+        configured = await self.configuration()
+        reveal = self._reveals_existence(viewer)
+        counts = await self._store.disagreement_counts(
+            configured.recognizer, viewer.id, reveal=reveal
+        )
+        named = await self._repository.visible_people(viewer, sorted(counts))
+        people = [person_id for person_id in named if kept(who, person_id)]
+        page = await self._store.disagreements_page(
+            configured.recognizer,
+            viewer.id,
+            reveal=reveal,
+            people=people,
+            limit=limit,
+            offset=offset,
+        )
+        total = sum(counts[person_id] for person_id in people)
+        names = {person_id: person.name for person_id, person in named.items()}
+        tracks = await self._store.tracks([one.track_id for one in page])
+        locked = not self._repository.reveals_named_rows(viewer)
+        reach = FiledInReach(
+            rows=[
+                FiledFace(track=tracks[one.track_id], person_id=one.person_id, source=one.source)
+                for one in page
+                if one.track_id in tracks
+            ],
+            shown={one.asset_id: one.concealed and locked for one in page},
+            names=names,
+        )
+        return await self._as_disagreements(viewer, reach, reach.rows), total
+
+    async def _disagreeing_shown(self, viewer: Viewer) -> tuple[list[Disagreeing], dict[str, str]]:
+        """Every kept disagreement this viewer may be told about, in the tab's order, unread, and
+        the names of the people they are about."""
+        if not await self.enabled():
+            return [], {}
+        configured = await self.configuration()
+        kept = await self._store.disagreements_shown(
+            configured.recognizer, viewer.id, reveal=self._reveals_existence(viewer)
+        )
+        named = await self._repository.visible_people(
+            viewer, sorted({one.person_id for one in kept})
+        )
+        return (
+            [one for one in kept if one.person_id in named],
+            {person_id: person.name for person_id, person in named.items()},
+        )
+
+    async def _filed_in_reach(self, viewer: Viewer, person_id: str | None = None) -> FiledInReach:
+        """Every disagreement this viewer may be told about, in the store's order, undrawn; named
+        a person, only hers, read by her own rows."""
         if not await self.enabled():
             return FiledInReach(rows=[], shown={}, names={})
         configured = await self.configuration()
-        filed = await self._store.filed_but_unrecognised(
-            configured.recognizer, most=tuning.FILED_FACES_AT_MOST
-        )
+        # Unbounded: the tab's number is every disagreement, never a cap.
+        filed = await self._store.filed_but_unrecognised(configured.recognizer, person_id=person_id)
         if not filed:
             return FiledInReach(rows=[], shown={}, names={})
         shown = await self._shown_of(viewer, [one.track.asset_id for one in filed])
@@ -281,6 +425,7 @@ class ReviewMixin(MayBeMixin):
             rows=[one for one in filed if one.track.asset_id in shown and one.person_id in named],
             shown=shown,
             names={person_id: person.name for person_id, person in named.items()},
+            covers={person_id: chosen_of(person) for person_id, person in named.items()},
         )
 
     async def _as_disagreements(
@@ -402,8 +547,8 @@ class ReviewMixin(MayBeMixin):
             floor=tuning.STRANGER_FLOOR,
         )
         # The count under the floor is the groups tab's alone.
-        small_groups = await self._repository.waiting_pile_count(
-            viewer, PileStatus.OPEN.value, ceiling=tuning.STRANGER_FLOOR - 1
+        _at_least, small_groups = await self._repository.waiting_pile_sizes(
+            viewer, PileStatus.OPEN.value, at_least=tuning.STRANGER_FLOOR
         )
         return [_as_group(group) for group in groups[:room]], group_total, small_groups
 
@@ -439,7 +584,7 @@ class ReviewMixin(MayBeMixin):
         if who is not None:
             return None
         small = show is ToCheckShow.SMALL
-        return await self._repository.waiting_pile_position(
+        return await self._repository.waiting_pile_place(
             viewer,
             (PileStatus.OPEN if small else PileStatus.IGNORED).value,
             item_id,
@@ -466,7 +611,7 @@ class ReviewMixin(MayBeMixin):
             return await self._held_back_position(viewer, item_id, show, who=who)
         wanted = _searched_tiers(kind, who)
         if wanted == frozenset({ToCheckKind.GROUP}):
-            return await self._repository.waiting_pile_position(
+            return await self._repository.waiting_pile_place(
                 viewer, PileStatus.OPEN.value, item_id, floor=tuning.STRANGER_FLOOR
             )
         found, above = await self._position_above_groups(viewer, item_id, wanted, who=who)
@@ -474,7 +619,7 @@ class ReviewMixin(MayBeMixin):
             return found
         if wanted is not None and ToCheckKind.GROUP not in wanted:
             return None
-        at = await self._repository.waiting_pile_position(
+        at = await self._repository.waiting_pile_place(
             viewer, PileStatus.OPEN.value, item_id, floor=tuning.STRANGER_FLOOR
         )
         return None if at is None else above + at
@@ -491,12 +636,13 @@ class ReviewMixin(MayBeMixin):
         # A PERSON and a MAY_BE card share the person's id; the first tier holding it wins.
         above = 0
         if wanted is None or ToCheckKind.MISMATCH in wanted:
-            mismatched, mismatch_total = await self.filed_faces_that_do_not_match(
-                viewer, limit=tuning.FILED_FACES_AT_MOST, offset=0, who=who
+            rows, _names = await self._disagreeing_shown(viewer)
+            listed, mismatch_total = searched_page(
+                rows, who, lambda one: one.person_id, offset=0, limit=len(rows)
             )
             # The first row naming the file: a file filed under two people is two rows.
-            for index, row in enumerate(mismatched):
-                if row.id == item_id:
+            for index, row in enumerate(listed):
+                if row.asset_id == item_id:
                     return index, above
             above += mismatch_total
         if wanted is None or ToCheckKind.PERSON in wanted:

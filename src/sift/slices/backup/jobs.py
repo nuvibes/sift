@@ -1,11 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The scheduled backup, as a queued job so a machine that was off catches up."""
+"""The backup as a queued job: the schedule's, so a machine that was off catches up, and a press's,
+so the press answers at once and the backup is a task the screen follows."""
 
 from __future__ import annotations
 
-from sift.kernel.jobs import JobContext, JobQueue, register_handler
+from sift.kernel.access import Viewer
+from sift.kernel.jobs import (
+    WAITED_ON_PRIORITY,
+    JobCanceled,
+    JobContext,
+    JobQueue,
+    JobState,
+    register_handler,
+)
+from sift.kernel.jobs.quiet_hours import AT_NOW
 from sift.kernel.log import get_logger
-from sift.slices.backup.service import BackupService, Busy
+from sift.slices.backup.packing import PackingStopped
+from sift.slices.backup.service import BACKING_UP, BUSY, BackupService, Busy
 
 log = get_logger(__name__)
 
@@ -17,9 +28,27 @@ BUSY_RETRY_SECONDS = 10 * 60
 __all__ = [
     "BACKUP_RUN",
     "BUSY_RETRY_SECONDS",
+    "ask_to_save",
     "register_handlers",
     "run_backup",
 ]
+
+
+async def ask_to_save(service: BackupService, queue: JobQueue, by: Viewer) -> str:
+    """Queue a backup saved by hand and answer its job id; refused while one is waiting or running,
+    or while other work holds the library. The job does the work and its own checks."""
+    async with service.pressing:
+        refusal = service.refusal_while_busy()
+        if refusal is not None:
+            raise Busy(refusal)
+        running = await queue.list(job_type=BACKUP_RUN, state=JobState.RUNNING, limit=1)
+        waiting = await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)
+        # A schedule's next run waits for its moment and is no press; a pressed one is.
+        if running.total or any(job.timing is not None for job in waiting.jobs):
+            raise Busy(BUSY[BACKING_UP])
+        return await queue.enqueue(
+            BACKUP_RUN, {}, priority=WAITED_ON_PRIORITY, requested_by=by.id, at=AT_NOW
+        )
 
 
 async def run_backup(context: JobContext, *, service: BackupService, queue: JobQueue) -> None:
@@ -30,7 +59,11 @@ async def run_backup(context: JobContext, *, service: BackupService, queue: JobQ
 
     try:
         # A press is a backup made by hand, kept as one: named so and never rotated away.
-        saved = await service.run_scheduled(pressed=context.job.timing is not None)
+        saved = await service.run_scheduled(
+            pressed=context.job.timing is not None,
+            report=context.report_progress,
+            stopped=context.called_off,
+        )
     except Busy:
         # Put back with the same timing, so a press stays a press and no second run is placed.
         log.info("backup.deferred_while_busy", seconds=BUSY_RETRY_SECONDS)
@@ -40,6 +73,9 @@ async def run_backup(context: JobContext, *, service: BackupService, queue: JobQ
             at=context.job.timing,
         )
         return
+    except PackingStopped as stopped:
+        # Stopped or Sift closing: the half-made archive is already gone.
+        raise JobCanceled from stopped
     if context.job.timing is not None and context.pressed_by is not None:
         await service.record_saved(saved, context.pressed_by)
     # The run's own sentence: the file it saved, by name (never its path), which the Tasks row and

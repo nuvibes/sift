@@ -127,7 +127,7 @@
 			/* Which cell the chips are about. The row is above every cell on the wall, so
 			   `media: gif` is true of one of them and says nothing at all about which. */
 			narrowingName: narrowingName(wall),
-			/* SORT ACTS ON THE SELECTED CELL: a wall has up to nine lists and none of its own,
+			/* SORT ACTS ON THE SELECTED CELL: a wall has up to four lists and none of its own,
 			 * as with filters. */
 			sorts: wall.addressed.length > 0 ? orders : NO_CELL_TO_ORDER,
 			sort: wall.cells[editing]?.sort ?? CELL_DEFAULT_ORDER,

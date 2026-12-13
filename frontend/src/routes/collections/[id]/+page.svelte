@@ -62,6 +62,7 @@
 	// grid's whole slot-pool machine.
 	import { HoverPreviews, canPreview } from '$lib/grid/hover-preview.svelte';
 	import { openAsset, type Continues } from '$lib/player/asset-view';
+	import { wallRun } from '$lib/components/wall-run';
 	import { session } from '$lib/shell/session.svelte';
 	import { announceSkipped } from '$lib/library/bulk';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -284,18 +285,20 @@
 		});
 	});
 
-	/* Next and Previous walk the wall's order, past the page through the same question. */
+	/* Next and Previous walk the wall's order, past the page through the same question. The reader
+	   is made of values (`wallRun`): the file view keeps it after this page is gone. */
 	function asNeighbour(item: { id: string; media_type: string }) {
 		return { id: item.id, runs: item.media_type === 'video' || item.media_type === 'gif' };
 	}
 
 	function openHere(opened: string) {
-		const more: Continues = {
+		const more: Continues = wallRun({
+			source: grid.source,
+			query,
 			from: grid.offset,
 			total: grid.total,
-			shuffles: false,
-			fetch: async (offset, limit) => (await grid.blockAt(query, offset, limit)).map(asNeighbour)
-		};
+			shuffles: false
+		});
 		openAsset(opened, items.map(asNeighbour), undefined, undefined, more);
 	}
 

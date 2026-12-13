@@ -53,6 +53,9 @@ ROWS: dict[tuple[str, str], Case] = {
     # replaces it. The restore is called with no file, so an admin gets 422 past the door.
     ("POST", "/api/backup/export"): Case(Policy.ADMIN),
     ("POST", "/api/backup/restore"): Case(Policy.ADMIN),
+    # A repair runs with the library closed, when no sign-in can be read: how it stands is anyone's.
+    ("GET", "/api/library/repair"): Case(Policy.PUBLIC),
+    ("POST", "/api/library/repair"): Case(Policy.ADMIN),
     ("GET", "/api/backup/schedule"): Case(Policy.ADMIN),
     ("PUT", "/api/backup/schedule"): Case(Policy.ADMIN),
     ("GET", "/api/backup/contents"): Case(Policy.ADMIN),

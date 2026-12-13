@@ -159,6 +159,66 @@ const CONTINUABLE = new Set([
 /* WHAT A WALL ASKS FOR: a repeated parameter means "all of these" (`bothNarrowings`). */
 type WallQuery = Record<string, string | readonly string[]>;
 
+/* The width each shuffle's first page answered, by seed: sent back with the seed on every later
+   ask, so files added meanwhile cannot reshuffle a walk. The oldest goes past `WIDTHS_KEPT`. */
+const shuffleWidths = new Map<string, number>();
+const WIDTHS_KEPT = 64;
+
+/** The question with its shuffle's width, where an earlier page of the same shuffle said one. */
+export function widened<Q extends Record<string, unknown>>(query: Q): Q {
+	const seed = lastOf(query.seed as string | readonly string[] | undefined);
+	if (lastOf(query.sort as string | readonly string[] | undefined) !== 'random' || !seed)
+		return query;
+	const width = shuffleWidths.get(seed);
+	return width === undefined ? query : { ...query, shuffle_width: String(width) };
+}
+
+/** Keep the width a shuffle's page answered, the first time its seed is heard. */
+export function heardWidth(query: WallQuery, answer: AssetPage): void {
+	const seed = lastOf(query.seed);
+	const width = answer.shuffle_width;
+	if (lastOf(query.sort) !== 'random' || !seed || width == null || shuffleWidths.has(seed)) return;
+	shuffleWidths.set(seed, width);
+	if (shuffleWidths.size > WIDTHS_KEPT) {
+		const oldest = shuffleWidths.keys().next().value;
+		if (oldest !== undefined) shuffleWidths.delete(oldest);
+	}
+}
+
+/**
+ * One block of a list from a global offset, through its source alone: a reader that outlives the
+ * wall (a run played on past the page) holds the source and the question, never the wall.
+ */
+export async function readBlock(
+	source: RowSource,
+	query: WallQuery,
+	offset: number,
+	limit: number
+): Promise<GridItem[]> {
+	const answer = await api.get<AssetPage>(source.path, {
+		query: widened({ ...query, offset, limit: Math.min(limit, SERVER_PAGE_CAP) })
+	});
+	heardWidth(query, answer);
+	return answer.items;
+}
+
+/** Where one row sits in a list, or null; a failure is null too. */
+export async function positionIn(
+	source: RowSource,
+	query: WallQuery,
+	id: string
+): Promise<number | null> {
+	try {
+		const answer = await api.get<AssetPage>(source.path, {
+			query: widened({ ...query, from: id, limit: 1 })
+		});
+		heardWidth(query, answer);
+		return answer.items[0]?.id === id ? answer.offset : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Whether a wall with this query can continue from a row rather than from an offset. */
 export function continuable(query: WallQuery): boolean {
 	// A pinned wall or a photo set's own order cannot continue from a row (the server answers 422).
@@ -510,24 +570,9 @@ export class Grid {
 		});
 	}
 
-	/**
-	 * One block of the same list, read WITHOUT changing this grid: for a run played past the page
-	 * on screen. Empty on any failure: either way there is nothing more to play.
-	 */
-	async blockAt(query: WallQuery, offset: number, limit: number): Promise<GridItem[]> {
-		try {
-			return await this.#block(query, offset, limit);
-		} catch {
-			return [];
-		}
-	}
-
 	/* Letting a failure through: select all must not take a failed request as the end. */
 	async #block(query: WallQuery, offset: number, limit: number): Promise<GridItem[]> {
-		const answer = await api.get<AssetPage>(this.source.path, {
-			query: { ...query, offset, limit: Math.min(limit, SERVER_PAGE_CAP) }
-		});
-		return answer.items;
+		return readBlock(this.source, query, offset, limit);
 	}
 
 	/** Every ROW this query matches, up to `MOST_SELECTED`; throws rather than answer short. */
@@ -553,14 +598,7 @@ export class Grid {
 
 	/** Where one row sits in this query, or null (a wall of moments answers null). */
 	async positionOf(query: WallQuery, id: string): Promise<number | null> {
-		try {
-			const answer = await api.get<AssetPage>(this.source.path, {
-				query: { ...query, from: id, limit: 1 }
-			});
-			return answer.items[0]?.id === id ? answer.offset : null;
-		} catch {
-			return null;
-		}
+		return positionIn(this.source, query, id);
 	}
 
 	/** The page at `start`, or with `sizeOnly` the page on screen fitted to a new page size. */
@@ -616,8 +654,9 @@ export class Grid {
 
 				const asked = askFor(query, start, { attempt, fromEnd, size, at }, collected);
 
-				const answer = await api.get<AssetPage>(this.source.path, { query: asked });
+				const answer = await api.get<AssetPage>(this.source.path, { query: widened(asked) });
 				if (generation !== this.#generation) return;
+				heardWidth(query, answer);
 
 				known = knownFrom(answer);
 				if ('from' in start && attempt === 0) began = answer.offset;
@@ -650,7 +689,9 @@ export class Grid {
 				complete: known.complete,
 				problems: known.problems,
 				username: known.username,
-				total_bytes: known.totalBytes
+				total_bytes: known.totalBytes,
+				// Kept by seed as each page arrives (`heardWidth`), not on the pages put together.
+				shuffle_width: null
 			};
 			this.#land(query, answer, known, { collected, fromEnd, quiet: options.quiet });
 		} catch (error) {
@@ -677,8 +718,9 @@ export class Grid {
 	): Promise<void> {
 		if (knownTotal <= 0) {
 			const front = await api.get<AssetPage>(this.source.path, {
-				query: { ...query, limit: 1, offset: 0 }
+				query: widened({ ...query, limit: 1, offset: 0 })
 			});
+			heardWidth(query, front);
 			if (generation !== this.#generation) return;
 			this.total = front.total;
 			this.totalBytes = bytesOf(front);

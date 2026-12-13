@@ -177,3 +177,28 @@ async def test_totals_lost_while_their_triggers_stand_are_summed_again(record: D
         await connection.execute("DROP TABLE workbench_press_subjects")
         await keep_presses(connection)
     assert await _presses(db) == 3 and await _exact(db)
+
+
+async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: Database) -> None:
+    from sift.kernel.access.history_press_totals import SUM_OWED
+
+    db = record
+    for n in range(3):
+        await _act(db, n, AT + n * 5_000)
+    walked = []
+    for statement in SUM_OWED:
+        if statement.startswith("DELETE FROM workbench_press_"):
+            asked = "EXPLAIN QUERY PLAN " + statement
+            # A module constant, explained: nothing from run time.
+            # nosemgrep: sift-no-string-built-sql
+            plan = await db.fetch_all(asked)
+            walked += [
+                str(row["detail"]) for row in plan if "SCAN workbench_press_" in str(row["detail"])
+            ]
+    assert walked == []
+    # A start with nothing owed sums nothing again, and the totals stand.
+    from sift.kernel.access.history_presses import keep_presses
+
+    async with db.write() as connection:
+        await keep_presses(connection)
+    assert await _presses(db) == 3 and await _exact(db)

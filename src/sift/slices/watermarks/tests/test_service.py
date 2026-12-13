@@ -22,9 +22,9 @@ from sift.kernel import media
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
-from sift.slices.watermarks import frames, read, weights
+from sift.slices.watermarks import frames, weights
 from sift.slices.watermarks import settings as watermark_settings
-from sift.slices.watermarks.reader import Reader
+from sift.slices.watermarks.reader import Line, Reader
 from sift.slices.watermarks.service import FROM_WATERMARK, WatermarkService
 from sift.slices.watermarks.store import Store
 
@@ -45,11 +45,11 @@ class Preferences:
 class Models:
     """The loaded models as the service holds them. Answers the lines a test hands it."""
 
-    def __init__(self, lines: list[read.Line] | None = None) -> None:
+    def __init__(self, lines: list[Line] | None = None) -> None:
         self.lines = lines or []
         self.broken: str | None = None
         self.unloaded = 0
-        self.asked: list[list[Any]] = []
+        self.asked: list[Any] = []
 
     def installed(self) -> bool:
         return True
@@ -57,8 +57,8 @@ class Models:
     def unload(self) -> None:
         self.unloaded += 1
 
-    async def read_crops(self, pieces: list[Any]) -> list[read.Line]:
-        self.asked.append(list(pieces))
+    async def read_frame(self, stacked: Any) -> list[Line]:
+        self.asked.append(stacked)
         return self.lines
 
 
@@ -232,9 +232,9 @@ def _open_as(
         )
         return SimpleNamespace(asset=asset, path=tmp_path / f"{asset_id}.bin")
 
-    async def crops(path: Path, **rest: Any) -> list[frames.Piece]:
+    async def crops(path: Path, **rest: Any) -> frames.Stacked | None:
         asked.append(rest)
-        return []
+        return None
 
     monkeypatch.setattr(media, "resolve_decodable", resolve)
     monkeypatch.setattr(frames, "read", crops)
@@ -250,8 +250,8 @@ async def test_a_file_read_end_to_end_is_filed_under_the_site_its_mark_names(
     _open_as(monkeypatch, tmp_path, media_type="image", duration_ms=None)
     models = Models(
         [
-            read.Line(text="onlyfans.com/riverbend", confidence=0.7, crop="corner"),
-            read.Line(text="a caption read perfectly", confidence=0.99, crop="band"),
+            Line(text="onlyfans.com/riverbend", confidence=0.7, crop="corner"),
+            Line(text="a caption read perfectly", confidence=0.99, crop="band"),
         ]
     )
     service = _service(database=database, models=models)
@@ -276,7 +276,7 @@ async def test_a_clip_is_read_a_quarter_of_the_way_in_and_says_so(
 ) -> None:
     database = await _library(tmp_path)
     asked = _open_as(monkeypatch, tmp_path, media_type="video", duration_ms=40000)
-    models = Models([read.Line(text="fansly.com/riverbend", confidence=0.9, crop="band")])
+    models = Models([Line(text="fansly.com/riverbend", confidence=0.9, crop="band")])
     try:
         found = await _service(database=database, models=models).read_asset(A_CLIP)
         assert found is not None
@@ -316,7 +316,7 @@ async def test_a_damaged_picture_is_one_verdict_in_the_decoders_words_and_no_ret
         ) -> None:
             filed.append((asset_id, product, code, reason))
 
-    async def damaged(path: Path, **rest: Any) -> list[frames.Piece]:
+    async def damaged(path: Path, **rest: Any) -> frames.Stacked | None:
         raise media.FFmpegError("failed: [mjpeg @ 0x1f] Decode error rate 1 exceeds maximum")
 
     monkeypatch.setattr(frames, "read", damaged)
@@ -335,7 +335,7 @@ async def test_a_damaged_picture_is_one_verdict_in_the_decoders_words_and_no_ret
     ]
     assert models.asked == []
 
-    async def stalled(path: Path, **rest: Any) -> list[frames.Piece]:
+    async def stalled(path: Path, **rest: Any) -> frames.Stacked | None:
         raise media.FFmpegError("the share stopped answering")
 
     monkeypatch.setattr(frames, "read", stalled)

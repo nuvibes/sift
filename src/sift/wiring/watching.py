@@ -9,6 +9,8 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.wiring import provide
 from sift.slices import library_roots, settings_hub
 from sift.wiring.built import Storage
+from sift.wiring.catch_up import SCAN_TASK
+from sift.wiring.tasks import starts_on_its_own
 
 
 async def start_watching(
@@ -20,9 +22,13 @@ async def start_watching(
     small fixed number. One that never returns would keep a worker forever, so watching four
     folders on a four-worker box would mean nothing else ever ran. It sits beside the queue and puts
     scans into it instead.
+
+    None at all while Scan runs only when pressed: every scan it would queue is work nobody
+    pressed. A change to that When takes effect at the next start.
     """
 
     watcher = library_roots.LibraryWatcher(store.library, queue)
-    provide(app, library_roots.WATCHER, watcher)
-    await watcher.start()
+    if await starts_on_its_own(hub, SCAN_TASK):
+        provide(app, library_roots.WATCHER, watcher)
+        await watcher.start()
     return watcher

@@ -10,7 +10,7 @@ import socket
 import sys
 import time
 from collections.abc import Iterator, Mapping
-from logging.handlers import RotatingFileHandler
+from logging.handlers import QueueHandler, RotatingFileHandler
 from pathlib import Path
 
 import pytest
@@ -1620,10 +1620,77 @@ def test_a_start_never_rolls_a_log_its_setting_would_keep(tmp_path: Path) -> Non
         configure_logging(log_file=log_file, max_bytes=1024, backups=5)
         get_logger(__name__).info("boot.imported")
         handler = next(
-            h for h in logging.getLogger().handlers if isinstance(h, RotatingFileHandler)
+            h for h in log_module.written_through() if isinstance(h, RotatingFileHandler)
         )
         assert handler.maxBytes == largest_file_bytes(5)
     finally:
         configure_logging()
     assert log_file.stat().st_size > 4096
     assert older.stat().st_size == 8192
+
+
+def test_a_line_is_logged_at_once_while_its_file_cannot_be_written(tmp_path: Path) -> None:
+    """The caller only queues the line: a write held by a busy disk holds the writing thread, never
+    the event loop that logged it, and the line lands once the disk lets go."""
+    import threading
+
+    log_file = tmp_path / "sift.log"
+    held = threading.Event()
+    written = threading.Event()
+    try:
+        configure_logging(log_file=log_file, max_bytes=1 << 20, backups=1, on_a_thread=True)
+        writer = next(h for h in log_module.written_through() if isinstance(h, RotatingFileHandler))
+        write = writer.emit
+
+        def stalled(record: logging.LogRecord) -> None:
+            held.wait(5)
+            write(record)
+            written.set()
+
+        writer.emit = stalled  # type: ignore[method-assign]
+        get_logger(__name__).info("boot.held_disk")
+        assert not written.is_set(), "the caller waited for the file"
+        held.set()
+        log_module.stop_writing()
+        assert written.is_set()
+        assert "boot.held_disk" in log_file.read_text(encoding="utf-8")
+    finally:
+        held.set()
+        configure_logging(on_a_thread=False)
+
+
+def test_the_root_keeps_only_the_queue_and_a_new_start_closes_the_old_files(
+    tmp_path: Path,
+) -> None:
+    """Replaced handlers are closed, so the file a new start opens is the only one held open."""
+    try:
+        configure_logging(
+            log_file=tmp_path / "a.log", max_bytes=1 << 20, backups=1, on_a_thread=True
+        )
+        first = [h for h in log_module.written_through() if isinstance(h, RotatingFileHandler)]
+        assert [type(h) for h in logging.getLogger().handlers] == [QueueHandler]
+        # Kept from the call before, as the lifespan's second call keeps the entry point's.
+        configure_logging(log_file=tmp_path / "b.log", max_bytes=1 << 20, backups=1)
+        assert [type(h) for h in logging.getLogger().handlers] == [QueueHandler]
+        assert first and all(h.stream is None for h in first)
+    finally:
+        configure_logging(on_a_thread=False)
+    assert log_module._listener is None
+
+
+def test_the_shell_hears_its_word_in_one_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One write carries the word and its newline, so a line from the writing thread cannot land
+    between them and hide the word from the shell."""
+    writes: list[str] = []
+
+    class _Out:
+        def write(self, text: str) -> None:
+            writes.append(text)
+
+        def flush(self) -> None:
+            writes.append("<flush>")
+
+    monkeypatch.setattr(sys, "stdout", _Out())
+    log_module.tell_the_shell("sift.listening")
+
+    assert writes == ["sift.listening\n", "<flush>"]

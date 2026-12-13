@@ -234,11 +234,32 @@ describe('a kind that can be hidden a selection at a time', () => {
 		expect(lastToast().message).toBe("That couldn't be undone");
 	});
 
-	it('takes nothing off the screen when only some of it went', async () => {
+	it('takes the rows off at the press, before the answer, with no timer between', async () => {
+		vi.useFakeTimers();
+		try {
+			const forget = vi.fn();
+			let answer: (done: typeof answered) => void = () => {};
+			const setMany = vi.fn(() => new Promise<typeof answered>((resolve) => (answer = resolve)));
+
+			const going = setHidden(['a', 'b'], true, { noun: 'file', set: vi.fn(), setMany, forget });
+
+			expect(forget.mock.calls, 'gone at the press').toEqual([['a'], ['b']]);
+			expect(setMany).toHaveBeenCalledTimes(1);
+			answer(answered);
+			expect(await going).toEqual(['a', 'b']);
+			expect(vi.getTimerCount(), 'nothing waits on a clock').toBe(0);
+			expect(forget).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('reads the wall again when only some of it went', async () => {
 		/* The reply says how many were left out and never which (naming the rows a vault is
-		 * concealing would undo the request in the act of confirming it), so a row dropped by id
+		 * concealing would undo the request in the act of confirming it), so a row put back by id
 		 * here would be a guess. One re-read is the only thing that can be right. */
 		const forget = vi.fn();
+		const restore = vi.fn();
 		const setMany = vi
 			.fn()
 			.mockResolvedValue({ ...answered, changed: 1, skipped: 1, reason: 'It is in your vault.' });
@@ -247,12 +268,22 @@ describe('a kind that can be hidden a selection at a time', () => {
 			noun: 'file',
 			set: vi.fn(),
 			setMany,
-			forget
+			forget,
+			restore
 		});
 
 		expect(moved).toEqual([]);
-		expect(forget).not.toHaveBeenCalled();
+		expect(restore).toHaveBeenCalledTimes(1);
 		expect(lastToast().message).toContain("couldn't be included");
+	});
+
+	it('reads the wall again when the request failed whole', async () => {
+		const restore = vi.fn();
+		const setMany = vi.fn().mockRejectedValue(new Error('down'));
+
+		await setHidden(['a'], true, { noun: 'file', set: vi.fn(), setMany, forget: vi.fn(), restore });
+
+		expect(restore).toHaveBeenCalledTimes(1);
 	});
 
 	it('still says to set a PIN when the whole request is refused', async () => {

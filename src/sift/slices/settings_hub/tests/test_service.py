@@ -68,6 +68,8 @@ async def test_one_question_of_the_switchboard_reads_its_settings_once_and_live(
     again, so a switch moved between two is seen by the second."""
     heard: list[str] = []
     judged = db_module._judged
+    # The fills behind start-up read too: done before anything is counted.
+    await temp_db.after_boot_settled()
 
     @contextmanager
     def counted(stage: str, statement: Any, *rest: Any, **options: Any) -> Iterator[Any]:

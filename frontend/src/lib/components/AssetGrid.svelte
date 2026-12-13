@@ -15,7 +15,8 @@
 	import { startAssign } from '$lib/components/common/drag-assign.svelte';
 	import { anchorIn, forgetAnchor, rememberAnchor } from '$lib/grid/anchor';
 	import { WalkBack } from '$lib/grid/walk-back';
-	import { openAsset, type Continues, type RunOrder } from '$lib/player/asset-view';
+	import { openAsset, type Continues } from '$lib/player/asset-view';
+	import { asNeighbour, wallRun } from './wall-run';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		ActionBar,
@@ -42,7 +43,12 @@
 	import HiddenDialog from '$lib/components/HiddenDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 	import { coverage } from '$lib/jobs/semantic-runs.svelte';
-	import { libraryChanges, onAssetStateChange, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		libraryChanges,
+		onAssetStateChange,
+		onFilesGone,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { swapMode } from '$lib/swap/mode.svelte';
 	import { sayFileRefused } from '$lib/swap/refused';
@@ -65,6 +71,7 @@
 	import { barShape } from '$lib/components/common/verbs';
 	import { withoutVerbs, type Verb, type VerbId } from '$lib/grid/verbs';
 	import { RANDOM } from '$lib/grid/sort-state.svelte';
+	import { WallWindow } from '$lib/grid/wall-window.svelte';
 	import { asksWhyLeftOut } from '$lib/library/left-out';
 	import { WallOrder } from './wall-order.svelte';
 	import { WallMedia, fileArriving, stillFor, stillMissing } from './wall-media.svelte';
@@ -208,6 +215,8 @@
 	let scroller = $state<HTMLElement | null>(null);
 	/** The box INSIDE it that the rows are laid out in, which is the one carrying the page's inset. */
 	let contentBox = $state<HTMLElement | null>(null);
+	/* Only the tiles near the screen are mounted. See `WallWindow`. */
+	const shown = new WallWindow(() => grid.wall);
 
 	/* Picking several things: holding a tile starts a selection, and from then on a click adds and
 	   removes; Ctrl and Shift work from the first click. Clearing it is the way out. */
@@ -268,6 +277,8 @@
 		if (taken || item.concealed) return;
 		swapPicks.toggle(item.id);
 	}
+
+	onFilesGone((ids) => ids.flatMap(rowsAbout).forEach((row) => grid.forget(row)));
 
 	/* Hearts and stars set elsewhere land immediately; `stillBelongs` drops a row that no longer fits. */
 	onAssetStateChange((state) => {
@@ -467,6 +478,7 @@
 		grid.containerWidth = Math.max(0, contentBox.clientWidth - padding);
 		/* One screenful, from the scrolling box: a page holds a whole number of these. */
 		grid.screenHeight = Math.max(0, scroller.clientHeight - vertical);
+		shown.look();
 	}
 
 	/* Re-measure whenever the boxes change: a scrollbar arriving or the rail collapsing moves the
@@ -475,13 +487,17 @@
 		scroller = parts.scroller;
 		contentBox = parts.content;
 		measure();
-		if (typeof ResizeObserver === 'undefined') return () => {};
+		const unlisten = shown.listen(parts.scroller);
+		if (typeof ResizeObserver === 'undefined') return unlisten;
 		// Both, because they change for different reasons: the scroller when the window or the rail
 		// does, the inset box when the frame's own padding responds to a breakpoint.
 		const observer = new ResizeObserver(() => measure());
 		observer.observe(parts.scroller);
 		observer.observe(parts.content);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			unlisten();
+		};
 	}
 
 	/* What is on screen, in order, for the file about to be opened over it. */
@@ -489,34 +505,18 @@
 		return grid.items.map(asNeighbour);
 	}
 
-	/* One row of the wall as one step of a run, for the page in hand and the blocks past it. */
-	function asNeighbour(each: GridItem) {
-		return {
-			id: fileOf(each),
-			runs: each.media_type === 'video' || each.media_type === 'gif'
-		};
-	}
-
 	/* How a run reads past the end of the page it was opened from, through the same query and
 	   source, and never through `grid.loadAt`, which would page the wall behind the panel. Shuffle
-	   reads the same list under the run's seed, less the pin. */
+	   reads the same list under the run's seed, less the pin. Made of values only (`wallRun`): the
+	   file view keeps it after this wall is gone. */
 	function runReader(): Continues {
-		return {
+		return wallRun({
+			source,
+			query: order.fullQuery,
 			from: grid.offset,
 			total: grid.total,
-			shuffles: order.offers(RANDOM),
-			locate: (id: string) => grid.positionOf(order.fullQuery, id),
-			async fetch(offset: number, limit: number, by?: RunOrder) {
-				const query = by === undefined ? order.fullQuery : inShuffle(by.seed);
-				return (await grid.blockAt(query, offset, limit)).map(asNeighbour);
-			}
-		};
-	}
-
-	/* This screen's query, arranged by one seeded shuffle instead of its own order. */
-	function inShuffle(seed: number) {
-		const { pinned_first: _pinned, ...rest } = order.fullQuery;
-		return { ...rest, sort: RANDOM, seed: String(seed) };
+			shuffles: order.offers(RANDOM)
+		});
 	}
 
 	/* Open what this tile is a picture of, over this screen. A row that is a STRETCH opens as that
@@ -641,8 +641,8 @@
 			{:else}
 				<!-- ONE keyed each over every tile, so a tile that changes row keeps its element and its
 				     `<img>`: a newest-first wall re-rows behind every new file. See `wallOf`. -->
-				<div class="wall" style:height="{grid.wall.height}px">
-					{#each grid.wall.tiles as placed (placed.id)}
+				<div class="wall" style:height="{grid.wall.height}px" bind:this={shown.box}>
+					{#each shown.near as placed (placed.id)}
 						{@const item = grid.byId.get(placed.id)}
 						{#if item}
 							<!-- Draggable: the drag takes the FILE out where the desktop client can, and otherwise

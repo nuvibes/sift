@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Tunnels from './Tunnels.svelte';
 import { Tunnels as TunnelsState, type Tunnel } from './tunnels-state.svelte';
 import { COPY } from './Sites.search';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 /* The address beside a tunnel in Settings is the SERVER it connects to, and it says so: the same
  * words the Downloads table and a download's details put on the same number. */
@@ -135,5 +136,80 @@ describe("a tunnel's state pill", () => {
 		expect(words(row?.querySelector('.badge') ?? null)).toContain(
 			COPY.tunnels.states.notConnecting
 		);
+	});
+});
+
+describe("replacing a tunnel's configuration", () => {
+	function choose(state: TunnelsState, contents: string) {
+		host = document.createElement('div');
+		document.body.append(host);
+		showing = mount(Tunnels, { target: host, props: { tunnels: state } });
+		flushSync();
+		const input = host.querySelector<HTMLInputElement>(
+			`input[aria-label="${COPY.tunnels.replaceFor('Sweden')}"]`
+		);
+		expect(input).not.toBeNull();
+		Object.defineProperty(input, 'files', { value: [new File([contents], 'sweden.conf')] });
+		input!.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+
+	afterEach(() => toasts.clear());
+
+	it('says it was replaced', async () => {
+		const state = reader([tunnel()]);
+		let sent: string | null = null;
+		state.replaceConfig = async (_one, config) => {
+			sent = config;
+			return undefined;
+		};
+		choose(state, '[Interface]\nPrivateKey = x');
+		await vi.waitFor(() =>
+			expect(toasts.items.map((one) => one.message)).toContain('Configuration replaced for Sweden')
+		);
+		expect(sent).toContain('[Interface]');
+		expect(toasts.items[0]?.tone).toBe('success');
+	});
+
+	it("says the server's reason when it is refused", async () => {
+		const state = reader([tunnel()]);
+		state.replaceConfig = async () => 'The file is missing its [Peer] section.';
+		choose(state, 'nonsense');
+		await vi.waitFor(() => expect(toasts.items[0]?.tone).toBe('error'));
+		expect(toasts.items[0]?.message).toContain('[Peer]');
+	});
+
+	it('refuses an empty file with a sentence, and sends nothing', async () => {
+		const state = reader([tunnel()]);
+		let asked = false;
+		state.replaceConfig = async () => {
+			asked = true;
+			return undefined;
+		};
+		choose(state, '  \n');
+		await vi.waitFor(() => expect(toasts.items[0]?.tone).toBe('error'));
+		expect(toasts.items[0]?.message).toContain('That file is empty');
+		expect(asked).toBe(false);
+	});
+});
+
+describe('the Import a tunnel form', () => {
+	const button = () =>
+		[...host.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].find((one) =>
+			words(one).endsWith(COPY.tunnels.importButton)
+		);
+
+	it('cannot be sent until it has a name and a configuration', () => {
+		show([]);
+		expect(button()?.disabled).toBe(true);
+		const [name] = [...host.querySelectorAll<HTMLInputElement>('input:not([type="file"])')];
+		const config = host.querySelector<HTMLTextAreaElement>('textarea');
+		name.value = 'Sweden';
+		name.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(button()?.disabled, 'sendable with no configuration').toBe(true);
+		config!.value = '[Interface]';
+		config!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(button()?.disabled).toBe(false);
 	});
 });

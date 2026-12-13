@@ -194,6 +194,24 @@ describe('the Insights screen', () => {
 		expect(pressed).toHaveBeenCalledTimes(1);
 	});
 
+	/* The tile's link takes no press of its own (`pointer-events: none`): whatever lies over its
+	   middle, the headline's line of words included, is the tile, and the tile hands it on. */
+	it('opens Stats from a press on the words over the middle of the headline tile', async () => {
+		mocks.insights.mockResolvedValue(page());
+		const screen = await open({ period: 'month', at: '2026-09-14' });
+		const headline = tile(screen, 'headline');
+		const line = headline?.querySelector('article[data-card="headline"] span.line');
+		const link = headline?.querySelector('a.open');
+		expect(line, 'the headline drew no line of words, so nothing is tested').toBeTruthy();
+		expect(words(link)).toMatch(/ in Stats$/);
+		const pressed = vi.fn((event: Event) => event.preventDefault());
+		link?.addEventListener('click', pressed);
+
+		line?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+		expect(pressed).toHaveBeenCalledTimes(1);
+	});
+
 	it("marks a tile's figures with what they count, held on a press", async () => {
 		const answer = page();
 		const theater = answer.blocks.find((one) => one.id === 'theater')!;

@@ -15,18 +15,19 @@
 		filename: string | null;
 		onrenamed?: (filename: string | null) => void;
 		held?: boolean;
+		first?: { id: string; read: Promise<never> } | null;
 	}
 
-	let { id, filename, onrenamed, held = false }: Props = $props();
+	let { id, filename, onrenamed, held = false, first = null }: Props = $props();
 </script>
 
-<FileActions {id} {filename} {onrenamed} {held}>
-	{#snippet children({ canOrganize, rename, undo })}
+<FileActions {id} {filename} {onrenamed} {held} {first}>
+	{#snippet children({ canOrganize, rename, undo, undoLabel })}
 		{#if canOrganize}
 			<button type="button" onclick={rename}>Rename</button>
 		{/if}
 		{#if undo}
-			<button type="button" onclick={undo}>Undo move</button>
+			<button type="button" onclick={undo}>{undoLabel}</button>
 		{/if}
 	{/snippet}
 </FileActions>

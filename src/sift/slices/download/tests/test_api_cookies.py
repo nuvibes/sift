@@ -16,6 +16,7 @@ from sift.slices.download.tests.api_support import (
     _Direct,
     _exported,
     _on_the_apps_loop,
+    _provable,
     _Site,
     _unlock,
     download_api,
@@ -201,6 +202,7 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     that a refusal is written down where the cookies screen reads it.
     """
     _unlock(client)
+    _provable(monkeypatch)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
     )
@@ -208,11 +210,11 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
 
     asked: list[str] = []
 
-    async def took_them(_router: object, url: str, header: str) -> bool | None:
+    async def took_them(_router: object, url: str, header: str, pattern: str) -> str | None:
         asked.append(header)
-        return True
+        return "signed_in"
 
-    monkeypatch.setattr(download_api, "_still_accepted", took_them)
+    monkeypatch.setattr(download_api, "_signed_in", took_them)
     answer = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert answer.status_code == 200, answer.text
@@ -223,11 +225,11 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     # Unsealing the jar to ask the site is a use of it, and the screen says when it was last used.
     assert checked["last_used_at"] is not None
 
-    async def turned_them_away(_router: object, url: str, header: str) -> bool | None:
-        return False
+    async def turned_them_away(_router: object, url: str, header: str, pattern: str) -> str | None:
+        return "refused"
 
     download_api.forget_checks()
-    monkeypatch.setattr(download_api, "_still_accepted", turned_them_away)
+    monkeypatch.setattr(download_api, "_signed_in", turned_them_away)
     refused = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert refused.status_code == 200, refused.text
@@ -245,6 +247,7 @@ def test_checking_the_same_site_twice_in_a_minute_is_refused(
     """One request per site per minute. The answer cannot change faster than that, and the button
     is easy to lean on: the site on the other end is the one that would pay for it."""
     _unlock(client)
+    _provable(monkeypatch)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
     )
@@ -252,13 +255,13 @@ def test_checking_the_same_site_twice_in_a_minute_is_refused(
 
     how_many = 0
 
-    async def took_them(_router: object, url: str, header: str) -> bool | None:
+    async def took_them(_router: object, url: str, header: str, pattern: str) -> str | None:
         nonlocal how_many
         how_many += 1
-        return True
+        return "signed_in"
 
     download_api.forget_checks()
-    monkeypatch.setattr(download_api, "_still_accepted", took_them)
+    monkeypatch.setattr(download_api, "_signed_in", took_them)
 
     assert client.post(f"/api/site-connections/{connection_id}/check").status_code == 200
     again = client.post(f"/api/site-connections/{connection_id}/check")
@@ -274,16 +277,17 @@ def test_a_site_that_cannot_be_reached_is_not_a_verdict(
     """A network that was down for a second must never condemn a working jar of cookies. The health
     written down is left exactly as it was, and the answer is a refusal rather than "turned away"."""
     _unlock(client)
+    _provable(monkeypatch)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
     )
     connection_id = made.json()["id"]
 
-    async def nothing_answered(_router: object, url: str, header: str) -> bool | None:
+    async def nothing_answered(_router: object, url: str, header: str, pattern: str) -> str | None:
         return None
 
     download_api.forget_checks()
-    monkeypatch.setattr(download_api, "_still_accepted", nothing_answered)
+    monkeypatch.setattr(download_api, "_signed_in", nothing_answered)
     answer = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert answer.status_code == 502
@@ -337,16 +341,17 @@ def test_cookies_sealed_under_another_key_are_reported_unreadable(
 ) -> None:
     """A jar that will not open is said to be unreadable, and the site is not asked anything."""
     user_id = _unlock(client)
+    _provable(monkeypatch)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
     )
     client.app.state.master_keys.store(user_id, generate_master_key())  # type: ignore[attr-defined]
     download_api.forget_checks()
 
-    async def never(_router: object, url: str, header: str) -> bool | None:
+    async def never(_router: object, url: str, header: str, pattern: str) -> str | None:
         raise AssertionError("a site was asked with cookies that did not open")
 
-    monkeypatch.setattr(download_api, "_still_accepted", never)
+    monkeypatch.setattr(download_api, "_signed_in", never)
     answer = client.post(f"/api/site-connections/{made.json()['id']}/check")
 
     assert answer.status_code == 400
@@ -363,6 +368,7 @@ def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     from sift.slices.download.secrets import SecretStore
 
     user_id = sign_in(client, "admin")
+    _provable(monkeypatch)
     key = generate_master_key()
     client.app.state.master_keys.store(user_id, key)  # type: ignore[attr-defined]
     made = client.post(
@@ -380,10 +386,10 @@ def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     _on_the_apps_loop(client, reseal, database, connection_id)
     download_api.forget_checks()
 
-    async def never(_router: object, url: str, header: str) -> bool | None:
+    async def never(_router: object, url: str, header: str, pattern: str) -> str | None:
         raise AssertionError("a site was asked with a jar that could not be read")
 
-    monkeypatch.setattr(download_api, "_still_accepted", never)
+    monkeypatch.setattr(download_api, "_signed_in", never)
     answer = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert answer.status_code == 400
@@ -396,16 +402,17 @@ def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
     """A jar with nothing for the site's own host would ask with no cookies at all, which proves
     only that the site serves its home page. Refused, naming the fix."""
     _unlock(client)
+    _provable(monkeypatch)
     made = client.post(
         "/api/site-connections",
         json={"site": "TikTok", "cookie": _exported(4_102_444_800, host=".reddit.com")},
     )
     download_api.forget_checks()
 
-    async def never(_router: object, url: str, header: str) -> bool | None:
+    async def never(_router: object, url: str, header: str, pattern: str) -> str | None:
         raise AssertionError("a site was asked with no cookies of its own")
 
-    monkeypatch.setattr(download_api, "_still_accepted", never)
+    monkeypatch.setattr(download_api, "_signed_in", never)
     answer = client.post(f"/api/site-connections/{made.json()['id']}/check")
 
     assert answer.status_code == 400
@@ -414,18 +421,83 @@ def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
     )
 
 
-@pytest.mark.parametrize(
-    ("status", "accepted"), [(200, True), (302, True), (401, False), (403, False)]
-)
-def test_a_site_turning_cookies_away_is_a_401_or_403_and_anything_else_is_a_yes(
-    monkeypatch: pytest.MonkeyPatch, status: int, accepted: bool
+def test_made_up_cookies_for_a_site_with_no_signed_in_page_are_never_called_accepted(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Only the two refusals condemn a jar. Any other answer is the site serving these cookies,
-    a redirect included, which sites send a good request constantly."""
-    site = _Site(status)
+    """Imgur serves its pages to anybody, so an answer from it proves nothing about a jar. The
+    check says it cannot tell, asks nothing, and leaves the stored health as it was."""
+    _unlock(client)
+    made = client.post(
+        "/api/site-connections",
+        json={"site": "Imgur", "cookie": _exported(4_102_444_800, host=".imgur.com")},
+    )
+    download_api.forget_checks()
 
-    assert _ask(monkeypatch, _Direct(), site) is accepted
+    async def never(_router: object, url: str, header: str, pattern: str) -> str | None:
+        raise AssertionError("a site was asked when no answer of it could prove anything")
+
+    monkeypatch.setattr(download_api, "_signed_in", never)
+    answer = client.post(f"/api/site-connections/{made.json()['id']}/check")
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {
+        "accepted": False,
+        "said": "Sift cannot tell whether Imgur accepts these cookies. It knows of no page "
+        "Imgur shows only to a signed-in visitor.",
+    }
+    assert client.get("/api/site-connections").json()[0]["status"] == "saved"
+
+
+def test_a_site_answering_in_some_other_way_is_no_verdict(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _unlock(client)
+    _provable(monkeypatch)
+    made = client.post(
+        "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
+    )
+    download_api.forget_checks()
+    asked: list[str] = []
+
+    async def unclear(_router: object, url: str, header: str, pattern: str) -> str | None:
+        asked.append(url)
+        return "unclear"
+
+    monkeypatch.setattr(download_api, "_signed_in", unclear)
+    answer = client.post(f"/api/site-connections/{made.json()['id']}/check")
+
+    assert answer.json()["accepted"] is False
+    assert answer.json()["said"].startswith("TikTok answered, but not in a way that shows")
+    assert asked == ["https://tiktok.com/api/me"]
+    assert client.get("/api/site-connections").json()[0]["status"] == "saved"
+
+
+def test_only_a_page_carrying_the_signed_in_mark_is_a_yes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A site serves its pages to made-up cookies as readily as to real ones: a 200 alone is the
+    site answering, not the site knowing who is asking."""
+    site = _Site(200, b'{"signed_in": true}')
+
+    assert _ask(monkeypatch, _Direct(), site) == "signed_in"
     assert site.sent == [{"Cookie": "sessionid=kept"}]
+    assert site.asked == ["https://www.tiktok.com/api/me"]
+
+
+@pytest.mark.parametrize(
+    ("status", "page", "verdict"),
+    [
+        (200, b'{"signed_in": false}', "refused"),
+        (200, b"", "refused"),
+        (401, b'{"signed_in": true}', "refused"),
+        (403, b"", "refused"),
+        (302, b'{"signed_in": true}', "unclear"),
+        (404, b"", "unclear"),
+        (500, b"", "unclear"),
+    ],
+)
+def test_a_page_without_the_mark_is_a_refusal_and_any_other_answer_is_unclear(
+    monkeypatch: pytest.MonkeyPatch, status: int, page: bytes, verdict: str
+) -> None:
+    assert _ask(monkeypatch, _Direct(), _Site(status, page)) == verdict
 
 
 def test_a_site_that_does_not_answer_is_no_verdict_about_the_cookies(

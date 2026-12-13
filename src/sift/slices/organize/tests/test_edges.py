@@ -287,3 +287,68 @@ async def test_a_file_that_is_simply_not_there_stays_an_undifferentiated_absence
     refused = await organizer._unreachable(admin, "01M0NOSUCHASSETIDATALL0000")
 
     assert isinstance(refused, NotFound)
+
+
+# --- a file stored inside an archive --------------------------------------------------------------
+
+
+async def _packed(temp_db: Database, managed: Library, add_file: Any) -> Any:
+    packed = await add_file(managed, "packed.mp4")
+    await temp_db.execute(
+        "UPDATE asset_locations SET archive_rel_path = 'pack.zip', member_path = 'packed.mp4'"
+        " WHERE asset_id = ?",
+        (packed.asset.id,),
+    )
+    return packed
+
+
+async def test_a_file_inside_an_archive_is_never_renamed_moved_or_written_beside(
+    organizer: Organizer,
+    temp_db: Database,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    library_store: LibraryStore,
+) -> None:
+    """Its path is a copy pulled out of the archive, so every writer refuses it in one sentence,
+    before the disk is looked at, and the file's own Organize menu says the same."""
+    packed = await _packed(temp_db, managed, add_file)
+    asset_id = packed.asset.id
+    (managed.path / "elsewhere").mkdir()
+    folder = await library_store.upsert_folder(managed.root.id, "elsewhere")
+    sentence = organize_service.INSIDE_AN_ARCHIVE
+    answer = await organizer.organizability(asset_id, actor=admin)
+    assert (answer.can_organize, answer.reason) == (False, sentence)
+    with pytest.raises(OrganizeRefused, match=sentence):
+        await organizer.rename(asset_id, new_name="other.mp4", actor=admin)
+    with pytest.raises(OrganizeRefused, match=sentence):
+        await organizer.move(asset_id, folder_id=folder.id, actor=admin)
+    with pytest.raises(OrganizeRefused, match=sentence):
+        await organizer.stage_beside(asset_id, filename="made.mp4", actor=admin)
+    assert await organizer.writable_beside(asset_id, actor=admin) == sentence
+    assert [reason for _place, reason in await organizer.copies(asset_id, actor=admin)] == [
+        sentence
+    ]
+    assert (managed.path / "packed.mp4").exists()
+
+
+async def test_the_one_path_every_operation_takes_refuses_a_file_inside_an_archive(
+    organizer: Organizer,
+    temp_db: Database,
+    managed: Library,
+    add_file: Any,
+    content_store: Any,
+) -> None:
+    """An undo reaches `_relocate` without `_target`; it refuses a member there too."""
+    packed = await _packed(temp_db, managed, add_file)
+    (location,) = await content_store.locations(packed.asset.id)
+    with pytest.raises(OrganizeRefused, match=organize_service.INSIDE_AN_ARCHIVE):
+        await organizer._relocate(
+            location,
+            managed.root,
+            to_rel_path="moved.mp4",
+            to_folder_id=None,
+            kind="move",
+            mover=None,
+        )
+    assert (managed.path / "packed.mp4").exists()

@@ -56,6 +56,21 @@ export async function suggestionsFor(field: string, prefix: string): Promise<Sug
 
 const DEBOUNCE_MS = 120;
 
+/** The letters a bare word needs before it is asked about as it is typed; Enter asks at any length. */
+export const SHORTEST_WORD = 3;
+
+/**
+ * Whether what is typed is worth asking about before Enter: not while the word at its end is a bare
+ * one or two letters, which matches nearly everything. An empty box and a finished word (a space
+ * after it) are always asked, and a field's token (`tags:b`) is never that short.
+ */
+export function worthAsking(text: string): boolean {
+	if (text === '' || /\s$/.test(text)) return true;
+	const word = text.split(/\s+/).pop() ?? '';
+	const letters = [...word.replace(/^[-"']+/, '')].length;
+	return letters === 0 || letters >= SHORTEST_WORD;
+}
+
 /** One row of the dropdown: the arrow keys walk one list, so the kinds are one union. */
 export type Row =
 	| { kind: 'filter'; filter: FilterHelp }
@@ -138,8 +153,20 @@ export class SearchBox {
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#abort: AbortController | null = null;
 
+	/*
+	 * Every keystroke makes the answer on its way useless, so it is stopped, not only ignored, and
+	 * a bare word too short to ask about empties the list rather than leaving an older word's rows.
+	 */
 	suggest(query: string): void {
 		if (this.#timer) clearTimeout(this.#timer);
+		this.#timer = null;
+		this.#abort?.abort();
+		this.#abort = null;
+		this.#generation += 1;
+		if (!worthAsking(query)) {
+			this.#settle({ ...EMPTY, for_query: query });
+			return;
+		}
 		this.#timer = setTimeout(() => void this.#fetch(query), DEBOUNCE_MS);
 	}
 
@@ -151,11 +178,14 @@ export class SearchBox {
 	}
 
 	async #fetch(query: string): Promise<void> {
+		this.#timer = null;
 		const generation = ++this.#generation;
+		const abort = new AbortController();
+		this.#abort = abort;
 		try {
 			const answer = await api.get<Suggestions>('/search/suggest', {
 				query: { q: query },
-				signal: this.#abort?.signal
+				signal: abort.signal
 			});
 			if (generation !== this.#generation) return;
 			this.suggestions = answer;
@@ -164,6 +194,8 @@ export class SearchBox {
 			// A dropdown that could not be filled is empty, not an error.
 			if (generation !== this.#generation) return;
 			this.suggestions = { ...EMPTY, for_query: query };
+		} finally {
+			if (this.#abort === abort) this.#abort = null;
 		}
 	}
 

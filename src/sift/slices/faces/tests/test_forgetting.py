@@ -39,6 +39,11 @@ async def _library(database: Database) -> None:
             "CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
             "created_at INTEGER NOT NULL)"
         )
+        # The files' people, which the kept disagreements are worked out from.
+        await connection.execute(
+            "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
+            " source TEXT, PRIMARY KEY (asset_id, person_id))"
+        )
         await faces_schema.initialize(connection, on_disk=0)
         for asset in (_GONE, _KEPT):
             await connection.execute(

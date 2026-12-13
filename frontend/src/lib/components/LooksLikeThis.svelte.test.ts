@@ -10,6 +10,7 @@ import { flushSync, mount } from 'svelte';
 import LooksLikeThis from './LooksLikeThis.svelte';
 import type { SimilarItem, SimilarPage } from '$lib/search/semantic.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
+import { forgetLookalikes } from '$lib/player/lookalikes';
 
 const findSimilar = vi.fn<(id: string) => Promise<SimilarPage>>();
 
@@ -49,6 +50,7 @@ afterEach(() => {
 	// Portalled tooltips outlive the host.
 	for (const bubble of document.querySelectorAll('[role="tooltip"]')) bubble.remove();
 	findSimilar.mockReset();
+	forgetLookalikes();
 	showStranger.mockReset();
 	settingValues.mockReset();
 	session.viewer = undefined;

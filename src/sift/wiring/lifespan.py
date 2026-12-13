@@ -7,6 +7,7 @@ import asyncio
 
 # The name only, for `sqlite3.Error`; nosemgrep must sit on the flagged line itself.
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, suppress
@@ -31,6 +32,7 @@ from sift.kernel.config import (
 )
 from sift.kernel.content.backlog import stop_builds
 from sift.kernel.db import DatabaseError, keep_the_log_folded, keep_the_statistics_current
+from sift.kernel.db_repair_run import REPAIR, RepairRun
 from sift.kernel.diagnostics import boot_set_aside
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, WorkerPool
@@ -60,6 +62,7 @@ from sift.slices import (
     tasks,
     workbench,
 )
+from sift.slices.semantic.kept_files import prints_kept_for
 from sift.wiring.backups import build_backup, build_libraries
 from sift.wiring.built import Diagnostics, Downloads, Storage, Understanding
 from sift.wiring.catalog import build_catalog, build_loops
@@ -74,7 +77,7 @@ from sift.wiring.preferences import build_preferences
 from sift.wiring.products import build_products
 from sift.wiring.reactions import build_settings_reactions
 from sift.wiring.searching import build_search
-from sift.wiring.sign_in import build_auth
+from sift.wiring.sign_in import build_auth, hasher_for
 from sift.wiring.staging import build_capture
 from sift.wiring.storage import build_storage, open_the_queue
 from sift.wiring.swapping import build_swap
@@ -93,6 +96,10 @@ SETTINGS_APPLY_SECONDS = 3.0
 #: With a desktop shell, no job competes with the window's first paint.
 FIRST_SCREEN_SECONDS = 5.0
 _FIRST_SCREEN_BEAT = 0.05
+
+#: Set by `sift.main` the moment a stop is asked, before the server's own shutdown reaches the
+#: lifespan: work after ready that has not started by then is never started.
+STOP_ASKED = threading.Event()
 
 
 @contextmanager
@@ -216,7 +223,7 @@ class _Built:
 
 async def _ground(
     app: FastAPI, teardown: AsyncExitStack
-) -> tuple[Settings, HardwareReport, media.Accelerator, Storage]:
+) -> tuple[Settings, HardwareReport, media.Accelerator, Storage, auth.Hasher]:
     settings: Settings = get_settings()
     configure_logging(
         settings.log_level,
@@ -230,6 +237,8 @@ async def _ground(
     provide(app, wiring.SETTINGS, settings)
 
     hardware = await build_machine(app, settings)
+    # Its decoy hash, which the first sign-in waits for, is made while the library opens.
+    hasher = hasher_for(hardware)
     # One for the process, as there is one graphics card: a fault either holder meets, both stop
     # paying.
     accelerator = media.Accelerator(hardware)
@@ -237,7 +246,7 @@ async def _ground(
     store = await build_storage(app, settings, hardware, teardown)
     # After everything built below has stopped and before the database closes.
     teardown.push_async_callback(stop_builds)
-    return settings, hardware, accelerator, store
+    return settings, hardware, accelerator, store, hasher
 
 
 async def _build_features(
@@ -297,6 +306,7 @@ async def _before_the_workers(
     accelerator: media.Accelerator,
     store: Storage,
     built: _Built,
+    hasher: auth.Hasher,
 ) -> tuple[WorkerPool, tasks.TasksService, TaskClock]:
     """Every handler a worker could claim, registered before the pool starts after ready."""
     pool = await build_workers(
@@ -314,6 +324,7 @@ async def _before_the_workers(
         built.hub,
         built.master_keys,
         built.downloads.tunnels,
+        hasher=hasher,
     )
     task_service, task_clock = await build_tasks(app, store, built.queue, built.hub)
     teardown.callback(install_task_clock, None)
@@ -420,15 +431,20 @@ async def start_up(app: FastAPI, teardown: AsyncExitStack) -> None:
     listing = asyncio.create_task(client.files(), name="client.files")
     teardown.push_async_callback(_end_task, listing)
     with _step("ground"):
-        settings, hardware, accelerator, store = await _ground(app, teardown)
+        settings, hardware, accelerator, store, hasher = await _ground(app, teardown)
     with _step("features"):
         built = await _build_features(app, teardown, settings, hardware, accelerator, store)
     with _step("services"):
         pool, task_service, task_clock = await _before_the_workers(
-            app, teardown, settings, hardware, accelerator, store, built
+            app, teardown, settings, hardware, accelerator, store, built, hasher
         )
     # Handed over before the start, so a failed start still stops the workers it began.
     teardown.push_async_callback(pool.stop)
+    # A damaged library's repair, asked for by an admin; a stop waits for one in flight, which
+    # would otherwise leave the library closed half way.
+    repair = RepairRun(store.database, stop_work=pool.stop)
+    provide(app, REPAIR, repair)
+    teardown.push_async_callback(repair.wait)
     with _step("watching"):
         await _after_the_workers(app, teardown, store, built, task_service, task_clock)
     _listen_for_changes(app, teardown)
@@ -439,13 +455,21 @@ async def start_up(app: FastAPI, teardown: AsyncExitStack) -> None:
         replaced=sorted(sift.NUMERIC_THREADS_REPLACED),
     )
     _keep_the_database(teardown, store)
-    _keep_the_days_added_up(teardown, store, built.queue)
+    # The read-only start: a library found damaged by now writes nothing from here on.
+    if not store.database.damage.writing_stopped:
+        _keep_the_days_added_up(teardown, store, built.queue)
     _keep_the_settings(teardown, settings, built)
     # A variable Sift no longer reads, said once at start.
     for name in retired_variables_in_use():
         log.warning("config.retired", variable=name, why=RETIRED_VARIABLES[name])
     await listing
     log.info("boot.ready", port=settings.port)
+    # The planner's counts brought up to date behind the start where no step ran; the counts the
+    # last run wrote serve until then (`refresh_owed_statistics`).
+    counting = asyncio.create_task(
+        store.database.refresh_owed_statistics(), name="db.statistics_owed"
+    )
+    teardown.push_async_callback(_end_task, counting)
     resuming = asyncio.create_task(
         _after_ready(
             app,
@@ -480,6 +504,12 @@ async def _after_ready(
 ) -> None:
     """What a request never waits for: the owed work, then the workers after the first screen."""
     ready = time.monotonic()
+    # Nothing owed is written and no worker starts until the file is known sound, and none at all
+    # on a damaged library, which stays read-only.
+    await store.database.checked()
+    if store.database.damage.writing_stopped:
+        log.error("boot.read_only", reason="damaged")
+        return
     try:
         with _step("catch_up"):
             await catch_up(
@@ -501,6 +531,10 @@ async def _after_ready(
     left = hold - (time.monotonic() - ready)
     if left > 0:
         drawn = await first_screen_or(wiring.part_of_app(app, wiring.CHANGES), left)
+    if STOP_ASKED.is_set():
+        # Started now, the workers would claim work only to be waited for by the stop.
+        log.info("jobs.not_resumed", reason="stopping")
+        return
     # THE WORKERS START HERE, after every handler is registered: see `build_workers`.
     await pool.start()
     log.info(
@@ -508,6 +542,14 @@ async def _after_ready(
         after_ready_ms=round((time.monotonic() - ready) * 1000),
         first_screen=drawn,
     )
+    # The copy a file's Similar compares, read now so the first one asked finds it held; stopped
+    # with the database, and refused where it does not fit this machine's share for the copies.
+    prints_kept_for(store.database).start(store.database)
+    # The same for search by look and a file's look-alikes, where the index describes anything.
+    try:
+        await wiring.part_of_app(app, semantic.SERVICE).start_copies()
+    except Exception:
+        log.exception("semantic.kept.not_started")
     try:
         await probe_again(settings, hardware)
     except Exception:

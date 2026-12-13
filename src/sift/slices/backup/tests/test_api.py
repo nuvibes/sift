@@ -9,6 +9,8 @@ and testing them apart proves neither.
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import unquote
@@ -19,8 +21,11 @@ from fastapi.testclient import TestClient
 from sift.kernel.access import Role
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
-from sift.kernel.jobs import WorkerPool
+from sift.kernel.jobs import JobContext, WorkerPool
+from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
+from sift.slices.backup.jobs import run_backup
+from sift.slices.backup.service import BACKING_UP, BUSY, RESTORING, SERVICE
 from sift.testing.auth import establish_session
 
 pytestmark = [pytest.mark.integration]
@@ -87,29 +92,52 @@ def test_nobody_signed_in_is_refused_every_backup_route(
     assert app.request(method, path).status_code in {401, 403}
 
 
+def run_the_backup(client: TestClient, job_id: str, user_id: str) -> None:
+    """Run the queued backup's handler as a worker would, on the application's own loop."""
+    portal = client.portal
+    assert portal is not None, "the client is not running the application"
+
+    async def run() -> None:
+        queue = part_of_app(client.app, QUEUE)  # type: ignore[arg-type]
+        job = await queue.get(job_id)
+        assert job is not None
+        context = JobContext(job=job, worker_id="test", queue=queue, pressed_by=user_id)
+        service = part_of_app(client.app, SERVICE)  # type: ignore[arg-type]
+        await run_backup(context, service=service, queue=queue)
+
+    portal.call(run)
+
+
+def press_and_run(client: TestClient, user_id: str) -> dict[str, object]:
+    """Save a backup pressed, the task it queued run, and the backup it saved answered as listed."""
+    pressed = client.post("/api/backup/export")
+    assert pressed.status_code == 202, pressed.text
+    run_the_backup(client, pressed.json()["job_id"], user_id)
+    listed = client.get("/api/backup/unmarked").json()
+    (saved,) = [one for one in listed["backups"] if one["saved"]]
+    return {**saved, "folder": listed["folder"]}
+
+
 def test_an_admin_exports_and_restores_through_the_api(app: TestClient) -> None:
     """The round trip a person actually makes: press the button, keep the file, put it back."""
-    sign_in(app, Role.ADMIN)
+    user_id = sign_in(app, Role.ADMIN)
     app.post("/api/tags", json={"name": "worth-keeping"})
 
-    exported = app.post("/api/backup/export")
-    assert exported.status_code == 200
-    answer = exported.json()
-    # Into the backup folder, named as saved by hand, so no rule ever deletes it; the answer says
+    answer = press_and_run(app, user_id)
+    # Into the backup folder, named as saved by hand, so no rule ever deletes it; the list says
     # where it went rather than carrying the file.
     folder = get_settings().data_dir / "backups"
     assert answer["folder"] == str(folder)
-    assert answer["name"].startswith("sift-backup-") and answer["name"].endswith("-saved.zip")
-    assert answer["path"] == str(folder / answer["name"])
-    assert answer["size_bytes"] == (folder / answer["name"]).stat().st_size
-    listed = app.get("/api/backup/unmarked").json()["backups"]
-    assert [(one["name"], one["saved"]) for one in listed] == [(answer["name"], True)]
+    name = str(answer["name"])
+    assert name.startswith("sift-backup-") and name.endswith("-saved.zip")
+    assert answer["path"] == str(folder / name)
+    assert answer["size_bytes"] == (folder / name).stat().st_size
 
     # A browser on another device is handed a copy when it asks, by the name the list shows.
-    copy = app.get(f"/api/backup/saved/{answer['name']}")
+    copy = app.get(f"/api/backup/saved/{name}")
     assert copy.status_code == 200
     assert copy.headers["content-disposition"].startswith("attachment")
-    assert answer["name"] in unquote(copy.headers["content-disposition"])
+    assert name in unquote(copy.headers["content-disposition"])
     saved = copy.content
     assert saved.startswith(b"PK\x03\x04"), "one file, an archive"
     assert app.get("/api/backup/saved/holiday.zip").status_code == 404
@@ -131,12 +159,28 @@ def test_an_admin_exports_and_restores_through_the_api(app: TestClient) -> None:
 
 def test_the_export_leaves_nothing_staged_in_the_data_directory(app: TestClient) -> None:
     """The one file a press makes is the one in the backup folder: nothing else is kept."""
-    sign_in(app, Role.ADMIN)
+    user_id = sign_in(app, Role.ADMIN)
     staging = Path(app.app.state.settings.data_dir) / "backup-staging"  # type: ignore[attr-defined]
 
-    assert app.post("/api/backup/export").status_code == 200
+    saved = press_and_run(app, user_id)
 
     assert not staging.exists() or list(staging.iterdir()) == []
+    assert [one.name for one in Path(str(saved["folder"])).iterdir()] == [saved["name"]]
+
+
+def test_two_presses_make_one_backup_task_and_the_second_says_so(app: TestClient) -> None:
+    """The press answers with the task at once; pressed again before it has run, the answer is
+    the sentence for a backup already being saved, and the queue holds one task."""
+    sign_in(app, Role.ADMIN)
+
+    first = app.post("/api/backup/export")
+    second = app.post("/api/backup/export")
+
+    assert first.status_code == 202
+    assert second.status_code == 409
+    assert second.json()["detail"] == BUSY[BACKING_UP]
+    queued = app.get("/api/jobs", params={"type": "backup_run"}).json()
+    assert [one["id"] for one in queued["jobs"]] == [first.json()["job_id"]]
 
 
 def test_a_file_that_is_not_a_backup_is_refused_without_touching_the_library(
@@ -256,29 +300,20 @@ def test_a_folder_that_could_never_be_one_is_refused_by_the_settings_it_would_be
     assert app.get("/api/backup/schedule").json()["folder"] == ""
 
 
-def test_an_export_while_other_library_work_runs_is_a_conflict_and_leaves_nothing_staged(
+def test_an_export_while_other_library_work_runs_is_a_conflict_and_queues_nothing(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Refused, never waited for: somebody is waiting on the answer. The staged file it would
-    have been written to goes with the refusal."""
-    from sift.slices.backup.service import BackupService, Busy
+    """Refused, never waited for: somebody is waiting on the answer, and no task is left behind."""
+    from sift.slices.backup.service import BackupService
 
-    class Holding:
-        """Another piece of library work, holding it."""
-
-        async def __aenter__(self) -> None:
-            raise Busy("A restore is running. Try again when it has finished.")
-
-        async def __aexit__(self, *_exc: object) -> None:
-            return None
-
-    monkeypatch.setattr(BackupService, "exclusively", lambda _self, _what: Holding())
+    monkeypatch.setattr(BackupService, "refusal_while_busy", lambda _self: BUSY[RESTORING])
     sign_in(app, Role.ADMIN)
 
     answer = app.post("/api/backup/export")
 
     assert answer.status_code == 409
-    assert "restore is running" in answer.json()["detail"]
+    assert answer.json()["detail"] == BUSY[RESTORING]
+    assert app.get("/api/jobs", params={"type": "backup_run"}).json()["total"] == 0
     assert list((get_settings().data_dir / "backup-staging").glob("*")) == []
 
 
@@ -300,8 +335,17 @@ def test_the_unmarked_backups_are_listed_and_one_is_deleted_by_its_name(
 
     listed = app.get("/api/backup/unmarked").json()
     assert listed == {
-        "backups": [{"name": old.name, "taken_at": 1784556900, "size_bytes": 2048, "saved": False}],
+        "backups": [
+            {
+                "name": old.name,
+                "taken_at": 1784556900,
+                "size_bytes": 2048,
+                "saved": False,
+                "path": str(folder / old.name),
+            }
+        ],
         "recycle_bin": False,
+        "folder": str(folder),
     }
 
     assert app.delete(f"/api/backup/unmarked/{stranger.name}").status_code == 404
@@ -309,5 +353,40 @@ def test_the_unmarked_backups_are_listed_and_one_is_deleted_by_its_name(
 
     answered = app.delete(f"/api/backup/unmarked/{old.name}")
     assert answered.status_code == 200
-    assert answered.json() == {"backups": [], "recycle_bin": False}
+    assert answered.json() == {"backups": [], "recycle_bin": False, "folder": str(folder)}
     assert not old.exists()
+
+
+def test_the_contents_answer_while_the_folders_are_still_being_measured(
+    app: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The screen asks for the sizes as it opens; a walk of a large faces folder must never stand
+    between that ask and its answer. Not measured yet is said, then the figures follow."""
+    from sift.slices.backup import sizes
+
+    released = threading.Event()
+    walked = sizes._measure
+
+    def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
+        released.wait(timeout=5)
+        return walked(folder, stop)
+
+    monkeypatch.setattr(sizes, "_measure", held_measure)
+    sign_in(app, Role.ADMIN)
+    cover = get_settings().cache_dir / "covers" / "01U.jpg"
+    cover.parent.mkdir(parents=True)
+    cover.write_bytes(b"UPLOADED-COVER")
+    try:
+        first = app.get("/api/backup/contents").json()
+        assert first["measuring"] is True
+        assert [(one["files"], one["bytes"]) for one in first["parts"]] == [(None, None)] * 3
+    finally:
+        released.set()
+
+    deadline = time.monotonic() + 10
+    while (answer := app.get("/api/backup/contents").json())["measuring"]:
+        assert time.monotonic() < deadline, "the walk never finished"
+        time.sleep(0.02)
+    told = {one["name"]: (one["files"], one["bytes"]) for one in answer["parts"]}
+    assert told["covers"] == (1, len(b"UPLOADED-COVER"))
+    assert told["faces/references"] == (0, 0)

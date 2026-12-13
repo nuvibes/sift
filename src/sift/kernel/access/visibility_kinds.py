@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access import visibility_panel
+from sift.kernel.access import visibility_by_media, visibility_by_viewed, visibility_panel
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.access.visibility_tables import (
     _BYTES_NOT_SUMMED,
@@ -141,6 +141,8 @@ _KERNEL_COUNTED: tuple[Counted, ...] = (
         sized=True,
     ),
     *visibility_panel.kinds(),
+    *visibility_by_media.kinds(),
+    *visibility_by_viewed.kinds(),
     Counted(
         "site",
         _SITE_REACHED,

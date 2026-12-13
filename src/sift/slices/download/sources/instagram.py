@@ -12,8 +12,6 @@ import re
 from dataclasses import replace
 from urllib.parse import urlsplit
 
-from bs4 import BeautifulSoup
-
 from sift.kernel.log import get_logger
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.errors import (
@@ -142,6 +140,8 @@ def _decode_jwt_payload(jwt: str) -> dict[str, object] | None:
 
 def _download_links(html: str) -> list[str]:
     """Every proxy link in a Download anchor: a video's cover appears only as a thumbnail."""
+    from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(html, "html.parser")
     found: list[str] = []
     for tag in soup.find_all("a", href=True):

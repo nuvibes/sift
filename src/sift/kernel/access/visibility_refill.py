@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A User's kept counts refilled after their press, a page of their files at a time.
+
+A press that shows a User less across many files (a large narrowing grant, a hide, a role taken
+away) settles their rows in the press, drops every count kept for them and marks them here at
+`after` ''. Their counts then hold exactly their files up to `after`: no write records a pair past
+it (`visibility_settled._RECORD`), and each page owes the next of their files as counted nowhere,
+so the fold of that write counts them. Until the last page their counts show less, never more.
+
+The pages owed after a press (a filing, a refill, a fold of owed files) run in the background, one
+write each, started by any write that leaves one owed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+import weakref
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from sift.kernel.access import visibility_settled as vs
+from sift.kernel.audience import Audience
+from sift.kernel.db import Connection, after_commit, before_commit
+from sift.kernel.db_writer import PagePacer
+from sift.kernel.log import get_logger
+
+if TYPE_CHECKING:
+    from sift.kernel.db import Database
+
+log = get_logger("sift.kernel.access.visibility")
+
+CREATE = """
+CREATE TABLE IF NOT EXISTS visibility_refill (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  after   TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID
+"""
+CLEAR = "DELETE FROM visibility_refill"
+
+#: The step a press calls, by `call`.
+STEP = "refill"
+
+#: Their refill started over, every count kept for the User dropped and nothing owed for them. The
+#: marker comes first: a count dropped at `after` '' moves no wall total, dropped whole after it.
+STEP_BODY = (
+    "INSERT INTO visibility_refill (user_id, after) VALUES (NEW.user_id, '')"
+    " ON CONFLICT (user_id) DO UPDATE SET after = ''",
+    "DELETE FROM visibility_owed WHERE user_id = NEW.user_id",
+    "DELETE FROM viewer_entity_counts WHERE user_id = NEW.user_id",
+    "DELETE FROM viewer_wall_totals WHERE user_id = NEW.user_id",
+    "DELETE FROM viewer_pair_counts WHERE user_id = NEW.user_id",
+    "DELETE FROM viewer_stats WHERE user_id = NEW.user_id",
+)
+
+
+def call(user: str, when: str = "1") -> str:
+    """The step called for the User `user` where `when` holds, both trigger expressions."""
+    return "INSERT INTO visibility_step_refill (user_id) SELECT " + user + " WHERE " + when
+
+
+_NEXT = "SELECT user_id, after FROM visibility_refill ORDER BY user_id LIMIT 1"
+_PAGE = (
+    "SELECT asset_id FROM viewer_assets WHERE user_id = ? AND asset_id > ?"
+    " ORDER BY asset_id LIMIT ?"
+)
+# Members a fold left behind for a file nothing is owed on, read as the counts hold it otherwise.
+_UNREAD = (
+    "DELETE FROM visibility_members WHERE asset_id IN (SELECT value FROM json_each(?))"
+    " AND NOT EXISTS (SELECT 1 FROM visibility_owed o WHERE o.asset_id = visibility_members.asset_id)"
+)
+_OWED_NOWHERE = (
+    "INSERT INTO visibility_owed (asset_id, user_id, concealed, owed)"
+    " SELECT value, ?, NULL, 0 FROM json_each(?) WHERE true"
+    " ON CONFLICT (asset_id, user_id) DO UPDATE SET concealed = NULL, owed = 0"
+)
+# A fold takes a file whole, so what other Users are owed on these files is folded with them.
+_DUE = (
+    "UPDATE visibility_owed SET owed = 0"
+    " WHERE owed = 1 AND asset_id IN (SELECT value FROM json_each(?))"
+)
+_MOVED_ON = "UPDATE visibility_refill SET after = ? WHERE user_id = ?"
+_DONE = "DELETE FROM visibility_refill WHERE user_id = ?"
+
+
+async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) -> str | None:
+    """The next `limit` files of the first User being refilled, counted by this write's fold; the
+    User, or None when nobody is."""
+    marker = next(iter(await connection.execute_fetchall(_NEXT)), None)
+    if marker is None:
+        return None
+    user = str(marker["user_id"])
+    rows = await connection.execute_fetchall(_PAGE, (user, str(marker["after"]), limit))
+    files = [str(row["asset_id"]) for row in rows]
+    if files:
+        named = json.dumps(files)
+        await connection.execute(_UNREAD, (named,))
+        await connection.execute(_OWED_NOWHERE, (user, named))
+        await connection.execute(_DUE, (named,))
+        await connection.execute(_MOVED_ON, (files[-1], user))
+    if len(files) < limit:
+        await connection.execute(_DONE, (user,))
+        log.info("visibility.refilled", user_id=user)
+    return user
+
+
+#: The first page of each kind in a run of pages: grown from there by what each one held.
+FIRST_PAGE = 50
+
+
+class Paced:
+    """The pages of one run, each kind sized by what its last page held the writer for
+    (`db_writer.PagePacer`), and the pause after the latest."""
+
+    def __init__(self) -> None:
+        self.filing = PagePacer(FIRST_PAGE, most=vs.FILING_PAGE)
+        self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
+        self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
+        self.pause = 0.0
+
+    @classmethod
+    def largest(cls) -> Paced:
+        """Every page the largest of its kind, whatever it held: the same pages on any machine."""
+        paced = cls()
+        filing, owed = vs.FILING_PAGE, vs.OWED_FOLD_PAGE
+        paced.filing = PagePacer(filing, most=filing, least=filing)
+        paced.refill = PagePacer(owed, most=owed, least=owed)
+        paced.fold = PagePacer(owed, most=owed, least=owed)
+        return paced
+
+    def held(self, pacer: PagePacer, began: float) -> None:
+        pacer.held((time.monotonic() - began) * 1000)
+        self.pause = pacer.pause
+
+
+async def next_page(database: Database, paced: Paced | None = None) -> bool:
+    """One page of what a press left owed, in its own write: a filing first, so a refill reads
+    rows already decided, then a refill, then a fold. False when nothing is owed. Without `paced`
+    each page is the largest of its kind."""
+    from sift.kernel.changes import About, announce
+
+    filing = await database.fetch_one(vs.NEXT_FILING)
+    if filing is not None:
+        limit = vs.FILING_PAGE if paced is None else paced.filing.size
+        sql, values = vs.filing_page(filing, limit)
+        files = [str(row["asset_id"]) for row in await database.fetch_all(sql, values)]
+        async with database.write() as connection:
+            began = time.monotonic()
+            await vs.file_page(connection, filing, files, limit)
+            announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
+        if paced is not None:
+            paced.held(paced.filing, began)
+        return True
+    moved: Audience | None = None
+    async with database.write() as connection:
+        began = time.monotonic()
+        user = await refill_page(
+            connection, vs.OWED_FOLD_PAGE if paced is None else paced.refill.size
+        )
+        if user is not None:
+            announce(Audience.of_user(user), About.LIBRARY)
+        else:
+            moved = await vs.fold_owed(
+                connection, vs.OWED_FOLD_PAGE if paced is None else paced.fold.size
+            )
+            if moved:
+                announce(moved, About.LIBRARY)
+    if paced is not None:
+        paced.held(paced.refill if user is not None else paced.fold, began)
+    return user is not None or bool(moved)
+
+
+#: Off in a test that drives the pages itself, one at a time.
+RUN_PAGES = True
+
+#: How a run of background pages is sized: `Paced.largest` where they must not depend on timing.
+PACED: Callable[[], Paced] = Paced
+
+ANY_PAGE = (
+    "SELECT 1 WHERE EXISTS (SELECT 1 FROM visibility_refill)"
+    " OR EXISTS (SELECT 1 FROM visibility_filing) OR EXISTS (SELECT 1 FROM visibility_owed"
+    " WHERE owed = 1)"
+)
+_HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_refill'"
+
+_DATABASES: weakref.WeakKeyDictionary[Connection, Database] = weakref.WeakKeyDictionary()
+_RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
+_ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
+
+
+async def remember(database: Database) -> None:
+    """After start-up: the writer known, so a write that leaves a page owed starts the pages, and
+    what a stop left owed is taken up by this write's own check."""
+    async with database.write() as connection:
+        if await connection.execute_fetchall(_HOLDS):
+            _DATABASES[connection] = database
+
+
+async def wake(connection: Connection) -> None:
+    """Before a write commits: the pages started once it has, when it left one owed."""
+    database = _DATABASES.get(connection)
+    if database is None or not RUN_PAGES:
+        return
+    if not await connection.execute_fetchall(ANY_PAGE):
+        return
+    _ASKED.add(database)
+    running = _RUNNING.get(database)
+    if running is None or running.done():
+        after_commit(lambda: _start(database))
+
+
+#: The name of the task that runs the pages.
+PAGES_TASK = "visibility.pages"
+
+
+def _start(database: Database) -> None:
+    _RUNNING[database] = asyncio.get_running_loop().create_task(_run(database), name=PAGES_TASK)
+
+
+async def _run(database: Database) -> None:
+    paced = PACED()
+    try:
+        while database in _ASKED:
+            _ASKED.discard(database)
+            more = await next_page(database, paced)
+            while more:
+                await asyncio.sleep(paced.pause)
+                more = await next_page(database, paced)
+    except Exception as failure:
+        # Taken up again by the next write that leaves a page owed, or the next start; a database
+        # closed under the pages ends them the same way.
+        log.warning("visibility.pages_stopped", error=repr(failure))
+
+
+before_commit(wake)

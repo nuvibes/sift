@@ -35,6 +35,11 @@
 	 * the board's card; it pages as every Organize wall, the page kept in the address. */
 	import { goto } from '$app/navigation';
 	import { thumbUrl } from '$lib/entity/art';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { whenNear } from '$lib/grid/near';
+
+	/* The pictures asked for: those that have come near the screen. */
+	const near = new SvelteSet<string>();
 	import { openAsset } from '$lib/player/asset-view';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -264,11 +269,13 @@
 											</span>
 										{:else}
 											<img
-												src={thumbUrl({ id: picture.id, art: picture.art })}
+												src={near.has(picture.id)
+													? thumbUrl({ id: picture.id, art: picture.art })
+													: undefined}
 												alt=""
-												loading="lazy"
 												decoding="async"
 												onerror={() => missing(picture.id)}
+												{@attach whenNear(() => near.add(picture.id))}
 											/>
 										{/if}
 									</Pressable>

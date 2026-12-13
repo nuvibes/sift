@@ -7,6 +7,7 @@ nothing behind but its event; the cover column keeps no history of what it held.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -52,6 +53,26 @@ async def test_a_tags_record_saved_says_what_it_ended_up_with(
     (event,) = await events_of_entity(temp_db, actors.admin, "tag", tag)
     assert event.verb == "edited"
     assert "poolsides" in event.payload
+
+
+async def test_a_tags_record_saved_names_only_what_it_changed(
+    service: TagService, temp_db: Database, actors: Actors
+) -> None:
+    """The New tag page saves the empty record right after the create: that is no edit, and a
+    later save names the one field it moved, not every field the form sent."""
+    tag = await _a_tag(temp_db)
+    admin = Actor.user(actors.admin.id)
+
+    await service.set_record(
+        tag, description="", category="", aliases=[" "], parent="", actor=admin
+    )
+    assert await events_of_entity(temp_db, actors.admin, "tag", tag) == []
+
+    await service.set_record(
+        tag, description="", category="setting", aliases=[], parent="", actor=admin
+    )
+    (event,) = await events_of_entity(temp_db, actors.admin, "tag", tag)
+    assert json.loads(event.payload) == {"category": "setting"}
 
 
 async def test_a_tags_cover_is_on_the_tag_and_on_the_picture(

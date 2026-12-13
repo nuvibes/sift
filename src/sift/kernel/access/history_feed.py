@@ -103,6 +103,103 @@ _FOLDED_TOTAL = splice(
     SHOWN=_shown("c"),
 )
 
+# The same count for an admin, read from what the vault holds back rather than by asking it of every
+# press. A closing the narrowing keeps is on the feed unless no act of its press passes the vault;
+# then the closing itself fails it, so it names something held back from this admin: a file in their
+# Hidden or without a row of theirs (a file gone from the library passes), or a person, tag,
+# collection, Site, Photo Set or song in their Hidden. Those closings are found from what is held
+# back, and the count is every closing the narrowing keeps less those with no act on the feed.
+_HELD_BACK = """
+hidden_assets AS MATERIALIZED (
+  SELECT v.asset_id AS id FROM viewer_assets v
+   WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
+  UNION
+  SELECT a.id FROM assets a
+   WHERE :missing = 1
+     AND NOT EXISTS (SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)
+),
+hidden_named AS MATERIALIZED (
+  SELECT 'person' AS kind, person_id AS id FROM person_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'tag', tag_id FROM tag_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'collection', collection_id FROM collection_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'site', site_id FROM site_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'photo_set', photo_set_id FROM photo_set_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT 'song', song_id FROM song_user_state
+   WHERE :reveal = 0 AND user_id = :viewer AND hidden = 1
+  UNION SELECT kind, object_id FROM viewer_entity_counts
+   WHERE :reveal = 0 AND user_id = :viewer
+     AND kind IN ('person', 'tag', 'collection', 'site', 'photo_set', 'song')
+     AND permitted <= concealed
+),
+held_back AS MATERIALIZED (
+  SELECT s.decision_id AS id FROM hidden_assets h
+   CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
+  UNION
+  SELECT s.decision_id FROM hidden_named h
+   CROSS JOIN workbench_decision_subjects s ON s.kind = h.kind AND s.subject_id = h.id
+  UNION
+  SELECT d.id FROM hidden_assets h
+   CROSS JOIN workbench_decisions d ON d.object_kind = 'asset' AND d.object_id = h.id
+)"""
+
+_NARROWED = "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
+
+_ADMIN_COUNT = splice(
+    """((SELECT COUNT(*) FROM workbench_decisions t WHERE t.closes = 1 AND {{KEPT}})
+ - (SELECT COUNT(*) FROM held_back held CROSS JOIN workbench_decisions t ON t.id = held.id
+     WHERE t.closes = 1 AND {{KEPT}} AND NOT ({{SHOWN}})))""",
+    KEPT=splice(_NARROWED, C="t"),
+    SHOWN=_shown("t"),
+)
+
+# `_FOLDED_PAGE` and `_FOLDED_TOTAL` for an admin, counted as above.
+_ADMIN_PAGE = splice(
+    """
+WITH {{HELD_BACK}},
+page AS (
+  SELECT c.id AS id, c.decided_at AS decided_at, c.press_id AS press_id
+    FROM workbench_decisions c
+   WHERE c.closes = 1
+     AND {{SHOWN}}
+   ORDER BY c.decided_at DESC, c.id DESC
+   LIMIT :limit OFFSET :offset
+){{LINES}}""",
+    HELD_BACK=_HELD_BACK,
+    SHOWN=_shown("c"),
+    LINES=_lines(_ADMIN_COUNT),
+)
+_ADMIN_TOTAL = splice(
+    "WITH {{HELD_BACK}}\nSELECT {{COUNT}} AS total\n", HELD_BACK=_HELD_BACK, COUNT=_ADMIN_COUNT
+)
+
+# Whether a file has no row of this admin's: the one held-back set that is not read off an index.
+# An admin has a row of every file with a place, so outside a filing of theirs the files without
+# one are the placeless files, which are kept; only while a filing of theirs runs are the files
+# asked, by a statement of its own, since an engine may run a constant subquery before its OR.
+_ROWS_MISSING = """
+SELECT EXISTS (SELECT 1 FROM placeless_assets) AS missing,
+       EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filing
+"""
+_ROWS_UNFILED = """
+SELECT EXISTS (SELECT 1 FROM assets a WHERE NOT EXISTS (
+         SELECT 1 FROM viewer_assets r WHERE r.user_id = :viewer AND r.asset_id = a.id)) AS missing
+"""
+
+
+async def rows_missing(database: Database, viewer: Viewer) -> bool:
+    """Whether a file has no row of this admin's."""
+    kept = await database.fetch_one(_ROWS_MISSING, {"viewer": viewer.id})
+    if kept is None or kept["missing"] or not kept["filing"]:
+        return bool(kept and kept["missing"])
+    unfiled = await database.fetch_one(_ROWS_UNFILED, {"viewer": viewer.id})
+    return bool(unfiled and unfiled["missing"])
+
+
 # The presses a narrowing to one kind holds: the closing (its press's newest act) of each act the
 # feed holds that named a thing of that kind, read from the kind's side, so a rare kind costs its
 # own acts.
@@ -278,6 +375,9 @@ async def presses_recent(
     page, total = (
         (_FOLDED_PAGE, _FOLDED_TOTAL) if kind is None else (_FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL)
     )
+    if kind is None and viewer.is_admin:
+        page, total = _ADMIN_PAGE, _ADMIN_TOTAL
+        values["missing"] = int(await rows_missing(database, viewer))
     rows = [
         dict(row)
         for row in await database.fetch_all(

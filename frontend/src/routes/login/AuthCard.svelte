@@ -1,6 +1,7 @@
 <script lang="ts">
 	/* The signed-out screen: one card, centred, on an empty page. */
-	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { goto, preloadCode } from '$app/navigation';
 	import {
 		BackButton,
 		Button,
@@ -32,6 +33,12 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
+	/* Where an accepted form lands: its code is fetched while the form is filled in, not after. */
+	const LANDING = '/browse';
+	onMount(() => {
+		preloadCode(LANDING).catch(() => undefined);
+	});
+
 	const heading = $derived(mode === 'setup' ? 'Create your Sift admin account' : 'Sign in');
 	const action = $derived(mode === 'setup' ? 'Create account' : 'Sign in');
 
@@ -61,7 +68,7 @@
 				body: { username, password }
 			});
 			session.adopt(viewer);
-			await goto('/browse');
+			await goto(LANDING);
 		} catch (caught) {
 			if (caught instanceof ApiError && caught.status === 422 && mode === 'setup') {
 				// The server owns the password policy; it says what is wrong with this one.
@@ -101,6 +108,7 @@
 				bind:value={username}
 				{describedBy}
 				autocomplete="username"
+				autofocus
 				autocapitalize="none"
 				spellcheck="false"
 				required

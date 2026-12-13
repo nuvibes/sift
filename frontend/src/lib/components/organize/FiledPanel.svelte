@@ -189,6 +189,7 @@
 									name={person.person}
 									shape="face"
 									decorative
+									lazy
 								/>
 							</a>
 							<div class="named">

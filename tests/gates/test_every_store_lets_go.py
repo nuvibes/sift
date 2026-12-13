@@ -76,6 +76,38 @@ KEEPS_ITS_IDS: dict[str, str] = {
         "reversals. Nothing can reach one once the asset has gone (it is read by asset id, from "
         "a file's own screen), so it is evidence rather than a leak."
     ),
+    "dedup_changed": (
+        "A file whose fingerprint moved since the last duplicate scan, or which went: a file that "
+        "went is listed on purpose (`dedup_fingerprint_removed`), so the next scan drops its pairs "
+        "and its row in the index, then takes this row."
+    ),
+    "dedup_files": (
+        "A file in the near-duplicate index. A file that went is marked in `dedup_changed` as its "
+        "row goes, and the next scan drops it from the index: until then it is an entry no pair "
+        "can reach, since every pair read joins the library's files."
+    ),
+    "similar_prints": (
+        "A file's Similar fingerprints. A file that went keeps its row with both hashes NULL and "
+        "a new mark (`similar_print_removed`), so the kept copy learns it went from one range "
+        "read; once a copy has seen it `FORGET_SEEN` takes the row (semantic/kept_prints.py). "
+        "Until then no read can reach it: every lookup needs a hash."
+    ),
+}
+
+#: Tables a trigger empties of a file in the write that removes it: a row of its own, deleted by an
+#: `AFTER DELETE` trigger on `assets` or on a table that `assets` cascades into.
+CLEARED_BY_TRIGGERS: dict[str, str] = {
+    "asset_title_rows": (
+        "The title index's row for a file, deleted with the file (`asset_titles_removed`)."
+    ),
+    "face_disagreements": (
+        "A file's face named as somebody else, worked out again when its scan, faces or filing "
+        "rows go, which go with the file (`face_disagree_*_removed`)."
+    ),
+    "stored_twice": (
+        "A file stored more than once, worked out again as each of its copies goes, and the copies "
+        "go with the file (`stored_twice_copy_removed`)."
+    ),
 }
 
 #: Tables that hold an asset id only inside one write: staged and emptied before it commits. The
@@ -89,6 +121,11 @@ SCRATCH: dict[str, str] = {
     "visibility_moved": (
         "The pairs a fold moved, with each file's size and time, staged for the fold's sides and "
         "emptied by every fold (`visibility_settled.py`): the next fold starts from nothing."
+    ),
+    "default_cover_owed": (
+        "The files whose place in somebody's Hidden moved in this write, their covers picked "
+        "again when it ends and the table emptied (`_CLEAR_OWED` in "
+        "kernel/access/default_covers.py)."
     ),
 }
 
@@ -149,6 +186,26 @@ async def keyless_columns(database: Database) -> dict[str, list[str]]:
     return found
 
 
+_DELETE_TRIGGERS = (
+    "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%AFTER DELETE%'"
+)
+
+
+async def cleared_by_a_trigger(database: Database) -> set[str]:
+    """Tables an `AFTER DELETE` trigger in this database deletes from by the asset id of the row
+    it saw go (`old.id` on `assets`, `old.asset_id` on a table keyed to it)."""
+    bodies = [str(row["sql"]) for row in await database.fetch_all(_DELETE_TRIGGERS)]
+    return {
+        table
+        for body in bodies
+        for table in re.findall(
+            r"DELETE\s+FROM\s+(\w+)\s+WHERE\s+asset_id\s*=\s*old\.(?:id|asset_id)\b",
+            body,
+            re.IGNORECASE,
+        )
+    }
+
+
 #: A virtual table's definition in the source: `semantic_frames` is made on first need, not at boot
 #: (its extension may be absent), so a fresh database does not hold it.
 _VIRTUAL_TABLE = re.compile(
@@ -190,6 +247,7 @@ async def test_every_keyless_asset_id_is_somebody_s_job(tmp_path: Path) -> None:
     database = await _fresh(tmp_path)
     try:
         found = await keyless_columns(database)
+        cleared = await cleared_by_a_trigger(database)
     finally:
         await database.close()
 
@@ -203,8 +261,16 @@ async def test_every_keyless_asset_id_is_somebody_s_job(tmp_path: Path) -> None:
     orphaned = {
         table: columns
         for table, columns in found.items()
-        if table not in owned and table not in KEEPS_ITS_IDS and table not in SCRATCH
+        if table not in owned
+        and table not in KEEPS_ITS_IDS
+        and table not in SCRATCH
+        and table not in CLEARED_BY_TRIGGERS
     }
+    uncleared = sorted(table for table in CLEARED_BY_TRIGGERS if table not in cleared)
+    assert not uncleared, (
+        f"these are listed as emptied by a trigger and no `AFTER DELETE` trigger deletes their"
+        f" rows for the row it saw go: {uncleared}"
+    )
     assert not orphaned, (
         f"these hold an asset id that no foreign key reaches, and nothing clears them: {orphaned}."
         " Give the column a REFERENCES assets(id), register a forgetting for the table in"
@@ -259,6 +325,9 @@ async def test_nothing_is_declared_that_does_not_exist(tmp_path: Path) -> None:
 
     stale = sorted(set(SCRATCH) - real)
     assert not stale, f"SCRATCH names tables that do not exist: {stale}"
+
+    stale = sorted(set(CLEARED_BY_TRIGGERS) - real)
+    assert not stale, f"CLEARED_BY_TRIGGERS names tables that do not exist: {stale}"
 
 
 def test_the_check_catches_a_table_nobody_clears() -> None:

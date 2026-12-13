@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AssetView from './AssetView.svelte';
 import { api } from '$lib/api/client';
 import { asTheFeed, jobChanges, libraryChanges } from '$lib/library/changes.svelte';
+import { pictureUp } from '$lib/design/testing-picture';
 
 const served = vi.hoisted(() => ({ detail: {} as Record<string, unknown>, gone: false }));
 
@@ -107,6 +108,7 @@ async function show(onloaded: (asset: unknown) => void): Promise<void> {
 		flushSync();
 		if (!host.querySelector('.acts')) throw new Error('nothing drawn yet');
 	});
+	pictureUp(host);
 }
 
 describe('a bell while the file is open', () => {

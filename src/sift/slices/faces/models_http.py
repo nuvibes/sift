@@ -199,6 +199,12 @@ class DisagreeingPersonView(Wire):
     source: str = ""
     filed: str = ""
     filed_links: list[HistoryLink] = Field(default=[])
+    #: Her cover and the token its address carries, so the picture is kept (`names_its_cover`).
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    art: str | None = None
 
 
 class DisagreeingPeople(Wire):
@@ -415,7 +421,10 @@ class KnownPeople(Wire):
     """Who is already covered, as a list to search; no picture travels here."""
 
     items: list[KnownPerson] = Field(default=[])
+    #: Everyone matching, whatever page was asked.
     total: int = 0
+    #: Of everyone matching, the ones with a face of their own that no swap refuses.
+    shareable: int = 0
 
 
 class PackExportRequest(Wire):
@@ -521,6 +530,7 @@ class FaceSettingsView(Wire):
     measured_by_another_model: int = 0
     #: Reference faces of another model with no picture, so out of matching for good.
     references_without_pictures: int = 0
+    counted: bool = True
     never_scanned: int = 0
     scanned_under_older_rules: int = 0
     unread_files: int = 0

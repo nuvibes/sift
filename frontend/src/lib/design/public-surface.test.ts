@@ -51,11 +51,8 @@ const gallery = scanned.filter((file) => file.where.startsWith(GALLERY));
 /** Exports only the gallery reads, with what it reads each one for. */
 const READ_BY_THE_GALLERY: Record<string, string> = {
 	'lib/design/entry.ts:DesignCategory': 'the gallery groups its specimens by the category declared',
-	'lib/design/entry.ts:specimenId': 'the gallery anchors each specimen at the id its name gives',
 	'lib/design/fixtures.svelte.ts:EDITABLE':
 		'the gallery opens the edit dialog on this stand-in file',
-	'lib/design/fixtures.svelte.ts:lookupInMemory':
-		'the gallery answers its music lookup from memory',
 	'lib/design/fixtures.svelte.ts:SHARING': 'the gallery opens its share and reach dialogs on this'
 };
 

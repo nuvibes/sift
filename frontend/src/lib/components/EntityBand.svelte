@@ -141,7 +141,8 @@
 		void (async () => {
 			try {
 				const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-					query: { q: `${asked} fav:yes`, limit: FAVOURITES }
+					// The strip shows its eight and no figure, so the wall's total is not counted.
+					query: { q: `${asked} fav:yes`, limit: FAVOURITES, counted: 'false' }
 				});
 				if (mine !== heartedGeneration) return;
 				hearted = answer.items;

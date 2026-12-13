@@ -119,10 +119,12 @@ async def options(
         # A file in several places is organized one copy at a time: on offer when any copy is.
         free = any(why is None for _one, why in located)
         answer = Organizability(free, None if free else located[0][1])
+    latest = await organizer.undoable(asset_id) if answer.can_organize else None
     return OrganizeOptions(
         can_organize=answer.can_organize,
         reason=answer.reason,
-        undo_move_id=await organizer.last_move(asset_id) if answer.can_organize else None,
+        undo_move_id=None if latest is None else latest[0],
+        undo_kind=None if latest is None else latest[1],
         copies=copies,
     )
 

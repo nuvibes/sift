@@ -8,6 +8,7 @@ recognizer answered and agreement with the appearance's other frames only rank.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 import numpy as np
@@ -121,6 +122,28 @@ def assess(
         reason=reason,
         failed=failed,
     )
+
+
+def answered(measured: Quality, *, strength: float, recognisability: float) -> Quality:
+    """A face's measure with how firmly the recognizer answered folded in: what `assess` gives
+    for the same face with `strength` and `recognisability`, without measuring it again."""
+    return replace(
+        measured,
+        strength=strength,
+        score=score(
+            measured.pixels,
+            measured.sharpness,
+            measured.frontality,
+            measured.containment,
+            recognisability,
+        ),
+    )
+
+
+def own_long_side(box: Box, lift: Sequence[float]) -> float:
+    """A box's long side in the file's own pixels, `lift` being how many of them one pixel of
+    the reduced frame stands for, across and down."""
+    return max(box.width * lift[0], box.height * lift[1])
 
 
 def asked_only(measured: Quality, *, min_containment: float = MIN_CONTAINMENT) -> bool:

@@ -149,9 +149,7 @@ async def list_groups(
     # A group with a file this user may not have is left off this page, and counted.
     shown = [one for one in window if all(id_ in facts for id_ in one.ids)]
 
-    matching, waiting = await service.pending_counts(
-        level=dials.level, max_duration_gap_ms=dials.max_duration_gap_ms
-    )
+    matching, waiting = await service.pending_counts(dials)
     return GroupList(
         groups=[_group_view(one, facts) for one in shown],
         total=len(wanted),

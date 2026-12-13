@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
-from sift.slices.faces.forget_all import Progress, Touched, forget_all
 from sift.slices.faces.models import (
     Attribution,
 )
@@ -24,6 +24,9 @@ from sift.slices.faces.store_records import (
     Remeasured,
     now_ms,
 )
+
+if TYPE_CHECKING:
+    from sift.slices.faces.forget_all import Progress, Touched
 
 #: The tables that remember a decision by a copy of the face's description, so the decision
 #: outlives a rescan; each is restamped by the same statement when a face is measured again.
@@ -389,6 +392,9 @@ class ModelsStore(PicturesStore):
         progress: Progress | None = None,
     ) -> int:
         """Delete every face, every reference and every picture behind them. See `forget_all`."""
+        # Here, not at the top: loaded only when somebody presses it.
+        from sift.slices.faces.forget_all import forget_all
+
         return await forget_all(
             self._db,
             actor=actor,

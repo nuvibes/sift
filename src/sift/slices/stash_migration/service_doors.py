@@ -234,7 +234,7 @@ class DoorsMixin(StashBase):
                     went = await self._link(kind, local[0], one.endpoint, one.remote_id, key, tally)
                     if kept is not None:
                         await kept.note(asked, went)
-                if context.stopping() == "cancel":
+                if context.called_off():
                     raise JobCanceled
 
     async def _file_links(
@@ -261,7 +261,7 @@ class DoorsMixin(StashBase):
                     went = await self._link_file(asset_id, one.endpoint, one.remote_id, key, tally)
                     if kept is not None:
                         await kept.note(asked, went)
-                if context.stopping() == "cancel":
+                if context.called_off():
                     raise JobCanceled
 
     async def _link_file(

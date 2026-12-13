@@ -155,7 +155,6 @@
     "playback.screenshot",
     "playback.screenshot_folder",
     "theater.autoplay",
-    "theater.center_stage",
     "theater.layout",
     "theater.resume",
     "theater.timer_seconds"

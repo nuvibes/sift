@@ -196,6 +196,27 @@ def test_which_shuffle_is_a_parameter_the_edge_bounds(client: TestClient, librar
     assert [item["id"] for item in stale.json()["items"]] == [library.private, library.shared]
 
 
+def test_a_shuffled_page_names_its_width_and_a_later_one_takes_it(
+    client: TestClient, library: Library
+) -> None:
+    """A wall keeps the first page's width and sends it back with the seed, so the walk is one
+    permutation however many files arrive; a width past the widest is folded into it."""
+    sign_in(client, "admin")
+
+    def width(**sent: object) -> object:
+        answer = client.get("/api/assets", params={"sort": "random", "seed": 7, **sent})
+        assert answer.status_code == 200
+        return answer.json()["shuffle_width"]
+
+    first = width()
+    assert isinstance(first, int)
+    assert width(shuffle_width=20, offset=1) == 20
+    assert width(shuffle_width=64) == 31
+    assert client.get("/api/assets", params={"shuffle_width": 65}).status_code == 422
+    plain = client.get("/api/assets", params={"sort": "name_az", "shuffle_width": 20})
+    assert plain.json()["shuffle_width"] is None
+
+
 def test_the_page_is_bounded(client: TestClient, library: Library) -> None:
     sign_in(client, "admin")
     assert client.get("/api/assets", params={"limit": 0}).status_code == 422
@@ -224,6 +245,19 @@ def test_a_page_past_the_end_still_reports_the_real_total(
 
     assert body["items"] == []
     assert body["total"] == 2
+
+
+def test_a_page_asked_for_its_rows_alone_counts_nothing_past_them(
+    client: TestClient, library: Library
+) -> None:
+    """A folder's cover asks for one file and no total: the same file, and the rows it read."""
+    sign_in(client, "admin")
+    counted = client.get("/api/assets", params={"limit": 1}).json()
+    alone = client.get("/api/assets", params={"limit": 1, "counted": "false"}).json()
+
+    assert [item["id"] for item in alone["items"]] == [item["id"] for item in counted["items"]]
+    assert counted["total"] == 2
+    assert alone["total"] == 1
 
 
 # --- starting where a link says, rather than at a page number ---------------------------------

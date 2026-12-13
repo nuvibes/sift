@@ -23,8 +23,12 @@ from sift.slices import (
     semantic,
     settings_hub,
 )
+from sift.wiring.tasks import starts_on_its_own
 
 log = get_logger(__name__)
+
+#: The task whose When governs scan work: the walk, the watcher and reading what a scan left.
+SCAN_TASK = "scan"
 
 
 async def _what_a_stop_left(fetches: download.DownloadService, data_dir: Path) -> None:
@@ -39,13 +43,16 @@ async def _what_a_stop_left(fetches: download.DownloadService, data_dir: Path) -
         log.info("capture.staging_swept", removed=swept)
 
 
-async def _files_owed_a_read(content: ContentStore, queue: JobQueue) -> None:
+async def _files_owed_a_read(
+    content: ContentStore, queue: JobQueue, hub: settings_hub.SettingsService
+) -> None:
     # Files still on the whole-file digest, brought forward to the sampled identity.
     if await content.legacy_identities_remain():
         await queue.enqueue_when_settled(media_jobs.REIDENTIFY, priority=BACKGROUND_PRIORITY)
 
-    # Files a cut-off scan took in and never read, read to the scan's own floor now.
-    if await content.any_unread():
+    # Files a cut-off scan took in and never read, read to the scan's own floor now: scan work,
+    # so none while Scan runs only when pressed.
+    if await starts_on_its_own(hub, SCAN_TASK) and await content.any_unread():
         await queue.enqueue_when_settled(media_jobs.READ_UNREAD, priority=BACKGROUND_PRIORITY)
 
 
@@ -125,7 +132,7 @@ async def catch_up(
     await _what_a_stop_left(fetches, data_dir)
     # The defaults this release's update changed, said once on History for whoever never chose.
     await hub.tell_changed_defaults(app_version())
-    await _files_owed_a_read(content, queue)
+    await _files_owed_a_read(content, queue, hub)
     await _recognition_owed(queue, hub, recognition, tiles)
     # What the segment cache wrote before this boot, trimmed under its cap, off the loop.
     await asyncio.to_thread(segments.reload)

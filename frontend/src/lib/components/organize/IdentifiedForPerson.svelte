@@ -11,6 +11,7 @@
 	import { openAsset } from '$lib/player/asset-view';
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
+	import NearCrop from '$lib/components/faces/NearCrop.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { untrack } from 'svelte';
 
@@ -50,7 +51,6 @@
 		acceptFaces,
 		confirmLookAlikes,
 		confirmMatches,
-		cropUrl,
 		formatRange,
 		identifiedForPerson,
 		moveFaces,
@@ -649,7 +649,7 @@
 							)}${face.is_reference ? `, ${learnsFrom(face)}` : ''}`}
 							{...sweepable(face.track_id)}
 						>
-							<img src={cropUrl(face)} alt="" loading="lazy" />
+							<NearCrop {face} />
 							<!--
 							The marks sit beside the timestamp rather than over the crop, which is
 							what is being judged.
