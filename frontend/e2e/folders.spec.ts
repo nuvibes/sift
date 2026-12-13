@@ -95,6 +95,7 @@ async function serveLibrary(page: Page): Promise<Served> {
 				location: `/media/${id}`,
 				created_at: null,
 				size_bytes: said.file_count * 1_000,
+				copies_on_disk: said.file_count,
 				...said
 			})
 		});

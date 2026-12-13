@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from sift.kernel.content.mounts import Storage, storage_of
-from sift.kernel.log import get_logger, note_storage_wait
+from sift.kernel.log import get_logger, note_opened, note_storage_wait
 
 log = get_logger(__name__)
 
@@ -632,6 +632,7 @@ async def reading(path: Path) -> AsyncIterator[None]:
     readers, and threading a lanes object through all of them would put a storage parameter on
     every function in Sift that opens a library file.
     """
+    note_opened(path)
     lanes = _LANES
     if lanes is None:
         yield

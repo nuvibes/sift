@@ -441,6 +441,18 @@ async def test_with_nothing_installed_every_read_goes_straight_through() -> None
         pass
 
 
+async def test_every_read_counts_as_a_file_opened_by_its_job() -> None:
+    from sift.kernel.log import JobCost, costing
+
+    cost = JobCost()
+    with costing(cost):
+        async with reading(Path("/nas/a")):
+            pass
+        async with reading(Path("/nas/b")):
+            pass
+    assert cost.opens == 2 and cost.last_opened == str(Path("/nas/b"))
+
+
 async def test_the_installed_lanes_are_the_ones_every_read_goes_through() -> None:
     lanes = StorageLanes(network_reads_at_once=1)
     lanes_module.install(lanes)

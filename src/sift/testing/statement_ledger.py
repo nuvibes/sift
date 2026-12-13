@@ -22,6 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -171,7 +172,68 @@ class Ask:
     body: dict[str, Any] | None = None
 
 
-def _everyones_reads(lib: FixtureLibrary, who: str) -> dict[str, str]:
+@dataclass(frozen=True)
+class Named:
+    """What the walk types into a search, read off the built library: a folder's name, the names
+    of the person, tag and Photo Set it asks about, and a file no face scan has looked at."""
+
+    folder: str
+    person: str
+    tag: str
+    photo_set: str
+    unscanned: str
+
+
+#: The rows carrying a tag themselves: one in this many of each kind's rows, in id order, carries
+#: the walk's tag. People grow with the library, so their rows do; the other kinds are fixed.
+OWN_TAG_EVERY = 8
+_OWN_TAGGED = (
+    ("SELECT id FROM people ORDER BY id", "INSERT INTO person_tags VALUES (?, ?, 0)"),
+    ("SELECT id FROM sites ORDER BY id", "INSERT INTO site_tags VALUES (?, ?, 0)"),
+    ("SELECT id FROM collections ORDER BY id", "INSERT INTO collection_tags VALUES (?, ?, 0)"),
+    ("SELECT id FROM photo_sets ORDER BY id", "INSERT INTO photo_set_tags VALUES (?, ?, 0)"),
+)
+#: The fullest folder no other folder's name holds, so the search matches one name at both sizes.
+_ONE_FOLDER = """
+SELECT f.name FROM folders f
+ WHERE NOT EXISTS (SELECT 1 FROM folders o WHERE o.id <> f.id AND instr(o.name, f.name) > 0)
+ ORDER BY (SELECT COUNT(*) FROM asset_locations l WHERE l.folder_id = f.id) DESC, f.id
+ LIMIT 1
+"""
+_NAME_OF = {
+    "person": "SELECT name FROM people WHERE id = ?",
+    "tag": "SELECT name FROM tags WHERE id = ?",
+    "photo_set": "SELECT name FROM photo_sets WHERE id = ?",
+}
+_UNSCANNED = (
+    "SELECT a.id FROM assets a WHERE NOT EXISTS"
+    " (SELECT 1 FROM face_scans f WHERE f.asset_id = a.id) ORDER BY a.id LIMIT 1"
+)
+
+
+def named(db_path: Path, lib: FixtureLibrary) -> Named:
+    """Give a share of every kind's rows the walk's tag of their own, then read the names the
+    walk searches for. Before the boot, so the application reads them as it would any row."""
+    connection = sqlite3.connect(db_path)
+    try:
+        with connection:
+            for listed, insert in _OWN_TAGGED:
+                ids = [row[0] for row in connection.execute(listed)]
+                connection.executemany(insert, [(one, lib.tag) for one in ids[::OWN_TAG_EVERY]])
+        asked = {"person": lib.person, "tag": lib.tag, "photo_set": lib.photo_set}
+        # As the panel sends them: quoted into the query string.
+        names = {
+            kind: quote(str(connection.execute(sql, (asked[kind],)).fetchone()[0]))
+            for kind, sql in _NAME_OF.items()
+        }
+        folder = quote(str(connection.execute(_ONE_FOLDER).fetchone()[0]))
+        unscanned = str(connection.execute(_UNSCANNED).fetchone()[0])
+    finally:
+        connection.close()
+    return Named(folder=folder, unscanned=unscanned, **names)
+
+
+def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, str]:
     """What a screen reads on open, asked as the admin and as a guest alike: a file by id is one
     the asker is shown."""
     asset, video = (lib.guest_asset, lib.guest_video) if who == "guest" else (lib.asset, lib.video)
@@ -209,7 +271,42 @@ def _everyones_reads(lib: FixtureLibrary, who: str) -> dict[str, str]:
         "GET /api/downloads": "/api/downloads?limit=50&offset=0&show=all&sort=newest",
         **_file_reads(asset, video),
         **_facet_reads(lib),
+        **_searched_facets(lib, names),
+        **_tag_walls(lib),
     }
+
+
+def _tag_walls(lib: FixtureLibrary) -> dict[str, str]:
+    """A tag's own walls: the rows on its files, and the rows carrying it themselves."""
+    page = f"tag={lib.tag}&sort=largest&limit=60&offset=0"
+    return {
+        "GET /api/people tag": f"/api/people?{page}",
+        "GET /api/sites tag": f"/api/sites?{page}",
+        "GET /api/collections tag": f"/api/collections?{page}",
+        "GET /api/photo-sets tag": f"/api/photo-sets?{page}",
+    }
+
+
+def _searched_facets(lib: FixtureLibrary, names: Named) -> dict[str, str]:
+    """The Filter panel's typed search: the folder column from its kept counts and walked under
+    another filter, the stored named columns, per kind and under one person, and a wall's panel."""
+    reads = {
+        "GET /api/assets/facets match in": f"/api/assets/facets?facet=folder&match={names.folder}",
+        "GET /api/assets/facets match in video": (
+            f"/api/assets/facets?facet=folder&match={names.folder}&media=video"
+        ),
+        "GET /api/people/facets match tags": f"/api/people/facets?facet=tags&match={names.tag}",
+    }
+    for facet, typed in (
+        ("people", names.person),
+        ("photo_sets", names.photo_set),
+        ("tags", names.tag),
+    ):
+        asked = f"/api/assets/facets?facet={facet}&match={typed}"
+        reads[f"GET /api/assets/facets match {facet}"] = asked
+        reads[f"GET /api/assets/facets match {facet} video"] = f"{asked}&media=video"
+        reads[f"GET /api/assets/facets match {facet} person"] = f"{asked}&people={lib.person}"
+    return reads
 
 
 def _file_reads(asset: str, video: str) -> dict[str, str]:
@@ -278,9 +375,14 @@ def _walls(lib: FixtureLibrary) -> dict[str, str]:
     }
 
 
-def _admins_reads() -> dict[str, str]:
+def _admins_reads(lib: FixtureLibrary, names: Named) -> dict[str, str]:
     """The screens only an admin has."""
     return {
+        "GET /api/library/folders/facts": "/api/library/folders/facts",
+        "GET /api/library/folders/facts?parent=": f"/api/library/folders/facts?parent={lib.folder}",
+        "GET /api/library/folders/{id}": f"/api/library/folders/{lib.folder}",
+        "GET /api/library/folders/{id}/properties": f"/api/library/folders/{lib.folder}/properties",
+        "GET /api/assets/{id}/faces unscanned": f"/api/assets/{names.unscanned}/faces",
         "GET /api/workbench": "/api/workbench",
         "GET /api/faces/to-check": "/api/faces/to-check?limit=24&offset=0&show=waiting",
         "GET /api/faces/identified/people": "/api/faces/identified/people?limit=24&offset=0",
@@ -300,14 +402,14 @@ def _admins_reads() -> dict[str, str]:
     }
 
 
-def screens(lib: FixtureLibrary) -> list[Ask]:
+def screens(lib: FixtureLibrary, names: Named) -> list[Ask]:
     """What every screen reads on open, as the admin and as a guest, then every press."""
     asks = [
         Ask(who, label, "GET", path)
         for who in ("admin", "guest")
-        for label, path in _everyones_reads(lib, who).items()
+        for label, path in _everyones_reads(lib, who, names).items()
     ]
-    asks += [Ask("admin", label, "GET", path) for label, path in _admins_reads().items()]
+    asks += [Ask("admin", label, "GET", path) for label, path in _admins_reads(lib, names).items()]
     asks += presses(lib)
     return asks
 
@@ -371,6 +473,7 @@ def walk(
         db_path = where / "data" / DATABASE_FILENAME
         db_path.parent.mkdir(parents=True, exist_ok=True)
         lib = asyncio.run(fixture_library(files, seed, db_path, viewer_rows))
+        names = named(db_path, lib)
         with _hearing() as heard, _conditions(where), pytest.MonkeyPatch.context() as patch:
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
             # Pages sized by their hold would make the walk's figures depend on the machine.
@@ -383,7 +486,7 @@ def walk(
                 who = _sign_in(db_path, lib)
                 give_pin(db_path, lib.admin)
                 statuses: dict[str, int] = {}
-                for ask in screens(lib):
+                for ask in screens(lib, names):
                     cookie, csrf = who[ask.who]
                     headers = {
                         _LABEL_HEADER: f"{ask.who} {ask.label}",

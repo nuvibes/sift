@@ -83,7 +83,7 @@ def kinds() -> tuple[Counted, ...]:
             " JOIN folders pf ON pf.id = pl.folder_id)",
             "folder_name",
             "asset_locations",
-            "UPDATE OF asset_id, root_id, folder_id, status",
+            "UPDATE OF asset_id, root_id, folder_id",
             keys=(("id",), ("root_id", "rel_path")),
             distinct=True,
         ),

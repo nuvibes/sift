@@ -17,8 +17,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_KEYS,
     ENTITY_SORT_SEEN,
     EntityNarrowing,
@@ -28,6 +26,7 @@ from sift.kernel.access import (
     asks_disagreements,
     related_filter,
 )
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_site
 from sift.kernel.db import Database
@@ -193,6 +192,7 @@ async def site_facets(
     waiting: Annotated[DisagreementSeam, Depends(_disagreement_seam)],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     person: Annotated[str | None, Query()] = None,
@@ -202,11 +202,12 @@ async def site_facets(
     song: Annotated[str | None, Query()] = None,
 ) -> FacetCounts:
     """What the sites this wall reaches are made of, along one dimension, with counts."""
-    if facet not in ENTITY_FACETS["site"] or (facet in ADMIN_ENTITY_FACETS and not viewer.is_admin):
+    if not entity_askable("site", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.site_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

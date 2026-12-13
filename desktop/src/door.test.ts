@@ -221,7 +221,7 @@ describe('a press', () => {
 		expect(asked.map((one) => one.url)).toEqual([`${ORIGIN}/api/auth/status`, `${ORIGIN}/api/auth/login`]);
 	});
 
-	it('made after the server answers goes at once, and a refusal leaves the door open', async () => {
+	it('made after the server answers goes immediately, and a refusal leaves the door open', async () => {
 		const view = page();
 		const { send } = server(status(false), new Response('{}', { status: 401 }), signedIn());
 		const door = new Door(() => view as never, jar(), send);

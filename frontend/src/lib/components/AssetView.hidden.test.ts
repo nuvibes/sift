@@ -80,6 +80,7 @@ vi.mock('$lib/api/client', () => ({
 			   empty: it stores `answer.subjects` without checking, so a bare `[]` leaves the
 			   registry holding undefined and every read of it throws out of a render. */
 			if (path === '/records/fields') return { subjects: {} };
+			if (path.endsWith('/faces')) return { faces: [], looked: true };
 			if (path.startsWith('/assets/')) return served.detail;
 			return [];
 		}),

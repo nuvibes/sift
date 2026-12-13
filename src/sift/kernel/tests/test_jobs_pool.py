@@ -579,7 +579,9 @@ def test_a_full_disk_waits_for_room_and_is_looked_for_only_so_deep() -> None:
 
 
 def test_an_error_never_raised_has_no_frame_to_name() -> None:
-    assert worker_pool._where(RuntimeError("never raised")) is None
+    from sift.kernel.jobs.rollup import where_raised
+
+    assert where_raised(RuntimeError("never raised")) is None
 
 
 @pytest.mark.integration
@@ -1632,6 +1634,37 @@ async def test_a_job_taken_away_mid_run_still_ends_with_its_line(
     finally:
         await pool.stop()
     assert summaries[0]["job_id"] == job_id and summaries[0]["outcome"] == "lost"
+
+
+@pytest.mark.integration
+async def test_the_pool_says_its_minute_and_each_job_s_line_counts_the_files_it_opened(
+    job_queue: JobQueue, summaries: list[dict[str, object]], tmp_path: Path
+) -> None:
+    from sift.kernel import lanes
+
+    async def reads(context: JobContext) -> None:
+        async with lanes.reading(tmp_path / "a.jpg"):
+            pass
+
+    register_handler("sum_reads", reads, name="Test job")
+    await job_queue.enqueue("sum_reads", payload={"asset_id": "an-asset"})
+    pool = WorkerPool(job_queue, concurrency=2, poll_interval=0.01)
+    with capture_logs() as logs:
+        await pool.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not summaries:
+                assert time.monotonic() < deadline
+                await asyncio.sleep(0.01)
+            pool.minute._since -= 120
+            await asyncio.sleep(0.05)
+        finally:
+            await pool.stop()
+    assert summaries[0]["opens"] == 1 and "step_wait_ms" in summaries[0]
+    (minute,) = [one for one in logs if one["event"] == "jobs.minute"]
+    kind = minute["kinds"]["sum_reads"]
+    assert (kind["finished"], kind["opens"], minute["workers"]) == (1, 1, 2)
+    assert "queue_empty" in minute["idle_s"] and minute["waiting"] == {}
 
 
 @pytest.mark.unit

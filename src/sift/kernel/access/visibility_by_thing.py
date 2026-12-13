@@ -101,7 +101,7 @@ _COLUMN_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "person": ("asset_people", "UPDATE", _PEOPLE_KEYS),
     "place": (
         "asset_locations",
-        "UPDATE OF asset_id, root_id, folder_id, status",
+        "UPDATE OF asset_id, root_id, folder_id",
         (("id",), ("root_id", "rel_path")),
     ),
     "media": ("assets", "UPDATE OF media_type", _FILE_KEYS),

@@ -8,12 +8,13 @@ from __future__ import annotations
 from sift.kernel.content import backlog
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.migrations import column_exists
+from sift.kernel.sql_splice import splice
 
 LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 36
+CONTENT_VERSION = 37
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -499,6 +500,54 @@ _ADD_KEPT_FROM_SWAPS = "ALTER TABLE assets ADD COLUMN keep_from_swaps INTEGER NO
 #: Content version 23: drops an index nothing reads now.
 _DROP_UNDEPTHED_INDEX = "DROP INDEX IF EXISTS ix_assets_undepthed"
 
+# A location's folder is the folder row at its parent path: the archive's parent for a picture
+# inside an archive. Held by the database, so no writer can leave a file outside a folder that
+# exists, whatever its status. A folder row made again takes its files back through
+# `library.relink_soon`, paced, as one insert would hold the writer for every file in it.
+_PARENT_OF = (
+    "(SELECT CASE WHEN instr(p, '/') = 0 THEN '' ELSE"
+    " substr(p, 1, length(rtrim(p, replace(p, '/', ''))) - 1) END"
+    " FROM (SELECT COALESCE({{ROW}}.archive_rel_path, {{ROW}}.rel_path) AS p))"
+)
+
+
+def _folder_of(row: str) -> str:
+    return splice(
+        "(SELECT f.id FROM folders f WHERE f.root_id = {{ROW}}.root_id AND f.rel_path = {{PARENT}})",
+        ROW=row,
+        PARENT=splice(_PARENT_OF, ROW=row),
+    )
+
+
+#: The folder a row of `asset_locations` belongs in, read in a statement over that table.
+FOLDER_OF_LOCATION = _folder_of("asset_locations")
+
+_TAKE_FOLDER = splice(
+    " BEGIN UPDATE asset_locations SET folder_id = {{FOLDER}}"
+    " WHERE id = NEW.id AND {{FOLDER}} IS NOT NULL; END",
+    FOLDER=_folder_of("NEW"),
+)
+
+FOLDER_TRIGGERS = (
+    "location_folder_added",
+    "location_folder_changed",
+)
+
+#: Content version 37.
+FOLDER_TRIGGER_STATEMENTS = (
+    splice(
+        "CREATE TRIGGER IF NOT EXISTS location_folder_added AFTER INSERT ON asset_locations"
+        " WHEN NEW.folder_id IS NULL{{BODY}}",
+        BODY=_TAKE_FOLDER,
+    ),
+    splice(
+        "CREATE TRIGGER IF NOT EXISTS location_folder_changed"
+        " AFTER UPDATE OF folder_id, root_id, rel_path, archive_rel_path, status"
+        " ON asset_locations WHEN NEW.folder_id IS NULL{{BODY}}",
+        BODY=_TAKE_FOLDER,
+    ),
+)
+
 
 async def initialize_library(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
@@ -528,6 +577,9 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (34, (_INDEX_MEDIA,)),
     (35, (_CREATE_DUPLICATE_GROUPS_KEPT,)),
     (36, (*_TITLE_INDEX, *_TITLE_REBUILD)),
+    # Each file held in the folder row its path names; the files left outside one are linked
+    # behind the start (`library.relink_in_background`).
+    (37, FOLDER_TRIGGER_STATEMENTS),
 )
 
 
@@ -548,6 +600,7 @@ async def initialize_content(connection: Connection, on_disk: int) -> None:
             _INDEX_MEDIA,
             _CREATE_DUPLICATE_GROUPS_KEPT,
             *_TITLE_INDEX,
+            *FOLDER_TRIGGER_STATEMENTS,
         ):
             await connection.execute(statement)
     for version, statements in _STEPS:

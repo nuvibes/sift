@@ -143,7 +143,7 @@ class WorkAhead:
 
     async def counted(self, *, wait: bool = True) -> Ahead:
         """Waiting, wanted and the media split from one count, so all three share a cycle. With
-        `wait` False even a process's first read is answered at once, said not `known`."""
+        `wait` False even a process's first read is answered immediately, said not `known`."""
         await self._ask(wait=wait)
         settled = self._asked_at is not None
         known = self._counted_once

@@ -8,7 +8,7 @@ wrong that way loses what Sift remembered; wrong the other way gives one folder'
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -151,6 +151,14 @@ class FolderPlan:
     removed: tuple[str, ...]
 
 
+def _standing(walk: Walk, prefix: str, recorded: Iterable[str]) -> set[str]:
+    """The folders the walk leaves standing: those it listed, and every recorded one beneath a
+    directory that would not list, as the walk saw nothing there to say it went."""
+    shut = tuple(prefix + one + "/" for one in walk.unlisted)
+    listed = {prefix + one for one in walk.directories}
+    return listed | {one for one in recorded if shut and one.startswith(shut)}
+
+
 async def _plan_folders(
     rows: _Rows,
     *,
@@ -182,13 +190,15 @@ async def _plan_folders(
         if row.rel_path != under
     }
 
+    unlisted = {prefix + one for one in walk.unlisted}
+    on_disk = _standing(walk, prefix, known)
+
     refused = _refusals_by_folder(await service.rejections_of_root(root_id))
     vanished = {
         path: await _recorded_in(rows, row, refused)
         for path, row in known.items()
         if path not in on_disk
     }
-    unlisted = {prefix + one for one in walk.unlisted}
     appeared = {
         path: listed.get(path, set())
         for path in on_disk
@@ -277,7 +287,7 @@ async def _reconcile_folders(
         above = _parent_of(now)
         if above != ROOT_REL_PATH:
             # The chain the folder is landing in has to exist before it can hang off it.
-            await service.adopt_locations(await context.library.upsert_folder(root_id, above))
+            await context.library.upsert_folder(root_id, above)
         # SIFT, by the scan: this is the catch-up recognising that a directory somebody renamed
         # outside Sift is the same folder, not a person moving one from the screen.
         if await context.library.move_folder(row, now, actor=Actor.sift(VIA_FOLDER)) is None:
@@ -300,9 +310,10 @@ async def _reconcile_folders(
         if row.rel_path != under
     }
 
-    on_disk = {prefix + one for one in walk.directories}
+    on_disk = _standing(walk, prefix, settled)
+    # A folder row made again takes back its files behind the write (`library.relink_soon`).
     for path in sorted(on_disk - settled):
-        await service.adopt_locations(await context.library.upsert_folder(root_id, path))
+        await context.library.upsert_folder(root_id, path)
 
     # Deepest first, so a folder is removed before whatever holds it. The other order works by
     # cascade and reports nothing, which makes a count of what was removed a lie.

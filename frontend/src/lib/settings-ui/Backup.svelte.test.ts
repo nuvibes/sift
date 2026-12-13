@@ -256,7 +256,7 @@ it('groups the count of what a backup holds, as every other count is', async () 
 	expect(host.textContent).not.toContain('measuring');
 });
 
-/* The server answers at once with what it has measured; a folder it has not is the word Storage
+/* The server answers immediately with what it has measured; a folder it has not is the word Storage
    folders uses, never a nought, and the pane reads again until the figures are in. */
 it('says a folder not measured yet is measuring, and reads again until it is', async () => {
 	vi.useFakeTimers();

@@ -76,6 +76,10 @@ from sift.kernel.jobs.registry import (
     unlisted_job_types,
 )
 from sift.kernel.jobs.retrying import backoff, cannot_change, through_a_busy_database
+from sift.kernel.jobs.rollup import FAILED, NOTHING, PAUSED, Minute
+from sift.kernel.jobs.rollup import Pace as _Pace
+from sift.kernel.jobs.rollup import settled_as as _settled_as
+from sift.kernel.jobs.rollup import where_raised as _where
 from sift.kernel.jobs.tuning import (
     HEARTBEAT_SECONDS,
     PROGRESS_INTERVAL_SECONDS,
@@ -309,6 +313,10 @@ class JobContext:
         self.noted = note
         await self.queue.set_note(self.job.id, self.worker_id, note)
 
+    async def add_to_weight(self, added: Mapping[str, int]) -> None:
+        """Raise the run's weight per product by work handed out beyond it (`JobQueue.add_to_weight`)."""
+        await self.queue.add_to_weight(self.job.id, self.worker_id, added)
+
     async def carry_forward(self, payload: Mapping[str, Any]) -> None:
         """End on a hand back at a stop with `payload` as the work still to do: the row stays one
         row, back in the line with its attempt given back, and its next run starts from `payload`,
@@ -383,15 +391,6 @@ class _Worker:
     stop: asyncio.Event
 
 
-def _settled_as(outcome: str, *, paused: bool, state: JobState | None) -> str:
-    """The summary line's word for how a settled job ended."""
-    if paused:
-        return "paused"
-    if state is not None:
-        return "failed" if state is JobState.FAILED else "retrying"
-    return outcome
-
-
 class WorkerPool:
     """Runs jobs until told to stop; the worker count and per-type caps change live."""
 
@@ -444,6 +443,8 @@ class WorkerPool:
         self._unlisten: Callable[[], None] | None = None
         #: What somebody paused, written through to the queue and read back at the start.
         self.holding = Holding(self._waking.wake_all, keep=self._keep_holds)
+        #: What the workers did, said once a minute (`jobs.minute`).
+        self.minute = Minute()
 
     async def _keep_holds(self, pause: Pause) -> None:
         await self._queue.keep_holds(pause)
@@ -558,6 +559,7 @@ class WorkerPool:
         # After the gather, so only what the shutdown interrupted is still running.
         with contextlib.suppress(LibraryDamaged):
             await self._queue.release_running()
+        await self.minute.say(self._concurrency, self._queue)
         log.info("jobs.pool.stop")
 
     def _stop_listening(self) -> None:
@@ -650,7 +652,7 @@ class WorkerPool:
         while not self._stop.is_set() and not own_stop.is_set():
             try:
                 if self.holding.held_all:
-                    await self._idle(own_stop)
+                    await self._idle(own_stop, PAUSED)
                     continue
                 job = await self._queue.claim(
                     worker_id,
@@ -658,21 +660,27 @@ class WorkerPool:
                     held_products=self.holding.products,
                 )
                 if job is None:
-                    await self._idle(own_stop)
+                    await self._idle(own_stop, NOTHING)
                     continue
                 await self._run(job, worker_id)
             except Exception:
                 log.exception("jobs.worker_failed", worker_id=worker_id)
-                await self._idle(own_stop)
+                await self._idle(own_stop, FAILED)
 
-    async def _idle(self, own_stop: asyncio.Event) -> None:
+    async def _idle(self, own_stop: asyncio.Event, reason: str = NOTHING) -> None:
         """Wait for work a worker could take, a stop, or the next row put off to a moment, whichever
         is first; `poll_interval` at the longest, so a missed wake costs that, never a stall."""
-        while True:
-            due = await self._queue.seconds_until_due()
-            within = self._poll_interval if due is None else min(self._poll_interval, due)
-            if await self._waking.idle((self._stop, own_stop), within):
-                return
+        began, due = time.monotonic(), None
+        try:
+            while True:
+                due = await self._queue.seconds_until_due()
+                within = self._poll_interval if due is None else min(self._poll_interval, due)
+                if await self._waking.idle((self._stop, own_stop), within):
+                    return
+        finally:
+            why = self.minute.why(reason, self._queue, due)
+            self.minute.idled(why, time.monotonic() - began)
+            await self.minute.say_if_due(self._concurrency, self._queue)
 
     async def _run(self, job: Job, worker_id: str) -> None:
         # What the claim was handed, for the job's record: the logged caps are only the start's.
@@ -703,6 +711,7 @@ class WorkerPool:
                 products=products_named(job.type, job.payload),
             )
         began = time.monotonic()
+        self.minute.began(job.type)
         wake = self._wake[job.id] = asyncio.Event()
         self._running[job.id] = context
         # The runner's tasks and threads file their time to this job; the heartbeat's do not.
@@ -725,7 +734,7 @@ class WorkerPool:
         if runner.cancelled():
             # The job was cancelled or taken back: write nothing.
             log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id)
-            _summarize(job, cost, "lost", worker_id, pace=pace)
+            await self._said(job, cost, _summarize(job, cost, "lost", worker_id, pace=pace))
             await self._sweep_workspace(context)
             return
 
@@ -740,8 +749,16 @@ class WorkerPool:
                 pressed=pressed_job(job.type, job.payload, context.pressed_by, job.started_at),
                 noted=context.noted,
             )
-        _summarize(job, cost, outcome, worker_id, runner.exception(), pace=pace)
+        error = runner.exception()
+        await self._said(job, cost, _summarize(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
+
+    async def _said(self, job: Job, cost: JobCost, summary: dict[str, Any]) -> None:
+        """A job's summary, into the minute and its run's tally of files opened."""
+        self.minute.ended(job.type, str(summary["outcome"]), summary)
+        if self._ledger is not None:
+            self._ledger.opened(job.type, summary["asset_id"], cost.opens, cost.last_opened)
+        await self.minute.say_if_due(self._concurrency, self._queue)
 
     async def _pressed_by(self, job: Job) -> str | None:
         """Who pressed the work this job carries out, or the press at the top of its family."""
@@ -937,14 +954,6 @@ def _queued_s(job: Job) -> int | None:
     return max(0, job.started_at - ready)
 
 
-@dataclass(frozen=True, slots=True)
-class _Pace:
-    """The workers running and the job's type's cap in force when it was claimed (None: none)."""
-
-    workers: int
-    cap: int | None
-
-
 def _summarize(
     job: Job,
     cost: JobCost,
@@ -953,7 +962,7 @@ def _summarize(
     error: BaseException | None = None,
     *,
     pace: _Pace,
-) -> None:
+) -> dict[str, Any]:
     """The job's one line: what became of it and where its time went. At Normal it stands for its
     claim and its settle too (`SAID_BY_THE_SUMMARY`), so it carries their fields: the worker, the
     claim's moment, the attempt, the workers running and its kind's cap; the line's own time is the
@@ -961,34 +970,22 @@ def _summarize(
     error's class and the frame that raised it, which `job.failed` and `job.retrying` do not."""
     asset_id = job.payload.get("asset_id")
     raised = {} if error is None else {"error": type(error).__name__, "where": _where(error)}
-    log.info(
-        "job.summary",
-        job_id=job.id,
-        job_type=job.type,
-        asset_id=asset_id if isinstance(asset_id, str) else None,
-        worker_id=worker_id,
-        attempt=job.attempts,
-        outcome=outcome,
-        claimed_at=job.started_at,
-        queued_s=_queued_s(job),
-        workers=pace.workers,
-        cap=pace.cap,
+    said: dict[str, Any] = {
+        "job_id": job.id,
+        "job_type": job.type,
+        "asset_id": asset_id if isinstance(asset_id, str) else None,
+        "worker_id": worker_id,
+        "attempt": job.attempts,
+        "outcome": outcome,
+        "claimed_at": job.started_at,
+        "queued_s": _queued_s(job),
+        "workers": pace.workers,
+        "cap": pace.cap,
         **raised,
         **cost.summary(),
-    )
-
-
-def _where(error: BaseException) -> str | None:
-    """The innermost frame of the error's traceback: its file under `sift`, its line, its function."""
-    trace = error.__traceback__
-    if trace is None:
-        return None
-    while trace.tb_next is not None:
-        trace = trace.tb_next
-    code = trace.tb_frame.f_code
-    parts = Path(code.co_filename).parts
-    inside = parts[len(parts) - parts[::-1].index("sift") :] if "sift" in parts else parts[-1:]
-    return f"{'/'.join(inside)}:{trace.tb_lineno} {code.co_name}"
+    }
+    log.info("job.summary", **said)
+    return said
 
 
 def _directories_under(root: Path) -> list[str]:

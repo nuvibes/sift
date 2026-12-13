@@ -336,7 +336,22 @@ def test_removing_faces_takes_them_away_for_good(client: TestClient, scene: Scen
 
     assert answer.status_code == 200
     assert answer.json()["changed"] == 1
-    assert client.get(f"/api/assets/{scene.asset}/faces").json() == []
+    assert client.get(f"/api/assets/{scene.asset}/faces").json()["faces"] == []
+
+
+def test_a_file_never_looked_at_for_faces_is_told_apart_from_one_with_none_found(
+    client: TestClient, scene: Scene
+) -> None:
+    """No faces is two answers: looked at and none there, or not looked at yet. Only the second
+    is owed a look, so only it says so."""
+    turn_on(client)
+    sign_in(client)
+    assert client.post("/api/faces/remove", json={"track_ids": [scene.track]}).status_code == 200
+
+    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {"faces": [], "looked": True}
+
+    write(db_path(client), [("DELETE FROM face_scans WHERE asset_id = ?", (scene.asset,))])
+    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {"faces": [], "looked": False}
 
 
 def test_removing_faces_is_an_admin_s(client: TestClient, scene: Scene) -> None:
@@ -1240,7 +1255,7 @@ def test_an_unnamed_face_says_which_group_it_is_waiting_in(
     sign_in(client, "admin")
     pile = _pile(scene, client)
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     assert face["pile_id"] == pile
     # The status too, because open and set-aside piles live at different addresses.
@@ -1254,7 +1269,7 @@ def test_a_group_that_was_set_aside_says_so_rather_than_reading_as_open(
     sign_in(client, "admin")
     _pile(scene, client, status="ignored")
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     assert face["pile_status"] == "ignored"
 
@@ -1270,7 +1285,7 @@ def test_a_face_that_carries_a_name_names_no_group(client: TestClient, scene: Sc
     _pile(scene, client)
     scene.attribute(client)
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     assert face["person_name"] == "Ada Lovelace"
     assert face["pile_id"] is None
@@ -1299,7 +1314,7 @@ def test_a_face_whose_name_is_withheld_names_no_group_either(
     scene.unname_by_hand(client)
     _pile(scene, client)
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     # Withheld, and so indistinguishable from unnamed on every field that was already withheld.
     assert face["person_name"] is None
@@ -1337,7 +1352,7 @@ def test_a_pile_that_has_been_rebuilt_away_leaves_the_status_absent(
         ],
     )
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     assert face["pile_id"]
     assert face["pile_status"] is None

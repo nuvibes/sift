@@ -377,9 +377,16 @@ describe('a column that admits it is hiding values', () => {
 		/* As many turns as the counts take to land. */
 		await new Promise((done) => setTimeout(done, 0));
 		flushSync();
+		/* A box that asks the server (Folder, Tags, People) is offered whatever its list holds. */
+		const asksTheServer = ['Folder', 'Tags', 'People']
+			.map((name) => `input[aria-label="Filter the ${name} list"]`)
+			.join(', ');
+		const columns = [...(host?.querySelectorAll('.column') ?? [])].filter(
+			(one) => !one.querySelector(asksTheServer)
+		);
 		return {
-			boxes: host?.querySelectorAll('input.narrow').length ?? 0,
-			more: host?.querySelectorAll('.column .more').length ?? 0
+			boxes: columns.filter((one) => one.querySelector('input.narrow')).length,
+			more: columns.filter((one) => one.querySelector('.more')).length
 		};
 	}
 
@@ -396,6 +403,192 @@ describe('a column that admits it is hiding values', () => {
 		const shown = await boxesAfter(6);
 		expect(shown.more).toBeGreaterThan(0);
 		expect(shown.boxes).toBe(shown.more);
+	});
+});
+
+describe('the Folder column box, which asks the server', () => {
+	/* The list holds the folders with files of their own; a folder holding only folders is in no
+	   list the browser has, so typing must ask the server over every folder. */
+	async function drawFolders() {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				const facet = String(options?.query?.facet ?? '');
+				asked.push(options?.query?.match === undefined ? facet : `${facet}~${options.query.match}`);
+				routes.push(path);
+				if (options?.query?.match === 'b') {
+					/* A broad text answered slowly, after a narrower one typed since. */
+					await new Promise((done) => setTimeout(done, 300));
+					return { facet, values: [{ value: 'Stale', count: 1 }] };
+				}
+				if (options?.query?.match !== undefined) {
+					return { facet, values: [{ value: 'Bunnies', count: 7021 }] };
+				}
+				return { facet, values: facet === 'in' ? [{ value: 'bunny hill', count: 871 }] : [] };
+			}) as never
+		);
+		draw({ lead: ['in'] });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+	}
+
+	function rows(): string[] {
+		const column = host?.querySelector('.column');
+		return [...(column?.querySelectorAll('.value') ?? [])].map((one) =>
+			(one.textContent ?? '').replace(/[^\x20-\x7E]/g, '').trim()
+		);
+	}
+
+	it('offers its box however short its list, and finds what the list does not hold', async () => {
+		await drawFolders();
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement | null;
+		expect(box, 'the Folder column offered no box').not.toBeNull();
+
+		box!.value = 'bunn';
+		box!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		/* Until the answer lands, the list held is filtered here. */
+		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['bunny hill']);
+
+		await new Promise((done) => setTimeout(done, 200));
+		flushSync();
+		expect(asked).toContain('in~bunn');
+		expect(routes).toContain('/assets/facets');
+		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['Bunnies']);
+	});
+
+	it('asks once for the last text typed, not once per key', async () => {
+		await drawFolders();
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement;
+		/* Keys a little apart, as a person types them. */
+		for (const text of ['b', 'bu', 'bun']) {
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			await new Promise((done) => setTimeout(done, 50));
+		}
+		await new Promise((done) => setTimeout(done, 200));
+		expect(asked.filter((one) => one.startsWith('in~'))).toEqual(['in~bun']);
+	});
+
+	it('never lets a slow answer to older text replace the answer to newer text', async () => {
+		await drawFolders();
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement;
+		const type = (text: string) => {
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		};
+		type('b');
+		await new Promise((done) => setTimeout(done, 200));
+		type('bun');
+		await new Promise((done) => setTimeout(done, 500));
+		flushSync();
+		expect(asked.filter((one) => one.startsWith('in~'))).toEqual(['in~b', 'in~bun']);
+		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['Bunnies']);
+	});
+});
+
+describe('the People and Photo Sets boxes, which ask the server too', () => {
+	/* A person or a set ranked below the values held is found by typing, named as the column
+	   names it; a column of a few fixed values filters what it holds. */
+	async function drawColumn(facet: string) {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				const asking = String(options?.query?.facet ?? '');
+				asked.push(
+					options?.query?.match === undefined ? asking : `${asking}~${options.query.match}`
+				);
+				routes.push(path);
+				if (options?.query?.match !== undefined && asking === 'people') {
+					return { facet: asking, values: [{ value: 'p-2', count: 7, label: 'Esme Wrenfield' }] };
+				}
+				if (options?.query?.match !== undefined) {
+					return { facet: asking, values: [{ value: 'harbourside', count: 16 }] };
+				}
+				if (asking === 'people') {
+					return { facet: asking, values: [{ value: 'p-1', count: 900, label: 'Elina Sorrel' }] };
+				}
+				if (asking === 'media') return { facet: asking, values: [{ value: 'video', count: 9 }] };
+				return { facet: asking, values: [{ value: 'dunes', count: 900 }] };
+			}) as never
+		);
+		draw({ lead: [facet] });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+	}
+
+	function rows(): string[] {
+		const column = host?.querySelector('.column');
+		return [...(column?.querySelectorAll('.value') ?? [])].map((one) =>
+			(one.textContent ?? '')
+				.replace(/[^\x20-\x7E]/g, '')
+				.replace(/[\d,]+$/, '')
+				.trim()
+		);
+	}
+
+	async function typeInto(text: string) {
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement | null;
+		expect(box, 'the column offered no box').not.toBeNull();
+		box!.value = text;
+		box!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		await new Promise((done) => setTimeout(done, 200));
+		flushSync();
+	}
+
+	it('finds a person the list does not hold, by name', async () => {
+		await drawColumn('people');
+		await typeInto('wren');
+		expect(asked).toContain('people~wren');
+		expect(rows()).toEqual(['Esme Wrenfield']);
+	});
+
+	it('finds a photo set the list does not hold', async () => {
+		await drawColumn('photo_sets');
+		await typeInto('rbours');
+		expect(asked).toContain('photo_sets~rbours');
+		expect(rows()).toEqual(['harbourside']);
+	});
+
+	it('asks the wall route for its named column', async () => {
+		const { api } = await import('$lib/api/client');
+		vi.mocked(api.get).mockImplementation(
+			byColumn(async (path: string, options?: { query?: Record<string, unknown> }) => {
+				const asking = String(options?.query?.facet ?? '');
+				routes.push(options?.query?.match === undefined ? path : `${path}~${options.query.match}`);
+				if (options?.query?.match !== undefined) {
+					return { facet: asking, values: [{ value: 't-2', count: 3, label: 'sea-cove' }] };
+				}
+				return { facet: asking, values: [{ value: 't-1', count: 90, label: 'harbour' }] };
+			}) as never
+		);
+		draw({ subject: 'person', lead: ['tags'] });
+		await new Promise((done) => setTimeout(done, 0));
+		flushSync();
+		await typeInto('cove');
+		expect(routes).toContain('/people/facets~cove');
+		expect(rows()).toEqual(['sea-cove']);
+	});
+
+	it('keeps a column of fixed values in the browser', async () => {
+		const { searchedOnTheServer } = await import('./facet-counts.svelte');
+		for (const facet of ['media', 'rating', 'resolution', 'duration', 'size', 'released']) {
+			expect(searchedOnTheServer('asset', facet), facet).toBe(false);
+		}
+		for (const facet of ['tags', 'people', 'sites', 'collections', 'photo_sets', 'network']) {
+			expect(searchedOnTheServer('asset', facet), facet).toBe(true);
+		}
+		expect(searchedOnTheServer('person', 'tags')).toBe(true);
+		expect(searchedOnTheServer('site', 'parent')).toBe(true);
+		expect(searchedOnTheServer('song', 'artists')).toBe(true);
+		for (const facet of ['hair_color', 'country', 'created', 'usernames', 'category']) {
+			expect(searchedOnTheServer('person', facet), facet).toBe(false);
+			expect(searchedOnTheServer('site', facet), facet).toBe(false);
+			expect(searchedOnTheServer('tag', facet), facet).toBe(false);
+		}
 	});
 });
 
@@ -487,7 +680,10 @@ describe('a column whose values are a LADDER', () => {
 		expect(rows()[4]).toContain('15 to 30 minutes');
 		const more = host?.querySelector('.column .more');
 		expect(more?.textContent).toContain('View 2 more');
-		expect(host?.querySelectorAll('input.narrow').length, 'a ladder offered no box').toBe(1);
+		expect(
+			host?.querySelectorAll('.column:first-child input.narrow').length,
+			'a ladder offered no box'
+		).toBe(1);
 
 		unfold();
 		expect(rows()).toHaveLength(7);

@@ -1348,6 +1348,7 @@ async def test_a_benchmark_s_hold_pauses_what_the_claim_would_take_a_chunk_at_a_
     assert await job_queue.held_by_exclusive() is True
     assert await job_queue.due_by_type() == {"measuring": 1}, "what it holds back is not due"
     assert await job_queue.claim(WORKER) is not None
+    assert await job_queue.claim(WORKER) is None and job_queue.claim_stopped == "exclusive"
     assert await job_queue.pause_waiting_for_benchmark(chunk=2) == 5
     still = await job_queue.get(later)
     assert still is not None and still.state is JobState.QUEUED, "work due later is not held"

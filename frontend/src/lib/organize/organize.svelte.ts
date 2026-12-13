@@ -58,7 +58,7 @@ export class Held {
 		return merged;
 	}
 
-	/* The board answers at once with what it has; a card whose piles are still being counted asks
+	/* The board answers immediately with what it has; a card whose piles are still being counted asks
 	 * for them on its own, apart from every other card, and is filled in when its answer lands. A
 	 * card whose request fails keeps what it had. */
 	#countLate(answer: Board): void {

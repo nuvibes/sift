@@ -1050,6 +1050,35 @@ async def test_a_press_pulls_the_files_own_waiting_work_forward(
     assert (await job_queue.list(job_type=GENERATE_FILE, limit=10)).total == 1, "still one row"
 
 
+async def test_a_landing_task_is_waiting_work_for_a_press_only_where_it_will_make_it(
+    job_queue: JobQueue, handlers: None, saying: Any
+) -> None:
+    """A file's landing task names no products and makes what the switches let start on arrival.
+    Judged by that one rule: where it will make the pictures it is this press's work, pulled
+    forward with no second row; where the task runs only when pressed it will make nothing, so the
+    press queues its own and the file is still worked once."""
+    from sift.slices.importing.coming import ARRIVED
+
+    a, b = new_id(), new_id()
+    registry = _press_registry(Made("pictures", set()))
+    await job_queue.enqueue(GENERATE_FILE, {"asset_id": a, ARRIVED: True})
+
+    await _press(registry, job_queue, "pictures", [a], policy=saying(**_ALL_ON))
+    rows = (await job_queue.list(job_type=GENERATE_FILE, limit=10)).jobs
+    assert [job.payload for job in rows] == [{"asset_id": a, ARRIVED: True}], "one row, no second"
+
+    await job_queue.enqueue(GENERATE_FILE, {"asset_id": b, ARRIVED: True})
+    only_pressed = saying(**{**_ALL_ON, "importing.generate": False})
+    started = await _press(registry, job_queue, "pictures", [b], policy=only_pressed)
+    assert started.queued == 1 and started.waiting == 0
+    mine = [
+        job.payload
+        for job in (await job_queue.list(job_type=GENERATE_FILE, limit=10)).jobs
+        if job.payload["asset_id"] == b and "products" in job.payload
+    ]
+    assert len(mine) == 1, "the idle landing task is not counted; the press queues its own"
+
+
 async def test_a_task_for_another_product_of_the_same_file_does_not_count_as_waiting(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:

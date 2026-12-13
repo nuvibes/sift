@@ -90,7 +90,7 @@ from sift.slices.browse.models import (
     SpriteSheet,
     summary,
 )
-from sift.slices.browse.service import SERVICE, BrowseService
+from sift.slices.browse.service import MATCH_LENGTH, SERVICE, BrowseService, askable
 
 log = get_logger(__name__)
 
@@ -420,18 +420,18 @@ async def asset_facets(
     hidden: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
     username: Annotated[str | None, Query()] = None,
+    match: Annotated[str | None, Query(max_length=MATCH_LENGTH)] = None,
 ) -> FacetCounts:
     """What the files this query reaches are made of, along one dimension, with counts."""
     wanted = FACETS_RENAMED.get(facet, facet)
-    # A dimension a guest may not ask about is refused in the same words an invented one is, and
-    # deliberately so.
-    if wanted not in FACETS or (wanted in ADMIN_FACETS and not viewer.is_admin):
+    # A dimension a guest may not ask about is refused in the words an invented one is, on purpose.
+    if not askable(wanted, viewer, match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     facet = wanted
 
     asset_filter = await _wall_filter(request, engine, viewer, username)
     counted = await service.facets(
-        viewer, facet, asset_filter=asset_filter, hidden_only=hidden, limit=limit
+        viewer, facet, asset_filter=asset_filter, hidden_only=hidden, limit=limit, match=match
     )
     return FacetCounts(
         facet=facet,
@@ -699,7 +699,7 @@ async def _where_on_disk(
         where = await wiring.whereabouts(
             request, viewer, places=[(location.root_id, location.rel_path)]
         )
-        return where.of(location.root_id, location.rel_path)
+        return where.of(location.root_id, location.rel_path, location.archive_rel_path)
     return None
 
 

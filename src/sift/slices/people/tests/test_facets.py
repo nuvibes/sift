@@ -12,12 +12,15 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from sift.kernel.ids import new_id
 from sift.slices.people.tests.conftest import (
     Library,
     assign,
     db_path,
     make_person,
     make_username,
+    read,
+    share,
     sign_in,
     write,
 )
@@ -476,3 +479,122 @@ def test_the_created_by_column_names_the_task_sift_made_each_person_by(
     assert total(created="facial_fingerprints") == 1
     assert total(created="folder") == 1
     assert total(created="sift") == 3
+
+
+def _tagged(client: TestClient, person_id: str, name: str) -> str:
+    """Put a tag on the person themselves, making the tag if no tag has that name."""
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)"
+                " ON CONFLICT(name) DO NOTHING",
+                (new_id(), name),
+            ),
+            (
+                "INSERT INTO person_tags (person_id, tag_id) SELECT ?, id FROM tags WHERE name = ?",
+                (person_id, name),
+            ),
+        ],
+    )
+    return str(read(db_path(client), "SELECT id FROM tags WHERE name = ?", (name,))[0]["id"])
+
+
+def _named(rows: list[dict[str, object]]) -> list[tuple[object, object]]:
+    return [(one["label"], one["count"]) for one in rows]
+
+
+def test_the_people_walls_tag_box_finds_a_tag_below_the_values_held(
+    client: TestClient, library: Library
+) -> None:
+    """Typed text reaches every tag on the people, not the top of the column, counted as the
+    column counts it and as choosing the tag narrows the wall."""
+    sign_in(client)
+    first = make_person(client, "Neve Arbor")
+    second = make_person(client, "Wren Halloway")
+    assign(client, [library.shared], [first, second])
+    _tagged(client, first, "harbour")
+    _tagged(client, second, "harbour")
+    cove = _tagged(client, second, "sea-cove")
+
+    # The column cut to its top value holds the `any` row alone, not the tags.
+    assert ("sea-cove", 1) not in _named(_facets(client, "people", "tags", limit="1"))
+    assert _named(_facets(client, "people", "tags", match="COVE", limit="1")) == [("sea-cove", 1)]
+    assert _facets(client, "people", "tags", match="cove")[0]["value"] == cove
+    wall = client.get("/api/people", params={"tags": cove, "limit": "50"})
+    assert wall.json()["total"] == 1
+    assert _named(_facets(client, "people", "tags", match="ha", limit="1")) == [("harbour", 2)]
+    assert _facets(client, "people", "tags", match="nothing like it") == []
+    # Under a file filter the column is counted live, and the search with it.
+    on_file = new_id()
+    write(
+        db_path(client),
+        [
+            ("INSERT INTO tags (id, name, created_at) VALUES (?, 'dunes', 0)", (on_file,)),
+            ("INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (library.shared, on_file)),
+        ],
+    )
+    under = _facets(client, "people", "tags", match="cove", tag=on_file)
+    assert _named(under) == [("sea-cove", 1)]
+    refused = client.get("/api/people/facets", params={"facet": "hair_color", "match": "a"})
+    assert refused.status_code == 422
+
+
+def test_the_people_walls_tag_box_tells_a_guest_only_what_the_column_shows(
+    client: TestClient, library: Library
+) -> None:
+    """A tag on a person the guest is shown nothing of is never found by typing."""
+    sign_in(client)
+    seen = make_person(client, "Neve Arbor")
+    unseen = make_person(client, "Wren Halloway")
+    assign(client, [library.shared], [seen])
+    assign(client, [library.private], [unseen])
+    _tagged(client, seen, "sea-cove")
+    _tagged(client, unseen, "secret-cove")
+    guest = sign_in(client, "guest")
+    sign_in(client)
+    share(client, library.shared, guest)
+    sign_in(client, "guest")
+
+    assert _named(_facets(client, "people", "tags", match="cove")) == [("sea-cove", 1)]
+
+
+def test_a_hidden_tag_stays_out_of_the_walls_search(client: TestClient, library: Library) -> None:
+    """A tag hidden from this viewer is no value of the column, typed or not."""
+    admin = sign_in(client)
+    person = make_person(client, "Neve Arbor")
+    assign(client, [library.shared], [person])
+    _tagged(client, person, "sea-cove")
+    hidden = _tagged(client, person, "secret-cove")
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO tag_user_state (tag_id, user_id, hidden, hidden_at, updated_at)"
+                " VALUES (?, ?, 1, 0, 0)",
+                (hidden, admin),
+            )
+        ],
+    )
+
+    assert _named(_facets(client, "people", "tags", match="cove")) == [("sea-cove", 1)]
+
+
+def test_the_sites_walls_network_box_finds_a_network_by_name(client: TestClient) -> None:
+    sign_in(client)
+    network = new_id()
+    write(
+        db_path(client),
+        [
+            ("INSERT INTO sites (id, name) VALUES (?, 'Tidecrest')", (network,)),
+            (
+                "INSERT INTO sites (id, name, parent_id) VALUES (?, 'Tidecrest Blue', ?)",
+                (new_id(), network),
+            ),
+        ],
+    )
+
+    assert _facets(client, "sites", "parent", match="DECR") == [
+        {"value": network, "count": 1, "label": "Tidecrest"}
+    ]
+    assert _facets(client, "sites", "parent", match="blue") == []

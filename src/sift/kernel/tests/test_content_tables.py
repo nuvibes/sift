@@ -385,6 +385,8 @@ async def test_the_stash_box_columns_are_not_added_twice_to_a_fresh_database(
     one failure this file is otherwise careful about everywhere.
     """
     async with temp_db.write() as connection:
+        # The library first, as content's triggers name its folders.
+        await schema.initialize_library(connection, on_disk=0)
         await schema.initialize_content(connection, on_disk=0)
     columns = [
         str(row["name"])

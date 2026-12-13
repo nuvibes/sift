@@ -13,6 +13,7 @@ from sift.kernel.access.repository.walls import (
     _row_narrowed,
     _wall,
     _with_stored_counts,
+    carries_own_tag,
     hidden_by,
     locked_tile,
     one_row,
@@ -158,7 +159,9 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
    -- unlike a tag or a person, so there is nothing here to report having matched INSTEAD.
    AND (:prefix = '' OR (CASE WHEN {{SHOWN}} THEN c.name LIKE :like ESCAPE '\\' ELSE 0 END))
    AND (:reveal_named = 1 OR COALESCE(h.hidden, 0) = 0)
-   AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0)
+   AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0
+        -- ...or, on a wall narrowed to one tag and nothing else, the tag on the row ITSELF.
+        {{OWN_TAG}})
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
    AND NOT ({{LOCKED}} AND :prefix <> '')
@@ -198,6 +201,7 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
 """,
     LOCKED=locked_tile("collection", "c"),
     SHOWN=shown("collection", "c"),
+    OWN_TAG=carries_own_tag("collection_tags", "collection_id", "collection", "c.id"),
 )
 _COLLECTIONS_HEAD, _COLLECTIONS_ACCESS = _cut(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
 #: The collections wall in pieces.

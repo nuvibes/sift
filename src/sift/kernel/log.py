@@ -521,14 +521,16 @@ def _union(spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
 
 
 #: The figures of a job's summary that are times, beside its stages, each its own spans.
-_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT = (
+_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT, _STEP_WAIT = (
     "writer_wait_ms",
     "writer_held_ms",
     "read_ms",
     "storage_wait_ms",
     "tool_ms",
     "screens_wait_ms",
+    "step_wait_ms",
 )
+_TIMED = (_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT, _STEP_WAIT)
 
 
 class _Spent:
@@ -594,11 +596,13 @@ class JobCost:
     def __init__(self, began: float | None = None) -> None:
         self.began = time.perf_counter() if began is None else began
         self.stages: dict[str, _Spent] = {}
-        self.timed: dict[str, _Spent] = {
-            name: _Spent()
-            for name in (_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT)
-        }
+        self.timed: dict[str, _Spent] = {name: _Spent() for name in _TIMED}
         self.writes = 0
+        #: Library files opened through the storage lanes (`lanes.reading`).
+        self.opens = 0
+        #: How often the job gave way to a screen, and waited for a place in a storage's lane.
+        self.screens_waits = self.storage_waits = 0
+        self.last_opened: str | None = None
         self.reads = 0
         self.launches = 0
         self.tool_read_bytes = 0
@@ -634,14 +638,29 @@ class JobCost:
     def yielded(self, start: float, end: float) -> None:
         """A statement stood aside for a screen's (`foreground.screens_first`)."""
         with self._lock:
+            self.screens_waits += 1
             self.timed[_SCREENS_WAIT].add(start, end)
             self._covered.add(start, end)
 
     def waited_for_storage(self, start: float, end: float) -> None:
         """A wait for a place in a storage's lane."""
         with self._lock:
+            self.storage_waits += 1
             self.timed[_STORAGE_WAIT].add(start, end)
             self._covered.add(start, end)
+
+    def waited_for_step(self, start: float, end: float) -> None:
+        """A wait for a free preparation process (`ml.steps.StepPool`)."""
+        with self._lock:
+            self.timed[_STEP_WAIT].add(start, end)
+            self._covered.add(start, end)
+
+    def opened(self, path: str | None = None) -> None:
+        """A library file was opened for reading; the last one's path is kept for a run's tally."""
+        with self._lock:
+            self.opens += 1
+            if path is not None:
+                self.last_opened = path
 
     def launched(self, start: float, end: float, read_bytes: int) -> None:
         """A tool ran from `start` to `end` and read `read_bytes`."""
@@ -685,6 +704,10 @@ class JobCost:
             "reads": self.reads,
             "storage_wait_ms": timed[_STORAGE_WAIT],
             "screens_wait_ms": timed[_SCREENS_WAIT],
+            "screens_waits": self.screens_waits,
+            "storage_waits": self.storage_waits,
+            "step_wait_ms": timed[_STEP_WAIT],
+            "opens": self.opens,
             "launches": self.launches,
             "tool_ms": timed[_TOOL],
             "tool_read_bytes": self.tool_read_bytes,
@@ -718,6 +741,20 @@ def note_storage_wait(start: float, end: float) -> None:
     cost = _JOB_COST.get()
     if cost is not None:
         cost.waited_for_storage(start, end)
+
+
+def note_step_wait(start: float, end: float) -> None:
+    """A wait for a free preparation process, `time.perf_counter` seconds, filed to its job."""
+    cost = _JOB_COST.get()
+    if cost is not None:
+        cost.waited_for_step(start, end)
+
+
+def note_opened(path: object = None) -> None:
+    """A library file was opened for reading, counted to its job."""
+    cost = _JOB_COST.get()
+    if cost is not None:
+        cost.opened(None if path is None else str(path))
 
 
 #: The level names `timing_hook` accepts, so a record's survival is asked before it is built.

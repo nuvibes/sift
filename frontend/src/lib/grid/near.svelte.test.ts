@@ -121,7 +121,7 @@ it('stops watching a card once it has asked', () => {
 	drawn.close();
 });
 
-it('asks at once where nothing can observe, so a picture is never withheld for good', () => {
+it('asks immediately where nothing can observe, so a picture is never withheld for good', () => {
 	vi.unstubAllGlobals();
 	const saved = globalThis.IntersectionObserver;
 	// @ts-expect-error jsdom's own absence, restored below
@@ -146,7 +146,7 @@ it('holds a single crop until it is near', () => {
 	void unmount(one);
 });
 
-it('gives a lazy Avatar no address until it is near; an eager one asks at once', () => {
+it('gives a lazy Avatar no address until it is near; an eager one asks immediately', () => {
 	const host = document.createElement('div');
 	document.body.append(host);
 	const lazy = mount(Avatar, {

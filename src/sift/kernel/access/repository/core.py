@@ -105,14 +105,17 @@ class RepositoryCore:
         asset_filter: AssetFilter,
         narrowing: EntityNarrowing,
         params: dict[str, object],
+        match: str | None = None,
     ) -> list[FacetCount]:
         """One dimension of one wall of things, counted from the statement that decides what the
-        wall holds (`entity_facet_query`). The one reader of an entity facet's rows."""
+        wall holds (`entity_facet_query`). The one reader of an entity facet's rows. With `match`,
+        a named dimension's values whose name holds it, ignoring case."""
         where, bound = asset_filter.predicate()
         narrowed, picked = narrowing.predicate()
+        matched = match is not None and bool(match.strip())
         rows = await self._db.fetch_all(
-            entity_facet_query(subject, facet, where, narrowed),
-            bound | picked | params,
+            entity_facet_query(subject, facet, where, narrowed, matched=matched),
+            bound | picked | params | ({"match": (match or "").strip()} if matched else {}),
         )
         return [
             FacetCount(

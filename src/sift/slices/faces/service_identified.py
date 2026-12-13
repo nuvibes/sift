@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
+from sift.kernel.content import VerdictProduct
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Attribution, StartersShow
 from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
@@ -106,6 +107,16 @@ class IdentifiedMixin(VisibilityMixin):
             )
             for track in tracks
         ]
+
+    async def looked_at(self, asset_id: str) -> bool:
+        """Whether this file has been looked at for faces, or is owed no look: neither a picture
+        nor a video, or one the pass said it cannot read. False is a file still waiting for one."""
+        if await self._store.scanned_at_of([asset_id]):
+            return True
+        asset = await self._content.get(asset_id)
+        if asset is None or asset.media_type not in ("image", "video"):
+            return True
+        return bool(await self._content.verdicted_among(VerdictProduct.FACES, [asset_id]))
 
     async def identified_people(
         self,

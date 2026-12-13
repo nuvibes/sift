@@ -93,7 +93,11 @@ async def _facts_of(
     for asset_id, view in views.items():
         asset = view.asset
         place = places.get(asset_id)
-        where = said.of(place.root_id, place.rel_path) if place is not None else None
+        where = (
+            said.of(place.root_id, place.rel_path, place.archive_rel_path)
+            if place is not None
+            else None
+        )
         found[asset_id] = FileView(
             id=asset_id,
             media_type=asset.media_type,
@@ -342,7 +346,7 @@ async def reclaim_space(
                         rel_path=copy.rel_path,
                         filename=copy.filename,
                         size_bytes=copy.size_bytes,
-                        path=said.of(copy.root_id, copy.rel_path),
+                        path=said.of(copy.root_id, copy.rel_path, copy.archive_rel_path),
                     )
                     for copy in entry.copies
                 ],

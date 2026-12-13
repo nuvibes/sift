@@ -33,14 +33,14 @@ describe('when the feature is not there to answer', () => {
 	it('reports no faces rather than a failure', async () => {
 		get.mockRejectedValue(new ApiError(409, 'That is already done.'));
 
-		await expect(facesOf('a1')).resolves.toEqual([]);
+		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true });
 		await expect(faceGroups('open')).resolves.toEqual({ groups: [], total: 0, offset: 0 });
 	});
 
 	it('treats a file it may not see the same way, because the block cannot say otherwise', async () => {
 		get.mockRejectedValue(new ApiError(404, 'Not found.'));
 
-		await expect(facesOf('a1')).resolves.toEqual([]);
+		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true });
 	});
 
 	it('lets a refusal that is not about faces through', async () => {
@@ -80,20 +80,23 @@ describe('who Sift can already recognize', () => {
 
 describe('what comes back', () => {
 	it('hands on an unnamed face without trying to name it', async () => {
-		get.mockResolvedValue([
-			{
-				track_id: 't1',
-				asset_id: 'a1',
-				started_ms: 0,
-				ended_ms: 0,
-				person_id: null,
-				person_name: null,
-				confidence: null,
-				attribution: null
-			}
-		]);
+		get.mockResolvedValue({
+			looked: true,
+			faces: [
+				{
+					track_id: 't1',
+					asset_id: 'a1',
+					started_ms: 0,
+					ended_ms: 0,
+					person_id: null,
+					person_name: null,
+					confidence: null,
+					attribution: null
+				}
+			]
+		});
 
-		const faces = await facesOf('a1');
+		const { faces } = await facesOf('a1');
 
 		expect(faces[0].person_name).toBeNull();
 		expect(

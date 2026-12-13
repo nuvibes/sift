@@ -67,8 +67,14 @@ async function quietly<T>(work: Promise<T>, fallback: T): Promise<T> {
 	}
 }
 
-export async function facesOf(assetId: string): Promise<Sighting[]> {
-	return quietly(api.get<Sighting[]>(`/assets/${encodeURIComponent(assetId)}/faces`), []);
+/** Who is in a file, and whether it has been looked at for faces yet (`looked`). */
+export type FacesInFile = components['schemas']['FacesInFile'];
+
+export async function facesOf(assetId: string): Promise<FacesInFile> {
+	return quietly(api.get<FacesInFile>(`/assets/${encodeURIComponent(assetId)}/faces`), {
+		faces: [],
+		looked: true
+	});
 }
 
 /** How many piles one page holds. The server's own default; sent so the two cannot disagree. */

@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { oneFaceSays } from '$lib/components/faces/verbs';
 
-vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
+const who = vi.hoisted(() => ({ isAdmin: true }));
+vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 
@@ -33,13 +34,28 @@ const setAsideFaces = vi.fn(async () => ({ changed: 1, skipped: 0, offered: 0 })
 const removeFaces = vi.fn(async () => ({ changed: 1, skipped: 0, offered: 0 }));
 
 vi.mock('$lib/people/faces.svelte', () => ({
-	facesOf: vi.fn(async () => [A_FACE]),
+	facesOf: vi.fn(async () => ({ faces: [A_FACE], looked: true })),
 	formatRange: () => '0:00 to 0:02',
 	cropUrl: () => '/api/faces/track-1/crop',
 	nameFaces: vi.fn(async () => ({ changed: 1, skipped: 0, offered: 0 })),
 	rejectFace: vi.fn(async () => ({})),
 	removeFaces: (...args: unknown[]) => removeFaces(...(args as [])),
 	setAsideFaces: (...args: unknown[]) => setAsideFaces(...(args as []))
+}));
+
+/** The file's own Run task presses, as the server declares them. */
+const runNow = vi.fn(async () => {});
+vi.mock('$lib/jobs/run-now.svelte', () => ({
+	loadRunNowGroups: vi.fn(),
+	runNow: (...args: unknown[]) => runNow(...(args as [])),
+	runNowGroups: () => [
+		{
+			family: 'identify',
+			label: 'Identify now',
+			every: { key: 'identify:all', label: 'Identify all', help: '' },
+			passes: [{ key: 'faces', label: 'Faces', help: 'Find the faces in these files.' }]
+		}
+	]
 }));
 
 vi.mock('$lib/people/people.svelte', () => ({
@@ -73,6 +89,7 @@ let mounted: Record<string, unknown> | null = null;
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	who.isAdmin = true;
 	stored.state = {};
 	rereadInterfaceState();
 });
@@ -249,9 +266,10 @@ describe('what the card is', () => {
  */
 describe('the name on a card', () => {
 	it("links a recognised person's name to their page", async () => {
-		vi.mocked(facesOf).mockResolvedValueOnce([
-			{ ...A_FACE, person_id: 'person-1', person_name: 'Wren Halloway' }
-		] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [{ ...A_FACE, person_id: 'person-1', person_name: 'Wren Halloway' }],
+			looked: true
+		} as never);
 		const onseek = vi.fn();
 		await strip({ seekable: true, onseek });
 
@@ -268,7 +286,7 @@ describe('the name on a card', () => {
 
 	it("opens an unnamed face's group from its words, where Show the face group goes", async () => {
 		const grouped = { ...A_FACE, pile_id: 'pile-9', pile_status: 'open' };
-		vi.mocked(facesOf).mockResolvedValueOnce([grouped] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [grouped], looked: true } as never);
 		await strip({ seekable: true, onseek: () => {} });
 
 		const name = host.querySelector('.who') as HTMLElement;
@@ -294,7 +312,10 @@ describe('the name on a card', () => {
 	it('says why a face turned away from the camera waits: Sift only asks about it', async () => {
 		/* Kept although turned past the quality bar's angle, it is asked about and never named by
 		   Sift alone; without the line it reads as a face Sift saw and then forgot. */
-		vi.mocked(facesOf).mockResolvedValueOnce([{ ...A_FACE, turned: true }] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [{ ...A_FACE, turned: true }],
+			looked: true
+		} as never);
 		await strip({ seekable: true, onseek: () => {} });
 
 		// A mark on the name's own line with the words for its name and tooltip, never a line of
@@ -312,9 +333,10 @@ describe('the name on a card', () => {
 
 	it('draws no door to a group that is gone', async () => {
 		/* A pile id with no status is a group grouping has since rebuilt away: no link, no verb. */
-		vi.mocked(facesOf).mockResolvedValueOnce([
-			{ ...A_FACE, pile_id: 'pile-9', pile_status: null }
-		] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [{ ...A_FACE, pile_id: 'pile-9', pile_status: null }],
+			looked: true
+		} as never);
 		await strip();
 
 		expect(host.querySelector('.beside a')).toBeNull();
@@ -328,6 +350,37 @@ describe('the name on a card', () => {
  * take drawn disabled with its reason, never missing, and every card as tall as the tallest so the
  * presses stand on one line across the strip.
  */
+/*
+ * No faces is two answers: looked at with nobody found, which draws nothing, and never looked at,
+ * which says so, with the file's own Run task press for Faces where this account may press it.
+ */
+describe('a file never looked at for faces', () => {
+	it('says so, with the press that looks', async () => {
+		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
+		await strip();
+		expect(host.querySelector('.unlooked')?.textContent).toContain('Not looked at for faces yet');
+		const button = [...host.querySelectorAll('.unlooked button')].find(
+			(one) => one.textContent?.trim() === 'Identify now'
+		) as HTMLElement;
+		press(button);
+		expect(runNow).toHaveBeenCalledWith(['asset-1'], 'faces');
+	});
+
+	it('says so to a guest without the press', async () => {
+		who.isAdmin = false;
+		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false } as never);
+		await strip();
+		expect(host.querySelector('.unlooked')?.textContent).toContain('Not looked at for faces yet');
+		expect(host.querySelector('.unlooked button')).toBeNull();
+	});
+
+	it('says nothing of a file looked at with nobody found', async () => {
+		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: true } as never);
+		await strip();
+		expect(host.querySelector('.faces')).toBeNull();
+	});
+});
+
 describe('the cards on the strip', () => {
 	const PRESSES = [
 		'Show the face group',
@@ -338,11 +391,14 @@ describe('the cards on the strip', () => {
 	];
 
 	it('carry the same presses whatever each face can take, the ones it cannot disabled', async () => {
-		vi.mocked(facesOf).mockResolvedValueOnce([
-			{ ...A_FACE, track_id: 't-grouped', pile_id: 'pile-9', pile_status: 'open' },
-			{ ...A_FACE, track_id: 't-alone', turned: true },
-			{ ...A_FACE, track_id: 't-named', person_id: 'person-1', person_name: 'Wren Halloway' }
-		] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [
+				{ ...A_FACE, track_id: 't-grouped', pile_id: 'pile-9', pile_status: 'open' },
+				{ ...A_FACE, track_id: 't-alone', turned: true },
+				{ ...A_FACE, track_id: 't-named', person_id: 'person-1', person_name: 'Wren Halloway' }
+			],
+			looked: true
+		} as never);
 		await strip({ seekable: true, onseek: () => {} });
 
 		const cards = [...host.querySelectorAll('.card')] as HTMLElement[];
@@ -351,7 +407,9 @@ describe('the cards on the strip', () => {
 				one.getAttribute('aria-label')?.replace('Wren Halloway', 'the name')
 			)
 		);
-		expect(shapes).toEqual([PRESSES, PRESSES, PRESSES]);
+		// A named face is in no group by design: that place goes to the person instead.
+		const NAMED = ['Show this person', ...PRESSES.slice(1)];
+		expect(shapes).toEqual([PRESSES, PRESSES, NAMED]);
 		expect(cards.map((card) => card.style.getPropertyValue('--verbs'))).toEqual(['5', '5', '5']);
 
 		const off = (card: HTMLElement) =>
@@ -360,7 +418,42 @@ describe('the cards on the strip', () => {
 			);
 		expect(off(cards[0])).toEqual(['Remove the name from this']);
 		expect(off(cards[1])).toEqual(['Show the face group', 'Remove the name from this']);
-		expect(off(cards[2])).toEqual(['Show the face group']);
+		expect(off(cards[2])).toEqual([]);
+	});
+
+	it("takes a named or suggested face's group press to the person, the name's own address", async () => {
+		for (const attribution of ['confirmed', 'suggested']) {
+			vi.mocked(facesOf).mockResolvedValueOnce({
+				faces: [{ ...A_FACE, person_id: 'person-1', person_name: 'Wren Halloway', attribution }],
+				looked: true
+			} as never);
+			await strip();
+			expect(verb('Show the face group')).toBeNull();
+			press(verb('Show this person'));
+			await settle();
+			expect(vi.mocked(goto)).toHaveBeenLastCalledWith('/people/person-1');
+			unmount(mounted!);
+			mounted = null;
+			host.remove();
+		}
+	});
+
+	it('says a face turned away is why it is in no group', async () => {
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [{ ...A_FACE, turned: true }],
+			looked: true
+		} as never);
+		await strip();
+		const disabled = verb('Show the face group') as HTMLElement;
+		expect(disabled.hasAttribute('disabled')).toBe(true);
+		disabled
+			.closest('.target')
+			?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+		await new Promise((done) => setTimeout(done, 400));
+		flushSync();
+		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
+			'Turned away from the camera'
+		);
 	});
 
 	it('says why a press cannot act, in its tooltip', async () => {
@@ -390,14 +483,17 @@ describe('the cards on the strip', () => {
 describe('the mark beside the name', () => {
 	/** One face on this file, named, in one of the three states. */
 	async function named(attribution: string | null): Promise<HTMLElement> {
-		vi.mocked(facesOf).mockResolvedValueOnce([
-			{
-				...A_FACE,
-				person_id: 'person-1',
-				person_name: 'Wren Halloway',
-				attribution
-			}
-		] as never);
+		vi.mocked(facesOf).mockResolvedValueOnce({
+			faces: [
+				{
+					...A_FACE,
+					person_id: 'person-1',
+					person_name: 'Wren Halloway',
+					attribution
+				}
+			],
+			looked: true
+		} as never);
 		return strip();
 	}
 

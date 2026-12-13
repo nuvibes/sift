@@ -44,6 +44,7 @@ class SongReads(RepositoryCore):
         anywhere: bool = False,
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
+        match: str | None = None,
     ) -> list[FacetCount]:
         """What the songs on this wall are made of, along one dimension. See `people_facets`."""
         return await self._entity_facets(
@@ -51,6 +52,7 @@ class SongReads(RepositoryCore):
             facet,
             asset_filter=asset_filter,
             narrowing=narrowing,
+            match=match,
             params=self._song_params(
                 viewer,
                 song_id=None,

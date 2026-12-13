@@ -52,23 +52,31 @@ SELECT f.*,
     PLACE_SHARED=PLACE_SHARED,
 )
 
-# Read off the stored verdict, with the bytes and the newest arrival in the same pass so they
-# describe one world. Summed over copies; `newest` stays NULL for an empty folder. CROSS JOIN starts
-# the walk at the folder, not at the user's every row.
-_COUNT_FILES_UNDER = """
-SELECT COUNT(*) AS files, COALESCE(SUM(a.size_bytes), 0) AS bytes,
-       MAX(a.added_at) AS newest
-  FROM folder_ancestry an
-  CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
-  CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
-  CROSS JOIN assets a ON a.id = l.asset_id
- WHERE an.ancestor_id = :folder_id
-   AND l.status = 'present'
-   AND (:reveal = 1 OR v.concealed = 0)
-"""
-
-# Kept per user and folder by the verdict's triggers, so any folder costs one row.
+# Kept per user and folder by the verdict's triggers, so any folder costs one row: each file once,
+# with a copy anywhere under the folder whatever its status, as `in:` counts the folder's wall.
 _FOLDER_FILES = "permitted - CASE WHEN :reveal = 1 THEN 0 ELSE concealed END"
+_FOLDER_BYTES = "permitted_bytes - CASE WHEN :reveal = 1 THEN 0 ELSE concealed_bytes END"
+
+# The files and their bytes off the kept count, so the tile, a move and the wall agree; in one walk
+# the newest arrival (NULL for an empty folder) and the copies present on disk, what a delete
+# removes. CROSS JOIN starts the walk at the folder, not at the user's every row.
+_COUNT_FILES_UNDER = splice(
+    """
+SELECT COALESCE(c.files, 0) AS files, COALESCE(c.bytes, 0) AS bytes,
+       w.newest AS newest, COALESCE(w.copies_on_disk, 0) AS copies_on_disk
+  FROM (SELECT MAX(a.added_at) AS newest, SUM(l.status = 'present') AS copies_on_disk
+          FROM folder_ancestry an
+          CROSS JOIN asset_locations l ON l.folder_id = an.folder_id
+          CROSS JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
+          CROSS JOIN assets a ON a.id = l.asset_id
+         WHERE an.ancestor_id = :folder_id
+           AND (:reveal = 1 OR v.concealed = 0)) w
+  LEFT JOIN (SELECT {{FILES}} AS files, {{BYTES}} AS bytes FROM viewer_entity_counts
+              WHERE user_id = :viewer AND kind = 'folder' AND object_id = :folder_id) c
+""",
+    FILES=_FOLDER_FILES,
+    BYTES=_FOLDER_BYTES,
+)
 
 _FOLDER_FILE_COUNT = splice(
     """
@@ -86,6 +94,24 @@ SELECT object_id AS folder_id, {{FILES}} AS files
  WHERE user_id = :viewer AND kind = 'folder'
    AND object_id IN (SELECT value FROM json_each(:folder_ids))
    AND {{FILES}} > 0
+""",
+    FILES=_FOLDER_FILES,
+)
+
+#: The folders above each of these, nearest or not: one seek per folder named.
+FOLDERS_ABOVE = """
+SELECT an.folder_id, an.ancestor_id
+  FROM json_each(:folder_ids) w
+  CROSS JOIN folder_ancestry an ON an.folder_id = w.value AND an.depth > 0
+"""
+
+#: The kept count of each of these folders, empty ones included, for the folder search.
+FOLDER_FILES_KEPT = splice(
+    """
+SELECT object_id AS folder_id, {{FILES}} AS files
+  FROM viewer_entity_counts
+ WHERE user_id = :viewer AND kind = 'folder'
+   AND object_id IN (SELECT value FROM json_each(:folder_ids))
 """,
     FILES=_FOLDER_FILES,
 )

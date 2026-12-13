@@ -12,6 +12,7 @@ from sift.kernel.access.repository.walls import (
     _row_narrowed,
     _wall,
     _with_stored_counts,
+    carries_own_tag,
     hidden_by,
     locked_tile,
     one_row,
@@ -288,7 +289,9 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
                  AND un.site_id IN (
                        SELECT reach.site_id FROM ({{SITE_REACH}}) reach
                         WHERE reach.ancestor_id IN (SELECT value FROM json_each(:username_sites)))
-                 AND {{A_USERNAME_SHOWS_ITS_PERSON}})))
+                 AND {{A_USERNAME_SHOWS_ITS_PERSON}}))
+        -- ...or, on a wall narrowed to one tag and nothing else, the tag on the person ITSELF.
+        {{OWN_TAG}})
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
    AND NOT ({{LOCKED}} AND :prefix <> '')
@@ -353,6 +356,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
 """,
     SITE_REACH=SITE_REACH,
     A_USERNAME_SHOWS_ITS_PERSON=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
+    OWN_TAG=carries_own_tag("person_tags", "person_id", "person", "p.id"),
     LOCKED=locked_tile("person", "p"),
     SHOWN=shown("person", "p"),
 )

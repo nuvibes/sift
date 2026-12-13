@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Save a backup as a task: the press answers at once, the task writes the same archive the press
+"""Save a backup as a task: the press answers immediately, the task writes the same archive the press
 used to, counts its bytes, and stops with nothing half-made left behind."""
 
 from __future__ import annotations

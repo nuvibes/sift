@@ -35,7 +35,7 @@ from typing import IO, Any, Protocol
 import numpy as np
 
 from sift.kernel import foreground
-from sift.kernel.log import get_logger, level_name, redacts_personal
+from sift.kernel.log import get_logger, level_name, note_step_wait, redacts_personal
 from sift.kernel.ml import shared
 from sift.kernel.ml.child import (
     ChildStopped,
@@ -483,7 +483,9 @@ class StepPool:
         with placed(picture) as wire:
             frame = {"op": "step", "step": step.name, "picture": wire, "params": dict(params)}
             for attempt in (1, 2):
+                asked = time.perf_counter()
                 worker = self._take(step)
+                note_step_wait(asked, time.perf_counter())
                 try:
                     reply = worker.ask(frame, timeout)
                 except TimeoutError:

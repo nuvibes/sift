@@ -337,7 +337,7 @@
     ],
     "visibility_triggers_made": [
       {
-        "digest": "8e2bd38af81e620459d3a8793626e85d7f60559971c98c1b94d48010059810be",
+        "digest": "478c27829d443072b8bc20fd24d6211de9c7fe84767572ff77c815fc4787126a",
         "id": 1
       }
     ]
@@ -3595,6 +3595,8 @@
     "jobs_tally_added": "jobs",
     "jobs_tally_moved": "jobs",
     "jobs_tally_removed": "jobs",
+    "location_folder_added": "asset_locations",
+    "location_folder_changed": "asset_locations",
     "music_waiting_copy_arrived": "asset_locations",
     "music_waiting_copy_changed": "asset_locations",
     "music_waiting_copy_gone": "asset_locations",
@@ -3837,7 +3839,7 @@
     "access": 5,
     "benchmarks": 3,
     "catalog": 98,
-    "content": 36,
+    "content": 37,
     "dedup": 8,
     "download": 38,
     "faces": 51,
@@ -3869,7 +3871,7 @@
     "tidy": 1,
     "tunnels": 1,
     "user_state": 9,
-    "visibility": 28,
+    "visibility": 29,
     "watermarks": 8,
     "workbench": 21
   },

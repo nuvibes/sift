@@ -177,7 +177,7 @@ async def board(
 ) -> BoardView:
     """What needs somebody; a queue with nothing behind it is absent, never empty.
 
-    Without `only`, answered at once from what is kept: a pile still being counted comes back
+    Without `only`, answered immediately from what is kept: a pile still being counted comes back
     not `settled`. With `only`, those piles' current answers, waited for."""
     if only is not None:
         found = await service.board(viewer, set(only))

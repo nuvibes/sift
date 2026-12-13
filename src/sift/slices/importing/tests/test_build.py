@@ -185,7 +185,14 @@ async def test_the_pass_hands_out_one_task_per_file_naming_what_it_lacks(
     assert tasks == {a: ["pictures"], b: ["pictures", "faces"], c: ["faces"]}, (
         "one task per file, naming every ticked product the file lacks, in the sheet's order"
     )
-    assert not [child for child in children if child.type == GENERATE], "one page was the library"
+    [again] = [child for child in children if child.type == GENERATE]
+    assert again.payload == {
+        "products": ["pictures", "faces"],
+        "queued": 3,
+        "files": 3,
+        jobs_module.WALK: 1,
+        jobs_module.WALK_FROM: 3,
+    }, "one page was the library, and the walk that handed files out is followed from the top"
     job = await job_queue.get(context.job.id)
     assert job is not None and job.note == "Handed out 3 files to build."
 
@@ -221,7 +228,10 @@ async def test_a_machine_never_measured_is_measured_before_the_first_file(
         behind, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
     )
     assert machine.measured_times == 1, "asked once"
-    assert len(await job_queue.children(behind.job.id)) == 1, "the page went on to its files"
+    assert [one.type for one in await job_queue.children(behind.job.id)] == [
+        GENERATE_FILE,
+        GENERATE,
+    ], "the page went on to its files"
 
     later = await context_for(GENERATE, {"products": ["pictures"], "files": 1, "offset": 1000})
     await build(
@@ -273,7 +283,8 @@ async def test_only_the_ticked_products_are_handed_out(
     )
 
     children = await job_queue.children(context.job.id)
-    assert [list(child.payload["products"]) for child in children] == [["faces"]]
+    tasks = [child for child in children if child.type == GENERATE_FILE]
+    assert [list(child.payload["products"]) for child in tasks] == [["faces"]]
 
 
 async def test_a_ticked_product_nothing_on_the_page_lacks_is_handed_out_for_nobody(
@@ -298,7 +309,8 @@ async def test_a_ticked_product_nothing_on_the_page_lacks_is_handed_out_for_nobo
     )
 
     children = await job_queue.children(context.job.id)
-    assert [list(child.payload["products"]) for child in children] == [["pictures"]]
+    tasks = [child for child in children if child.type == GENERATE_FILE]
+    assert [list(child.payload["products"]) for child in tasks] == [["pictures"]]
 
 
 @pytest.mark.parametrize(
@@ -373,6 +385,139 @@ async def test_a_library_wider_than_a_page_asks_for_the_next_page(
         if child.type == GENERATE_FILE
     ]
     assert rest == sorted(set(ids) - handed)
+
+
+async def test_a_whole_run_walks_again_for_files_read_behind_its_walk_until_one_finds_none(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    job_queue: JobQueue,
+    context_for: Any,
+) -> None:
+    """A walk goes behind its own tasks, so a file read after the walk passed its place is missed
+    by it: the run walks again from the top, hands that file out, and ends at a walk that finds
+    nothing. The walks again are bounded, so files that never stop landing cannot keep it alive."""
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    pictures = Made("pictures", {a})
+    registry = registry_of(pictures)
+
+    async def walk(payload: dict[str, object]) -> tuple[list[str], list[dict[str, Any]]]:
+        context = await context_for(GENERATE, payload)
+        await build(
+            context,
+            content=content_store,
+            products=registry,
+            run_type=GENERATE,
+            file_type=GENERATE_FILE,
+        )
+        children = await job_queue.children(context.job.id)
+        handed = [str(one.payload["asset_id"]) for one in children if one.type == GENERATE_FILE]
+        return handed, [dict(one.payload) for one in children if one.type == GENERATE]
+
+    handed, [again] = await walk({"products": ["pictures"], "files": 1})
+    assert handed == [a]
+    pictures.lacking.discard(a)
+
+    # Read while the first walk's tasks ran, behind where it had got to.
+    late = await a_probed_file(library_root, content_store, settings, "late.mp4")
+    pictures.lacking.add(late)
+    handed, [third] = await walk(again)
+    assert handed == [late], "the walk again finds the file the first walk was past"
+    assert third[jobs_module.WALK] == 2 and third["queued"] == 2
+
+    pictures.lacking.discard(late)
+    handed, following = await walk(third)
+    assert handed == [] and following == [], "a walk that hands out nothing ends the run"
+
+    # A library that never stops landing files: the last walk allowed hands out and stops.
+    later = await a_probed_file(library_root, content_store, settings, "later.mp4")
+    pictures.lacking.add(later)
+    last = {**third, jobs_module.WALK: jobs_module.AGAIN_WALKS}
+    handed, following = await walk(last)
+    assert handed == [later] and following == [], "bounded at AGAIN_WALKS"
+
+
+async def test_a_folder_run_walks_again_and_its_weight_grows_by_what_it_hands_out(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    job_queue: JobQueue,
+    context_for: Any,
+    capabilities: Any,
+) -> None:
+    """A run over some folders misses what is read behind its walk as a whole run does, so it
+    walks again over the same folders. Activity weighs it by the count on its top row, so a walk
+    again raises that count by what it hands out, and done never passes the total."""
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    pictures = Made("pictures", {a})
+    registry = registry_of(pictures)
+    roots = [library_root.id]
+
+    first = await context_for(
+        GENERATE, {"products": ["pictures"], "files": 1, "roots": roots, "each": {"pictures": 1}}
+    )
+    await build(
+        first, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
+    )
+    [again] = [one for one in await job_queue.children(first.job.id) if one.type == GENERATE]
+    assert again.payload["roots"] == roots and again.payload[jobs_module.WALK] == 1
+    top = await job_queue.get(first.job.id)
+    assert top is not None and top.payload["each"] == {"pictures": 1}, "the press's own walk"
+
+    # A step of the same run, as the queue runs it: its top is the press's row.
+    pictures.lacking.discard(a)
+    late = await a_probed_file(library_root, content_store, settings, "late.mp4")
+    pictures.lacking.add(late)
+    worker = new_id()
+    while (job := await job_queue.claim(worker)) is not None and job.id != again.id:
+        pass
+    assert job is not None
+    step = JobContext(job=job, worker_id=worker, queue=job_queue, capabilities=capabilities)
+    root = first.job.id
+    await build(
+        step, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
+    )
+    top = await job_queue.get(root)
+    assert top is not None and top.payload["each"] == {"pictures": 2}, "weighed by what it added"
+
+
+async def test_a_landing_task_the_switches_leave_idle_is_not_taken_for_a_press(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    job_queue: JobQueue,
+    context_for: Any,
+) -> None:
+    """A file's landing task names no products and makes what the switches want when it runs. A
+    task run only when pressed wants nothing, so taking that task over for a press would leave the
+    file lacking for good: the press hands out its own. Where the switches want it, the waiting
+    task is the press's and no second one is handed out."""
+    a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
+    faces = Made("faces", {a, b}, family=Family.IDENTIFY)
+    registry = registry_of(faces)
+    wanted: dict[str, list[str]] = {a: [], b: ["faces"]}
+
+    async def arriving(asset_id: str) -> list[str]:
+        return list(wanted.get(asset_id, []))
+
+    for one in (a, b):
+        await job_queue.enqueue(IDENTIFY_FILE, {"asset_id": one, ARRIVED: True})
+    context = await context_for(IDENTIFY, {"products": ["faces"], "files": 2})
+    await build(
+        context,
+        content=content_store,
+        products=registry,
+        run_type=IDENTIFY,
+        file_type=IDENTIFY_FILE,
+        arriving=arriving,
+    )
+
+    handed = {
+        str(child.payload["asset_id"]): child.payload.get("products")
+        for child in await job_queue.children(context.job.id)
+        if child.type == IDENTIFY_FILE
+    }
+    assert handed == {a: ["faces"]}, "the idle landing task is not this run's work"
 
 
 async def test_nothing_ticked_is_said_rather_than_walked(
@@ -717,12 +862,12 @@ async def test_each_familys_page_job_hands_out_its_OWN_file_type(
         # The closure as `register_handlers` builds it, one family at a time. Built here rather
         # than registered, because the fixtures have already claimed both types, and what is
         # being asked is which pair this handler CLOSED OVER, which is a fact about the closure.
-        handler = jobs_module._page_handler(content_store, registry, run_type, file_type)
+        handler = jobs_module._page_handler(content_store, registry, run_type, file_type, None)
         context = await context_for(run_type, {"products": [ticked], "files": 1})
         await handler(context)
 
         children = await job_queue.children(context.job.id)
-        assert [child.type for child in children] == [file_type], (
+        assert [child.type for child in children] == [file_type, run_type], (
             f"the {run_type} page handed out {[c.type for c in children]}"
         )
 

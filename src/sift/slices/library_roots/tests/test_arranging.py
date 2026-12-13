@@ -18,12 +18,16 @@ from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore, Root
-from sift.kernel.db import IntegrityError
+from sift.kernel.content import library as library_module
+from sift.kernel.content import schema as content_schema
+from sift.kernel.db import Database, IntegrityError
+from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import LibraryWriteRefused, create_directory, move_directory
-from sift.slices.library_roots import jobs
+from sift.slices.library_roots import jobs, moved_folders
 from sift.slices.library_roots import service as service_module
 from sift.slices.library_roots.service import LibraryService
+from sift.slices.library_roots.walking import Walk
 from sift.testing.fixtures import Actors
 
 from .conftest import RecordingReindexer, draw
@@ -190,6 +194,7 @@ async def test_a_folder_row_forgotten_and_made_again_takes_back_its_files(
     managed_root: Root,
     service: LibraryService,
     library_store: LibraryStore,
+    temp_db: Database,
     context_for: Context,
     settings: Settings,
     reindexer: RecordingReindexer,
@@ -203,6 +208,7 @@ async def test_a_folder_row_forgotten_and_made_again_takes_back_its_files(
     assert await library_store.folder_at(managed_root.id, "shoot") is None
 
     await _scan(context_for, managed_root, settings, service, reindexer)
+    await library_module.relink_settled(temp_db)
 
     again = await library_store.folder_at(managed_root.id, "shoot")
     assert again is not None
@@ -719,3 +725,191 @@ async def test_a_folder_the_filesystem_will_not_move_is_reported_in_words(
 
     with pytest.raises(LibraryWriteRefused, match="Permission denied"):
         await move_directory(base / "Holidays", base / "Trips")
+
+
+# --- every file in the folder its path names ------------------------------------------------------
+
+_ASSET = (
+    "INSERT INTO assets (id, identity, identity_version, media_type, size_bytes,"
+    " original_filename, filename_sort, added_at) VALUES (?, ?, 1, 'image', 1, ?, ?, 0)"
+)
+_LOCATION = (
+    "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename, status,"
+    " first_seen_at, last_seen_at, archive_rel_path, member_path)"
+    " VALUES (?, ?, ?, NULL, ?, ?, ?, 0, 0, ?, ?)"
+)
+_FOLDER_OF = "SELECT folder_id FROM asset_locations WHERE id = ?"
+
+
+async def _place(
+    database: Database,
+    root: Root,
+    rel_path: str,
+    *,
+    status: str = "present",
+    archive: str | None = None,
+) -> str:
+    """A file at a path with no folder given, the way a writer that forgot one leaves it."""
+    asset, location = new_id(), new_id()
+    name = rel_path.rsplit("/", 1)[-1]
+    member = None if archive is None else rel_path[len(archive) + 1 :]
+    async with database.write() as connection:
+        await connection.execute(_ASSET, (asset, asset, name, name))
+        await connection.execute(
+            _LOCATION, (location, asset, root.id, rel_path, name, status, archive, member)
+        )
+    return location
+
+
+async def _folder_of(database: Database, location: str) -> str | None:
+    row = await database.fetch_one(_FOLDER_OF, (location,))
+    return None if row is None else row["folder_id"]
+
+
+async def _folderless(database: Database) -> int:
+    async with database.write() as connection:
+        return await library_module.folderless(connection)
+
+
+async def test_a_file_that_comes_back_after_its_folder_was_made_again_is_in_it(
+    managed_root: Root, temp_db: Database, library_store: LibraryStore
+) -> None:
+    """Missing when its folder row went, the row made again while it was still missing, then the
+    file back: it must land in the new row, or the folder's wall stays empty for ever."""
+    folder = await library_store.upsert_folder(managed_root.id, "shoot")
+    location = await _place(temp_db, managed_root, "shoot/a.png")
+    assert await _folder_of(temp_db, location) == folder.id
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET status = 'missing' WHERE id = ?", (location,)
+        )
+    assert await library_store.remove_folder(folder.id)
+    assert await _folder_of(temp_db, location) is None
+
+    again = await library_store.upsert_folder(managed_root.id, "shoot")
+    await library_module.relink_settled(temp_db)
+    assert await _folder_of(temp_db, location) == again.id, "taken back while still missing"
+
+
+async def test_no_writer_can_leave_a_file_outside_the_folder_its_path_names(
+    managed_root: Root, temp_db: Database, library_store: LibraryStore
+) -> None:
+    """Whatever the statement: a file added with no folder, a picture inside an archive (its
+    folder is the archive's), a file at the top, a file moved or marked present with none."""
+    top = await library_store.root_folder(managed_root.id)
+    shoot = await library_store.upsert_folder(managed_root.id, "shoot")
+    other = await library_store.upsert_folder(managed_root.id, "other")
+    assert top is not None
+    loose = await _place(temp_db, managed_root, "shoot/a.png")
+    member = await _place(temp_db, managed_root, "shoot/set.zip/in/01.jpg", archive="shoot/set.zip")
+    at_top = await _place(temp_db, managed_root, "top.png")
+    assert await _folder_of(temp_db, loose) == shoot.id
+    assert await _folder_of(temp_db, member) == shoot.id
+    assert await _folder_of(temp_db, at_top) == top.id
+
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET rel_path = 'other/a.png', folder_id = NULL WHERE id = ?",
+            (loose,),
+        )
+        await connection.execute(
+            "UPDATE asset_locations SET folder_id = NULL, status = 'missing' WHERE id = ?",
+            (at_top,),
+        )
+    assert await _folder_of(temp_db, loose) == other.id
+    assert await _folder_of(temp_db, at_top) == top.id
+    assert await _folderless(temp_db) == 0
+
+
+async def test_a_file_whose_folder_is_not_recorded_stays_without_one(
+    managed_root: Root, temp_db: Database
+) -> None:
+    """No row at the parent path: nothing to link, and nothing loops trying."""
+    location = await _place(temp_db, managed_root, "nowhere/a.png")
+    assert await _folder_of(temp_db, location) is None
+    assert await _folderless(temp_db) == 0
+
+
+async def test_files_left_outside_their_folders_before_the_triggers_are_linked_behind_the_start(
+    managed_root: Root, temp_db: Database, library_store: LibraryStore
+) -> None:
+    """A library from before: the triggers gone, files without a folder. The boot puts the
+    triggers back and the fill behind the start links every one, in pages."""
+    shoot = await library_store.upsert_folder(managed_root.id, "shoot")
+    async with temp_db.write() as connection:
+        for name in content_schema.FOLDER_TRIGGERS:
+            await connection.execute("DROP TRIGGER " + name)  # nosemgrep: sift-no-string-built-sql
+    placed = [await _place(temp_db, managed_root, f"shoot/{n}.png") for n in range(5)]
+    stray = await _place(temp_db, managed_root, "nowhere/a.png")
+    assert await _folderless(temp_db) == 5
+
+    async with temp_db.write() as connection:
+        await library_module.keep_files_in_their_folders(connection)
+        await library_module.keep_files_in_their_folders(connection)
+        assert await library_module.relink_page(connection, 0, 2) is not None
+    await library_module.relink_in_background(temp_db)
+
+    assert [await _folder_of(temp_db, one) for one in placed] == [shoot.id] * 5
+    assert await _folder_of(temp_db, stray) is None
+    assert await _folderless(temp_db) == 0
+
+
+async def test_a_relink_that_fails_is_left_for_the_next_start(
+    temp_db: Database, library_store: LibraryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_args: object) -> None:
+        raise RuntimeError("disk gone")
+
+    monkeypatch.setattr(library_module, "relink_page", broken)
+    await library_module.relink_in_background(temp_db)
+
+
+def test_a_directory_that_would_not_list_keeps_every_folder_beneath_it() -> None:
+    """The walk saw nothing under it, so nothing under it is judged gone: a share that stalled on
+    one directory must not cost the folder rows below it, and the files their place."""
+    walk = Walk(files=(), directories=("a", "c"), unlisted=("a",))
+    recorded = ["a", "a/b", "a/b/deep", "ab", "c", "d"]
+    assert moved_folders._standing(walk, "", recorded) == {"a", "a/b", "a/b/deep", "c"}
+    assert moved_folders._standing(Walk(files=(), directories=("a",)), "", recorded) == {"a"}
+    under = Walk(files=(), directories=("x",), unlisted=("x",))
+    assert moved_folders._standing(under, "top/", ["top/x/y"]) == {"top/x", "top/x/y"}
+
+
+async def test_a_library_from_before_gains_the_folder_triggers_in_its_step(
+    temp_db: Database, library_store: LibraryStore
+) -> None:
+    async with temp_db.write() as connection:
+        for name in content_schema.FOLDER_TRIGGERS:
+            await connection.execute("DROP TRIGGER " + name)  # nosemgrep: sift-no-string-built-sql
+        await content_schema.initialize_content(connection, on_disk=36)
+        rows = await connection.execute_fetchall(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name IN (?, ?)",
+            content_schema.FOLDER_TRIGGERS,
+        )
+    assert sorted(row[0] for row in rows) == sorted(content_schema.FOLDER_TRIGGERS)
+
+
+async def test_a_folder_made_again_takes_its_files_behind_the_write_not_in_it(
+    managed_root: Root,
+    temp_db: Database,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The insert holds the writer for one row at any size; the files follow in paced pages,
+    and asking for a folder that is already there owes nothing."""
+    placed = [
+        await _place(temp_db, managed_root, f"big/{n}.png", status="missing") for n in range(7)
+    ]
+    owed: list[library_module.Scope] = []
+    real = library_module.relink_soon
+    monkeypatch.setattr(library_module, "relink_soon", lambda _db, scope: owed.append(scope))
+
+    folder = await library_store.upsert_folder(managed_root.id, "big")
+    assert [await _folder_of(temp_db, one) for one in placed] == [None] * 7, "not in the insert"
+    real(temp_db, owed[0])
+    await library_module.relink_settled(temp_db)
+    assert [await _folder_of(temp_db, one) for one in placed] == [folder.id] * 7
+    assert owed == [(managed_root.id, "big")]
+
+    await library_store.upsert_folder(managed_root.id, "big")
+    assert owed == [(managed_root.id, "big")], "a folder already recorded owes no relink"

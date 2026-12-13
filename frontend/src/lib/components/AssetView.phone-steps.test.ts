@@ -20,6 +20,7 @@ vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string) => {
 			if (path === '/records/fields') return { subjects: {} };
+			if (path.endsWith('/faces')) return { faces: [], looked: true };
 			if (path === '/collections' || path === '/photo-sets' || path === '/songs') {
 				return { items: [] };
 			}

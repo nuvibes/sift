@@ -488,11 +488,11 @@ export interface paths {
         };
         /**
          * Faces Of Asset
-         * @description Who is in this file, and when.
+         * @description Who is in this file, and when, and whether it has been looked at for faces.
          *
          *     The asset is resolved first, and a miss is the 404 an unknown id gets, so the route never
-         *     confirms a file exists. An empty list rather than a 409 with the feature off: to the block that
-         *     draws it, no faces and never looked are the same.
+         *     confirms a file exists. No faces rather than a 409 with the feature off, and nothing said of a
+         *     look that is not going to happen.
          */
         get: operations["faces_of_asset_api_assets__asset_id__faces_get"];
         put?: never;
@@ -1519,7 +1519,7 @@ export interface paths {
         put?: never;
         /**
          * Export Now
-         * @description Queue a backup into the backup folder, kept as saved by hand, and answer at once.
+         * @description Queue a backup into the backup folder, kept as saved by hand, and answer immediately.
          *
          *     202: the backup is a task, minutes long on a large library, which the screen follows. A
          *     backup already asked for, or other work holding the library, is a 409 with its sentence.
@@ -10466,7 +10466,7 @@ export interface paths {
          * Board
          * @description What needs somebody; a queue with nothing behind it is absent, never empty.
          *
-         *     Without `only`, answered at once from what is kept: a pile still being counted comes back
+         *     Without `only`, answered immediately from what is kept: a pile still being counted comes back
          *     not `settled`. With `only`, those piles' current answers, waited for.
          */
         get: operations["board_api_workbench_get"];
@@ -13103,6 +13103,22 @@ export interface components {
             vault_locked: boolean;
         };
         /**
+         * FacesInFile
+         * @description A file's faces, and whether it was looked at.
+         */
+        FacesInFile: {
+            /**
+             * Faces
+             * @default []
+             */
+            faces: components["schemas"]["SightingView"][];
+            /**
+             * Looked
+             * @default true
+             */
+            looked: boolean;
+        };
+        /**
          * FacesRefused
          * @description What one No over a person's faces refused, and the receipt that takes it back.
          */
@@ -13936,6 +13952,8 @@ export interface components {
          * @description What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable.
          */
         FolderProperties: {
+            /** Copies On Disk */
+            copies_on_disk: number;
             /** Created At */
             created_at: number | null;
             /** File Count */
@@ -23344,6 +23362,7 @@ export interface operations {
                 hidden?: boolean;
                 limit?: number;
                 username?: string | null;
+                match?: string | null;
             };
             header?: never;
             path?: never;
@@ -24018,7 +24037,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SightingView"][];
+                    "application/json": components["schemas"]["FacesInFile"];
                 };
             };
             /** @description Validation Error */
@@ -25926,6 +25945,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 person?: string | null;
@@ -31782,6 +31802,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 tag?: string | null;
@@ -32924,6 +32945,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 person?: string | null;
@@ -35267,6 +35289,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 person?: string | null;
@@ -35991,6 +36014,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 person?: string | null;
@@ -38924,6 +38948,7 @@ export interface operations {
             query: {
                 facet: string;
                 limit?: number;
+                match?: string | null;
                 prefix?: string;
                 anywhere?: boolean;
                 person?: string | null;

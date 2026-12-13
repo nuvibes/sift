@@ -169,7 +169,7 @@ def test_the_export_leaves_nothing_staged_in_the_data_directory(app: TestClient)
 
 
 def test_two_presses_make_one_backup_task_and_the_second_says_so(app: TestClient) -> None:
-    """The press answers with the task at once; pressed again before it has run, the answer is
+    """The press answers with the task immediately; pressed again before it has run, the answer is
     the sentence for a backup already being saved, and the queue holds one task."""
     sign_in(app, Role.ADMIN)
 

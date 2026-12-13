@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A column searched by name answers what its own column answers, kept to the names holding the
+text: every searched column, for every way a vault can stand, under every way the column is read
+(stored, per kind, under one thing, from the files), so a count equals choosing the value and a
+name the column leaves out is never found."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from sift.kernel.access import AllOf, AssetFilter, Concealment, Repository, Viewer, Where
+from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES
+from sift.kernel.access.repository.views import FacetCount
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.tests.access_helpers import carry_the_song
+from sift.testing.fixtures import Actors, World, hide
+
+#: True of every file, and no stored count answers it.
+_ALWAYS = Where("added_from", (0,))
+
+
+def _ways(actors: Actors) -> list[Viewer]:
+    return [
+        one
+        for base in (actors.admin, actors.guest)
+        for one in (
+            base,
+            replace(base, show_hidden=True),
+            replace(base, concealment=Concealment.PLACEHOLDER),
+        )
+    ]
+
+
+def _filters(world: World) -> list[AssetFilter]:
+    return [
+        AssetFilter(),
+        AssetFilter(where=Where("media_type", ("video",))),
+        AssetFilter(where=Where("people", (world.person,))),
+        AssetFilter(where=Where("sites", (world.site,))),
+        AssetFilter(where=AllOf((_ALWAYS,))),
+        AssetFilter(where=AllOf((Where("media_type", ("video", "image")), _ALWAYS))),
+    ]
+
+
+def _name(one: FacetCount) -> str:
+    return one.label if one.label is not None else one.value
+
+
+async def _more_names(temp_db: Database, world: World) -> None:
+    """A second person, two photo sets of one name, a network over the world's Site."""
+    person, first, second, network = new_id(), new_id(), new_id(), new_id()
+    statements: list[tuple[str, tuple[object, ...]]] = [
+        ("INSERT INTO people (id, name, created_at) VALUES (?, 'Elina Sorrel', 0)", (person,)),
+        ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.twin, person)),
+        ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.solo, person)),
+        ("INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'dunes', 0)", (first,)),
+        ("INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'dunes', 0)", (second,)),
+        ("INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)", (first, world.solo)),
+        (
+            "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)",
+            (second, world.solo),
+        ),
+        (
+            "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)",
+            (second, world.loose),
+        ),
+        ("INSERT INTO sites (id, name) VALUES (?, 'Tidecrest')", (network,)),
+        ("UPDATE sites SET parent_id = ? WHERE id = ?", (network, world.site)),
+    ]
+    for sql, params in statements:
+        await temp_db.execute(sql, params)
+
+
+async def _searches_agree(access: Repository, actors: Actors, world: World) -> int:
+    """Each searched column's answer to every piece of every name it shows, and to a name nobody
+    holds, against its own column; how many answers were compared."""
+    compared = 0
+    for viewer in _ways(actors):
+        for hidden_only in (False, True):
+            for asset_filter in _filters(world):
+                for facet in sorted(SEARCHED_NAMES):
+                    whole = [
+                        one
+                        for one in await access.facet_counts(
+                            viewer,
+                            facet,
+                            asset_filter=asset_filter,
+                            hidden_only=hidden_only,
+                            limit=200,
+                        )
+                        if one.value not in ("any", "none")
+                    ]
+                    texts = {"zz no such name"} | {
+                        piece
+                        for one in whole
+                        for piece in (_name(one), _name(one)[1:3].upper(), _name(one)[-1])
+                    }
+                    for text in sorted(texts):
+                        found = await access.facet_names_matched(
+                            viewer,
+                            facet,
+                            text,
+                            asset_filter=asset_filter,
+                            hidden_only=hidden_only,
+                            limit=200,
+                        )
+                        wanted = [one for one in whole if text.lower() in _name(one).lower()]
+                        assert found == wanted, (facet, text, viewer.role, asset_filter)
+                        compared += 1
+    return compared
+
+
+async def test_every_searched_column_answers_what_its_own_column_answers(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    await carry_the_song(temp_db, world)
+    await _more_names(temp_db, world)
+    assert await _searches_agree(access, actors, world) > 500
+    for kind, thing, who in (
+        ("tag", world.tag, actors.admin),
+        ("person", world.person, actors.admin),
+        ("photo_set", world.photo_set, actors.guest),
+    ):
+        await hide(temp_db, kind, thing, who.id)
+        await _searches_agree(access, actors, world)
+
+
+async def test_a_search_cuts_to_the_limit_after_matching(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """A value past the limit of the column is found by typing its name."""
+    await _more_names(temp_db, world)
+    for facet in ("people", "photo_sets"):
+        every = await access.facet_counts(actors.admin, facet, limit=200)
+        named = [one for one in every if one.value not in ("any", "none")]
+        assert len(named) > 1, facet
+        for one in named[1:]:
+            found = await access.facet_names_matched(actors.admin, facet, _name(one), limit=1)
+            assert found == [one], (facet, one)

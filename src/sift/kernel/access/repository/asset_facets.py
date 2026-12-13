@@ -4,6 +4,9 @@ whose own row is concealed is kept out of the counts."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 from sift.kernel.access.constraints import (
     AGE_YEARS,
     FILE_MADE_BY,
@@ -17,6 +20,45 @@ from sift.kernel.access.visibility_by_viewed import HELD_FROM, HELD_WHERE
 from sift.kernel.content.identity import VerdictProduct
 from sift.kernel.content.user_state import RESUMING
 from sift.kernel.db import point_read
+
+if TYPE_CHECKING:
+    from sift.kernel.access.repository.views import Folder
+    from sift.kernel.access.viewer import Viewer
+
+#: The folder column searched by name: each copy joined to the folder groups `in:` expands, the
+#: named folders and everything below them, so a row counts what choosing it returns. Only the
+#: groups from `:folder_groups_from` on are the searched names; any before are the filter's own.
+FOLDER_TREE_JOINS = (
+    "\n  CROSS JOIN asset_locations fxl ON fxl.asset_id = a.id"
+    "\n  CROSS JOIN in_scope fxs ON fxs.folder_id = fxl.folder_id"
+    " AND fxs.grp >= :folder_groups_from"
+)
+FOLDER_TREE_VALUE = "fxs.grp"
+#: The files under the searched folders, as a list the read starts from: the walk costs what
+#: those folders hold, not the library.
+FOLDER_TREE_FILES = (
+    "\n   AND a.id IN (SELECT fxu.asset_id FROM in_scope fxt"
+    " CROSS JOIN asset_locations fxu ON fxu.folder_id = fxt.folder_id"
+    " WHERE fxt.grp >= :folder_groups_from)"
+)
+
+
+def folders_named(folders: Iterable[Folder], text: str, viewer: Viewer) -> dict[str, list[str]]:
+    """The ids of the folders whose name holds `text`, ignoring case, by name: from the folders
+    the viewer may see, a hidden one only with Hidden open, as `kernel.where` names them. Names
+    that differ only in case are one, under the first spelling, as `in:` reads a name."""
+    needle = text.strip().casefold()
+    spelled: dict[str, str] = {}
+    named: dict[str, list[str]] = {}
+    for folder in folders:
+        if folder.concealed and not viewer.show_hidden:
+            continue
+        folded = folder.name.casefold()
+        if needle in folded:
+            name = spelled.setdefault(folded, folder.name)
+            named.setdefault(name, []).append(folder.id)
+    return named
+
 
 #: Dimensions only an admin may ask about. Not about access (every file counted is one the asker
 #: may see): `sharing` describes the decisions of the person running Sift, not the media.
@@ -529,53 +571,131 @@ def _column(template: str, **parts: str) -> str:
 #: The Has row of a stored column, a seek on one count row.
 STORED_PRESENCE = point_read("access.facet_presence", _column(_PRESENCE, SHOWN=_SHOWN))
 
-#: Every column a stored count answers, by facet: the rest are counted from the page's statement.
-STORED_COLUMNS: dict[str, str] = {
-    facet: _column(
-        _NAMED_COLUMN,
-        SHOWN=_SHOWN,
-        KIND=kind,
-        TABLE=table,
-        HIDING=hiding,
-        KEY=key,
-        MEMBERS=members,
-        CONCEALED=concealed_value(facet),
+
+def name_holds(name: str) -> str:
+    """The clause keeping the values whose shown name holds `:match`, ignoring ASCII case as the
+    columns' own lookups fold a name."""
+    return "\n   AND instr(LOWER(" + name + "), LOWER(:match)) > 0"
+
+
+#: The columns searched by name over every value, not the top values held: by the expression
+#: naming a value in the column's walk (`FACETS`), and the links a file carries a value by with
+#: the table naming it, so a walk starts from the files under a matching name.
+SEARCHED_NAMES: dict[str, tuple[str, str]] = {
+    "tags": (
+        "fx.name",
+        "asset_tags fxm CROSS JOIN tags fxn ON fxn.id = fxm.tag_id",
+    ),
+    "people": (
+        "fx.name",
+        "asset_people fxm CROSS JOIN people fxn ON fxn.id = fxm.person_id",
+    ),
+    "sites": (
+        "fx.name",
+        "asset_usernames fxm CROSS JOIN usernames fxu ON fxu.id = fxm.username_id"
+        " CROSS JOIN sites fxn ON fxn.id = fxu.site_id",
+    ),
+    "collections": (
+        "fx.name",
+        "collection_items fxm CROSS JOIN collections fxn ON fxn.id = fxm.collection_id",
+    ),
+    "photo_sets": (
+        "fx.name",
+        "photo_set_items fxm CROSS JOIN photo_sets fxn ON fxn.id = fxm.photo_set_id",
+    ),
+    "songs": (
+        "fx.name",
+        "song_files fxm CROSS JOIN songs fxn ON fxn.id = fxm.song_id",
+    ),
+    # A network is named by its root, which each Site within it is walked to, as the column's own.
+    "network": (
+        "fx.root_name",
+        "asset_usernames fxm CROSS JOIN usernames fxu ON fxu.id = fxm.username_id"
+        " CROSS JOIN (WITH RECURSIVE fxr(id, name) AS ("
+        "SELECT id, name FROM sites WHERE parent_id IS NULL"
+        " AND EXISTS (SELECT 1 FROM sites fxj WHERE fxj.parent_id = sites.id)"
+        " UNION SELECT p.id, r.name FROM sites p JOIN fxr r ON p.parent_id = r.id)"
+        " SELECT id, name FROM fxr) fxn ON fxn.id = fxu.site_id",
+    ),
+}
+
+
+def searched_files(facet: str) -> str:
+    """The files under a name holding `:match`, as a list a searched column's walk starts from
+    (`SEARCHED_NAMES`): the walk costs the files under those names, not the library."""
+    return (
+        "\n   AND a.id IN (SELECT fxm.asset_id FROM "  # noqa: S608 (module constants only)
+        + SEARCHED_NAMES[facet][1]
+        + " WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0)"
     )
-    for facet, (kind, table, hiding, key, members) in _STORED_NAMED.items()
-} | {
-    "people": _column(_PEOPLE_COLUMN, SHOWN=_SHOWN, CONCEALED=concealed_value("people")),
+
+
+def _stored(facet: str, also: str = "") -> str:
+    """A stored column's statement, `also` beside its concealed clause."""
+    if facet in _STORED_NAMED:
+        kind, table, hiding, key, members = _STORED_NAMED[facet]
+        return _column(
+            _NAMED_COLUMN,
+            SHOWN=_SHOWN,
+            KIND=kind,
+            TABLE=table,
+            HIDING=hiding,
+            KEY=key,
+            MEMBERS=members,
+            CONCEALED=concealed_value(facet) + also,
+        )
+    if facet == "people":
+        return _column(_PEOPLE_COLUMN, SHOWN=_SHOWN, CONCEALED=concealed_value("people") + also)
+    return _column(
+        _SITES_COLUMN, SHOWN=_SHOWN, KIND="filed_site", CONCEALED=concealed_value(facet) + also
+    )
+
+
+#: Every column a stored count answers, by facet: the rest are counted from the page's statement.
+STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAMED} | {
+    "people": _stored("people"),
     "media": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="media"),
     # By name, as `in:` reads it. A shut vault leaves out a hidden folder's own name, so where
     # placeholders show what it holds the column is counted from the page's statement instead.
     "in": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="place"),
     "filetype": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="filetype"),
-    "sites": _column(
-        _SITES_COLUMN, SHOWN=_SHOWN, KIND="filed_site", CONCEALED=concealed_value("sites")
-    ),
+    "sites": _stored("sites"),
+}
+
+#: The stored columns of `SEARCHED_NAMES`, kept to the names holding `:match`: a seek on the
+#: viewer's counts of that kind, each name tested, so the read costs the column's values.
+STORED_MATCHED: dict[str, str] = {
+    facet: _stored(facet, name_holds("fx.name"))
+    for facet in SEARCHED_NAMES
+    if facet in STORED_COLUMNS
 }
 
 #: The columns whose counts are filled after start-up (`visibility_by_media.BY_FILE`): read off
 #: them only once they hold every file.
 FILLED_LATER = frozenset({"filetype", "sites"})
 
+
+def _named_by_kind(facet: str, also: str = "") -> str:
+    """The people or Sites column kept per kind, `also` beside its concealed clause."""
+    template, kind = (
+        (_PEOPLE_BY_KIND, "media_person") if facet == "people" else (_SITES_BY_KIND, "media_site")
+    )
+    return _column(
+        template, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND=kind, CONCEALED=concealed_value(facet) + also
+    )
+
+
 #: The columns kept per kind of file, by facet: a question of kinds alone reads them once whole.
 BY_KIND_COLUMNS: dict[str, str] = {
-    "people": _column(
-        _PEOPLE_BY_KIND,
-        BY_KIND=_BY_KIND,
-        SHOWN=_SHOWN,
-        KIND="media_person",
-        CONCEALED=concealed_value("people"),
-    ),
+    "people": _named_by_kind("people"),
     "in": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_place"),
     "filetype": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_filetype"),
-    "sites": _column(
-        _SITES_BY_KIND,
-        BY_KIND=_BY_KIND,
-        SHOWN=_SHOWN,
-        KIND="media_site",
-        CONCEALED=concealed_value("sites"),
-    ),
+    "sites": _named_by_kind("sites"),
+}
+
+#: The searched columns kept per kind, kept to the names holding `:match`.
+BY_KIND_MATCHED: dict[str, str] = {
+    facet: _named_by_kind(facet, name_holds("fx.name")) for facet in ("people", "sites")
 }
 
 #: The Has row of a column kept per kind, by facet.
@@ -657,7 +777,7 @@ THING_COLUMN_OF: dict[str, str] = {
 }
 
 
-def _thing_column(thing: str, facet: str) -> str:
+def _thing_column(thing: str, facet: str, also: str = "") -> str:
     kind = kind_of(thing, THING_COLUMN_OF[facet])
     by_thing = _column(_BY_THING, RANGE=_THING_RANGE, KIND=kind, SHOWN=_SHOWN)
     if facet in _STORED_NAMED:
@@ -672,12 +792,14 @@ def _thing_column(thing: str, facet: str) -> str:
             KEY=key,
             MEMBERS=members,
             UNDER=_UNDER[thing],
-            CONCEALED=concealed_value(facet),
+            CONCEALED=concealed_value(facet) + also,
         )
     if facet == "people":
-        return _column(_PEOPLE_BY_KIND, BY_KIND=by_thing, CONCEALED=concealed_value("people"))
+        return _column(
+            _PEOPLE_BY_KIND, BY_KIND=by_thing, CONCEALED=concealed_value("people") + also
+        )
     if facet == "sites":
-        return _column(_SITES_BY_KIND, BY_KIND=by_thing, CONCEALED=concealed_value("sites"))
+        return _column(_SITES_BY_KIND, BY_KIND=by_thing, CONCEALED=concealed_value("sites") + also)
     return _column(_KEYED_BY_KIND, BY_KIND=by_thing)
 
 
@@ -685,6 +807,16 @@ def _thing_column(thing: str, facet: str) -> str:
 #: alone reads them once whole.
 BY_THING_COLUMNS: dict[str, dict[str, str]] = {
     thing: {facet: _thing_column(thing, facet) for facet in THING_COLUMN_OF}
+    for thing in THING_TERMS.values()
+}
+
+#: The searched columns kept under one thing, kept to the names holding `:match`.
+BY_THING_MATCHED: dict[str, dict[str, str]] = {
+    thing: {
+        facet: _thing_column(thing, facet, name_holds("fx.name"))
+        for facet in THING_COLUMN_OF
+        if facet in SEARCHED_NAMES
+    }
     for thing in THING_TERMS.values()
 }
 

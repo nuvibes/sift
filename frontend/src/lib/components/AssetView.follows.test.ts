@@ -33,6 +33,7 @@ vi.mock('$lib/api/client', () => ({
 				return { items: [] };
 			// The field registry the record grid reads on its first draw. See the record test.
 			if (path === '/records/fields') return { subjects: {} };
+			if (path.endsWith('/faces')) return { faces: [], looked: true };
 			if (/^\/assets\/[^/]+$/.test(path)) return structuredClone(served.detail);
 			return [];
 		}),

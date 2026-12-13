@@ -172,6 +172,7 @@ vi.mock('$lib/api/client', () => ({
 			if (path.endsWith('/people')) return served.people;
 			if (path.endsWith('/filings')) return served.filings;
 			if (path.endsWith('/tags')) return [];
+			if (path.endsWith('/faces')) return { faces: [], looked: true };
 			if (path === '/collections') return { items: served.collections };
 			if (path === '/photo-sets') return { items: [] };
 			if (path === '/songs') return { items: served.songs };

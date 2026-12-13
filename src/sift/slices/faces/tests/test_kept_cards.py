@@ -95,7 +95,7 @@ async def test_the_kept_likenesses_follow_every_write_and_a_restart(
     )
     assert await again.refresh_near() is False
     assert await again.kept_near() == kept
-    # Moved while it was down: the first read after a start answers the kept rows at once.
+    # Moved while it was down: the first read after a start answers the kept rows immediately.
     restarted = FaceService(
         store=Store(temp_db, data_dir=settings.data_dir),
         content=service._content,
@@ -130,7 +130,7 @@ async def test_a_slow_working_out_runs_behind_the_read_and_lands(
     service._near_cost = 60.0
     await temp_db.execute("DELETE FROM face_references WHERE person_id = ?", (ada,))
 
-    assert len(await service.kept_near()) == 1, "the last kept, answered at once"
+    assert len(await service.kept_near()) == 1, "the last kept, answered immediately"
     running = service._near_refresh
     assert running is not None
     assert await running is True

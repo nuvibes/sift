@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The backup as a queued job: the schedule's, so a machine that was off catches up, and a press's,
-so the press answers at once and the backup is a task the screen follows."""
+so the press answers immediately and the backup is a task the screen follows."""
 
 from __future__ import annotations
 

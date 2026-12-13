@@ -309,7 +309,7 @@ async def test_the_handler_the_boot_registers_runs_the_duplicate(
 async def test_a_drive_without_room_is_refused(
     service: LibrariesService, queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With sizes measured and whole, the press refuses at once; the job always checks again."""
+    """With sizes measured and whole, the press refuses immediately; the job always checks again."""
     await service.duplicate_plan()
     await service._sizes.settled()
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)

@@ -168,8 +168,9 @@ async def test_what_a_foreign_key_takes_away_is_stored_exactly(
 async def test_copies_under_a_folder_are_counted_exactly(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """The copies present under each folder, per user: a copy going missing and coming back,
-    a folder with children deleted, and the count the tree draws agreeing with the rows."""
+    """The files under each folder, per user, whatever their copies' status: a copy going missing
+    and coming back, a folder with children deleted, and the count the tree draws agreeing with
+    the rows."""
     top = await access.get_folder(actors.admin, world.top)
     assert top is not None
     before = await access.folder_file_count(actors.admin, top)
@@ -179,7 +180,7 @@ async def test_copies_under_a_folder_are_counted_exactly(
         (world.solo, world.leaf),
     )
     await _nothing_differs(temp_db)
-    assert await access.folder_file_count(actors.admin, top) == before - 1
+    assert await access.folder_file_count(actors.admin, top) == before
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'present' WHERE asset_id = ? AND folder_id = ?",
         (world.solo, world.leaf),

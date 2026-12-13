@@ -11,6 +11,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import Job, _fetch, _to_job
 from sift.kernel.jobs.queue_settle import PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
 from sift.kernel.jobs.queue_switchboard import SwitchboardReads
+from sift.kernel.jobs.switchboard import QuietHold
 from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
 from sift.kernel.log import get_logger
 
@@ -209,6 +210,24 @@ def _claimed(rows: Sequence[Row], worker_id: str) -> Job | None:
     return job
 
 
+#: Why a claim took nothing at all: the library takes no writes, or a job with the queue to
+#: itself runs or waits.
+STOPPED_WRITING, STOPPED_EXCLUSIVE = "writing_stopped", "exclusive"
+#: Why a claim passed a kind over: at its cap, paused (a cap of zero), its readiness not met, or
+#: its quiet hours closed.
+HELD_CAP, HELD_PAUSED, HELD_NOT_READY, HELD_QUIET = "cap", "paused", "not_ready", "quiet_hours"
+
+
+def _held_by(
+    caps: Mapping[str, int], full: Collection[str], not_ready: Collection[str], quiet: QuietHold
+) -> dict[str, str]:
+    """The kinds a claim passed over and why, from what it already knew: no statement."""
+    held = {kind: HELD_QUIET for kind in (() if quiet.open else quiet.types)}
+    held.update(dict.fromkeys(not_ready, HELD_NOT_READY))
+    held.update({kind: HELD_PAUSED if caps.get(kind, 1) <= 0 else HELD_CAP for kind in full})
+    return held
+
+
 def _capped(limits: Mapping[str, int] | None) -> dict[str, int]:
     """The caps a claim must honour: what the pool was told, plus what the work itself declares.
 
@@ -251,7 +270,9 @@ class Claiming(SwitchboardReads):
         """
         await self._db.checked()
         if self._db.damage.writing_stopped:
+            self.claim_stopped = STOPPED_WRITING
             return None
+        self.claim_stopped = None
         now = self._now()
         held_back = await self._not_ready_types()
         # QUIET HOURS, asked before the lock for the reason readiness is: it is a settings read.
@@ -264,7 +285,10 @@ class Claiming(SwitchboardReads):
         exclusive = sorted(exclusive_job_types())
 
         async with self._writing() as connection:
-            at_capacity = await self._at_capacity(connection, _capped(limits)) | held_back
+            caps = _capped(limits)
+            full = await self._at_capacity(connection, caps)
+            at_capacity = full | held_back
+            self.held_by = _held_by(caps, full, held_back, quiet)
 
             # A JOB THAT HAS THE QUEUE TO ITSELF IS ALONE ON THE MACHINE (the device's benchmark
             # must measure the machine, not other work): while one runs nothing else is claimed, and
@@ -273,10 +297,12 @@ class Claiming(SwitchboardReads):
                 sql, params = in_clause(_EXCLUSIVE_HELD, exclusive)
                 states = {row["state"] for row in await _fetch(connection, sql, (*params, now))}
                 if "running" in states:
+                    self.claim_stopped = STOPPED_EXCLUSIVE
                     return None
                 if "queued" in states:
                     wanted = [one for one in exclusive if one not in at_capacity]
                     if not wanted:
+                        self.claim_stopped = STOPPED_EXCLUSIVE
                         return None
                     sql, params = in_clause(_CLAIM_ONLY, wanted)
                     rows = await _fetch(

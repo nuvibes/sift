@@ -19,10 +19,16 @@ ROWS: dict[tuple[str, str], Case] = {
     # exception: who saved what is about other people.
     ("GET", "/api/assets"): Case(Policy.AUTHENTICATED),
     # Scoped in the same statement that picks the files: a count is a disclosure of its own.
-    ("GET", "/api/assets/facets"): Case(Policy.AUTHENTICATED, query={"facet": "media"}),
+    # Asked as a named column's search, which reads the names the asker may see.
+    ("GET", "/api/assets/facets"): Case(
+        Policy.AUTHENTICATED, query={"facet": "photo_sets", "match": "c"}
+    ),
     ("GET", "/api/assets/facets/columns"): Case(Policy.AUTHENTICATED, query={"facet": "media"}),
     # The five entity walls' facets, counted over the rows the asking user may see.
-    ("GET", "/api/people/facets"): Case(Policy.AUTHENTICATED, query={"facet": "gender"}),
+    # Asked as the tags column's search, which reads the tags the asker is shown.
+    ("GET", "/api/people/facets"): Case(
+        Policy.AUTHENTICATED, query={"facet": "tags", "match": "c"}
+    ),
     ("GET", "/api/sites/facets"): Case(Policy.AUTHENTICATED, query={"facet": "linked"}),
     ("GET", "/api/tags/facets"): Case(Policy.AUTHENTICATED, query={"facet": "category"}),
     ("GET", "/api/collections/facets"): Case(Policy.AUTHENTICATED, query={"facet": "mine"}),

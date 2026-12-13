@@ -6387,6 +6387,30 @@
         "title": "FacesDecided",
         "type": "object"
       },
+      "FacesInFile": {
+        "description": "A file's faces, and whether it was looked at.",
+        "properties": {
+          "faces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SightingView"
+            },
+            "title": "Faces",
+            "type": "array"
+          },
+          "looked": {
+            "default": true,
+            "title": "Looked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "faces",
+          "looked"
+        ],
+        "title": "FacesInFile",
+        "type": "object"
+      },
       "FacesRefused": {
         "description": "What one No over a person's faces refused, and the receipt that takes it back.",
         "properties": {
@@ -8344,6 +8368,10 @@
       "FolderProperties": {
         "description": "What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable.",
         "properties": {
+          "copies_on_disk": {
+            "title": "Copies On Disk",
+            "type": "integer"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -8377,7 +8405,8 @@
           "size_bytes",
           "file_count",
           "folder_count",
-          "created_at"
+          "created_at",
+          "copies_on_disk"
         ],
         "title": "FolderProperties",
         "type": "object"
@@ -30088,6 +30117,23 @@
               ],
               "title": "Username"
             }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
+            }
           }
         ],
         "responses": {
@@ -31071,7 +31117,7 @@
     },
     "/api/assets/{asset_id}/faces": {
       "get": {
-        "description": "Who is in this file, and when.\n\nThe asset is resolved first, and a miss is the 404 an unknown id gets, so the route never\nconfirms a file exists. An empty list rather than a 409 with the feature off: to the block that\ndraws it, no faces and never looked are the same.",
+        "description": "Who is in this file, and when, and whether it has been looked at for faces.\n\nThe asset is resolved first, and a miss is the 404 an unknown id gets, so the route never\nconfirms a file exists. No faces rather than a 409 with the feature off, and nothing said of a\nlook that is not going to happen.",
         "operationId": "faces_of_asset_api_assets__asset_id__faces_get",
         "parameters": [
           {
@@ -31089,11 +31135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SightingView"
-                  },
-                  "title": "Response Faces Of Asset Api Assets  Asset Id  Faces Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/FacesInFile"
                 }
               }
             },
@@ -33929,6 +33971,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
             }
           },
           {
@@ -43636,6 +43695,23 @@
           },
           {
             "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
+            }
+          },
+          {
+            "in": "query",
             "name": "prefix",
             "required": false,
             "schema": {
@@ -45841,6 +45917,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
             }
           },
           {
@@ -49728,6 +49821,23 @@
           },
           {
             "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
+            }
+          },
+          {
+            "in": "query",
             "name": "prefix",
             "required": false,
             "schema": {
@@ -51234,6 +51344,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
             }
           },
           {
@@ -56254,6 +56381,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match"
             }
           },
           {

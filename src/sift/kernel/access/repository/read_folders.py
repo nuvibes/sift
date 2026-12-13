@@ -177,8 +177,8 @@ class FolderReads(RepositoryCore):
         return found
 
     async def folder_file_count(self, viewer: Viewer, folder: Folder) -> int | None:
-        """How many files sit in a folder and everything under it, present on disk: the number shown
-        before a move. A `Folder`, so only one already given to the viewer. None for a guest: the
+        """How many files sit in a folder and everything under it, each once, as its wall counts
+        them: the number shown before a move. A `Folder`, so only one already given to the viewer. None for a guest: the
         physical count would leak what is restricted from them."""
         if not viewer.is_admin:
             return None
@@ -196,8 +196,8 @@ class FolderReads(RepositoryCore):
 
     async def folder_contents(self, viewer: Viewer, folder: Folder) -> FolderContents | None:
         """What is under a folder: how many files, how many bytes, how many folders. None for a guest.
-        The same query `folder_file_count` reads, so a move and the properties panel agree; guests
-        are refused for the reason given there."""
+        The same kept count `folder_file_count` reads, so a move and the properties panel agree;
+        guests are refused for the reason given there."""
         if not viewer.is_admin:
             return None
 
@@ -216,4 +216,5 @@ class FolderReads(RepositoryCore):
             bytes=0 if under is None else int(under["bytes"]),
             folders=0 if folders is None else int(folders["folders"]),
             newest_at=newest,
+            copies_on_disk=0 if under is None else int(under["copies_on_disk"]),
         )

@@ -6,10 +6,17 @@ Waiting work is pulled forward onto the press; running work is left alone; nothi
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.jobs import JobQueue
+
+#: The payload key of a file's task handed out as it landed: it names no products, and makes what
+#: the import switches want for the file when it runs.
+ARRIVED = "arrived"
+
+#: Whether the import switches will make this product of this file when its landing task runs.
+Wants = Callable[[str, str], Awaitable[bool]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,10 +27,18 @@ class Coming:
     pulled: frozenset[str]
 
 
-def _about(payload: Mapping[str, object], key: str) -> bool:
-    """Whether a queued payload is this pass's work: one naming its products names this one."""
+async def _about(payload: Mapping[str, object], key: str, wants: Wants | None) -> bool:
+    """Whether a queued payload is this pass's work: one naming its products names this one.
+
+    A landing task names none and asks the switches when it runs, so it is this work only where
+    they want it made: a task run only when pressed would otherwise take the file and make nothing.
+    """
     products = payload.get("products")
-    return not (isinstance(products, list) and key not in products)
+    if isinstance(products, list):
+        return key in products
+    if payload.get(ARRIVED):
+        return wants is not None and await wants(str(payload.get("asset_id")), key)
+    return True
 
 
 async def take_over(
@@ -35,6 +50,7 @@ async def take_over(
     priority: int,
     requested_by: str | None,
     at: str | None = None,
+    wants: Wants | None = None,
 ) -> Coming:
     """The work of `key` already coming for these files, its waiting part pulled forward."""
     wanted = set(asset_ids)
@@ -43,12 +59,12 @@ async def take_over(
     for job_type in job_types:
         for payload in await queue.live_payloads(job_type):
             asset_id = str(payload.get("asset_id"))
-            if asset_id in wanted and _about(payload, key):
+            if asset_id in wanted and await _about(payload, key, wants):
                 files.add(asset_id)
         waiting = [
             payload
             for payload in await queue.queued_payloads(job_type)
-            if str(payload.get("asset_id")) in wanted and _about(payload, key)
+            if str(payload.get("asset_id")) in wanted and await _about(payload, key, wants)
         ]
         await queue.enqueue_many(
             job_type,

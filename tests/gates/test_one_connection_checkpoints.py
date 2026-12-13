@@ -29,6 +29,7 @@ WRITER = ("kernel/db.py", "Database._open")
 OTHER_FILES = {
     ("kernel/db_library.py", "execute_blocking"): "a library being made, before any start opens it",
     ("slices/backup/service.py", "drop_manifest"): "a restored file before it becomes a library",
+    ("testing/statement_ledger.py", "named"): "the ledger's synthetic library, before its start",
     ("slices/backup/service.py", "BackupService._stamp"): "the snapshot this backup just made",
     ("slices/stash_migration/reader.py", "copy_in"): "Sift's own copy of another program's file",
     ("kernel/db_repair.py", "_rebuild"): "the repair's copy and rebuilt file, with Sift stopped",

@@ -331,7 +331,7 @@ class Queue(Reverser, Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Held:
-    """One queue as the board answers at once: the summary last kept for this viewer (None before
+    """One queue as the board answers immediately: the summary last kept for this viewer (None before
     its first survey lands), and whether it is the one for the current mark."""
 
     queue: Queue

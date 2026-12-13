@@ -313,13 +313,15 @@ class Folder:
 
 @dataclass(frozen=True, slots=True)
 class FolderContents:
-    """What is under a folder, counted in one pass; bytes over copies."""
+    """What is under a folder: its files each once, as its wall counts them, and their bytes."""
 
     files: int
     bytes: int
     folders: int
     #: When the latest file under it arrived, or None.
     newest_at: int | None
+    #: The copies present on disk under it: what deleting it removes.
+    copies_on_disk: int = 0
 
 
 @dataclass(frozen=True, slots=True)

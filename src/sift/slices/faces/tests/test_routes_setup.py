@@ -1324,7 +1324,7 @@ def test_a_crop_too_poor_to_learn_from_says_so_on_the_face_itself(
     turn_on(client)
     sign_in(client, "admin")
 
-    good = client.get(f"/api/assets/{scene.asset}/faces").json()
+    good = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
     assert [face["teachable"] for face in good] == [True]
 
     # The same face, below the floor a reference has to clear.
@@ -1333,7 +1333,7 @@ def test_a_crop_too_poor_to_learn_from_says_so_on_the_face_itself(
         [("UPDATE face_tracks SET quality = ? WHERE id = ?", (0.01, scene.track))],
     )
 
-    poor = client.get(f"/api/assets/{scene.asset}/faces").json()
+    poor = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
     assert [face["teachable"] for face in poor] == [False]
 
 

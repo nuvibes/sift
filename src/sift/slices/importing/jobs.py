@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from functools import partial
 from typing import Protocol
 
 from sift.kernel.content import ContentStore
@@ -15,7 +16,7 @@ from sift.kernel.jobs import JobBlocked, JobContext, JobHeld, held_for, register
 from sift.kernel.jobs.families import AGAIN, Family
 from sift.kernel.jobs.ledger import BUILD_STAGE_PREFIX
 from sift.kernel.log import get_logger, timing_hook
-from sift.slices.importing.coming import take_over
+from sift.slices.importing import coming
 from sift.slices.importing.products import (
     PAGE,
     Lacking,
@@ -47,8 +48,22 @@ MEASURING_FIRST = (
 MEASURED_FIRST = "measured_first"
 
 #: The payload key of a file's task handed out as it landed: its products are what the import
-#: switches want for it, asked when it runs (`Arriving`).
-ARRIVED = "arrived"
+#: switches want for it, asked when it runs (`Arriving`). Kept beside the take-over that reads it.
+ARRIVED = coming.ARRIVED
+
+#: The payload key of which walk of the library a page belongs to: 0 is the press's own.
+WALK = "walk"
+
+#: The payload key of how many files the run had handed out when this walk began.
+WALK_FROM = "walk_from"
+
+#: How many times a run walks the library again after a walk ends. A walk goes page by page
+#: behind its own tasks, so a file read or landed behind where it got to is missed; the run means
+#: everything lacking when it finishes, so a walk that handed anything out is followed by another
+#: from the top, and one that hands out nothing ends the run. Three bounds a library that never
+#: stops importing: each walk hands out what landed during the one before, and what lands after
+#: the last is counted on the Build sheet for the next press.
+AGAIN_WALKS = 3
 
 
 class OnePicture(Protocol):
@@ -76,13 +91,18 @@ async def build(
     products: ProductRegistry,
     run_type: str,
     file_type: str,
+    arriving: Arriving | None = None,
 ) -> None:
-    """Hand out one task per file for one page of the library, then ask for the next page."""
+    """Hand out one task per file for one page of the library, then ask for the next page.
+
+    `arriving` answers what a file's landing task will make, so one the switches leave idle is
+    not taken for this run's work (`take_over`)."""
     keys = [str(one) for one in context.payload.get("products") or [] if products.get(str(one))]
     roots = _roots(context.payload.get("roots"))
     # A page queued with an offset instead of a key starts again from the top, which is harmless.
     after = _page_key(context.payload.get("after"))
-    first = after is None and not context.payload.get("offset")
+    walk = int(context.payload.get(WALK) or 0)
+    first = after is None and not context.payload.get("offset") and walk == 0
     queued_before = int(context.payload.get("queued") or 0)
     files = int(context.payload.get("files") or 0)
     if not keys:
@@ -110,34 +130,14 @@ async def build(
     walked = await content.asset_ids_page(after=after, limit=PAGE, roots=roots)
     page = walked.ids
     lacking = await lacking_on_page(products, keys, page, content)
-    taken = await _take_over_coming(context, products, keys, lacking, file_type)
+    taken = await _take_over_coming(context, products, keys, lacking, file_type, arriving)
     await _drop_finished(products, keys, lacking, content)
     queued = queued_before + len(
         [asset_id for asset_id in taken if not lacking.by_file.get(asset_id)]
     )
-    # Every row of the run at the urgency the run was asked for, read from this job's own row.
-    for asset_id, wanted in lacking.by_file.items():
-        if not wanted:
-            continue
-        await context.raise_if_canceled()
-        await context.enqueue_child(
-            file_type,
-            {"asset_id": asset_id, "products": wanted},
-            priority=context.job.priority,
-        )
-        queued += 1
-
+    queued += await _hand_out(context, lacking, file_type, beyond=walk > 0)
     done = len(page) < PAGE
-    if not done and walked.last is not None:
-        following: dict[str, object] = {
-            "products": keys,
-            "after": list(walked.last),
-            "queued": queued,
-            "files": files,
-        }
-        if roots is not None:
-            following["roots"] = list(roots)
-        await context.enqueue_child(run_type, following, priority=context.job.priority)
+    await _ask_next(context, run_type, keys, roots, walked.last if not done else None, queued)
     await context.set_progress(1.0)
     await context.set_note(_handed_out(queued=queued, files=files, done=done))
     log.info(
@@ -145,8 +145,65 @@ async def build(
         queued=queued,
         walked=len(page),
         done=done,
+        walk=walk,
         products=keys,
     )
+
+
+async def _hand_out(context: JobContext, lacking: Lacking, file_type: str, *, beyond: bool) -> int:
+    """One task per file lacking anything, at the urgency the run was asked for, read from this
+    job's own row; how many. A walk again hands out work beyond what the run was weighed by at
+    its press, so a run over some folders that carries a weight has it raised by as much."""
+    added: dict[str, int] = {}
+    handed = 0
+    for asset_id, wanted in lacking.by_file.items():
+        if not wanted:
+            continue
+        await context.raise_if_canceled()
+        await context.enqueue_child(
+            file_type, {"asset_id": asset_id, "products": wanted}, priority=context.job.priority
+        )
+        handed += 1
+        for key in wanted:
+            added[key] = added.get(key, 0) + 1
+    if beyond and added:
+        await context.add_to_weight(added)
+    return handed
+
+
+async def _ask_next(
+    context: JobContext,
+    run_type: str,
+    keys: list[str],
+    roots: list[str] | None,
+    last: tuple[int, str] | None,
+    queued: int,
+) -> None:
+    """Queue the walk's next page from `last`, or, at its end, the next walk (`_walks_again`)."""
+    files = int(context.payload.get("files") or 0)
+    walk = int(context.payload.get(WALK) or 0)
+    walk_from = int(context.payload.get(WALK_FROM) or 0)
+    following: dict[str, object] = {"products": keys, "queued": queued, "files": files}
+    if roots is not None:
+        following["roots"] = list(roots)
+    if last is not None:
+        following["after"] = list(last)
+        if walk:
+            following.update({WALK: walk, WALK_FROM: walk_from})
+    elif _walks_again(walk, handed=queued - walk_from):
+        # Queued behind this walk's last tasks, so it starts as they are taken; work still running
+        # is coming, and not handed out twice.
+        following.update({WALK: walk + 1, WALK_FROM: queued})
+    else:
+        return
+    await context.enqueue_child(run_type, following, priority=context.job.priority)
+
+
+def _walks_again(walk: int, *, handed: int) -> bool:
+    """Whether a walk that just ended is followed by another (`AGAIN_WALKS`). A whole run's
+    figures are the library's own counts; a run over some folders has its weight raised by what
+    each walk again hands out (`_hand_out`)."""
+    return handed > 0 and walk < AGAIN_WALKS
 
 
 async def _take_over_coming(
@@ -155,6 +212,7 @@ async def _take_over_coming(
     keys: list[str],
     lacking: Lacking,
     file_type: str,
+    arriving: Arriving | None,
 ) -> set[str]:
     # Work already coming for a file is not handed out again: waiting work becomes this run's.
     taken: set[str] = set()
@@ -164,7 +222,7 @@ async def _take_over_coming(
         if product is None or not file_ids:
             continue
         types = [file_type] + ([product.governed_by] if product.governed_by is not None else [])
-        coming = await take_over(
+        found = await coming.take_over(
             context.queue,
             types,
             file_ids,
@@ -172,11 +230,17 @@ async def _take_over_coming(
             priority=context.job.priority,
             requested_by=context.job.requested_by,
             at=context.job.timing,
+            wants=None if arriving is None else partial(_arrival_wants, arriving),
         )
-        taken |= coming.pulled
-        for asset_id in coming.files:
+        taken |= found.pulled
+        for asset_id in found.files:
             lacking.by_file[asset_id].remove(key)
     return taken
+
+
+async def _arrival_wants(arriving: Arriving, asset_id: str, key: str) -> bool:
+    """Whether a file's landing task will make this product, asked as it will ask when it runs."""
+    return key in await arriving(asset_id)
 
 
 async def _drop_finished(
@@ -295,13 +359,22 @@ def _handed_out(*, queued: int, files: int, done: bool) -> str:
 
 
 def _page_handler(
-    content: ContentStore, products: ProductRegistry, run_type: str, file_type: str
+    content: ContentStore,
+    products: ProductRegistry,
+    run_type: str,
+    file_type: str,
+    arriving: Arriving | None,
 ) -> Callable[[JobContext], Awaitable[None]]:
     """One family's page job with its two job types bound, as a closure, not a loop lambda."""
 
     async def page(context: JobContext) -> None:
         await build(
-            context, content=content, products=products, run_type=run_type, file_type=file_type
+            context,
+            content=content,
+            products=products,
+            run_type=run_type,
+            file_type=file_type,
+            arriving=arriving,
         )
 
     return page
@@ -337,7 +410,13 @@ def register_handlers(
     for family, (run_type, file_type) in RUNS.items():
         register_handler(
             run_type,
-            _page_handler(content, products, run_type, file_type),
+            _page_handler(
+                content,
+                products,
+                run_type,
+                file_type,
+                arriving if family is Family.IDENTIFY else None,
+            ),
             # Named per family, so the Type list on Activity can tell the two apart.
             name=(
                 "Checking what to generate"

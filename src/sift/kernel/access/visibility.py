@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import re
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 
@@ -20,6 +21,9 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.access.visibility_kinds import (
+    _DROP_ONE_USER_KIND,
+    _EVERY_USER,
+    _FOLDER_KIND,
     _LOOP_KIND,
     _SITE_KIND,
     PAIRED,
@@ -27,6 +31,7 @@ from sift.kernel.access.visibility_kinds import (
     _each_kind,
     _each_pair,
     _every_kind_joined,
+    _one_user_kind_fill,
 )
 from sift.kernel.access.visibility_kinds import WAITING_FACES_KIND as WAITING_FACES_KIND
 from sift.kernel.access.visibility_kinds import Counted as Counted
@@ -119,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 28
+VERSION = 29
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -811,7 +816,30 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 25, _alone(count_by_thing)),
         (1, 27, _alone(withdraw_large_narrowings)),
         (1, 28, _alone(refill_by_user)),
+        (1, 29, _alone(count_files_under_folders)),
     )
+
+
+async def count_files_under_folders(connection: Connection) -> None:
+    """The version 29 step, safe to run again: a folder's count is its files, each once, with a
+    copy anywhere under it whatever that copy's status, as `in:` reads the folder. The triggers
+    rewritten, and the count made again one User at a time, so each statement reads one User's
+    rows; the walls' totals then made from the counts."""
+    folder = next(one for one in counted() if one.kind == _FOLDER_KIND)
+    fill = _one_user_kind_fill(folder)
+    await _drop_triggers(connection)
+    for row in await connection.execute_fetchall(_EVERY_USER):
+        began = time.monotonic()
+        await connection.execute(_DROP_ONE_USER_KIND, (row[0], _FOLDER_KIND))
+        await connection.execute(fill, (row[0],))
+        log.info(
+            "visibility.folders_counted_for_user",
+            user_id=row[0],
+            ms=round((time.monotonic() - began) * 1000),
+        )
+    await visibility_walls.fill(connection)
+    await _create_triggers(connection)
+    log.info("visibility.folders_counted_by_file")
 
 
 async def refill_by_user(connection: Connection) -> None:
@@ -838,7 +866,7 @@ async def withdraw_large_narrowings(connection: Connection) -> None:
 async def count_by_thing(connection: Connection) -> None:
     """The version 25 step, safe to run again: the triggers rewritten to keep the panel's columns
     under each Site and person, which the fill after start-up makes (`visibility_by_thing`).
-    Nothing stored is read whole here, so a library of any size starts at once."""
+    Nothing stored is read whole here, so a library of any size starts immediately."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.by_thing_kept")

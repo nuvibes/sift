@@ -91,6 +91,10 @@ class QueueCore:
         #: The types at their cap as the last claim found them, and when: work of one wakes nobody,
         #: since the worker that ends the running one claims next.
         self._full: tuple[int, frozenset[str]] | None = None
+        #: Why the last claim could take nothing at all (`queue_claim.STOPPED_*`), or None; and
+        #: the kinds it held back and why (`queue_claim.HELD_*`), for the workers' minute.
+        self.claim_stopped: str | None = None
+        self.held_by: dict[str, str] = {}
         #: The types whose every run writes a history line, and their task (`record_runs_of`).
         self._runs_recorded: dict[str, tuple[str, str]] = {}
         #: Who is told that a job of a type has settled (`listen_for_settled`).

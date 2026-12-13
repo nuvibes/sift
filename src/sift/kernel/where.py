@@ -51,9 +51,15 @@ def said(
     top: str | None,
     profile: PurePath | None = None,
     sep: str = os.sep,
+    archive: str | None = None,
 ) -> str:
-    """One file's place: `top`, each folder of `rel_path` the viewer may see, then its name."""
+    """One file's place: `top`, each folder of `rel_path` the viewer may see, then its name.
+
+    `archive` is the relative path of the archive the file is a member of: it has no folder row,
+    so it and anything inside it are named when the folder holding it may be seen."""
     visible = set(seen)
+    if archive is not None and archive.rpartition("/")[0] in visible:
+        visible.update(_inside(rel_path, archive))
     *folders, name = rel_path.split("/")
     parts = [
         blurred(top, profile).rstrip("\\/")
@@ -71,6 +77,15 @@ def said(
 def folder_said(rel_folder: str, *, seen: Iterable[str]) -> str:
     """A folder's relative path as the viewer may be told it; unseen runs are one `UNSEEN`."""
     return "/".join(_folders_said(rel_folder.split("/"), set(seen)))
+
+
+def _inside(rel_path: str, archive: str) -> list[str]:
+    """The archive and each folder within it on the way to `rel_path`; none if it is not inside."""
+    if not rel_path.startswith(archive + "/"):
+        return []
+    folders = rel_path.split("/")[:-1]
+    depth = archive.count("/") + 1
+    return ["/".join(folders[:end]) for end in range(depth, len(folders) + 1)]
 
 
 def _folders_said(folders: Sequence[str], visible: Collection[str]) -> list[str]:
@@ -93,12 +108,13 @@ class Whereabouts:
     seen: Mapping[str, frozenset[str]] = field(default_factory=dict)
     profile: PurePath | None = None
 
-    def of(self, root_id: str, rel_path: str) -> str:
+    def of(self, root_id: str, rel_path: str, archive: str | None = None) -> str:
         return said(
             rel_path,
             seen=self.seen.get(root_id, frozenset()),
             top=self.tops.get(root_id),
             profile=self.profile,
+            archive=archive,
         )
 
 

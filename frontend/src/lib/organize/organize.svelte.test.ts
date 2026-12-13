@@ -179,7 +179,7 @@ describe('the cards still being counted', () => {
 	const landed = () => new Promise((done) => setTimeout(done, 0));
 	const counts = (store: Held) => store.found?.queues.map((one) => [one.name, one.count]);
 
-	it('answers with the board at once, then fills each late card from its own request', async () => {
+	it('answers with the board immediately, then fills each late card from its own request', async () => {
 		const server = asks();
 		const whole = server.answer('*', { queues: [pile('a', null), pile('b', null), pile('c', 3)] });
 		const a = server.fail('a');

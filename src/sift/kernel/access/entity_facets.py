@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.filter_parts import AGE_YEARS, HEIGHT_BAND, ConstraintError
 from sift.kernel.access.sites import SITE_CONCEALED
+from sift.kernel.content.library import MAX_NAME_LENGTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,6 +330,18 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
 #: Admin-only facets, as `ADMIN_FACETS` on the wall of files; settling what a box wrote is an
 #: admin's act.
 ADMIN_ENTITY_FACETS = frozenset({"sharing", DISAGREES})
+
+#: The longest text a facet's box sends: a name's own limit.
+ENTITY_MATCH_LENGTH = MAX_NAME_LENGTH
+
+
+def entity_askable(subject: str, facet: str, *, is_admin: bool, match: str | None) -> bool:
+    """Whether a wall's facet may be asked: declared, an admin's only for an admin, and searched
+    by name (`match`) only where its values are named (`label`)."""
+    declared = ENTITY_FACETS[subject].get(facet)
+    if declared is None or (facet in ADMIN_ENTITY_FACETS and not is_admin):
+        return False
+    return match is None or declared.label is not None
 
 
 @dataclass(frozen=True, slots=True)

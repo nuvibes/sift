@@ -56,6 +56,7 @@ from sift.kernel.access.repository.walls import (
     _Wall,
     _wall,
     shown,
+    tag_shows,
 )
 from sift.kernel.access.repository.walls import ENTITY_SORT_KEYS as ENTITY_SORT_KEYS
 from sift.kernel.access.repository.walls import ENTITY_SORT_SEEN as ENTITY_SORT_SEEN
@@ -94,7 +95,7 @@ if set(_WALLS) != set(ENTITY_FACETS):  # pragma: no cover (a wall or a facet tab
     raise RuntimeError("the walls and the facets they are counted along name different nouns")
 
 
-def _facet_statement(wall: _Wall, facet: EntityFacet) -> str:
+def _facet_statement(wall: _Wall, facet: EntityFacet, matched: bool = False) -> str:
     """One wall, projected onto one dimension.
 
     `COUNT(DISTINCT <alias>.id)` because a dimension reached through a join multiplies rows (a
@@ -130,6 +131,8 @@ def _facet_statement(wall: _Wall, facet: EntityFacet) -> str:
         + ") IS NOT NULL AND ("
         + facet.value
         + ") <> ''"
+        # A named dimension searched by its box: the values whose name holds `:match`.
+        + (f"\n   AND instr(LOWER({label}), LOWER(:match)) > 0" if matched else "")
         + "\n GROUP BY facet_value, facet_label"
         + "\n ORDER BY facet_count DESC, facet_value ASC"
         + "\n LIMIT :limit\n"
@@ -175,17 +178,34 @@ def _filter_spliced(statement: str, where: str) -> str:
     return statement.replace(_FILTER_AT, "\n     AND (" + where + ")\n", 1)
 
 
-def entity_facet_query(subject: str, facet: str, where: str, rows: str = _NOTHING) -> str:
+#: The named dimensions again, kept to the values whose name holds `:match`: live and stored.
+_MATCHED_STATEMENTS: dict[tuple[bool, str, str], str] = {
+    (stored, subject, key): _facet_statement(
+        (_STORED_WALLS if stored else _WALLS)[subject], facet, matched=True
+    )
+    for stored in (False, True)
+    for subject, facets in ENTITY_FACETS.items()
+    for key, facet in facets.items()
+    if facet.label is not None
+}
+
+
+def entity_facet_query(
+    subject: str, facet: str, where: str, rows: str = _NOTHING, *, matched: bool = False
+) -> str:
     """How many of the things this wall reaches carry each value of one dimension.
 
     `subject` and `facet` are validated keys, never text a caller wrote: the route refuses a
     dimension `ENTITY_FACETS` does not declare, exactly as the file facet route does, so nothing
     typed reaches the statement text. Both filters apply: the panel describes the wall as it
-    is being looked at, not the library.
+    is being looked at, not the library. `matched`: a named dimension searched by `:match`.
     """
-    if not _narrowed(where):
-        return _row_narrowed(_STORED_FACET_STATEMENTS[(subject, facet)], rows)
-    return _row_narrowed(_filter_spliced(_FACET_STATEMENTS[(subject, facet)], where), rows)
+    stored = not _narrowed(where)
+    if matched:
+        statement = _MATCHED_STATEMENTS[(stored, subject, facet)]
+    else:
+        statement = (_STORED_FACET_STATEMENTS if stored else _FACET_STATEMENTS)[(subject, facet)]
+    return _row_narrowed(statement if stored else _filter_spliced(statement, where), rows)
 
 
 #: Everyone a typed term names. The one place a term becomes a person, shared by the People
@@ -315,8 +335,9 @@ _ALIVE_PAIR = (
 #:   filed under it or under a label beneath it, because a partner two of its usernames share is one
 #:   partner and a stored per-username total cannot be summed into that.
 #:
-#: A tag's Loops cell is both: the Loops cut from its files are pairs, and the Loops it carries
-#: ITSELF (`loop_tags`) are read here and added when no alive pair already reaches them.
+#: A tag's Loops, People, Sites, Collections and Photo Sets cells are both: the rows on its files
+#: are pairs, and the rows carrying the tag THEMSELVES (`loop_tags`, `own`) are read here and added
+#: when no alive pair already reaches them.
 #:
 #: Bounded by the PAGE rather than the wall: `:ids` is the page's ids, so the cost is sixty cards
 #: however large the library grows, and nothing in the wall's own statement (the most
@@ -368,6 +389,31 @@ reached(id, kind, partner) AS (
    WHERE :kind != 'site'
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
 ),
+-- The rows a TAG card's page carries ITSELF (`person_tags`, `site_tags`, `collection_tags`,
+-- `photo_set_tags`), which the tag's walls list beside the rows on its files (`own_tags_of`), each
+-- held to the same rule (`tag_shows`). Each arm is pinned to its tag index: on a library with
+-- few such rows the planner would otherwise walk the whole link table per card.
+own(id, kind, partner) AS (
+  SELECT s.id, 'person', ot.person_id
+    FROM page s
+    CROSS JOIN person_tags ot INDEXED BY ix_person_tags_tag ON ot.tag_id = s.id
+   WHERE :kind = 'tag' AND {{OWN_PERSON}}
+  UNION ALL
+  SELECT s.id, 'site', ot.site_id
+    FROM page s
+    CROSS JOIN site_tags ot INDEXED BY ix_site_tags_tag ON ot.tag_id = s.id
+   WHERE :kind = 'tag' AND {{OWN_SITE}}
+  UNION ALL
+  SELECT s.id, 'collection', ot.collection_id
+    FROM page s
+    CROSS JOIN collection_tags ot INDEXED BY ix_collection_tags_tag ON ot.tag_id = s.id
+   WHERE :kind = 'tag' AND {{OWN_COLLECTION}}
+  UNION ALL
+  SELECT s.id, 'photo_set', ot.photo_set_id
+    FROM page s
+    CROSS JOIN photo_set_tags ot INDEXED BY ix_pst_tag ON ot.tag_id = s.id
+   WHERE :kind = 'tag' AND {{OWN_PHOTO_SET}}
+),
 -- A username partner stands for every site above it, which is what the Sites tab lists.
 --
 -- CROSS JOIN onto the usernames, from the handful reached: left to itself the planner scans every
@@ -389,6 +435,9 @@ resolved(id, kind, partner) AS (
     FROM sides s
     CROSS JOIN usernames ac ON ac.id = s.side
    WHERE ac.person_id IS NOT NULL AND {{A_USERNAME_SHOWS_ITS_PERSON}}
+  UNION ALL
+  -- A Site a tag carries itself: counted here, pair by pair, so COUNT(DISTINCT) makes it one.
+  SELECT id, kind, partner FROM own WHERE kind = 'site'
 ),
 counted(id, kind, n) AS (
   SELECT r.id, r.kind, COUNT(DISTINCT r.partner)
@@ -452,6 +501,28 @@ stored(id, kind, n) AS (
      AND CASE WHEN :reveal = 1 THEN ec.permitted ELSE ec.permitted - ec.concealed END > 0
      AND NOT {{ALIVE_TAG_LOOP}}
    GROUP BY s.id
+  UNION ALL
+  -- The people, collections and Photo Sets a TAG carries on themselves (`own`), each counted only
+  -- when this viewer did not hide it and no alive pair already reached it, because a row reached
+  -- both ways is one row.
+  SELECT s.id, s.kind, COUNT(*)
+    FROM own s
+   WHERE s.kind != 'site'
+     AND (:reveal_named = 1 OR NOT (CASE s.kind
+     WHEN 'person' THEN EXISTS (SELECT 1 FROM person_user_state h
+                                 WHERE h.person_id = s.partner AND h.user_id = :viewer
+                                   AND h.hidden = 1)
+     WHEN 'collection' THEN EXISTS (SELECT 1 FROM collection_user_state h
+                                     WHERE h.collection_id = s.partner AND h.user_id = :viewer
+                                       AND h.hidden = 1)
+     ELSE EXISTS (SELECT 1 FROM photo_set_user_state h
+                   WHERE h.photo_set_id = s.partner AND h.user_id = :viewer AND h.hidden = 1)
+     END))
+     AND NOT (CASE s.kind
+     WHEN 'person' THEN {{ALIVE_OWN_PERSON}}
+     WHEN 'collection' THEN {{ALIVE_OWN_COLLECTION}}
+     ELSE {{ALIVE_OWN_PHOTO_SET}} END)
+   GROUP BY s.id, s.kind
 ),
 -- THE SITES THAT ARE PART OF A SITE CARD: its network mark, and the number its Sites tab carries.
 --
@@ -487,6 +558,13 @@ SELECT id, kind, SUM(n) AS n
     ALIVE_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="h.photo_set_id"),
     ALIVE_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="h.song_id"),
     ALIVE_TAG_LOOP=_ALIVE_PAIR.format(partner_kind="'loop'", partner="lt.loop_id"),
+    OWN_PERSON=tag_shows("person", "ot.person_id"),
+    OWN_SITE=tag_shows("site", "ot.site_id"),
+    OWN_COLLECTION=tag_shows("collection", "ot.collection_id"),
+    OWN_PHOTO_SET=tag_shows("photo_set", "ot.photo_set_id"),
+    ALIVE_OWN_PERSON=_ALIVE_PAIR.format(partner_kind="'person'", partner="s.partner"),
+    ALIVE_OWN_COLLECTION=_ALIVE_PAIR.format(partner_kind="'collection'", partner="s.partner"),
+    ALIVE_OWN_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="s.partner"),
 )
 
 

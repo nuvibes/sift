@@ -28,8 +28,10 @@
 		columnsKey,
 		facetCounts,
 		isASpan as spanOf,
+		matching as matchingValues,
 		offeredFacets,
-		rememberedColumns
+		rememberedColumns,
+		searchedOnTheServer
 	} from './facet-counts.svelte';
 	import { stage } from './stage.svelte';
 	import type { Pointing } from './screen-bar.svelte';
@@ -215,11 +217,52 @@
 		return [...rows].sort((one, other) => at(one) - at(other));
 	}
 
+	/* What the server found for a box that asks it, by column, for the text it was asked. */
+	let found = $state<Record<string, { text: string; values: Value[] }>>({});
+
+	/* A new set to count over, or a bell, and what was found is asked again. */
+	$effect(() => {
+		void question;
+		void libraryChanges.generation;
+		void arrivals.generation;
+		untrack(() => (found = {}));
+	});
+
+	/* Asked a moment after the last key, the answer on its way stopped by the next one. */
+	const ASK_AFTER_MS = 150;
+	$effect(() => {
+		const asked = showing
+			.filter((facet) => searchedOnTheServer(subject, facet))
+			.map((facet) => [facet, (narrowing[facet] ?? '').trim()] as const)
+			.filter(([facet, text]) => text && found[facet]?.text !== text);
+		if (asked.length === 0) return;
+		const now = untrack(() => question);
+		const abort = new AbortController();
+		const timer = setTimeout(() => {
+			for (const [facet, text] of asked) {
+				/* An answer to text typed over since is nobody's: it never replaces a newer one. */
+				matchingValues(now, facet, text, abort.signal).then(
+					(values) => {
+						if (!abort.signal.aborted) found = { ...found, [facet]: { text, values } };
+					},
+					() => undefined
+				);
+			}
+		}, ASK_AFTER_MS);
+		return () => {
+			clearTimeout(timer);
+			abort.abort();
+		};
+	});
+
 	/** A column filtered by its box, matched on words and stored values alike. */
 	function narrowedFrom(facet: string): Value[] {
 		const top = new Set(heads(facet));
-		const all = (counts[facet] ?? []).filter((one) => !top.has(one));
 		const needle = (narrowing[facet] ?? '').trim().toLowerCase();
+		/* Until the server answers, the values held are filtered here, so the box never empties. */
+		const answer = needle && searchedOnTheServer(subject, facet) ? found[facet] : undefined;
+		if (answer?.text.toLowerCase() === needle) return answer.values;
+		const all = (counts[facet] ?? []).filter((one) => !top.has(one));
 		const kept = needle
 			? all.filter(
 					(one) =>
@@ -250,6 +293,8 @@
 
 	/** A box past the cut, so a column offering "View N more" always has one. */
 	function needsABox(facet: string): boolean {
+		// A box the server answers finds values the list does not hold, however short the list.
+		if (searchedOnTheServer(subject, facet)) return true;
 		// A ladder too: it is cut like the rest, so it gets the same way through.
 		return (counts[facet] ?? []).length - heads(facet).length > FIRST;
 	}

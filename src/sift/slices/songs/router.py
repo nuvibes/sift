@@ -34,8 +34,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_SEEN,
     SONG_SORT_KEYS,
     EntityNarrowing,
@@ -46,6 +44,7 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.catalog import made_by
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_song
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
@@ -253,6 +252,7 @@ async def song_facets(
     narrowed: Annotated[SongsNarrowing, Depends()],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_SONG_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     person: Annotated[str | None, Query()] = None,
@@ -265,11 +265,12 @@ async def song_facets(
 
     Declared before `/songs/{song_id}`, for the reason the Photo Sets facets route gives.
     """
-    if facet not in ENTITY_FACETS["song"] or (facet in ADMIN_ENTITY_FACETS and not viewer.is_admin):
+    if not entity_askable("song", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.song_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

@@ -85,6 +85,34 @@ def test_a_guest_never_reads_an_absolute_path() -> None:
     assert _where(GUEST, []) == _path(UNSEEN, "clip.mp4")
 
 
+def test_an_archive_is_named_to_a_reader_who_may_see_the_folder_it_sits_in() -> None:
+    """An archive has no folder row, so it is named by the folder holding it; a reader who may not
+    see that folder is never told the archive's name."""
+    member, archive = "2024/Beach/day.zip/inside/clip.jpg", "2024/Beach/day.zip"
+
+    def told(viewer: Viewer, folders: list[Folder], inside: str | None = archive) -> str:
+        found = whereabouts_from(viewer, folders, root_paths={ROOT: LIBRARY}, profile=None)
+        return found.of(ROOT, member, inside)
+
+    assert told(ADMIN, EVERY_FOLDER) == _path(
+        LIBRARY, "2024", "Beach", "day.zip", "inside", "clip.jpg"
+    )
+    assert told(ADMIN, EVERY_FOLDER, None) == _path(LIBRARY, "2024", "Beach", UNSEEN, "clip.jpg")
+    sibling = [_folder(""), _folder("2024"), _folder("2024/Hills")]
+    assert told(GUEST, sibling) == _path("Library", "2024", UNSEEN, "clip.jpg")
+    # An archive at the top of its library sits in the library's folder.
+    assert said("top.zip/a.jpg", seen={""}, top="Lib", sep="/", archive="top.zip") == (
+        "Lib/top.zip/a.jpg"
+    )
+    assert said("top.zip/a.jpg", seen=set(), top=None, sep="/", archive="top.zip") == (
+        f"{UNSEEN}/a.jpg"
+    )
+    # A plain file under the same name is told as before.
+    assert said("2024/day.zip/a.jpg", seen={"", "2024"}, top="Lib", sep="/", archive="x.zip") == (
+        f"Lib/2024/{UNSEEN}/a.jpg"
+    )
+
+
 def test_a_folder_hidden_hides_is_unseen_while_hidden_is_shut() -> None:
     shut = [_folder(""), _folder("2024", concealed=True), _folder("2024/Beach")]
     assert _where(ADMIN, shut) == _path(LIBRARY, UNSEEN, "Beach", "clip.mp4")

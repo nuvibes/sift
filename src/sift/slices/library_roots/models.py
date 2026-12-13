@@ -203,11 +203,13 @@ class FolderProperties(Wire):
     """What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable."""
 
     location: str
-    #: Over every copy under it, subfolders included.
+    #: Over its files, each once, subfolders included.
     size_bytes: int
     file_count: int
     folder_count: int
     created_at: float | None
+    #: The copies present on disk under it: what deleting it removes.
+    copies_on_disk: int
 
 
 class NewFolder(Wire):

@@ -55,6 +55,8 @@ class Copy:
     filename: str
     size_bytes: int | None
     status: LocationStatus
+    #: The archive this copy is a member of, if it is one.
+    archive_rel_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +78,7 @@ class Place:
     asset_id: str
     root_id: str
     rel_path: str
+    archive_rel_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +146,8 @@ SELECT a.id           AS asset_id,
        l.rel_path     AS rel_path,
        l.filename     AS filename,
        l.size_bytes   AS size_bytes,
-       l.status       AS status
+       l.status       AS status,
+       l.archive_rel_path AS archive_rel_path
   FROM assets a
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
  WHERE a.id IN ({{PAGE}})
@@ -162,7 +166,8 @@ SELECT a.id           AS asset_id,
        l.rel_path     AS rel_path,
        l.filename     AS filename,
        l.size_bytes   AS size_bytes,
-       l.status       AS status
+       l.status       AS status,
+       l.archive_rel_path AS archive_rel_path
   FROM assets a
   JOIN asset_locations l ON l.asset_id = a.id AND l.status = 'present'
  WHERE a.id = :asset_id
@@ -178,7 +183,7 @@ _REDUNDANT_TOTALS = stored_twice.TOTALS
 
 # Where each file is, present copies only, the first per asset as its record page shows.
 _PLACES_OF = """
-SELECT asset_id, root_id, rel_path
+SELECT asset_id, root_id, rel_path, archive_rel_path
   FROM asset_locations
  WHERE status = 'present'
    AND asset_id IN (?*)
@@ -301,6 +306,7 @@ class DuplicateReads:
                         asset_id=str(row["asset_id"]),
                         root_id=str(row["root_id"]),
                         rel_path=str(row["rel_path"]),
+                        archive_rel_path=row["archive_rel_path"],
                     ),
                 )
         return found
@@ -378,4 +384,5 @@ def _copy_from_row(row: Row) -> Copy:
         filename=row["filename"],
         size_bytes=row["size_bytes"],
         status=LocationStatus(row["status"]),
+        archive_rel_path=row["archive_rel_path"],
     )

@@ -441,7 +441,7 @@ def test_the_address_of_a_crop_carries_the_token_that_hiding_moves(
     turn_on(client)
     sign_in(client, "admin")
 
-    before = client.get(f"/api/assets/{scene.asset}/faces").json()
+    before = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
     assert before[0]["art"], "a face with no token would be kept at an address nothing can retire"
 
     # Through the route rather than into the row. The stamp goes up in the same transaction as the
@@ -449,7 +449,7 @@ def test_the_address_of_a_crop_carries_the_token_that_hiding_moves(
     # under test here.
     assert client.put(f"/api/assets/{scene.asset}/vault", json={"vault": True}).status_code == 204
     assert unlock(client) == 200
-    after = client.get(f"/api/assets/{scene.asset}/faces").json()
+    after = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
 
     assert after[0]["art"] != before[0]["art"]
 
@@ -538,7 +538,7 @@ def test_who_is_in_a_file_is_answered_for_anybody_who_may_see_the_file(
     answer = client.get(f"/api/assets/{scene.asset}/faces")
 
     assert answer.status_code == 200
-    assert [face["person_name"] for face in answer.json()] == ["Ada Lovelace"]
+    assert [face["person_name"] for face in answer.json()["faces"]] == ["Ada Lovelace"]
 
 
 def test_a_file_the_viewer_may_not_see_has_no_faces_to_report(
@@ -570,7 +570,7 @@ def test_hiding_somebody_takes_the_whole_file_with_them(client: TestClient, scen
     assert client.get(f"/api/assets/{scene.asset}/faces").status_code == 404
 
     assert unlock(client) == 200
-    named = client.get(f"/api/assets/{scene.asset}/faces").json()
+    named = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
     assert [face["person_name"] for face in named] == ["Ada Lovelace"]
 
 
@@ -595,7 +595,7 @@ def test_a_face_naming_somebody_the_viewer_has_no_other_way_of_knowing_is_unname
     scene.share_with(client, guest)
     scene.unname_by_hand(client)
 
-    faces = client.get(f"/api/assets/{scene.asset}/faces").json()
+    faces = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
 
     assert len(faces) == 1, "the face itself is not concealed by concealing the person in it"
     assert faces[0]["person_name"] is None
@@ -617,7 +617,7 @@ def test_the_same_face_is_named_for_somebody_who_may_know_the_person(
     guest = sign_in(client, "guest", who="invited")
     scene.share_with(client, guest)
 
-    faces = client.get(f"/api/assets/{scene.asset}/faces").json()
+    faces = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
 
     assert [face["person_name"] for face in faces] == ["Ada Lovelace"]
     assert faces[0]["person_id"] == scene.person
@@ -664,7 +664,7 @@ def test_a_face_plays_from_the_moment_of_its_picture_not_its_first_appearance(
         ],
     )
 
-    face = client.get(f"/api/assets/{scene.asset}/faces").json()[0]
+    face = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"][0]
 
     assert face["started_ms"] == 1000, "where the face was first seen is still said"
     assert face["picture_ms"] == 6000, "the press would play from the first sighting, not the chip"
@@ -680,7 +680,7 @@ def test_with_the_feature_off_a_file_simply_has_no_faces(client: TestClient, sce
     answer = client.get(f"/api/assets/{scene.asset}/faces")
 
     assert answer.status_code == 200
-    assert answer.json() == []
+    assert answer.json() == {"faces": [], "looked": True}, "no look owed while faces are off"
 
 
 # --- a person's appearances --------------------------------------------------------------------

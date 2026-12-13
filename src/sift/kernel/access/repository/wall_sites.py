@@ -14,6 +14,7 @@ from sift.kernel.access.repository.walls import (
     _row_narrowed,
     _wall,
     _with_stored_counts,
+    carries_own_tag,
     locked_tile,
     one_row,
     ordered,
@@ -231,7 +232,9 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
    -- over a table holding sites in the hundreds and the planner evaluates the
    -- recursive arm once per statement (see `kernel/access/sites.py`).
    AND (:reveal_named = 1 OR NOT {{SITE_CONCEALED_SITE}})
-   AND (:list_empty = 1 OR COALESCE(c.asset_count, 0) > 0)
+   AND (:list_empty = 1 OR COALESCE(c.asset_count, 0) > 0
+        -- ...or, on a wall narrowed to one tag and nothing else, the tag on the Site ITSELF.
+        {{OWN_TAG}})
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
    AND NOT ({{LOCKED}} AND :prefix <> '')
@@ -293,6 +296,7 @@ SELECT pl.id, CASE WHEN {{LOCKED}} THEN '' ELSE pl.name END AS name,
     SITE_ADDRESS=site_address("pl"),
     LOCKED=locked_tile("site", "pl"),
     SHOWN=shown("site", "pl"),
+    OWN_TAG=carries_own_tag("site_tags", "site_id", "site", "pl.id"),
 )
 _SITES_HEAD, _SITES_ACCESS = _cut(_VISIBLE_SITES, "_VISIBLE_SITES")
 #: The sites wall in pieces.

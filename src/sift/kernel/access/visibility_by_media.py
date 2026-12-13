@@ -139,7 +139,7 @@ _KEPT_ON: dict[str, tuple[str, str, tuple[tuple[str, ...], ...]]] = {
     "media_person": ("asset_people", "UPDATE", _PEOPLE_KEYS),
     "media_place": (
         "asset_locations",
-        "UPDATE OF asset_id, root_id, folder_id, status",
+        "UPDATE OF asset_id, root_id, folder_id",
         (("id",), ("root_id", "rel_path")),
     ),
     "media_has_people": ("asset_people", "UPDATE", _PEOPLE_KEYS),

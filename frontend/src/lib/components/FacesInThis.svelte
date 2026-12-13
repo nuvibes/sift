@@ -30,6 +30,8 @@
 		type Sighting
 	} from '$lib/people/faces.svelte';
 	import { goto } from '$app/navigation';
+	import { Note } from '$lib/components/common';
+	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
 	import { peopleNamed, people as peopleStore } from '$lib/people/people.svelte';
 	import { personRow } from '$lib/people/person-row';
 	import { faceVerbs, ONE_FACE_SAYS, oneFaceSays } from '$lib/components/faces/verbs';
@@ -56,6 +58,8 @@
 	let { id, seekable = false, onseek }: Props = $props();
 
 	let faces = $state<Sighting[]>([]);
+	/* False only for a file still waiting for its first look; no faces after one says nothing. */
+	let looked = $state(true);
 	let busy = $state(false);
 	let confirmRemove = $state(false);
 	let confirmAside = $state(false);
@@ -79,17 +83,19 @@
 
 	/**
 	 * Every verb for one face, as buttons on its card: name (an admin's), take a name off only
-	 * where the name is visible, open its group only while the pile still exists.
+	 * where the name is visible, open its group only while the pile still exists. A face with a
+	 * person on it is in no group by design, so that place goes to the person instead.
 	 */
 	function verbsFor(face: Sighting): Verb[] {
 		const grouped = groupOf(face);
+		const person = grouped ? null : face.person_id;
 		const aim = (act: () => void) => () => {
 			aimed = face;
 			act();
 		};
 		/* The ones a face cannot take are disabled with their reason, so presses stay in place. */
 		const why: Partial<Record<string, string>> = {
-			'show-group': grouped ? undefined : NOT_IN_A_GROUP,
+			'show-group': grouped ? undefined : turnedAway(face) ? TURNED : NOT_IN_A_GROUP,
 			undo: face.person_id ? undefined : NOT_NAMED
 		};
 		return faceVerbs({
@@ -104,6 +110,15 @@
 			setAside: aim(askOrSetAside),
 			remove: aim(askOrRemove)
 		}).map((verb) => {
+			if (verb.id === 'show-group' && person) {
+				return {
+					...verb,
+					label: SHOW_PERSON,
+					icon: 'person',
+					disabled: busy,
+					run: () => void goto(pageOf('person', person))
+				};
+			}
 			const cannot = why[verb.id];
 			return cannot === undefined
 				? { ...verb, disabled: busy }
@@ -144,6 +159,22 @@
 	const TURNED = 'Turned away from the camera';
 	const NOT_IN_A_GROUP = 'Not in a group';
 	const NOT_NAMED = 'Not named yet';
+	const SHOW_PERSON = 'Show this person';
+	const NOT_LOOKED = 'Not looked at for faces yet';
+
+	/* The file's own Run task press for Faces, where this account may press it. */
+	$effect(() => {
+		if (session.isAdmin) loadRunNowGroups();
+	});
+	const identify = $derived(
+		runNowGroups()
+			.filter((group) => group.family === 'identify')
+			.flatMap((group) =>
+				group.passes
+					.filter((pass) => pass.key === 'faces')
+					.map((pass) => ({ label: group.label, help: pass.help, key: pass.key }))
+			)[0] ?? null
+	);
 
 	/* The group a face waits in while it still exists, for every door onto it. */
 	function groupOf(face: Sighting): Sighting | null {
@@ -214,7 +245,7 @@
 	}
 
 	async function reload() {
-		faces = await facesOf(id);
+		({ faces, looked } = await facesOf(id));
 	}
 
 	async function takeTheNameOff() {
@@ -282,8 +313,9 @@
 		// Cleared before the request, or the last file's faces sit under the new picture.
 		const wanted = heldId;
 		faces = [];
+		looked = true;
 		void facesOf(wanted).then((found) => {
-			if (wanted === heldId) faces = found;
+			if (wanted === heldId) ({ faces, looked } = found);
 		});
 	});
 
@@ -452,6 +484,21 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	</Tooltip>
 {/snippet}
 
+{#if faces.length === 0 && !looked}
+	<!-- Never looked at is not the same as nobody found; the press is the file's own Run task. -->
+	<section class="faces unlooked" aria-label="Faces in this">
+		<Note>{NOT_LOOKED}</Note>
+		{#if identify && session.isAdmin}
+			{@const pass = identify}
+			<Tooltip label={pass.help} placement="top">
+				<Button tone="ghost" size="small" onclick={() => void runNow([id], pass.key)}
+					>{pass.label}</Button
+				>
+			</Tooltip>
+		{/if}
+	</section>
+{/if}
+
 {#if faces.length > 0}
 	<section class="faces" aria-label="Faces in this">
 		<Fold section summary="Who is in this" remember="sift.file.fold.faces" weight={450}>
@@ -519,6 +566,13 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
+	}
+
+	/* The sentence at the start, its press at the end. */
+	.unlooked {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
 	}
 
 	.strip {

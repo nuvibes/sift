@@ -19,8 +19,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_KEYS,
     ENTITY_SORT_SEEN,
     EntityNarrowing,
@@ -32,6 +30,7 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.catalog import made_by
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_photo_set
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
@@ -218,6 +217,7 @@ async def photo_set_facets(
     narrowed: Annotated[PhotoSetsNarrowing, Depends()],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_PHOTO_SET_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     person: Annotated[str | None, Query()] = None,
@@ -226,13 +226,12 @@ async def photo_set_facets(
     asset: Annotated[str | None, Query()] = None,
 ) -> FacetCounts:
     """What the photo sets this wall reaches are made of, along one dimension, with counts."""
-    if facet not in ENTITY_FACETS["photo_set"] or (
-        facet in ADMIN_ENTITY_FACETS and not viewer.is_admin
-    ):
+    if not entity_askable("photo_set", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.photo_set_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

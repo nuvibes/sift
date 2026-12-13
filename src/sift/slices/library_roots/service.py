@@ -331,10 +331,6 @@ class LibraryService:
         """The file at this path is readable now, or is gone. Either way the refusal is stale."""
         await self._say(_FORGET_REJECTION, (root_id, rel_path))
 
-    async def adopt_locations(self, folder: FolderRow) -> None:
-        """Give a folder row the present files directly in it that have no folder."""
-        await self._library.adopt_locations(folder)
-
     async def move_rejections(self, *, root_id: str, old_rel_path: str, new_rel_path: str) -> None:
         """A folder moved, so what it was refusing moved with it. See `_MOVE_REJECTIONS`."""
         prefix = old_rel_path + "/"

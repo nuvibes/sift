@@ -11,21 +11,23 @@ from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.access.visibility_tables import (
     _BYTES_NOT_SUMMED,
     _BYTES_SUMMED,
+    _ENTITY_COUNT_ROWS_ONE,
     _EVERY_ROW,
     _FILES_COUNTED,
+    _FILL_ENTITY_COUNTS,
     _MS_SUMMED,
     _ROWS_COUNTED,
     _STAGED_ROWS,
+    _USER_SCOPE,
     SCOPE,
     _filled,
 )
 
-# Copies, not files: a file with two copies under a folder occupies it twice. Missing copies do not
-# count.
-_COPIES_UNDER_FOLDERS = (
+# Each file under a folder once, whatever its copies there and their status: exactly the files
+# `in:` returns for the folder, which takes a file with any copy anywhere in its subtree.
+_FILES_UNDER_FOLDERS = (
     "(SELECT l.asset_id, an.ancestor_id AS folder_id"
-    "   FROM asset_locations l JOIN folder_ancestry an ON an.folder_id = l.folder_id"
-    "  WHERE l.status = 'present')"
+    "   FROM asset_locations l JOIN folder_ancestry an ON an.folder_id = l.folder_id)"
 )
 
 
@@ -133,11 +135,12 @@ _KERNEL_COUNTED: tuple[Counted, ...] = (
     Counted("loop", "loops", "id", "loops", "UPDATE OF id, asset_id", keys=(("id",),)),
     Counted(
         "folder",
-        _COPIES_UNDER_FOLDERS,
+        _FILES_UNDER_FOLDERS,
         "folder_id",
         "asset_locations",
-        "UPDATE OF asset_id, root_id, folder_id, status",
+        "UPDATE OF asset_id, root_id, folder_id",
         keys=(("id",), ("root_id", "rel_path")),
+        distinct=True,
         sized=True,
     ),
     *visibility_panel.kinds(),
@@ -181,6 +184,9 @@ PAIRED: tuple[tuple[str, str], ...] = (
 _LOOP_KIND = "loop"
 
 _SITE_KIND = "site"
+
+#: The kind the v29 step counted again, each file once under a folder.
+_FOLDER_KIND = "folder"
 
 #: Counted by the faces slice; named here because the wall listing the groups is the kernel's.
 WAITING_FACES_KIND = "pile"
@@ -229,6 +235,16 @@ def _each_kind(
         )
         for one in kinds
     ]
+
+
+_EVERY_USER = "SELECT id FROM users ORDER BY id"
+_DROP_ONE_USER_KIND = "DELETE FROM viewer_entity_counts WHERE user_id = ? AND kind = ?"
+
+
+def _one_user_kind_fill(one: Counted) -> str:
+    """One kind's counts for the User bound first, from that User's rows."""
+    rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, [one])
+    return _filled(_filled(_FILL_ENTITY_COUNTS, ROWS=rows), SCOPE=_USER_SCOPE, USER="?")
 
 
 def _every_kind_joined(template: str, kinds: Sequence[Counted]) -> str:

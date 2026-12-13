@@ -18,8 +18,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_KEYS,
     ENTITY_SORT_SEEN,
     EntityNarrowing,
@@ -29,6 +27,7 @@ from sift.kernel.access import (
     asks_disagreements,
     related_filter,
 )
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, RecognitionSeam, ReindexSeam
@@ -221,6 +220,7 @@ async def people_facets(
     waiting: Annotated[DisagreementSeam, Depends(_disagreement_seam)],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     tag: Annotated[str | None, Query()] = None,
@@ -231,13 +231,12 @@ async def people_facets(
     with_person: Annotated[str | None, Query()] = None,
 ) -> FacetCounts:
     """What the people this wall reaches are made of, along one dimension, with counts."""
-    if facet not in ENTITY_FACETS["person"] or (
-        facet in ADMIN_ENTITY_FACETS and not viewer.is_admin
-    ):
+    if not entity_askable("person", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.people_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

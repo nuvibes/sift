@@ -461,6 +461,215 @@ def test_a_concealed_folder_is_absent_from_the_column(client: TestClient, librar
         client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
 
+def _nested(client: TestClient, library: Library) -> dict[str, str]:
+    """`Bunnies` holding no file itself, `Bunnies/Images` the shared file and `Bunnies/Videos` the
+    private one, as second copies; and a top `Hutch` holding a third copy of the shared file."""
+    ids = {name: new_id() for name in ("Bunnies", "Images", "Videos", "Hutch")}
+    folders = [
+        (ids["Bunnies"], None, "Bunnies", "Bunnies"),
+        (ids["Images"], ids["Bunnies"], "Bunnies/Images", "Images"),
+        (ids["Videos"], ids["Bunnies"], "Bunnies/Videos", "Videos"),
+        (ids["Hutch"], None, "Hutch", "Hutch"),
+    ]
+    copies = [
+        (library.shared, "Images", "Bunnies/Images/a.mp4"),
+        (library.private, "Videos", "Bunnies/Videos/b.mp4"),
+        (library.shared, "Hutch", "Hutch/c.mp4"),
+    ]
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
+                (folder_id, library.root, parent, rel_path, name),
+            )
+            for folder_id, parent, rel_path, name in folders
+        ]
+        + [
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+                " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+                (new_id(), asset, library.root, ids[folder], rel_path, rel_path.rsplit("/")[-1]),
+            )
+            for asset, folder, rel_path in copies
+        ],
+    )
+    return ids
+
+
+def test_the_folder_box_finds_a_folder_holding_only_folders(
+    client: TestClient, library: Library
+) -> None:
+    """The box asks the server, over every folder, and a folder counts its subfolders' files, the
+    files choosing it returns; the list without the box counts a name's own files."""
+    _nested(client, library)
+    sign_in(client, "admin")
+
+    assert "Bunnies" not in _facets(client, "folder")
+    assert _column(client, "folder", match="unni") == [("Bunnies", 2)]
+    assert _reachable(client, q='in:"Bunnies"') == 2
+    assert _column(client, "folder", match="IMAGES") == [("Images", 1)]
+    assert _column(client, "folder", match="hutch", media="image") == []
+    assert _column(client, "folder", match="hutch", media="video") == [("Hutch", 1)]
+    assert _column(client, "folder", match="nothing like it") == []
+    # A blank box is the ordinary column.
+    assert _column(client, "folder", match=" ") == _column(client, "folder")
+
+
+def test_the_folder_box_tells_a_guest_only_the_folders_they_may_see(
+    client: TestClient, library: Library
+) -> None:
+    """A folder the guest may not see is never found, however its files reach them."""
+    ids = _nested(client, library)
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    shared = client.put(
+        "/api/sharing",
+        json={
+            "object_type": "folder",
+            "object_id": ids["Images"],
+            "subject_user_id": guest,
+            "effect": "share",
+        },
+    )
+    assert shared.status_code == 200, shared.text
+    sign_in(client, "guest")
+
+    assert _column(client, "folder", match="imag") == [("Images", 1)]
+    assert _column(client, "folder", match="bunnies") == []
+
+
+def test_only_a_column_of_names_is_searched(client: TestClient, library: Library) -> None:
+    sign_in(client, "admin")
+    refused = client.get("/api/assets/facets", params={"facet": "media", "match": "a"})
+    assert refused.status_code == 422
+    too_long = client.get("/api/assets/facets", params={"facet": "folder", "match": "a" * 101})
+    assert too_long.status_code == 422
+
+
+def _photo_set(client: TestClient, name: str, *asset_ids: str) -> str:
+    set_id = new_id()
+    made: list[tuple[str, tuple[object, ...]]] = [
+        ("INSERT INTO photo_sets (id, name, created_at) VALUES (?, ?, 0)", (set_id, name))
+    ]
+    write(
+        db_path(client),
+        made
+        + [
+            ("INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (?, ?)", (set_id, one))
+            for one in asset_ids
+        ],
+    )
+    return set_id
+
+
+def test_the_people_box_finds_a_person_below_the_values_held(
+    client: TestClient, library: Library
+) -> None:
+    """Typed text reaches every person, not the top of the column, and each counts what choosing
+    it returns: unfiltered from the kept counts, per kind, and under another filter."""
+    elina = _a_person(client, "Elina Sorrel")
+    esme = _a_person(client, "Esme Wrenfield")
+    for asset in (library.shared, library.private):
+        _filed_by(client, asset, elina, None)
+    _filed_by(client, library.private, esme, None)
+    sign_in(client, "admin")
+
+    assert _facets(client, "people", limit="1") == {elina: 2}
+    assert _column(client, "people", match="wren", limit="1") == [(esme, 1)]
+    assert _reachable(client, q=f"people:{esme}") == 1
+    assert _column(client, "people", match="SORREL") == [(elina, 2)]
+    assert _column(client, "people", match="e", limit="1") == [(elina, 2)]
+    assert _column(client, "people", match="e", media="video") == [(elina, 2), (esme, 1)]
+    assert _column(client, "people", match="wren", q=f"people:{elina}") == [(esme, 1)]
+    assert _column(client, "people", match="wren", q="tags:any") == []
+    assert _column(client, "people", match="nobody of that name") == []
+    labels = client.get("/api/assets/facets", params={"facet": "people", "match": "wren"})
+    assert labels.json()["values"][0]["label"] == "Esme Wrenfield"
+
+
+def test_the_photo_sets_box_finds_a_set_below_the_values_held(
+    client: TestClient, library: Library
+) -> None:
+    """Two sets of one name are one row counting each file once, as choosing the name does."""
+    _photo_set(client, "dunes", library.shared, library.private)
+    _photo_set(client, "harbour", library.private)
+    _photo_set(client, "harbour", library.private, library.shared)
+    _photo_set(client, "harbourside", library.shared)
+    sign_in(client, "admin")
+
+    assert _facets(client, "photo_sets", limit="1") == {"dunes": 2}
+    assert _column(client, "photo_sets", match="RBOURS", limit="1") == [("harbourside", 1)]
+    assert _column(client, "photo_sets", match="harb") == [("harbour", 2), ("harbourside", 1)]
+    assert _reachable(client, q='photo_sets:"harbour"') == 2
+    assert _column(client, "photo_sets", match="harb", media="video") == [
+        ("harbour", 2),
+        ("harbourside", 1),
+    ]
+    assert _column(client, "photo_sets", match="harb", q="photo_sets:dunes") == [
+        ("harbour", 2),
+        ("harbourside", 1),
+    ]
+
+
+def test_a_searched_column_tells_a_guest_only_the_names_they_may_see(
+    client: TestClient, library: Library
+) -> None:
+    """A person whose files are all kept from the guest is never found by typing."""
+    elina = _a_person(client, "Elina Sorrel")
+    esme = _a_person(client, "Esme Wrenfield")
+    _filed_by(client, library.shared, elina, None)
+    _filed_by(client, library.private, esme, None)
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    share(client, library.shared, guest)
+    sign_in(client, "guest")
+
+    assert _column(client, "people", match="e") == [(elina, 1)]
+    assert _column(client, "people", match="wren") == []
+    assert _column(client, "people", match="wren", media="video") == []
+
+
+def test_a_hidden_name_stays_out_of_the_search_with_hidden_shut(
+    client: TestClient, library: Library
+) -> None:
+    """Behind a shut vault's placeholders a hidden tag's files still count, its name never."""
+    _tag(client, library.private, "private-notes")
+    _tag(client, library.shared, "private-beach")
+    user_id = sign_in(client, "admin")
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO tag_user_state (tag_id, user_id, hidden, hidden_at, updated_at)"
+                " VALUES (?, ?, 1, 0, 0)",
+                (_tag_id(client, "private-notes"), user_id),
+            )
+        ],
+    )
+
+    def viewer(show_hidden: bool) -> Viewer:
+        return Viewer(
+            id=user_id,
+            role=Role.ADMIN,
+            show_hidden=show_hidden,
+            concealment=Concealment.PLACEHOLDER,
+        )
+
+    client.app.dependency_overrides[current_viewer] = lambda: viewer(False)  # type: ignore[attr-defined]
+    try:
+        shut = _column(client, "tags", match="private")
+        shut_video = _column(client, "tags", match="private", media="video")
+        client.app.dependency_overrides[current_viewer] = lambda: viewer(True)  # type: ignore[attr-defined]
+        opened = _column(client, "tags", match="notes")
+    finally:
+        client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
+
+    assert shut == [("private-beach", 1)]
+    assert shut_video == [("private-beach", 1)]
+    assert opened == [("private-notes", 1)]
+
+
 # --- sharing ------------------------------------------------------------------------------------
 #
 # The one dimension that describes the person running Sift rather than the media. Its counts are of
@@ -1058,6 +1267,25 @@ def test_a_network_counts_every_label_under_it_and_carries_its_name(
     assert rows == [{"value": network, "count": 2, "label": "Tidecrest"}]
     # The row IS the filter: everything under the network, the network's own files included.
     assert _reachable(client, q=f"network:{network}") == 2
+
+
+def test_the_network_box_finds_a_network_by_its_name_and_counts_its_labels(
+    client: TestClient, library: Library
+) -> None:
+    """Searched by the network's own name, with every file under it, as its row counts."""
+    sign_in(client, "admin")
+    network = _site(client, "Tidecrest")
+    label = _site(client, "Tidecrest Blue", network)
+    _posted_on(client, library.shared, label, "one")
+    _posted_on(client, library.private, network, "two")
+
+    found = client.get("/api/assets/facets", params={"facet": "network", "match": "DECR"})
+    assert found.json()["values"] == [{"value": network, "count": 2, "label": "Tidecrest"}]
+    assert _column(client, "network", match="blue") == []
+    assert _column(client, "network", match="tide", media="video") == [(network, 2)]
+    assert _column(client, "network", match="tide", media="image") == []
+    assert _column(client, "sites", match="blue") == [("Tidecrest Blue", 1)]
+    assert _column(client, "sites", match="blue", q="tags:none") == [("Tidecrest Blue", 1)]
 
 
 def test_two_people_with_one_name_are_two_rows_each_counting_its_own_wall(

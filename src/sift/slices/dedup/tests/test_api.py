@@ -946,6 +946,67 @@ def test_reclaim_names_each_copy_by_its_full_path_for_an_admin(client: TestClien
     )
 
 
+def _seed_archive_member(client: TestClient, archive: str, *, listed: bool) -> tuple[str, str]:
+    """A near-duplicate pair whose first file is a member of `archive`, and the same file twice
+    over for reclaim; the archive's folder has a row only when `listed`."""
+    first, second = seed_near_duplicate(client)
+    member = f"{archive}/inside/clip.jpg"
+    statements: list[tuple[str, tuple[object, ...]]] = [
+        (
+            "UPDATE asset_locations SET rel_path = ?, archive_rel_path = ?, member_path = ? "
+            "WHERE asset_id = ?",
+            (member, archive, "inside/clip.jpg", first),
+        ),
+        (
+            "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename, "
+            "size_bytes, first_seen_at, last_seen_at) SELECT ?, ?, root_id, folder_id, ?, ?, "
+            "size_bytes, first_seen_at + 1, last_seen_at FROM asset_locations WHERE asset_id = ?",
+            (new_id(), first, "plain.jpg", "plain.jpg", first),
+        ),
+    ]
+    folder = archive.rpartition("/")[0]
+    if listed and folder:
+        statements.append(
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) "
+                "SELECT ?, root_id, NULL, ?, ? FROM folders WHERE rel_path = ''",
+                (new_id(), folder, folder),
+            )
+        )
+    write(db_path(client), statements)
+    return first, second
+
+
+def test_an_archive_member_is_named_with_its_archive_on_both_dedup_screens(
+    client: TestClient,
+) -> None:
+    first, _second = _seed_archive_member(client, "Trips/day.zip", listed=True)
+    sign_in(client, "admin")
+    scan(client)
+
+    group = client.get("/api/dedup/groups").json()["groups"][0]
+    where = {one["id"]: one["where"] for one in group["files"]}[first]
+    assert where == os.sep.join(["/library/videos", "Trips", "day.zip", "inside", "clip.jpg"])
+    copies = client.get("/api/reclaim").json()["assets"][0]["copies"]
+    assert os.sep.join(["/library/videos", "Trips", "day.zip", "inside", "clip.jpg"]) in {
+        copy["path"] for copy in copies
+    }
+
+
+def test_an_archive_in_a_folder_the_reader_may_not_see_is_not_named(client: TestClient) -> None:
+    first, _second = _seed_archive_member(client, "Trips/day.zip", listed=False)
+    sign_in(client, "admin")
+    scan(client)
+
+    group = client.get("/api/dedup/groups").json()["groups"][0]
+    where = {one["id"]: one["where"] for one in group["files"]}[first]
+    assert where == os.sep.join(["/library/videos", "...", "clip.jpg"])
+    copies = client.get("/api/reclaim").json()["assets"][0]["copies"]
+    paths = {copy["path"] for copy in copies}
+    assert os.sep.join(["/library/videos", "...", "clip.jpg"]) in paths
+    assert not any("day.zip" in path for path in paths)
+
+
 def test_an_exact_duplicate_is_absent_from_the_queue(client: TestClient) -> None:
     """The distinction, over HTTP: it is in reclaim, and it is not a question."""
     seed_exact_duplicate(client)

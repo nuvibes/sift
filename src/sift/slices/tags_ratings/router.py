@@ -24,8 +24,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_KEYS,
     ENTITY_SORT_SEEN,
     EntityNarrowing,
@@ -38,6 +36,7 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_tag
 from sift.kernel.changes import AssetOpinion
@@ -280,6 +279,7 @@ async def tag_facets(
     waiting: Annotated[DisagreementSeam, Depends(_disagreement_seam)],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_TAG_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     person: Annotated[str | None, Query()] = None,
@@ -292,11 +292,12 @@ async def tag_facets(
 
     Declared before `/tags/{tag_id}`, which would otherwise read this address as a tag's id.
     """
-    if facet not in ENTITY_FACETS["tag"] or (facet in ADMIN_ENTITY_FACETS and not viewer.is_admin):
+    if not entity_askable("tag", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.tag_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

@@ -75,6 +75,7 @@ from sift.kernel.jobs.pacing import (
     _stretches,
 )
 from sift.kernel.jobs.pacing import priced as priced
+from sift.kernel.jobs.rollup import RunOpens
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
 from sift.kernel.jobs.run_records import RunReads, run_record
 from sift.kernel.jobs.run_records import RunRecord as RunRecord
@@ -259,6 +260,8 @@ class Ledger(RunReads):
         self._version = version
         self._families: dict[str, Family] = dict(families_of or {})
         self._open: dict[Family, Run] = {}
+        #: How often each run opened each file, said in its `ledger.run_finished`.
+        self._opens = RunOpens()
         self._settings: dict[str, object] = {}
         # The newest seconds a worker spent on one item, by type and kind and by type over kinds.
         self._priced: dict[Key, deque[float]] = {}
@@ -342,6 +345,12 @@ class Ledger(RunReads):
         if requested_by is not None:
             run.pressed_for.update(made)
         return run
+
+    def opened(self, job_type: str, asset_id: str | None, opens: int, path: str | None) -> None:
+        """A job opened its file `opens` times, tallied to its family's open run."""
+        run = self._open.get(self.family_of(job_type))
+        if run is not None:
+            self._opens.add(run.id, asset_id, job_type, opens, path)
 
     def finished(
         self,
@@ -512,6 +521,7 @@ class Ledger(RunReads):
                 stopped=run.stopped,
                 # The score of its `ledger.said` lines, to be checked against them.
                 **(run.scored or {}),
+                **self._opens.said(run.id),
             )
             # A pass over the library just ended, so the planner's counts are furthest from the
             # truth; every pass drains through here, and `OTHER` moves no table's counts.

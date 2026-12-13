@@ -23,8 +23,6 @@ from fastapi import (
 
 from sift.kernel import wiring
 from sift.kernel.access import (
-    ADMIN_ENTITY_FACETS,
-    ENTITY_FACETS,
     ENTITY_SORT_KEYS,
     ENTITY_SORT_SEEN,
     NO_FILTER,
@@ -41,6 +39,7 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.access.catalog import made_by
+from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_collection
 from sift.kernel.access.repository.asset_orders import ordering_for
@@ -268,6 +267,7 @@ async def collection_facets(
     narrowed: Annotated[CollectionsNarrowing, Depends()],
     facet: Annotated[str, Query()],
     limit: Annotated[int, Query(ge=1, le=200)] = 24,
+    match: Annotated[str | None, Query(max_length=ENTITY_MATCH_LENGTH)] = None,
     prefix: Annotated[str, Query(max_length=MAX_COLLECTION_NAME)] = "",
     anywhere: Annotated[bool, Query()] = False,
     person: Annotated[str | None, Query()] = None,
@@ -281,13 +281,12 @@ async def collection_facets(
 
     Declared before `/collections/{collection_id}`, which would otherwise read this as an id.
     """
-    if facet not in ENTITY_FACETS["collection"] or (
-        facet in ADMIN_ENTITY_FACETS and not viewer.is_admin
-    ):
+    if not entity_askable("collection", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"unknown facet {facet!r}")
     counted = await access.collection_facets(
         viewer,
         facet,
+        match=match,
         limit=limit,
         prefix=prefix,
         anywhere=anywhere,

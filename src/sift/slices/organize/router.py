@@ -112,7 +112,11 @@ async def options(
     if located := await organizer.copies(asset_id, actor=viewer):
         said = await wiring.whereabouts(request, viewer)
         copies = [
-            OrganizeCopy(location_id=one.id, path=said.of(one.root_id, one.rel_path), reason=why)
+            OrganizeCopy(
+                location_id=one.id,
+                path=said.of(one.root_id, one.rel_path, one.archive_rel_path),
+                reason=why,
+            )
             for one, why in located
         ]
     if len(located) > 1:

@@ -80,7 +80,7 @@ def test_a_symlink_on_a_share_is_refused(tmp_path: Path, monkeypatch: pytest.Mon
 
 @WINDOWS_ONLY
 def test_a_local_root_is_still_resolved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A junction a folder deep is caught by resolving, which a local disk answers at once."""
+    """A junction a folder deep is caught by resolving, which a local disk answers immediately."""
     root = tmp_path / "root"
     root.mkdir()
     outside = tmp_path / "outside"

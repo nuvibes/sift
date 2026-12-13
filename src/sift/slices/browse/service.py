@@ -16,7 +16,10 @@ from collections.abc import Awaitable, Callable, Hashable, Mapping, Sequence
 from pathlib import Path
 
 from sift.kernel.access import (
+    ADMIN_FACETS,
     DEFAULT_SORT,
+    FACETS,
+    FACETS_RENAMED,
     NO_FILTER,
     AssetFilter,
     AssetPage,
@@ -26,11 +29,13 @@ from sift.kernel.access import (
     ServedDerivative,
     Viewer,
 )
+from sift.kernel.access.repository.asset_facets import SEARCHED_NAMES, folders_named
 from sift.kernel.access.repository.read_files import WordMatches, words_of
 from sift.kernel.access.repository.read_one_file import FileRecord
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce, current_mark, telling, who_may_see_a_file
 from sift.kernel.content import (
+    MAX_NAME_LENGTH,
     Asset,
     AssetUserState,
     ContentStore,
@@ -59,6 +64,17 @@ RECORD_FIELDS = (
     "site_code",
     "music",
 )
+
+#: The longest text the Folder column's search takes: a folder name's own limit.
+MATCH_LENGTH = MAX_NAME_LENGTH
+
+
+def askable(facet: str, viewer: Viewer, match: str | None) -> bool:
+    """Whether this viewer may ask about a dimension: one that exists, an admin's only for an
+    admin, and searched by name only where its values are names (`SEARCHED_NAMES`, the folders)."""
+    if facet not in FACETS or (facet in ADMIN_FACETS and not viewer.is_admin):
+        return False
+    return match is None or facet == FACETS_RENAMED["folder"] or facet in SEARCHED_NAMES
 
 
 #: How far to walk from where the draw landed, so a library of placeholders cannot spin.
@@ -185,8 +201,30 @@ class BrowseService:
         asset_filter: AssetFilter,
         hidden_only: bool,
         limit: int,
+        match: str | None = None,
     ) -> list[FacetCount]:
-        """How many files this query reaches carry each value of one dimension, cached."""
+        """How many files this query reaches carry each value of one dimension, cached. With
+        `match`, the values whose name holds it: a folder counted with everything below it."""
+        if match is not None and match.strip() and facet in SEARCHED_NAMES:
+            return await self._access.facet_names_matched(
+                viewer,
+                facet,
+                match,
+                asset_filter=asset_filter,
+                hidden_only=hidden_only,
+                limit=limit,
+                words=await self._words(viewer, asset_filter),
+            )
+        if match is not None and match.strip():
+            named = folders_named(await self._access.visible_folders(viewer), match, viewer)
+            return await self._access.folder_names_counted(
+                viewer,
+                named,
+                asset_filter=asset_filter,
+                hidden_only=hidden_only,
+                limit=limit,
+                words=await self._words(viewer, asset_filter),
+            )
         key = await self._facet_key(viewer, facet, asset_filter, hidden_only, limit)
 
         async def count() -> list[FacetCount]:

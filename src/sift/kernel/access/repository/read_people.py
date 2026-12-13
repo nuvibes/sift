@@ -10,10 +10,8 @@ from dataclasses import dataclass
 from sift.kernel.access.constraints import (
     NO_FILTER,
     NO_NARROWING,
-    AllOf,
     AssetFilter,
     EntityNarrowing,
-    Where,
 )
 from sift.kernel.access.repository.core import _POINT_WHERE, RepositoryCore
 from sift.kernel.access.repository.entities import (
@@ -34,7 +32,12 @@ from sift.kernel.access.repository.views import (
     _like_prefix,
     _suggested,
 )
-from sift.kernel.access.repository.walls import _one_seam, plain_order
+from sift.kernel.access.repository.walls import (
+    _one_seam,
+    only_values_of,
+    own_tags_of,
+    plain_order,
+)
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
@@ -49,15 +52,7 @@ def username_sites_of(asset_filter: AssetFilter) -> str | None:
     condition and nothing else, or None: anything else falls back to files, which can only show
     fewer people, never more.
     """
-    node = asset_filter.where
-    # The one condition, bare or the only part of an AllOf (what `related_filter` builds).
-    leaf = node.parts[0] if isinstance(node, AllOf) and len(node.parts) == 1 else node
-    if not (isinstance(leaf, Where) and leaf.key == "sites" and leaf.values):
-        return None
-    # ...and nothing else set anywhere: the same filter rebuilt from that condition alone.
-    if asset_filter != AssetFilter(where=node):
-        return None
-    return json.dumps([str(one) for one in leaf.values])
+    return only_values_of(asset_filter, "sites")
 
 
 #: A handful of people by id, as the unfiltered People wall draws them, off the stored counts, each
@@ -117,6 +112,7 @@ class PeopleReads(RepositoryCore):
         site_id: str | None = None,
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
+        match: str | None = None,
     ) -> list[FacetCount]:
         """What the people on this wall are made of, along one dimension, under every filtering
         the listing takes, so the panel describes the wall as it is being looked at."""
@@ -125,6 +121,7 @@ class PeopleReads(RepositoryCore):
             facet,
             asset_filter=asset_filter,
             narrowing=narrowing,
+            match=match,
             params=self._person_params(
                 viewer,
                 person_id=None,
@@ -181,7 +178,9 @@ class PeopleReads(RepositoryCore):
             people_query(
                 where,
                 narrowed,
-                plain=plain_order(params, "person_id", "person_ids", "site_id", "username_sites"),
+                plain=plain_order(
+                    params, "person_id", "person_ids", "site_id", "username_sites", "own_tags"
+                ),
             ),
             bound | picked | params,
         )
@@ -224,6 +223,9 @@ class PeopleReads(RepositoryCore):
             # there. Off the same filter the statement filters by, so no caller can bind one and
             # not the other. See `username_sites_of`.
             "username_sites": username_sites_of(asset_filter),
+            # ...and one filtered to one tag, the people carrying it themselves. See
+            # `own_tags_of`.
+            "own_tags": own_tags_of(asset_filter),
             "prefix": prefix,
             "like": _like_anywhere(prefix) if anywhere else _like_prefix(prefix),
             "entity_sort": _entity_sort(sort),

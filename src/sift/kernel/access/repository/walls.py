@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
-from sift.kernel.access.constraints import PREDICATES
+from sift.kernel.access.constraints import PREDICATES, AllOf, AssetFilter, Where
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.db import PointRead, point_read
 
@@ -148,6 +149,50 @@ _SHOWN = (
 def shown(kind: str, row: str) -> str:
     """Where a typed name is tried: `kind` as the stored counts name it, `row` its alias."""
     return _SHOWN.format(kind=kind, row=row)
+
+
+#: Whether a row carrying a tag itself is one of the tag's rows: the plain wall's rule for it (an
+#: admin sees every row, anybody else one with a file they may see), so a tag names no other row.
+_TAG_SHOWS = (
+    "(:is_admin = 1 OR EXISTS (SELECT 1 FROM viewer_entity_counts te"
+    " WHERE te.user_id = :viewer AND te.kind = '{kind}' AND te.object_id = {row}"
+    " AND te.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE te.concealed END > 0))"
+)
+
+
+def tag_shows(kind: str, row: str) -> str:
+    """That rule for `kind`, `row` its id column."""
+    return _TAG_SHOWS.format(kind=kind, row=row)
+
+
+#: Its arm in a wall's membership test; `:own_tags` (`own_tags_of`) is NULL on every other wall.
+_OWN_TAG = (
+    "OR (:own_tags IS NOT NULL AND EXISTS (SELECT 1 FROM {table} ot"
+    " WHERE ot.{column} = {row} AND ot.tag_id IN (SELECT value FROM json_each(:own_tags)))"
+    " AND {shows})"
+)
+
+
+def carries_own_tag(table: str, column: str, kind: str, row: str) -> str:
+    """That arm over the link `table` and its `column`."""
+    return _OWN_TAG.format(table=table, column=column, row=row, shows=tag_shows(kind, row))
+
+
+def only_values_of(asset_filter: AssetFilter, key: str) -> str | None:
+    """What a filter names under `key` as a JSON array, when one such condition is all it is; else
+    None, and the wall falls back to files, which can only show fewer rows."""
+    node = asset_filter.where
+    leaf = node.parts[0] if isinstance(node, AllOf) and len(node.parts) == 1 else node
+    if not (isinstance(leaf, Where) and leaf.key == key and leaf.values):
+        return None
+    if asset_filter != AssetFilter(where=node):
+        return None
+    return json.dumps([str(one) for one in leaf.values])
+
+
+def own_tags_of(asset_filter: AssetFilter) -> str | None:
+    """The one tag a wall is narrowed to (`tag_shows`)."""
+    return only_values_of(asset_filter, "tags")
 
 
 # The filter seam narrows a wall to a set of files after every rule: it cannot widen it.

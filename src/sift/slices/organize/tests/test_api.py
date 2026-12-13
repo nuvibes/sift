@@ -107,6 +107,28 @@ def seed(
     )
 
 
+def test_an_archive_members_copy_is_named_with_its_archive(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    seed(client, library, tmp_path, rel_path="day.zip/clip.mp4")
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [
+            (
+                "UPDATE asset_locations SET archive_rel_path = ?, member_path = ? "
+                "WHERE asset_id = ?",
+                ("day.zip", "clip.mp4", ASSET_ID),
+            )
+        ],
+    )
+    sign_in(client, "admin")
+
+    (copy,) = client.get(f"/api/assets/{ASSET_ID}/organize").json()["copies"]
+
+    assert copy["path"].replace("\\", "/").endswith("/day.zip/clip.mp4")
+    assert "..." not in copy["path"]
+
+
 # --- renaming -------------------------------------------------------------------------------
 
 

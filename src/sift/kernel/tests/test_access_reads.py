@@ -10,6 +10,7 @@ import json
 import re
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -40,6 +41,7 @@ from sift.kernel.access.related import related_filter
 from sift.kernel.access.repository import ENTITY_SORT_SEEN, MAX_PAGE_SIZE
 from sift.kernel.access.repository.entities import _entity_sort
 from sift.kernel.access.repository.read_people import username_sites_of
+from sift.kernel.access.repository.walls import own_tags_of
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, DerivativeKind
 from sift.kernel.db import Database
@@ -331,6 +333,118 @@ async def test_a_site_s_people_are_the_people_with_a_file_or_a_username_there(
 
     await hide(temp_db, "site", label, actors.admin.id)
     assert await people(actors.admin) == everyone - {bare, labelled}
+
+
+def test_a_wall_is_a_tag_s_people_only_when_the_tag_is_all_it_is_narrowed_to() -> None:
+    """The twin of the Site's binding: one bare `tags` condition, or nothing."""
+    tag = new_id()
+    assert own_tags_of(related_filter(tag=tag)) == json.dumps([tag])
+    assert own_tags_of(NO_FILTER) is None
+    assert own_tags_of(related_filter(tag=tag, site=new_id())) is None
+    assert own_tags_of(related_filter(site=new_id())) is None
+    worded = AssetFilter(where=AllOf((Where("tags", (tag,)),)), text="lantern")
+    assert own_tags_of(worded) is None
+
+
+async def test_a_tag_s_people_are_the_people_on_its_files_or_carrying_it_themselves(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """A tag's People tab and People cell: a file carrying it, OR the tag on the person itself.
+
+    Held to the People wall's own rule: an admin is shown a tagged person with no files, anybody
+    else only one with a file they may see, so a tag never names a person a guest is not shown.
+    A person reached both ways is one person.
+    """
+    own = new_id()
+    await temp_db.execute(
+        "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+        (own, "own", sort_key("own")),
+    )
+    bare, seen = new_id(), new_id()
+    for person_id, name in ((bare, "Bryn Calloway"), (seen, "Fenn Marchetti")):
+        await temp_db.execute(
+            "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+            (person_id, name, sort_key(name)),
+        )
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.loose, seen)
+    )
+    for person_id, tag_id in ((bare, own), (seen, own), (world.person, world.tag)):
+        await temp_db.execute(
+            "INSERT INTO person_tags (person_id, tag_id) VALUES (?, ?)", (person_id, tag_id)
+        )
+
+    async def people(viewer: Viewer, tag: str) -> set[str]:
+        wall = await access.suggest_people(viewer, limit=50, asset_filter=related_filter(tag=tag))
+        listed = {one.id for one in wall.items}
+        assert wall.total == len(listed)
+        cell = (await access.card_counts(viewer, "tag", [tag]))[tag]["people"]
+        assert cell == len(listed), "the card and the tab disagreed"
+        return listed
+
+    # A guest with no share is shown nobody through a tag, by list or by count.
+    assert await people(actors.guest, own) == set()
+    assert await people(actors.admin, own) == {bare, seen}
+    assert await people(actors.admin, world.tag) == {world.person}
+    await access.grant(ObjectType.GLOBAL, None, actors.guest.id, Effect.SHARE)
+    assert await people(actors.guest, own) == {seen}
+
+    await hide(temp_db, "person", seen, actors.admin.id)
+    assert await people(actors.admin, own) == {bare}
+    assert await people(replace(actors.admin, show_hidden=True), own) == {bare, seen}
+
+
+@pytest.mark.parametrize(
+    ("kind", "cell"),
+    [("site", "sites"), ("collection", "collections"), ("photo_set", "photo_sets")],
+)
+async def test_a_tag_s_sites_collections_and_photo_sets_count_the_ones_carrying_it(
+    kind: str, cell: str, access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """The same two halves for every other kind a tag can be put on: an empty one carrying the tag
+    reaches an admin only, one with a file reaches a guest who may see that file, and one reached
+    both ways is one row, on the tab and on the card alike."""
+    own = new_id()
+    await temp_db.execute(
+        "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+        (own, "own", sort_key("own")),
+    )
+    filled, empty = world.object_id(kind), new_id()
+    made = {
+        "site": "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, 'e', 'e', 0)",
+        "collection": "INSERT INTO collections (id, name, name_sort, created_at)"
+        " VALUES (?, 'e', 'e', 0)",
+        "photo_set": "INSERT INTO photo_sets (id, name, name_sort, origin, created_at)"
+        " VALUES (?, 'e', 'e', 'manual', 0)",
+    }
+    await temp_db.execute(made[kind], (empty,))
+    linked = {
+        "site": "INSERT INTO site_tags (site_id, tag_id) VALUES (?, ?)",
+        "collection": "INSERT INTO collection_tags (collection_id, tag_id) VALUES (?, ?)",
+        "photo_set": "INSERT INTO photo_set_tags (photo_set_id, tag_id) VALUES (?, ?)",
+    }
+    for row_id, tag_id in ((filled, own), (empty, own), (filled, world.tag)):
+        await temp_db.execute(linked[kind], (row_id, tag_id))
+
+    async def rows(viewer: Viewer, tag: str) -> set[str]:
+        narrowed = related_filter(tag=tag)
+        if kind == "site":
+            wall: Any = await access.list_sites(viewer, limit=50, asset_filter=narrowed)
+        elif kind == "collection":
+            wall = await access.list_collections(viewer, limit=50, asset_filter=narrowed)
+        else:
+            wall = await access.list_photo_sets(viewer, limit=50, asset_filter=narrowed)
+        listed = {one.id for one in wall.items}
+        assert wall.total == len(listed)
+        counted = (await access.card_counts(viewer, "tag", [tag]))[tag][cell]
+        assert counted == len(listed), "the card and the tab disagreed"
+        return listed
+
+    assert await rows(actors.guest, own) == set()
+    assert await rows(actors.admin, own) == {filled, empty}
+    assert filled in await rows(actors.admin, world.tag)
+    await access.grant(ObjectType.GLOBAL, None, actors.guest.id, Effect.SHARE)
+    assert await rows(actors.guest, own) == {filled}
 
 
 @pytest.mark.parametrize("case", VAULT_CASES, ids=[case.name for case in VAULT_CASES])

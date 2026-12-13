@@ -1362,6 +1362,20 @@ async def test_a_run_is_scored_when_it_ends_and_its_report_says_how_right_it_was
     assert "time left" not in unscored and "other work" not in unscored
 
 
+async def test_a_run_s_last_line_says_how_often_it_opened_the_same_file(ledger: Ledger) -> None:
+    ledger.opened("probe", "A", 1, "/lib/a.jpg")  # before any run: nobody's
+    ledger.started("probe")
+    for opens in (1, 2):
+        ledger.opened("probe", "A", opens, "/lib/a.jpg")
+    ledger.opened("probe", "B", 1, "/lib/b.jpg")
+    with capture_logs() as logs:
+        await ledger.settle({}, settings={})
+    (ended,) = [one for one in logs if one["event"] == "ledger.run_finished"]
+    opened = ended["opened"]
+    assert (opened["once"], opened["three_or_more"], opened["by_kind"]) == (1, 1, {"probe": 4})
+    assert opened["most"] == [{"asset_id": "A", "opens": 3, "path": "/lib/a.jpg"}]
+
+
 async def test_a_run_is_scored_against_when_its_work_ended_not_when_its_batch_closed(
     ledger: Ledger, temp_db: Database
 ) -> None:

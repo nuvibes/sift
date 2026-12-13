@@ -276,6 +276,29 @@ def test_one_worker_serves_asks_in_turn_when_the_pool_is_full() -> None:
         single.stop()
 
 
+def test_a_wait_for_a_free_worker_is_filed_to_the_job_that_waited() -> None:
+    from sift.kernel.log import JobCost, costing
+
+    single = StepPool(1)
+    costs = [JobCost(), JobCost()]
+
+    def ask(cost: JobCost) -> None:
+        with costing(cost):
+            single.run(ASLEEP, None, {"seconds": 0.3})
+
+    try:
+        single.run(ASLEEP, None, {"seconds": 0})
+        asks = [threading.Thread(target=ask, args=(one,)) for one in costs]
+        for one in asks:
+            one.start()
+        for one in asks:
+            one.join(60)
+        waited = sorted(one.summary()["step_wait_ms"] for one in costs)
+        assert waited[0] < 100 and waited[1] >= 200
+    finally:
+        single.stop()
+
+
 def test_a_wait_for_a_worker_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(steps, "WAIT_FOR_A_WORKER_SECONDS", 0.2)
     full = StepPool(0)

@@ -53,6 +53,13 @@ class SightingView(Wire):
     turned: bool = False
 
 
+class FacesInFile(Wire):
+    """A file's faces, and whether it was looked at."""
+
+    faces: list[SightingView] = Field(default=[])
+    looked: bool = True
+
+
 class GroupCard(Wire):
     """A pile of faces that resemble each other; `size` counts what this viewer may see."""
 

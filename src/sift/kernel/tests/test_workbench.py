@@ -504,7 +504,7 @@ async def test_the_board_keeps_a_bounded_number_of_summaries(bus: ChangeBus) -> 
     assert len(bench._kept) == KEPT_SUMMARIES
 
 
-# --- the board answered at once ------------------------------------------------------------------
+# --- the board answered immediately ------------------------------------------------------------------
 
 
 class Gated(FakeQueue):

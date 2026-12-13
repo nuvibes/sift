@@ -1049,6 +1049,30 @@ async def test_a_capped_type_stops_being_claimed_once_it_is_at_its_limit(
 
     assert await job_queue.claim(WORKER, limits={"transcode": 1}) is not None
     assert await job_queue.claim(OTHER_WORKER, limits={"transcode": 1}) is None
+    # It says why, for the workers' minute line, from what the claim already knew.
+    assert job_queue.held_by == {"transcode": "cap"} and job_queue.claim_stopped is None
+
+
+def test_a_claim_names_every_kind_it_passed_over_and_why() -> None:
+    from sift.kernel.jobs.queue_claim import _held_by
+    from sift.kernel.jobs.switchboard import QuietHold
+
+    closed = QuietHold(open=False, types=frozenset({"nightly", "scan"}))
+    held = _held_by({"probe": 0, "transcode": 1}, {"probe", "transcode"}, {"scan"}, closed)
+    assert held == {"nightly": "quiet_hours", "scan": "not_ready", "probe": "paused"} | {
+        "transcode": "cap"
+    }
+    assert _held_by({}, set(), set(), QuietHold(open=True, types=frozenset({"nightly"}))) == {}
+
+
+async def test_a_claim_that_could_take_nothing_at_all_says_so(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(job_queue._db, "damage", SimpleNamespace(writing_stopped=True))
+    assert await job_queue.claim(WORKER) is None
+    assert job_queue.claim_stopped == "writing_stopped"
 
 
 @pytest.mark.integration

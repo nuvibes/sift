@@ -35,7 +35,7 @@ from sift.kernel.access.repository.views import (
     _site_from_row,
     _username_from_row,
 )
-from sift.kernel.access.repository.walls import plain_order
+from sift.kernel.access.repository.walls import own_tags_of, plain_order
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
@@ -54,6 +54,7 @@ class SiteReads(RepositoryCore):
         parent: str | None = None,
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
+        match: str | None = None,
     ) -> list[FacetCount]:
         """What the sites on this wall are made of, along one dimension. See `people_facets`."""
         return await self._entity_facets(
@@ -61,6 +62,7 @@ class SiteReads(RepositoryCore):
             facet,
             asset_filter=asset_filter,
             narrowing=narrowing,
+            match=match,
             params=self._site_params(
                 viewer,
                 site_id=None,
@@ -321,7 +323,9 @@ class SiteReads(RepositoryCore):
             count_narrowed=count_narrowed,
         )
         rows = await self._db.fetch_all(
-            sites_query(where, narrowed, plain=plain_order(params, "site_id", "parent_id")),
+            sites_query(
+                where, narrowed, plain=plain_order(params, "site_id", "parent_id", "own_tags")
+            ),
             bound | picked | params,
         )
         total = int(rows[0]["total_count"]) if rows else 0
@@ -352,6 +356,8 @@ class SiteReads(RepositoryCore):
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
             "list_empty": self._lists_empty_rows(viewer, asset_filter),
+            # A wall narrowed to one tag also lists the rows carrying it. See `own_tags_of`.
+            "own_tags": own_tags_of(asset_filter),
             "reveal": self._reveal_existence(viewer),
             "reveal_named": self._reveal_named(viewer),
             # A read naming its row by id keeps the name of a row the walls draw as a locked tile;

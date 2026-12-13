@@ -3,7 +3,7 @@
 
 A faces folder can hold several hundred thousand pictures, and walking it on a cold disk takes
 seconds. So the walk runs behind the screen, one folder at a time and never two at once, and the
-screen is answered at once with the figures known so far.
+screen is answered immediately with the figures known so far.
 """
 
 from __future__ import annotations

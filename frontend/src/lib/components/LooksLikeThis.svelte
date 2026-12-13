@@ -57,7 +57,7 @@
 	/* Asked only once the place it would stand in comes near the screen: the strip sits under
 	   the picture, and a file opened, or stepped past with Next and Previous, without anybody
 	   scrolling down to it would otherwise ask for its lookalikes every time. Somewhere with no
-	   observer asks at once. */
+	   observer asks immediately. */
 	const SEEN_AHEAD = '0px 0px 300px 0px';
 	let seen = $state(typeof IntersectionObserver === 'undefined');
 

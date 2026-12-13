@@ -176,6 +176,53 @@ async function counted(
 	}
 }
 
+/**
+ * The columns whose box asks the server, which searches every value rather than the 200 held: the
+ * named ones, whose values have no bound. A column of a few fixed values filters what it holds.
+ */
+const SEARCHED_ON_THE_SERVER: readonly string[] = [
+	'in',
+	'tags',
+	'people',
+	'sites',
+	'collections',
+	'photo_sets',
+	'songs',
+	'network'
+];
+
+/** The same on the other walls: each wall's named columns, which its own route searches. */
+const SEARCHED_ON_A_WALL: Partial<Record<Subject, readonly string[]>> = {
+	person: ['tags'],
+	site: ['parent', 'tags'],
+	tag: ['parent'],
+	collection: ['tags'],
+	photo_set: ['tags'],
+	song: ['artists']
+};
+
+/** Whether a column's box asks the server, which takes `match` for that wall's named columns. */
+export function searchedOnTheServer(noun: Subject, facet: string): boolean {
+	const searched = noun === 'asset' ? SEARCHED_ON_THE_SERVER : SEARCHED_ON_A_WALL[noun];
+	return searched?.includes(facet) ?? false;
+}
+
+/**
+ * The values of one column whose name holds `text`, over every value the viewer may see, each
+ * counted as choosing it filters: a folder with everything below it, a name with its files.
+ */
+export async function matching(
+	question: FacetQuestion,
+	facet: string,
+	text: string,
+	signal: AbortSignal
+): Promise<FacetValue[]> {
+	const query = { ...columnQuery(question, facet), limit: 200, facet, match: text };
+	const { values } = await api.get<Counted>(facetRoute(question.noun), { query, signal });
+	rememberFacetNames(facet, values);
+	return values;
+}
+
 /** The same columns over another set: the answer on its way to the older one is no use. */
 function supersedes(older: FacetQuestion, newer: FacetQuestion): boolean {
 	return (

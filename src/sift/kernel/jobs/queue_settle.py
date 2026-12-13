@@ -186,6 +186,17 @@ _SET_NOTE = (
     "UPDATE jobs SET note = ?, updated_at = ? "
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
 )
+# A run's weight per product (`each` on its top row) raised by what a running step of it handed
+# out beyond it; fenced on that step's claim, and only on a top that carries a weight.
+_ADD_TO_WEIGHT = """
+UPDATE jobs
+   SET payload = json_set(payload, '$.each."' || ? || '"',
+                          COALESCE(json_extract(payload, '$.each."' || ? || '"'), 0) + ?),
+       updated_at = ?
+ WHERE id = (SELECT root_id FROM jobs WHERE id = ? AND state = 'running' AND claimed_by = ?)
+   AND json_type(payload, '$.each') = 'object'
+RETURNING id
+"""
 _CARRY_FORWARD = (
     "UPDATE jobs SET payload = ?, updated_at = ? "
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
@@ -494,6 +505,18 @@ class Settling(HandOffs):
                 connection, _CARRY_FORWARD, (json.dumps(body), self._now(), job_id, worker_id)
             )
         return bool(rows)
+
+    async def add_to_weight(self, job_id: str, worker_id: str, added: Mapping[str, int]) -> bool:
+        """Raise the weight per product the run this running job belongs to carries on its top
+        row, by what it handed out beyond it. False where the run carries none."""
+        now = self._now()
+        changed = False
+        async with self._writing() as connection:
+            for key, count in added.items():
+                if count > 0:
+                    params = (key, key, count, now, job_id, worker_id)
+                    changed = bool(await _fetch(connection, _ADD_TO_WEIGHT, params)) or changed
+        return changed
 
     async def mark_stopping(self) -> list[str]:
         """Say on every running row that an orderly stop has begun, before the workers are

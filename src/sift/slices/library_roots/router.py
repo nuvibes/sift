@@ -629,6 +629,7 @@ async def folder_properties(
         file_count=counted.files,
         folder_count=counted.folders,
         created_at=await asyncio.to_thread(_created_at, directory),
+        copies_on_disk=counted.copies_on_disk,
     )
 
 

@@ -612,6 +612,12 @@ async def _press_one(
         if problem is not None:
             return _Pressed(chosen=chosen, queued=[], problem=problem)
 
+    async def landing_makes(asset_id: str, _key: str) -> bool:
+        # A file's landing task makes this pass where the switches let its own job start, asked
+        # the arrival way, as the task asks when it runs.
+        governed = chosen.governed_by if isinstance(chosen, Product) else None
+        return governed is not None and await policy.allows(governed, asset_id)
+
     # What is already coming; the part still waiting is pulled forward to this press.
     coming = await take_over(
         queue,
@@ -620,6 +626,7 @@ async def _press_one(
         chosen.key,
         priority=WAITED_ON_PRIORITY,
         requested_by=presser,
+        wants=landing_makes,
     )
     pulled = [asset_id for asset_id in wanted if asset_id in coming.pulled]
     waiting = frozenset(

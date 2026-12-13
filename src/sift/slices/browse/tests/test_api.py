@@ -1162,6 +1162,51 @@ def test_where_a_file_is_drops_the_library_name_when_the_viewer_cannot_see_the_t
     assert where == os.sep.join(["...", "inner.mp4"])
 
 
+def test_where_a_file_inside_an_archive_is_names_the_archive(
+    client: TestClient, library: Library
+) -> None:
+    """An archive has no folder row; the file's place names it rather than hiding it."""
+    from sift.kernel.ids import new_id
+
+    asset = new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+                " VALUES (?, ?, NULL, '', 'library')",
+                (new_id(), library.root),
+            ),
+            (
+                "INSERT INTO assets (id, identity, media_type, width, height, duration_ms, "
+                "size_bytes, original_filename, added_at) "
+                "VALUES (?, 'digest-member', 'video', 1920, 1080, 4000, 14, 'member.mp4', 0)",
+                (asset,),
+            ),
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, "
+                "filename, archive_rel_path, member_path, first_seen_at, last_seen_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)",
+                (
+                    new_id(),
+                    asset,
+                    library.root,
+                    library.folder,
+                    "clips/set.zip/member.mp4",
+                    "member.mp4",
+                    "clips/set.zip",
+                    "member.mp4",
+                ),
+            ),
+        ],
+    )
+    sign_in(client, "admin")
+
+    where = client.get(f"/api/assets/{asset}").json()["where"]
+
+    assert where == os.sep.join([str(library.media), "clips", "set.zip", "member.mp4"])
+
+
 def test_a_derivative_row_pointing_outside_the_cache_is_a_miss_not_a_crash(
     client: TestClient, library: Library
 ) -> None:

@@ -160,7 +160,7 @@ export class Backup {
 		this.working = view.working ?? null;
 	}
 
-	/** Queue a backup into the backup folder; the press answers at once and the task is followed.
+	/** Queue a backup into the backup folder; the press answers immediately and the task is followed.
 	 *  A refusal, such as a backup already being saved, is the server's own sentence. */
 	async exportNow(): Promise<void> {
 		this.busy = true;

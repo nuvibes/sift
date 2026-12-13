@@ -29,7 +29,7 @@ Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
 def counted_page(client: TestClient, **params: object) -> dict[str, Any]:
     """The Tasks page once the first count after the start has landed: the first read is
-    answered at once, every pass saying it is calculating, and never waits for it."""
+    answered immediately, every pass saying it is calculating, and never waits for it."""
     for _ in range(500):
         body: dict[str, Any] = client.get("/api/jobs", params=params).json()
         calculating = [

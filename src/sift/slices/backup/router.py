@@ -69,7 +69,7 @@ async def export_now(
     request: Request,
     admin: Annotated[Viewer, Depends(require_admin)],
 ) -> BackupStarted:
-    """Queue a backup into the backup folder, kept as saved by hand, and answer at once.
+    """Queue a backup into the backup folder, kept as saved by hand, and answer immediately.
 
     202: the backup is a task, minutes long on a large library, which the screen follows. A
     backup already asked for, or other work holding the library, is a 409 with its sentence.

@@ -26,7 +26,7 @@ from sift.kernel.access.repository.views import (
     _photo_set_from_row,
 )
 from sift.kernel.access.repository.wall_photo_sets import PHOTO_SET_BY_ID
-from sift.kernel.access.repository.walls import plain_order
+from sift.kernel.access.repository.walls import own_tags_of, plain_order
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
@@ -44,6 +44,7 @@ class PhotoSetReads(RepositoryCore):
         anywhere: bool = False,
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
+        match: str | None = None,
     ) -> list[FacetCount]:
         """What the photo sets on this wall are made of, along one dimension. See
         `people_facets`."""
@@ -52,6 +53,7 @@ class PhotoSetReads(RepositoryCore):
             facet,
             asset_filter=asset_filter,
             narrowing=narrowing,
+            match=match,
             params=self._photo_set_params(
                 viewer,
                 photo_set_id=None,
@@ -112,7 +114,9 @@ class PhotoSetReads(RepositoryCore):
             count_narrowed=count_narrowed,
         )
         rows = await self._db.fetch_all(
-            photo_sets_query(where, narrowed, plain=plain_order(params, "photo_set_id")),
+            photo_sets_query(
+                where, narrowed, plain=plain_order(params, "photo_set_id", "own_tags")
+            ),
             {**bound, **picked, **params},
         )
         total = int(rows[0]["total_count"]) if rows else 0
@@ -154,6 +158,8 @@ class PhotoSetReads(RepositoryCore):
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
             "list_empty": self._lists_empty_rows(viewer, asset_filter),
+            # A wall narrowed to one tag also lists the rows carrying it. See `own_tags_of`.
+            "own_tags": own_tags_of(asset_filter),
             "reveal": self._reveal_existence(viewer),
             "reveal_named": self._reveal_named(viewer),
             # A read naming its row by id keeps the name of a row the walls draw as a locked tile;

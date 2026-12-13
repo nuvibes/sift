@@ -46,6 +46,7 @@ vi.mock('$lib/api/client', () => {
 				if (path === '/collections' || path === '/photo-sets' || path === '/songs')
 					return { items: [] };
 				if (path === '/records/fields') return { subjects: {} };
+				if (path.endsWith('/faces')) return { faces: [], looked: true };
 				return [];
 			}),
 			post: vi.fn(async () => ({})),

@@ -613,7 +613,8 @@ def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
 ) -> None:
     """A folder's count and size are over its whole subtree, as a file manager's "Contains" is."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
-    draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
+    # Two pictures, so two files rather than two copies of one.
+    draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
     client.post(f"{ROOTS}/{root['id']}/rescan")
@@ -623,6 +624,7 @@ def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
     assert facts["location"] == str(library / "clips")
     assert facts["file_count"] == 2, "the file in the subfolder counts towards the folder above it"
     assert facts["folder_count"] == 1, "`more`, and not `clips` itself"
+    assert facts["copies_on_disk"] == 2
     # A floor: what ffmpeg produces is not this test's business.
     assert facts["size_bytes"] > 0
     assert facts["created_at"] is not None
@@ -634,7 +636,7 @@ def test_a_library_folder_does_not_count_itself_among_its_folders(
     """A library root does not count itself among its folders. Its path prefix is empty, so every
     folder row matches it, its own included."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
-    draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
+    draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
     top = client.get(FOLDERS).json()["folders"][0]

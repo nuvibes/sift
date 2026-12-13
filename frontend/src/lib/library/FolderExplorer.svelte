@@ -790,7 +790,7 @@
 	title="Delete {deleting?.name ?? 'this folder'}?"
 	consequence={deletingCount === null
 		? 'This deletes the folder and everything Sift has indexed inside it from your disk. There is no bin and no way back.'
-		: `This deletes ${countOf(deletingCount.file_count, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. There is no bin and no way back.`}
+		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. There is no bin and no way back.`}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const folder = deleting;

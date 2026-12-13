@@ -26,7 +26,7 @@ from sift.kernel.access.repository.views import (
     _like_prefix,
 )
 from sift.kernel.access.repository.wall_collections import COLLECTION_BY_ID
-from sift.kernel.access.repository.walls import plain_order
+from sift.kernel.access.repository.walls import own_tags_of, plain_order
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
@@ -44,6 +44,7 @@ class CollectionReads(RepositoryCore):
         anywhere: bool = False,
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
+        match: str | None = None,
     ) -> list[FacetCount]:
         """What the collections on this wall are made of, along one dimension. See
         `people_facets`."""
@@ -52,6 +53,7 @@ class CollectionReads(RepositoryCore):
             facet,
             asset_filter=asset_filter,
             narrowing=narrowing,
+            match=match,
             params=self._collection_params(
                 viewer,
                 collection_id=None,
@@ -78,6 +80,8 @@ class CollectionReads(RepositoryCore):
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
             "list_empty": self._lists_empty_rows(viewer, asset_filter),
+            # A wall narrowed to one tag also lists the rows carrying it. See `own_tags_of`.
+            "own_tags": own_tags_of(asset_filter),
             "reveal": self._reveal_existence(viewer),
             "reveal_named": self._reveal_named(viewer),
             # A read naming its row by id keeps the name of a row the walls draw as a locked tile;
@@ -138,7 +142,9 @@ class CollectionReads(RepositoryCore):
             asset_filter=asset_filter,
         )
         rows = await self._db.fetch_all(
-            collections_query(where, narrowed, plain=plain_order(params, "collection_id")),
+            collections_query(
+                where, narrowed, plain=plain_order(params, "collection_id", "own_tags")
+            ),
             bound | picked | params,
         )
         total = int(rows[0]["total_count"]) if rows else 0

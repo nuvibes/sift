@@ -12,6 +12,7 @@ from sift.kernel.access.repository.walls import (
     _row_narrowed,
     _wall,
     _with_stored_counts,
+    carries_own_tag,
     hidden_by,
     locked_tile,
     one_row,
@@ -178,7 +179,9 @@ SELECT ps.id, CASE WHEN {{LOCKED}} THEN '' ELSE ps.name END AS name,
    -- unlike a tag or a person, so there is nothing here to report having matched INSTEAD.
    AND (:prefix = '' OR (CASE WHEN {{SHOWN}} THEN ps.name LIKE :like ESCAPE '\\' ELSE 0 END))
    AND (:reveal_named = 1 OR COALESCE(h.hidden, 0) = 0)
-   AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0)
+   AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0
+        -- ...or, on a wall narrowed to one tag and nothing else, the tag on the row ITSELF.
+        {{OWN_TAG}})
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
    AND NOT ({{LOCKED}} AND :prefix <> '')
@@ -233,6 +236,7 @@ SELECT ps.id, CASE WHEN {{LOCKED}} THEN '' ELSE ps.name END AS name,
 """,
     LOCKED=locked_tile("photo_set", "ps"),
     SHOWN=shown("photo_set", "ps"),
+    OWN_TAG=carries_own_tag("photo_set_tags", "photo_set_id", "photo_set", "ps.id"),
 )
 
 #: The photo-sets wall in pieces, cut once. The facet counts read it and so does the position

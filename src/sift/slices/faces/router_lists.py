@@ -26,12 +26,12 @@ from sift.slices.faces.models import (
 from sift.slices.faces.models_http import (
     MAX_PILE_FACES,
     PILES_PER_PAGE,
+    FacesInFile,
     GroupPage,
     GroupReasonView,
     IdentifiedCard,
     IdentifiedPage,
     MayBeGroup,
-    SightingView,
     ToCheckCard,
     ToCheckPage,
 )
@@ -66,19 +66,20 @@ async def faces_of_asset(
     service: Annotated[FaceService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> list[SightingView]:
-    """Who is in this file, and when.
+) -> FacesInFile:
+    """Who is in this file, and when, and whether it has been looked at for faces.
 
     The asset is resolved first, and a miss is the 404 an unknown id gets, so the route never
-    confirms a file exists. An empty list rather than a 409 with the feature off: to the block that
-    draws it, no faces and never looked are the same.
+    confirms a file exists. No faces rather than a 409 with the feature off, and nothing said of a
+    look that is not going to happen.
     """
     if not await access.can_view(viewer, asset_id):
         raise _missing()
     if not await service.enabled():
-        return []
+        return FacesInFile()
     art = face_version(viewer.cache_stamp)
-    return [_card(s, art) for s in await service.appearances_in(viewer, asset_id)]
+    faces = [_card(s, art) for s in await service.appearances_in(viewer, asset_id)]
+    return FacesInFile(faces=faces, looked=bool(faces) or await service.looked_at(asset_id))
 
 
 @router.get("/faces/groups")

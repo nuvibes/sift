@@ -1456,7 +1456,7 @@ def test_a_job_s_stages_reads_and_waits_are_filed_to_it_and_nothing_counts_twice
     assert said["stages"] == {"probe.verify": 500}
     assert (said["reads"], said["read_ms"]) == (2, 150)
     assert (said["writes"], said["writer_wait_ms"], said["writer_held_ms"]) == (1, 200, 50)
-    assert said["storage_wait_ms"] == 50
+    assert (said["storage_wait_ms"], said["storage_waits"], said["screens_waits"]) == (50, 1, 0)
     assert (said["launches"], said["tool_ms"], said["tool_read_bytes"]) == (1, 60, 1234)
     # 0 to 0.4, 0.5 to 0.75, 0.8 to 0.9: the write inside the first stage adds nothing.
     assert (said["wall_ms"], said["covered_ms"], said["covered_pct"]) == (1000, 750, 75.0)
@@ -1475,6 +1475,21 @@ def test_parts_that_ran_together_never_claim_more_than_the_job_s_time() -> None:
     assert said["stages"] == {"library.take_in.copy": 600}
     assert said["parts_ms"] == {"library.take_in.copy": 800, "writer_wait_ms": 1200}
     assert said["covered_ms"] <= said["wall_ms"]
+
+
+def test_a_wait_for_a_preparation_process_and_each_file_opened_are_filed_to_the_job() -> None:
+    cost = log_module.JobCost(began=0.0)
+    with log_module.costing(cost):
+        log_module.note_step_wait(0.1, 0.3)
+        log_module.note_opened("C:/lib/a.jpg")
+        log_module.note_opened()
+    # Outside a job both are nobody's.
+    log_module.note_step_wait(0.0, 1.0)
+    log_module.note_opened("C:/lib/b.jpg")
+    said = cost.summary(ended=1.0)
+    assert (said["step_wait_ms"], said["opens"], said["covered_ms"]) == (200, 2, 200)
+    assert cost.last_opened == "C:/lib/a.jpg"
+    assert "C:/lib/a.jpg" not in str(said)
 
 
 def test_a_span_past_either_end_of_the_job_counts_only_inside_it() -> None:
@@ -1518,6 +1533,7 @@ def test_a_statement_that_stood_aside_for_a_screen_is_on_the_record() -> None:
     cost.yielded(0.2, 0.3)
     said = cost.summary(ended=1.0)
     assert said["screens_wait_ms"] == 100 and said["covered_ms"] == 100
+    assert said["screens_waits"] == 1
 
 
 def test_coarsening_closes_the_narrowest_gaps_first() -> None:

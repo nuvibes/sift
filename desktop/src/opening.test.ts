@@ -135,7 +135,7 @@ describe('the frame', () => {
 		vi.useFakeTimers();
 		const opening = new Opening(asWindow(window()), SIGN_IN, '#10141c', DOOR_PRELOAD);
 		const view = WebContentsView.instances[0];
-		/* The load held back: the stub's own answers at once. */
+		/* The load held back: the stub's own answers immediately. */
 		let loaded = (): void => {};
 		view!.webContents.once = (event: string, run: () => void) => {
 			if (event === 'did-finish-load') loaded = run;

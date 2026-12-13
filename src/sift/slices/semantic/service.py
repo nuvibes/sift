@@ -231,7 +231,7 @@ class SemanticService:
             return None
 
     def prepare_words(self) -> None:
-        """Begin loading the word model a search by look reads with; returns at once. One load at
+        """Begin loading the word model a search by look reads with; returns immediately. One load at
         a time, none once asked for under the same settings, nothing while it cannot run."""
         preparing = self._preparing
         if preparing is not None and not preparing.done():
