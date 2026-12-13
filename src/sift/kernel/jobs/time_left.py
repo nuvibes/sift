@@ -309,7 +309,7 @@ def holds(quick: float, slow: float, seconds: float) -> bool:
 
 class Steady:
     """A shown range counts down with the clock, and moves only when the figure has stayed off;
-    at once when its words no longer hold the figure, for a range always holds its own figure."""
+    immediately when its words no longer hold the figure, for a range always holds its own figure."""
 
     def __init__(self) -> None:
         self._shown: dict[Hashable, tuple[float, float, float]] = {}
