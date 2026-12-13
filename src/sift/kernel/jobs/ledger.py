@@ -566,9 +566,11 @@ class Ledger(RunReads):
             await connection.execute(_UPSERT, self._row(run, now))
             said = [Said(*one) for one in await connection.execute_fetchall(_SAID, (run.id,))]
             if said:
-                # Against when its work ended, not this close a batch's gap later.
-                run.scored = score(said, run.finished_at or now)
-                await connection.execute(_SCORED, (json.dumps(run.scored), run.id))
+                # Against when its work ended, not this close a batch's gap later. A run stopped
+                # by hand ended before its work did, so what it said is not held to that end.
+                if not run.stopped:
+                    run.scored = score(said, run.finished_at or now)
+                    await connection.execute(_SCORED, (json.dumps(run.scored), run.id))
                 await connection.execute("DELETE FROM said_times WHERE run_id = ?", (run.id,))
             if run.family in LONG_PASSES:
                 actor = Actor.sift()
@@ -686,6 +688,31 @@ class Ledger(RunReads):
         )
         return done / unpaused if done > 0 else None
 
+    def done_by_type(
+        self, family: Family, within: float, ending: float = 0.0
+    ) -> tuple[dict[str, int], float] | None:
+        """The items each of the family's types finished over whole minutes covering at most
+        `within` back from `ending` seconds ago (now: to this moment), and the unpaused seconds
+        they cover; None under a minute of them."""
+        run = self._open.get(family)
+        if run is None:
+            return None
+        upto = time.monotonic() - run.began - ending
+        first = max(0, int(-(-(upto - within) // 60)))
+        last = int(upto // 60) if ending else None
+        minutes = [
+            one for one in run.minutes if one[0] >= first and (last is None or one[0] < last)
+        ]
+        covered = (upto if last is None else last * 60) - first * 60
+        unpaused = covered - sum(one[2][0] for one in minutes)
+        if unpaused < 60:
+            return None
+        done: dict[str, int] = {}
+        for one in minutes:
+            for (job_type, _kind), n in one[1].items():
+                done[job_type] = done.get(job_type, 0) + n
+        return done, unpaused
+
     async def said(
         self,
         family: Family,
@@ -709,7 +736,8 @@ class Ledger(RunReads):
 
         `pace` is the worker seconds a second the time was priced at, `work` the worker seconds
         left, `freed` what the read's end hands the pass, `done` the files with the work,
-        `seconds` the figure before its range and steadying, `read` the read's own seconds left."""
+        `seconds` the figure before its range and steadying (not the run's age), `read` the read's
+        own seconds left; the line adds `each`, the run's wall seconds a file so far."""
         run = self._open.get(family)
         now = time.monotonic()
         if run is None or (run.said_at is not None and now - run.said_at < 60):
@@ -717,6 +745,10 @@ class Ledger(RunReads):
         run.said_at = now
         low, high = window if window is not None else (None, None)
         stalled = window is None and not at_least and not measuring
+        # The run's own wall seconds a file so far, sharing the pool included: left times this is
+        # what its row's range is checked against.
+        files = run.files_total
+        each = (now - run.began) / files if files else None
         log.info(
             "ledger.said",
             family=family.value,
@@ -732,6 +764,7 @@ class Ledger(RunReads):
             freed=None if freed is None else round(freed, 3),
             seconds=None if seconds is None else int(seconds),
             read=None if read is None else int(read),
+            each=None if each is None else round(each, 3),
             at_least=at_least,
             stalled=stalled,
         )

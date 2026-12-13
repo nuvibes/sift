@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Build: one pass over the library, a page per job, handing out one task per file.
+"""The Build: one pass over the files lacking a ticked product, a page per job, one task per file.
 
-One task per file makes every ticked product the file lacks on a single read of it.
+One task per file makes every ticked product the file lacks on a single read of it. The pages are
+the files the count of what is lacking counts, so a run costs the work, not the library.
 """
 
 from __future__ import annotations
@@ -18,10 +19,11 @@ from sift.kernel.jobs.ledger import BUILD_STAGE_PREFIX
 from sift.kernel.log import get_logger, timing_hook
 from sift.slices.importing import coming
 from sift.slices.importing.products import (
-    PAGE,
     Lacking,
     Product,
     ProductRegistry,
+    count_lacking_kept,
+    lacking_files_page,
     lacking_on_page,
 )
 
@@ -57,10 +59,18 @@ WALK = "walk"
 #: The payload key of how many files the run had handed out when this walk began.
 WALK_FROM = "walk_from"
 
+#: The payload key of how many NEW tasks this walk has handed out so far, on its later pages.
+#: Work already waiting that a page takes over is not new: its file was known before the walk.
+FRESH = "fresh"
+
+#: The payload key of a run pressed before its count was kept: it was asked for without one,
+#: so its first walk raises its weight by what it hands out, as a walk again does.
+WEIGHED_AS_WALKED = "weighed_as_walked"
+
 #: How many times a run walks the library again after a walk ends. A walk goes page by page
 #: behind its own tasks, so a file read or landed behind where it got to is missed; the run means
-#: everything lacking when it finishes, so a walk that handed anything out is followed by another
-#: from the top, and one that hands out nothing ends the run. Three bounds a library that never
+#: everything lacking when it finishes, so a walk that handed a new task out is followed by another
+#: from the top, and one that hands out nothing new ends the run. Three bounds a library that never
 #: stops importing: each walk hands out what landed during the one before, and what lands after
 #: the last is counted on the Build sheet for the next press.
 AGAIN_WALKS = 3
@@ -99,7 +109,7 @@ async def build(
     not taken for this run's work (`take_over`)."""
     keys = [str(one) for one in context.payload.get("products") or [] if products.get(str(one))]
     roots = _roots(context.payload.get("roots"))
-    # A page queued with an offset instead of a key starts again from the top, which is harmless.
+    # A page queued with an offset or an older key starts again from the top, which is harmless.
     after = _page_key(context.payload.get("after"))
     walk = int(context.payload.get(WALK) or 0)
     first = after is None and not context.payload.get("offset") and walk == 0
@@ -127,17 +137,31 @@ async def build(
             product = products.get(key)
             if product is not None and product.before_run is not None:
                 await product.before_run()
-    walked = await content.asset_ids_page(after=after, limit=PAGE, roots=roots)
+    walked = await lacking_files_page(products, keys, content, after=after, roots=roots)
     page = walked.ids
     lacking = await lacking_on_page(products, keys, page, content)
-    taken = await _take_over_coming(context, products, keys, lacking, file_type, arriving)
+    taken, adopted = await _take_over_coming(context, products, keys, lacking, file_type, arriving)
     await _drop_finished(products, keys, lacking, content)
     queued = queued_before + len(
         [asset_id for asset_id in taken if not lacking.by_file.get(asset_id)]
     )
-    queued += await _hand_out(context, lacking, file_type, beyond=walk > 0)
-    done = len(page) < PAGE
-    await _ask_next(context, run_type, keys, roots, walked.last if not done else None, queued)
+    fresh, added = await _hand_out(context, lacking, file_type)
+    weighing = await _still_weighing(context, products, content, keys, roots, walk)
+    # ONE RULE FOR WHAT A RUN IS WEIGHED BY, a whole run or one over some folders: every file
+    # it hands out AND every file whose waiting work it takes over from another run or a
+    # landing file is this run's work. The count at the press already holds both for its own
+    # walk; a walk again, and a run pressed before its count was kept, add them as they meet
+    # them. Its own tasks met again are never added twice (`coming.Coming.adopted`).
+    if walk > 0 or weighing:
+        for key, count in adopted.items():
+            added[key] = added.get(key, 0) + count
+        if added:
+            await context.add_to_weight(added)
+    queued += fresh
+    fresh += int(context.payload.get(FRESH) or 0)
+    done = walked.done
+    last = walked.last if not done else None
+    await _ask_next(context, run_type, keys, roots, last, queued, fresh=fresh, weighing=weighing)
     await context.set_progress(1.0)
     await context.set_note(_handed_out(queued=queued, files=files, done=done))
     log.info(
@@ -150,25 +174,46 @@ async def build(
     )
 
 
-async def _hand_out(context: JobContext, lacking: Lacking, file_type: str, *, beyond: bool) -> int:
+async def _still_weighing(
+    context: JobContext,
+    products: ProductRegistry,
+    content: ContentStore,
+    keys: list[str],
+    roots: list[str] | None,
+    walk: int,
+) -> bool:
+    """Whether a run pressed before its count was kept still weighs itself as it walks. Its count
+    was built behind the press: once kept, it weighs the run whole, this page's tasks among what
+    lacks, and nothing after is added to it."""
+    if not context.payload.get(WEIGHED_AS_WALKED) or walk != 0:
+        return False
+    kept = await count_lacking_kept(products, content, keys, roots=roots)
+    if kept is None:
+        return True
+    lacking_now = {key: kept.each.get(key, 0) for key in keys}
+    await context.queue.set_weight(context.job.id, context.worker_id, lacking_now)
+    return False
+
+
+async def _hand_out(
+    context: JobContext, lacking: Lacking, file_type: str
+) -> tuple[int, dict[str, int]]:
     """One task per file lacking anything, at the urgency the run was asked for, read from this
-    job's own row; how many. A walk again hands out work beyond what the run was weighed by at
-    its press, so a run over some folders that carries a weight has it raised by as much."""
+    job's own row: how many, and how many per product."""
     added: dict[str, int] = {}
-    handed = 0
+    payloads = []
     for asset_id, wanted in lacking.by_file.items():
         if not wanted:
             continue
-        await context.raise_if_canceled()
-        await context.enqueue_child(
-            file_type, {"asset_id": asset_id, "products": wanted}, priority=context.job.priority
-        )
-        handed += 1
+        payloads.append({"asset_id": asset_id, "products": wanted})
         for key in wanted:
             added[key] = added.get(key, 0) + 1
-    if beyond and added:
-        await context.add_to_weight(added)
-    return handed
+    if not payloads:
+        return 0, added
+    # The page's tasks in one write, not one write and one heartbeat a file.
+    await context.raise_if_canceled()
+    await context.enqueue_children(file_type, payloads, priority=context.job.priority)
+    return len(payloads), added
 
 
 async def _ask_next(
@@ -176,10 +221,15 @@ async def _ask_next(
     run_type: str,
     keys: list[str],
     roots: list[str] | None,
-    last: tuple[int, str] | None,
+    last: str | None,
     queued: int,
+    *,
+    fresh: int,
+    weighing: bool = False,
 ) -> None:
-    """Queue the walk's next page from `last`, or, at its end, the next walk (`_walks_again`)."""
+    """Queue the walk's next page from `last`, or, at its end, the next walk (`_walks_again`).
+    `fresh` is how many new tasks this walk has handed out, this page's among them; `weighing`,
+    whether the run still weighs itself as it walks."""
     files = int(context.payload.get("files") or 0)
     walk = int(context.payload.get(WALK) or 0)
     walk_from = int(context.payload.get(WALK_FROM) or 0)
@@ -187,10 +237,14 @@ async def _ask_next(
     if roots is not None:
         following["roots"] = list(roots)
     if last is not None:
-        following["after"] = list(last)
+        following["after"] = last
         if walk:
             following.update({WALK: walk, WALK_FROM: walk_from})
-    elif _walks_again(walk, handed=queued - walk_from):
+        if weighing:
+            following[WEIGHED_AS_WALKED] = True
+        if fresh:
+            following[FRESH] = fresh
+    elif _walks_again(walk, handed=fresh):
         # Queued behind this walk's last tasks, so it starts as they are taken; work still running
         # is coming, and not handed out twice.
         following.update({WALK: walk + 1, WALK_FROM: queued})
@@ -200,9 +254,10 @@ async def _ask_next(
 
 
 def _walks_again(walk: int, *, handed: int) -> bool:
-    """Whether a walk that just ended is followed by another (`AGAIN_WALKS`). A whole run's
+    """Whether a walk that just ended, having handed out `handed` new tasks, is followed by
+    another (`AGAIN_WALKS`). A whole run's
     figures are the library's own counts; a run over some folders has its weight raised by what
-    each walk again hands out (`_hand_out`)."""
+    each walk again hands out or takes over (`build`)."""
     return handed > 0 and walk < AGAIN_WALKS
 
 
@@ -213,9 +268,15 @@ async def _take_over_coming(
     lacking: Lacking,
     file_type: str,
     arriving: Arriving | None,
-) -> set[str]:
+) -> tuple[set[str], dict[str, int]]:
     # Work already coming for a file is not handed out again: waiting work becomes this run's.
+    # Answers the files taken over, and per product how many this run adopted from others.
     taken: set[str] = set()
+    adopted: dict[str, int] = {}
+    governed = [one.governed_by for key in keys if (one := products.get(key)) and one.governed_by]
+    files = [asset_id for asset_id, wanted in lacking.by_file.items() if wanted]
+    # One read of the queue for the page, whatever the number of products.
+    live = await context.queue.live_for([file_type, *governed], files, of_job=context.job.id)
     for key in keys:
         product = products.get(key)
         file_ids = [asset_id for asset_id, wanted in lacking.by_file.items() if key in wanted]
@@ -231,11 +292,18 @@ async def _take_over_coming(
             requested_by=context.job.requested_by,
             at=context.job.timing,
             wants=None if arriving is None else partial(_arrival_wants, arriving),
+            live=live,
+            into=context.job.id,
         )
         taken |= found.pulled
+        # A row taken over is this run's step from then on, so a later walk meets it as its own
+        # and it is weighed once, by every product it makes that this run asks for.
+        for made, count in found.weighs.items():
+            if made in keys:
+                adopted[made] = adopted.get(made, 0) + count
         for asset_id in found.files:
             lacking.by_file[asset_id].remove(key)
-    return taken
+    return taken, adopted
 
 
 async def _arrival_wants(arriving: Arriving, asset_id: str, key: str) -> bool:
@@ -256,6 +324,23 @@ async def _drop_finished(
             ]
 
 
+class _ProductsSee:
+    """A file task's context as its products see it (`build_file`): the task marks progress once per
+    product, so a product's own mark, written when it runs as a job of its own, is not written."""
+
+    def __init__(self, inner: JobContext) -> None:
+        object.__setattr__(self, "_inner", inner)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        setattr(self._inner, name, value)
+
+    async def set_progress(self, _fraction: float) -> None:
+        return None
+
+
 async def build_file(
     context: JobContext,
     *,
@@ -268,6 +353,8 @@ async def build_file(
 
     Given `content`, a file not yet read waits for its read: a picture of unknown size would be
     looked at as two pixels square and filed as having nobody in it."""
+    from typing import cast
+
     asset_id = str(context.payload["asset_id"])
     if content is not None and await _not_read_yet(content, asset_id):
         raise JobHeld(NOT_READ_YET, retry_in=NOT_READ_YET_SECONDS)
@@ -283,12 +370,16 @@ async def build_file(
     # A press making a file's pictures again plans them into the one read too (`AGAIN`); asked
     # only then, so a reader that plans no such thing is asked as before.
     again = {"again": True} if context.payload.get(AGAIN) is True else {}
+    quiet = cast(JobContext, _ProductsSee(context))
     async with products.one_pass.prepared(asset_id, steps, **again), still:
         for index, product in enumerate(steps):
-            await context.raise_if_canceled()
+            if index:
+                # Between products: the claim just made answered for the first, and each check
+                # is a write. The pool's heartbeat watches the task throughout.
+                await context.raise_if_canceled()
             with timing_hook(BUILD_STAGE_PREFIX + product.key, asset_id=asset_id):
                 try:
-                    await product.build(context)
+                    await product.build(quiet)
                 except JobBlocked as blocked:
                     # The first one's words: the one a person would expect to see named.
                     waiting = waiting or blocked
@@ -304,9 +395,8 @@ async def build_file(
                     settles.update(dict.fromkeys(product.settles_into))
             await context.set_progress((index + 1) / len(steps))
     # The passes that read what was just made, asked for once the run's files stop landing.
-    if settles:
-        await context.queue.settle_into(list(settles))
-    await context.set_progress(1.0)
+    # None asked is no write: `settle_into` asks for each in turn.
+    await context.queue.settle_into(list(settles))
     if holding is not None:
         raise holding
     if waiting is not None:
@@ -332,14 +422,12 @@ async def _not_read_yet(content: ContentStore, asset_id: str) -> bool:
     )
 
 
-def _page_key(value: object) -> tuple[int, str] | None:
-    """The walk's key as a payload carries it (`[added_at, id]`), or None to start at the top."""
-    if not isinstance(value, list | tuple) or len(value) != 2:
+def _page_key(value: object) -> str | None:
+    """The walk's key as a payload carries it (the last file id met), or None to start at the
+    top."""
+    if not isinstance(value, str) or not value:
         return None
-    added_at, asset_id = value
-    if not isinstance(added_at, int) or not isinstance(asset_id, str):
-        return None
-    return (added_at, asset_id)
+    return value
 
 
 def _roots(value: object) -> list[str] | None:
@@ -351,6 +439,8 @@ def _roots(value: object) -> list[str] | None:
 
 def _handed_out(*, queued: int, files: int, done: bool) -> str:
     """What this page did, in a sentence, for whoever pressed the button."""
+    if not done and not files:
+        return f"Handed out {queued:,} files so far."
     if not done:
         return f"Handed out {queued:,} of {files:,} files."
     if queued == 0:

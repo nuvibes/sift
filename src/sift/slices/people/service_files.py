@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from sift.kernel.access import (
     ObjectType,
@@ -14,9 +15,16 @@ from sift.kernel.access import (
     file_assets_under_site_on,
     refuse_person_on,
 )
-from sift.kernel.audience import EVERY_ADMIN, NOBODY
+from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling
-from sift.kernel.ledger import Actor, Object, record_event
+from sift.kernel.db import Connection
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
+from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.vocabulary import Subject
 from sift.slices.people.service_base import (
     Attribution,
@@ -40,6 +48,76 @@ from sift.slices.people.service_statements import (
     _UNFILE_ASSET_FROM_USERNAME,
     _USERNAME_NAME,
 )
+
+#: Files the first write of a filing carries; later writes are sized by `PagePacer`.
+PAGE_FIRST = PRESS_FIRST_PAGE
+PAGE_MOST = PRESS_MOST_PAGE
+
+
+async def _in_paced_pages(
+    asset_ids: Sequence[str], write_page: Callable[[list[str]], Awaitable[float]]
+) -> None:
+    """`write_page` over the files a page at a time, each page its own write that answers how long
+    it held the writer, so a selection of any size never holds it for long."""
+    wanted = list(asset_ids)
+    pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
+    start = 0
+    while start < len(wanted):
+        page = wanted[start : start + pacer.size]
+        start += len(page)
+        pacer.held(await write_page(page))
+        if start < len(wanted):
+            await asyncio.sleep(pacer.pause)
+
+
+async def _assign_page(
+    connection: Connection,
+    asset_ids: Sequence[str],
+    person_ids: Sequence[str],
+    *,
+    add: bool,
+    actor: Actor,
+    names: Mapping[str, str] | None,
+    now: int,
+    acts: dict[str, str],
+) -> tuple[int, Audience]:
+    """One page of `assign`: the rows, the refusals, the stamps, the files that moved added to each
+    person's one act for the press (`acts`, by person); how many rows moved and who to tell."""
+    statement = _ASSIGN_PERSON if add else _UNASSIGN_PERSON
+    written = 0
+    moved: set[str] = set()
+    #: The pairs that really changed, which is what the record is written from. A drag that
+    #: attaches somebody who is already on the file writes no row and is not an act.
+    pairs: set[tuple[str, str]] = set()
+    for asset_id in asset_ids:
+        for person_id in person_ids:
+            cursor = await connection.execute(statement, (asset_id, person_id))
+            # Remembered either way, and in the same transaction as the change itself.
+            if add:
+                await clear_refusal_on(connection, asset_id=asset_id, person_id=person_id)
+            else:
+                await refuse_person_on(connection, asset_id=asset_id, person_id=person_id, now=now)
+            if cursor.rowcount > 0:
+                written += cursor.rowcount
+                moved.add(person_id)
+                pairs.add((asset_id, person_id))
+    # A person is what a share or a hide is attached to, so changing who is in a file
+    # changes what somebody may see without anything of theirs being written. In the same
+    # transaction, and only for the people who actually moved.
+    told = NOBODY
+    for person_id in sorted(moved):
+        told |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
+    # ONE act per person naming every file that actually MOVED, in the transaction that moved it.
+    for person_id in sorted(moved):
+        acts[person_id] = await record_press(
+            connection,
+            actor=actor,
+            verb="linked" if add else "unlinked",
+            files=sorted(asset_id for asset_id, one in pairs if one == person_id),
+            object=Object(kind="person", id=person_id, name=(names or {}).get(person_id)),
+            into=acts.get(person_id),
+        )
+    return written, _and_the_actor(told, actor)
 
 
 class FilesMixin(PeopleBase):
@@ -70,45 +148,30 @@ class FilesMixin(PeopleBase):
         actor: Actor,
         names: Mapping[str, str] | None = None,
     ) -> int:
-        """Attach or detach people, and touch no file on disk."""
-        statement = _ASSIGN_PERSON if add else _UNASSIGN_PERSON
-        written = 0
-        moved: set[str] = set()
-        #: The pairs that really changed, which is what the record is written from. A drag that
-        #: attaches somebody who is already on the file writes no row and is not an act.
-        pairs: set[tuple[str, str]] = set()
+        """Attach or detach people, and touch no file on disk; a paced page of files per write."""
         now = int(time.time())
-        async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                for person_id in person_ids:
-                    cursor = await connection.execute(statement, (asset_id, person_id))
-                    # Remembered either way, and in the same transaction as the change itself.
-                    if add:
-                        await clear_refusal_on(connection, asset_id=asset_id, person_id=person_id)
-                    else:
-                        await refuse_person_on(
-                            connection, asset_id=asset_id, person_id=person_id, now=now
-                        )
-                    if cursor.rowcount > 0:
-                        written += cursor.rowcount
-                        moved.add(person_id)
-                        pairs.add((asset_id, person_id))
-            # A person is what a share or a hide is attached to, so changing who is in a file
-            # changes what somebody may see without anything of theirs being written. In the same
-            # transaction, and only for the people who actually moved.
-            told = NOBODY
-            for person_id in sorted(moved):
-                told |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-            # ONE event per file and person that actually MOVED, in the transaction that moved it.
-            for asset_id, person_id in sorted(pairs):
-                await record_event(
+        written = 0
+        acts: dict[str, str] = {}
+
+        async def write_page(page: list[str]) -> float:
+            nonlocal written
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                landed, told = await _assign_page(
                     connection,
+                    page,
+                    person_ids,
+                    add=add,
                     actor=actor,
-                    verb="linked" if add else "unlinked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="person", id=person_id, name=(names or {}).get(person_id)),
+                    names=names,
+                    now=now,
+                    acts=acts,
                 )
-            announce(_and_the_actor(told, actor), About.LIBRARY)
+                announce(told, About.LIBRARY)
+            written += landed
+            return (time.monotonic() - began) * 1000
+
+        await _in_paced_pages(asset_ids, write_page)
         return written
 
     async def file_under_sites(
@@ -117,28 +180,36 @@ class FilesMixin(PeopleBase):
         """Say that these files came from these sites. Touches no file on disk."""
         if not asset_ids or not site_names:
             return 0
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            for name in site_names:
-                site_id = await file_assets_under_site_on(
-                    connection,
-                    asset_ids=list(asset_ids),
-                    site=name,
-                    # No `source`: whoever filed these decided it, and a Site the filing invents
-                    # is theirs. The two are asked separately; see `file_assets_under_site_on`
-                    # for why that is not a duplication.
-                    made=_made_by(actor),
-                )
-                # One event per file, in the same transaction. The filing is a join row and a join
-                # row is erased on removal, so without this "these came from there" is a fact with
-                # no history at all, and neither would the unfiling below have one.
-                for asset_id in asset_ids:
-                    await record_event(
+        acts: dict[str, str] = {}
+
+        async def write_page(page: list[str]) -> float:
+            async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+                began = time.monotonic()
+                for name in site_names:
+                    site_id = await file_assets_under_site_on(
+                        connection,
+                        asset_ids=page,
+                        site=name,
+                        # No `source`: whoever filed these decided it, and a Site the filing invents
+                        # is theirs. The two are asked separately; see `file_assets_under_site_on`
+                        # for why that is not a duplication.
+                        made=_made_by(actor),
+                    )
+                    # One act per Site naming every file, in the same transaction. The filing is a
+                    # join row and a join row is erased on removal, so without this "these came from
+                    # there" is a fact with no history at all, nor would the unfiling below have one.
+                    key = site_id or name
+                    acts[key] = await record_press(
                         connection,
                         actor=actor,
                         verb="filed",
-                        subject=Subject(kind="asset", id=asset_id),
-                        object=Object(kind="site", id=site_id or name, name=name),
+                        files=page,
+                        object=Object(kind="site", id=key, name=name),
+                        into=acts.get(key),
                     )
+            return (time.monotonic() - began) * 1000
+
+        await _in_paced_pages(asset_ids, write_page)
         return len(asset_ids)
 
     async def unfile_from_sites(
@@ -148,22 +219,34 @@ class FilesMixin(PeopleBase):
         if not asset_ids or not site_ids:
             return 0
         named = await self._site_names(site_ids)
-        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            for asset_id in asset_ids:
-                for site_id in site_ids:
-                    cursor = await connection.execute(_UNFILE_ASSET_FROM_SITE, (asset_id, site_id))
-                    if not cursor.rowcount:
-                        continue
-                    # Only where a row actually went. Unfiling forty files from a site two of them
-                    # were never on is two files' worth of nothing, and a record that said
-                    # otherwise would be forty lines describing an act that did not happen.
-                    await record_event(
+        acts: dict[str, str] = {}
+
+        async def write_page(page: list[str]) -> float:
+            async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+                began = time.monotonic()
+                gone: dict[str, list[str]] = {}
+                for asset_id in page:
+                    for site_id in site_ids:
+                        cursor = await connection.execute(
+                            _UNFILE_ASSET_FROM_SITE, (asset_id, site_id)
+                        )
+                        # Only where a row actually went. Unfiling forty files from a site two of
+                        # them were never on is two files' worth of nothing, and a record that said
+                        # otherwise would describe an act that did not happen.
+                        if cursor.rowcount:
+                            gone.setdefault(site_id, []).append(asset_id)
+                for site_id, files in gone.items():
+                    acts[site_id] = await record_press(
                         connection,
                         actor=actor,
                         verb="unlinked",
-                        subject=Subject(kind="asset", id=asset_id),
+                        files=files,
                         object=Object(kind="site", id=site_id, name=named.get(site_id)),
+                        into=acts.get(site_id),
                     )
+            return (time.monotonic() - began) * 1000
+
+        await _in_paced_pages(asset_ids, write_page)
         return len(asset_ids)
 
     async def filings_of(self, asset_id: str) -> list[Filing]:

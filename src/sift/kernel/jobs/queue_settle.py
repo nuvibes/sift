@@ -197,6 +197,23 @@ UPDATE jobs
    AND json_type(payload, '$.each') = 'object'
 RETURNING id
 """
+# A run pressed before its count was kept, given the count once it is: its weight per product is
+# what its file tasks have made since it began and what still lacks it now, and it no longer
+# weighs itself as it walks. A top that carries no weight (a whole run) only drops the mark.
+_SET_WEIGHT = """
+UPDATE jobs
+   SET payload = json_remove(
+         CASE WHEN json_type(payload, '$.each') = 'object'
+              THEN json_set(payload, '$.each."' || ? || '"', ? + (
+                     SELECT COUNT(*) FROM jobs AS j, json_each(j.payload, '$.products') AS p
+                      WHERE j.root_id = jobs.id AND j.state = 'done'
+                        AND json_type(j.payload, '$.asset_id') = 'text' AND p.value = ?))
+              ELSE payload END,
+         '$.weighed_as_walked'),
+       updated_at = ?
+ WHERE id = (SELECT root_id FROM jobs WHERE id = ? AND state = 'running' AND claimed_by = ?)
+RETURNING id
+"""
 _CARRY_FORWARD = (
     "UPDATE jobs SET payload = ?, updated_at = ? "
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
@@ -516,6 +533,17 @@ class Settling(HandOffs):
                 if count > 0:
                     params = (key, key, count, now, job_id, worker_id)
                     changed = bool(await _fetch(connection, _ADD_TO_WEIGHT, params)) or changed
+        return changed
+
+    async def set_weight(self, job_id: str, worker_id: str, lacking: Mapping[str, int]) -> bool:
+        """Weigh the run this running job belongs to by its kept count, in one write: per product
+        what it has made so far and `lacking` now, and it stops weighing itself as it walks."""
+        now = self._now()
+        changed = False
+        async with self._writing() as connection:
+            for key, count in lacking.items():
+                params = (key, max(0, count), key, now, job_id, worker_id)
+                changed = bool(await _fetch(connection, _SET_WEIGHT, params)) or changed
         return changed
 
     async def mark_stopping(self) -> list[str]:

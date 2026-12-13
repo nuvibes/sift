@@ -20,7 +20,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
-from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, Steady
+from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, RATIO, Steady
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.pooled import STALLED, priced_together
@@ -143,7 +143,7 @@ async def test_what_is_said_and_scored_is_the_time_on_screen_after_the_reads_flo
     assert [row[:2] for row in await _said(temp_db)] == [scan, scan]
 
 
-async def test_a_floor_and_a_row_measuring_are_logged_and_not_scored(temp_db: Database) -> None:
+async def test_a_least_and_a_row_measuring_are_logged_and_not_scored(temp_db: Database) -> None:
     book = await _book(temp_db)
     with capture_logs() as logs:
         await _priced_together(_answer(), WORK, KINDS, book, 4, True)
@@ -156,9 +156,9 @@ async def test_a_floor_and_a_row_measuring_are_logged_and_not_scored(temp_db: Da
     floors = await _book(temp_db, scan=2.0, generate=0.5)
     with capture_logs() as logs:
         await _priced_together(_answer(), WORK, KINDS, floors, 4, False, counting=True)
-    assert {(one["family"], one["at_least"]) for one in logs if one["event"] == "ledger.said"} == {
-        ("scan", True),
-        ("generate", True),
+    assert {(one["family"], one["quick"]) for one in logs if one["event"] == "ledger.said"} == {
+        ("scan", None),
+        ("generate", None),
     }
     assert await _said(temp_db) == []
 
@@ -181,7 +181,7 @@ async def test_a_pass_with_no_pace_of_its_own_yet_is_measuring_not_priced_at_the
     assert await _said(temp_db) == [(1538, 2600, 100, 0)]
 
 
-async def test_a_kind_nobody_priced_makes_the_pass_a_floor_from_the_rest(
+async def test_a_kind_nobody_priced_keeps_the_pass_calculating(
     temp_db: Database,
 ) -> None:
     book = await _book(temp_db, scan=2.0, generate=0.5)
@@ -190,20 +190,20 @@ async def test_a_kind_nobody_priced_makes_the_pass_a_floor_from_the_rest(
     answer["generate"] = answer["generate"].model_copy(update={"types": ["thumbnail", "preview"]})
     priced = await _priced_together(answer, work, KINDS, book, 4, False)
     generate = priced["generate"]
-    assert (generate.quick_seconds, generate.slow_seconds, generate.at_least) == (96, 96, True)
-    # A floor is no window to score the finish against.
+    assert (generate.quick_seconds, generate.time_unknown) == (None, MEASURING)
+    # The least the priced part takes is no range: it is not said, nor scored.
     assert await _said(temp_db) == [(76, 130, 100, 0)]
 
 
-async def test_while_a_walk_counts_every_time_is_the_least_the_counted_files_take(
+async def test_while_a_walk_counts_every_row_is_calculating(
     temp_db: Database,
 ) -> None:
     book = await _book(temp_db, scan=2.0, generate=0.5)
     answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False, counting=True)
     floors = {
-        key: (row.quick_seconds, row.slow_seconds, row.at_least) for key, row in answer.items()
+        key: (row.quick_seconds, row.slow_seconds, row.time_unknown) for key, row in answer.items()
     }
-    assert floors == {"scan": (76, 76, True), "generate": (96, 96, True)}
+    assert floors == {"scan": (None, None, MEASURING), "generate": (None, None, MEASURING)}
     assert await _said(temp_db) == []
 
 
@@ -283,7 +283,7 @@ async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
     stalled = _answer()
     stalled["scan"] = stalled["scan"].model_copy(update={"running": 0})
     alone = await _priced_together(stalled, WORK, KINDS, book, 4, False)
-    assert (alone["generate"].time_unknown, alone["generate"].at_least) == (MEASURING, False)
+    assert alone["generate"].time_unknown == MEASURING
 
 
 @pytest.mark.parametrize(
@@ -381,3 +381,44 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
     pooled._STEADY.forget(Family.GENERATE)
     fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
     assert (fresh["generate"].time_unknown, fresh["generate"].calculating_seconds) == (MEASURING, 3)
+
+
+def _counts(**hours: tuple[dict[str, int], float] | None) -> SimpleNamespace:
+    """A ledger whose types' files finished are these, by the hour back they end at."""
+
+    def done_by_type(
+        _family: Family, _within: float, ending: float = 0.0
+    ) -> tuple[dict[str, int], float] | None:
+        return hours.get(f"h{round(ending / 3600)}")
+
+    return SimpleNamespace(done_by_type=done_by_type)
+
+
+def test_a_pass_with_workers_to_spare_ends_with_its_slowest_type_at_its_own_pace() -> None:
+    book = _counts(h0=({"face_scan": 10, "watermark_read": 100}, 600.0))
+    left = {"face_scan": 100.0, "watermark_read": 100.0, "sprite": 5.0}
+    # The faces at ten files in ten minutes take 6,000 s; a type that finished none is not timed.
+    assert pooled._slowest(book, Family.IDENTIFY, left, 60.0) == (6000.0, "face_scan")  # type: ignore[arg-type]
+    short = _counts(h0=({"face_scan": 10}, 300.0))
+    assert pooled._slowest(short, Family.IDENTIFY, left, 60.0) == (0.0, None)  # type: ignore[arg-type]
+    assert pooled._slowest(_counts(), Family.IDENTIFY, left, 60.0) == (0.0, None)  # type: ignore[arg-type]
+
+
+def test_a_types_range_reaches_as_far_as_its_pace_moved_hour_to_hour() -> None:
+    hour = 3600.0
+    swung = _counts(h0=({"t": 300}, hour), h1=({"t": 200}, hour), h2=({"t": 200}, hour))
+    assert pooled._swing(swung, Family.IDENTIFY, "t") == pytest.approx(1.5)  # type: ignore[arg-type]
+    steady = _counts(h0=({"t": 300}, hour), h1=({"t": 290}, hour))
+    assert pooled._swing(steady, Family.IDENTIFY, "t") == RATIO  # type: ignore[arg-type]
+    wild = _counts(h0=({"t": 400}, hour), h1=({"t": 100}, hour))
+    assert pooled._swing(wild, Family.IDENTIFY, "t") == pooled.SWING_MOST  # type: ignore[arg-type]
+
+
+def test_the_pool_has_workers_to_spare_only_beyond_what_the_read_keeps_busy() -> None:
+    rows = {
+        Family.SCAN: _row("Scan", ["probe"], 10, running=2),
+        Family.IDENTIFY: _row("Identify", ["face_scan"], 10, running=2),
+    }
+    assert pooled._spare(rows, 23)
+    assert not pooled._spare(rows, 5), "one idle worker, and the read keeps two busy"
+    assert not pooled._spare(rows, 4)

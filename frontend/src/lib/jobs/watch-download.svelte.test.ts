@@ -70,7 +70,7 @@ describe('a download nothing has picked up', () => {
 });
 
 describe('a download a worker has taken', () => {
-	it('picked up mid-way, holds the figure the queue gave at once, never 0% first', async () => {
+	it('picked up mid-way, holds the figure the queue gave immediately, never 0% first', async () => {
 		mocked.get.mockResolvedValue(page(job('running', 0.37)) as never);
 
 		const watch = watcher();

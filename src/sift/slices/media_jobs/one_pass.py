@@ -188,7 +188,8 @@ class OnePassReader:
             measured=rates is not None,
         )
         if shape is not ReadShape.DECODE_ONCE:
-            yield
+            async with self._seeked(asset_id, facts, requests, rates):
+                yield
             return
         with tempfile.TemporaryDirectory(prefix="sift-one-pass-") as workspace:
             try:
@@ -209,6 +210,43 @@ class OnePassReader:
                 yield
                 return
             with media.prepared(frames):
+                yield
+
+    @asynccontextmanager
+    async def _seeked(
+        self,
+        asset_id: str,
+        facts: FileFacts,
+        requests: Sequence[FrameRequest],
+        rates: ReadRates | None,
+    ) -> AsyncIterator[None]:
+        """Seek each moment the products' raw asks share once, where more than one ask would seek;
+        the products' own reads otherwise, each a place in the storage's lane of its own."""
+        raw = [one for one in requests if isinstance(one, RawFrames)]
+        if len(raw) < 2:
+            yield
+            return
+        # Here, not at the top: the start of the server does not need it.
+        from sift.kernel import media_seek
+
+        with tempfile.TemporaryDirectory(prefix="sift-one-seek-") as workspace:
+            try:
+                with timing_hook("build.seek_once", asset_id=asset_id, asks=len(raw)):
+                    frames = await media_seek.seek_once(
+                        facts.path,
+                        raw,
+                        workspace=Path(workspace),
+                        settings=self._settings,
+                        time_limit=self._time_limit(facts, rates),
+                    )
+            except media.FFmpegError as error:
+                log.warning(
+                    "media_jobs.one_pass.seek_refused", asset_id=asset_id, detail=str(error)
+                )
+                yield
+                return
+            ready = media.prepared_now()
+            with media.prepared(frames if ready is None else ready.merged(frames)):
                 yield
 
     async def _plan(

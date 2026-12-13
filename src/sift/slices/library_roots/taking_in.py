@@ -18,6 +18,7 @@ import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -38,6 +39,8 @@ from sift.kernel.content import (
     Ingested,
     LocationStatus,
 )
+from sift.kernel.content.hashing import identity_file
+from sift.kernel.content.identity_places import KnownPlace
 from sift.kernel.ingress import (
     TRANSIENT_REASONS,
     IngressRejected,
@@ -211,7 +214,9 @@ async def _take_in(
         checked = await _through_the_gate(
             item, rel_path=rel_path, root_id=root_id, settings=settings, service=service, copy=copy
         )
-        if checked is None:
+        if checked is None or await _removed_before(
+            context, item, checked, rel_path=rel_path, root_id=root_id, service=service
+        ):
             return {rel_path}
         try:
             ingested = await context.content.ingest(
@@ -241,6 +246,27 @@ async def _take_in(
         await service.forget_rejection(root_id=root_id, rel_path=rel_path)
     _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check)
     return {rel_path}
+
+
+async def _removed_before(
+    context: JobContext,
+    item: Walked,
+    checked: IngressResult,
+    *,
+    rel_path: str,
+    root_id: str,
+    service: LibraryService,
+) -> bool:
+    """Whether somebody removed these bytes from Sift: still claimed, so nothing is swept, and
+    left out. The identity is read only where a removed file had this size."""
+    return await service.still_removed(
+        root_id=root_id,
+        rel_path=rel_path,
+        size_bytes=item.size,
+        mtime_ns=item.mtime_ns,
+        identity=partial(identity_file, checked),
+        held=context.content.resolve_by_identity,
+    )
 
 
 #: The archives a take-in holds right now, each with the take-ins holding or waiting on it.
@@ -715,13 +741,38 @@ async def _recorded_state(
     location = await context.content.location_at(root_id, rel_path)
     if location is None:
         return None
-    if location.size_bytes != item.size or location.mtime is None:
+    return _state_of(location.size_bytes, location.mtime, location.status.value, item)
+
+
+def _state_of(
+    size_bytes: int | None, mtime: int | None, status: str, item: Walked
+) -> Verdict | None:
+    """`_recorded_state`'s answer from a location's size, age and status."""
+    if size_bytes != item.size or mtime is None:
         return None
-    if location.mtime != item.mtime_ns // NANOSECONDS_PER_SECOND:
+    if mtime != item.mtime_ns // NANOSECONDS_PER_SECOND:
         return None
-    if location.status is LocationStatus.PRESENT:
+    if status == LocationStatus.PRESENT.value:
         return Verdict.UNCHANGED
     return Verdict.RETURNED
+
+
+def left_alone(
+    item: Walked,
+    *,
+    rel_path: str,
+    refused: Mapping[str, tuple[int, int]],
+    known: Mapping[str, KnownPlace],
+) -> bool:
+    """Whether `_decide` would answer UNCHANGED from the rows and the take-in then do nothing (read
+    once, no transient verdict), decided from the folder's known places with no read of its own.
+    False is "ask the rows": a file the map does not hold is decided one read at a time."""
+    if is_archive(item.path) or refused.get(rel_path) == (item.size, item.mtime_ns):
+        return False
+    place = known.get(rel_path)
+    if place is None or not place.probed or place.transient:
+        return False
+    return _state_of(place.size_bytes, place.mtime, place.status, item) is Verdict.UNCHANGED
 
 
 async def _probe_if_it_never_was(context: JobContext, *, root_id: str, rel_path: str) -> None:

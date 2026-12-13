@@ -209,7 +209,7 @@ class KeptStore(TracksStore):
         return found
 
     async def refusals_by_pile(self, pile_ids: Sequence[str]) -> dict[tuple[str, str], int]:
-        """`refusals_in_piles` for these groups at once, keyed `(pile, person)`."""
+        """`refusals_in_piles` for these groups in one go, keyed `(pile, person)`."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}

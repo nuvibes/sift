@@ -36,6 +36,10 @@ COPY_EXTENSION = "jpg"
 #: draws it. Two blocks of the largest size the format allows, and the rest of the head.
 HEAD_BYTES = 256 * 1024
 
+#: The heads read here, by the identity of the bytes they were read from: the oldest go first.
+_READ_HEADS: dict[str, bool] = {}
+_HEADS_KEPT = 4096
+
 _EXIF = b"Exif\x00\x00"
 _ORIENTATION = 0x0112
 _SHORT = 3
@@ -136,10 +140,16 @@ async def as_the_browser_draws(
     None for every other file (see `kernel.media.resolve_decodable`)."""
     if not needs_a_look(source.asset):
         return None
-    # The take-in keeps the answer on the row; only a file taken in before that is read here.
+    # The take-in keeps the answer on the row; only a file taken in before that is read here,
+    # once per set of bytes, not once per pass of a task.
     apart = source.asset.turn_apart
     if apart is None:
+        apart = _READ_HEADS.get(source.asset.identity)
+    if apart is None:
         apart = drawn_apart_in(await _read_in_lane(source.path, HEAD_BYTES))
+        if len(_READ_HEADS) >= _HEADS_KEPT:
+            _READ_HEADS.pop(next(iter(_READ_HEADS)))
+        _READ_HEADS[source.asset.identity] = apart
     if not apart:
         return None
     return await readable_copy(store, source.asset, source.path, settings=settings)

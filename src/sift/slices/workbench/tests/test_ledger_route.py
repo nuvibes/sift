@@ -185,6 +185,8 @@ def test_a_guest_is_refused_the_whole_install_record(client: TestClient) -> None
     sign_in(client, "guest")
 
     assert client.get("/api/ledger").status_code == 403
+    # A press's files are the record's too: a guest pages them from a page they may open.
+    assert client.get(f"/api/ledger/{new_id()}/files").status_code == 403
 
 
 def test_nobody_at_all_is_turned_away_before_the_read(client: TestClient) -> None:

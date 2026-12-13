@@ -422,7 +422,8 @@ class SemanticService:
         if not readiness.ready:
             return set()
         embedder = await self.embedder()
-        return await self._records.unsettled_among(asset_ids, embedder.revision)
+        # The term the count keeps, asked of these files: one rule for the sheet and the page.
+        return await self._content.true_among(self._records.lack(embedder.revision), asset_ids)
 
     async def lack(self) -> Lack | None:
         """Not described by the configured model, as a term of the Build's count; None while off."""

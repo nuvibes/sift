@@ -282,7 +282,7 @@ class Kept:
         self._rows_now(asset_id, None, ())
 
     def reset(self) -> None:
-        """Whole revisions gone at once: the copy is dropped and read again when next asked. A
+        """Whole revisions gone in one go: the copy is dropped and read again when next asked. A
         ranking already under way answers from the copy it began with; the next finds none."""
         with self._state:
             self._generation += 1

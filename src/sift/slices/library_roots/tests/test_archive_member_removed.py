@@ -126,7 +126,7 @@ async def test_try_again_under_skipped_brings_the_picture_back(
     await _scan(context_for, root, settings, service)
     assert sorted(await _pictures(temp_db)) == ["shoot.zip/02.png"]
 
-    await service.forget_rejection(root_id=root.id, rel_path="shoot.zip/01.png")
+    await service.bring_back(root_id=root.id, rel_path="shoot.zip/01.png")
     await _scan(context_for, root, settings, service)
 
     assert sorted(await _pictures(temp_db)) == ["shoot.zip/01.png", "shoot.zip/02.png"]

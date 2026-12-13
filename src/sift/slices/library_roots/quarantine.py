@@ -159,13 +159,14 @@ _REFUSED_IN_ROOTS = """
 SELECT * FROM (
   SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.root_id ORDER BY r.rel_path) AS place
     FROM scan_rejections r
-   WHERE r.root_id IN (?*)
+   WHERE r.root_id IN (?*) AND r.on_disk = 1
 ) WHERE place <= ?
  ORDER BY root_id, rel_path
 """
 
 _REFUSED_COUNTS = """
-SELECT root_id, COUNT(*) AS n FROM scan_rejections WHERE root_id IN (?*) GROUP BY root_id
+SELECT root_id, COUNT(*) AS n FROM scan_rejections WHERE root_id IN (?*) AND on_disk = 1
+ GROUP BY root_id
 """
 
 _ROOTS_PER_STATEMENT = 500

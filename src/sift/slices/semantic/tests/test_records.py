@@ -14,6 +14,8 @@ put every file back on the list.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from sift.kernel.content import ContentStore
@@ -80,17 +82,23 @@ async def test_which_of_these_files_the_model_has_not_described(
 
     And the same rule as the term the Build's sheet counts the library by, asked the same
     question, so the two cannot drift apart unnoticed."""
-    await seed(temp_db, "a", "b", "c")
+    await seed(temp_db, "a", "b", "c", "d")
     await temp_db.execute("UPDATE assets SET probed_at = 1")
-    await records.mark("a", revision=NEW, frames=3, at_ms=1)
-    await records.mark("b", revision=OLD, frames=3, at_ms=1)
+    await records.mark("a", revision=NEW, frames=3, at_ms=1000)
+    await records.mark("b", revision=OLD, frames=3, at_ms=1000)
+    # Described, then read again since: `describe_asset` describes it again, so it is owed.
+    await records.mark("d", revision=NEW, frames=3, at_ms=1000)
+    await temp_db.execute("UPDATE assets SET probed_at = 5 WHERE id = 'd'")
 
-    assert await records.unsettled_among(["a", "b", "c"], NEW) == {"b", "c"}
-    assert await records.unsettled_among(["a"], NEW) == set()
-    assert await records.unsettled_among([], NEW) == set()
+    def among(ids: list[str], revision: str) -> Any:
+        return content_store.true_among(records.lack(revision), ids)
+
+    assert await among(["a", "b", "c", "d"], NEW) == {"b", "c", "d"}
+    assert await among(["a"], NEW) == set()
+    assert await among([], NEW) == set()
 
     for revision in (NEW, OLD):
-        page = await records.unsettled_among(["a", "b", "c"], revision)
+        page = await among(["a", "b", "c", "d"], revision)
         counted = await content_store.count_lacking([records.lack(revision)])
         assert counted.each == (len(page),), revision
 

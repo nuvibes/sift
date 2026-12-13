@@ -113,6 +113,9 @@ class Event:
     faces: tuple[FaceAnswer, ...] = ()
     stored_words: bool = False
     more: str = ""
+    #: A press on many files recorded as one act: its id and how many of its files this viewer may
+    #: see, the first page of them in `detail` and the rest paged from the press's own route.
+    press: tuple[str, int] | None = None
 
     @property
     def what(self) -> str:

@@ -17,9 +17,10 @@ to tell the search index.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Viewer
@@ -32,10 +33,20 @@ from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
 from sift.kernel.db import Connection, Database, in_clause
-from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
+from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event, record_press
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
+
+#: Files the first write of an add or a removal carries; later writes are sized by `PagePacer`.
+PAGE_FIRST = PRESS_FIRST_PAGE
+PAGE_MOST = PRESS_MOST_PAGE
 
 _ONE = "SELECT id, name, recording_id, notes FROM songs WHERE id = ?"
 _RENAME = "UPDATE songs SET name = ?, name_sort = ? WHERE id = ? RETURNING id"
@@ -310,42 +321,14 @@ class SongService:
         was = await self.get(song_id)
         if was is None:
             return []
-        landed: list[str] = []
-        async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                if await songs.put_on_by_hand(connection, asset_id, song_id):
-                    landed.append(asset_id)
-                    await record_event(
-                        connection,
-                        actor=actor,
-                        verb="linked",
-                        subject=Subject(kind="asset", id=asset_id),
-                        object=Object(kind="song", id=song_id, name=was.name),
-                    )
-            if landed:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
-        return landed
+        return await _paced(was, asset_ids, songs.put_on_by_hand, "linked", self._db, actor)
 
     async def remove(self, song_id: str, asset_ids: Sequence[str], *, actor: Actor) -> list[str]:
         """Take files off the song. The files that were on it."""
         was = await self.get(song_id)
         if was is None:
             return []
-        taken: list[str] = []
-        async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                if await songs.take_off(connection, asset_id, song_id):
-                    taken.append(asset_id)
-                    await record_event(
-                        connection,
-                        actor=actor,
-                        verb="unlinked",
-                        subject=Subject(kind="asset", id=asset_id),
-                        object=Object(kind="song", id=song_id, name=was.name),
-                    )
-            if taken:
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
-        return taken
+        return await _paced(was, asset_ids, songs.take_off, "unlinked", self._db, actor)
 
     async def _merging(self, into: str, going: Sequence[str]) -> tuple[Song, list[Song]] | None:
         """The survivor and the songs going, read before anything moves. None where any is gone."""
@@ -562,6 +545,44 @@ class SongService:
                 at=now,
             )
         return _opinion_of(rows[0])
+
+
+async def _paced(
+    song: Song,
+    asset_ids: Sequence[str],
+    step: Callable[[Connection, str, str], Awaitable[bool]],
+    verb: str,
+    database: Database,
+    actor: Actor,
+) -> list[str]:
+    """`step` over the files in paced pages, each its own write adding the files it moved to the
+    press's one act, with its own announcement. The files that moved, in order."""
+    moved: list[str] = []
+    act: str | None = None
+    wanted = list(asset_ids)
+    pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
+    start = 0
+    while start < len(wanted):
+        page = wanted[start : start + pacer.size]
+        start += len(page)
+        async with database.write() as connection:
+            began = time.monotonic()
+            landed = [one for one in page if await step(connection, one, song.id)]
+            if landed:
+                act = await record_press(
+                    connection,
+                    actor=actor,
+                    verb=verb,
+                    files=landed,
+                    object=Object(kind="song", id=song.id, name=song.name),
+                    into=act,
+                )
+                announce(await who_may_see_a_file(connection), About.LIBRARY)
+        moved += landed
+        pacer.held((time.monotonic() - began) * 1000)
+        if start < len(wanted):
+            await asyncio.sleep(pacer.pause)
+    return moved
 
 
 #: The one song service. Held as a part so nothing imports this slice to reach it.

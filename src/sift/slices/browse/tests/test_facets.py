@@ -501,11 +501,11 @@ def test_the_folder_box_finds_a_folder_holding_only_folders(
     client: TestClient, library: Library
 ) -> None:
     """The box asks the server, over every folder, and a folder counts its subfolders' files, the
-    files choosing it returns; the list without the box counts a name's own files."""
+    files choosing it returns; the list without the box counts them the same way."""
     _nested(client, library)
     sign_in(client, "admin")
 
-    assert "Bunnies" not in _facets(client, "folder")
+    assert _facets(client, "folder")["Bunnies"] == 2
     assert _column(client, "folder", match="unni") == [("Bunnies", 2)]
     assert _reachable(client, q='in:"Bunnies"') == 2
     assert _column(client, "folder", match="IMAGES") == [("Images", 1)]
@@ -514,6 +514,38 @@ def test_the_folder_box_finds_a_folder_holding_only_folders(
     assert _column(client, "folder", match="nothing like it") == []
     # A blank box is the ordinary column.
     assert _column(client, "folder", match=" ") == _column(client, "folder")
+
+
+def test_the_folder_list_counts_what_choosing_a_name_returns(
+    client: TestClient, library: Library
+) -> None:
+    """With the box empty the column says the number the box says and the wall shows: a folder
+    holding files only in its subfolders is listed, and a name two folders share counts the files
+    under both once."""
+    ids = _nested(client, library)
+    again = new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
+                (again, library.root, ids["Hutch"], "Hutch/Images", "Images"),
+            ),
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+                " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+                (new_id(), library.private, library.root, again, "Hutch/Images/d.mp4", "d.mp4"),
+            ),
+        ],
+    )
+    sign_in(client, "admin")
+
+    listed = _facets(client, "folder")
+    for name in ("Bunnies", "Images", "Hutch", "Videos"):
+        assert listed[name] == dict(_column(client, "folder", match=name))[name]
+        assert listed[name] == _reachable(client, q=f'in:"{name}"')
+    assert listed["Bunnies"] == 2
+    assert listed["Images"] == 2
 
 
 def test_the_folder_box_tells_a_guest_only_the_folders_they_may_see(

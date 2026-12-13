@@ -37,7 +37,14 @@ from sift.kernel.jobs.families import AGAIN
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.wiring import part_of_app
 from sift.main import create_app
-from sift.slices.importing.jobs import GENERATE, GENERATE_FILE, IDENTIFY, IDENTIFY_FILE
+from sift.slices.importing.jobs import (
+    GENERATE,
+    GENERATE_FILE,
+    IDENTIFY,
+    IDENTIFY_FILE,
+    WEIGHED_AS_WALKED,
+    build,
+)
 from sift.slices.importing.models import (
     BuildRequest,
     RetryRequest,
@@ -45,7 +52,12 @@ from sift.slices.importing.models import (
     RunNowStarted,
     SetFolderAnswers,
 )
-from sift.slices.importing.products import PRODUCTS, ProductRegistry, Reading
+from sift.slices.importing.products import (
+    PRODUCTS,
+    ProductRegistry,
+    Reading,
+    count_lacking_kept,
+)
 
 # NOT `from sift.slices.importing import router`: the package's `__init__` binds that name to
 # the APIRouter OBJECT, so the import succeeds and every attribute read off it is missing.
@@ -566,6 +578,7 @@ async def test_starting_a_build_queues_the_run_with_its_count(
 ) -> None:
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     registry = registry_of(Made("pictures", {a}), Made("faces", {a, b}))
+    await _kept_for(registry, content_store, ["faces", "pictures"])
 
     started = await start_build(
         body=BuildRequest(products=["faces", "pictures", "faces"]),
@@ -635,6 +648,7 @@ async def test_a_family_with_nothing_lacking_starts_no_run_of_its_own(
         Made("pictures", {a}),
         Made("faces", set(), family=Family.IDENTIFY),
     )
+    await _kept_for(registry, content_store, ["pictures", "faces"], ["pictures"], ["faces"])
 
     started = await start_build(
         body=BuildRequest(products=["pictures", "faces"]),
@@ -655,19 +669,54 @@ async def test_a_family_with_nothing_lacking_starts_no_run_of_its_own(
     assert job.payload == {"products": ["pictures"], "files": 1}
 
 
+async def _kept_for(registry: ProductRegistry, content: ContentStore, *groups: list[str]) -> None:
+    """The kept counts of these products built, as a library at rest has them: a press reads
+    them and counts nothing itself."""
+    for keys in groups:
+        await count_lacking_kept(registry, content, keys)
+    await content._kept.settled()
+
+
 async def test_nothing_missing_queues_nothing(
     content_store: ContentStore, job_queue: JobQueue, handlers: None
 ) -> None:
+    registry = registry_of(Made("pictures", set()))
+    await _kept_for(registry, content_store, ["pictures"])
     started = await start_build(
         body=BuildRequest(products=["pictures"]),
         content=content_store,
         queue=job_queue,
-        products=registry_of(Made("pictures", set())),
+        products=registry,
         viewer=PRESSER,
     )
     assert started.queued is False and started.files == 0
     assert not await job_queue.is_live(GENERATE)
     assert not await job_queue.is_live(IDENTIFY)
+
+
+async def test_a_press_before_the_count_is_kept_starts_the_run_that_says_nothing_was_missing(
+    content_store: ContentStore, job_queue: JobQueue, context_for: Any, handlers: None
+) -> None:
+    """The count is not kept yet, so the press does not wait on a walk of the library: it starts
+    the run, which weighs itself as it walks, and whose first page says nothing was missing."""
+    registry = registry_of(Made("pictures", set()))
+    started = await start_build(
+        body=BuildRequest(products=["pictures"]),
+        content=content_store,
+        queue=job_queue,
+        products=registry,
+        viewer=PRESSER,
+    )
+    assert started.queued is True and started.files == 0
+    assert started.job_id is not None
+    run = await job_queue.get(started.job_id)
+    assert run is not None and run.payload[WEIGHED_AS_WALKED] is True
+    page = await context_for(GENERATE, dict(run.payload))
+    await build(
+        page, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
+    )
+    said = await job_queue.get(page.job.id)
+    assert said is not None and said.note == "Nothing was missing."
 
 
 async def test_a_product_nothing_knows_is_refused_rather_than_ignored(
@@ -1343,3 +1392,271 @@ async def test_scan_all_reads_the_file_again(
     assert started.said == "Scanning 1 file: file details."
     [job] = (await job_queue.list(job_type="preview", limit=10)).jobs
     assert job.payload == {"asset_id": a}
+
+
+_AGREE_ROOT = "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, 0)"
+
+_AGREE_ASSET = """
+INSERT INTO assets (id, identity, media_type, size_bytes, original_filename, added_at, probed_at,
+                    width, height, duration_ms, acodec)
+VALUES (?, ?, ?, 1, ?, 0, ?, 640, 480, ?, ?)
+"""
+
+_AGREE_PLACE = """
+INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, status, first_seen_at,
+                             last_seen_at)
+VALUES (?, ?, ?, ?, ?, ?, 0, 0)
+"""
+
+_AGREE_DERIVATIVE = """
+INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, created_at, recipe_version)
+VALUES (?, ?, ?, ?, 0, ?)
+"""
+
+_AGREE_VERDICT = (
+    "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+    " VALUES (?, ?, 'unusable', 'test', ?, 0)"
+)
+
+
+@pytest.mark.parametrize("switched_on", [False, True], ids=["as_fresh", "models_on"])
+def test_every_product_names_the_same_files_lacking_by_its_term_and_by_its_page_check(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, switched_on: bool
+) -> None:
+    """A Build meets only the files a product's `lack()` term names and then asks its
+    `lacking_among`: a file the second calls lacking and the first does not would never be met by
+    any press. Over every kind of file (lacking, made, made under an older recipe, given up on,
+    given up on only for now, away, not read yet, described, described and then read again),
+    both name one set, for every product the application registers: switched on or off as a
+    fresh library has it, and with faces, meaning and watermarks switched on and their models
+    standing in as ready."""
+    from sift.kernel.content import RECIPE_VERSIONS, DerivativeKind
+    from sift.kernel.wiring import CONTENT
+    from sift.slices.importing.products import lacking_files_page, lacking_on_page
+
+    app = cast(FastAPI, client.app)
+    products = part_of_app(app, PRODUCTS)
+    content = part_of_app(app, CONTENT)
+    database: Database = app.state.database
+    keys = products.keys()
+    assert keys, "the application registers products"
+    if switched_on:
+        _switch_on_the_models(products, monkeypatch)
+
+    seeded: list[str] = []
+
+    async def seed() -> list[str]:
+        root = new_id()
+        await database.execute(_AGREE_ROOT, (root, "agree", "agree-root"))
+        made: list[str] = []
+        shapes = [
+            # kind, probed, duration, acodec, status, derivatives at, verdict
+            ("image", 1, None, None, "present", None, None),
+            ("video", 1, 5000, "aac", "present", None, None),
+            ("gif", 1, 800, None, "present", None, None),
+            ("video", 1, 5000, "aac", "present", "now", None),
+            ("video", 1, 5000, "aac", "present", "old", None),
+            ("video", 1, 5000, None, "present", None, "lasting"),
+            ("image", 1, None, None, "present", None, "transient"),
+            ("video", 1, 5000, "aac", "missing", None, None),
+            ("video", None, None, None, "present", None, None),
+        ]
+        for number, (kind, probed, duration, acodec, status, at, verdict) in enumerate(shapes):
+            asset_id = new_id()
+            made.append(asset_id)
+            name = f"agree_{number}.bin"
+            await database.execute(
+                _AGREE_ASSET,
+                (asset_id, f"agree-{number}", kind, name, probed, duration, acodec),
+            )
+            await database.execute(_AGREE_PLACE, (new_id(), asset_id, root, name, name, status))
+            for derivative in [DerivativeKind.THUMB, DerivativeKind.PREVIEW, DerivativeKind.SPRITE]:
+                if at is not None:
+                    version = RECIPE_VERSIONS[derivative] - (1 if at == "old" else 0)
+                    await database.execute(
+                        _AGREE_DERIVATIVE,
+                        (new_id(), asset_id, derivative.value, f"d/{number}", version),
+                    )
+            for key in keys if verdict is not None else []:
+                await database.execute(_AGREE_VERDICT, (asset_id, key, int(verdict == "transient")))
+        # Meaning: described by this model since the file was read (made), described and then
+        # read again (owed again, as `describe_asset` decides), described by another model.
+        for asset_id, revision, at_ms in (
+            (made[0], _FAKE_MODEL, 2000),
+            (made[3], _FAKE_MODEL, 500),
+            (made[1], "an-older-model", 2000),
+        ):
+            await database.execute(_AGREE_DESCRIBED, (asset_id, revision, at_ms))
+        seeded.extend(made)
+        return made
+
+    async def compare() -> dict[str, tuple[set[str], set[str]]]:
+        every = await seed()
+        found: dict[str, tuple[set[str], set[str]]] = {}
+        walked = set((await content.asset_ids_page(limit=1000)).ids)
+        for key in keys:
+            page = await lacking_files_page(products, [key], content, after=None)
+            checked = await lacking_on_page(products, [key], sorted(walked), content)
+            by_term = set(page.ids) & set(every)
+            by_check = {one for one, wanted in checked.by_file.items() if wanted} & set(every)
+            found[key] = (by_term, by_check)
+        return found
+
+    assert client.portal is not None
+    found = client.portal.call(compare)
+    for key, (by_term, by_check) in found.items():
+        assert by_check <= by_term, f"{key}: lacking by its page check, never met by its term"
+        assert by_term == by_check, f"{key}: the two rules name different files"
+    on = sorted(key for key, (by_term, _check) in found.items() if by_term)
+    assert {"fingerprints", "thumbnails"} <= set(on), f"products with work in a fresh library: {on}"
+    if switched_on:
+        assert {"faces", "meaning", "watermarks"} <= set(on), f"switched on: {on}"
+        by_term, _check = found["meaning"]
+        assert seeded[3] in by_term, "described, then read again: owed a description again"
+        assert seeded[1] in by_term, "described by another model"
+        assert seeded[0] not in by_term, "described by this model since its read"
+
+
+_FAKE_MODEL = "a-model-standing-in"
+
+_AGREE_DESCRIBED = (
+    "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at) VALUES (?, ?, 1, ?)"
+)
+
+
+def _switch_on_the_models(products: ProductRegistry, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Faces, meaning and watermarks on, their models standing in as installed and ready, at the
+    services' own questions (`enabled`, `readiness`, `embedder`, `ready`), so every term and page
+    check each product asks is its real one."""
+    from types import SimpleNamespace
+
+    def service(key: str) -> Any:
+        product = products.get(key)
+        assert product is not None and product.lack is not None, key
+        return product.lack.__self__  # type: ignore[attr-defined]
+
+    async def yes() -> bool:
+        return True
+
+    async def ready() -> SimpleNamespace:
+        return SimpleNamespace(ready=True)
+
+    async def embedder() -> SimpleNamespace:
+        return SimpleNamespace(revision=_FAKE_MODEL)
+
+    async def allowed() -> tuple[bool, None]:
+        return True, None
+
+    monkeypatch.setattr(service("faces"), "enabled", yes)
+    meaning = service("meaning")
+    monkeypatch.setattr(meaning, "enabled", yes)
+    monkeypatch.setattr(meaning, "readiness", ready)
+    monkeypatch.setattr(meaning, "embedder", embedder)
+    monkeypatch.setattr(service("watermarks"), "ready", allowed)
+
+
+async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
+    content_store: ContentStore,
+    settings: Settings,
+    library_root: LibraryRoot,
+    job_queue: JobQueue,
+    handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The press answers from the kept counts or starts the run that weighs itself: no statement
+    of its own reads `assets`, kept or not, and a count still being built behind it (held here for
+    good) does not hold the answer back."""
+    import asyncio
+    import re
+
+    import sift.kernel.db as db_module
+    import sift.kernel.db_judged as db_judged
+
+    files = {await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"}
+    registry = registry_of(Made("pictures", files))
+    pressing = [False]
+    seen: list[str] = []
+    judged = db_module._judged
+
+    def recorded(stage: str, statement: Any, sql: str, params: Any = ()) -> Any:
+        # Every statement while the press runs, the writer's included (it runs them on its own
+        # task); not the kept count's build behind it (`backlog.*` tasks, `_build` held below).
+        task = asyncio.current_task()
+        if pressing[0] and not (task and task.get_name().startswith("backlog.")):
+            seen.append(sql)
+        return judged(stage, statement, sql, params)
+
+    # Reads are judged in `db`, writes in `db_judged`: both, so the press's write is seen too.
+    monkeypatch.setattr(db_module, "_judged", recorded)
+    monkeypatch.setattr(db_judged, "_judged", recorded)
+    held = asyncio.Event()
+
+    async def never_built(*_args: object) -> None:
+        await held.wait()
+
+    monkeypatch.setattr(content_store._kept, "_build", never_built)
+
+    async def pressed() -> object:
+        pressing[0] = True
+        return await start_build(
+            body=BuildRequest(products=["pictures"]),
+            content=content_store,
+            queue=job_queue,
+            products=registry,
+            viewer=PRESSER,
+        )
+
+    started = await asyncio.wait_for(asyncio.ensure_future(pressed()), timeout=10)
+    assert started.queued is True  # type: ignore[attr-defined]
+    over_files = [sql for sql in seen if re.search(r"\b(FROM|JOIN)\s+assets\b", sql)]
+    pressing[0] = False
+    assert seen and over_files == [], over_files
+    held.set()
+
+
+def test_every_kept_term_reads_only_the_file_columns_whose_change_marks_the_file(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A kept count is moved by the marks a write leaves, and an update of `assets` marks the file
+    only when a column in `COUNTED_ASSET_COLUMNS` changes; a term reading any other is never kept
+    (`StoredCounts.totals`). Every term that reaches the kept counts, taken at their one door as
+    each registered product's Build, the faces backlog, the watermarks still to read and Smart
+    Search's still to describe ask them with everything switched on, reads only those."""
+    from sift.kernel.access import Role
+    from sift.kernel.content import backlog
+    from sift.kernel.wiring import CONTENT
+    from sift.slices.importing.products import count_lacking, count_lacking_kept
+
+    app = cast(FastAPI, client.app)
+    products = part_of_app(app, PRODUCTS)
+    content = part_of_app(app, CONTENT)
+    _switch_on_the_models(products, monkeypatch)
+    asked: list[backlog.Term] = []
+    totals = content._kept.totals
+
+    async def door(terms: Any) -> Any:
+        asked.extend(terms)
+        return await totals(terms)
+
+    monkeypatch.setattr(content._kept, "totals", door)
+
+    def service(key: str) -> Any:
+        product = products.get(key)
+        assert product is not None and product.lack is not None
+        return product.lack.__self__  # type: ignore[attr-defined]
+
+    async def every_door() -> None:
+        keys = products.keys()
+        await count_lacking_kept(products, content, keys)
+        await count_lacking_kept(products, content, keys, roots=["a-folder"])
+        for key in keys:
+            await count_lacking(products, content, [key], [key])
+        await service("faces").backlog_kept()
+        await service("watermarks").waiting()
+        await service("meaning").waiting_count(Viewer(id="acct-admin", role=Role.ADMIN))
+
+    assert client.portal is not None
+    client.portal.call(every_door)
+    assert len({one.signature for one in asked}) > len(products.keys()), "every door was asked"
+    stale = {one.condition[:80]: sorted(backlog.unwatched(one)) for one in asked}
+    assert {at: cols for at, cols in stale.items() if cols} == {}

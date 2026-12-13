@@ -21,7 +21,7 @@ from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_families import (
     AFTER_THE_BENCHMARK,
-    NOT_KNOWN_UNTIL_COUNTED,
+    CALCULATING_THE_COUNT,
     PACE_WINDOW_SECONDS,
     PACED_BY_SHARE,
     PAUSED_FOR_THE_BENCHMARK,
@@ -162,7 +162,7 @@ async def test_while_a_folder_is_uncounted_nothing_from_the_scan_on_shows_a_time
     for family in ("scan", "generate", "fingerprint", "identify", "semantic"):
         row = families[family]
         assert (row.quick_seconds, row.slow_seconds) == (None, None), f"{family} shows a floor"
-        assert row.time_unknown == NOT_KNOWN_UNTIL_COUNTED
+        assert row.time_unknown == CALCULATING_THE_COUNT
 
 
 async def test_once_every_folder_is_counted_the_files_left_include_the_unread_ones() -> None:
@@ -210,18 +210,21 @@ def test_the_running_read_names_what_sets_its_pace() -> None:
     assert not_known_yet({"scan": idle}, uncounted=0, pace=said)["scan"].pace is None
 
 
-def test_while_a_folder_is_uncounted_a_floor_from_the_counted_files_is_kept() -> None:
-    read = _family("Scan", waiting=20, quick=30, slow=30).model_copy(update={"at_least": True})
+def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
+    read = _family("Scan", waiting=20, quick=30, slow=30)
     blank = _family("Generate", waiting=20, quick=None, slow=None)
     answer = not_known_yet({"scan": read, "generate": blank}, uncounted=2)
-    assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (30, None)
-    assert answer["generate"].time_unknown == NOT_KNOWN_UNTIL_COUNTED
+    assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (
+        None,
+        CALCULATING_THE_COUNT,
+    )
+    assert answer["generate"].time_unknown == CALCULATING_THE_COUNT
 
 
 def test_a_pass_with_no_row_is_left_out_while_a_folder_is_uncounted() -> None:
     read = _family("Scan", waiting=20, quick=30, slow=60)
     answer = not_known_yet({"scan": read}, uncounted=2)
-    assert list(answer) == ["scan"] and answer["scan"].time_unknown == NOT_KNOWN_UNTIL_COUNTED
+    assert list(answer) == ["scan"] and answer["scan"].time_unknown == CALCULATING_THE_COUNT
 
 
 class _Folders:

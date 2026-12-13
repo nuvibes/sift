@@ -20,6 +20,8 @@ from sift.kernel.access.history_events import (
     Thing,
     _event,
     _kept,
+    is_press,
+    press_files,
     subjects_of,
     verdict_of,
 )
@@ -281,6 +283,11 @@ UNION ALL
 SELECT 1, f.top, s.kind, s.subject_id, MAX(s.name), 0, 0, 0, MAX(f.at), MAX(f.id)
   FROM folds f
   CROSS JOIN workbench_decision_subjects s ON s.decision_id = f.id
+ WHERE s.kind <> 'asset'
+    OR EXISTS (SELECT 1 FROM viewer_assets v
+                WHERE v.user_id = :viewer AND v.asset_id = s.subject_id
+                  AND (:reveal = 1 OR v.concealed = 0))
+    OR (:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = s.subject_id))
  GROUP BY f.top, s.kind, s.subject_id
  ORDER BY part, at DESC, latest DESC
 """,
@@ -340,6 +347,9 @@ class Press:
     subjects: tuple[Thing, ...] = ()
     untold: int = 0
     standing: int = 0
+    #: A press on many files recorded as one act: how many of its files this viewer may see, its
+    #: first page in `event.subjects` and the rest paged (`press_files`). None for any other line.
+    files: int | None = None
 
 
 def _fold_values(
@@ -394,8 +404,7 @@ async def presses_recent(
     events = {
         one.id: one for one in (_event(row) for row in await database.fetch_all(statement, bound))
     }
-    named = await subjects_of(database, wanted)
-    events = {key: replace(one, subjects=tuple(named.get(key, ()))) for key, one in events.items()}
+    events, files = await _subjects_read(database, viewer, events)
     held = await _held(
         database,
         values,
@@ -412,7 +421,7 @@ async def presses_recent(
         if event is None:
             continue
         if key not in firsts:
-            presses.append(Press(event=event))
+            presses.append(Press(event=event, files=files.get(key)))
             continue
         parts = held.get(key, _Held())
         presses.append(
@@ -429,6 +438,28 @@ async def presses_recent(
             )
         )
     return presses, int(rows[0]["total"])
+
+
+async def _subjects_read(
+    database: Database, viewer: Viewer, events: dict[str, LedgerEvent]
+) -> tuple[dict[str, LedgerEvent], dict[str, int]]:
+    """Each act with what it was about, and how many files each press on many files names that
+    this viewer may see: such a press carries a page of those (`press_files`), never the rest."""
+    files: dict[str, int] = {}
+    read: dict[str, LedgerEvent] = {}
+    for key, one in events.items():
+        if is_press(one):
+            seen, total = await press_files(database, viewer, key)
+            read[key] = replace(one, subjects=tuple(seen))
+            # One file in sight is said as a single-file act says it, by its name and no count.
+            if total == 1 and len(seen) == 1:
+                read[key] = replace(read[key], count=None)
+            else:
+                files[key] = total
+    named = await subjects_of(database, [key for key in events if key not in read])
+    for key, one in events.items():
+        read.setdefault(key, replace(one, subjects=tuple(named.get(key, ()))))
+    return read, files
 
 
 @dataclass(slots=True)

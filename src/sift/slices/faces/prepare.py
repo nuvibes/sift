@@ -99,7 +99,7 @@ def _found(params: Mapping[str, Any], *, threshold: float, timestamp_ms: int) ->
 #
 # A detector's model runs between two steps: one fits the picture into the blob the model reads,
 # the next reads the model's answer against the same picture. Neither needs a model, so both run
-# in the preparation pool, several pictures at once.
+# in the preparation pool, several pictures at a time.
 
 
 def fit_frame(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:

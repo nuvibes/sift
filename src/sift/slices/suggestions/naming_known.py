@@ -103,7 +103,7 @@ def known_names_in(text: str, known: Sequence[KnownName]) -> list[str]:
 
 def near_misses(name: str, existing: Iterable[tuple[str, str]] | Sequence[KnownName]) -> list[str]:
     """People already in the library whose name is nearly, but not exactly, this one. Asked for
-    many names at once, pass `fold_known` of the people once rather than folding them each time."""
+    many names in one go, pass `fold_known` of the people once rather than folding them each time."""
     wanted = fold(name)
     if len(wanted) < MIN_NEAR_MISS:
         return []

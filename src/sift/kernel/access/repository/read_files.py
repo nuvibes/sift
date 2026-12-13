@@ -164,7 +164,7 @@ def _drive_of(stats: Row | None, *, hidden: bool = False, reveal: int = 1) -> st
     return drive_for(_drive_permitted(stats), _library_of(stats))
 
 
-#: The conditions whose files sit together in every order, a photo set shot at once and named in
+#: The conditions whose files sit together in every order, a photo set shot together and named in
 #: sequence: a walk of the order's index passes every file on one side of them first, however
 #: many they are, so their page is always read from their members.
 _TOGETHER = frozenset({"photo_sets"})

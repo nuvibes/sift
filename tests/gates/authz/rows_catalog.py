@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from tests.gates.authz.seeds import (
     A_COLLECTION,
+    A_DECISION,
     A_FOLDER,
     A_LINK,
     A_LOOP,
@@ -160,6 +161,13 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/collections/{collection_id}/history"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
+    # A press's files on a page the viewer may open, scoped to the files they may see. The seeded
+    # decision is no press of this page's, so an allowed caller's answer is the 404 of none to page.
+    ("GET", "/api/collections/{collection_id}/history/{event_id}/files"): Case(
+        Policy.AUTHENTICATED,
+        params={"collection_id": A_COLLECTION, "event_id": A_DECISION},
+        answers_anyway=404,
+    ),
     ("GET", "/api/collections/{collection_id}/made-by"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
@@ -210,6 +218,13 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/photo-sets/{photo_set_id}/history"): Case(
         Policy.AUTHENTICATED, params={"photo_set_id": A_PHOTO_SET}
     ),
+    # A press's files on a page the viewer may open, scoped to the files they may see. The seeded
+    # decision is no press of this page's, so an allowed caller's answer is the 404 of none to page.
+    ("GET", "/api/photo-sets/{photo_set_id}/history/{event_id}/files"): Case(
+        Policy.AUTHENTICATED,
+        params={"photo_set_id": A_PHOTO_SET, "event_id": A_DECISION},
+        answers_anyway=404,
+    ),
     ("GET", "/api/photo-sets/{photo_set_id}/made-by"): Case(
         Policy.AUTHENTICATED, params={"photo_set_id": A_PHOTO_SET}
     ),
@@ -257,6 +272,13 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/songs"): Case(Policy.ADMIN),
     ("GET", "/api/songs/{song_id}"): Case(Policy.AUTHENTICATED, params={"song_id": A_SONG}),
     ("GET", "/api/songs/{song_id}/history"): Case(Policy.AUTHENTICATED, params={"song_id": A_SONG}),
+    # A press's files on a page the viewer may open, scoped to the files they may see. The seeded
+    # decision is no press of this page's, so an allowed caller's answer is the 404 of none to page.
+    ("GET", "/api/songs/{song_id}/history/{event_id}/files"): Case(
+        Policy.AUTHENTICATED,
+        params={"song_id": A_SONG, "event_id": A_DECISION},
+        answers_anyway=404,
+    ),
     ("GET", "/api/songs/{song_id}/made-by"): Case(Policy.AUTHENTICATED, params={"song_id": A_SONG}),
     ("PUT", "/api/songs/{song_id}"): Case(Policy.ADMIN, params={"song_id": A_SONG}),
     ("PUT", "/api/songs/{song_id}/notes"): Case(Policy.ADMIN, params={"song_id": A_SONG}),

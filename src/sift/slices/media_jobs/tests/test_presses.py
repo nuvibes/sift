@@ -403,6 +403,21 @@ OTHER_FILES = [f"01HX000000000000000000{n}B01" for n in range(1, 3)]
 
 
 @pytest.mark.integration
+async def _keep_generate_counts(client: TestClient, roots: list[str]) -> None:
+    """The kept count of Generate's products over these folders, built and settled."""
+    from sift.kernel import wiring
+    from sift.slices.importing import PRODUCTS
+    from sift.slices.importing.products import count_lacking_kept
+    from sift.wiring.tasks import _task_products
+
+    registry = wiring.part_of_app(client.app, PRODUCTS)  # type: ignore[arg-type]
+    content = wiring.part_of_app(client.app, wiring.CONTENT)  # type: ignore[arg-type]
+    await count_lacking_kept(
+        registry, content, list(_task_products(registry)["generate"]), roots=roots
+    )
+    await content._kept.settled()
+
+
 def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
     client: TestClient, tmp_path: Path
 ) -> None:
@@ -444,6 +459,9 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
         )
     ).each["thumbnails"]
     assert stated == len(OTHER_FILES)
+    # The press counts nothing itself: it reads the kept count of Generate's products over the
+    # folder, built here as a library at rest has it (one not kept yet the run takes as it walks).
+    asyncio.run(_keep_generate_counts(client, [OTHER_ROOT]))
 
     started = client.post("/api/tasks/generate/run", json={"at": "now", "locations": [OTHER_ROOT]})
     assert started.status_code == 200, started.text
@@ -536,3 +554,37 @@ async def test_a_run_over_folders_reads_only_what_it_carries_and_without_it_is_t
     older, _lines = await read_presses(Queue([]), set())  # type: ignore[arg-type]
     run = older[Family.GENERATE]
     assert (run.folders, run.library, run.folders_done) == (0, 2, {})
+
+
+async def test_a_folder_run_pressed_before_its_count_was_kept_is_read_as_weighing_itself() -> None:
+    """Its top carries the key the page writes, so Activity says it is calculating; a run that
+    took its count at the press is not."""
+    from sift.kernel.jobs.queue import LiveWork, PressedWork
+    from sift.slices.importing.jobs import WEIGHED_AS_WALKED
+    from sift.slices.media_jobs.presses import WEIGHED_AS_WALKED as READ_AS
+    from sift.slices.media_jobs.presses import read_presses
+
+    register_handler(
+        "weighing_task", _nothing, name="Weighing", family=Family.IDENTIFY, carries_products=True
+    )
+    line = LiveWork("weighing_task", False, ("faces",), False, 3, 10, folders=True)
+
+    class Queue:
+        def __init__(self, top: dict[str, object]) -> None:
+            self.top = top
+
+        async def live_by_press(self, _types: list[str]) -> list[LiveWork]:
+            return [line]
+
+        async def live_tops(self, _types: list[str]) -> list[dict[str, object]]:
+            return [self.top]
+
+        async def pressed_since(self, _types: list[str], _since: int) -> list[PressedWork]:
+            return []
+
+    assert READ_AS == WEIGHED_AS_WALKED
+    top = {"roots": ["r-1"], "each": {"faces": 0}}
+    weighing, _lines = await read_presses(Queue({**top, WEIGHED_AS_WALKED: True}), set())  # type: ignore[arg-type]
+    counted, _lines = await read_presses(Queue({**top, "each": {"faces": 40}}), set())  # type: ignore[arg-type]
+    assert weighing[Family.IDENTIFY].weighing
+    assert not counted[Family.IDENTIFY].weighing

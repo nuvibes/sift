@@ -36,6 +36,7 @@ from sift.kernel.access.repository.asset_facets import (
     PRESENCE_WORDS,
     STORED_COLUMNS,
     STORED_PRESENCE,
+    folders_named,
 )
 from sift.kernel.access.repository.assets import (
     DEFAULT_SORT,
@@ -146,6 +147,26 @@ def _only_opened(asset_filter: AssetFilter) -> bool:
     return len(terms) == 1 and isinstance(terms[0], Where) and terms[0].key == "opened"
 
 
+def _counts_below(
+    facet: str,
+    stored: bool,
+    words: WordMatches | None,
+    hidden_only: bool,
+    asset_filter: AssetFilter,
+) -> bool:
+    """Whether the folder column is the stored one under nothing narrowing, which counts each
+    name with everything below it rather than the files directly in folders so named."""
+    return (
+        facet == "in"
+        and stored
+        and words is None
+        and not hidden_only
+        and not _constrains(asset_filter.where)
+        and not asset_filter.folder_scope
+        and asset_filter.folder_depth is FolderDepth.SUBTREE
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class _Column:
     """One facet column, decided: how its rows are read and what its Has and No rows need."""
@@ -184,6 +205,9 @@ class _Column:
     #: The value the files outside `_MARKED_REST`'s condition hold, where the column groups only
     #: the marked files and counts the rest from the stored total (`_with_rest`), or None.
     rest: str | None = None
+    #: The folder column under nothing narrowing: each name counted with everything below it, as
+    #: choosing one filters (`folder_names_counted`), not the files directly in folders so named.
+    subtree: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,7 +313,7 @@ class FileFacets(FacetSearch):
         limit: int = 24,
         words: WordMatches | None = None,
     ) -> dict[str, list[FacetCount]]:
-        """`facet_counts` of several dimensions at once, each the same answer: the columns that
+        """`facet_counts` of several dimensions together, each the same answer: the columns that
         group the files the filter keeps read them in one walk, not one walk each."""
         columns = [
             await self._column(viewer, facet, asset_filter, hidden_only, limit, words)
@@ -502,6 +526,7 @@ class FileFacets(FacetSearch):
             size=size,
             cut=cut,
             walks=not empty and kept == _Kept() and cut is None and not stored_column,
+            subtree=_counts_below(facet, stored_column, words, hidden_only, asset_filter),
             empty=empty,
             asset_filter=asset_filter,
             asked=asked,
@@ -728,12 +753,28 @@ class FileFacets(FacetSearch):
                 lacking = await self._db.fetch_all(_CONCEALED_LACKING[facet, dimension], params)
                 has -= _files_of(lacking)
             return rows, has
+        if column.subtree:
+            return await self._folder_rows(viewer, column), None
         if facet in walked:
             return walked[facet], None
         if cut is None:
             return await self._db.fetch_all(column.query, params), None
         every = await self._db.fetch_all(column.query, params | {"limit": MAX_PAGE_SIZE})
         return [row for row in every if str(row["facet_value"]) in cut][:size], None
+
+    async def _folder_rows(self, viewer: Viewer, column: _Column) -> list[Any]:
+        """The folder column with each name counted with everything below it, as choosing it
+        filters; a name the viewer reaches only through a file shared to them keeps its own count."""
+        named = folders_named(await self._folders(viewer), "", viewer)
+        named.pop("", None)
+        counted = await self.folder_names_counted(viewer, named, limit=column.size)
+        found: list[Any] = [{"facet_value": one.value, "files": one.count} for one in counted]
+        held = {str(row["facet_value"]) for row in found}
+        for row in await self._db.fetch_all(column.query, column.params):
+            if str(row["facet_value"]) not in held:
+                found.append(row)
+        found.sort(key=lambda row: -int(row["files"]))
+        return found[: column.size]
 
     async def _kind_rows(
         self, column: _Column, by_kind: frozenset[str]

@@ -568,3 +568,27 @@ async def test_a_starts_tidy_removes_the_take_ins_scratch_and_keeps_the_copies(
 
 async def test_a_start_with_no_scratch_yet_tidies_nothing(tmp_path: Path) -> None:
     assert identity_places._tidy_scratch(tmp_path / "never-made") == 0
+
+
+async def test_a_full_cache_is_walked_once_per_tenth_of_its_budget_not_once_per_copy(
+    content_store: ContentStore, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A walk over budget leaves the folder at its low-water mark: the copies filed after it are
+    counted, not walked for, until they fill the gap again."""
+    cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
+    for index in range(100):
+        _held(cache, f"old{index:03d}", 100, 1_500_000_000 + index)
+    walks: list[Path] = []
+    listing = identity_places._cached
+
+    def counted_listing(directory: Path) -> list[tuple[float, int, Path]]:
+        walks.append(directory)
+        return listing(directory)
+
+    monkeypatch.setattr(identity_places, "_cached", counted_listing)
+    for index in range(50):
+        new = _held(cache, f"new{index:03d}", 100, 1_700_000_000 + index)
+        await content_store._keep(ContentStore.ARCHIVE_CACHE, 10_000, new)
+    held = identity_places._cached(cache)
+    assert len(walks) <= 6, f"{len(walks)} walks for 50 copies"
+    assert sum(size for _, size, _ in held) <= 10_000

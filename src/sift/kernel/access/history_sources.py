@@ -299,7 +299,7 @@ async def nearest_naming_folders(
     return {asset_id: about[folder_id] for asset_id, (_depth, folder_id) in nearest.items()}
 
 
-#: `_NAMING_FOLDERS` for many people at once: each `[file, person]` pair of `?` against the
+#: `_NAMING_FOLDERS` for many people together: each `[file, person]` pair of `?` against the
 #: folders named for that person on that file's root. One read however many people there are.
 _NAMING_FOLDERS_OF = (
     "SELECT p.value ->> 0 AS asset_id, p.value ->> 1 AS person_id, f.id AS folder_id, "

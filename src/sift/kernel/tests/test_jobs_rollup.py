@@ -10,8 +10,15 @@ from sift.kernel import log as log_module
 from sift.kernel.jobs import rollup
 from sift.kernel.jobs.queue import JobState
 from sift.kernel.jobs.rollup import EMPTY, FAILED, NOTHING, PAUSED, PUT_OFF, Minute, RunOpens
+from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def _fresh_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The module's logger as nothing has used it, so a capture sees its lines in any order."""
+    uncached_log(monkeypatch, rollup)
 
 
 class Clock:
@@ -195,3 +202,23 @@ def test_a_settled_job_s_word_and_where_it_raised() -> None:
     except ValueError as error:
         where = rollup.where_raised(error)
     assert where is not None and "test_jobs_rollup" in where
+
+
+async def test_many_idle_workers_over_a_minute_boundary_say_one_line() -> None:
+    import asyncio
+
+    class Slow(Queue):
+        async def counts_by_type(self) -> dict[str, dict[str, int]]:
+            await asyncio.sleep(0)
+            return await super().counts_by_type()
+
+    clock = Clock()
+    minute = Minute(every=60, clock=clock)
+    queue = Slow({"probe": {"queued": 5}})
+    await asyncio.gather(*(minute.say_if_due(23, queue) for _ in range(23)))
+    assert queue.reads == 1
+    clock.now = 61
+    with capture_logs() as logs:
+        await asyncio.gather(*(minute.say_if_due(23, queue) for _ in range(23)))
+    (line,) = logs
+    assert line["seconds"] == 61.0 and line["waiting"]["probe"]["queued"] == 5

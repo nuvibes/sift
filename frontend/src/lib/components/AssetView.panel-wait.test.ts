@@ -164,19 +164,19 @@ async function openFor(ms: number): Promise<void> {
 const EARLY = 200;
 
 describe('the panel when no frame is coming', () => {
-	it('reads at once when the playback plan finds no bytes', async () => {
+	it('reads immediately when the playback plan finds no bytes', async () => {
 		served.plan = 'missing';
 		await openFor(EARLY);
 		expect(panelRead(), 'the panel sat out the cap on an unreadable file').toBe(true);
 	});
 
-	it('reads at once when the plan could not be asked', async () => {
+	it('reads immediately when the plan could not be asked', async () => {
 		served.plan = 'refused';
 		await openFor(EARLY);
 		expect(panelRead()).toBe(true);
 	});
 
-	it('reads at once for a file Sift has not read and one that would stall', async () => {
+	it('reads immediately for a file Sift has not read and one that would stall', async () => {
 		served.plan = 'unread';
 		await openFor(EARLY);
 		expect(panelRead()).toBe(true);
@@ -188,14 +188,14 @@ describe('the panel when no frame is coming', () => {
 		expect(panelRead()).toBe(true);
 	});
 
-	it('reads at once for a hidden file', async () => {
+	it('reads immediately for a hidden file', async () => {
 		served.detail = clip({ concealed: true });
 		await openFor(EARLY);
 		expect(host.textContent).toContain('This one is hidden');
 		expect(panelRead(), 'the panel sat out the cap on a hidden file').toBe(true);
 	});
 
-	it('reads at once when the record is not found', async () => {
+	it('reads immediately when the record is not found', async () => {
 		served.gone = true;
 		await openFor(EARLY);
 		expect(host.textContent).toContain('Not found.');

@@ -62,6 +62,38 @@ export async function historyOfSong(songId: string, limit?: number): Promise<His
 	});
 }
 
+/** A page of the files one press on many files named, those this account may see: the server's
+ * `PressFilesPage`. */
+export type PressFilesPage = components['schemas']['PressFilesPage'];
+
+/** The next page of a press's files, from `offset`, for a line's "Show each". */
+export async function pressFiles(eventId: string, offset: number): Promise<PressFilesPage> {
+	return api.get<PressFilesPage>(`/ledger/${encodeURIComponent(eventId)}/files`, {
+		query: { offset }
+	});
+}
+
+/** A page of the files one press on a page's history named, those this account may see: the
+ * server's `HistoryFilesPage`. */
+export type HistoryFilesPage = components['schemas']['HistoryFilesPage'];
+
+/** Where each page that pages its own presses' files lives. */
+const PRESSED_ON = { collection: 'collections', photo_set: 'photo-sets', song: 'songs' } as const;
+
+/** The next page of a press's files from `offset`, asked of the page it was done with, so the
+ * answer is this account's own files only. */
+export async function pressFilesOn(
+	on: keyof typeof PRESSED_ON,
+	id: string,
+	eventId: string,
+	offset: number
+): Promise<HistoryFilesPage> {
+	return api.get<HistoryFilesPage>(
+		`/${PRESSED_ON[on]}/${encodeURIComponent(id)}/history/${encodeURIComponent(eventId)}/files`,
+		{ query: { offset } }
+	);
+}
+
 /** Take one workbench decision back, by its own id. */
 export async function undoDecision(
 	decisionId: string

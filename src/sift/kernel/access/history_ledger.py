@@ -24,6 +24,7 @@ from sift.kernel.access.history_reads import _text_or_none
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.sentences import LINKED_KINDS as _LINKED_KINDS_OF
 from sift.kernel.access.sentences import SIFT, Line, Piece, Said
+from sift.kernel.access.sentences_folded import files_listed
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
 
@@ -312,8 +313,10 @@ def _said_about(
     about_kind: str | None = None,
     *,
     from_object: bool = False,
+    counted: bool = False,
 ) -> Said:
-    """The line for one event, with what it was written down about read out of its payload."""
+    """The line for one event, with what it was written down about read out of its payload;
+    `counted`: said by its count of files rather than by what it named."""
     actor, name = _ledger_actor(event, who)
     return say.event_said(
         event.verb or "",
@@ -331,6 +334,8 @@ def _said_about(
         title=event.title,
         from_object=from_object,
         payload=say.payload_of(event.payload),
+        count=event.count if counted else None,
+        counted="files" if counted else None,
     )
 
 
@@ -434,7 +439,7 @@ async def ledger_events(
             from_object=on_object(one),
         )
     ]
-    drawn = await _with_subjects(database, drawn, kind, subject_id, on_object)
+    drawn = await _with_subjects(database, viewer, drawn, kind, subject_id, on_object)
     drawn = await removals_named(database, drawn, subject_id if kind == "asset" else None)
     drawn = _copies_not_standing(drawn, standing, subject_id, on_object)
     drawn, unshown = await unshown_unnamed(database, viewer, drawn)
@@ -467,18 +472,29 @@ def _on_object_of(kind: str, subject_id: str) -> Callable[[LedgerEvent], bool]:
 
 async def _with_subjects(
     database: Database,
+    viewer: Viewer,
     drawn: list[LedgerEvent],
     kind: str,
     subject_id: str,
     on_object: Callable[[LedgerEvent], bool],
 ) -> list[LedgerEvent]:
-    """The events whose line names what they named, with those subjects read in."""
-    from sift.kernel.access.history_events import FEED_FOLD_GAP, subjects_of
+    """The events whose line names what they named, with those subjects read in. A press on many
+    files names a page of those this viewer may see (`press_files`)."""
+    from sift.kernel.access.history_events import (
+        FEED_FOLD_GAP,
+        is_press,
+        press_files,
+        subjects_of,
+    )
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     asked = [one.id for one in drawn if one.verb in _SAID_FROM_SUBJECTS or on_object(one)]
     if asked:
-        named = await subjects_of(database, asked)
+        pressed = {one.id for one in drawn if is_press(one)}
+        named = await subjects_of(database, [one for one in asked if one not in pressed])
+        counted: dict[str, int] = {}
+        for event_id in pressed & set(asked):
+            named[event_id], counted[event_id] = await press_files(database, viewer, event_id)
         drawn = [
             replace(
                 one,
@@ -487,6 +503,8 @@ async def _with_subjects(
                     for thing in named.get(one.id, ())
                     if not on_object(one) or (thing.kind, thing.id) != (kind, subject_id)
                 ),
+                # A press counts the files this viewer may see, not the files it named.
+                count=counted.get(one.id, one.count),
             )
             if one.verb in _SAID_FROM_SUBJECTS or on_object(one)
             else one
@@ -498,6 +516,39 @@ async def _with_subjects(
             gap=FEED_FOLD_GAP,
         )
     return drawn
+
+
+def _press_line(
+    one: LedgerEvent,
+    actor: Actor,
+    actor_name: str | None,
+    here: str,
+    who: _Who,
+    present: Mapping[tuple[str, str], str],
+) -> Event:
+    """A press on many files, on the page of what it was done with: one counted act ("You added
+    149 files to it"), the first page of the files this viewer may see under "Show each"."""
+    files = one.count or 0
+    said = _said_about(replace(one, subjects=()), here, who, None, from_object=True, counted=True)
+    links = tuple(
+        Link(
+            kind="asset",
+            id=thing.id,
+            name=thing.name or say.A_THING["asset"],
+            gone=("asset", thing.id) not in present,
+        )
+        for thing in one.subjects
+    )
+    return Event(
+        at=one.at,
+        actor=actor,
+        actor_name=actor_name,
+        kind=_event_kind(one),
+        pieces=_resolved(said.pieces, present),
+        detail=(Detail(kind="asset", words=files_listed(len(links), files), links=links),),
+        via=_ledger_via(one),
+        press=(one.id, files),
+    )
 
 
 def _copies_not_standing(
@@ -593,6 +644,8 @@ async def _said_oldest_first(
     unshown: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[Event]:
     """Each drawn event as a line, oldest first, so same-second events keep their order."""
+    from sift.kernel.access.history_events import is_press
+
     first, taken = await _firsts_and_merged(database, drawn, kind, subject_id, name_now, on_object)
     events: list[Event] = []
     fetched: dict[tuple[int, str, str | None], list[tuple[LedgerEvent, Actor, str | None]]] = {}
@@ -617,6 +670,10 @@ async def _said_oldest_first(
             )
             continue
         actor, actor_name = _ledger_actor(one, who)
+        # A press this viewer sees one file of names that file, as a line about one file does.
+        if on_object(one) and is_press(one) and not (one.count == 1 and len(one.subjects) == 1):
+            events.append(_press_line(one, actor, actor_name, here, who, present))
+            continue
         said = _said_about(
             one, here, who, None if kind == "asset" else kind, from_object=on_object(one)
         )

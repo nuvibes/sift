@@ -8,13 +8,13 @@ version's section, dated, when that version is published.
 
 ### In short
 
-- **Sift is faster across the board.** The median measured wait is 95% shorter, across 62
+- **Sift is faster across the board.** The median measured wait is 94% shorter, across 73
   measurements; the largest is over 99%: exact duplicates' totals, 1,144 ms to 0.06 ms.
 - **Presses answer within a second** on a library of 300,000 files; the exceptions are under
   Known limits.
 - **A backup no longer freezes saves.** The longest wait for a save during a backup went from
   72,503 ms to 20.8 ms (over 99% faster).
-- **Time left is true, or says Calculating.** Scan's window held the finish in 89% of minutes,
+- **Time left is true, or says Calculating.** Scan's window held the finish in 91% of minutes,
   against 37%.
 - **Faults fixed**: folders that looked empty, Random's shuffle, a Username's filter panel,
   Checking cookies, Undo of a move and Theater files that would not play.
@@ -115,7 +115,7 @@ version's section, dated, when that version is published.
 - **A file whose picture never comes opens sooner.** At the median: 1,108 ms to 125 ms (89%
   faster).
 - **Time left is true, or says Calculating.** Minutes whose window held the finish: Scan 37% to
-  89%, Generate 22% to 96%, Fingerprint 13% to 91%.
+  91%, Fingerprint 13% to 95%.
 - **The log records Time left once a minute.** Per pass, exactly as the Tasks screen shows it.
 - **Press-only tasks are never started by Sift.** With Scan set so, a start queues no catch-up read
   and watches no folder.
@@ -192,6 +192,37 @@ version's section, dated, when that version is published.
 - **A scan marking files missing costs less.** 1,000 files: 1,212 ms to 95 ms (92% faster).
 - **The delete warning counts the copies on disk.**
 
+- **A pressed task goes straight to the files that lack its work.** On 313,000 files with 7
+  lacking: 6.3 s to 0.07 s (99% faster); with 4,237 lacking: 23.1 s to 2.9 s (87% faster).
+- **The Run press answers immediately.** It no longer counts the library first: 2,267 ms to 2 ms
+  (over 99% faster); straight after every file changed: 6,120 ms to 8 ms (over 99% faster).
+- **A scan with nothing new costs less.** 20,000 known files: 15.8 s to 1.4 s (91% faster).
+- **Long saves no longer make every press wait.** The longest hold: a Collection given 5,000 files
+  9,867 ms to 255 ms (97% shorter); a tag on 5,000 files 2,583 ms to 286 ms (89% shorter).
+- **A suggestion scan and a scan's Photo Sets file in pages.** The longest hold: 8,000 files under a
+  person 17,034 ms to 42 ms (over 99% shorter); 5,000 pictures into a Photo Set 9,575 ms to 35 ms
+  (over 99% shorter).
+- **History shows one line for a press on many files.** Show each lists every file, 100 at a time.
+  A tag on 500 files: 328 ms to 157 ms (52% faster); a Collection given 500: 395 ms to 166 ms
+  (58% faster); History's first page: 42.9 ms to 10.5 ms (76% faster).
+- **Videos filed into a Collection with no cover cost less.** 3,000 videos: 2,620 ms to 797 ms
+  (70% faster).
+- **Remove from Sift keeps a file out of later scans,** moved or renamed too. `Organize > Skipped`
+  lists it as "Removed from Sift"; Try again brings back one, some or all.
+- **A video with a reserved colour tag is read.** It failed after three tries. A clip of half a
+  minute: 62 s to 4.5 s (93% faster).
+- **A busy network share is read once per file.** The file is decoded from a local copy; files a
+  second rose by about a quarter on a share serving 23 MB a second.
+- **A video's moments are fetched in one pass.** A 30 s clip: 5.7 s to 3.5 s (39% faster).
+- **Time left for a pressed Identify or Generate covers the whole backlog.** It was priced from
+  a few cheap files. With 200,000 files left its window never held the finish; in the test it
+  now holds it every minute.
+- **Time left during an import holds for Identify and Meaning.** Minutes whose window held the
+  finish: Identify 5% to 91%; Meaning 64% to 92%.
+- **Time left says a range or Calculating.** The "at least" form is gone.
+- **The Folder filter lists every folder,** counted as choosing it counts.
+- **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
+
 ### Known limits
 
 Still slower than a second:
@@ -201,6 +232,9 @@ Still slower than a second:
 - The filter panel's fifth page: about 1.5 s.
 - Insights' recaps while Hidden is locked: they settle about 2 s after a hide.
 - The first search by what things look like, in the seconds after a start.
+- Generate's Time left says Calculating while previews or sprites have no pace of their own.
+- Merging two people with 10,000 files each holds saves for about 1.5 s.
+- The Folder filter's counts under another filter are the files directly in each folder.
 
 ### For people who build Sift
 

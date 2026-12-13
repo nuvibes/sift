@@ -81,6 +81,39 @@ _RUN_NOW = (
     " AND (COALESCE(timing, '') <> 'now' OR run_after IS NOT NULL)"
 )
 
+# TAKING A WAITING ROW OVER: a pull that meets another family's waiting row makes it a step of the
+# run that pulled it, so it is that run's work in its tally, its done and its stop, and no longer
+# the other's. Never a row a person pressed for its file alone (a `press` head's step): their Run
+# now and Stop stay on it. Read first, for the family it leaves.
+_FAMILY_LEFT = (
+    "SELECT j.root_id AS root_id, j.payload AS payload, top.payload AS top_payload FROM jobs j"
+    " LEFT JOIN jobs top ON top.id = j.root_id"
+    " WHERE j.id = ? AND j.state = 'queued' AND COALESCE(top.type, '') <> 'press'"
+    " AND j.root_id IS NOT (SELECT COALESCE(p.root_id, p.id) FROM jobs p WHERE p.id = ?)"
+)
+_ADOPT = (
+    "UPDATE jobs SET parent_id = ?,"
+    " root_id = (SELECT COALESCE(p.root_id, p.id) FROM jobs p WHERE p.id = ?), updated_at = ?"
+    " WHERE id = ? AND state = 'queued'"
+)
+# The family it left carried a count per product (a run over some folders): that count drops by
+# the row, so the run it was taken from can still reach the end of its bar and end.
+_WEIGHT_LEFT = "UPDATE jobs SET payload = ?, updated_at = ? WHERE id = ?"
+
+
+def _lighter(top_payload: str, payload: str) -> str | None:
+    """The payload of a family's top with its `each` less one per product of the row taken from
+    it; None where it carries no such count."""
+    top, row = json.loads(top_payload), json.loads(payload)
+    each = top.get("each")
+    if not isinstance(each, dict):
+        return None
+    for key in row.get("products") or []:
+        if isinstance(each.get(key), int) and each[key] > 0:
+            each[key] -= 1
+    return json.dumps(top)
+
+
 # Making a waiting job more urgent, for a collapse. `state = 'queued'` is repeated although the row
 # was just read so, so the statement can never re-prioritise a job already running.
 _RAISE_PRIORITY = "UPDATE jobs SET priority = ?, updated_at = ? WHERE id = ? AND state = 'queued'"
@@ -276,10 +309,14 @@ class Enqueuing(QueueCore):
         requested_by: str | None = None,
         at: str | None = None,
         title: str | None = None,
+        adopt_into: str | None = None,
+        adopted: list[str] | None = None,
     ) -> list[str]:
         """Add one job of one type per payload, in ONE write transaction (`enqueue`'s checks once
         for the batch, `dedupe` per row). Returns the ids in order. A press (`requested_by`) is one
-        family: a head row named `title` with every new file a step under it."""
+        family: a head row named `title` with every new file a step under it. `adopt_into` makes
+        each waiting row of another family a collapse met a step of that job (`_ADOPT`), in the
+        same write; the ids taken over are added to `adopted`."""
         if not payloads:
             return []
         priority, timing = await self._admit(
@@ -322,6 +359,10 @@ class Enqueuing(QueueCore):
                         timing=timing,
                     )
                     placed.append(one)
+                    taken = adopt_into is not None and family is None
+                    if taken and await self._adopt(connection, one, str(adopt_into)):
+                        adopted = [] if adopted is None else adopted
+                        adopted.append(one)
                 else:
                     family = await _place(connection, row)
                     placed.append(job_id)
@@ -334,6 +375,20 @@ class Enqueuing(QueueCore):
             log.info("job.enqueued", job_id=job_id, job_type=job_type, parent_id=head)
         self._work_arrived(Arrival(job_type, family, timing, None) for family in families)
         return placed
+
+    async def _adopt(self, connection: Connection, job_id: str, into: str) -> bool:
+        """Take one waiting row of another family over as a step of `into`; whether it was."""
+        left = await _fetch(connection, _FAMILY_LEFT, (job_id, into))
+        if not left:
+            return False
+        now = self._now()
+        await connection.execute(_ADOPT, (into, into, now, job_id))
+        old = left[0]
+        if old["top_payload"] is not None and old["root_id"] != job_id:
+            lighter = _lighter(str(old["top_payload"]), str(old["payload"]))
+            if lighter is not None:
+                await connection.execute(_WEIGHT_LEFT, (lighter, now, old["root_id"]))
+        return True
 
     async def _press_head(
         self,

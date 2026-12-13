@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A run pressed over a backlog far larger than a page says the time its whole backlog takes: at
+every minute the window its words stand for holds the files truly left at the run's own pace, alone
+or sharing the pool, from its first page to its last; and a run that cannot know its total yet says
+it is calculating rather than a time that is only its pages."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from sift.kernel.db import Database
+from sift.kernel.jobs import time_left
+from sift.kernel.jobs.families import Family
+from sift.slices.importing.jobs import GENERATE, GENERATE_FILE, IDENTIFY, IDENTIFY_FILE
+from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
+from sift.slices.media_jobs.tests.backlog import Backlog, play
+
+#: The share of minutes the Scan's time left held its finish on imports of 500 to 30,000 files.
+BAR = 89
+
+#: Files of the counted type a few odd tasks made by themselves before the run, quickly: the
+#: run's own tasks cost far more a file.
+ODD = (("face_scan", 0.01, 30), ("thumbnail", 0.01, 30))
+
+
+def _identify(left: int, workers: float = 4.0, cost: float = 0.4, **more: Any) -> Backlog:
+    return Backlog(
+        Family.IDENTIFY, IDENTIFY, IDENTIFY_FILE, "face_scan", "faces", left, cost, workers, **more
+    )
+
+
+def _generate(left: int, workers: float = 4.0, cost: float = 0.2, **more: Any) -> Backlog:
+    return Backlog(
+        Family.GENERATE,
+        GENERATE,
+        GENERATE_FILE,
+        "thumbnail",
+        "thumbnails",
+        left,
+        cost,
+        workers,
+        **more,
+    )
+
+
+def _right(run: Backlog) -> int:
+    """The share of minutes with a time whose window held the files left at the run's pace."""
+    timed = right = 0
+    for _at, left, quick, slow, _unknown in run.said:
+        if quick is None or slow is None:
+            continue
+        low, high = time_left.window_of(quick, slow)
+        truth = left * run.pace
+        timed += 1
+        right += low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE
+    assert timed, "it said a time at least once"
+    return round(100 * right / timed)
+
+
+def _never_a_tenth(run: Backlog) -> None:
+    for at, left, _quick, slow, _unknown in run.said:
+        if slow is not None and left > 1000:
+            assert slow * 10 >= left * run.pace, f"{slow} s said at {at} s for {left} files left"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        pytest.param(lambda: _identify(20_000), id="identify-20000"),
+        pytest.param(lambda: _generate(20_000), id="generate-20000"),
+        pytest.param(lambda: _identify(200_000, cost=0.2), id="identify-200000"),
+    ],
+)
+async def test_a_run_over_a_backlog_says_the_time_its_whole_backlog_takes(
+    temp_db: Database, run: object
+) -> None:
+    """Pressed as Run task over the library, a thousand handed out a page; a few odd files of the
+    pass's type made by themselves are no price for what the run's own tasks cost."""
+    made = run()  # type: ignore[operator]
+    every = 1 if made.left <= 20_000 else 10
+    (done,) = await play([made], temp_db, minutes=24 * 60, every=every, before=ODD)
+    assert done.left == 0, "played to its last file"
+    assert _right(done) >= BAR
+    _never_a_tenth(done)
+
+
+async def test_a_task_making_two_products_is_one_task_a_file_however_many_it_lacks(
+    temp_db: Database,
+) -> None:
+    """Every file lacks faces and a quarter lack watermarks too: one task each, so the time is the
+    faces' files at a task each, not the two counts added and halved."""
+    (run,) = await play(
+        [_identify(20_000, also=("watermark_read", "watermarks", 0.25))],
+        temp_db,
+        minutes=24 * 60,
+        before=ODD,
+    )
+    assert _right(run) >= BAR
+
+
+async def test_three_runs_sharing_the_pool_each_say_their_own_time(temp_db: Database) -> None:
+    runs = await play(
+        [_identify(20_000, workers=2), _generate(20_000, workers=1), _meaning()],
+        temp_db,
+        minutes=24 * 60,
+        before=ODD,
+    )
+    for run in runs[:2]:
+        assert _right(run) >= BAR, run.family
+        _never_a_tenth(run)
+
+
+def _meaning() -> Backlog:
+    """A third run on the pool: Smart Search's backlog, its own family."""
+    return Backlog(
+        Family.SEMANTIC,
+        "semantic_page",
+        "semantic_file",
+        "semantic_describe",
+        "meaning",
+        5_000,
+        2.0,
+        1.0,
+    )
+
+
+async def test_a_folder_run_still_weighing_itself_says_it_is_calculating(
+    temp_db: Database,
+) -> None:
+    """Pressed before its count was kept, its total is only the pages it has walked: no time."""
+    (run,) = await play(
+        [_identify(20_000, folders=True, weighing=True, kept_after=10**9)],
+        temp_db,
+        minutes=20,
+        every=2,
+    )
+    assert run.said and all(
+        quick is None and unknown == CALCULATING_THE_COUNT
+        for _at, _left, quick, _slow, unknown in run.said
+    )
+
+
+async def test_a_folder_run_states_a_range_once_its_kept_count_lands(temp_db: Database) -> None:
+    """Calculating for its first pages, then weighed whole by the count: a range, right."""
+    (run,) = await play(
+        [_identify(20_000, folders=True, weighing=True, kept_after=600)],
+        temp_db,
+        minutes=24 * 60,
+        before=ODD,
+    )
+    early = [one for one in run.said if one[0] < 600]
+    assert early and all(one[2] is None and one[4] == CALCULATING_THE_COUNT for one in early)
+    assert any(one[2] is not None for one in run.said), "not calculating for its whole life"
+    assert _right(run) >= BAR
+
+
+async def test_a_folder_run_with_its_count_kept_says_the_time_its_folders_take(
+    temp_db: Database,
+) -> None:
+    (run,) = await play([_identify(20_000, folders=True)], temp_db, minutes=24 * 60)
+    assert _right(run) >= BAR
+
+
+async def test_a_whole_run_says_calculating_until_the_library_is_counted(
+    temp_db: Database,
+) -> None:
+    (run,) = await play([_identify(20_000, kept_after=600)], temp_db, minutes=20, before=ODD)
+    early = [one for one in run.said if one[0] < 600]
+    assert early and all(one[2] is None and one[4] == CALCULATING_THE_COUNT for one in early)
+    assert _right(run) >= BAR

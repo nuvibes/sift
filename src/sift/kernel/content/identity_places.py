@@ -7,12 +7,14 @@ import asyncio
 import json
 import os
 import shutil
+import tempfile
 import threading
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import MappingProxyType
+from typing import NamedTuple
 
 from sift.kernel import lanes
 from sift.kernel.archives import PART_SUFFIX, extract_member
@@ -95,6 +97,14 @@ OWED_CEILING_FREE_SHARE = 4
 #: copies again, 7.8 s a walk, five times a minute.
 KEEP_WALK_EVERY_SECONDS = 60.0
 
+#: Where a walk over budget leaves a cache folder, in percent of its budget: dropped only to the
+#: budget, the next copy filed walks the folder again.
+LOW_WATER_PERCENT = 90
+
+#: The most of the copies' budget one spooled file may take: the running tasks' files fit in it
+#: together with the copies already kept.
+SPOOL_SHARE_OF_BUDGET = 16
+
 #: How long a cache whose last walk had to drop copies owed work files no new copy from a take-in,
 #: in seconds. A take-in's copy is owed work at the end of every pass's queue: with the passes far
 #: behind, it would be dropped before they reach it, or push out a copy they reach sooner.
@@ -138,9 +148,30 @@ _LOCATIONS_OF_ASSET = "SELECT * FROM asset_locations WHERE asset_id = ? ORDER BY
 
 _LOCATION_AT = "SELECT * FROM asset_locations WHERE root_id = ? AND rel_path = ?"
 
+#: What a scan needs of every file one folder row holds, to leave an unchanged one alone.
+_KNOWN_IN_FOLDER = """
+SELECT l.rel_path, l.size_bytes, l.mtime, l.status, a.probed_at IS NOT NULL AS probed,
+       EXISTS (SELECT 1 FROM file_verdicts v WHERE v.asset_id = l.asset_id AND v.transient = 1)
+         AS transient
+  FROM folders f
+  JOIN asset_locations l ON l.folder_id = f.id
+  JOIN assets a ON a.id = l.asset_id
+ WHERE f.root_id = ? AND f.rel_path = ?
+"""
+
 _LOCATION_BY_ID = "SELECT * FROM asset_locations WHERE id = ?"
 
 _ROOT_PATH = "SELECT abs_path FROM library_roots WHERE id = ?"
+
+
+class KnownPlace(NamedTuple):
+    """One file as its location row records it, for a scan deciding without a read per file."""
+
+    size_bytes: int | None
+    mtime: int | None
+    status: str
+    probed: bool
+    transient: bool
 
 
 class Places(StoreCore):
@@ -333,6 +364,20 @@ class Places(StoreCore):
         row = await self._db.fetch_one(_LOCATION_AT, (root_id, rel_path))
         return None if row is None else location_from_row(row)
 
+    async def known_in_folder(self, root_id: str, folder_rel_path: str) -> dict[str, KnownPlace]:
+        """Every file the folder row at this path holds, by path, in one statement."""
+        rows = await self._db.fetch_all(_KNOWN_IN_FOLDER, (root_id, folder_rel_path))
+        return {
+            str(row["rel_path"]): KnownPlace(
+                row["size_bytes"],
+                row["mtime"],
+                str(row["status"]),
+                bool(row["probed"]),
+                bool(row["transient"]),
+            )
+            for row in rows
+        }
+
     async def path_of(self, location: Location) -> Path:
         """Where a location's bytes actually are: the ONLY way from an asset to a file, so the
         checks happen once. The path is validated AGAIN on the way out, as rows outlive their
@@ -431,6 +476,40 @@ class Places(StoreCore):
         await self._keep(folder, budget, destination)
         return destination
 
+    async def spool_room(self) -> int:
+        """The largest file the spool may copy now, in bytes: a sixteenth of the copies' budget,
+        and never so much that the cache's disk keeps less free than the budget or a tenth of
+        itself. 0 or less: no spool."""
+        budget = self.LOCAL_COPIES_BUDGET
+        cache = self._settings.cache_dir
+        try:
+            total, free = await asyncio.to_thread(_disk_of, cache)
+        except OSError:
+            return 0
+        return min(budget // SPOOL_SHARE_OF_BUDGET, free - max(budget, total // 10))
+
+    async def spooled(self, asset_id: str, path: Path) -> Path | None:
+        """A file on a share copied into the cache in one sequential read, its storage's place held
+        for that read only, and kept for every reader after it as a take-in's copy is (pinned while
+        handed out). None where it could not be kept: the readers read the share. A failed read
+        leaves nothing behind."""
+        incoming = self._settings.cache_dir / "incoming"
+        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
+        folder = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="spool-", dir=incoming))
+        scratch = folder / path.name
+        try:
+            async with lanes.reading(path):
+                written = await asyncio.to_thread(_copy_bytes, path, scratch)
+            lanes.note_read(path, written)
+            return await self.keep_local_copy(asset_id, scratch)
+        finally:
+            # Sift's own scratch folder under its cache, never a library file.
+            await asyncio.to_thread(
+                shutil.rmtree,  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                folder,
+                True,
+            )
+
     #: The last answer to which assets have work owed: when, what was asked, and what was owed.
     _owed_answer: tuple[float, frozenset[str], frozenset[str]] = (
         float("-inf"),
@@ -522,7 +601,7 @@ class Places(StoreCore):
 
 
 #: The prefixes of a take-in's own scratch folders under `incoming` (`tempfile.mkdtemp`'s).
-_SCRATCH_PREFIXES = ("copy-", "archive-")
+_SCRATCH_PREFIXES = ("copy-", "archive-", "spool-")
 
 
 def _tidy_scratch(incoming: Path) -> int:
@@ -548,6 +627,7 @@ _HANDED_OUT_LOCK = threading.RLock()
 
 
 def _handed_out(path: Path) -> Path:
+    lanes.own_copy(path)
     with _HANDED_OUT_LOCK:
         _HANDED_OUT[path] = time.monotonic()
         if len(_HANDED_OUT) > _HANDED_OUT_NOTES:
@@ -577,6 +657,21 @@ def _the_copy_in(folder: Path) -> Path | None:
 
 def _the_first_copy_in(folders: Sequence[Path]) -> Path | None:
     return next((found for one in folders if (found := _the_copy_in(one)) is not None), None)
+
+
+def _disk_of(folder: Path) -> tuple[int, int]:
+    """The size and free bytes of the disk where `folder` is, or will be made. Blocking."""
+    while not folder.exists() and folder.parent != folder:
+        folder = folder.parent
+    usage = shutil.disk_usage(folder)
+    return usage.total, usage.free
+
+
+def _copy_bytes(source: Path, scratch: Path) -> int:
+    """Copy a file's bytes in one sequential pass; how many. Blocking."""
+    with source.open("rb") as reading, scratch.open("wb") as writing:
+        shutil.copyfileobj(reading, writing, 1 << 20)
+        return writing.tell()
 
 
 def _place_copy(scratch: Path, destination: Path) -> None:
@@ -646,7 +741,7 @@ def _drop(
     owed: frozenset[str] = frozenset(),
     ceiling: int | None = None,
 ) -> tuple[int, int, int, bool]:
-    """Drop the least recently ACCESSED copies until the folder fits its budget; blocking and
+    """Drop the least recently ACCESSED copies down to the low-water mark; blocking and
     best-effort. Never `keep`, which a caller is about to open. A copy handed out lately, or whose
     asset still has work owed, goes only while the folder is over `ceiling`, oldest first. How
     many went, how many of those were spared until then, the bytes freed, and whether the folder
@@ -659,7 +754,10 @@ def _drop(
     still = [one for one in others if one[2] in spared]
     dropped = owed_dropped = freed = 0
     nothing_free = False
-    for limit, pool in ((budget, free), (budget if ceiling is None else ceiling, still)):
+    # The free copies go down to the low-water mark, so the next walk waits for a tenth of the
+    # budget to be filed rather than for the next copy.
+    low = budget * LOW_WATER_PERCENT // 100
+    for limit, pool in ((low, free), (budget if ceiling is None else ceiling, still)):
         # Judged from what the free copies left: over budget with none of them left to drop.
         nothing_free = nothing_free or (pool is still and total > budget)
         for _, size, path in pool:

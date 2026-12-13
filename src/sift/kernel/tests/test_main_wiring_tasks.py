@@ -373,16 +373,18 @@ async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Named in the order the pass's pages walk, a file the viewer cannot see or with no place
-    passed over, and no page read past the last name needed."""
-    monkeypatch.setattr(task_wiring, "PAGE", 4)
+    passed over, and no page read past the last name needed. The pages are the pass's own pages
+    of the files lacking (`lacking_files_page`), never a walk of the library."""
     monkeypatch.setattr(task_wiring, "NAMED", 3)
     pages = {
-        None: SimpleNamespace(ids=["a0", "a1", "a2", "a3"], last="a3"),
-        "a3": SimpleNamespace(ids=["b0", "b1", "b2", "b3"], last="b3"),
+        None: SimpleNamespace(ids=["a0", "a1", "a2", "a3"], last="a3", done=False),
+        "a3": SimpleNamespace(ids=["b0", "b1", "b2", "b3"], last="b3", done=False),
     }
     walked: list[object] = []
 
-    async def asset_ids_page(*, after: str | None, limit: int, roots: object) -> Any:
+    async def lacking_files_page(
+        _products: object, _keys: object, _content: object, *, after: str | None, roots: object
+    ) -> Any:
         walked.append(after)
         return pages[after]
 
@@ -401,9 +403,10 @@ async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it
         return SimpleNamespace(files=7, each={"thumbs": 7})
 
     monkeypatch.setattr(task_wiring, "lacking_on_page", lacking_on_page)
+    monkeypatch.setattr(task_wiring, "lacking_files_page", lacking_files_page)
     monkeypatch.setattr(task_wiring, "count_lacking", count_lacking)
     store = SimpleNamespace(
-        content=SimpleNamespace(asset_ids_page=asset_ids_page, locations_of=locations_of),
+        content=SimpleNamespace(locations_of=locations_of),
         access=SimpleNamespace(visible_of=visible_of),
     )
     products = _Products(
@@ -419,8 +422,8 @@ async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it
     assert planned.names == ("a0.mp4", "b0.mp4", "b1.mp4")
     assert walked == [None, "a3"]
 
-    # A library smaller than a page: its one page is the end of the walk, named or not.
-    pages[None] = SimpleNamespace(ids=["a0", "a1"], last="a1")
+    # Lacking files fewer than a page: its one page is the end of the walk, named or not.
+    pages[None] = SimpleNamespace(ids=["a0", "a1"], last="a1", done=True)
     walked.clear()
     planned = await builds.plan_of("thumbs")(tasks.EVERYTHING, _PRESSER)
     assert planned.names == ("a0.mp4",)

@@ -228,9 +228,8 @@ describe('saying why in words rather than in the name of a rule', () => {
 			"Its bytes aren't a picture or a video"
 		);
 		expect(explain('empty', null, 'clips/nothing.mp4')).toBe('An empty file');
-		expect(explain('removed_from_sift', null, 'shoot.zip/01.png')).toBe(
-			"Removed from Sift; it's inside a ZIP file"
-		);
+		expect(explain('removed_from_sift', null, 'shoot.zip/01.png')).toBe('Removed from Sift');
+		expect(explain('removed_from_sift', null, 'clips/clip.mp4')).toBe('Removed from Sift');
 		expect(explain('signature_not_allowed', 'text/html', 'clips/error.mov')).toBe(
 			'A web page saved as a video'
 		);

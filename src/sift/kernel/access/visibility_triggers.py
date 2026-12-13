@@ -514,7 +514,7 @@ _MANY_COUNTED = (
     " AND kind = '<<KIND>>' AND object_id = <<ROW>>.<<COLUMN>>), 0) >= <<N>>)"
 ).replace("<<N>>", str(visibility_settled.DEFER_FROM))
 
-# A hide of many files: each of the user's rows of them held back at once, as the verdict would
+# A hide of many files: each of the user's rows of them held back immediately, as the verdict would
 # hold back anything hidden by itself, a place or a membership, and the user's counts refilled.
 _CONCEALED = (
     "UPDATE viewer_assets SET concealed = 1 WHERE user_id = <<ROW>>.user_id AND concealed = 0"
@@ -536,7 +536,7 @@ _KIND_OF = {"root_user_state": "root", "folder_user_state": "folder"} | {
 
 
 def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> _Named:
-    """A hide or show of few files decided in its press; of many, a hide held back at once with
+    """A hide or show of few files decided in its press; of many, a hide held back immediately with
     the user's counts refilled, and a show filed after its press."""
     kind = _KIND_OF[table]
 

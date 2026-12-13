@@ -173,6 +173,13 @@ _EMPTY = (
 
 _HAS_ROOM = "EXISTS (SELECT 1 FROM {{TABLE}} e WHERE e.id = {{ENTITY}} AND {{EMPTY}})"
 
+#: Whether the file just filed could be the pick at all. An entity with room holds no picture the
+#: rule could pick, or it would have one, so only a filing of a present picture can give it one:
+#: a video filed under it reads its own row and stops, where the pick would walk every filing.
+_A_PICTURE_FILED = (
+    "EXISTS (SELECT 1 FROM assets a WHERE a.id = NEW.asset_id AND {{PICTURE}} AND {{PRESENT}})"
+)
+
 #: Every pointer is written, so a moment, window or face left by a file that went cannot outlive it.
 _ASSIGN = (
     "UPDATE {{TABLE}} SET cover_asset_id = ({{FIRST}}), cover_by_default = ({{FIRST}}),"
@@ -271,13 +278,15 @@ def _kind_triggers(kind: _Kind, hidden: bool) -> dict[str, str]:
     """The triggers that keep one kind's default covers."""
     triggers: dict[str, str] = {}
     stem = _PREFIX + kind.word
-    # The guard is one read of the entity's row.
+    # The guard is one read of the entity's row and one of the file's.
     triggers[stem + "_filed"] = _trigger(
         stem + "_filed",
         "INSERT",
         kind.filed_on,
         (_assign(kind, f"{kind.table}.id = {kind.entity_of_new}", hidden=hidden),),
-        when=splice(_HAS_ROOM, TABLE=kind.table, ENTITY=kind.entity_of_new, EMPTY=_empty("e")),
+        when=splice(_HAS_ROOM, TABLE=kind.table, ENTITY=kind.entity_of_new, EMPTY=_empty("e"))
+        + " AND "
+        + splice(_A_PICTURE_FILED, PICTURE=_PICTURE, PRESENT=HAS_A_PRESENT_COPY),
     )
     # Taken away by anything but a person clearing it.
     triggers[stem + "_lost"] = _trigger(
@@ -708,6 +717,14 @@ async def owed_without_a_key(connection: Connection) -> None:
     for statement in drop_triggers():
         await connection.execute(statement)
     await connection.execute(_DROP_OWED)
+    await _make_triggers(connection)
+
+
+async def filed_by_a_picture(connection: Connection) -> None:
+    """Catalog version 99: a filing asks for a pick only when the file filed is a present picture
+    (`_A_PICTURE_FILED`), so filing videos costs the same however many the entity holds."""
+    for statement in drop_triggers():
+        await connection.execute(statement)
     await _make_triggers(connection)
 
 

@@ -14,6 +14,7 @@
 		historyOfSite,
 		historyOfSong,
 		historyOfTag,
+		pressFilesOn,
 		undoHistoryEvent
 	} from '$lib/api/history';
 	import type { HistoryEvent } from '$lib/components/common/history';
@@ -86,6 +87,14 @@
 
 	const words = $derived(SUBJECTS[subject]);
 
+	/* The pages whose presses page their files: what was added to or taken from them. */
+	const pressFiles = $derived.by(() => {
+		const on = subject;
+		if (on !== 'collection' && on !== 'photo_set' && on !== 'song') return undefined;
+		return async (eventId: string, offset: number) =>
+			(await pressFilesOn(on, id, eventId, offset)).items;
+	});
+
 	/* null is not asked yet; an empty list is asked with nothing recorded. */
 	let events = $state<HistoryEvent[] | null>(null);
 	let failed = $state(false);
@@ -157,6 +166,7 @@
 				{undoing}
 				onundo={(event) => void undoEvent(event)}
 				emptyText={words.nothing}
+				{pressFiles}
 			/>
 		{/if}
 	</div>

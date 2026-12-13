@@ -170,6 +170,67 @@ describe('Skipped Files', () => {
 			body: { rel_path: 'trip/empty.jpg' }
 		});
 	});
+
+	const REMOVED_ROOT = {
+		root_id: 'r1',
+		root_name: 'Holiday drive',
+		rejections_total: 3,
+		removed_total: 2,
+		rejections: [
+			{ ...ROOT.rejections[0] },
+			...['trip/a.mp4', 'trip/b.mp4'].map((rel_path) => ({
+				rel_path,
+				reason: 'removed_from_sift',
+				detected: null,
+				first_seen_at: 1_700_000_000,
+				last_seen_at: 1_700_000_000,
+				size_bytes: 10
+			}))
+		]
+	};
+
+	it('says the list holds removed files too when it is empty', async () => {
+		answers['/library/quarantine'] = { moved: [], left_alone: [], keep_days: 0 };
+		const where = await draw(SkippedPanel);
+		expect(said(where)).toContain(
+			"Files Sift can't import, and files you removed from Sift, appear here."
+		);
+	});
+
+	it('brings back the removed files picked in one request', async () => {
+		answers['/library/quarantine'] = { moved: [], left_alone: [REMOVED_ROOT], keep_days: 0 };
+		const sent = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+		const where = await draw(SkippedPanel);
+		expect(said(where)).toContain('Removed from Sift, last seen');
+		const boxes = where.querySelectorAll('[role="checkbox"]');
+		expect(boxes).toHaveLength(2);
+
+		(boxes[0] as HTMLElement).click();
+		await settle();
+		expect(said(document.body)).toContain('1 file selected');
+		button(document.querySelector('[aria-label="Selection"]') as HTMLElement, 'Try again').click();
+		await settle();
+		expect(sent).toHaveBeenCalledWith('/library/rejections/bring-back', {
+			body: { files: [{ root_id: 'r1', rel_path: 'trip/a.mp4' }], every_removed: false }
+		});
+	});
+
+	it('brings back every removed file from the count beside the selection', async () => {
+		answers['/library/quarantine'] = { moved: [], left_alone: [REMOVED_ROOT], keep_days: 0 };
+		const sent = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+		const where = await draw(SkippedPanel);
+		(where.querySelector('[role="checkbox"]') as HTMLElement).click();
+		await settle();
+
+		button(document.body, 'Select all 2').click();
+		await settle();
+		expect(said(document.body)).toContain('2 files selected');
+		button(document.querySelector('[aria-label="Selection"]') as HTMLElement, 'Try again').click();
+		await settle();
+		expect(sent).toHaveBeenCalledWith('/library/rejections/bring-back', {
+			body: { files: [], every_removed: true }
+		});
+	});
 });
 
 describe('Folders to read', () => {

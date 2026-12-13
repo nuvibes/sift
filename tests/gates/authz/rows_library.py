@@ -50,6 +50,10 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/library/roots/{root_id}/rejections/allow"): Case(
         Policy.ADMIN, params={"root_id": A_ROOT}, body={"rel_path": "nothing/was/refused.bin"}
     ),
+    # Names files the same way, a page at a time.
+    ("POST", "/api/library/rejections/bring-back"): Case(
+        Policy.ADMIN, body={"files": [{"root_id": "nothing", "rel_path": "was/refused.bin"}]}
+    ),
     ("GET", "/api/library/quarantine"): Case(Policy.ADMIN),
     # The one route whose job is deleting the file it is handed.
     ("DELETE", "/api/library/quarantine/{name}"): Case(

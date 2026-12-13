@@ -66,7 +66,28 @@ async def _columns_agree(access: Repository, actors: Actors) -> None:
                 counted = await access.facet_counts(
                     viewer, facet, asset_filter=_counted_way(), hidden_only=hidden_only, limit=200
                 )
+                if facet == "in" and not hidden_only:
+                    await _folders_say_what_choosing_returns(access, viewer, stored, counted)
+                    continue
                 assert stored == counted, (facet, viewer.role, viewer.show_hidden, hidden_only)
+
+
+async def _folders_say_what_choosing_returns(
+    access: Repository, viewer: Viewer, stored: list[Any], counted: list[Any]
+) -> None:
+    """The folder column under nothing counts each name with everything below it: the files
+    choosing that name lists. A name no visible folder bears (reached through a shared file) keeps
+    the count of the files in folders so named, as the counted way reads them."""
+    folders = await access.visible_folders(viewer)
+    direct = {row.value: row.count for row in counted}
+    for row in stored:
+        ids = tuple(folder.id for folder in folders if folder.name == row.value)
+        if not ids:
+            assert row.count == direct[row.value], (row, viewer.role, viewer.show_hidden)
+            continue
+        asked = AssetFilter(where=AllOf((Where("folder", (0,)),)), folder_scope=(ids,))
+        chosen = await access.visible_assets(viewer, asset_filter=asked)
+        assert row.count == chosen.total, (row, viewer.role, viewer.show_hidden)
 
 
 async def test_every_stored_column_says_what_the_statement_counts(

@@ -338,7 +338,7 @@ def run_here(
 
 def pool_size(cpu_count: int | None) -> int:
     """How many workers: half the cores, at least one and at most six. Each prepares one picture
-    at a time below normal priority, so more than the jobs that ask at once would only wait."""
+    at a time below normal priority, so more than the jobs that ask together would only wait."""
     return max(1, min(6, (cpu_count or 2) // 2))
 
 

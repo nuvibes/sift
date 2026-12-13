@@ -53,21 +53,25 @@ async def test_each_write_of_a_description_moves_the_kept_count_as_the_walk(
 
     assert await lacking() == 3
     for asset_id in ids:
-        await records.mark(asset_id, revision="now", frames=1, at_ms=1)
+        await records.mark(asset_id, revision="now", frames=1, at_ms=1000)
     assert await lacking() == 0
     await records.forget(ids[0])
     assert await lacking() == 1
-    await records.mark(ids[1], revision="before", frames=1, at_ms=1)
+    await records.mark(ids[1], revision="before", frames=1, at_ms=1000)
     assert await lacking() == 2
     assert await records.forget_others("now") == 1
     assert await lacking() == 2
     await records.forget_all()
     assert await lacking() == 3
     await temp_db.execute(
-        "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at) VALUES (?, 'now', 1, 1)",
+        "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)"
+        " VALUES (?, 'now', 1, 1000)",
         (ids[2],),
     )
     assert await lacking() == 2
+    # Read again after its description: owed one again, as `describe_asset` decides.
+    await temp_db.execute("UPDATE assets SET probed_at = 2 WHERE id = ?", (ids[2],))
+    assert await lacking() == 3
 
 
 async def test_a_library_at_semantic_version_3_gets_the_marks(temp_db: Database) -> None:

@@ -34,7 +34,7 @@ from sift.kernel.access.history import (
     stash_box_tables_in,
 )
 from sift.kernel.access.history_boxes import BOX_OF_A_ROW, thing_linked, unshown_said
-from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
+from sift.kernel.access.history_events import NOTHING_HIDDEN, press_files_on, verdict_of
 from sift.kernel.access.history_folds import (
     NO_RECEIPT,
     NOTHING_TAKEN,
@@ -51,6 +51,7 @@ from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.history_usernames import site_username_lines
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import (
+    A_THING,
     SIFT,
     VANTAGE_ENTITY,
     Line,
@@ -66,6 +67,7 @@ from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.when import day_number
 from sift.kernel.where import folder_said
+from sift.kernel.wire import HistoryFilesPage, HistoryLink
 
 if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
     from sift.kernel.workbench import Workbench
@@ -966,3 +968,29 @@ async def history_of_song(
     )
     events.extend(await _ledger_events(database, viewer, "song", song_id, kept))
     return await _ordered(database, viewer, events, kept, None)
+
+
+async def press_files_page(
+    database: Database,
+    viewer: Viewer,
+    event_id: str,
+    *,
+    object_kind: str,
+    object_id: str,
+    offset: int,
+) -> HistoryFilesPage | None:
+    """A page of a press's files for a page this viewer may open; None where the press is not
+    that page's or names no file the viewer may see."""
+    things, total = await press_files_on(
+        database, viewer, event_id, object_kind=object_kind, object_id=object_id, offset=offset
+    )
+    if not total:
+        return None
+    return HistoryFilesPage(
+        items=[
+            HistoryLink(kind="asset", id=one.id, name=one.name or A_THING["asset"], gone=gone)
+            for one, gone in things
+        ],
+        total=total,
+        offset=offset,
+    )

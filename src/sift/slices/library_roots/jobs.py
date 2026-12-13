@@ -10,7 +10,7 @@ import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from sift.kernel import lanes
@@ -22,6 +22,7 @@ from sift.kernel.content import (
     check_rel_path,
     subtree_prefix,
 )
+from sift.kernel.content.identity_places import KnownPlace
 from sift.kernel.jobs import (
     BACKGROUND_PRIORITY,
     DEFAULT_PRIORITY,
@@ -65,6 +66,7 @@ from sift.slices.library_roots.taking_in import (
     _probe_payload,
     _probe_unless_already_coming,
     _take_in,
+    left_alone,
 )
 from sift.slices.library_roots.walking import (
     WORTH_OPENING as WORTH_OPENING,
@@ -296,6 +298,10 @@ class _ScanPass:
         self.planned = False
         self.stale_steps = 0
         self.settled_before: list[tuple[str, Verdict]] = []
+        # The steps decided unchanged from their folder's rows, which the take-in leaves alone.
+        self.alone: set[int] = set()
+        self.known: Mapping[str, KnownPlace] = {}
+        self.known_folder: str | None = None
         self.taken_before: list[str] = []
         self.started: set[int] = set()
         self.done: list[bool] = []
@@ -359,6 +365,11 @@ class _ScanPass:
             if step is not None and step.seq >= self.base + RECHECKED:
                 # Past anything that claim could have opened: its verdict stands.
                 verdict = Verdict(step.verdict)
+            elif step is None and left_alone(
+                item, rel_path=rel_path, refused=self.refusals, known=await self.known_at(rel_path)
+            ):
+                self.alone.add(len(self.decided))
+                verdict = Verdict.UNCHANGED
             else:
                 verdict = await _decide(
                     item,
@@ -393,6 +404,16 @@ class _ScanPass:
         log.info(
             "library.scan_counted", root_id=self.root_id, files=len(self.found), to_read=to_read
         )
+
+    async def known_at(self, rel_path: str) -> Mapping[str, KnownPlace]:
+        """The known places of the folder holding `rel_path`, read once per folder: the walk lists
+        a folder's files together, so only the folder in hand is held."""
+        parent = PurePosixPath(rel_path).parent.as_posix()
+        folder = ROOT_REL_PATH if parent == "." else parent
+        if folder != self.known_folder:
+            self.known = await self.context.content.known_in_folder(self.root_id, folder)
+            self.known_folder = folder
+        return self.known
 
     async def earlier_plan(self) -> dict[str, PlanStep]:
         """The plan an earlier claim of this walk wrote, by path; `base` is how much it settled."""
@@ -509,7 +530,7 @@ class _ScanPass:
             self.started.add(seq)
             claimed = {rel_path}
             try:
-                if not rel_path.startswith(tuple(self.unjudged)):
+                if seq not in self.alone and not rel_path.startswith(tuple(self.unjudged)):
                     claimed = await _take_in(
                         self.context,
                         item,

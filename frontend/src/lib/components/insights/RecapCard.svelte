@@ -22,7 +22,7 @@
 	 * ground is the person's own pictures blurred under the family's shade (`Ground`), its colour
 	 * its family's swatch nearest the top file's (`cards/family.ts`). It builds in two beats: the
 	 * picture and the headline, then the number counting up and its context; `data-built` says
-	 * when the second has landed, which the painter waits for. Reduced motion lands both at once.
+	 * when the second has landed, which the painter waits for. Reduced motion lands both together.
 	 *
 	 * ## A locked tile
 	 *

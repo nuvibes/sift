@@ -14,6 +14,8 @@ from sift.slices.media_jobs.tests import series
 pytestmark = pytest.mark.integration
 
 HOUR = 3600.0
+#: The share of ranged minutes whose range holds the finish, next hour and next three hours.
+BAR = 89
 
 
 def _held(said: list[series.Said], day: series.Day, over: float | None) -> dict[str, int | None]:
@@ -37,42 +39,37 @@ def test_what_the_screen_said_that_day_held_the_read_and_missed_the_passes() -> 
     assert {round(one["said"] or 0) for one in series.scored(day, said, None).values()} == {55}
 
 
-async def test_each_family_says_its_own_time_and_a_floor_while_the_walk_counts(
+async def test_each_family_says_its_own_time_and_calculating_while_the_walk_counts(
     temp_db: Database,
 ) -> None:
     day = series.load("library-day.csv.gz")
     said = await series.play(day, temp_db)
     scored = series.scored(day, said, HOUR)
+    # Calculating while the walk counts, and Generate while two of its types have never finished.
     assert {family: round(one["said"] or 0) for family, one in scored.items()} == {
-        "scan": 99,
-        "generate": 99,
-        "fingerprint": 98,
-        "identify": 99,
-        "semantic": 99,
+        "scan": 56,
+        "generate": 19,
+        "fingerprint": 54,
+        "identify": 56,
+        "semantic": 56,
     }
-    assert _held(said, day, HOUR) == {
-        "scan": 94,
-        "generate": 91,
-        "fingerprint": 97,
-        "identify": 51,
-        "semantic": 76,
-    }
-    assert _held(said, day, 3 * HOUR) == {
-        "scan": 97,
-        "generate": 95,
-        "fingerprint": 100,
-        "identify": 59,
-        "semantic": 83,
-    }
+    for over in (HOUR, 3 * HOUR):
+        held = _held(said, day, over)
+        # Generate's ranges are scored at two minutes only: its previews finished one an hour.
+        assert held.pop("generate") == 0
+        assert all((one or 0) >= BAR for one in held.values()), (over, held)
+    # Held by its width, not by a range wide enough to hold anything: the high end at most three
+    # times the low at the median minute.
+    assert all((one["width"] or 0) <= 3 for one in scored.values())
     # The passes with a window each say their own: on that day every one said the same; replayed,
-    # two share a window at one read of 335.
+    # none share a window at any of 335 reads.
     windows: dict[float, dict[str, tuple[int | None, int | None]]] = {}
     for one in said:
-        if one.family != "scan" and one.slow and not one.at_least:
+        if one.family != "scan" and one.slow:
             windows.setdefault(one.at, {})[one.family] = (one.quick, one.slow)
     three = [
         {mine["fingerprint"], mine["identify"], mine["semantic"]}
         for mine in windows.values()
         if {"fingerprint", "identify", "semantic"} <= set(mine)
     ]
-    assert len(three) == 335 and sum(len(one) < 3 for one in three) == 1
+    assert len(three) == 335 and sum(len(one) < 3 for one in three) == 0

@@ -159,6 +159,8 @@ BROKEN_DATA_PHRASES: tuple[str, ...] = (
     "invalid sbit size",
     "decoding error: invalid data found when processing input",
     "decode error rate",
+    # A colour matrix the filters refuse that `media_share.mend_colour` could not mend.
+    "invalid color space",
 )
 
 # Left out on purpose: `moov atom not found` is also a file still being copied, and the bare

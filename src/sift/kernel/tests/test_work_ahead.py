@@ -214,7 +214,7 @@ async def test_a_run_that_ends_during_the_count_is_counted_again_before_anyone_i
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The count began before the run ended, so it holds the files the run has since finished. It
-    lands unsettled and the count after it begins at once; only that one settles the answer."""
+    lands unsettled and the count after it begins immediately; only that one settles the answer."""
     told = _told(monkeypatch)
     counter = _gated(answer=4)
     counter.gate.set()

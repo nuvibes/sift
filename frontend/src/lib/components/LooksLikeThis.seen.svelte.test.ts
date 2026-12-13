@@ -99,7 +99,7 @@ describe('the lookalikes of a file', () => {
 		expect(findSimilar).toHaveBeenCalledWith('a');
 	});
 
-	it('are asked for at once for the next file while the place is on screen, and not before', () => {
+	it('are asked for immediately for the next file while the place is on screen, and not before', () => {
 		const props = $state({ id: 'a' });
 		draw(props);
 		near(true);

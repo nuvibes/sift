@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -32,8 +33,14 @@ from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
 from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event
+from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event, record_press
 from sift.kernel.log import get_logger
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
@@ -41,6 +48,10 @@ from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 
 log = get_logger(__name__)
+
+#: Files the first write of `assign` carries; later writes are sized by `PagePacer`.
+ASSIGN_FIRST_PAGE = PRESS_FIRST_PAGE
+ASSIGN_MOST_PAGE = PRESS_MOST_PAGE
 
 
 def _and_the_actor(told: Audience, actor: Actor) -> Audience:
@@ -681,43 +692,87 @@ class TagService:
         box_id: str | None = None,
         actor: Actor,
     ) -> int:
-        """Attach or detach tags and touch no file on disk; `source` None means a person did it."""
-        statement = _ASSIGN if add else _UNASSIGN
+        """Attach or detach tags and touch no file on disk; `source` None means a person did it. A
+        paced page of files per write: a dropped link can bring thousands."""
         # One stamp for the whole press: it happened at one moment.
         decided_at = self._now()
-        written = 0
-        moved: set[str] = set()
-        #: Only the pairs that really changed: a drag onto a tag already there is not an act.
-        pairs: list[tuple[str, str]] = []
         named = await self._names_of(tag_ids)
-        async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                for tag_id in tag_ids:
-                    bound = (
-                        (asset_id, tag_id, source, decided_at, box_id)
-                        if add
-                        else (asset_id, tag_id)
-                    )
-                    cursor = await connection.execute(statement, bound)
-                    if cursor.rowcount > 0:
-                        written += cursor.rowcount
-                        moved.add(tag_id)
-                        pairs.append((asset_id, tag_id))
-            # One event per file and tag that moved, so a removal is not erased with its row.
-            for asset_id, tag_id in pairs:
-                await record_event(
+        # One act per tag for the whole press, each page adding the files it wrote.
+        acts: dict[str, str] = {}
+        written = 0
+        wanted = list(asset_ids)
+        pacer = PagePacer(ASSIGN_FIRST_PAGE, most=ASSIGN_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                landed, told = await _assign_page(
                     connection,
+                    page,
+                    tag_ids,
+                    add=add,
+                    source=source,
+                    box_id=box_id,
+                    decided_at=decided_at,
+                    named=named,
                     actor=actor,
-                    verb="linked" if add else "unlinked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="tag", id=tag_id, name=named.get(tag_id)),
+                    acts=acts,
                 )
-            # A tag carries shares and hides, so a change rings visibility for tags that moved.
-            told = NOBODY
-            for tag_id in sorted(moved):
-                told |= await bump_stamps_for_object(connection, ObjectType.TAG, tag_id)
-            announce(_and_the_actor(told, actor), About.LIBRARY)
+                announce(told, About.LIBRARY)
+            written += landed
+            pacer.held((time.monotonic() - began) * 1000)
+            if start < len(wanted):
+                await asyncio.sleep(pacer.pause)
         return written
+
+
+async def _assign_page(
+    connection: Connection,
+    asset_ids: Sequence[str],
+    tag_ids: Sequence[str],
+    *,
+    add: bool,
+    source: str | None,
+    box_id: str | None,
+    decided_at: int,
+    named: Mapping[str, str],
+    actor: Actor,
+    acts: dict[str, str],
+) -> tuple[int, Audience]:
+    """One page of `assign`: the rows, the files that moved added to each tag's one act for the
+    press (`acts`, by tag), the stamps; how many rows moved and who to tell."""
+    statement = _ASSIGN if add else _UNASSIGN
+    written = 0
+    moved: set[str] = set()
+    #: Only the pairs that really changed: a drag onto a tag already there is not an act.
+    pairs: list[tuple[str, str]] = []
+    for asset_id in asset_ids:
+        for tag_id in tag_ids:
+            bound = (asset_id, tag_id, source, decided_at, box_id) if add else (asset_id, tag_id)
+            cursor = await connection.execute(statement, bound)
+            if cursor.rowcount > 0:
+                written += cursor.rowcount
+                moved.add(tag_id)
+                pairs.append((asset_id, tag_id))
+    # One act per tag naming every file that moved, so a removal is not erased with its row.
+    for tag_id in tag_ids:
+        files = [asset_id for asset_id, moved_tag in pairs if moved_tag == tag_id]
+        if files:
+            acts[tag_id] = await record_press(
+                connection,
+                actor=actor,
+                verb="linked" if add else "unlinked",
+                files=files,
+                object=Object(kind="tag", id=tag_id, name=named.get(tag_id)),
+                into=acts.get(tag_id),
+            )
+    # A tag carries shares and hides, so a change rings visibility for tags that moved.
+    told = NOBODY
+    for tag_id in sorted(moved):
+        told |= await bump_stamps_for_object(connection, ObjectType.TAG, tag_id)
+    return written, _and_the_actor(told, actor)
 
 
 SERVICE: Part[TagService] = Part("tags")

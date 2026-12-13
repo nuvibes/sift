@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -10,15 +11,21 @@ from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.access.stamps import bump_stamps_for_object
-from sift.kernel.audience import EVERY_ADMIN, Audience
+from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Database, IntegrityError, Row
+from sift.kernel.db import Connection, Database, IntegrityError, Row
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import Actor, Object, record_event
+from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import VIA_ARCHIVE, VIA_FOLDER, VIA_STASH_LIBRARY, Subject
 from sift.kernel.wiring import Part
@@ -59,6 +66,13 @@ def photo_set_from_row(row) -> PhotoSet:  # type: ignore[no-untyped-def]
         created_at=int(row["created_at"]),
     )
 
+
+#: Pictures put in per write, the page sized by what the last one held the writer for.
+ADD_FIRST_PAGE = 50
+ADD_MOST_PAGE = 2000
+#: A removal is a press: pages sized for a press's hold, not a background add's.
+REMOVE_FIRST_PAGE = PRESS_FIRST_PAGE
+REMOVE_MOST_PAGE = PRESS_MOST_PAGE
 
 #: Who made it and which pass are both read off `origin`, so no second answer can disagree.
 _INSERT = """
@@ -361,58 +375,131 @@ class PhotoSetService:
         await self._access.forget_object(ObjectType.PHOTO_SET, photo_set_id)
 
     async def add(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Put pictures in, at the end, in order; returns how many rows were new."""
+        """Put pictures in, at the end, in order; returns how many rows were new. A paced page per
+        write: an archive or a folder can bring thousands, and each picture is an act too."""
         added = 0
-        landed: list[str] = []
         named = await self._name_of(photo_set_id)
-        async with self._db.write() as connection:
-            row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
-            position = int(row["next"]) if row else 0
-            # One moment for the whole add.
-            now = self._now()
-            for asset_id in asset_ids:
-                cursor = await connection.execute(
-                    _ADD_ITEM, (photo_set_id, asset_id, position, now)
-                )
-                if cursor.rowcount:
-                    added += 1
-                    position += 1
-                    landed.append(asset_id)
-            # Only a row that landed is an act; this event is the only record of when.
-            for asset_id in landed:
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="linked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="photo_set", id=photo_set_id, name=named),
-                )
-            if added:
-                moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
-                announce(moved, About.LIBRARY)
+        wanted = list(asset_ids)
+        # One moment for the whole add.
+        now = self._now()
+        pacer = PagePacer(ADD_FIRST_PAGE, most=ADD_MOST_PAGE)
+        # One act for the whole add, each page adding the files it wrote.
+        acts: dict[str, str] = {}
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            landed, held_ms = await self._add_page(photo_set_id, page, now, actor, named, acts)
+            added += landed
+            pacer.held(held_ms)
+            await asyncio.sleep(pacer.pause)
         return added
 
-    async def remove(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Take pictures out, recording each removal. Returns how many rows went."""
-        removed = 0
-        named = await self._name_of(photo_set_id)
+    async def _add_page(
+        self,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        now: int,
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, float]:
+        """One write of `add`: the rows, the files that landed added to the add's one act, the
+        stamps. Answers how many landed and how long it held the writer."""
         async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                cursor = await connection.execute(_REMOVE_ITEM, (photo_set_id, asset_id))
-                if not cursor.rowcount:
-                    continue
-                removed += cursor.rowcount
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="unlinked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="photo_set", id=photo_set_id, name=named),
-                )
-            if removed:
+            began = time.monotonic()
+            landed = await self._add_rows(
+                connection, photo_set_id, asset_ids, now, actor, named, acts
+            )
+            if landed:
                 moved = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
                 announce(moved, About.LIBRARY)
+        return landed, (time.monotonic() - began) * 1000
+
+    async def _add_rows(
+        self,
+        connection: Connection,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        now: int,
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> int:
+        landed: list[str] = []
+        row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
+        position = int(row["next"]) if row else 0
+        for asset_id in asset_ids:
+            cursor = await connection.execute(_ADD_ITEM, (photo_set_id, asset_id, position, now))
+            if cursor.rowcount:
+                position += 1
+                landed.append(asset_id)
+        # Only a row that landed is an act; this one act is the only record of when.
+        if landed:
+            acts[photo_set_id] = await record_press(
+                connection,
+                actor=actor,
+                verb="linked",
+                files=landed,
+                object=Object(kind="photo_set", id=photo_set_id, name=named),
+                into=acts.get(photo_set_id),
+            )
+        return len(landed)
+
+    async def remove(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
+        """Take pictures out, recording each removal, a paced page per write. Returns how many
+        rows went."""
+        removed = 0
+        named = await self._name_of(photo_set_id)
+        wanted = list(asset_ids)
+        pacer = PagePacer(REMOVE_FIRST_PAGE, most=REMOVE_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        acts: dict[str, str] = {}
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                gone, told = await self._remove_rows(
+                    connection, photo_set_id, page, actor, named, acts
+                )
+                announce(told, About.LIBRARY)
+            removed += gone
+            pacer.held((time.monotonic() - began) * 1000)
+            if start < len(wanted):
+                await asyncio.sleep(pacer.pause)
         return removed
+
+    async def _remove_rows(
+        self,
+        connection: Connection,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, Audience]:
+        """One page of `remove`: the rows, the files that went added to the press's one act
+        (`acts`), the stamps; how many went and who to tell."""
+        removed = 0
+        gone: list[str] = []
+        for asset_id in asset_ids:
+            cursor = await connection.execute(_REMOVE_ITEM, (photo_set_id, asset_id))
+            if not cursor.rowcount:
+                continue
+            removed += cursor.rowcount
+            gone.append(asset_id)
+        if not removed:
+            return 0, NOBODY
+        acts[photo_set_id] = await record_press(
+            connection,
+            actor=actor,
+            verb="unlinked",
+            files=gone,
+            object=Object(kind="photo_set", id=photo_set_id, name=named),
+            into=acts.get(photo_set_id),
+        )
+        return removed, await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
 
     async def set_favorite(
         self, viewer: Viewer, photo_set_id: str, *, favorite: bool

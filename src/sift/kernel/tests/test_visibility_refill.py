@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press that shows a User less across many files settles their rows at once and refills their
+"""A press that shows a User less across many files settles their rows immediately and refills their
 counts after it, a page at a time: after every page each count kept for them is at most a fresh
 count and counts nothing they may not see, and after the last the stored answers equal fresh ones.
 A press that shows them more files its rows after it the same way, seeing less until done."""
@@ -125,7 +125,7 @@ async def test_a_large_hide_holds_back_at_once_and_refills_lower_until_exact(
     files = await _root_files(database, str(root["id"]))
     assert len(files) >= visibility_settled.DEFER_FROM
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin))
-    # At once: every row of the root's files held back, and no count kept for the admin.
+    # Immediately: every row of the root's files held back, and no count kept for the admin.
     rows = await _rows(database, lib.admin)
     assert {rows[one] for one in files if one in rows} == {1}
     assert (
@@ -199,12 +199,12 @@ async def test_a_role_given_and_taken_ends_exact_and_never_more(library: Library
     guest = lib.guests[0]
     before = await _rows(database, guest)
     await database.execute("UPDATE users SET role = 'admin' WHERE id = ?", (guest,))
-    # Given: nothing more at once, every file filed after the press.
+    # Given: nothing more immediately, every file filed after the press.
     assert await _rows(database, guest) == before
     assert await _paged(database, guest) >= 2
     assert await _wrong(database) == []
     await database.execute("UPDATE users SET role = 'guest' WHERE id = ?", (guest,))
-    # Taken: no row and no count at once; what the grants show filed back.
+    # Taken: no row and no count immediately; what the grants show filed back.
     assert await _rows(database, guest) == {}
     assert (
         await database.fetch_all("SELECT 1 FROM viewer_entity_counts WHERE user_id = ?", (guest,))
@@ -250,7 +250,7 @@ async def test_a_whole_library_grant_files_and_refills(library: Library) -> None
 
 
 async def test_a_write_during_a_refill_moves_no_count_past_it(library: Library) -> None:
-    """A tag given to files on both sides of the refill's marker: the counted side moves at once,
+    """A tag given to files on both sides of the refill's marker: the counted side moves immediately,
     the side past it is counted by the pages, and nothing ends counted twice."""
     lib, database = library
     root = await database.fetch_one(_LARGEST_ROOT)

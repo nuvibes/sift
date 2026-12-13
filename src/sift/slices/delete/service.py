@@ -29,6 +29,7 @@ from sift.kernel.content import (
     Location,
 )
 from sift.kernel.db import Database
+from sift.kernel.forgetting import RemovedFile
 from sift.kernel.ledger import MOST_SUBJECTS, Actor, Object, record_event
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -58,6 +59,9 @@ Mode = Literal["sift", "disk"]
 
 #: How many things a file was on one delete event names: the door's ceiling, less the file.
 MOST_ENTITIES: Final = MOST_SUBJECTS - 1
+
+#: A location keeps its age in whole seconds; the scan compares nanoseconds.
+_NANOSECONDS: Final = 1_000_000_000
 
 #: Everything a file was on, read before the link rows cascade away with it. `UNION` names a Site
 #: once; the rank column keeps the file's own order and decides which seven are kept. Each arm
@@ -280,7 +284,7 @@ class Deleter:
         self._library = library
         self._access = access
         self._playback_cache = playback_cache
-        # The scanner's memory: forgetting a picture inside an archive must outlive the next scan.
+        # The scanner's memory: a file removed from Sift stays out of every later scan.
         self._removed_members = removed_members
 
     async def remove(
@@ -353,7 +357,7 @@ class Deleter:
             tally.many,
             tally.in_use,
         )
-        ended = await self._forget_selection(tally.to_forget)
+        ended = await self._forget_selection(tally.to_forget, remember=mode == "sift")
         if ended:
             await self._access.forget_items(ended)
             for asset_id in ended:
@@ -539,18 +543,39 @@ class Deleter:
         return removed_asset
 
     async def _remember_members(self, locations: Sequence[Location]) -> None:
-        """Tell the scanner to leave out these pictures inside an archive, the only way out they have."""
-        for location in locations:
-            if location.inside_an_archive:
-                await self._removed_members.remember_removed(
+        """Tell the scanner to leave out every place these files sat until somebody brings them
+        back: an ordinary file stays on disk, and a picture inside an archive stays in it."""
+        identities: dict[str, str | None] = {}
+        for asset_id in dict.fromkeys(location.asset_id for location in locations):
+            asset = await self._content.get(asset_id)
+            # A row still waiting to be brought forward holds a whole-file digest, which a scan
+            # never takes: that file is remembered by its place alone.
+            identities[asset_id] = (
+                asset.identity if asset is not None and asset.identity_version else None
+            )
+        await self._removed_members.remember_removed(
+            [
+                RemovedFile(
                     root_id=location.root_id,
                     rel_path=location.rel_path,
                     size_bytes=location.size_bytes or 0,
+                    # A member carries its archive's age, so only its own size keys it.
+                    mtime_ns=0
+                    if location.inside_an_archive
+                    else (location.mtime or 0) * _NANOSECONDS,
+                    identity=identities[location.asset_id],
                 )
+                for location in locations
+            ]
+        )
 
-    async def _forget_selection(self, locations: Sequence[Location]) -> list[str]:
-        """Drop a selection's index rows in one write, remembering its archive members first."""
-        await self._remember_members(locations)
+    async def _forget_selection(
+        self, locations: Sequence[Location], *, remember: bool
+    ) -> list[str]:
+        """Drop a selection's index rows in one write. Removed from Sift, where they sat is
+        remembered first; gone from the disk, there is nothing left to remember."""
+        if remember:
+            await self._remember_members(locations)
         return await self._content.forget_locations([one.id for one in locations])
 
     async def inside_archives(self, asset_ids: Sequence[str], *, actor: Viewer) -> int:

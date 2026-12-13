@@ -41,6 +41,8 @@ from sift.slices.library_roots import queue as queues
 from sift.slices.library_roots.browse import BrowseRefused, look, machine_roots
 from sift.slices.library_roots.jobs import queue_scan, scan_shape
 from sift.slices.library_roots.models import (
+    BringBack,
+    BroughtBack,
     BrowseEntry,
     BrowseView,
     FolderChange,
@@ -64,7 +66,7 @@ from sift.slices.library_roots.models import (
     RootsView,
     RootView,
 )
-from sift.slices.library_roots.service import SERVICE, LibraryService
+from sift.slices.library_roots.service import REMOVED_FROM_SIFT, SERVICE, LibraryService
 from sift.slices.library_roots.watcher import WATCHER
 
 log = get_logger(__name__)
@@ -408,6 +410,7 @@ async def quarantined(
     database: Annotated[Database, Depends(wiring.database)],
     settings: Annotated[Settings, Depends(wiring.settings)],
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
+    service: Annotated[LibraryService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> QuarantineView:
     """Everything Sift refused, in its two piles together: moved, and left where it was. Admin-only."""
@@ -415,6 +418,7 @@ async def quarantined(
     refused, counts = await quarantine.refused_in_roots(
         database, [root.id for root in roots], limit=REJECTIONS_PAGE
     )
+    removed = await service.removed_counts([root.id for root in roots])
     left_alone = [
         RootRejectionsView(
             root_id=root.id,
@@ -431,6 +435,7 @@ async def quarantined(
                 for row in refused.get(root.id, [])
             ],
             rejections_total=counts.get(root.id, 0),
+            removed_total=removed.get(root.id, 0),
         )
         for root in roots
     ]
@@ -504,21 +509,67 @@ async def allow_rejection(
     root = await library.get_root(root_id)
     if root is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
-    await service.forget_rejection(root_id=root_id, rel_path=rel_path)
+    reason = await service.bring_back(root_id=root_id, rel_path=rel_path)
+    title, detail = (
+        (
+            "Brought a file back into Sift",
+            f"{rel_path} in {root.name} was removed from Sift and has been brought back. The "
+            "next scan takes it in again, with any copies of it. Nothing was moved or deleted.",
+        )
+        if reason == REMOVED_FROM_SIFT
+        else (
+            "Asked Sift to look at a skipped file again",
+            f"{rel_path} in {root.name} was refused by the check on the way in, and that "
+            "refusal has been forgotten. The next scan reads the file again \u2014 if it really is "
+            "what Sift thought, it is refused again. Nothing was moved or deleted.",
+        )
+    )
     async with database.write() as connection:
         await recorder.record_on(
             connection,
             queue=queues.SKIPPED_QUEUE,
             user_id=viewer.id,
-            title="Asked Sift to look at a skipped file again",
-            detail=(
-                f"{rel_path} in {root.name} was refused by the check on the way in, and that "
-                "refusal has been forgotten. The next scan reads the file again \u2014 if it really is "
-                "what Sift thought, it is refused again. Nothing was moved or deleted."
-            ),
+            title=title,
+            detail=detail,
             payload=json.dumps({"root_id": root_id, "rel_path": rel_path}),
         )
         announce(EVERY_ADMIN, About.LIBRARY)
+
+
+@router.post(
+    "/rejections/bring-back",
+    response_model=BroughtBack,
+    dependencies=[Depends(csrf_protect)],
+)
+async def bring_back_skipped(
+    body: BringBack,
+    service: Annotated[LibraryService, Depends(_service)],
+    database: Annotated[Database, Depends(wiring.database)],
+    recorder: Annotated[Recorder, Depends(wiring.recorder)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> BroughtBack:
+    """Bring back a page of skipped files in one write, or every file removed from Sift."""
+    if body.every_removed:
+        brought = await service.bring_back_every_removed()
+    else:
+        reasons = await service.bring_back_many([(one.root_id, one.rel_path) for one in body.files])
+        brought = sum(1 for reason in reasons if reason is not None)
+    if brought:
+        async with database.write() as connection:
+            await recorder.record_on(
+                connection,
+                queue=queues.SKIPPED_QUEUE,
+                user_id=viewer.id,
+                title="Brought skipped files back into Sift",
+                detail=(
+                    f"{brought:,} skipped {'file was' if brought == 1 else 'files were'} brought "
+                    f"back. The next scan looks at {'it' if brought == 1 else 'them'} again. Nothing was "
+                    "moved or deleted."
+                ),
+                payload=json.dumps({"brought_back": brought, "every_removed": body.every_removed}),
+            )
+            announce(EVERY_ADMIN, About.LIBRARY)
+    return BroughtBack(brought_back=brought)
 
 
 @router.get("/folders")

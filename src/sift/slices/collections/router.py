@@ -41,7 +41,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
-from sift.kernel.access.history_entity import history_of_collection
+from sift.kernel.access.history_entity import history_of_collection, press_files_page
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.content import (
     AssetUserState,
@@ -68,6 +68,7 @@ from sift.kernel.wire import (
     FacetCounts,
     FacetValue,
     HistoryEvent,
+    HistoryFilesPage,
     MadeBy,
     history_event,
     made_by_wire,
@@ -346,6 +347,25 @@ async def history_of_a_collection(
             database, viewer, collection_id, limit=limit, final_queues=final, bench=workbench
         )
     ]
+
+
+@router.get("/collections/{collection_id}/history/{event_id}/files")
+async def press_files_of_a_collection(
+    collection_id: str,
+    event_id: str,
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> HistoryFilesPage:
+    """A page of the files one press on this page's history named, those this viewer may see."""
+    await _require_collection(access, viewer, collection_id)
+    page = await press_files_page(
+        database, viewer, event_id, object_kind="collection", object_id=collection_id, offset=offset
+    )
+    if page is None:
+        raise _missing()
+    return page
 
 
 @router.get("/collections/{collection_id}/made-by")

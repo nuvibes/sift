@@ -16,8 +16,9 @@ from sift.kernel.access import (
     unlink_username_from_person_on,
 )
 from sift.kernel.access.sentences import plural
-from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce, announce_now
+from sift.kernel.db import Connection
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import Subject
@@ -49,10 +50,11 @@ class UndoMixin(FolderRuleMixin):
     """Takes back what an answer or a pass wrote, and puts a folder or a username back."""
 
     async def take_back(self, written: Written, *, claim_id: str) -> bool:
-        """Put back what one confirmation did, and only what it did."""
+        """Put back what one confirmation did, and only what it did. The files come off a paced
+        page per write first; each step is a no-op once done, so an undo cut short between pages is
+        finished by pressing it again, and the claim reopens only in the last write."""
+        by_username = await self._lift_files(written)
         async with self._store.write() as connection:
-            for asset_id, person_id in written.attributed:
-                await detach_person_on(connection, asset_ids=[asset_id], person_id=person_id)
             await self._faces.unname_faces(connection, written.faces)
             if written.alias is not None:
                 person_id, alias = written.alias
@@ -61,15 +63,6 @@ class UndoMixin(FolderRuleMixin):
                 username_id, person_id = written.username_linked
                 await unlink_username_from_person_on(
                     connection, username_id=username_id, person_id=person_id
-                )
-            # Grouped by the username, not one statement per file: a folder of three thousand
-            # files is one decision about one username, and it is one DELETE's worth of work.
-            by_username: dict[str, list[str]] = {}
-            for asset_id, username_id in written.filed:
-                by_username.setdefault(username_id, []).append(asset_id)
-            for username_id, under in by_username.items():
-                await self._store.unfile_on(
-                    connection, username_id=username_id, source=AUTOMATIC, asset_ids=under
                 )
             for folder_id, person_id in written.remembered:
                 await self._store.forget_folder_person_on(
@@ -98,6 +91,39 @@ class UndoMixin(FolderRuleMixin):
 
         log.info("suggestions.taken_back", files=len(written.attributed), faces=len(written.faces))
         return reopened
+
+    async def _lift_files(self, written: Written) -> dict[str, list[str]]:
+        """The people and the filings one confirmation put on files, taken off a paced page per
+        write. Answers the filings by username, as the last write tells them."""
+        by_person: dict[str, list[str]] = {}
+        for asset_id, person_id in written.attributed:
+            by_person.setdefault(person_id, []).append(asset_id)
+        for person_id, files in by_person.items():
+
+            async def detach(
+                connection: Connection, page: list[str], person: str = person_id
+            ) -> Audience:
+                await detach_person_on(connection, asset_ids=page, person_id=person)
+                return await self._told(connection, people=[person])
+
+            await self._in_paced_writes(files, detach)
+        # Grouped by the username, not one statement per file: a folder of three thousand
+        # files is one decision about one username.
+        by_username: dict[str, list[str]] = {}
+        for asset_id, username_id in written.filed:
+            by_username.setdefault(username_id, []).append(asset_id)
+        for username_id, under in by_username.items():
+
+            async def unfile(
+                connection: Connection, page: list[str], name: str = username_id
+            ) -> Audience:
+                await self._store.unfile_on(
+                    connection, username_id=name, source=AUTOMATIC, asset_ids=page
+                )
+                return await self._told(connection, usernames=[name])
+
+            await self._in_paced_writes(under, unfile)
+        return by_username
 
     async def _unteach_after(self, written: Written) -> None:
         """Undo what a confirmation taught from its faces, and withdraw the may-be cards it caused."""

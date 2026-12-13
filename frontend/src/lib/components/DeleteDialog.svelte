@@ -110,13 +110,20 @@
 		mode === 'sift' ? `Remove ${things} from Sift?` : `Delete ${things} from disk?`
 	);
 
-	/* For archived pictures the safe tier's way back is Try again under Organize > Skipped. */
+	/* The safe tier's way back, for a file and an archived picture alike, is Try again under
+	   Organize > Skipped: a scan leaves a removed file out until then. */
 	const consequence = $derived(
 		mode === 'disk'
 			? `This deletes ${count === 1 ? 'the file' : `all ${counted(count)} files`} from your disk. There's no Trash and nothing to restore from.`
 			: allInside
 				? `The ZIP file stays as it is, and later scans leave ${count === 1 ? 'this picture' : 'these pictures'} out. Try again under Organize > Skipped brings ${count === 1 ? 'it' : 'them'} back.`
-				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk. You can add ${count === 1 ? 'it' : 'them'} back by re-scanning.`
+				: `Your ${count === 1 ? 'file stays' : 'files stay'} on disk, and later scans leave ${count === 1 ? 'it' : 'them'} out. Try again under Organize > Skipped brings ${count === 1 ? 'it' : 'them'} back.`
+	);
+
+	const siftNote = $derived(
+		count === 1
+			? 'Your file stays on disk. A scan leaves it out until you bring it back.'
+			: 'Your files stay on disk. A scan leaves them out until you bring these back.'
 	);
 
 	const leftInside = $derived(
@@ -168,12 +175,7 @@
 				Each card wears its action's glyph; `cancel` OUTLINED, since filled means a failed
 				job.
 				-->
-				<ChoiceCard
-					value="sift"
-					icon="cancel"
-					name="Remove from Sift"
-					note="Your {count === 1 ? 'file stays' : 'files stay'} on disk."
-				/>
+				<ChoiceCard value="sift" icon="cancel" name="Remove from Sift" note={siftNote} />
 
 				{#if offersDisk}
 					<ChoiceCard

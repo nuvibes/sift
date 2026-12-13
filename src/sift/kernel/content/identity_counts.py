@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from time import monotonic
 from typing import Any, TypeVar, cast
 
@@ -394,12 +395,63 @@ def _kept_terms(
     head, bound = _in_roots(_READ_AND_PRESENT, roots), _roots_bound(roots)
     terms = [Term(f"{head} AND {_term(one)}", (*bound, *_term_params([one]))) for one in lacks]
     chosen = [one for one, on in zip(lacks, ticked, strict=True) if on]
-    if len(chosen) == 1:
-        terms.append(terms[list(ticked).index(True)])
-    elif chosen:
-        either = " OR ".join(_term(one) for one in chosen)
-        terms.append(Term(f"{head} AND ({either})", (*bound, *_term_params(chosen))))
+    if chosen:
+        terms.append(_union_term(chosen, roots))
     return terms
+
+
+def _union_term(lacks: Sequence[Lack], roots: Sequence[str] | None) -> Term:
+    """The files lacking any of these terms, as the kept term the count of the union keeps: the
+    walk reads the same term, so the count and the files handed out are one set."""
+    head, bound = _in_roots(_READ_AND_PRESENT, roots), _roots_bound(roots)
+    if len(lacks) == 1:
+        return Term(f"{head} AND {_term(lacks[0])}", (*bound, *_term_params(lacks)))
+    either = " OR ".join(_term(one) for one in lacks)
+    return Term(f"{head} AND ({either})", (*bound, *_term_params(lacks)))
+
+
+#: The files a kept term may be true of after `?`, by id: its bit in the kept rows, and every
+#: file marked since they were folded, whose bit may be stale either way. A range of each
+#: table's key; the rows are a few bytes a file, so a walk of them is no walk of the library.
+#: One statement, so the term's row and its files are one snapshot; a term not kept, or still
+#: being built, answers the one id no file has, the empty one.
+_KEPT_CANDIDATES = """
+WITH t AS (SELECT bit, folded_to FROM backlog_terms WHERE signature = ? AND building = 0)
+SELECT id FROM (
+  SELECT f.asset_id AS id FROM t JOIN backlog_files f
+      ON f.asset_id > ? AND (f.mask >> t.bit) & 1 = 1
+  UNION
+  SELECT m.asset_id AS id FROM t JOIN backlog_moved m
+      ON m.asset_id > ? AND m.seq > t.folded_to
+  UNION
+  SELECT '' AS id WHERE NOT EXISTS (SELECT 1 FROM t))
+ ORDER BY id
+ LIMIT ?
+"""
+
+#: Which of some files a term is true of now: what makes a page exact whatever its rows said.
+_TRUE_AMONG = (
+    "SELECT a.id FROM assets a WHERE a.id IN (SELECT value FROM json_each(?)) AND <<TERM>>"
+)
+
+#: A page of the files a term is true of by id, while the term is not kept yet: the files it
+#: decides are walked in one statement, never a job per page of the library.
+_TRUE_AFTER = "SELECT a.id FROM assets a WHERE a.id > ? AND <<TERM>> ORDER BY a.id LIMIT ?"
+
+
+def _with_term(statement: str, term: Term) -> str:
+    """`_TRUE_AFTER` or `_TRUE_AMONG` with the term's constant condition; every value binds."""
+    return statement.replace("<<TERM>>", f"({term.condition})")
+
+
+@dataclass(frozen=True, slots=True)
+class LackingPage:
+    """One page of the files lacking any of some terms, by id: the files lacking now, the key the
+    next page starts after, and whether this was the last page."""
+
+    ids: list[str]
+    last: str
+    done: bool
 
 
 def _lacking_of(totals: Sequence[Totals], count: int, kind: str | None = None) -> Lacking:
@@ -541,6 +593,58 @@ class Counts(StoreCore):
         last = (int(rows[-1]["added_at"]), ids[-1]) if rows else after
         return LibraryPage(ids=ids, last=last)
 
+    async def lacking_page(
+        self,
+        lacks: Sequence[Lack],
+        *,
+        after: str | None = None,
+        limit: int,
+        roots: Sequence[str] | None = None,
+    ) -> LackingPage:
+        """A page of the files lacking any of these terms after `after`, by id, over the folders
+        `roots` names: the set the union's count keeps (`count_lacking`), read from its kept rows,
+        so a page costs the files lacking rather than the library. Every file on it is decided
+        again as it is now. A term not kept yet is asked to be, and meanwhile decided over the
+        files in one statement."""
+        start = after or ""
+        if not lacks:
+            return LackingPage(ids=[], last=start, done=True)
+        term = _union_term(lacks, roots)
+        # Asked as the sheet asks: built where it is not, and folded behind.
+        kept = await self._kept.totals([term])
+        rows = []
+        if kept is not None:
+            rows = await self._db.fetch_all(_KEPT_CANDIDATES, (term.signature, start, start, limit))
+        if kept is None or (rows and rows[0]["id"] == ""):
+            statement = _with_term(_TRUE_AFTER, term)
+            found = await self._db.fetch_all(statement, (start, *term.params, limit))
+            ids = [str(row["id"]) for row in found]
+            return LackingPage(ids=ids, last=ids[-1] if ids else start, done=len(ids) < limit)
+        candidates = [str(row["id"]) for row in rows]
+        if not candidates:
+            return LackingPage(ids=[], last=start, done=True)
+        true = await self._db.fetch_all(
+            _with_term(_TRUE_AMONG, term),
+            (json.dumps(candidates), *term.params),
+        )
+        now = {str(row["id"]) for row in true}
+        return LackingPage(
+            ids=[one for one in candidates if one in now],
+            last=candidates[-1],
+            done=len(candidates) < limit,
+        )
+
+    async def true_among(self, lack: Lack, asset_ids: Sequence[str]) -> set[str]:
+        """Which of these files the term is true of: a feature's page check asked by the very
+        term its count keeps, so the two cannot name different files."""
+        if not asset_ids:
+            return set()
+        term = Term(_term(lack), tuple(_term_params([lack])))
+        rows = await self._db.fetch_all(
+            _with_term(_TRUE_AMONG, term), (json.dumps(sorted(set(asset_ids))), *term.params)
+        )
+        return {str(row["id"]) for row in rows}
+
     async def unread_page(self, *, offset: int, limit: int) -> list[str]:
         """A page of the files never read that have a copy there to read, oldest first."""
         rows = await self._db.fetch_all(_UNREAD_PAGE, (VerdictProduct.PROBE.value, limit, offset))
@@ -576,12 +680,15 @@ class Counts(StoreCore):
 
         return await self._held((statement, *params), count)
 
-    async def count_lacking_kept(self, lacks: Sequence[Lack]) -> Lacking | None:
+    async def count_lacking_kept(
+        self, lacks: Sequence[Lack], *, roots: Sequence[str] | None = None
+    ) -> Lacking | None:
         """`count_lacking` off the kept counts alone, for a screen that polls: None while a term
-        is not built yet, and it is built behind the answer, never a walk of the library."""
+        is not built yet, and it is built behind the answer, never a walk of the library; `roots`
+        as for the walk."""
         if not lacks:
             return Lacking(each=(), files=0)
-        kept = await self._kept.totals(_kept_terms(lacks, [True] * len(lacks), None))
+        kept = await self._kept.totals(_kept_terms(lacks, [True] * len(lacks), roots))
         return None if kept is None else _lacking_of(kept, len(lacks))
 
     async def count_lacking_by_kind(

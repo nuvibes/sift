@@ -27,7 +27,6 @@ pytestmark = [pytest.mark.gate]
 
 REPO = Path(__file__).resolve().parents[2]
 CLIENT = REPO / "frontend" / "src"
-
 #: Routes with no caller in the client, and why each is not a fault. A reason, not a name: if the
 #: sentence is hard to write, somebody usually forgot the button.
 NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
@@ -183,8 +182,10 @@ def _client_calls() -> set[tuple[str, str]]:
                 continue
             inside = {method for start, end, method in spans if start <= at < end}
             for method in inside or otherwise:
-                # Recorded with and without the prefix the API helper adds.
-                found.add((method, path))
+                # Recorded with and without the prefix the API helper adds; one opening on a value
+                # is read only with it, or `/${kind}/...` reaches any route one segment longer.
+                if not path.startswith("/*"):
+                    found.add((method, path))
                 if not path.startswith("/api"):
                     found.add((method, f"/api{path}"))
     return found

@@ -58,6 +58,12 @@ NOT_A_PAGE: dict[tuple[str, str], str] = {
         "not a page at all, for the reason a person's history is not: there is no offset and no "
         "pager, so `limit` bounds ONE read of a whole thread rather than opening a window into it"
     ),
+    ("GET", "/api/ledger/{event_id}/files"): (
+        "the screen does not size this page: a line's 'Show each' sends only an offset, and the "
+        "page is the server's fixed `PRESS_FILES_PAGE`, the same one the three page histories' "
+        "`/history/{event_id}/files` use with no `limit` at all. `limit` here may only ask for "
+        "fewer, and no client request carries it"
+    ),
 }
 
 

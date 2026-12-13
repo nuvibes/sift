@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from bisect import bisect_left, bisect_right
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import (
@@ -20,8 +22,16 @@ from sift.kernel.access import (
 )
 from sift.kernel.access.sentences import plural
 from sift.kernel.attribution import FolderFaces
+from sift.kernel.audience import Audience
+from sift.kernel.changes import About, announce
 from sift.kernel.content import FolderNode
 from sift.kernel.db import Connection
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FILENAME, VIA_FOLDER, Subject
@@ -47,6 +57,11 @@ from sift.slices.suggestions.service_base import (
 )
 
 log = get_logger(__name__)
+
+#: Files put on a person per write when a folder is filed without asking: one person's folder can
+#: hold thousands, and every insert fires the kept counts' triggers.
+ATTRIBUTE_FIRST_PAGE = 50
+ATTRIBUTE_MOST_PAGE = 2000
 
 
 def _silent_sentence(name: str, place: str, files: int) -> str:
@@ -222,11 +237,18 @@ class FolderRuleMixin(SuggestionBase):
         # standing person to carry forward, so the filenames are read again, which is what puts a
         # name on a show that lands in it next week.
         if own_id in reads.site_folders:
-            async with self._store.write() as connection:
-                landed, _, _ = await self._name_by_filename(
-                    connection, await self._store.files_in(own_id), unticked=set()
-                )
-            written += len(landed)
+            files = await self._store.files_in(own_id)
+            pacer = PagePacer(ATTRIBUTE_FIRST_PAGE, most=ATTRIBUTE_MOST_PAGE)
+            start = 0
+            while start < len(files):
+                page = files[start : start + pacer.size]
+                start += len(page)
+                async with self._store.write() as connection:
+                    began = time.monotonic()
+                    landed, _, _ = await self._name_by_filename(connection, page, unticked=set())
+                pacer.held((time.monotonic() - began) * 1000)
+                await asyncio.sleep(pacer.pause)
+                written += len(landed)
         return written
 
     async def _propose_for_answered(
@@ -420,18 +442,47 @@ class FolderRuleMixin(SuggestionBase):
             evidence=Evidence.USERNAME_FOLDER.value,
         )
 
+    async def _in_paced_writes[T](
+        self, items: Sequence[T], step: Callable[[Connection, list[T]], Awaitable[Audience]]
+    ) -> None:
+        """`step` over `items` a paced page per write, sized for a press, so a folder of any size
+        holds no write long; each page tells whoever its step answers."""
+        wanted = list(items)
+        pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            async with self._store.write() as connection:
+                began = time.monotonic()
+                announce(await step(connection, page), About.LIBRARY)
+            pacer.held((time.monotonic() - began) * 1000)
+            if start < len(wanted):
+                await asyncio.sleep(pacer.pause)
+
     async def _attribute(
         self, folder_id: str, person_id: str, assets: Sequence[str], *, decided: bool = False
     ) -> int:
-        """The two silent rungs. One transaction, and it records the standing decision too."""
+        """The two silent rungs: the files a paced page per write, each insert's triggers in the
+        page's hold, then the standing decision recorded over every file written."""
         held = await self._held_back(folder_id, person_id, assets)
         keep = [asset for asset in assets if asset not in held]
         if not keep:
             return 0
+        written: list[str] = []
+        pacer = PagePacer(ATTRIBUTE_FIRST_PAGE, most=ATTRIBUTE_MOST_PAGE)
+        start = 0
+        while start < len(keep):
+            page = keep[start : start + pacer.size]
+            start += len(page)
+            async with self._store.write() as connection:
+                began = time.monotonic()
+                written += await attribute_assets_recording_on(
+                    connection, asset_ids=page, person_id=person_id, source=AUTOMATIC
+                )
+            pacer.held((time.monotonic() - began) * 1000)
+            await asyncio.sleep(pacer.pause)
         async with self._store.write() as connection:
-            written = await attribute_assets_recording_on(
-                connection, asset_ids=keep, person_id=person_id, source=AUTOMATIC
-            )
             linked = await self._store.remember_folder_person_on(
                 connection, folder_id=folder_id, person_id=person_id
             )

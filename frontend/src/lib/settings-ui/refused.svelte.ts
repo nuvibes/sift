@@ -30,7 +30,7 @@ const WHY: Record<string, string> = {
 	animated_webp_unreadable: "the GIF wouldn't read",
 	no_video_stream: "there's no video in it",
 	pixels_exceeded: 'the picture is too large to open safely',
-	removed_from_sift: "removed from Sift; it's inside a ZIP file",
+	removed_from_sift: 'removed from Sift',
 	unknown: "Sift didn't record why"
 };
 
@@ -164,6 +164,30 @@ export class Refused {
 		this.busy = true;
 		try {
 			await api.del(`/library/quarantine/${encodeURIComponent(one.id)}`);
+			await this.#readRefused();
+			return undefined;
+		} catch (error) {
+			return refusal(error);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** How many files under Skipped were removed from Sift, across every library folder. */
+	get removedCount(): number {
+		return this.leftAlone.reduce((count, root) => count + root.removed_total, 0);
+	}
+
+	/** Bring back these files, or every file removed from Sift, in one request. */
+	async bringBack(
+		files: { root_id: string; rel_path: string }[],
+		everyRemoved = false
+	): Promise<string | undefined> {
+		this.busy = true;
+		try {
+			await api.post('/library/rejections/bring-back', {
+				body: { files: everyRemoved ? [] : files, every_removed: everyRemoved }
+			});
 			await this.#readRefused();
 			return undefined;
 		} catch (error) {

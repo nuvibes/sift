@@ -115,9 +115,17 @@ def test_a_declaration_is_never_counted_as_a_use() -> None:
 
 #: Calls that put work in the queue: from outside, from a running job, deferred until a batch
 #: settles, and `_enqueue`, the queue's `enqueue` held by a feature (the music lookup's only way
-#: in).
+#: in). A running job's `enqueue_children(TYPE, payloads)` names its type first; the queue's own
+#: `enqueue_children(parent_id, pairs)` is read as a batch below.
 _ENQUEUERS = frozenset(
-    {"enqueue", "enqueue_child", "enqueue_many", "enqueue_when_settled", "_enqueue"}
+    {
+        "enqueue",
+        "enqueue_child",
+        "enqueue_children",
+        "enqueue_many",
+        "enqueue_when_settled",
+        "_enqueue",
+    }
 )
 
 #: Keyword arguments that hand one feature's job types to another to enqueue, since a feature never
@@ -279,6 +287,7 @@ def test_the_check_reads_both_spellings_of_a_job_type_and_ignores_a_computed_one
         await queue.enqueue(f"face_{suffix}")
         await self._enqueue(MUSIC_LOOKUP, {"asset_id": one}, dedupe=True)
         await queue.enqueue_many(CREATOR_PICTURE, payloads)
+        await context.enqueue_children(FILE_PASS, payloads, priority=1)
         await self._enqueued(NOT_A_JOB)
         register_handler(FACE_REGROUP, handler)
     """)
@@ -287,6 +296,7 @@ def test_the_check_reads_both_spellings_of_a_job_type_and_ignores_a_computed_one
         "FACE_SCAN",
         "MUSIC_LOOKUP",
         "CREATOR_PICTURE",
+        "FILE_PASS",
     }
     assert _first_argument_names(source, _REGISTRARS) == {"FACE_REGROUP"}
 

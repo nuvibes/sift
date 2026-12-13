@@ -2,7 +2,7 @@
 """Whether the SQLite this process runs carries the write-ahead log reset fix.
 
 Every SQLite from 3.7.0 to 3.51.2 can lose part of a committed transaction when two connections
-on one log checkpoint at once while a third commits (https://www.sqlite.org/wal.html, "The
+on one log checkpoint at the same time while a third commits (https://www.sqlite.org/wal.html, "The
 WAL-Reset Bug"). Fixed in 3.51.3, and in 3.50.7 and 3.44.6 on their own lines. Sift checkpoints
 from one connection only, which keeps clear of it; an engine without the fix is still said at
 start-up, shown to the admin, and refused by the release gate.

@@ -339,7 +339,7 @@ export function openDoor(start: DoorStart, page: () => WebContents | null, jar: 
 }
 
 /** Settles once somebody has signed in through the open door, the server at `origin` says there is
- *  nobody to sign in yet, or the door has `gone`; at once with no door. Keeps what the server said. */
+ *  nobody to sign in yet, or the door has `gone`; immediately with no door. Keeps what the server said. */
 export async function throughTheDoor(origin: string, gone: Promise<void>, dataDir: string): Promise<void> {
 	const door = open;
 	if (door === null) return;

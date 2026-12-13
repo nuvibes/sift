@@ -210,7 +210,7 @@ export class StartFrame {
 		return this.opening?.page ?? null;
 	}
 
-	/** Settles once the frame has been taken away; at once when none was laid. */
+	/** Settles once the frame has been taken away; immediately when none was laid. */
 	get gone(): Promise<void> {
 		return this.opening?.gone ?? Promise.resolve();
 	}

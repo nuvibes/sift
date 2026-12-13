@@ -75,6 +75,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/collections/{collection_id}/cover-picture`: Upload Collection Cover
 - `PUT /api/collections/{collection_id}/favorite`: Set Collection Favorite
 - `GET /api/collections/{collection_id}/history`: History Of A Collection
+- `GET /api/collections/{collection_id}/history/{event_id}/files`: Press Files Of A Collection
 - `GET /api/collections/{collection_id}/items`: Collection Items
 - `POST /api/collections/{collection_id}/items`: Edit Items
 - `GET /api/collections/{collection_id}/made-by`: Maker Of A Collection
@@ -270,6 +271,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 ## Ledger
 
 - `GET /api/ledger`: Ledger
+- `GET /api/ledger/{event_id}/files`: Press Files Page
 - `POST /api/ledger/{event_id}/undo-all`: Undo All
 
 ## Libraries
@@ -298,6 +300,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/library/grants`: Add Grant
 - `GET /api/library/quarantine`: Quarantined
 - `DELETE /api/library/quarantine/{name}`: Delete Quarantined
+- `POST /api/library/rejections/bring-back`: Bring Back Skipped
 - `GET /api/library/roots`: List Roots
 - `POST /api/library/roots`: Add Root
 - `PATCH /api/library/roots/{root_id}`: Change Root
@@ -436,6 +439,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/photo-sets/{photo_set_id}/cover-picture`: Upload Photo Set Cover
 - `PUT /api/photo-sets/{photo_set_id}/favorite`: Set Photo Set Favorite
 - `GET /api/photo-sets/{photo_set_id}/history`: History Of A Photo Set
+- `GET /api/photo-sets/{photo_set_id}/history/{event_id}/files`: Press Files Of A Photo Set
 - `POST /api/photo-sets/{photo_set_id}/items`: Edit Photo Set Items
 - `GET /api/photo-sets/{photo_set_id}/made-by`: Maker Of A Photo Set
 - `PUT /api/photo-sets/{photo_set_id}/notes`: Set Photo Set Notes
@@ -545,6 +549,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `PUT /api/songs/{song_id}/favorite`: Set Song Favorite
 - `POST /api/songs/{song_id}/files`: Edit Song Files
 - `GET /api/songs/{song_id}/history`: History Of A Song
+- `GET /api/songs/{song_id}/history/{event_id}/files`: Press Files Of A Song
 - `GET /api/songs/{song_id}/made-by`: Maker Of A Song
 - `PUT /api/songs/{song_id}/notes`: Set Song Notes
 - `PUT /api/songs/{song_id}/pin`: Set Song Pinned

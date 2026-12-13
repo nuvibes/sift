@@ -22,7 +22,7 @@ from sift.kernel.access import (
     seed_site_username_on,
 )
 from sift.kernel.access.sentences import plural
-from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Connection
 from sift.kernel.ledger import Object as LedgerObject
@@ -336,11 +336,19 @@ class ConfirmMixin(FolderRuleMixin):
     async def _confirm_site(self, viewer: Viewer, claim: Claim, *, skip: Sequence[str]) -> Applied:
         """Yes to a folder whose every filename opens with the same word."""
         files = await self._store.files_in(claim.folder_id)
-        async with self._store.write() as connection:
-            filed: list[tuple[str, str]] = []
+        filed: list[tuple[str, str]] = []
+        attributed: list[tuple[str, str]] = []
+        named: set[str] = set()
+        invented: list[str] = []
+        unticked = {fold(one) for one in skip}
+
+        # The files a paced page per write; the claim is settled and the receipt written whole in
+        # the last write. A yes cut short between pages leaves the claim open, and the next yes
+        # files the rest, its receipt naming what that yes wrote.
+        async def page_of(connection: Connection, page: list[tuple[str, str]]) -> Audience:
             await file_assets_under_site_on(
                 connection,
-                asset_ids=[asset_id for asset_id, _ in files],
+                asset_ids=[asset_id for asset_id, _ in page],
                 site=claim.proposed,
                 # The FOLDER's name became the site. Somebody pressed yes, which is why this is a
                 # confirmation rather than a silent pass, but they did not type the name, Sift
@@ -352,9 +360,16 @@ class ConfirmMixin(FolderRuleMixin):
                 source=AUTOMATIC,
                 landed=filed,
             )
-            attributed, named, invented = await self._name_by_filename(
-                connection, files, unticked={fold(one) for one in skip}
+            landed, people, made = await self._name_by_filename(connection, page, unticked=unticked)
+            attributed.extend(landed)
+            named.update(people)
+            invented.extend(made)
+            return await self._told(
+                connection, people=[one for _, one in landed], sites=[claim.proposed]
             )
+
+        await self._in_paced_writes(files, page_of)
+        async with self._store.write() as connection:
             await self._store.settle_on(connection, claim.id, "confirmed")
 
             applied = Applied(
@@ -415,12 +430,19 @@ class ConfirmMixin(FolderRuleMixin):
                 # one thing that makes the filing arguable later.
                 made=by_sift(VIA_MIRROR),
             )
-            filed: list[str] = []
-            for asset_id, _filename in files:
+        filed: list[str] = []
+
+        # As `_confirm_site`: the filings a paced page per write, the receipt whole in the last.
+        async def page_of(connection: Connection, page: list[tuple[str, str]]) -> Audience:
+            for asset_id, _filename in page:
                 if await link_username_to_asset_on(
                     connection, asset_id=asset_id, username_id=username_id, source=AUTOMATIC
                 ):
                     filed.append(asset_id)
+            return await self._told(connection, usernames=[username_id])
+
+        await self._in_paced_writes(files, page_of)
+        async with self._store.write() as connection:
             await self._store.settle_on(connection, claim.id, "confirmed")
 
             applied = Applied(

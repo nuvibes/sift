@@ -142,6 +142,8 @@ class Minute:
         #: The kinds with rows waiting at the last read of the tallies, and when it was.
         self._queued: set[str] = set()
         self._read_at: float | None = None
+        #: A line is being read for; a worker idling meanwhile leaves it to that one.
+        self._saying = False
 
     def _kind(self, job_type: str) -> _Kind:
         kind = self._kinds.get(job_type)
@@ -190,8 +192,14 @@ class Minute:
         return NOTHING if self._queued else EMPTY
 
     async def say_if_due(self, workers: int, queue: Claimed) -> None:
+        if self._saying:
+            return
         if self._read_at is None or self._clock() - self._since >= self._every:
-            await self.say(workers, queue, line=self._read_at is not None)
+            self._saying = True
+            try:
+                await self.say(workers, queue, line=self._read_at is not None)
+            finally:
+                self._saying = False
 
     async def _waiting(self, queue: Claimed) -> dict[str, dict[str, Any]]:
         """The kinds with rows waiting, paused or blocked, from the kept tallies, each with what

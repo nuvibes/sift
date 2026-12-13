@@ -101,4 +101,4 @@ This page has two tabs.
 
 **Quarantine** holds downloads whose bytes weren't the file the page promised, and files you uploaded, dropped or pasted that aren't a picture or a video. They stay here until you delete them. Click the delete button on a file to delete it permanently. Sift deletes them itself after the time set in [Settings > Maintenance > Delete quarantined files after](/settings/maintenance#quarantine.keep_days).
 
-**Skipped** lists files in your folders that Sift can't import, with the reason. They stay where they are. Click **Try again** to include a file in the next scan.
+**Skipped** lists files in your folders that Sift can't import, and files you removed from Sift, with the reason. They stay where they are. Click **Try again** to include a file in the next scan, or select several and click **Try again** once.

@@ -44,6 +44,7 @@ from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.workbench import Band
+from sift.slices.suggestions import service_filenames
 from sift.slices.suggestions.naming import (
     mirror_in_folder,
     one_post,
@@ -385,6 +386,48 @@ class TestFilingFromAFilename:
             "SELECT id FROM usernames WHERE name = ?", ("orla_fennimore",)
         )
         assert len(rows) == 1
+
+    async def test_one_handles_many_posts_are_filed_a_page_per_write_and_recorded_once(
+        self,
+        recording: SuggestionService,
+        temp_db: Database,
+        library: Library,
+        add_file: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """One username can carry thousands of files: never all of them in one write, and still
+        one receipt per file, written with its filing."""
+        for post in range(3):
+            await add_file(
+                library,
+                f"Unsorted/orla_fennimore_141421356{post}_304648327269533132{post}_56432312663.mp4",
+            )
+        monkeypatch.setattr(service_filenames, "FILE_FIRST_PAGE", 1)
+        monkeypatch.setattr(service_filenames, "FILE_MOST_PAGE", 1)
+        blocks = 0
+        writing = temp_db.write
+
+        def counted() -> Any:
+            nonlocal blocks
+            blocks += 1
+            return writing()
+
+        monkeypatch.setattr(temp_db, "write", counted)
+        seen: list[int] = []
+        filing = type(recording)._file_post
+
+        async def filed(self: Any, connection: Any, *args: Any) -> Any:
+            seen.append(blocks)
+            return await filing(self, connection, *args)
+
+        monkeypatch.setattr(type(recording), "_file_post", filed)
+
+        assert await recording.file_from_filenames() == 3
+        assert len(seen) == 3 and len(set(seen)) == 3, "two posts of one page shared a write"
+        receipts = await temp_db.fetch_all(
+            "SELECT id FROM workbench_decisions WHERE queue = ?", ("filenames",)
+        )
+        assert len(receipts) == 3
 
     async def test_it_leaves_a_filing_somebody_already_made(
         self,

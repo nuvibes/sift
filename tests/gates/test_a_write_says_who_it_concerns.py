@@ -109,7 +109,6 @@ SILENT: dict[str, str] = {
     "semantic.store._forget_in_batches": "a batch of `clear`, which announces when all have landed",
     # The passes' kept counts: folded forward from the files marked since the last read. The
     # counts are what a screen reads, and the read that folds them is the one that announces.
-    "kernel.content.backlog._totals_writing": "folds the kept counts forward; the rows are not drawn",
     "kernel.content.backlog._fold_pending": "folds the kept counts forward; the rows are not drawn",
     "kernel.content.backlog._ensure": "folds the kept counts forward; the rows are not drawn",
     # The pause as the library was left, written behind the press that announces it; no screen

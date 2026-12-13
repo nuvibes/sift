@@ -81,6 +81,11 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, params={"event_id": A_DECISION}
     ),
     ("GET", "/api/ledger"): Case(Policy.ADMIN),
+    # A press's files are the feed's, read under the same vault, so the same admin-only door. The
+    # seeded decision names no file, so an admin's answer is the 404 of a line with none to list.
+    ("GET", "/api/ledger/{event_id}/files"): Case(
+        Policy.ADMIN, params={"event_id": A_DECISION}, answers_anyway=404
+    ),
     # The jobs dashboard, admin throughout: what Sift does with the files is a picture of them.
     ("GET", "/api/jobs"): Case(Policy.ADMIN),
     ("GET", "/api/jobs/{job_id}/steps"): Case(Policy.ADMIN, params={"job_id": FAILED_JOB}),

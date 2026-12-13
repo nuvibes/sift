@@ -156,7 +156,7 @@ Right-click a tile, or click the three dots on the file page, to open a file's m
 - **Share**: chooses the Users who see the file.
 - **Visibility**: shows who can reach the file, and through what.
 - **Hide** or **Unhide**: moves the file into Hidden for you, or brings it back. A locked file shows **Unlock** instead.
-- **Remove**: takes the file out of Sift. Choose **Remove from Sift** to keep it on your disk, or **Delete from disk** to delete it there too. A picture inside a ZIP file can't be deleted from disk, because Sift doesn't change ZIP files. **Remove from Sift** keeps it out of later scans, and **Try again** under [Skipped](/library/organize/#quarantined-and-skipped-files) brings it back.
+- **Remove**: takes the file out of Sift. Choose **Remove from Sift** to keep it on your disk, or **Delete from disk** to delete it there too. **Remove from Sift** keeps the file and every copy of it out of later scans, even after you move or rename it. To bring files back, select them under [Skipped](/library/organize/#quarantined-and-skipped-files) and click **Try again**. A picture inside a ZIP file can't be deleted from disk, because Sift doesn't change ZIP files. Removing a folder from your library forgets which of its files you removed, so adding the folder again brings every file back.
 
 Move, Rename, Trim, Modify, Create GIF and Compress need a folder Sift can write in.
 

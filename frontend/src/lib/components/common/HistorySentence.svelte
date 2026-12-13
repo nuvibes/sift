@@ -55,6 +55,7 @@
 		type HistoryPiece
 	} from './history';
 	import { entityPicture } from '$lib/entity/entity-picture';
+	import { counted } from '$lib/entity/entity-counts';
 	/* A line naming a setting ("You changed Log detail") links to its row, and the link opens the
 	   settings panel the way every settings link in the app does (`SettingLink`) rather than as a
 	   page load (`followSettingsLink`). */
@@ -77,9 +78,44 @@
 		 * own page for the scene it matched. Opened in a new tab, beside "Show each".
 		 */
 		away?: { label: string; href: string } | null;
+		/**
+		 * A press on many files recorded as one act: how many of its files there are, and how to read
+		 * the next page of them from where the list has got to. The first page is the files group of
+		 * `detail`; the rest is asked for a page at a time under "Show each". Absent on other lines.
+		 */
+		files?: { total: number; more: (offset: number) => Promise<readonly HistoryLink[]> } | null;
 	}
 
-	let { pieces, what = '', detail = [], quiet = false, away = null }: Props = $props();
+	let {
+		pieces,
+		what = '',
+		detail = [],
+		quiet = false,
+		away = null,
+		files = null
+	}: Props = $props();
+
+	/* How many files one page of a press's list holds: the server's `PRESS_FILES_PAGE`. */
+	const FILES_PAGE = 100;
+
+	/* The files read past the first page, in order, and whether a page is on its way. */
+	let fetched = $state<HistoryLink[]>([]);
+	let reading = $state(false);
+	const listed = $derived(
+		(detail.find((group) => group.kind === 'asset')?.entries.length ?? 0) + fetched.length
+	);
+	const left = $derived(files ? Math.max(0, files.total - listed) : 0);
+
+	async function readMore(): Promise<void> {
+		if (!files || reading) return;
+		reading = true;
+		try {
+			const page = await files.more(listed);
+			fetched = [...fetched, ...page];
+		} finally {
+			reading = false;
+		}
+	}
 
 	/* The pieces, or the plain words where a reply sent none. */
 	const drawn = $derived(
@@ -138,13 +174,25 @@
 					{/if}
 					{group.words}
 				</p>
-				<ul>
+				<ul aria-label={group.words}>
 					{#each group.entries as one, at (at)}
 						<li>{@render entry(one)}</li>
 					{/each}
+					{#if group.kind === 'asset'}
+						{#each fetched as one, at (at)}
+							<li>{@render entry(one)}</li>
+						{/each}
+					{/if}
 				</ul>
 			</div>
 		{/each}
+		{#if left > 0}
+			<div class="group">
+				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore()}
+					>Show {counted(Math.min(left, FILES_PAGE))} more of {counted(left)}</Button
+				>
+			</div>
+		{/if}
 	</details>
 {/if}
 {#if away && !quiet}

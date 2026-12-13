@@ -265,7 +265,7 @@ class WorkAhead:
         self._finished_when_counted = finished
         self._cost = monotonic() - started
         self._counted_once, self._landed = True, wrong
-        # Found wrong again while it ran: newest, not settled, and counted again at once.
+        # Found wrong again while it ran: newest, not settled, and counted again immediately.
         if self._wrong != wrong:
             self._begin()
             return

@@ -308,24 +308,96 @@ async def test_a_cancel_during_the_snapshots_rollback_returns_no_open_transactio
     assert rolling.in_transaction is False
 
 
-async def test_a_read_the_snapshot_cannot_answer_is_answered_under_the_writer(
+async def test_a_read_the_snapshot_cannot_answer_never_waits_on_the_writer(
     temp_db: Database,
     content_store: ContentStore,
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A term built between the snapshot and the writer, with no check due, reads as kept."""
+    """A term the snapshot cannot answer is claimed behind the answer: the read takes no write,
+    and the next read once it is claimed reads it as kept."""
     await _file(temp_db, library_root)
     kept = content_store._kept
     term = Term("1")
-    await kept.totals([term])
+    writes = 0
+    writing = temp_db.write
+
+    def counted() -> Any:
+        nonlocal writes
+        writes += 1
+        return writing()
+
+    monkeypatch.setattr(temp_db, "write", counted)
+    assert await kept.totals([term]) is None
+    assert writes == 0, "a read that could not answer took the writer before it answered"
     await kept.settled()
+    assert writes > 0
+    assert await kept.totals([term]) == [{"video": 1}]
+
+    read = backlog._read_counts
 
     async def refused(*_args: object) -> None:
         return None
 
     monkeypatch.setattr(backlog, "_read_counts", refused)
+    writes = 0
+    assert await kept.totals([term]) is None
+    assert writes == 0
+    await kept.settled()
+    monkeypatch.setattr(backlog, "_read_counts", read)
     assert await kept.totals([term]) == [{"video": 1}]
+
+
+async def test_a_fold_of_many_marks_is_a_page_per_write(
+    temp_db: Database,
+    content_store: ContentStore,
+    walker: ContentStore,
+    library_root: LibraryRoot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A bulk write marks every file; the fold behind the next read takes them a page per write,
+    never the whole backlog in one, and the counts come out as the walk's."""
+    files = [await _file(temp_db, library_root) for _ in range(7)]
+    terms = _terms(library_root)
+    await content_store.count_lacking(terms)
+    await content_store._kept.settled()
+    await content_store.count_lacking(terms)
+    await content_store._kept.settled()
+    for one in files:
+        await _picture(temp_db, one, DerivativeKind.THUMB)
+    monkeypatch.setattr(backlog, "_FOLD_FIRST_PAGE", 2)
+    monkeypatch.setattr(backlog, "_FOLD_MOST_PAGE", 2)
+    monkeypatch.setattr(backlog, "_FOLD_LEAST_PAGE", 2)
+    pages: list[int] = []
+    applying = backlog._apply
+
+    async def applied(connection: Any, ids: Sequence[str], *rest: Any) -> None:
+        pages.append(len(ids))
+        await applying(connection, ids, *rest)
+
+    monkeypatch.setattr(backlog, "_apply", applied)
+    folds = 0
+    folding = backlog.StoredCounts._fold
+
+    async def fold(self: Any, connection: Any, pending: Any, most: int) -> bool:
+        nonlocal folds
+        folds += 1
+        before = len(pages)
+        more = await folding(self, connection, pending, most)
+        assert sum(pages[before:]) <= 2, "one write folded more than its page"
+        return more
+
+    monkeypatch.setattr(backlog.StoredCounts, "_fold", fold)
+    await content_store.count_lacking(terms)
+    await content_store._kept.settled()
+    assert folds >= 4, "seven marks folded in fewer than four writes of two"
+    assert sum(pages) >= len(files)
+    assert not await temp_db.fetch_all(
+        "SELECT asset_id FROM backlog_moved WHERE seq > (SELECT MIN(folded_to) FROM backlog_terms)"
+    )
+    assert await _every_count(content_store, library_root) == await _every_count(
+        walker, library_root
+    )
 
 
 async def test_a_fold_that_fails_leaves_the_marks_for_the_next(
@@ -559,7 +631,7 @@ async def test_a_term_given_up_meanwhile_is_not_folded(
     temp_db: Database, content_store: ContentStore
 ) -> None:
     async with temp_db.write() as connection:
-        assert not await content_store._kept._fold(connection, [Term("1")])
+        assert not await content_store._kept._fold(connection, [Term("1")], 10)
 
 
 async def test_a_build_over_several_pages_counts_every_file(
@@ -600,9 +672,12 @@ async def test_a_term_given_up_to_another_reader_before_its_fold_is_walked(
     async def refused(*_args: object) -> None:
         return None
 
-    # A read the snapshot cannot answer goes to the writer, where the term can be given up.
+    # A read the snapshot cannot answer goes to the writer behind it, where the term can be given
+    # up; its fold then folds nothing.
     monkeypatch.setattr(backlog, "_read_counts", refused)
     assert await kept.totals([term]) is None
+    await kept.settled()
+    assert not await temp_db.fetch_all("SELECT bit FROM backlog_terms")
 
 
 async def test_a_term_still_asked_keeps_its_bit_when_an_older_one_gives_way(

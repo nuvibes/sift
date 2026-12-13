@@ -613,6 +613,19 @@ def holding(path: Path) -> bool:
     return not lane.capped or lane.storage.key in _HOLDING.get()
 
 
+#: The copies Sift keeps in its own cache that it has handed to a reader, oldest first: a read of
+#: one is not a library file opened (`reading`), whatever disk the cache is on.
+_OWN_COPIES: dict[Path, None] = {}
+_OWN_COPIES_KEPT = 4096
+
+
+def own_copy(path: Path) -> None:
+    """`path` is a copy Sift keeps of a library file, not the library file itself."""
+    _OWN_COPIES[path] = None
+    if len(_OWN_COPIES) > _OWN_COPIES_KEPT:
+        _OWN_COPIES.pop(next(iter(_OWN_COPIES)))
+
+
 def install(lanes: StorageLanes | None) -> None:
     """Set the lanes every read in this process goes through, or clear them."""
     global _LANES
@@ -632,7 +645,8 @@ async def reading(path: Path) -> AsyncIterator[None]:
     readers, and threading a lanes object through all of them would put a storage parameter on
     every function in Sift that opens a library file.
     """
-    note_opened(path)
+    if path not in _OWN_COPIES:
+        note_opened(path)
     lanes = _LANES
     if lanes is None:
         yield

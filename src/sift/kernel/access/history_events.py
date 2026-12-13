@@ -55,9 +55,12 @@ class LedgerEvent:
 
 
 #: The vault's answer, spliced into every read: no file the event names is one the viewer may not
-#: see. A deleted subject is cleared for an admin only.
+#: see. A deleted subject is cleared for an admin only. A press on many files (`touched` counted,
+#: `ledger.record_press`) is shown where any file it names may be seen, and lists only those
+#: (`press_files`); every other act carrying a count names at most one subject, so the two rules
+#: answer alike for it.
 NOTHING_HIDDEN = """
-   AND NOT EXISTS (
+   AND (CASE WHEN d.touched IS NULL THEN NOT EXISTS (
          SELECT 1
            FROM workbench_decision_subjects hidden
           WHERE hidden.decision_id = d.id
@@ -67,6 +70,16 @@ NOTHING_HIDDEN = """
                                AND (:reveal = 1 OR v.concealed = 0))
             AND NOT (:admin = 1
                      AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = hidden.subject_id)))
+        ELSE NOT EXISTS (SELECT 1 FROM workbench_decision_subjects pa
+                          WHERE pa.decision_id = d.id AND pa.kind = 'asset')
+          OR EXISTS (SELECT 1 FROM workbench_decision_subjects seen
+                      WHERE seen.decision_id = d.id AND seen.kind = 'asset'
+                        AND (EXISTS (SELECT 1 FROM viewer_assets sv
+                                      WHERE sv.user_id = :viewer AND sv.asset_id = seen.subject_id
+                                        AND (:reveal = 1 OR sv.concealed = 0))
+                             OR (:admin = 1 AND NOT EXISTS (
+                                  SELECT 1 FROM assets sgone WHERE sgone.id = seen.subject_id))))
+        END)
    AND (d.object_kind IS NULL
         OR d.object_kind <> 'asset'
         OR EXISTS (SELECT 1 FROM viewer_assets vo
@@ -411,12 +424,23 @@ async def events_recent(
         },
     )
     events = await objects_named(database, [_event(row) for row in rows])
-    named = await subjects_of(database, [one.id for one in events]) if events else {}
-    return [replace(one, subjects=tuple(named.get(one.id, ()))) for one in events]
+    # A press names its first page of files this viewer may see, and counts them, never every one.
+    pressed: dict[str, tuple[list[Thing], int]] = {}
+    for one in events:
+        if is_press(one):
+            pressed[one.id] = await press_files(database, viewer, one.id)
+    named = await subjects_of(database, [one.id for one in events if one.id not in pressed])
+    return [
+        replace(one, subjects=tuple(pressed[one.id][0]), count=pressed[one.id][1])
+        if one.id in pressed
+        else replace(one, subjects=tuple(named.get(one.id, ())))
+        for one in events
+    ]
 
 
 async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str, list[Thing]]:
-    """What each of these events was about, asked once for the whole page."""
+    """What each of these events was about, asked once for the whole page. A press on many files
+    is read a page at a time instead (`press_files`)."""
     if not event_ids:
         return {}
     statement, values = in_clause(_SUBJECTS_OF, sorted(set(event_ids)))
@@ -442,6 +466,127 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
             )
         )
     return named
+
+
+# The files of one press this viewer may see, a page at a time in the key's own order, with the
+# count beside it: a walk of the act's own subjects on its key, so a page costs its press.
+_SEEN_OF = """
+FROM workbench_decision_subjects s
+WHERE {{ACTS}} AND s.kind = 'asset'
+  AND (EXISTS (SELECT 1 FROM viewer_assets v
+                WHERE v.user_id = :viewer AND v.asset_id = s.subject_id
+                  AND (:reveal = 1 OR v.concealed = 0))
+       OR (:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = s.subject_id)))
+"""
+_PRESS_SEEN = splice(_SEEN_OF, ACTS="s.decision_id = :event")
+_PRESS_FILES = splice(
+    "SELECT s.subject_id AS id, s.name AS name {{SEEN}} ORDER BY s.subject_id LIMIT :limit OFFSET :offset",
+    SEEN=_PRESS_SEEN,
+)
+_PRESS_FILES_COUNTED = splice("SELECT COUNT(*) AS n {{SEEN}}", SEEN=_PRESS_SEEN)
+
+#: The most files one page of a press's list holds.
+PRESS_FILES_PAGE: Final = 100
+
+#: The verbs a press on many files is recorded under (`ledger.record_press`).
+PRESS_VERBS: Final = frozenset({"linked", "unlinked", "filed"})
+
+
+def is_press(event: LedgerEvent) -> bool:
+    """Whether this act is one press on many files: its files counted, done with one thing."""
+    return event.count is not None and event.object is not None and event.verb in PRESS_VERBS
+
+
+async def press_files(
+    database: Database,
+    viewer: Viewer,
+    event_id: str,
+    *,
+    offset: int = 0,
+    limit: int = PRESS_FILES_PAGE,
+) -> tuple[list[Thing], int]:
+    """One page of the files a press named that this viewer may see, and how many there are."""
+    values = {**verdict_of(viewer), "event": event_id}
+    counted = await database.fetch_one(_PRESS_FILES_COUNTED, values)
+    total = int(counted["n"]) if counted is not None else 0
+    rows = [
+        dict(row)
+        for row in await database.fetch_all(
+            _PRESS_FILES,
+            {**values, "limit": max(1, min(limit, PRESS_FILES_PAGE)), "offset": max(0, offset)},
+        )
+    ]
+    nameless = [str(row["id"]) for row in rows if row["name"] is None]
+    now = await names_now(database, {"asset": nameless}) if nameless else {}
+    return [
+        Thing(
+            kind="asset",
+            id=str(row["id"]),
+            name=str(row["name"])
+            if row["name"] is not None
+            else now.get(("asset", str(row["id"]))),
+        )
+        for row in rows
+    ], total
+
+
+# The same for a line folding several acts: each file once, however many of its acts named it.
+_FOLD_SEEN = splice(_SEEN_OF, ACTS="s.decision_id IN (SELECT value FROM json_each(:events))")
+_FOLD_FILES = splice(
+    "SELECT s.subject_id AS id, MAX(s.name) AS name {{SEEN}} GROUP BY s.subject_id"
+    " ORDER BY s.subject_id LIMIT :limit OFFSET :offset",
+    SEEN=_FOLD_SEEN,
+)
+_FOLD_FILES_COUNTED = splice("SELECT COUNT(DISTINCT s.subject_id) AS n {{SEEN}}", SEEN=_FOLD_SEEN)
+
+
+async def fold_files(
+    database: Database, viewer: Viewer, event_ids: Sequence[str], *, offset: int = 0
+) -> tuple[list[Thing], int]:
+    """`press_files` for a line folding these acts: one page of the files any of them named that
+    this viewer may see, each once, and how many there are."""
+    values = {**verdict_of(viewer), "events": json.dumps(list(event_ids))}
+    counted = await database.fetch_one(_FOLD_FILES_COUNTED, values)
+    total = int(counted["n"]) if counted is not None else 0
+    rows = await database.fetch_all(
+        _FOLD_FILES, {**values, "limit": PRESS_FILES_PAGE, "offset": max(0, offset)}
+    )
+    nameless = [str(row["id"]) for row in rows if row["name"] is None]
+    now = await names_now(database, {"asset": nameless}) if nameless else {}
+    return [
+        Thing(
+            kind="asset",
+            id=str(row["id"]),
+            name=str(row["name"])
+            if row["name"] is not None
+            else now.get(("asset", str(row["id"]))),
+        )
+        for row in rows
+    ], total
+
+
+_PRESS_ON = (
+    "SELECT 1 FROM workbench_decisions WHERE id = ? AND object_kind = ? AND object_id = ?"
+    " AND touched IS NOT NULL"
+)
+
+
+async def press_files_on(
+    database: Database,
+    viewer: Viewer,
+    event_id: str,
+    *,
+    object_kind: str,
+    object_id: str,
+    offset: int = 0,
+) -> tuple[list[tuple[Thing, bool]], int]:
+    """`press_files` for a press done with this one thing only, so a page a viewer may open pages
+    no press but its own, each file with whether it has gone; nothing for any other act."""
+    if await database.fetch_one(_PRESS_ON, (event_id, object_kind, object_id)) is None:
+        return [], 0
+    things, total = await press_files(database, viewer, event_id, offset=offset)
+    present = await subjects_present(database, {"asset": [one.id for one in things]})
+    return [(one, ("asset", one.id) not in present) for one in things], total
 
 
 _OWN_FILTERS = (

@@ -61,6 +61,8 @@ function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		press: null,
+		files: null,
 		...overrides
 	};
 }

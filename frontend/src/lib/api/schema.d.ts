@@ -1868,6 +1868,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/collections/{collection_id}/history/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Press Files Of A Collection
+         * @description A page of the files one press on this page's history named, those this viewer may see.
+         */
+        get: operations["press_files_of_a_collection_api_collections__collection_id__history__event_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/collections/{collection_id}/items": {
         parameters: {
             query?: never;
@@ -4684,6 +4704,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ledger/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Press Files Page
+         * @description A page of the files one press on many files named, or a line folding several acts, those
+         *     this viewer may see, each by the name its line uses and the way to it; the count is of the same
+         *     files. 404 where none.
+         */
+        get: operations["press_files_page_api_ledger__event_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ledger/{event_id}/undo-all": {
         parameters: {
             query?: never;
@@ -5070,6 +5112,26 @@ export interface paths {
          *     subjects.
          */
         delete: operations["delete_quarantined_api_library_quarantine__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/rejections/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Skipped
+         * @description Bring back a page of skipped files in one write, or every file removed from Sift.
+         */
+        post: operations["bring_back_skipped_api_library_rejections_bring_back_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6311,6 +6373,26 @@ export interface paths {
          * @description What happened to this Photo Set, oldest first.
          */
         get: operations["history_of_a_photo_set_api_photo_sets__photo_set_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photo-sets/{photo_set_id}/history/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Press Files Of A Photo Set
+         * @description A page of the files one press on this page's history named, those this viewer may see.
+         */
+        get: operations["press_files_of_a_photo_set_api_photo_sets__photo_set_id__history__event_id__files_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8038,6 +8120,26 @@ export interface paths {
          *     beside it for why the registry is asked which decisions can never be taken back.
          */
         get: operations["history_of_a_song_api_songs__song_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/songs/{song_id}/history/{event_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Press Files Of A Song
+         * @description A page of the files one press on this page's history named, those this viewer may see.
+         */
+        get: operations["press_files_of_a_song_api_songs__song_id__history__event_id__files_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11327,6 +11429,19 @@ export interface components {
             slug: string | null;
         };
         /**
+         * BringBack
+         * @description Files to bring back: the ones named, or every file removed from Sift.
+         */
+        BringBack: {
+            /**
+             * Every Removed
+             * @default false
+             */
+            every_removed: boolean;
+            /** Files */
+            files?: components["schemas"]["SkippedFile"][];
+        };
+        /**
          * BringStash
          * @description Bring the last read in, with or without Stash's pictures and from which folder.
          */
@@ -11338,6 +11453,14 @@ export interface components {
              * @default false
              */
             pictures: boolean;
+        };
+        /**
+         * BroughtBack
+         * @description How many files the next scan looks at again.
+         */
+        BroughtBack: {
+            /** Brought Back */
+            brought_back: number;
         };
         /**
          * BrowseEntry
@@ -13155,7 +13278,7 @@ export interface components {
         };
         /**
          * FacetColumns
-         * @description Several of a wall's columns at once, in the order they were asked for.
+         * @description Several of a wall's columns in one go, in the order they were asked for.
          */
         FacetColumns: {
             /** Columns */
@@ -13224,12 +13347,6 @@ export interface components {
          *     on the screen that answers "what is Sift doing".
          */
         FamilyOfWork: {
-            /**
-             * At Least
-             * @description The time left is the least the work takes: priced from the benchmark before any run of this pass, from the files counted so far while a folder is still being counted, or from the work that has a price while some of it has none yet.
-             * @default false
-             */
-            at_least: boolean;
             /**
              * At Once
              * @description How many workers this family can occupy, which the estimate divides by. It travels with the figure because the figure assumes it.
@@ -14600,6 +14717,8 @@ export interface components {
              * @default []
              */
             detail: components["schemas"]["HistoryDetail"][];
+            /** Files */
+            files: number | null;
             /** How */
             how: string | null;
             /** Kind */
@@ -14619,6 +14738,8 @@ export interface components {
              * @default []
              */
             pieces: components["schemas"]["HistoryPiece"][];
+            /** Press */
+            press: string | null;
             /** Receipt */
             receipt: string | null;
             /**
@@ -14633,6 +14754,18 @@ export interface components {
             via: string | null;
             /** What */
             what: string;
+        };
+        /**
+         * HistoryFilesPage
+         * @description A page of the files one press on many files named, those this viewer may see.
+         */
+        HistoryFilesPage: {
+            /** Items */
+            items: components["schemas"]["HistoryLink"][];
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
         };
         /**
          * HistoryLink
@@ -15287,6 +15420,11 @@ export interface components {
              * @default []
              */
             detail: components["schemas"]["HistoryDetail"][];
+            /**
+             * Files
+             * @description On a press on many files recorded as one act: how many of its files this viewer may see. Its first page is listed under the line's 'Show each'; the rest is paged from `/ledger/{id}/files`. Also on a line folding several acts that name more files than one page holds. Null on every other line.
+             */
+            files: number | null;
             /**
              * First
              * @default
@@ -17706,6 +17844,27 @@ export interface components {
          */
         Preset: "small" | "standard" | "large" | "very_large" | "custom";
         /**
+         * PressFilesPage
+         * @description A page of the files one press on many files named, those this viewer may see.
+         */
+        PressFilesPage: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["HistoryLink"][];
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
          * PreviewConnectionRequest
          * @description Read cookies back to whoever pasted them, without saving anything.
          */
@@ -19161,6 +19320,11 @@ export interface components {
              * @default 0
              */
             rejections_total: number;
+            /**
+             * Removed Total
+             * @default 0
+             */
+            removed_total: number;
             /** Root Id */
             root_id: string;
             /** Root Name */
@@ -20551,6 +20715,16 @@ export interface components {
             site_url: string | null;
             /** Size Bytes */
             size_bytes: number | null;
+        };
+        /**
+         * SkippedFile
+         * @description One file under Skipped, by its folder and its path there.
+         */
+        SkippedFile: {
+            /** Rel Path */
+            rel_path: string;
+            /** Root Id */
+            root_id: string;
         };
         /**
          * SlotBody
@@ -26250,6 +26424,40 @@ export interface operations {
             };
         };
     };
+    press_files_of_a_collection_api_collections__collection_id__history__event_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                collection_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFilesPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     collection_items_api_collections__collection_id__items_get: {
         parameters: {
             query?: {
@@ -30186,6 +30394,40 @@ export interface operations {
             };
         };
     };
+    press_files_page_api_ledger__event_id__files_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PressFilesPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_all_api_ledger__event_id__undo_all_post: {
         parameters: {
             query?: {
@@ -30844,6 +31086,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_skipped_api_library_rejections_bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BringBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BroughtBack"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -33236,6 +33511,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryEvent"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    press_files_of_a_photo_set_api_photo_sets__photo_set_id__history__event_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                photo_set_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFilesPage"];
                 };
             };
             /** @description Validation Error */
@@ -36444,6 +36753,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryEvent"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    press_files_of_a_song_api_songs__song_id__history__event_id__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                song_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryFilesPage"];
                 };
             };
             /** @description Validation Error */

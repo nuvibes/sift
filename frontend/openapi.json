@@ -1981,6 +1981,26 @@
         "title": "BoxResponse",
         "type": "object"
       },
+      "BringBack": {
+        "description": "Files to bring back: the ones named, or every file removed from Sift.",
+        "properties": {
+          "every_removed": {
+            "default": false,
+            "title": "Every Removed",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedFile"
+            },
+            "maxItems": 500,
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "title": "BringBack",
+        "type": "object"
+      },
       "BringStash": {
         "additionalProperties": false,
         "description": "Bring the last read in, with or without Stash's pictures and from which folder.",
@@ -2004,6 +2024,20 @@
           }
         },
         "title": "BringStash",
+        "type": "object"
+      },
+      "BroughtBack": {
+        "description": "How many files the next scan looks at again.",
+        "properties": {
+          "brought_back": {
+            "title": "Brought Back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "brought_back"
+        ],
+        "title": "BroughtBack",
         "type": "object"
       },
       "BrowseEntry": {
@@ -6614,12 +6648,6 @@
       "FamilyOfWork": {
         "description": "One of the long passes as a whole: which job types it is, and how it is going.\n\nThe families are declared where each handler is registered, so the screen draws whatever the\nserver says the families are rather than keeping a list of its own: a list kept on the screen\ncan leave a stage in no family, and a stage that takes a worker continuously is then invisible\non the screen that answers \"what is Sift doing\".",
         "properties": {
-          "at_least": {
-            "default": false,
-            "description": "The time left is the least the work takes: priced from the benchmark before any run of this pass, from the files counted so far while a folder is still being counted, or from the work that has a price while some of it has none yet.",
-            "title": "At Least",
-            "type": "boolean"
-          },
           "at_once": {
             "default": 0,
             "description": "How many workers this family can occupy, which the estimate divides by. It travels with the figure because the figure assumes it.",
@@ -6845,7 +6873,6 @@
           "problem",
           "quick_seconds",
           "slow_seconds",
-          "at_least",
           "sample",
           "at_once",
           "done",
@@ -9707,6 +9734,17 @@
             "title": "Detail",
             "type": "array"
           },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
           "how": {
             "anyOf": [
               {
@@ -9739,6 +9777,17 @@
             },
             "title": "Pieces",
             "type": "array"
+          },
+          "press": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Press"
           },
           "receipt": {
             "anyOf": [
@@ -9809,9 +9858,38 @@
           "receipt",
           "since",
           "away",
-          "more"
+          "more",
+          "press",
+          "files"
         ],
         "title": "HistoryEvent",
+        "type": "object"
+      },
+      "HistoryFilesPage": {
+        "description": "A page of the files one press on many files named, those this viewer may see.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryLink"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset"
+        ],
+        "title": "HistoryFilesPage",
         "type": "object"
       },
       "HistoryLink": {
@@ -11271,6 +11349,18 @@
             "title": "Detail",
             "type": "array"
           },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a press on many files recorded as one act: how many of its files this viewer may see. Its first page is listed under the line's 'Show each'; the rest is paged from `/ledger/{id}/files`. Also on a line folding several acts that name more files than one page holds. Null on every other line.",
+            "title": "Files"
+          },
           "first": {
             "default": "",
             "title": "First",
@@ -11382,6 +11472,7 @@
           "folded",
           "first",
           "standing",
+          "files",
           "report",
           "still"
         ],
@@ -16592,6 +16683,36 @@
         "title": "Preset",
         "type": "string"
       },
+      "PressFilesPage": {
+        "description": "A page of the files one press on many files named, those this viewer may see.",
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryLink"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset"
+        ],
+        "title": "PressFilesPage",
+        "type": "object"
+      },
       "PreviewConnectionRequest": {
         "description": "Read cookies back to whoever pasted them, without saving anything.",
         "properties": {
@@ -19997,6 +20118,11 @@
             "title": "Rejections Total",
             "type": "integer"
           },
+          "removed_total": {
+            "default": 0,
+            "title": "Removed Total",
+            "type": "integer"
+          },
           "root_id": {
             "title": "Root Id",
             "type": "string"
@@ -20010,7 +20136,8 @@
           "root_id",
           "root_name",
           "rejections",
-          "rejections_total"
+          "rejections_total",
+          "removed_total"
         ],
         "title": "RootRejectionsView",
         "type": "object"
@@ -23335,6 +23462,25 @@
           "keep_from_swaps"
         ],
         "title": "SiteView",
+        "type": "object"
+      },
+      "SkippedFile": {
+        "description": "One file under Skipped, by its folder and its path there.",
+        "properties": {
+          "rel_path": {
+            "title": "Rel Path",
+            "type": "string"
+          },
+          "root_id": {
+            "title": "Root Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root_id",
+          "rel_path"
+        ],
+        "title": "SkippedFile",
         "type": "object"
       },
       "SlotBody": {
@@ -33245,7 +33391,7 @@
     },
     "/api/backup/export": {
       "post": {
-        "description": "Queue a backup into the backup folder, kept as saved by hand, and answer at once.\n\n202: the backup is a task, minutes long on a large library, which the screen follows. A\nbackup already asked for, or other work holding the library, is a 409 with its sentence.",
+        "description": "Queue a backup into the backup folder, kept as saved by hand, and answer immediately.\n\n202: the backup is a task, minutes long on a large library, which the screen follows. A\nbackup already asked for, or other work holding the library, is a 409 with its sentence.",
         "operationId": "export_now_api_backup_export_post",
         "responses": {
           "202": {
@@ -34611,6 +34757,69 @@
           }
         },
         "summary": "History Of A Collection",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collection_id}/history/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one press on this page's history named, those this viewer may see.",
+        "operationId": "press_files_of_a_collection_api_collections__collection_id__history__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "title": "Collection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Files Of A Collection",
         "tags": [
           "collections"
         ]
@@ -40793,6 +41002,72 @@
         ]
       }
     },
+    "/api/ledger/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one press on many files named, or a line folding several acts, those\nthis viewer may see, each by the name its line uses and the way to it; the count is of the same\nfiles. 404 where none.",
+        "operationId": "press_files_page_api_ledger__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Files Page",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
     "/api/ledger/{event_id}/undo-all": {
       "post": {
         "description": "Put back every decision a folded feed line stands for, each through its own undo.",
@@ -41774,6 +42049,48 @@
           }
         },
         "summary": "Delete Quarantined",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/library/rejections/bring-back": {
+      "post": {
+        "description": "Bring back a page of skipped files in one write, or every file removed from Sift.",
+        "operationId": "bring_back_skipped_api_library_rejections_bring_back_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BringBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroughtBack"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring Back Skipped",
         "tags": [
           "library"
         ]
@@ -46511,6 +46828,69 @@
           }
         },
         "summary": "History Of A Photo Set",
+        "tags": [
+          "photo sets"
+        ]
+      }
+    },
+    "/api/photo-sets/{photo_set_id}/history/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one press on this page's history named, those this viewer may see.",
+        "operationId": "press_files_of_a_photo_set_api_photo_sets__photo_set_id__history__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_set_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Files Of A Photo Set",
         "tags": [
           "photo sets"
         ]
@@ -52154,6 +52534,69 @@
           }
         },
         "summary": "History Of A Song",
+        "tags": [
+          "songs"
+        ]
+      }
+    },
+    "/api/songs/{song_id}/history/{event_id}/files": {
+      "get": {
+        "description": "A page of the files one press on this page's history named, those this viewer may see.",
+        "operationId": "press_files_of_a_song_api_songs__song_id__history__event_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "song_id",
+            "required": true,
+            "schema": {
+              "title": "Song Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryFilesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Press Files Of A Song",
         "tags": [
           "songs"
         ]
@@ -58442,7 +58885,7 @@
     },
     "/api/workbench": {
       "get": {
-        "description": "What needs somebody; a queue with nothing behind it is absent, never empty.\n\nWithout `only`, answered at once from what is kept: a pile still being counted comes back\nnot `settled`. With `only`, those piles' current answers, waited for.",
+        "description": "What needs somebody; a queue with nothing behind it is absent, never empty.\n\nWithout `only`, answered immediately from what is kept: a pile still being counted comes back\nnot `settled`. With `only`, those piles' current answers, waited for.",
         "operationId": "board_api_workbench_get",
         "parameters": [
           {

@@ -130,19 +130,24 @@ async def test_removing_a_member_from_sift_is_remembered_for_the_scan(
     assert (said["from"], said["archive"]) == ("sift", True)
 
 
-async def test_an_ordinary_file_removed_from_sift_leaves_the_scan_nothing_to_remember(
+async def test_an_ordinary_file_removed_from_sift_is_remembered_for_the_scan(
     deleter: Deleter,
     temp_db: Database,
     managed: Library,
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """An ordinary file comes back on the next scan, and that is its way back: unchanged."""
+    """An ordinary file stays out of the next scan as a picture in an archive does, written in the
+    same memory with its identity, so a moved copy is known too. Try again brings it back."""
     added = await add_file(managed, "clip.mp4")
 
     await deleter.remove(added.asset.id, mode="sift", actor=admin)
 
-    assert await memory(temp_db) == []
+    rows = await memory(temp_db)
+    assert [tuple(row) for row in rows] == [("clip.mp4", added.asset.size_bytes, REMOVED_FROM_SIFT)]
+    (kept,) = await temp_db.fetch_all("SELECT identity, mtime_ns FROM scan_rejections", ())
+    assert kept["identity"] == added.asset.identity
+    assert kept["mtime_ns"] == added.location.mtime * 1_000_000_000
     said = json.loads(
         str((await temp_db.fetch_all("SELECT payload FROM workbench_decisions", ()))[0]["payload"])
     )
@@ -189,7 +194,10 @@ async def test_a_selection_removed_from_sift_remembers_its_members(
     done = await deleter.remove_many([member.asset.id, loose.asset.id], mode="sift", actor=admin)
 
     assert (done.removed, done.skipped) == (2, 0)
-    assert [str(row["rel_path"]) for row in await memory(temp_db)] == ["shoot.zip/01.png"]
+    assert [str(row["rel_path"]) for row in await memory(temp_db)] == [
+        "clip.mp4",
+        "shoot.zip/01.png",
+    ]
     rows = await temp_db.fetch_all("SELECT payload FROM workbench_decisions", ())
     marked = sorted(json.loads(str(row["payload"])).get("archive", False) for row in rows)
     assert marked == [False, True]
@@ -234,3 +242,21 @@ async def test_a_folder_delete_leaves_the_pictures_of_an_archive_with_it(
     assert await content_store.get(loose.asset.id) is None
     assert (managed.path / "sets" / "shoot.zip").read_bytes() == archive
     assert await content_store.get(member.asset.id) is not None
+
+
+async def test_a_file_whose_identity_was_never_taken_is_remembered_by_its_place(
+    deleter: Deleter,
+    temp_db: Database,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """A row still waiting to be brought forward holds a whole-file digest, which a scan never
+    takes: no identity is written for it, so no other file is mistaken for it."""
+    added = await add_file(managed, "clip.mp4")
+    await temp_db.execute("UPDATE assets SET identity_version = 0 WHERE id = ?", (added.asset.id,))
+
+    await deleter.remove(added.asset.id, mode="sift", actor=admin)
+
+    (kept,) = await temp_db.fetch_all("SELECT rel_path, identity FROM scan_rejections", ())
+    assert (kept["rel_path"], kept["identity"]) == ("clip.mp4", None)

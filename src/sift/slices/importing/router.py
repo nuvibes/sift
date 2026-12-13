@@ -32,7 +32,7 @@ from sift.kernel.settings_registry import folder_words_of, get_registered
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.importing.coming import take_over
-from sift.slices.importing.jobs import RUNS
+from sift.slices.importing.jobs import RUNS, WEIGHED_AS_WALKED
 from sift.slices.importing.models import (
     BuildRequest,
     BuildRow,
@@ -55,7 +55,7 @@ from sift.slices.importing.products import (
     ProductRegistry,
     Reading,
     count_lacking,
-    files_lacking,
+    count_lacking_kept,
 )
 from sift.slices.importing.service import SERVICE, ImportPolicy
 from sift.slices.importing.store import ROOT_PREFS, RootPreferences
@@ -395,13 +395,18 @@ async def start_runs(
     `roots` key at all, so a whole run is the same row whoever asks for it.
     """
     within = None if roots is None else sorted(set(roots))
-    files = await files_lacking(products, keys, content, roots=within)
-    if files == 0:
+    # THE PRESS COUNTS NOTHING ITSELF: the kept counts answer, or the run weighs itself as it
+    # walks (`jobs.WEIGHED_AS_WALKED`); a count not kept yet is built behind the answer, so a
+    # press never waits on a walk of the library. Nothing lacking, where that is known, starts
+    # no run; where it is not, the run's first page says so.
+    total = await count_lacking_kept(products, content, keys, roots=within)
+    if total is not None and total.files == 0:
         return 0, []
     # One run per family the ticked products belong to. The pane asks for Generate and Identify
     # separately, so this is usually one run; a request naming both gets both, each weighed by
     # its own files.
     job_ids: list[str] = []
+    known = 0
     for family, (run_type, _file_type) in RUNS.items():
         mine = [
             key
@@ -410,18 +415,25 @@ async def start_runs(
         ]
         if not mine:
             continue
-        counted = await count_lacking(products, content, mine, mine, roots=within)
-        if counted.files == 0:
+        counted = await count_lacking_kept(products, content, mine, roots=within)
+        if counted is not None and counted.files == 0:
             continue
-        payload: dict[str, object] = {"products": mine, "files": counted.files}
+        payload: dict[str, object] = {"products": mine, "files": 0}
+        if counted is None:
+            payload[WEIGHED_AS_WALKED] = True
+        else:
+            payload["files"] = counted.files
+            known += counted.files
         if within is not None:
             payload["roots"] = within
             # WHAT THE RUN IS OVER, PER PRODUCT: the count the task's dry run over the same folders
             # states, taken by the same question at the press. Activity draws the run's lines
             # from it (done of this), so the bar and the dry run cannot disagree, and a run over
             # one folder is not drawn with the library's figures. A whole run carries none: the
-            # library's own counts are its figures.
-            payload["each"] = {key: counted.each.get(key, 0) for key in mine}
+            # library's own counts are its figures. Not kept yet, it starts at nought and grows
+            # by what each page hands out.
+            each = counted.each if counted is not None else {}
+            payload["each"] = {key: each.get(key, 0) for key in mine}
         job_ids.append(
             await queue.enqueue(
                 run_type,
@@ -432,7 +444,7 @@ async def start_runs(
                 at=at,
             )
         )
-    return files, job_ids
+    return (total.files if total is not None else known), job_ids
 
 
 @router.post("/build/retry", response_model=RetryResult, dependencies=[Depends(csrf_protect)])

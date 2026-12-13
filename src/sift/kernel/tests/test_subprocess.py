@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import os
-import statistics
 import sys
 import threading
 import time
 import weakref
-from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator
+from collections.abc import AsyncGenerator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -286,84 +285,13 @@ async def test_a_captured_background_child_is_created_below_normal_too(
     assert int(said.decode()) == subprocess.BELOW_NORMAL_PRIORITY_CLASS
 
 
-async def _worst_gap_while(doing: Callable[[], Awaitable[None]]) -> float:
-    """The longest a turn of the loop took while `doing` ran, in seconds.
-
-    A spinning heartbeat, which sees the true gap between two turns rather than the 15.6 ms Windows
-    timer a `sleep` would be rounded to.
-    """
-    worst = 0.0
-    stop = asyncio.Event()
-
-    async def heartbeat() -> None:
-        nonlocal worst
-        while not stop.is_set():
-            before = asyncio.get_running_loop().time()
-            await asyncio.sleep(0)
-            worst = max(worst, asyncio.get_running_loop().time() - before)
-
-    beating = asyncio.create_task(heartbeat())
-    try:
-        await doing()
-    finally:
-        stop.set()
-        await beating
-    return worst
-
-
-@pytest.mark.integration
-async def test_launching_a_tool_does_not_hold_the_event_loop() -> None:
-    import subprocess
-
-    if sys.platform == "win32" and _own_class() == subprocess.BELOW_NORMAL_PRIORITY_CLASS:
-        # A below-normal process is pre-empted by every normal one on each turn, so the difference
-        # the launches make cannot be told from the machine's other work; the measurement is the
-        # normal class's, which a service's job object does not let this process reach.
-        pytest.skip("this process runs below normal, where a launch's cost cannot be measured")
-    """Process creation off the loop: on Windows, run on it, it holds the loop for about 16 ms per
-    tool and 45 ms with two dozen in flight, and a probe is dozens of launches per file.
-
-    MEASURED AS A DIFFERENCE, not an absolute gap: on a loaded machine the operating system can
-    simply not schedule this thread for tens of milliseconds, which an absolute latency cannot tell
-    apart from the fault. So the same heartbeat is run over the launches and over a quiet stretch
-    of the same length.
-
-    AND AS THE MEDIAN OF FIVE PAIRS. Each reading is a MAXIMUM over a stretch, decided by one
-    unlucky descheduling, and subtracting two independent maxima adds their variance rather than
-    cancelling it: one pair can read several milliseconds either way while the launch itself costs
-    about 0.1 ms. Noise is one unlucky pair; the fault is every pair, because creation on the loop
-    holds it on every launch. The median of the differences is robust in both directions: a
-    twentieth of the threshold when the launches are off the loop, about 16 ms per launch when they
-    are on it.
-    """
-    loop = asyncio.get_running_loop()
-
-    async def twelve_launches() -> None:
-        for _ in range(12):
-            await sp.run([sys.executable, "-c", "pass"], time_limit=30)
-
-    async def one_pair() -> float:
-        began = loop.time()
-        busy = await _worst_gap_while(twelve_launches)
-        took = loop.time() - began
-        # The control, over the same stretch of time so it has the same chance of being descheduled.
-        quiet = await _worst_gap_while(lambda: asyncio.sleep(took))
-        return busy - quiet
-
-    pairs = [await one_pair() for _ in range(5)]
-    added = statistics.median(pairs)
-    assert added < 0.008, (
-        f"the launches added {added * 1000:.1f} ms to the worst turn of the loop, as the median of "
-        f"five pairs ({', '.join(f'{one * 1000:.1f}' for one in pairs)} ms)"
-    )
-
-
 async def test_a_tool_is_started_on_a_thread_and_not_on_the_loop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The rule the timing above measures, read where it is decided: the creation, and the steps
-    that set the new process up, run on a thread of their own. A fast machine can launch quickly
-    enough on the loop to pass the timing, so this one asks the thread itself."""
+    """Process creation off the loop: the creation, and the steps that set the new process up,
+    run on a thread of their own. On Windows, run on the loop, it holds every other coroutine for
+    about 16 ms per tool. Read as the thread itself, not as a time, which a loaded machine cannot
+    tell from the fault."""
     seen: list[int] = []
     set_up = sp.step_aside
 
@@ -1560,6 +1488,41 @@ async def test_a_captured_tool_that_failed_without_a_word_says_so() -> None:
 
 def test_the_tail_of_nothing_is_nothing() -> None:
     assert sp.said_tail(None) == "" and sp.said_tail(b"  \n") == ""
+
+
+async def test_a_refusal_a_mender_rewrites_is_run_once_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rewrite runs once; a refusal no mender takes up is the caller's as before."""
+    monkeypatch.setattr(sp, "_MENDERS", [])
+    refuses = [sys.executable, "-c", "import sys; sys.stderr.write('mend me'); raise SystemExit(3)"]
+    works = [sys.executable, "-c", "print('mended')"]
+    asked: list[str] = []
+
+    async def mender(argv: list[str], said: str) -> list[str] | None:
+        asked.append(said)
+        return works if said == "mend me" and argv == refuses else None
+
+    sp.mends_refusals(mender)
+    sp.mends_refusals(mender)
+    assert len(sp._MENDERS) == 1
+    assert (await sp.capture(refuses, time_limit=10)).strip() == b"mended"
+    assert (await sp.run(refuses, time_limit=10)).stdout.strip() == b"mended"
+    assert asked == ["mend me", "mend me"]
+
+    other = [sys.executable, "-c", "raise SystemExit(4)"]
+    with pytest.raises(sp.ToolFailed):
+        await sp.capture(other, time_limit=10)
+    assert (await sp.run(other, time_limit=10)).returncode == 4
+
+
+def test_a_long_refusal_keeps_its_first_line_where_the_cause_is() -> None:
+    """A tool of many outputs says its cause once, then a line for each output it could not
+    write: the cause is kept in front of the end."""
+    said = b"[graph 0 input] Invalid color space\n" + b"Nothing was written\n" * 400
+    kept = sp.said_tail(said)
+    assert kept.startswith("[graph 0 input] Invalid color space\n")
+    assert kept.endswith("Nothing was written") and len(kept) == sp.SAID_TAIL_CHARS
 
 
 @pytest.mark.parametrize("launcher", ["run", "capture", "stream"])

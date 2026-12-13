@@ -89,8 +89,13 @@ def _a_run_ends_when_its_family_drains(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
 
 
+#: The date every clock of these tests is read from, taken once, so the service's clock, the
+#: test's and a queued row's agree whatever the time of day the run happens at.
+_TODAY = datetime.now()
+
+
 def _clock_at(hour: int) -> float:
-    return datetime.now().replace(hour=hour, minute=0, second=0, microsecond=0).timestamp()
+    return _TODAY.replace(hour=hour, minute=0, second=0, microsecond=0).timestamp()
 
 
 def _service(
@@ -693,7 +698,7 @@ async def test_a_task_that_waits_for_work_next_runs_when_its_held_work_can_start
     states = await service.states(viewer)
     assert generate_next() is None, "nothing held, nothing coming"
 
-    await queue.enqueue("thumbnail", {}, require_handler=False)
+    await queue.enqueue("thumbnail", {}, run_after=int(_clock_at(hour)) - 60, require_handler=False)
     states = await service.states(viewer)
 
     expected = int(_clock_at(23)) if shut else int(_clock_at(hour))

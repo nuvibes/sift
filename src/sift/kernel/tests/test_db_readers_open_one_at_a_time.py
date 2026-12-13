@@ -15,7 +15,7 @@ from sift.kernel.db import DEFAULT_READERS, Database
 
 
 class _CountedOpens:
-    """Wraps `Database._open`: how many opens ran at once at most, and how many there were."""
+    """Wraps `Database._open`: how many opens ran together at most, and how many there were."""
 
     def __init__(self, database: Database) -> None:
         self._open = database._open

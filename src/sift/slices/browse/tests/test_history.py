@@ -85,6 +85,9 @@ def test_a_file_says_it_arrived_even_when_nothing_else_has_happened_to_it(
             "away": None,
             # What else a decision wrote that its line does not say: empty on an arrival.
             "more": "",
+            # Null on an arrival: it is no press on many files, so there is no page of them.
+            "press": None,
+            "files": None,
         }
     ]
 

@@ -55,6 +55,8 @@ function event(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
 		since: null,
 		away: null,
 		more: '',
+		press: null,
+		files: null,
 		...overrides
 	};
 }
@@ -581,5 +583,58 @@ describe('what the mark means', () => {
 		expect(markWords({ via: 'folder', means: 'x', actor: 'sift' })).toBe(
 			'Sift: from a folder name'
 		);
+	});
+});
+
+describe('a press on many files', () => {
+	it("pages the rest of its files from the page it is drawn on, by the press's own id", async () => {
+		const first = Array.from({ length: 100 }, (_, at) => ({
+			kind: 'asset',
+			id: `f${at}`,
+			name: `file ${at}`,
+			href: null,
+			gone: false
+		}));
+		const pressFiles = vi.fn(async (_event: string, offset: number) =>
+			Array.from({ length: 50 }, (_, at) => ({
+				kind: 'asset',
+				id: `f${offset + at}`,
+				name: `file ${offset + at}`,
+				href: null,
+				gone: false
+			}))
+		);
+		render({
+			event: event({
+				kind: 'linked',
+				pieces: [words_('You added 150 files to it')],
+				what: 'You added 150 files to it',
+				detail: [{ kind: 'asset', words: '100 of 150 files', entries: first }],
+				press: 'p1',
+				files: 150
+			}),
+			pressFiles
+		});
+		const more = [...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.trim().startsWith('Show 50 more')
+		);
+		expect(more).toBeDefined();
+		more?.click();
+		await vi.waitFor(() => expect(pressFiles).toHaveBeenCalledWith('p1', 100));
+	});
+
+	it('offers no more than its first page where the page cannot read the rest', () => {
+		render({
+			event: event({
+				kind: 'linked',
+				detail: [{ kind: 'asset', words: '100 of 150 files', entries: [] }],
+				press: 'p1',
+				files: 150
+			})
+		});
+		const more = [...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes('more of')
+		);
+		expect(more).toBeUndefined();
 	});
 });

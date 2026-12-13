@@ -228,7 +228,7 @@ async def _page(day: Day, at: float, book: ledger_module.Ledger) -> list[Said]:
             key,
             row.quick_seconds,
             row.slow_seconds,
-            row.at_least,
+            False,
             row.time_unknown,
             row.waiting,
         )

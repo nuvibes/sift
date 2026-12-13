@@ -94,16 +94,6 @@ function inSteps(low: number, high: number): string {
 	return `about ${counted(count(bottom))} to ${units(count(top))}`;
 }
 
-export function sayAtLeast(seconds: number | null | undefined): string {
-	if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
-		return NOT_ENOUGH_TO_SAY;
-	}
-	if (seconds < 5 * MINUTE) return NOT_ENOUGH_TO_SAY;
-	const band = STEPS.find((one) => seconds < one.upTo) ?? STEPS[STEPS.length - 1];
-	const n = Math.round((Math.floor(seconds / band.step) * band.step) / band.unit);
-	return n === 1 ? 'at least an hour' : `at least ${counted(n)} ${band.name}s`;
-}
-
 /** A moment KNOWN TO BE PAST, never "any moment" when the clock beside it lags a little. */
 export function sayAgo(at: number, now: number): string {
 	return at >= now ? 'just now' : sayWhen(at, now);

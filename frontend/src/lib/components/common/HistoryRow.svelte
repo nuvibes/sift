@@ -31,7 +31,15 @@
 	import HistorySentence from './HistorySentence.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { BY_YOU, markOf, markWords, sinceOf, spanText, type HistoryEvent } from './history';
+	import {
+		BY_YOU,
+		markOf,
+		markWords,
+		sinceOf,
+		spanText,
+		type HistoryEvent,
+		type HistoryLink
+	} from './history';
 
 	interface Props {
 		event: HistoryEvent;
@@ -39,9 +47,18 @@
 		onundo?: (event: HistoryEvent) => void;
 		/** Waiting on the undo this row asked for. Stops a second press while the first is in flight. */
 		undoing?: boolean;
+		/** How a press's next page of files is read; absent, its list is the first page alone. */
+		pressFiles?: (eventId: string, offset: number) => Promise<readonly HistoryLink[]>;
 	}
 
-	let { event, onundo, undoing = false }: Props = $props();
+	let { event, onundo, undoing = false, pressFiles }: Props = $props();
+
+	/* A press on many files pages the rest of its list from the page it is drawn on. */
+	const files = $derived.by(() => {
+		const press = event.press;
+		if (!press || !event.files || !pressFiles) return null;
+		return { total: event.files, more: (offset: number) => pressFiles(press, offset) };
+	});
 
 	/* Offered, not taken, and somebody listening: any one alone is a button doing nothing. */
 	const canUndo = $derived(event.undo !== null && !event.reversed && onundo !== undefined);
@@ -71,6 +88,7 @@
 				detail={event.detail}
 				quiet={event.reversed}
 				away={event.away ?? null}
+				{files}
 			/>
 		</div>
 		{#if more}

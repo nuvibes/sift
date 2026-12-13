@@ -63,14 +63,12 @@ WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
 PAUSED_FOR_THE_BENCHMARK = "Paused while Sift benchmarks this device."
 AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
-#: What the Scan row and every pass after it say in place of a time while a folder is uncounted.
-NOT_KNOWN_UNTIL_COUNTED = "Not known until every folder is counted."
-#: What every pass says in place of a time before the first count of what it has left lands.
+#: What the Scan row and every pass after it say in place of a time before the first count of
+#: what each has left lands, and while a folder is uncounted.
 CALCULATING_THE_COUNT = "Calculating: counting the library"
 _CALCULATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
-    "at_least": False,
     "time_unknown": CALCULATING_THE_COUNT,
     "calculating_seconds": None,
 }
@@ -379,9 +377,9 @@ async def _family(
         on=on,
         ready=ready,
         problem=None if state is None else state.problem,
-        quick_seconds=None if estimate is None else estimate.quick_seconds,
-        slow_seconds=None if estimate is None else estimate.slow_seconds,
-        at_least=estimate is not None and estimate.floor,
+        # The benchmark's floor before any run of this pass is the least it takes, not a range.
+        quick_seconds=None if estimate is None or estimate.floor else estimate.quick_seconds,
+        slow_seconds=None if estimate is None or estimate.floor else estimate.slow_seconds,
         sample=0 if estimate is None else estimate.items,
         at_once=at_once,
         outstanding=outstanding,
@@ -409,6 +407,9 @@ async def _family(
         runs=runs(family, off),
         running=running,
     )
+    if by_presses_alone and press is not None and press.weighing and row.reason is None:
+        # Its total is the pages walked so far, not its folders' files: no time to say yet.
+        row = row.model_copy(update=_CALCULATING)
     return row, by_presses_alone, standing
 
 
@@ -439,8 +440,9 @@ async def _estimate(
             mix[media_kind] = mix.get(media_kind, 0.0) + n
     if reads.ledger is None:
         return None, standing
+    # A press alone is its carrier's tasks: priced by them, not by odd files of the pass's types.
     found = await reads.ledger.estimate(
-        family, priced, left=left - standing, at_once=at_once, kinds=mix or None
+        family, priced_mix or priced, left=left - standing, at_once=at_once, kinds=mix or None
     )
     return found, standing
 
@@ -566,9 +568,8 @@ def not_before_the_read(
 def not_known_yet(
     answer: dict[str, FamilyOfWork], *, uncounted: int, pace: str | None = None
 ) -> dict[str, FamilyOfWork]:
-    """No time on the Scan row or any pass after it while a folder waits to be counted, but the
-    least the files counted so far take where that is priced, and the running read's pace where a
-    share sets it."""
+    """No time on the Scan row or any pass after it while a folder waits to be counted, and the
+    running read's pace where a share sets it."""
     scan = answer.get(Family.SCAN.value)
     if scan is not None and pace is not None and scan.outstanding > 0:
         answer[Family.SCAN.value] = scan.model_copy(update={"pace": pace})
@@ -576,12 +577,12 @@ def not_known_yet(
         return answer
     for family in (Family.SCAN, *_AFTER_THE_READ):
         row = answer.get(family.value)
-        if row is not None and not (row.at_least and row.quick_seconds):
+        if row is not None:
             answer[family.value] = row.model_copy(
                 update={
                     "quick_seconds": None,
                     "slow_seconds": None,
-                    "time_unknown": NOT_KNOWN_UNTIL_COUNTED,
+                    "time_unknown": CALCULATING_THE_COUNT,
                     "calculating_seconds": None,
                 }
             )

@@ -75,7 +75,7 @@ class Waking:
         return len(self._idle)
 
     async def idle(self, stops: Iterable[asyncio.Event], within: float) -> bool:
-        """Wait for a wake, a stop, or `within` seconds; at once for a wake kept meanwhile. False
+        """Wait for a wake, a stop, or `within` seconds; immediately for a wake kept meanwhile. False
         when only a `retime` ended it: measure the wait again rather than claim."""
         if self._kept:
             self._kept -= 1

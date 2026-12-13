@@ -195,6 +195,7 @@ class JobContext:
     #: Who pressed the work this job carries out, or None for Sift's own.
     pressed_by: str | None = None
     _progress_written: float = field(default=-1.0e9, repr=False)
+    _progress_done: bool = field(default=False, repr=False)
     #: What the handler said the job is about, or the row's own count until it does.
     _units: int | None = field(default=None, repr=False)
     #: Files this job handed to other jobs of its own family. See `units_done`.
@@ -305,7 +306,11 @@ class JobContext:
         now = time.monotonic()
         if fraction < 1.0 and now - self._progress_written < PROGRESS_INTERVAL_SECONDS:
             return
-        self._progress_written = now
+        # The last step once: a rescan with nothing to read is at its end from its first file, and
+        # wrote it again for every file it met (a turn of the writer each).
+        if fraction >= 1.0 and self._progress_done:
+            return
+        self._progress_written, self._progress_done = now, fraction >= 1.0
         await self.set_progress(fraction)
 
     async def set_note(self, note: str) -> None:
@@ -438,7 +443,7 @@ class WorkerPool:
         self._supervisor_task: asyncio.Task[None] | None = None
         #: The switch that makes a running job's heartbeat beat now, so a stop lands in one beat.
         self._wake: dict[str, asyncio.Event] = {}
-        #: The jobs running now, so a stop tells each at once (`STOP_TO_HAND_BACK`).
+        #: The jobs running now, so a stop tells each immediately (`STOP_TO_HAND_BACK`).
         self._running: dict[str, JobContext] = {}
         self._unlisten: Callable[[], None] | None = None
         #: What somebody paused, written through to the queue and read back at the start.

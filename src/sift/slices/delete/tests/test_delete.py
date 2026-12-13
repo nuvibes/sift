@@ -74,10 +74,10 @@ async def test_a_file_removed_from_sift_comes_back_as_the_same_asset(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """ "You can add it back by re-scanning", with its identity, not as something new.
+    """Brought back, the file returns with its identity, not as something new.
 
     The digest is what makes that true, so this re-imports the untouched file exactly as a scan
-    would and checks the asset that comes back carries the same one.
+    would once it is brought back, and checks the asset that comes back carries the same one.
     """
     added = await add_file(managed, "clip.mp4")
     digest = added.asset.identity

@@ -243,6 +243,12 @@ describe('a shared component has more than one user', () => {
 	}
 });
 
+/** Bars over picked files that are not library files, so no file verb can act on them, each with why. */
+const NOT_LIBRARY_FILES: Record<string, string> = {
+	'lib/components/organize/SkippedPanel.svelte':
+		'its rows are paths on disk that Sift left out (a folder and a path, no asset id), and Try again only forgets the refusal'
+};
+
 /* The bar a wall raises over picked files (`noun="file"`) draws the declared verbs. */
 describe('a bar raised over picked files draws the declared verbs', () => {
 	const walls = files
@@ -265,9 +271,24 @@ describe('a bar raised over picked files draws the declared verbs', () => {
 		);
 	});
 
+	it('excuses only bars that are here, each with a reason', () => {
+		// An excuse for a bar that is gone would pass to whatever takes the name next.
+		for (const [excused, reason] of Object.entries(NOT_LIBRARY_FILES)) {
+			expect(walls, `${excused} is excused but raises no bar over files`).toContain(excused);
+			expect(reason.length, excused).toBeGreaterThan(20);
+		}
+	});
+
 	for (const where of walls) {
 		it(`${where} draws its bar from the verbs`, () => {
 			const source = files.find((file) => file.where === where)?.source ?? '';
+			if (NOT_LIBRARY_FILES[where]) {
+				// Excused rows carry no asset id; a file verb or its host here means the excuse is stale.
+				expect(/<VerbButtons[\s/>]|<FileVerbs[\s/>]/.test(source), NOT_LIBRARY_FILES[where]).toBe(
+					false
+				);
+				return;
+			}
 			// The tag, not a prefix that a lookalike name contains.
 			expect(/<VerbButtons[\s/>]/.test(source), 'a bar over files with no VerbButtons in it').toBe(
 				true

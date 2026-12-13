@@ -129,7 +129,7 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
     assert len(shown) >= visibility_settled.DEFER_FROM and await _wrong(database) == set()
 
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
-    # At once, before any page: no file row, no file served, no list holding a file taken back,
+    # Immediately, before any page: no file row, no file served, no list holding a file taken back,
     # and no count of the guest's counting one: their counts are dropped and refilled after it.
     no_count_kept = await database.fetch_all(
         "SELECT 1 FROM viewer_entity_counts WHERE user_id = ? UNION ALL"

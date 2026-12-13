@@ -91,6 +91,16 @@ _LIVE_LIKE = (
     " AND state IN ('queued', 'running', 'blocked', 'paused') LIMIT 1"
 )
 
+#: The live jobs of some kinds for some files: `live_payloads` and `queued_payloads` for a page of
+#: files and every kind its work is queued as, in one statement.
+_LIVE_FOR = (
+    "SELECT type, state, priority, timing, run_after, requested_by, payload,"
+    " COALESCE(root_id = (SELECT root_id FROM jobs WHERE id = ?), 0) AS own FROM jobs"
+    " WHERE type IN (SELECT value FROM json_each(?))"
+    " AND unlikely(state IN ('queued', 'running', 'blocked', 'paused'))"
+    " AND json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))"
+)
+
 _LIVE_PAYLOADS = (
     "SELECT payload FROM jobs WHERE type = ? "
     "AND unlikely(state IN ('queued', 'running', 'blocked', 'paused'))"
@@ -152,19 +162,22 @@ SELECT payload FROM jobs
 """
 
 # Every file's row of some types of the runs over some files from one id on, live or finished, less
-# cancelled rows and rows about no file. The first placeholder is "again"'s path; the last two, the id.
+# cancelled rows and rows about no file. The first placeholder is "again"'s path; the last, the id.
+# The runs first, a seek of `ix_jobs_tops_by_id` from the id, then each run's rows by family: the
+# CROSS JOIN keeps the planner from walking every finished row of the types instead.
 _PRESSED_SINCE = """
 SELECT j.type AS type, j.state AS state,
        json_extract(j.payload, '$.products') AS products,
        COALESCE(json_extract(j.payload, ?), 0) AS again,
        COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
        COUNT(*) AS n
-  FROM jobs AS j
-  JOIN jobs AS top ON top.id = j.root_id
+  FROM jobs AS top
+  CROSS JOIN jobs AS j ON j.root_id = top.id
  WHERE j.type IN (SELECT value FROM json_each(?))
    AND j.state IN ('queued', 'running', 'blocked', 'paused', 'done', 'failed')
-   AND j.id >= ?
+   -- By the run, not the row: a waiting row a run took over is older than the run and is its work.
    AND top.id >= ?
+   AND top.root_id = top.id
    AND json_type(j.payload, '$.asset_id') = 'text'
    AND (json_type(top.payload, '$.roots') = 'array'
         OR (top.requested_by IS NOT NULL AND json_type(top.payload, '$.asset_id') = 'text'))
@@ -277,6 +290,20 @@ class Reads(QueueCore):
         rows = await self._db.fetch_all(_LIVE_PAYLOADS, (job_type,))
         return [json.loads(row["payload"]) for row in rows]
 
+    async def live_for(
+        self, job_types: Sequence[str], asset_ids: Sequence[str], *, of_job: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Every job of these kinds waiting or under way for one of these files, in one read: its
+        type, state, priority, timing, run_after, requested_by, payload (parsed), and `own`:
+        whether it is of the same run as the job `of_job`."""
+        if not job_types or not asset_ids:
+            return []
+        rows = await self._db.fetch_all(
+            _LIVE_FOR,
+            (of_job, json.dumps(sorted(set(job_types))), json.dumps(sorted(set(asset_ids)))),
+        )
+        return [{**dict(row), "payload": json.loads(row["payload"])} for row in rows]
+
     async def live_products(self, job_types: Sequence[str]) -> list[LiveProducts]:
         """The live rows of these types, counted in SQL by type, state, quiet hours and products."""
         if not job_types:
@@ -326,7 +353,7 @@ class Reads(QueueCore):
         floor = floor_at(since * 1000)
         rows = await self._db.fetch_all(
             _PRESSED_SINCE,
-            (f"$.{AGAIN}", json.dumps(sorted(set(job_types))), floor, floor),
+            (f"$.{AGAIN}", json.dumps(sorted(set(job_types))), floor),
         )
         return [
             PressedWork(

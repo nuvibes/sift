@@ -325,7 +325,7 @@ class _State:
                 row.slow_seconds,
                 row.time_unknown,
                 row.waiting,
-                row.at_least,
+                False,
                 row.calculating_seconds,
             )
             for key, row in answer.items()

@@ -69,9 +69,12 @@ _RECORDS = (
     "_user_event(",
     "_record_deletions(",
     "_record_edit(",
+    # The door for one press on many files, each paced page adding its files to the one act.
+    "record_press(",
     # Helpers in a writer's own module that write the event in the caller's transaction.
     "_cover_set(",
     "_record_outcome(",
+    "_pressed(",
     # The opinion door, at the CALL SITE: an opinion is not a ledger event, but the write that
     # replaces what somebody thought appends what it replaced in the same transaction.
     # `records=OpinionKind.` by the enum's name, so an unrelated `records` argument cannot match.

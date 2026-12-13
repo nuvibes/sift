@@ -589,26 +589,25 @@ describe('the estimate, as a range in words', () => {
 	});
 
 	it('says the total is not known while a folder waits to be counted, never a floor', () => {
-		const unknown = 'Not known until every folder is counted.';
+		const unknown = COUNTING;
 		const row = priced({ quick_seconds: null, slow_seconds: null, time_unknown: unknown });
 		expect(row.when).toBe(unknown);
 		expect(row.now).toBe('In progress');
 	});
 
 	it('does not call a pass up to date while files may still be coming to it', () => {
-		const unknown = 'Not known until every folder is counted.';
+		const unknown = COUNTING;
 		const [row] = passes(page({ generate: { label: 'Generate', time_unknown: unknown } }));
 		expect([row.now, row.when]).toEqual(['Not started', unknown]);
 		const [said] = passes(page({ semantic: { reason: NOTHING_WAITING, time_unknown: unknown } }));
 		expect([said.now, said.tone]).toEqual(['Not started', 'plain']);
 	});
 
-	it('says a time priced from the benchmark as the least it takes', () => {
-		const floor = { quick_seconds: 7.5 * 3600, slow_seconds: 7.5 * 3600, at_least: true };
-		expect(priced(floor).when).toBe('At least 6 hours');
-		expect(priced({ ...floor, quick_seconds: 200, slow_seconds: 200 }).when).toBe(NOT_ENOUGH);
-		const unknown = 'Not known until every folder is counted.';
-		expect(priced({ ...floor, time_unknown: unknown }).when).toBe(unknown);
+	it('says a time as a range, or why there is none yet', () => {
+		const range = { quick_seconds: 6 * 3600, slow_seconds: 8 * 3600 };
+		expect(priced(range).when.toLowerCase()).not.toContain('at least');
+		const unknown = COUNTING;
+		expect(priced({ ...range, time_unknown: unknown }).when).toBe(unknown);
 	});
 
 	it('counts down to the time while it is still calculated, and never counts back up', () => {

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -29,6 +30,7 @@ from sift.kernel.access import (
     usernames_filed_from,
 )
 from sift.kernel.db import Connection
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
 from sift.kernel.vocabulary import VIA_FILENAME, VIA_METADATA, Subject
@@ -61,6 +63,11 @@ log = get_logger(__name__)
 #: can spend on a library where nothing matches, not a correctness bound: the set of usernames
 #: without a number only shrinks, so whatever is not reached now is reached next time.
 _NUMBER_HUNT = 5000
+
+#: Files filed under a username per write, whole posts at a time: one username can carry
+#: thousands, and each filing fires the kept counts' triggers.
+FILE_FIRST_PAGE = 50
+FILE_MOST_PAGE = 2000
 
 
 def _filed_sentence(filing: Filing) -> str:
@@ -226,7 +233,8 @@ class FilenameRuleMixin(MetadataRuleMixin):
     async def _file_under(
         self, filing: Filing, posts: dict[str, list[str]]
     ) -> tuple[int, list[tuple[str, list[str]]]]:
-        """One username's files, filed in one transaction with the username they are filed under.
+        """One username's files, filed whole posts at a time, a paced page of files per write, then
+        the decision recorded over every file written.
 
         **The post goes on the filing, and a post this library has already seen part of does not.**
         """
@@ -242,48 +250,32 @@ class FilenameRuleMixin(MetadataRuleMixin):
                 # writes carry, so the site's own page and `enriched:filename` agree about it.
                 made=by_sift(VIA_FILENAME),
             )
-            written: list[str] = []
-            fresh: list[tuple[str, list[str]]] = []
-            for post_id, asset_ids in posts.items():
-                # An empty post id is not a post: it is every file of this username whose own name
-                # carries a stamp that is not a moment, gathered under one key by `one_post` and
-                # named as such there.
-                known = (
-                    await files_in_post(
-                        self._store.database, username_id=username_id, post_id=post_id
+        written: list[str] = []
+        fresh: list[tuple[str, list[str]]] = []
+        waiting = list(posts.items())
+        pacer = PagePacer(FILE_FIRST_PAGE, most=FILE_MOST_PAGE)
+        while waiting:
+            async with self._store.write() as connection:
+                began = time.monotonic()
+                taken = 0
+                page: list[str] = []
+                while waiting and taken < pacer.size:
+                    post_id, asset_ids = waiting.pop(0)
+                    taken += len(asset_ids)
+                    landed, new_post = await self._file_post(
+                        connection, filing, username_id, post_id, asset_ids
                     )
-                    if post_id
-                    else []
-                )
-                landed: list[str] = []
-                for asset_id in asset_ids:
-                    if known or not post_id:
-                        wrote = await link_username_to_asset_on(
-                            connection,
-                            asset_id=asset_id,
-                            username_id=username_id,
-                            source=filing.source,
-                        )
-                    else:
-                        wrote = await link_username_to_asset_in_post_on(
-                            connection,
-                            asset_id=asset_id,
-                            username_id=username_id,
-                            post_id=post_id,
-                            source=filing.source,
-                        )
-                    if wrote:
-                        written.append(asset_id)
-                        landed.append(asset_id)
-                # A post nothing knew before, and every one of its files newly filed: the only
-                # case a set may be derived from. The order is the order the site numbered them.
-                if post_id and not known and landed:
-                    fresh.append((post_id, landed))
-            # Nothing was written, so there is no decision to record: a receipt naming no files
-            # would offer an undo over rows this pass never made.
-            if not written:  # pragma: no cover (only a concurrent filing reaches this)
-                return 0, []
-            await self._record_filings(connection, filing, username_id, written)
+                    page += landed
+                    if new_post:
+                        fresh.append((post_id, landed))
+                # A receipt per file, in the write that filed it: a file with no filing has none.
+                if page:
+                    await self._record_filings(connection, filing, username_id, page)
+            written += page
+            pacer.held((time.monotonic() - began) * 1000)
+            await asyncio.sleep(pacer.pause)
+        if not written:  # pragma: no cover (only a concurrent filing reaches this)
+            return 0, []
         log.info(
             "suggestions.filed",
             site=where.site,
@@ -292,6 +284,47 @@ class FilenameRuleMixin(MetadataRuleMixin):
             created=username_id,
         )
         return len(written), fresh
+
+    async def _file_post(
+        self,
+        connection: Connection,
+        filing: Filing,
+        username_id: str,
+        post_id: str,
+        asset_ids: Sequence[str],
+    ) -> tuple[list[str], bool]:
+        """One post's files under the username, under the writer: the files that landed, and
+        whether the post is one a set may be derived from."""
+        # An empty post id is not a post: it is every file of this username whose own name
+        # carries a stamp that is not a moment, gathered under one key by `one_post` and
+        # named as such there.
+        known = (
+            await files_in_post(self._store.database, username_id=username_id, post_id=post_id)
+            if post_id
+            else []
+        )
+        landed: list[str] = []
+        for asset_id in asset_ids:
+            if known or not post_id:
+                wrote = await link_username_to_asset_on(
+                    connection,
+                    asset_id=asset_id,
+                    username_id=username_id,
+                    source=filing.source,
+                )
+            else:
+                wrote = await link_username_to_asset_in_post_on(
+                    connection,
+                    asset_id=asset_id,
+                    username_id=username_id,
+                    post_id=post_id,
+                    source=filing.source,
+                )
+            if wrote:
+                landed.append(asset_id)
+        # A post nothing knew before, and every one of its files newly filed: the only
+        # case a set may be derived from. The order is the order the site numbered them.
+        return landed, bool(post_id and not known and landed)
 
     async def _record_filings(
         self, connection: Connection, filing: Filing, username_id: str, asset_ids: Sequence[str]

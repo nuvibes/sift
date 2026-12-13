@@ -1244,6 +1244,19 @@ async def test_a_runs_realized_pace_is_its_priced_work_over_its_unpaused_minutes
     assert ledger.realized(Family.SCAN, {}, 600) is None
 
 
+async def test_each_types_files_are_counted_over_the_minutes_asked_for(ledger: Ledger) -> None:
+    assert ledger.done_by_type(Family.SCAN, 600) is None, "no run open"
+    ledger.started("probe")
+    assert ledger.done_by_type(Family.SCAN, 600) is None, "under a minute"
+    for _ in range(2):
+        ledger.finished("probe", duration_ms=1000, ok=True, media_type="image")
+    _gone(ledger, Family.SCAN, 3720)
+    ledger.finished("probe", duration_ms=1000, ok=True, media_type="video")
+    found = ledger.done_by_type(Family.SCAN, 3600)
+    assert found is not None and found[0] == {"probe": 1} and 3500 < found[1] <= 3600
+    assert ledger.done_by_type(Family.SCAN, 3600, ending=3600) == ({"probe": 2}, 120)
+
+
 async def test_time_stepped_back_is_not_read_as_pace(ledger: Ledger) -> None:
     ledger.started("probe")
     _gone(ledger, Family.SCAN, 240)
@@ -1360,6 +1373,42 @@ async def test_a_run_is_scored_when_it_ends_and_its_report_says_how_right_it_was
     assert "It waited for other work for 3 minutes." in longer
     unscored = report_text(dataclasses.replace(record, time_left=None))
     assert "time left" not in unscored and "other work" not in unscored
+
+
+async def test_a_run_stopped_by_hand_is_not_held_to_its_early_end(
+    ledger: Ledger, temp_db: Database
+) -> None:
+    ledger.started("probe")
+    run = ledger.open_run(Family.SCAN)
+    assert run is not None
+    await temp_db.execute(
+        "INSERT INTO said_times VALUES (?, ?, NULL, NULL, 3000, 4000, 1, 0)",
+        (run.id, int(time.time()) - 60),
+    )
+    ledger.stopped_by_hand()
+    with capture_logs() as logs:
+        await ledger.settle({}, settings={})
+    (record,) = await ledger.recent()
+    assert record.stopped and record.time_left is None
+    (ended,) = [one for one in logs if one["event"] == "ledger.run_finished"]
+    assert "right" not in ended
+    assert await _said(temp_db) == []
+
+
+async def test_each_said_line_carries_the_runs_own_wall_seconds_a_file(ledger: Ledger) -> None:
+    ledger.started("probe")
+    run = ledger.open_run(Family.SCAN)
+    assert run is not None
+    with capture_logs() as logs:
+        await ledger.said(Family.SCAN, 60, 100, (0, 300), 40)
+        for _ in range(4):
+            ledger.finished("probe", duration_ms=1000, ok=True, media_type="image")
+        run.said_at = None
+        run.began = time.monotonic() - 40
+        await ledger.said(Family.SCAN, 60, 100, (0, 300), 36)
+    first, second = [one for one in logs if one["event"] == "ledger.said"]
+    assert first["each"] is None
+    assert second["each"] == pytest.approx(10.0, abs=0.1)
 
 
 async def test_a_run_s_last_line_says_how_often_it_opened_the_same_file(ledger: Ledger) -> None:

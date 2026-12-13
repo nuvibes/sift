@@ -223,7 +223,7 @@ async def test_a_list_long_enough_to_be_a_pass_is_refused(
     many = [Subject(kind="asset", id=f"01HX000000000000000000{n:04d}") for n in range(20)]
     assert len(many) > MOST_SUBJECTS
 
-    with pytest.raises(LedgerError, match="one event per file"):
+    with pytest.raises(LedgerError, match="record_press"):
         await _write(temp_db, actor=Actor.sift("folder"), verb="named", subject=many)
 
 

@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import HistorySentence from './HistorySentence.svelte';
-import type { HistoryPiece } from './history';
+import type { HistoryLink, HistoryPiece } from './history';
 
 const opened = vi.hoisted(() => vi.fn((event: MouseEvent) => event.preventDefault()));
 vi.mock('$lib/settings-ui/settings-view', () => ({ openSettingsInstead: opened }));
@@ -62,5 +62,62 @@ describe('a link in a History line', () => {
 		document.removeEventListener('click', stay);
 
 		expect(opened).not.toHaveBeenCalled();
+	});
+});
+
+describe('a press on many files under "Show each"', () => {
+	function link(id: string): HistoryLink {
+		return { kind: 'asset', id, name: `${id}.jpg`, href: null, gone: false };
+	}
+
+	function drawPress(
+		total: number,
+		first: number,
+		more: (offset: number) => Promise<HistoryLink[]>
+	) {
+		host = document.createElement('div');
+		document.body.append(host);
+		const entries = Array.from({ length: first }, (_, at) => link(`f${at}`));
+		drawn = mount(HistorySentence, {
+			target: host,
+			props: {
+				pieces: [words(`You tagged ${total} files with Dusk`)],
+				detail: [{ kind: 'asset', words: `${first} of ${total} files`, entries }],
+				files: { total, more }
+			}
+		});
+		flushSync();
+	}
+
+	const button = () =>
+		[...host.querySelectorAll('button')].find((one) => one.textContent?.trim().startsWith('Show '));
+	const rows = () => host.querySelectorAll('ul[aria-label] li');
+
+	it('stays shut with the count on the line, and lists the first page as files to open', () => {
+		drawPress(250, 100, vi.fn());
+		const each = host.querySelector('details') as HTMLDetailsElement;
+		expect(each.open).toBe(false);
+		expect(host.textContent).toContain('You tagged 250 files with Dusk');
+		expect(rows()).toHaveLength(100);
+		expect(host.querySelector('ul')?.getAttribute('aria-label')).toBe('100 of 250 files');
+		expect(host.querySelector('a.asset-link')?.getAttribute('href')).toBe('/asset/f0');
+	});
+
+	it('reads the next page from where the list has got to, until every file is listed', async () => {
+		const more = vi.fn(async (offset: number) =>
+			Array.from({ length: Math.min(100, 250 - offset) }, (_, at) => link(`f${offset + at}`))
+		);
+		drawPress(250, 100, more);
+		expect(button()?.textContent?.trim()).toBe('Show 100 more of 150');
+
+		button()?.click();
+		await vi.waitFor(() => expect(rows()).toHaveLength(200));
+		expect(more).toHaveBeenLastCalledWith(100);
+		expect(button()?.textContent?.trim()).toBe('Show 50 more of 50');
+
+		button()?.click();
+		await vi.waitFor(() => expect(rows()).toHaveLength(250));
+		expect(more).toHaveBeenLastCalledWith(200);
+		expect(button()).toBeUndefined();
 	});
 });

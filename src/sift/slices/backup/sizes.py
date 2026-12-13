@@ -2,7 +2,7 @@
 """The sizes of the folders a backup carries, measured off every request.
 
 A faces folder can hold several hundred thousand pictures, and walking it on a cold disk takes
-seconds. So the walk runs behind the screen, one folder at a time and never two at once, and the
+seconds. So the walk runs behind the screen, one folder at a time and never two together, and the
 screen is answered immediately with the figures known so far.
 """
 

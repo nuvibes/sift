@@ -733,6 +733,7 @@ async def test_a_jpeg_two_readers_turn_apart_is_handed_over_as_the_browser_reads
         assert asked is asset and original == photograph
         return copy
 
+    monkeypatch.setattr(jpeg_turn, "_READ_HEADS", {})
     monkeypatch.setattr(jpeg_turn, "drawn_apart_in", lambda head: apart)
     monkeypatch.setattr(jpeg_turn, "readable_copy", made)
 

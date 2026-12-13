@@ -139,6 +139,19 @@ class HistoryEvent(Wire):
     since: int | None = None
     away: HistoryAway | None = None
     more: str = ""
+    #: A press on many files recorded as one act: its id, which pages its files
+    #: (`/history/presses/{id}/files`), and how many of them this viewer may see. Null otherwise.
+    press: str | None = None
+    files: int | None = None
+
+
+class HistoryFilesPage(Wire):
+    """A page of the files one press on many files named, those this viewer may see."""
+
+    items: list[HistoryLink]
+    #: How many of the press's files this viewer may see in all.
+    total: int
+    offset: int
 
 
 def link_of(one: HistoryLinkSource) -> HistoryLink:
@@ -192,4 +205,6 @@ def history_event(event: Event) -> HistoryEvent:
         since=event.since,
         away=None if event.away is None else HistoryAway(label=event.away[0], href=event.away[1]),
         more=event.more,
+        press=None if event.press is None else event.press[0],
+        files=None if event.press is None else event.press[1],
     )

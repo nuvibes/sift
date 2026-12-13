@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from sift.kernel.content import ContentStore, Lack, Within
+from sift.kernel.content.identity_counts import LackingPage
 from sift.kernel.jobs import JobContext
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import clock
@@ -251,6 +252,23 @@ async def lacking_on_page(
     return found
 
 
+async def lacking_files_page(
+    registry: ProductRegistry,
+    keys: Sequence[str],
+    content: ContentStore,
+    *,
+    after: str | None,
+    roots: Sequence[str] | None = None,
+) -> LackingPage:
+    """A page of the files lacking any of the named products after `after`, by id: the files the
+    count of the union counts (`count_lacking`), so a walk costs what is lacking, not the library.
+    `lacking_on_page` still decides each file on it, product by product."""
+    _lacks, present = await _terms(registry, keys)
+    return await content.lacking_page(
+        [lack for _key, lack in present], after=after, limit=PAGE, roots=roots
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Counted:
     """How many files lack each product, by key, and how many lack any of the ticked ones."""
@@ -280,6 +298,24 @@ async def count_lacking(
         ticked=[key in ticked for key, _lack in present],
         roots=roots,
     )
+    each = dict.fromkeys((product.key for product, _lack in lacks), 0)
+    each.update((key, n) for (key, _lack), n in zip(present, counted.each, strict=True))
+    return Counted(each=each, files=counted.files)
+
+
+async def count_lacking_kept(
+    registry: ProductRegistry,
+    content: ContentStore,
+    keys: Sequence[str],
+    *,
+    roots: Sequence[str] | None = None,
+) -> Counted | None:
+    """`count_lacking` of these products, every one ticked, off the kept counts alone: None while
+    one is not kept yet (built behind the answer), never a walk of the library. What a press asks."""
+    lacks, present = await _terms(registry, keys)
+    counted = await content.count_lacking_kept([lack for _key, lack in present], roots=roots)
+    if counted is None:
+        return None
     each = dict.fromkeys((product.key for product, _lack in lacks), 0)
     each.update((key, n) for (key, _lack), n in zip(present, counted.each, strict=True))
     return Counted(each=each, files=counted.files)

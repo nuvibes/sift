@@ -29,6 +29,20 @@ ANNOUNCE = "announce"
 EXCUSED: dict[str, str] = {
     # A helper that hands the audience back; every caller announces it.
     "slices/suggestions/service_base.py:_told": "returns the audience; every caller announces it",
+    # One page of a paced press, its audience handed back to the one write that announces it.
+    "slices/collections/service.py:_add_rows": "returns the audience; `_add_page` announces it",
+    "slices/collections/service.py:_remove_rows": (
+        "returns the audience; `_remove_page` announces it"
+    ),
+    "slices/people/service_files.py:_assign_page": (
+        "returns the audience; `assign` announces it, page by page"
+    ),
+    "slices/photo_sets/service.py:_remove_rows": (
+        "returns the audience; `remove` announces it, page by page"
+    ),
+    "slices/tags_ratings/service.py:_assign_page": (
+        "returns the audience; `assign` announces it, page by page"
+    ),
 }
 
 #: The two modules that may write the counter, as paths from the source root.

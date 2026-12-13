@@ -60,7 +60,7 @@ export const LAYOUTS: readonly Layout[] = [
 ];
 
 /**
- * The most cells a wall may hold, and so the most videos it streams at once: the largest layout's.
+ * The most cells a wall may hold, and so the most videos it streams at a time: the largest layout's.
  * A browser opens about six connections to one server, so a wall past that queues every request.
  */
 export const MOST_CELLS = 4;

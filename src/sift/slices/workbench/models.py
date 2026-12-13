@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from sift.kernel.wire import HistoryDetail, HistoryPiece, Wire
+from sift.kernel.wire import HistoryDetail, HistoryLink, HistoryPiece, Wire
 
 
 class PreviewView(Wire):
@@ -200,6 +200,15 @@ class LedgerEventView(Wire):
     #: The press's oldest act, which a client recognises the line by as it grows.
     first: str = ""
     standing: int = 0
+    files: int | None = Field(
+        default=None,
+        description=(
+            "On a press on many files recorded as one act: how many of its files this viewer may "
+            "see. Its first page is listed under the line's 'Show each'; the rest is paged from "
+            "`/ledger/{id}/files`. Also on a line folding several acts that name more files than one "
+            "page holds. Null on every other line."
+        ),
+    )
     report: str | None = Field(
         default=None,
         description=(
@@ -217,6 +226,15 @@ class LedgerEventView(Wire):
             "line that names no picture, a picture this viewer may not see or one not made yet."
         ),
     )
+
+
+class PressFilesPage(Wire):
+    """A page of the files one press on many files named, those this viewer may see."""
+
+    #: Each file as a "Show each" entry draws it: the name its line uses and the way to it.
+    items: list[HistoryLink] = Field(default=[])
+    total: int = 0
+    offset: int = 0
 
 
 class LedgerPage(Wire):

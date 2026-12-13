@@ -72,7 +72,7 @@ class LogUpkeep:
             if mode == "TRUNCATE"
             else "PRAGMA wal_checkpoint(PASSIVE)"
         )
-        # Taken at once when free: nothing runs between this look and the lock.
+        # Taken immediately when free: nothing runs between this look and the lock.
         if between_writes and self._write_lock.locked():
             return None
         async with self._held_for_upkeep() as writer:

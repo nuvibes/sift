@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import pytest
@@ -393,20 +394,30 @@ async def test_an_attribution_carries_onto_copies_once_and_comes_back_off(
 async def test_the_attribution_of_any_number_of_files_is_two_statements(
     temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Who is named and where each file is filed: one read each, however many files are asked."""
+    """Who is named and where each file is filed: one read each, however many files are asked.
+
+    Only the statements of the call under test are counted: the patch is process wide, and work an
+    earlier test left running in this worker would otherwise be heard too. The mark is a context
+    variable, so anything the call itself starts (a task, a thread) carries it and is counted."""
     heard: list[str] = []
     judged = db._judged
+    asking: ContextVar[bool] = ContextVar("asking", default=False)
 
     @contextmanager
     def counted(stage: str, statement: Any, *rest: Any, **options: Any) -> Iterator[Any]:
-        heard.append(db.statement_name(statement))
+        if asking.get():
+            heard.append(db.statement_name(statement))
         with judged(stage, statement, *rest, **options) as timing:
             yield timing
 
     monkeypatch.setattr(db, "_judged", counted)
     many = [world.solo, *(new_id() for _ in range(1_200))]
 
-    carried = await catalog.attribution_of_files(temp_db, many)
+    mark = asking.set(True)
+    try:
+        carried = await catalog.attribution_of_files(temp_db, many)
+    finally:
+        asking.reset(mark)
 
     assert len(heard) == 2
     assert len(carried) == len(many)

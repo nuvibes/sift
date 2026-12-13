@@ -46,7 +46,7 @@ def _shuffle_key(row: str) -> str:
 
 
 def shuffle_keys(rows: npt.NDArray[np.int64], binds: Mapping[str, int]) -> npt.NDArray[np.int64]:
-    """`_shuffle_key` of many row numbers at once, the same arithmetic in memory: a place counted
+    """`_shuffle_key` of many row numbers in one go, the same arithmetic in memory: a place counted
     over a wall's row numbers reads no key from the engine (`FileReads.position_of`)."""
     mask = binds["shuffle_mask"]
     x = rows.astype(np.int64)

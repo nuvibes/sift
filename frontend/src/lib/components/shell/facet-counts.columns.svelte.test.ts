@@ -25,7 +25,7 @@ vi.mock('$lib/api/client', () => ({
 			async (path: string, options?: { query?: Record<string, unknown>; signal?: AbortSignal }) => {
 				const query = options?.query ?? {};
 				sent.calls.push({ path, query, signal: options?.signal });
-				/* Stopped as `fetch` is: at once, without waiting for the answer. */
+				/* Stopped as `fetch` is: immediately, without waiting for the answer. */
 				const stopped = new Promise<never>((_, refuse) =>
 					options?.signal?.addEventListener('abort', () =>
 						refuse(new DOMException('stopped', 'AbortError'))
@@ -132,7 +132,7 @@ describe('superseded', () => {
 		expect(sent.calls).toHaveLength(1);
 		store.ask(question({ media: 'video' }));
 		expect(sent.calls[0].signal?.aborted).toBe(true);
-		/* The newer question is asked at once, not once the older answer lands. */
+		/* The newer question is asked immediately, not once the older answer lands. */
 		await settle();
 		expect(sent.calls).toHaveLength(3);
 		open();

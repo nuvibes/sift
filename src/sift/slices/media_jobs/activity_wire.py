@@ -251,12 +251,6 @@ class FamilyOfWork(Wire):
         description="The slow end of the same estimate. Equal to the quick end where the sample "
         "is runs' own means and there is only one run, which is a figure rather than a range.",
     )
-    at_least: bool = Field(
-        default=False,
-        description="The time left is the least the work takes: priced from the benchmark before "
-        "any run of this pass, from the files counted so far while a folder is still being "
-        "counted, or from the work that has a price while some of it has none yet.",
-    )
     sample: int = Field(
         default=0,
         description="How many finished items the estimate was priced from. Nought is no estimate, "

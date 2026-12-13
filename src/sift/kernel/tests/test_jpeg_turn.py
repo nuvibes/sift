@@ -16,6 +16,11 @@ from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.ids import new_id
 
 
+@pytest.fixture(autouse=True)
+def _no_heads_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jpeg_turn, "_READ_HEADS", {})
+
+
 def _exif(turn: int | None, *, order: bytes = b"MM") -> bytes:
     """One Exif block, its first directory holding an orientation (or a resolution unit alone)."""
     end = ">" if order == b"MM" else "<"
@@ -134,13 +139,45 @@ async def test_the_turn_kept_on_the_row_is_read_instead_of_the_head(tmp_path: Pa
     missing = tmp_path / "not-there.jpg"
 
     def photograph(turn_apart: bool | None) -> object:
-        asset = SimpleNamespace(mime="image/jpeg", media_type="image", turn_apart=turn_apart)
+        asset = SimpleNamespace(
+            mime="image/jpeg", media_type="image", turn_apart=turn_apart, identity="i"
+        )
         return SimpleNamespace(asset=asset, path=missing)
 
     alike = await jpeg_turn.as_the_browser_draws(None, photograph(False), settings=None)  # type: ignore[arg-type]
     assert alike is None
     with pytest.raises(FileNotFoundError):
         await jpeg_turn.as_the_browser_draws(None, photograph(None), settings=None)  # type: ignore[arg-type]
+
+
+async def test_a_head_is_read_once_per_set_of_bytes_not_once_per_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every pass of a task resolves its file; an old row's head is read for the first only."""
+    from types import SimpleNamespace
+
+    photograph = tmp_path / "alike.jpg"
+    photograph.write_bytes(_jpeg(_exif(6)))
+    reads: list[Path] = []
+    real = jpeg_turn._read_in_lane
+
+    async def counted(path: Path, limit: int = -1) -> bytes:
+        reads.append(path)
+        return await real(path, limit)
+
+    monkeypatch.setattr(jpeg_turn, "_HEADS_KEPT", 1)
+    monkeypatch.setattr(jpeg_turn, "_read_in_lane", counted)
+
+    def source(identity: str) -> object:
+        asset = SimpleNamespace(
+            mime="image/jpeg", media_type="image", turn_apart=None, identity=identity
+        )
+        return SimpleNamespace(asset=asset, path=photograph)
+
+    for identity in ("a", "a", "a", "b", "a"):
+        assert await jpeg_turn.as_the_browser_draws(None, source(identity), settings=None) is None  # type: ignore[arg-type]
+    # Kept to one: "b" put "a" out, so "a" is read again.
+    assert len(reads) == 3
 
 
 async def test_the_head_and_the_copy_are_read_in_the_files_lane_and_once_held_not_again(

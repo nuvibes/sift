@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 from sift.kernel.access import ObjectType, Repository, Viewer
@@ -14,8 +14,9 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now, telling
 from sift.kernel.content import ROOT_REL_PATH, FolderRow, LibraryStore, Root, RootKind
 from sift.kernel.content.mounts import is_remote
-from sift.kernel.db import Database, IntegrityError, Params
+from sift.kernel.db import Database, IntegrityError, Params, in_clause
 from sift.kernel.filenames import InvalidFilename, check_folder_name
+from sift.kernel.forgetting import RemovedFile
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import IngressRejected
 from sift.kernel.ledger import Actor
@@ -73,6 +74,8 @@ ON CONFLICT(root_id, rel_path) DO UPDATE SET
   mtime_ns      = excluded.mtime_ns,
   reason        = excluded.reason,
   detected      = excluded.detected,
+  identity      = NULL,
+  on_disk       = 1,
   last_seen_at  = excluded.last_seen_at
 """
 
@@ -80,19 +83,82 @@ _REJECTION_AT = """
 SELECT size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ? AND rel_path = ?
 """
 
-# The refusal is about the bytes at the path, so it goes when they do.
-_FORGET_REJECTION = "DELETE FROM scan_rejections WHERE root_id = ? AND rel_path = ?"
+# The refusal is about the bytes at the path, so it goes when they do. A file removed from Sift is
+# remembered by what it is until somebody brings it back: its row stays, marked as not on disk.
+_FORGET_REJECTION = (
+    "DELETE FROM scan_rejections WHERE root_id = ? AND rel_path = ? AND identity IS NULL"
+)
+_NOT_ON_DISK = """
+UPDATE scan_rejections SET on_disk = 0
+ WHERE root_id = ? AND rel_path = ? AND identity IS NOT NULL AND on_disk = 1
+"""
 
 #: Not a gate reason: a person said no.
 REMOVED_FROM_SIFT = "removed_from_sift"
 
+# A walked file of this size may be a removed one: what those removed files were, by identity.
+_REMOVED_OF_SIZE = """
+SELECT root_id, rel_path, identity FROM scan_rejections
+ WHERE size_bytes = ? AND identity IS NOT NULL
+"""
+
+# Removed, or found again at a path with the walked size and age, so the next pass walks past.
+_REMEMBER_REMOVED = """
+INSERT INTO scan_rejections
+  (id, root_id, rel_path, size_bytes, mtime_ns, reason, detected, identity, first_seen_at,
+   last_seen_at)
+VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+ON CONFLICT(root_id, rel_path) DO UPDATE SET
+  size_bytes    = excluded.size_bytes,
+  mtime_ns      = excluded.mtime_ns,
+  reason        = excluded.reason,
+  detected      = NULL,
+  identity      = excluded.identity,
+  on_disk       = 1,
+  last_seen_at  = excluded.last_seen_at
+"""
+
+# Brought back: every copy of the same bytes with it, or a copy left behind keeps the file out.
+_FORGET_WITH_COPIES = """
+DELETE FROM scan_rejections
+ WHERE (root_id = :root AND rel_path = :path)
+    OR identity = (SELECT identity FROM scan_rejections WHERE root_id = :root AND rel_path = :path)
+"""
+
+_REASON_AT = "SELECT reason FROM scan_rejections WHERE root_id = ? AND rel_path = ?"
+
+# Every file removed from Sift, in every folder, brought back in one write.
+_FORGET_EVERY_REMOVED = "DELETE FROM scan_rejections WHERE reason = ?"
+
+# Per folder, how many of the files Skipped lists were removed from Sift.
+_REMOVED_COUNTS = """
+SELECT root_id, COUNT(*) AS n FROM scan_rejections
+ WHERE root_id IN (?*) AND reason = ? AND on_disk = 1 GROUP BY root_id
+"""
+
 _REMOVED_INSIDE = """
-SELECT rel_path, size_bytes FROM scan_rejections
+SELECT rel_path, size_bytes, on_disk FROM scan_rejections
  WHERE root_id = ? AND reason = ? AND substr(rel_path, 1, ?) = ?
 """
 
+# Its archive is back, so its removed pictures are listed under Skipped again.
+_MEMBERS_ON_DISK = """
+UPDATE scan_rejections SET on_disk = 1
+ WHERE root_id = ? AND reason = ? AND substr(rel_path, 1, ?) = ? AND on_disk = 0
+   AND instr(rel_path, char(10)) = 0
+"""
+
+# Another file is written down at this path: a removed file remembered there before keeps its
+# memory under a path of its own, out of the way, so a copy found later is still left out.
+_SET_ASIDE = """
+UPDATE scan_rejections SET rel_path = rel_path || char(10) || id, on_disk = 0
+ WHERE root_id = ? AND rel_path = ? AND identity IS NOT NULL AND identity IS NOT ?
+"""
+
 # Read once per pass: refusals are few, files are many.
-_REJECTIONS_OF_ROOT = "SELECT rel_path, size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ?"
+_REJECTIONS_OF_ROOT = """
+SELECT rel_path, size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ? AND on_disk = 1
+"""
 
 # A moved folder takes its refusals with it, or every refused file is gated again.
 _MOVE_REJECTIONS = """
@@ -273,20 +339,22 @@ class LibraryService:
     ) -> None:
         """Write down that this file was refused, so the next scan does not say so again."""
         now = self._now()
-        await self._say(
-            _REMEMBER_REJECTION,
-            (
-                new_id(),
-                root_id,
-                rel_path,
-                size_bytes,
-                mtime_ns,
-                rejection.reason.value,
-                rejection.detected,
-                now,
-                now,
-            ),
-        )
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await connection.execute(_SET_ASIDE, (root_id, rel_path, None))
+            await connection.execute(
+                _REMEMBER_REJECTION,
+                (
+                    new_id(),
+                    root_id,
+                    rel_path,
+                    size_bytes,
+                    mtime_ns,
+                    rejection.reason.value,
+                    rejection.detected,
+                    now,
+                    now,
+                ),
+            )
         log.info(
             "library.file_refused",
             root_id=root_id,
@@ -294,21 +362,94 @@ class LibraryService:
             detected=rejection.detected,
         )
 
-    async def remember_removed(self, *, root_id: str, rel_path: str, size_bytes: int) -> None:
-        """Remove a picture inside an archive from Sift, as a Skipped refusal keyed by its own size."""
+    async def remember_removed(self, removed: Sequence[RemovedFile]) -> None:
+        """Files removed from Sift, written down in one write as Skipped refusals, each place with
+        its own size and age and the identity of its bytes, so a scan leaves them out."""
+        if not removed:
+            return
         now = self._now()
-        await self._say(
-            _REMEMBER_REJECTION,
-            (new_id(), root_id, rel_path, size_bytes, 0, REMOVED_FROM_SIFT, None, now, now),
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            for one in removed:
+                await connection.execute(_SET_ASIDE, (one.root_id, one.rel_path, one.identity))
+                await connection.execute(
+                    _REMEMBER_REMOVED,
+                    (
+                        new_id(),
+                        one.root_id,
+                        one.rel_path,
+                        one.size_bytes,
+                        one.mtime_ns,
+                        REMOVED_FROM_SIFT,
+                        one.identity,
+                        now,
+                        now,
+                    ),
+                )
+        log.info("library.files_removed", files=len(removed))
+
+    async def still_removed(
+        self,
+        *,
+        root_id: str,
+        rel_path: str,
+        size_bytes: int,
+        mtime_ns: int,
+        identity: Callable[[], Awaitable[str]],
+        held: Callable[[str], Awaitable[object]],
+    ) -> bool:
+        """Whether a walked file the rows do not know is one somebody removed from Sift.
+
+        One seek by size; `identity` is read only where a removed file had this size. The same
+        bytes at the path it was removed from stay out, and so does a copy anywhere else unless
+        `held` says Sift still holds that file (a copy removed while others stayed). A match is
+        written down at this path with its walked size and age, so later passes walk past it.
+        """
+        rows = await self._db.fetch_all(_REMOVED_OF_SIZE, (size_bytes,))
+        if not rows:
+            return False
+        digest = await identity()
+        matching = [row for row in rows if row["identity"] == digest]
+        if not matching:
+            return False
+        here = any(
+            str(row["root_id"]) == root_id and str(row["rel_path"]) == rel_path for row in matching
         )
-        log.info("library.member_removed", root_id=root_id)
+        if not here and await held(digest) is not None:
+            return False
+        await self.remember_removed([RemovedFile(root_id, rel_path, size_bytes, mtime_ns, digest)])
+        log.info("library.removed_file_left_out", root_id=root_id, moved=not here)
+        return True
+
+    async def bring_back(self, *, root_id: str, rel_path: str) -> str | None:
+        """Forget a refusal and, for a file removed from Sift, every copy of it, so the next scan
+        takes them in. The reason it was skipped for, or None where nothing was."""
+        (reasons,) = await self.bring_back_many([(root_id, rel_path)])
+        return reasons
+
+    async def bring_back_many(self, files: Sequence[tuple[str, str]]) -> list[str | None]:
+        """`bring_back` for a page of files, in one write; each file's reason, in order."""
+        reasons: list[str | None] = []
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            for root_id, rel_path in files:
+                cursor = await connection.execute(_REASON_AT, (root_id, rel_path))
+                row = await cursor.fetchone()
+                reasons.append(None if row is None else str(row[0]))
+                await connection.execute(_FORGET_WITH_COPIES, {"root": root_id, "path": rel_path})
+        return reasons
+
+    async def bring_back_every_removed(self) -> int:
+        """Every file removed from Sift, in every folder, back in front of the next scan."""
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            cursor = await connection.execute(_FORGET_EVERY_REMOVED, (REMOVED_FROM_SIFT,))
+            return int(cursor.rowcount)
 
     async def removed_inside(self, *, root_id: str, archive_rel_path: str) -> dict[str, int]:
         """The pictures of one archive somebody removed from Sift: each path, with its size."""
         prefix = archive_rel_path + "/"
-        rows = await self._db.fetch_all(
-            _REMOVED_INSIDE, (root_id, REMOVED_FROM_SIFT, len(prefix), prefix)
-        )
+        said = (root_id, REMOVED_FROM_SIFT, len(prefix), prefix)
+        rows = await self._db.fetch_all(_REMOVED_INSIDE, said)
+        if any(not row["on_disk"] for row in rows):
+            await self._say(_MEMBERS_ON_DISK, said)
         return {str(row["rel_path"]): int(row["size_bytes"]) for row in rows}
 
     async def was_already_refused(
@@ -328,8 +469,11 @@ class LibraryService:
         }
 
     async def forget_rejection(self, *, root_id: str, rel_path: str) -> None:
-        """The file at this path is readable now, or is gone. Either way the refusal is stale."""
-        await self._say(_FORGET_REJECTION, (root_id, rel_path))
+        """The file at this path is readable now, or is gone. Either way the refusal is stale; a
+        removed file's row is only marked as not on disk, so its copies stay out."""
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await connection.execute(_FORGET_REJECTION, (root_id, rel_path))
+            await connection.execute(_NOT_ON_DISK, (root_id, rel_path))
 
     async def move_rejections(self, *, root_id: str, old_rel_path: str, new_rel_path: str) -> None:
         """A folder moved, so what it was refusing moved with it. See `_MOVE_REJECTIONS`."""
@@ -348,8 +492,18 @@ class LibraryService:
 
     async def rejection_count(self) -> int:
         """How many files the scanner is walking past, across every folder, in one `COUNT`."""
-        (row,) = await self._db.fetch_all("SELECT COUNT(*) AS total FROM scan_rejections", ())
+        (row,) = await self._db.fetch_all(
+            "SELECT COUNT(*) AS total FROM scan_rejections WHERE on_disk = 1", ()
+        )
         return int(row["total"])
+
+    async def removed_counts(self, root_ids: Sequence[str]) -> dict[str, int]:
+        """Per folder, how many of the files Skipped lists were removed from Sift."""
+        if not root_ids:
+            return {}
+        sql, params = in_clause(_REMOVED_COUNTS, list(root_ids))
+        rows = await self._db.fetch_all(sql, [*params, REMOVED_FROM_SIFT])
+        return {str(row["root_id"]): int(row["n"]) for row in rows}
 
 
 SERVICE: Part[LibraryService] = Part("library_service")

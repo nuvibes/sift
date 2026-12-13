@@ -1,5 +1,5 @@
 import type { components } from '$lib/api/schema';
-import { NOT_ENOUGH_TO_SAY, sayAtLeast, sayWindow } from '$lib/shell/when';
+import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 import { sayDuration } from './labels';
 import { COUNTING_THE_LIBRARY, MEASURING, dueAt, forget, sayCalculating } from './calculating';
 import { sayAgo } from '$lib/shell/when';
@@ -262,11 +262,7 @@ function workOf(
 
 /** The pass's time left as a range standing alone in its cell. */
 function rangeOf(declared: NonNullable<JobsPage['families']>[string]): string {
-	return standsAlone(
-		declared.at_least
-			? sayAtLeast(declared.quick_seconds)
-			: sayWindow(declared.quick_seconds, declared.slow_seconds)
-	);
+	return standsAlone(sayWindow(declared.quick_seconds, declared.slow_seconds));
 }
 
 /** The line under the bar: done of what wants doing; before the first count lands nothing is

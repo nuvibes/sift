@@ -230,6 +230,6 @@ def test_a_repair_that_does_not_prove_whole_leaves_everything_in_place(
         assert time.monotonic() < deadline
         time.sleep(0.05)
     assert state["state"] == "failed"
-    assert database.damage.writing_stopped, "still refused, at once"
+    assert database.damage.writing_stopped, "still refused, immediately"
     assert database.path.read_bytes() == before
     assert not list(database.path.parent.glob("damaged-*"))

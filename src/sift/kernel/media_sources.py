@@ -4,17 +4,22 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 from zipfile import BadZipFile
 
-from sift.kernel import heif
+from sift.kernel import heif, lanes
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, Location, LocationStatus
 from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
+
+if TYPE_CHECKING:
+    from sift.kernel.media_frames import ReadRates
 
 log = get_logger("sift.kernel.media")
 
@@ -150,10 +155,70 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
         raise JobFailedPermanently(str(refused)) from refused
 
 
+#: How many seeked moments a video's products ask for, at the fewest, when a whole read is weighed
+#: against seeking over the share.
+SEEKED_MOMENTS = 4
+
+#: This machine's measured rates for a file, as the self-test kept them (`rates_from`).
+_RATES: list[Callable[[Path], Awaitable[ReadRates | None]]] = []
+
+
+def rates_from(provider: Callable[[Path], Awaitable[ReadRates | None]] | None) -> None:
+    """Where `spooled` asks a share's measured rates; None forgets it."""
+    _RATES[:] = [] if provider is None else [provider]
+
+
+async def spool_bound(store: ContentStore, source: Source) -> int:
+    """The largest file read whole into the cache before a tool opens it, in bytes; 0 for none.
+
+    Only where the storage's places are the scarce thing: a capped lane (a share, or a storage
+    measured to few places) with every place taken or asked for as the file is opened. A local
+    disk, and a share with a place free (as few decoders as places, a weak processor), keep the
+    tools reading the file itself, so the copy never costs where the places are not short. Then:
+    room = min(budget / 16, free - max(budget, disk / 10)) over the cache's copies budget and its
+    disk, so the spool never fills the disk nor takes more than its share of the budget.
+    A picture is read whole by its decoder anyway: bound = room. A video is spooled only while its
+    whole read is no slower than seeking it over the share, as the self-test measured the share:
+    bound = min(room, rate * seek_seconds * SEEKED_MOMENTS); with no self-test, none."""
+    installed = lanes.installed()
+    lane = None if installed is None else installed.lane_for(source.path)
+    if lane is None or not lane.capped or lane.active + lane.waiting < lane.places:
+        return 0
+    room = await store.spool_room()
+    if room <= 0 or source.asset.media_type != "video":
+        return max(0, room)
+    rates = await _RATES[0](source.path) if _RATES else None
+    share = None if rates is None else rates.storage
+    if share is None:
+        return 0
+    return min(room, int(share.megabytes_per_second * 1e6 * share.seek_seconds * SEEKED_MOMENTS))
+
+
+async def spooled(store: ContentStore, source: Source) -> Source:
+    """`source`, read from a share's file into the cache first where it is small enough
+    (`spool_bound`): the share's place is held for one sequential read, and no tool's decode holds
+    it after. Each running task spools only its own file, so the files waiting in the spool are
+    never more than the tasks the hardware budget lets run."""
+    location, asset = source.location, source.asset
+    if location.inside_an_archive or source.path != source.original:
+        return source
+    size = location.size_bytes or asset.size_bytes or 0
+    if size <= 0 or size > await spool_bound(store, source):
+        return source
+    try:
+        kept = await store.spooled(asset.id, source.path)
+    except OSError as error:
+        log.info("media.spool_unread", asset_id=asset.id, reason=str(error))
+        return source
+    if kept is None:
+        return source
+    return Source(asset=asset, location=location, path=kept, original=source.original)
+
+
 async def resolve_decodable(store: ContentStore, asset_id: str, *, settings: Settings) -> Source:
     """`resolve`, and a readable copy where a decoder cannot read the file itself: an animated WebP,
     a HEIF photograph, a JPEG a browser turns."""
-    source = await resolve(store, asset_id)
+    source = await spooled(store, await resolve(store, asset_id))
     # Here, not at the top: the WebP module imports this one.
     from sift.kernel import jpeg_turn, webp
 

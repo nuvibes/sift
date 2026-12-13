@@ -183,7 +183,7 @@ async def test_the_press_answers_while_the_archive_writer_is_held(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The press queues and answers; the archive is written by the task, and a second press while
-    it writes is told a backup is being saved, at once."""
+    it writes is told a backup is being saved, immediately."""
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
     held = threading.Event()

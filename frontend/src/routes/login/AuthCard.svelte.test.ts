@@ -71,7 +71,7 @@ describe('signing in', () => {
 		expect(where.querySelector('button[type="submit"]')?.classList.contains('full')).toBe(true);
 	});
 
-	it('takes typing in the username at once, and fetches where it lands while it is filled in', () => {
+	it('takes typing in the username immediately, and fetches where it lands while it is filled in', () => {
 		vi.mocked(preloadCode).mockClear();
 		const where = render('login');
 

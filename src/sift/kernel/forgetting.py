@@ -29,6 +29,19 @@ Builder = Callable[[Database], Forgetting]
 
 
 @dataclass(frozen=True, slots=True)
+class RemovedFile:
+    """One place a file removed from Sift sat: its path, size and age, and the identity of its
+    bytes, so a moved copy is known too. `mtime_ns` is 0 for a picture in an archive; `identity` is
+    None for a file whose identity was never taken."""
+
+    root_id: str
+    rel_path: str
+    size_bytes: int
+    mtime_ns: int
+    identity: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class Registered:
     #: Stated so the gate can check every uncascaded asset-id column against them.
     tables: tuple[str, ...]

@@ -7,6 +7,9 @@
 	 * and Sift may move it. One of these is untouched on somebody's own disk: Sift reads a library
 	 * and does not rearrange it, so all that exists is a note saying it walked past.
 	 *
+	 * A file removed from Sift is listed here too, and Try again brings it back. Those rows can be
+	 * picked, or all of them together, and brought back with one press.
+	 *
 	 * Which is why the only action here is Try again. There is nothing to delete (the file is
 	 * not Sift's) and nothing to import, because letting one through does not push it past the
 	 * gate. It forgets the refusal, and the next scan reads the file properly. A file that really is
@@ -17,7 +20,9 @@
 	 * they are on.
 	 */
 	import {
+		ActionBar,
 		Button,
+		Checkbox,
 		DataRow,
 		DataRows,
 		Empty,
@@ -34,6 +39,39 @@
 	const refused = new Refused();
 
 	let problem = $state<string | undefined>(undefined);
+
+	/* Removed files picked for one press, by folder and path; `everyRemoved` is the whole list's. */
+	const REMOVED = 'removed_from_sift';
+	let picked = $state<Set<string>>(new Set());
+	let everyRemoved = $state(false);
+	const pickedCount = $derived(everyRemoved ? refused.removedCount : picked.size);
+
+	function keyOf(rootId: string, one: Skipped): string {
+		return `${rootId}\n${one.rel_path}`;
+	}
+
+	function pick(rootId: string, one: Skipped, on: boolean) {
+		const next = new Set(picked);
+		if (on) next.add(keyOf(rootId, one));
+		else next.delete(keyOf(rootId, one));
+		picked = next;
+		everyRemoved = false;
+	}
+
+	function letGo() {
+		picked = new Set();
+		everyRemoved = false;
+	}
+
+	async function bringBackPicked() {
+		const files = [...picked].map((key) => {
+			const [root_id, rel_path] = key.split('\n');
+			return { root_id, rel_path };
+		});
+		problem = await refused.bringBack(files, everyRemoved);
+		letGo();
+		answered.changed();
+	}
 
 	$effect(() => {
 		void libraryChanges.generation;
@@ -63,7 +101,7 @@
 		<Problem message="Skipped files couldn't be loaded. Refresh the page to try again." />
 	{:else if refused.skippedCount === 0}
 		<Empty scope="page" icon="rule_folder" title="Nothing skipped">
-			Files in your folders that Sift can't import appear here.
+			Files Sift can't import, and files you removed from Sift, appear here.
 		</Empty>
 	{:else}
 		{#each refused.leftAlone as root (root.root_id)}
@@ -74,7 +112,14 @@
 				label="Skipped in {root.root_name}"
 			>
 				{#snippet row(one: Skipped)}
-					<DataRow compact>
+					<DataRow compact selected={everyRemoved && one.reason === REMOVED}>
+						{#if one.reason === REMOVED}
+							<Checkbox
+								state={everyRemoved || picked.has(keyOf(root.root_id, one)) ? 'on' : 'off'}
+								onchange={(next) => pick(root.root_id, one, next === 'on')}
+								label="Select {one.rel_path}"
+							/>
+						{/if}
 						<span class="path">{one.rel_path}</span>
 						<span class="why">
 							{explain(one.reason, one.detected, one.rel_path)}, last seen {on(one.last_seen_at)}
@@ -98,6 +143,22 @@
 		{/each}
 	{/if}
 </section>
+
+<ActionBar
+	count={pickedCount}
+	noun="file"
+	total={refused.removedCount}
+	onselectall={async () => {
+		everyRemoved = true;
+	}}
+	onclear={letGo}
+>
+	{#snippet actions()}
+		<Button tone="primary" disabled={refused.busy} onclick={() => void bringBackPicked()}>
+			Try again
+		</Button>
+	{/snippet}
+</ActionBar>
 
 <style>
 	.in-root {

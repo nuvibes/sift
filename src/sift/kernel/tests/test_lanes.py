@@ -453,6 +453,25 @@ async def test_every_read_counts_as_a_file_opened_by_its_job() -> None:
     assert cost.opens == 2 and cost.last_opened == str(Path("/nas/b"))
 
 
+async def test_a_copy_sift_keeps_is_not_a_library_file_opened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.kernel.log import JobCost, costing
+
+    monkeypatch.setattr(lanes_module, "_OWN_COPIES", {})
+    monkeypatch.setattr(lanes_module, "_OWN_COPIES_KEPT", 1)
+    lanes_module.own_copy(Path("/cache/old"))
+    lanes_module.own_copy(Path("/cache/a"))
+    cost = JobCost()
+    with costing(cost):
+        async with reading(Path("/cache/a")):
+            pass
+        async with reading(Path("/cache/old")):
+            pass
+    # Kept to one: the older copy was let go, so its read counts again.
+    assert cost.opens == 1 and cost.last_opened == str(Path("/cache/old"))
+
+
 async def test_the_installed_lanes_are_the_ones_every_read_goes_through() -> None:
     lanes = StorageLanes(network_reads_at_once=1)
     lanes_module.install(lanes)
@@ -891,7 +910,9 @@ async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_
         await asyncio.sleep(0.08)
         assert lane.places == 1, "the giving way ended while the stream was still open"
 
-    assert lane.viewers == 0 and lane.places == 1, "a closed stream handed the place back at once"
+    assert lane.viewers == 0 and lane.places == 1, (
+        "a closed stream handed the place back immediately"
+    )
     await lane.take(lanes_module.ORDINARY)
     waiter = asyncio.create_task(lane.take(lanes_module.ORDINARY))
     await asyncio.sleep(0.12)

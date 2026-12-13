@@ -322,6 +322,19 @@ def test_a_dry_run_press_queues_the_dry_run_and_nothing_else(client: TestClient)
     assert client.get("/api/jobs", params={"limit": 100}).json()["total"] == before + 1
 
 
+async def _keep_generate_counts(app: object, roots: list[str]) -> None:
+    """The kept count of Generate's products over these folders, built and settled."""
+    from sift.kernel.wiring import CONTENT
+    from sift.slices.importing.products import PRODUCTS, count_lacking_kept
+    from sift.wiring.tasks import _task_products
+
+    registry = wiring.part_of_app(app, PRODUCTS)  # type: ignore[arg-type]
+    content = wiring.part_of_app(app, CONTENT)  # type: ignore[arg-type]
+    keys = list(_task_products(registry)["generate"])
+    await count_lacking_kept(registry, content, keys, roots=roots)
+    await content._kept.settled()
+
+
 def test_generate_for_some_folders_is_counted_planned_and_named_over_them_only(
     client: TestClient, tmp_path: Path
 ) -> None:
@@ -359,6 +372,9 @@ def test_generate_for_some_folders_is_counted_planned_and_named_over_them_only(
         ):
             portal.call(database.execute, statement, values)
     holidays = roots["holidays"]
+    # The press counts nothing itself: it reads the kept count, built here as a library at rest
+    # has it (a count not kept yet is taken by the run as it walks).
+    portal.call(_keep_generate_counts, client.app, [holidays])
 
     pressed = client.post(f"{TASKS}/generate/run", json={"at": "now", "locations": [holidays]})
 

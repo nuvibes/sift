@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Collection, Iterable, Mapping
+from itertools import pairwise
 from typing import NamedTuple
 
 from sift.kernel.jobs import registered_product_carriers, time_left
@@ -87,11 +88,17 @@ def _own_work(
 
 
 def _carried_prices(
-    prices: Mapping[Key, float], rows: Mapping[Family, FamilyOfWork], work: Mapping[str, KindOfWork]
+    prices: Mapping[Key, float],
+    rows: Mapping[Family, FamilyOfWork],
+    work: Mapping[str, KindOfWork],
+    kinds: Mapping[str, Mapping[str, float]] | None = None,
 ) -> dict[Key, float]:
-    """`prices`, with an item of a pass's own type that has none priced at what the pass's
-    carrier costs a file: a run pressed over the library makes every product of a file in one
-    job, so a file waiting for each of the pass's types costs one carrier's item between them."""
+    """`prices`, with an item of a pass's own type priced at what the pass's carrier costs a file:
+    a run pressed over the library makes every product of a file in one job, so the files waiting
+    for the pass's types cost one carrier's item each. While the carrier has work going it is what
+    makes the backlog, so its price stands over a type's own, which a few odd files of that type
+    run by themselves set. Each kind's price is shared over the types by their files waiting, so
+    the files of the most wanted type cost a carrier's item each."""
     found = dict(prices)
     carriers = registered_product_carriers()
     for row in rows.values():
@@ -101,14 +108,42 @@ def _carried_prices(
             for one in row.types
             if one not in carriers and (kind := work.get(one)) is not None and kind.waiting
         ]
+        if not waiting:
+            continue
+        # A run's page between its handfuls of tasks is the run still going.
+        going = any((kind := work.get(one)) is not None and kind.outstanding for one in carrying)
         for carrier in carrying:
             for (job_type, media), price in prices.items():
                 if job_type != carrier:
                     continue
+                share = _share(waiting, work, kinds or {}, media)
                 for one in waiting:
-                    if (one, ANY_KIND) not in prices:
+                    if going:
+                        found[(one, media)] = price * share
+                    elif (one, ANY_KIND) not in prices:
                         found.setdefault((one, media), price / len(waiting))
     return found
+
+
+def _share(
+    waiting: list[str],
+    work: Mapping[str, KindOfWork],
+    kinds: Mapping[str, Mapping[str, float]],
+    media: str,
+) -> float:
+    """The part of one carrier's item each waiting type's file of this kind costs: the most files
+    any one type waits for over all of them, so together they cost a carrier's item a file."""
+
+    def of(one: str) -> float:
+        whole = work[one].waiting or 0
+        mix = kinds.get(one, {})
+        total = sum(n for n in mix.values() if n > 0)
+        if media == ANY_KIND or not total:
+            return float(whole)
+        return whole * max(0.0, mix.get(media, 0.0)) / total
+
+    counts = [of(one) for one in waiting]
+    return max(counts) / sum(counts) if sum(counts) > 0 else 1.0 / len(waiting)
 
 
 def _read_in_bytes(
@@ -150,6 +185,8 @@ class Priced(NamedTuple):
     work: float | None = None
     freed: float | None = None
     read: float | None = None
+    #: How far either side of `seconds` the range reaches.
+    swing: float = time_left.RATIO
 
 
 def _seconds(
@@ -161,11 +198,20 @@ def _seconds(
     counting: bool,
     alone: Mapping[Family, float],
     items: Mapping[Family, float],
+    types_left: Mapping[str, float] | None = None,
+    spare: bool = False,
 ) -> Priced:
     """A row's seconds left, and what they were priced from: `alone` is each pass's work priced
-    as it costs with no read beside it, `items` its items left."""
+    as it costs with no read beside it, `items` its items left. With `spare` workers in a pool
+    the read is bound by, nothing waits on a worker: no type of the row goes faster when the read
+    or a sibling type ends, so the row ends with its slowest of `types_left` at its own pace."""
     if family is Family.SCAN:
         work = time_left.work(job.read, job.prices)
+        if spare and read_seconds is not None:
+            slowest, job_type = _slowest(ledger, family, types_left or {}, read_seconds)
+            if job_type is not None and slowest > read_seconds:
+                swing = _swing(ledger, family, job_type)
+                return Priced(slowest, counting, job.read_pace, work, None, slowest, swing)
         return Priced(read_seconds, counting, job.read_pace, work, None, read_seconds)
     every = sum(worked for worked, _whole in priced.values())
     worked, whole = priced.get(family, (0.0, True))
@@ -180,6 +226,12 @@ def _seconds(
         # the read's workers mostly wait, and their pace is no measure of what the pass will get.
         return Priced(None, counting or not whole, pace, worked, None, read_seconds)
     seconds: float | None = worked / pace
+    if spare:
+        slowest, job_type = _slowest(ledger, family, types_left or {}, worked / pace)
+        if job_type is None or slowest <= worked / pace:
+            return Priced(worked / pace, counting or not whole, pace, worked, None, read_seconds)
+        swing = _swing(ledger, family, job_type)
+        return Priced(slowest, counting or not whole, pace, worked, None, read_seconds, swing)
     freed = None
     if read_seconds is not None and job.read_pace:
         cheaper = None
@@ -197,6 +249,65 @@ def _seconds(
     return Priced(seconds, counting or not whole, pace, worked, freed, read_seconds)
 
 
+#: The hours back a type's pace is compared hour with hour, for how far the next may swing.
+SWING_HOURS = 6
+#: The most either side of the figure a swing reaches: the high end at most three times the low.
+SWING_MOST = 3.0**0.5
+
+
+def _slowest(
+    ledger: Ledger, family: Family, types_left: Mapping[str, float], seconds: float
+) -> tuple[float, str | None]:
+    """The seconds the slowest of the pass's types takes at the files a second it finished over
+    the span its pace is read over, and that type; a type that finished none is not timed."""
+    found = ledger.done_by_type(family, time_left.rate_over(seconds))
+    if found is None or found[1] < time_left.PACE_AT_LEAST:
+        return 0.0, None
+    done, span = found
+    timed = [(left * span / done[one], one) for one, left in types_left.items() if done.get(one)]
+    return max(timed, default=(0.0, None))
+
+
+def _swing(ledger: Ledger, family: Family, job_type: str) -> float:
+    """How far either side of its figure a type's finish may land: the most its files a second
+    moved from one whole hour to the next over its last hours, at least `time_left.RATIO`."""
+    rates: list[float] = []
+    for hour in range(SWING_HOURS):
+        found = ledger.done_by_type(family, 3600.0, ending=3600.0 * hour)
+        if found is None or found[1] < time_left.PACE_AT_LEAST or not found[0].get(job_type):
+            break
+        rates.append(found[0][job_type] / found[1])
+    moved = [max(a, b) / min(a, b) for a, b in pairwise(rates)]
+    return min(SWING_MOST, max([time_left.RATIO, *moved]))
+
+
+def _spare(rows: Mapping[Family, FamilyOfWork], workers: int) -> bool:
+    """Whether the pool has more workers idle than the read keeps busy: then nothing waits on a
+    worker, and the read's end frees none that a pass would take. Beside a read from a share the
+    idle workers are the share's doing, and its end makes the passes' items cheaper: not this."""
+    running = sum(row.running for row in rows.values())
+    reading = rows[Family.SCAN].running if Family.SCAN in rows else 0
+    idle = workers - running
+    return idle > 0 and idle >= reading
+
+
+def _types_left(
+    own: Mapping[Key, float], row: FamilyOfWork, work: Mapping[str, KindOfWork]
+) -> dict[str, float]:
+    """The pass's files left by type, none while a carrier of its products is going: its files
+    are then the carrier's, priced by `_carried_prices`."""
+    carriers = registered_product_carriers()
+    if any(
+        (kind := work.get(one)) is not None and kind.outstanding
+        for one in carriers & set(row.types)
+    ):
+        return {}
+    out: dict[str, float] = {}
+    for (job_type, _kind), n in own.items():
+        out[job_type] = out.get(job_type, 0.0) + n
+    return out
+
+
 def _shown(
     answer: dict[str, FamilyOfWork],
     family: Family,
@@ -205,27 +316,24 @@ def _shown(
     now: float,
     ledger: Ledger,
 ) -> None:
-    """The row's time, steadied; while it has none, how long until it has."""
-    if priced.seconds is None:
+    """The row's time, steadied; while it has none, how long until it has. Only the least the work
+    takes (a kind not priced yet, files not all counted) is no range to say: it is calculating."""
+    if priced.seconds is None or priced.at_least:
         # The range shown before keeps its hold: one poll without a figure does not reset it.
         due = ledger.ready_in(family)
         answer[family.value] = row.model_copy(
             update={
                 "quick_seconds": None,
                 "slow_seconds": None,
-                "at_least": False,
                 "time_unknown": time_left.MEASURING,
                 "calculating_seconds": None if due is None else math.ceil(due),
             }
         )
         return
-    quick, slow = _STEADY.show(family, now, *time_left.band(priced.seconds))
+    seconds, swing = priced.seconds, priced.swing
+    quick, slow = _STEADY.show(family, now, seconds / swing, seconds * swing)
     answer[family.value] = row.model_copy(
-        update={
-            "quick_seconds": int(quick),
-            "slow_seconds": int(quick if priced.at_least else slow),
-            "at_least": priced.at_least,
-        }
+        update={"quick_seconds": int(quick), "slow_seconds": int(slow)}
     )
 
 
@@ -246,7 +354,7 @@ async def say(
             family,
             quick,
             slow,
-            None if unknown or row.at_least else time_left.window_of(quick or 0, slow or 0),
+            None if unknown else time_left.window_of(quick or 0, slow or 0),
             row.waiting,
             done=row.done,
             pace=priced.pace,
@@ -254,7 +362,6 @@ async def say(
             freed=priced.freed,
             seconds=priced.seconds,
             read=priced.read,
-            at_least=row.at_least and not unknown,
             measuring=unknown,
         )
 
@@ -282,7 +389,7 @@ async def priced_together(
     families = [one for one in LONG_PASSES if one.value in answer]
     rows = {one: answer[one.value] for one in families}
     stopped = {one for one, row in rows.items() if _stopped(row, ledger, one)}
-    prices = _carried_prices(ledger.prices(), rows, work)
+    prices = _carried_prices(ledger.prices(), rows, work, kinds)
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
     own, passes, queued = _own_work(rows, work, kinds, standing)
     read = _left([PROBE], work, kinds) if reading else {}
@@ -303,12 +410,16 @@ async def priced_together(
     read_seconds = time_left.read_seconds(job) if reading and Family.SCAN not in stopped else None
     # A kind nothing has priced yet is left out: what the rest takes is the least the pass can.
     priced = {family: time_left.priced_part(mine, prices) for family, mine in own.items()}
-    after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work)}
+    after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
     by_itself = {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
     items = {family: sum(mine.values()) for family, mine in own.items()}
+    spare = pool_bound and _spare(rows, workers)
     now = time.monotonic()
     for family, row in rows.items():
-        said = _seconds(family, ledger, job, read_seconds, priced, counting, by_itself, items)
+        types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
+        said = _seconds(
+            family, ledger, job, read_seconds, priced, counting, by_itself, items, types_left, spare
+        )
         if family in stopped:
             _STEADY.forget(family)
             answer[family.value] = row.model_copy(
@@ -334,7 +445,7 @@ def _unsettled(
     """A row while the count of what waits is older than a run's end: the range it showed, counted
     down, else "Measuring." until the count lands, never a figure priced from the old count."""
     held = _STEADY.held(family, now)
-    update: dict[str, object] = {"at_least": False}
+    update: dict[str, object] = {}
     if held is not None:
         update |= {"quick_seconds": int(held[0]), "slow_seconds": int(held[1])}
     else:

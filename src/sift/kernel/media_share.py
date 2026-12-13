@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import json
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 from sift.kernel import budget, hardware, subprocess
 from sift.kernel.config import Settings
@@ -121,6 +123,80 @@ def background_flags(settings: Settings) -> tuple[str, ...]:
     """`BASE_FLAGS` plus a thread cap on decoding and the filter graph; an encoder needs its own."""
     share = str(background_threads(settings))
     return (*BASE_FLAGS, "-threads", share, "-filter_threads", share)
+
+
+#: What ffmpeg says when a stream names a colour matrix its filters refuse (H.273's "reserved").
+COLOUR_REFUSED = "invalid color space"
+
+#: Per codec, the bitstream filter that rewrites the matrix a stream says it was coded with.
+MATRIX_FILTERS: dict[str, str] = {
+    "h264": "h264_metadata",
+    "hevc": "hevc_metadata",
+    "mpeg2video": "mpeg2_metadata",
+    "av1": "av1_metadata",
+}
+
+#: The matrix such a stream is read with instead: BT.709 from HD up, BT.601 below (H.273 codes).
+HD_HEIGHT = 720
+BT709_MATRIX = 1
+BT601_MATRIX = 6
+
+#: How long the look at a refused file's stream may take, in seconds.
+_LOOK_SECONDS = 30.0
+
+
+def matrix_filter(codec: str, height: int) -> str | None:
+    """The input filter that gives a stream of `codec` a matrix ffmpeg accepts, or None."""
+    name = MATRIX_FILTERS.get(codec)
+    if name is None:
+        return None
+    matrix = BT709_MATRIX if height >= HD_HEIGHT else BT601_MATRIX
+    return f"{name}=matrix_coefficients={matrix}"
+
+
+async def _stream_of(ffmpeg: str, source: str) -> tuple[str, int] | None:
+    """The codec and height of `source`'s first video stream, asked of the ffprobe beside
+    `ffmpeg`; None where it cannot be asked."""
+    tool = Path(ffmpeg)
+    probe = tool.with_name(tool.name.replace("ffmpeg", "ffprobe"))
+    if probe == tool:
+        return None
+    argv = [str(probe), "-v", "error", "-select_streams", "v:0"]
+    argv += ["-show_entries", "stream=codec_name,height", "-of", "json", source]
+    try:
+        said = json.loads(await subprocess.capture(argv, time_limit=_LOOK_SECONDS))
+        stream = said["streams"][0]
+        return str(stream["codec_name"]), int(stream.get("height") or 0)
+    except (subprocess.SubprocessError, ValueError, LookupError, TypeError):
+        return None
+
+
+async def mend_colour(argv: list[str], said: str) -> list[str] | None:
+    """An ffmpeg command refused for its input's colour matrix, with each file input read as
+    `matrix_filter` says; None where it is not that refusal or nothing can be mended.
+
+    The matrix is checked as the filter graph takes its first frame, and a stream may change it
+    part way, so no filter inside the graph can mend it: only the stream itself, before decoding.
+    """
+    if COLOUR_REFUSED not in said.lower() or "ffmpeg" not in Path(argv[0]).name.lower():
+        return None
+    if "-bsf:v" in argv:
+        return None
+    looks: dict[str, str | None] = {}
+    mended: list[str] = []
+    for index, word in enumerate(argv):
+        source = argv[index + 1] if word == "-i" and index + 1 < len(argv) else None
+        if source is not None and not source.startswith("pipe:"):
+            if source not in looks:
+                found = await _stream_of(argv[0], source)
+                looks[source] = None if found is None else matrix_filter(*found)
+            if looks[source] is not None:
+                mended += ["-bsf:v", str(looks[source])]
+        mended.append(word)
+    return mended if any(looks.values()) else None
+
+
+subprocess.mends_refusals(mend_colour)
 
 
 #: The frames prepared for the task on this stack, unknown to the consumers three features deep.

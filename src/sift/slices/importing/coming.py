@@ -7,9 +7,11 @@ Waiting work is pulled forward onto the press; running work is left alone; nothi
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import JobQueue, registered_urgency
+from sift.kernel.jobs.quiet_hours import AT_NOW
 
 #: The payload key of a file's task handed out as it landed: it names no products, and makes what
 #: the import switches want for the file when it runs.
@@ -25,6 +27,12 @@ class Coming:
 
     files: frozenset[str]
     pulled: frozenset[str]
+    #: Of those pulled, the ones another run or a landing file had queued, now steps of the run
+    #: that pulled them (`into`): its work, met again by a later walk as its own.
+    adopted: frozenset[str] = frozenset()
+    #: Per product, how many of the rows taken over make it: the weight the run takes on, each
+    #: row once however many of its products the page asks about.
+    weighs: Mapping[str, int] = field(default_factory=dict)
 
 
 async def _about(payload: Mapping[str, object], key: str, wants: Wants | None) -> bool:
@@ -51,28 +59,70 @@ async def take_over(
     requested_by: str | None,
     at: str | None = None,
     wants: Wants | None = None,
+    live: Sequence[Mapping[str, Any]] | None = None,
+    into: str | None = None,
 ) -> Coming:
-    """The work of `key` already coming for these files, its waiting part pulled forward."""
+    """The work of `key` already coming for these files, its waiting part pulled forward.
+
+    `live` is `JobQueue.live_for` already read for these files and kinds, so a page asking for
+    several products reads the queue once. A waiting row the pull would leave as it is (as
+    urgent, as named, as timed) is counted as pulled and not written again, unless `into` (the
+    job of a run) takes another family's row over as its own step (`JobQueue.enqueue_many`)."""
     wanted = set(asset_ids)
+    rows = live if live is not None else await queue.live_for(job_types, list(wanted))
     files: set[str] = set()
     pulled: set[str] = set()
+    adopted: set[str] = set()
+    weighs: dict[str, int] = {}
     for job_type in job_types:
-        for payload in await queue.live_payloads(job_type):
+        waiting: list[Mapping[str, object]] = []
+        for row in rows:
+            payload = row["payload"]
             asset_id = str(payload.get("asset_id"))
-            if asset_id in wanted and await _about(payload, key, wants):
-                files.add(asset_id)
-        waiting = [
-            payload
-            for payload in await queue.queued_payloads(job_type)
-            if str(payload.get("asset_id")) in wanted and await _about(payload, key, wants)
-        ]
-        await queue.enqueue_many(
+            if row["type"] != job_type or asset_id not in wanted:
+                continue
+            if not await _about(payload, key, wants):
+                continue
+            files.add(asset_id)
+            if row["state"] != "queued":
+                continue
+            pulled.add(asset_id)
+            changed = _changed_by_pull(row, job_type, priority, requested_by, at)
+            if changed or (into is not None and not row.get("own")):
+                waiting.append(payload)
+        taken: list[str] = []
+        placed = await queue.enqueue_many(
             job_type,
             waiting,
             priority=priority,
             dedupe=True,
             requested_by=requested_by,
             at=at,
+            adopt_into=into,
+            adopted=taken,
         )
-        pulled.update(str(payload.get("asset_id")) for payload in waiting)
-    return Coming(files=frozenset(files), pulled=frozenset(pulled))
+        for job_id, payload in zip(placed, waiting, strict=True):
+            if job_id not in taken:
+                continue
+            adopted.add(str(payload.get("asset_id")))
+            made = payload.get("products")
+            for product in made if isinstance(made, list) else [key]:
+                weighs[str(product)] = weighs.get(str(product), 0) + 1
+    return Coming(
+        files=frozenset(files), pulled=frozenset(pulled), adopted=frozenset(adopted), weighs=weighs
+    )
+
+
+def _changed_by_pull(
+    row: Mapping[str, Any], job_type: str, priority: int, requested_by: str | None, at: str | None
+) -> bool:
+    """Whether enqueueing this waiting row's payload again with `dedupe` would change it: the
+    collapse's own three rules (`JobQueue._collapse_or_insert`), at the urgency the kind is held to."""
+    ceiling = registered_urgency(job_type)
+    urgency = max(priority, ceiling) if ceiling is not None else priority
+    timing = at if at is not None else (AT_NOW if requested_by is not None else None)
+    return (
+        int(row["priority"]) > urgency
+        or (requested_by is not None and row["requested_by"] is None)
+        or (timing == AT_NOW and (row["timing"] != AT_NOW or row["run_after"] is not None))
+    )

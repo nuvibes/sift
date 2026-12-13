@@ -109,6 +109,11 @@ COPIED: dict[str, str] = {
     "slices/backup/service.py::_extract_database": "Sift's own database, restored",
     "slices/backup/service.py::_extract_folder": "Sift's own data folder, restored",
     "slices/media_jobs/sprites.py::_fill_gaps": "frames a decode wrote, in Sift's own scratch",
+    "kernel/content/identity_places.py::_copy_bytes": (
+        "a library file's own bytes, from a share into Sift's cache for its passes to read in "
+        "place of the share; it stands in for the original it copies and is handed out nowhere "
+        "the original is not"
+    ),
 }
 
 #: The writers that land or send a file, and the door each must call.

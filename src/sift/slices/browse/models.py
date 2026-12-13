@@ -11,7 +11,7 @@ from sift.kernel.wire import FacetCounts, HistoryEvent, UndoPoint, Wire
 
 
 class FacetColumns(Wire):
-    """Several of a wall's columns at once, in the order they were asked for."""
+    """Several of a wall's columns in one go, in the order they were asked for."""
 
     columns: list[FacetCounts]
 

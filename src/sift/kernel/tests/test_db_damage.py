@@ -719,7 +719,7 @@ async def test_a_repair_that_fails_leaves_the_library_refusing_writes(
             run.start(by="admin")
         await run.wait()
         assert run.state().state == "failed"
-        assert database.damage.writing_stopped, "refused at once, not after a second check"
+        assert database.damage.writing_stopped, "refused immediately, not after a second check"
         with pytest.raises(LibraryDamaged):
             await database.execute("CREATE TABLE after (id INTEGER PRIMARY KEY)")
     finally:

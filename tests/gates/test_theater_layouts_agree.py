@@ -99,7 +99,7 @@ def test_both_sides_stop_at_the_same_number_of_feeds() -> None:
     assert int(drawn) == MOST_CELLS
 
 
-#: The connections a browser opens to one server at once. A wall streaming more queues every
+#: The connections a browser opens to one server at a time. A wall streaming more queues every
 #: request behind its own videos, and pausing them all waits on the queue.
 _CONNECTIONS = 6
 

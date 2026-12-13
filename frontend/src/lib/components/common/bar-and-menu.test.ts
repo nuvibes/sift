@@ -260,7 +260,9 @@ const BAR = /<ActionBar\b/;
 /** A bar that draws no declared verbs at all, and why that is honest rather than a gap. */
 const NOT_FROM_A_LIST: Record<string, string> = {
 	'lib/components/organize/IdentifiedPanel.svelte':
-		'one verb, agreeing to the names proposed for the people picked, and there is no right-click menu on that list for it to drift from: a declared list of one would be a claim to two surfaces that does not exist'
+		'one verb, agreeing to the names proposed for the people picked, and there is no right-click menu on that list for it to drift from: a declared list of one would be a claim to two surfaces that does not exist',
+	'lib/components/organize/SkippedPanel.svelte':
+		'one verb, Try again over the removed files picked, and no right-click menu on that list for it to drift from; the only other door is the same press on one row'
 };
 
 function everySvelteFile(from: string): string[] {

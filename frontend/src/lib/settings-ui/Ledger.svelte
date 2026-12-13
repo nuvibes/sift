@@ -22,7 +22,7 @@
 		Skeleton,
 		Tooltip
 	} from '$lib/components/common';
-	import { undoDecision } from '$lib/api/history';
+	import { pressFiles, undoDecision } from '$lib/api/history';
 	import { api } from '$lib/api/client';
 	import { copyText } from '$lib/shell/clipboard';
 	import type { components } from '$lib/api/schema';
@@ -462,7 +462,19 @@
 							</span>
 						{/if}
 						<span class="said">
-							<HistorySentence pieces={one.pieces} detail={one.detail} quiet={undone(one)} />
+							<!-- A press on many files lists its first page of them; the rest are read a
+							     page at a time from where the list has got to. -->
+							<HistorySentence
+								pieces={one.pieces}
+								detail={one.detail}
+								quiet={undone(one)}
+								files={one.files
+									? {
+											total: one.files,
+											more: async (offset) => (await pressFiles(one.id, offset)).items
+										}
+									: null}
+							/>
 							{#if !undone(one) && moreOf(one)}
 								<span class="since">{moreOf(one)}</span>
 							{/if}

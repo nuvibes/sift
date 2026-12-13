@@ -19,12 +19,15 @@ from sift.kernel.access.history import Link, face_sures, is_face_match
 from sift.kernel.access.history_boxes import named_of_events
 from sift.kernel.access.history_events import (
     FEED_FOLD_SHOWN,
+    PRESS_FILES_PAGE,
     LedgerEvent,
     Thing,
     actor_names,
     can_be_found,
+    fold_files,
     names_now,
     own_filters,
+    press_files,
     subjects_present,
 )
 from sift.kernel.access.history_feed import Press, press_of, presses_recent
@@ -60,6 +63,7 @@ from sift.slices.workbench.models import (
     LedgerPage,
     LedgerReceiptView,
     LedgerThingView,
+    PressFilesPage,
     PreviewView,
     QueueView,
     UndoneFoldView,
@@ -413,13 +417,27 @@ def _one_fill(press: Press) -> LedgerEvent | None:
 def _shown(press: Press) -> tuple[list[Thing], list[Thing]]:
     """The things a folded press lists under "Show each", at most `FEED_FOLD_SHOWN` of each kind."""
     objects = [Thing(kind=one.kind, id=one.id, name=one.name) for one in press.objects]
+    paged = _fold_paged(press) is not None
     taken: Counter[str] = Counter()
     subjects: list[Thing] = []
     for one in press.subjects:
-        if taken[one.kind] < FEED_FOLD_SHOWN:
+        if taken[one.kind] < FEED_FOLD_SHOWN and not (paged and one.kind == "asset"):
             taken[one.kind] += 1
             subjects.append(one)
+    if paged:
+        # Listed in the order the rest is paged in (`fold_files`), so no page repeats this one.
+        files = sorted((one for one in press.subjects if one.kind == "asset"), key=lambda t: t.id)
+        subjects.extend(files[:FEED_FOLD_SHOWN])
     return objects[:FEED_FOLD_SHOWN], subjects
+
+
+def _fold_paged(press: Press) -> int | None:
+    """How many files a line folding several acts names where there are more than one page of
+    them, so the rest are paged; None otherwise."""
+    if press.files is not None:
+        return None
+    files = sum(1 for one in press.subjects if one.kind == "asset")
+    return files if files > FEED_FOLD_SHOWN else None
 
 
 def _with_fold(
@@ -430,9 +448,17 @@ def _with_fold(
     called: Mapping[tuple[str, str], str],
     usernames: Mapping[str, str],
 ) -> LedgerEventView:
-    """A press of many acts as its one line, and the things it stands for under "Show each"."""
+    """A press of many acts as its one line, and the things it stands for under "Show each". A
+    press on many files recorded as one act reads the same, counted by the files this viewer may
+    see, its first page listed and the rest paged by the client."""
     event = press.event
     objects, subjects = _shown(press)
+    counts = Counter(one.kind for one in press.subjects)
+    acts = press.folded
+    paged = _fold_paged(press)
+    if press.files is not None and event.object is not None:
+        objects, subjects = [event.object], list(event.subjects)
+        counts, acts = Counter({"asset": press.files}), press.files
 
     ended = (event.verb or "") in say.ENDS_ITS_THING
 
@@ -443,18 +469,25 @@ def _with_fold(
         event.verb or "",
         by=_by(view.actor, viewer),
         task=event.actor_id if view.actor.kind == ACTOR_SIFT else None,
-        acts=press.folded,
+        acts=acts,
         object_kind=None if event.object is None else event.object.kind,
         objects=[piece(one) for one in objects],
-        objects_total=len(press.objects),
+        objects_total=len(objects) if press.files is not None else len(press.objects),
         subjects=[(one.kind, piece(one)) for one in subjects],
-        subject_counts=Counter(one.kind for one in press.subjects),
+        subject_counts=counts,
+        newest=press.files is None and paged is None,
         title=event.title,
         first=None if press.first is None else say.payload_of(press.first.payload),
         payload=say.payload_of(event.payload),
         untold=press.untold,
     )
-    return view.model_copy(update={"pieces": pieces_of(said.pieces), "detail": _detail(said)})
+    drawn: dict[str, object] = {"pieces": pieces_of(said.pieces), "detail": _detail(said)}
+    if press.files is not None:
+        # A press on many files counts only those this viewer may see.
+        drawn |= {"count": press.files, "files": press.files}
+    elif paged is not None:
+        drawn["files"] = paged
+    return view.model_copy(update=drawn)
 
 
 async def _username_hrefs(
@@ -554,7 +587,7 @@ def _things_of(presses: Sequence[Press]) -> list[Thing]:
         things.extend(event.subjects)
         if event.object is not None:
             things.append(event.object)
-        if press.folded > 1:
+        if press.folded > 1 and press.files is None:
             objects, subjects = _shown(press)
             things.extend([*objects, *subjects])
     return things
@@ -656,7 +689,7 @@ async def ledger(
             continue
         items.append(
             _with_line(view, boxed.get(event.id, event), viewer, sures, named.get(event.id))
-            if press.folded == 1
+            if press.folded == 1 and press.files is None
             else _with_fold(press, view, viewer, present, called, usernames)
         )
     items = await _decisions_worded(database, bench, viewer, presses, items)
@@ -790,3 +823,34 @@ async def undo_all(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "nothing on that line can be undone")
     undone = await service.undo_each(viewer, receipts)
     return UndoneFoldView(undone=undone, of=len(receipts))
+
+
+@ledger_router.get("/{event_id}/files")
+async def press_files_page(
+    event_id: str,
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    limit: Annotated[int, Query(ge=1, le=PRESS_FILES_PAGE)] = PRESS_FILES_PAGE,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PressFilesPage:
+    """A page of the files one press on many files named, or a line folding several acts, those
+    this viewer may see, each by the name its line uses and the way to it; the count is of the same
+    files. 404 where none."""
+    folded = [one for one, _queue in await press_of(database, viewer, event_id)]
+    things, total = (
+        await fold_files(database, viewer, folded, offset=offset)
+        if len(folded) > 1
+        else await press_files(database, viewer, event_id, offset=offset, limit=limit)
+    )
+    if not total:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such press")
+    present = await subjects_present(database, _named(things))
+    pieces = [_piece(_thing(one, present, {}, {})) for one in things]
+    return PressFilesPage(
+        items=[
+            link_of(Link(kind=one.kind or "", id=one.id or "", name=one.text, href=one.href))
+            for one in pieces
+        ],
+        total=total,
+        offset=offset,
+    )

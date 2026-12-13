@@ -133,7 +133,9 @@ describe('what each tier promises', () => {
 		open();
 
 		expect(text()).toContain('stays on disk');
-		expect(text()).toContain('re-scanning');
+		expect(text()).toContain('A scan leaves it out until you bring it back.');
+		expect(text()).toContain('Try again under Organize > Skipped brings it back.');
+		expect(text()).not.toContain('re-scanning');
 	});
 
 	it('delete-from-disk says it is permanent and names what is missing', () => {
@@ -410,7 +412,7 @@ describe('pictures inside a ZIP file', () => {
 	it('an ordinary file changes nothing on the sheet', async () => {
 		await answered({ inside_archives: 0, why: null });
 		expect(tier('Delete from disk')).toBeTruthy();
-		expect(text()).toContain('You can add it back by re-scanning.');
+		expect(text()).toContain('later scans leave it out');
 	});
 
 	it('nothing is asked where the disk tier is not offered at all', async () => {

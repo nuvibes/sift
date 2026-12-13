@@ -3,28 +3,39 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_object
-from sift.kernel.audience import Audience
+from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, telling, who_may_see_a_file
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db_writer import (
+    PRESS_FIRST_PAGE,
+    PRESS_HOLD_TARGET_MS,
+    PRESS_MOST_PAGE,
+    PagePacer,
+)
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event
+from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event, record_press
 from sift.kernel.log import get_logger
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 
 log = get_logger(__name__)
+
+#: Items the first write of an add or a removal carries; later writes are sized by `PagePacer`.
+PAGE_FIRST = PRESS_FIRST_PAGE
+PAGE_MOST = PRESS_MOST_PAGE
 
 
 def _and_the_actor(told: Audience, actor: Actor) -> Audience:
@@ -395,61 +406,158 @@ class CollectionService:
         return [str(row["asset_id"]) for row in rows]
 
     async def add(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Put items in, and touch no file on disk; the caller resolves every asset first."""
-        written = 0
-        landed: list[str] = []
+        """Put items in, and touch no file on disk; the caller resolves every asset first. A paced
+        page per write: a dropped link or a Stash migration can bring thousands."""
         named = await self._name_of(collection_id)
-        async with self._db.write() as connection:
-            # One moment for the whole drop.
-            now = int(time.time())
-            for asset_id in asset_ids:
-                cursor = await connection.execute(_ADD_ITEM, (collection_id, asset_id, now))
-                if cursor.rowcount > 0:
-                    written += cursor.rowcount
-                    # Only a row that landed is an act; this event is the only record of when.
-                    landed.append(asset_id)
-            for asset_id in landed:
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="linked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="collection", id=collection_id, name=named),
-                )
-            if written:
-                # What it holds decides what somebody may see, so a change rings visibility.
-                moved = await bump_stamps_for_object(
-                    connection, ObjectType.COLLECTION, collection_id
-                )
-                announce(_and_the_actor(moved, actor), About.LIBRARY)
+        # One moment for the whole drop.
+        now = int(time.time())
+        # One act for the whole drop, each page adding the files it wrote.
+        acts: dict[str, str] = {}
+        written = 0
+        wanted = list(asset_ids)
+        pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            landed, held_ms = await self._add_page(collection_id, page, now, actor, named, acts)
+            written += landed
+            pacer.held(held_ms)
+            if start < len(wanted):
+                await asyncio.sleep(pacer.pause)
         return written
 
-    async def remove(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Take items out, and drop the cover if it went with them."""
-        removed = 0
-        named = await self._name_of(collection_id)
+    async def _add_page(
+        self,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        now: int,
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, float]:
+        """One write of `add`: the rows, the files that landed added to the drop's one act, the
+        stamps. Answers how many landed and how long it held the writer."""
         async with self._db.write() as connection:
-            for asset_id in asset_ids:
-                cursor = await connection.execute(_REMOVE_ITEM, (collection_id, asset_id))
-                if not cursor.rowcount or cursor.rowcount <= 0:
-                    continue
-                removed += cursor.rowcount
-                # The membership row is deleted, so this event is what remembers it was there.
-                await record_event(
-                    connection,
-                    actor=actor,
-                    verb="unlinked",
-                    subject=Subject(kind="asset", id=asset_id),
-                    object=Object(kind="collection", id=collection_id, name=named),
-                )
-            if removed:
-                await connection.execute(_DROP_STALE_COVER, (collection_id, collection_id))
-                # Taking a file out of a shared collection ends a user's access to it.
-                moved = await bump_stamps_for_object(
-                    connection, ObjectType.COLLECTION, collection_id
-                )
-                announce(_and_the_actor(moved, actor), About.LIBRARY)
+            began = time.monotonic()
+            landed, told = await self._add_rows(
+                connection, collection_id, asset_ids, now, actor, named, acts
+            )
+            announce(told, About.LIBRARY)
+        return landed, (time.monotonic() - began) * 1000
+
+    async def _add_rows(
+        self,
+        connection: Connection,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        now: int,
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, Audience]:
+        """The rows of one page, the files that landed added to the drop's one act (`acts`), the
+        stamps; how many landed and who to tell."""
+        landed: list[str] = []
+        for asset_id in asset_ids:
+            cursor = await connection.execute(_ADD_ITEM, (collection_id, asset_id, now))
+            if cursor.rowcount > 0:
+                # Only a row that landed is an act; this event is the only record of when.
+                landed.append(asset_id)
+        if not landed:
+            return 0, NOBODY
+        acts[collection_id] = await _pressed(
+            connection, actor, "linked", landed, collection_id, named, acts
+        )
+        # What it holds decides what somebody may see, so a change rings visibility.
+        moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
+        return len(landed), _and_the_actor(moved, actor)
+
+    async def remove(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
+        """Take items out, and drop the cover if it went with them; a paced page per write."""
+        named = await self._name_of(collection_id)
+        acts: dict[str, str] = {}
+        removed = 0
+        wanted = list(asset_ids)
+        pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
+        start = 0
+        while start < len(wanted):
+            page = wanted[start : start + pacer.size]
+            start += len(page)
+            gone, held_ms = await self._remove_page(collection_id, page, actor, named, acts)
+            removed += gone
+            pacer.held(held_ms)
+            if start < len(wanted):
+                await asyncio.sleep(pacer.pause)
         return removed
+
+    async def _remove_page(
+        self,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, float]:
+        """One write of `remove`: the rows, the files that went added to the press's one act, the
+        cover, the stamps. Answers how many went and how long it held the writer."""
+        async with self._db.write() as connection:
+            began = time.monotonic()
+            gone, told = await self._remove_rows(
+                connection, collection_id, asset_ids, actor, named, acts
+            )
+            announce(told, About.LIBRARY)
+        return gone, (time.monotonic() - began) * 1000
+
+    async def _remove_rows(
+        self,
+        connection: Connection,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        actor: Actor,
+        named: str | None,
+        acts: dict[str, str],
+    ) -> tuple[int, Audience]:
+        """The rows of one page, the files that went added to the press's one act (`acts`), the
+        cover, the stamps; how many went and who to tell."""
+        removed = 0
+        gone: list[str] = []
+        for asset_id in asset_ids:
+            cursor = await connection.execute(_REMOVE_ITEM, (collection_id, asset_id))
+            if not cursor.rowcount or cursor.rowcount <= 0:
+                continue
+            removed += cursor.rowcount
+            gone.append(asset_id)
+        if not removed:
+            return 0, NOBODY
+        # The membership rows are deleted, so this act is what remembers they were there.
+        acts[collection_id] = await _pressed(
+            connection, actor, "unlinked", gone, collection_id, named, acts
+        )
+        await connection.execute(_DROP_STALE_COVER, (collection_id, collection_id))
+        # Taking a file out of a shared collection ends a user's access to it.
+        moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
+        return removed, _and_the_actor(moved, actor)
+
+
+async def _pressed(
+    connection: Connection,
+    actor: Actor,
+    verb: str,
+    files: Sequence[str],
+    collection_id: str,
+    named: str | None,
+    acts: Mapping[str, str],
+) -> str:
+    """The press's one act with this page's files on it, by its id."""
+    return await record_press(
+        connection,
+        actor=actor,
+        verb=verb,
+        files=files,
+        object=Object(kind="collection", id=collection_id, name=named),
+        into=acts.get(collection_id),
+    )
 
 
 SERVICE: Part[CollectionService] = Part("collections")

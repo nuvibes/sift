@@ -18,7 +18,7 @@ __all__ = ["admin", "bus"]
 
 
 class Counted(Gated):
-    """A gated queue counting how many of its surveys run at once."""
+    """A gated queue counting how many of its surveys run at the same time."""
 
     def __init__(self, name: str, **kwargs: object) -> None:
         super().__init__(name, **kwargs)

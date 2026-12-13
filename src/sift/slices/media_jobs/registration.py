@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from functools import partial
 
+from sift.kernel import media_sources
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     VerdictProduct,
@@ -116,6 +117,8 @@ def register_handlers(
     fingerprints share one decode; the thumbnail and the strip ask `should_generate` whether the
     fingerprints that ride on their decode are wanted.
     """
+    # The same rates weigh reading a share's small file whole into the cache before it is decoded.
+    media_sources.rates_from(read_rates)
     _register_probing(
         settings=settings,
         hardware=hardware,

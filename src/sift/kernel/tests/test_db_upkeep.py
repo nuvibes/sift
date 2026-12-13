@@ -519,7 +519,7 @@ async def test_a_closed_database_is_whole_in_its_own_file(tmp_path: Path) -> Non
 @pytest.mark.unit
 async def test_a_fold_never_holds_the_writer_waiting_for_a_reader(tmp_path: Path) -> None:
     """Starting the log over needs every reader on the newest picture; one on an older picture
-    turns the fold away at once rather than keep every write waiting behind it."""
+    turns the fold away immediately rather than keep every write waiting behind it."""
     database = Database(tmp_path / "held.sqlite3")
     await database.connect()
     await database.checked()

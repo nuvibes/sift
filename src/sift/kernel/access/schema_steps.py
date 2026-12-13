@@ -154,6 +154,7 @@ _LATER_STEPS = (
     (96, default_covers.picks_walk_their_filings),
     (97, default_covers.owed_without_a_key),
     (98, username_filings_by_moment),
+    (99, default_covers.filed_by_a_picture),
 )
 
 

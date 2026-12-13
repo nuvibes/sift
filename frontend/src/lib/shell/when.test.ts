@@ -12,7 +12,6 @@ import {
 	NOT_ENOUGH_TO_SAY,
 	onRecord,
 	sayAgo,
-	sayAtLeast,
 	sayWhen,
 	sayWindow,
 	span,
@@ -384,24 +383,9 @@ describe('sayWindow', () => {
 	});
 });
 
-describe('sayAtLeast', () => {
-	const MINUTE = 60;
-	const HOUR = 3600;
-	const DAY = 86_400;
-
-	it('says the least the work takes, rounded down to its step', () => {
-		expect(sayAtLeast(7 * MINUTE)).toBe('at least 5 minutes');
-		expect(sayAtLeast(52 * MINUTE)).toBe('at least 50 minutes');
-		expect(sayAtLeast(HOUR)).toBe('at least an hour');
-		expect(sayAtLeast(5.9 * HOUR)).toBe('at least 5 hours');
-		expect(sayAtLeast(20 * HOUR)).toBe('at least 18 hours');
-		expect(sayAtLeast(3.5 * DAY)).toBe('at least 3 days');
-	});
-
-	it('has nothing to say under five minutes or without a figure', () => {
-		expect(sayAtLeast(4 * MINUTE)).toBe(NOT_ENOUGH_TO_SAY);
-		expect(sayAtLeast(null)).toBe(NOT_ENOUGH_TO_SAY);
-		expect(sayAtLeast(undefined)).toBe(NOT_ENOUGH_TO_SAY);
-		expect(sayAtLeast(Number.POSITIVE_INFINITY)).toBe(NOT_ENOUGH_TO_SAY);
+describe('Time left', () => {
+	it('is a range or nothing: no "at least" form is offered', async () => {
+		const when = await import('./when');
+		expect(Object.keys(when).some((name) => /least/i.test(name))).toBe(false);
 	});
 });

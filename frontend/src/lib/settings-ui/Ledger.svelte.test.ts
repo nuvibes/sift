@@ -65,6 +65,7 @@ function event(id: string, over: Partial<LedgerEvent> = {}): LedgerEvent {
 		folded: 1,
 		first: id,
 		standing: 0,
+		files: null,
 		report: null,
 		still: null,
 		...over

@@ -295,6 +295,10 @@ async def _each(connection: Connection, statements: Sequence[str]) -> None:
         await connection.execute(statement)
 
 
+#: Made on import, so a kept count knows this table marks whatever version the library is at.
+_MARKS = marks("semantic_indexed")
+
+
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await _each(connection, (_CREATE_INDEXED, *_INDEXES, _CREATE_POOLED))
@@ -303,7 +307,7 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await index_files(connection)
     # Version 4: a description written or forgotten marks its file for the passes' kept counts.
     if on_disk < 4:
-        await _each(connection, marks("semantic_indexed"))
+        await _each(connection, _MARKS)
     # Version 5: each model's files and frames, and the files held with no record, kept as rows.
     if on_disk < 5:
         await _each(connection, (_CREATE_COUNTS, _CREATE_UNRECORDED, *_TRIGGERS, *_FILL))

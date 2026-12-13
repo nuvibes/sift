@@ -57,7 +57,7 @@ export function waitingCount(): number {
 
 /**
  * Calls `onnear` once the element is near the screen. Where nothing can observe (a test without
- * an observer, an old browser) it is near at once, so a picture is never withheld for good.
+ * an observer, an old browser) it is near immediately, so a picture is never withheld for good.
  */
 export function whenNear(onnear: () => void): Attachment<HTMLElement> {
 	return (element) => {

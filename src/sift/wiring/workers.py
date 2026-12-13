@@ -163,7 +163,7 @@ class _PoolConfig:
         database = self._store.database
         if await database.resize_readers(readers_for(full)):
             log.info("db.readers.resized", readers=database.readers, workers=full)
-        # And the reads at once per network share (`kernel.lanes`), through the installed lanes.
+        # And the reads at a time per network share (`kernel.lanes`), through the installed lanes.
         storage_lanes = lanes.installed()
         share_reads = performance.resolve_share_reads(
             await self._get_app(performance.SHARE_READS_KEY)

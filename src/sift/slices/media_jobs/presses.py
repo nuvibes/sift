@@ -18,6 +18,9 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue import LiveWork, PressedWork
 
+#: The payload key of a run pressed before its count was kept (`importing.jobs`).
+WEIGHED_AS_WALKED = "weighed_as_walked"
+
 
 @dataclass(slots=True)
 class Presses:
@@ -51,6 +54,10 @@ class Presses:
             max(0, total - self.folders_done.get(job_type, 0))
             for job_type, total in self.folders_total.items()
         )
+
+    weighing: bool = False
+    """Whether a run over some folders was pressed before its count was kept and weighs itself as
+    it walks: its total is only the pages it has walked, so no time can be said of it yet."""
 
     library: int = 0
     """Live rows of this family that are the library's: a pass over it (a Build's pages and tasks)
@@ -136,6 +143,7 @@ async def _weigh_folders(queue: JobQueue, types: list[str], answer: dict[Family,
             whose = PRODUCT_FAMILIES.get(str(key))
             if whose is None or whose not in answer or not isinstance(count, int):
                 continue
+            answer[whose].weighing |= bool(payload.get(WEIGHED_AS_WALKED))
             part = PRODUCT_TYPES.get(str(key), str(key))
             totals = answer[whose].folders_total
             totals[part] = totals.get(part, 0) + count

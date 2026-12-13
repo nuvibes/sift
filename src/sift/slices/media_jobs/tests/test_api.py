@@ -1250,7 +1250,7 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
     would draw the finished pass as "Not started, under a minute" until the count caught up.
     Built with a count that never goes
     stale on its own, so the only thing that can bring the new answer is the run ending. The read
-    that sees the end is handed the last count at once; the count it starts lands behind it.
+    that sees the end is handed the last count immediately; the count it starts lands behind it.
     """
     import asyncio
 
@@ -1583,8 +1583,8 @@ async def test_a_family_is_priced_by_the_media_kinds_its_work_is_waiting_on() ->
     assert asked["identify"] is None
 
 
-async def test_a_time_priced_from_the_benchmark_is_sent_as_the_least_it_takes() -> None:
-    """Only the benchmark's floor is sent as one; a time priced from runs is a window."""
+async def test_a_time_priced_from_the_benchmark_floor_is_not_sent_as_a_range() -> None:
+    """The benchmark's floor is the least the work takes, not a range: no time is sent for it."""
     from sift.kernel.jobs import register_handler
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Estimate
@@ -1609,8 +1609,8 @@ async def test_a_time_priced_from_the_benchmark_is_sent_as_the_least_it_takes() 
     }
     families = await _families(work, Book(), Switchboard())  # type: ignore[arg-type]
 
-    assert families["identify"].at_least
-    assert not families["generate"].at_least
+    assert families["identify"].quick_seconds is None
+    assert (families["generate"].quick_seconds, families["generate"].slow_seconds) == (7200, 9000)
 
 
 async def test_a_pass_held_by_the_window_says_when_the_window_opens(client: TestClient) -> None:

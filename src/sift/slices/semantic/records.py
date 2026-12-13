@@ -51,8 +51,11 @@ _FORGET_OTHERS = "DELETE FROM semantic_indexed WHERE revision != ?"
 
 _SETTLED = "SELECT asset_id FROM semantic_indexed WHERE revision = ?"
 
+#: Not described by this model since the file was last read: `describe_asset`'s own rule,
+#: so a file read again after its description is owed one, and met by the Build.
 _LACKS_DESCRIPTION = (
-    "NOT EXISTS (SELECT 1 FROM semantic_indexed i WHERE i.asset_id = a.id AND i.revision = ?)"
+    "NOT EXISTS (SELECT 1 FROM semantic_indexed i WHERE i.asset_id = a.id AND i.revision = ?"
+    " AND i.indexed_at >= COALESCE(a.probed_at, 0) * 1000)"
 )
 
 #: When as well as which model: "already done" holds only for a file not read again since.
@@ -147,18 +150,6 @@ class Records:
         async with self._database.write() as connection:
             cursor = await connection.execute(_FORGET_OTHERS, (revision,))
         return int(cursor.rowcount or 0)
-
-    async def unsettled_among(self, asset_ids: Sequence[str], revision: str) -> set[str]:
-        """Which of THESE files this model has not described. A page at a time, for the Build."""
-        if not asset_ids:
-            return set()
-        wanted = list(asset_ids)
-        sql, params = in_clause(
-            "SELECT asset_id FROM semantic_indexed WHERE asset_id IN (?*) AND revision = ?", wanted
-        )
-        rows = await self._database.fetch_all(sql, [*params, revision])
-        settled = {str(row["asset_id"]) for row in rows}
-        return {one for one in wanted if one not in settled}
 
     def lack(self, revision: str) -> Lack:
         """Not described by this model, as a condition for the content store's library count."""

@@ -47,6 +47,13 @@ def _counted(kind: str, count: int) -> str:
     return f"1 {one_word}" if count == 1 else f"{many(count)} {many_word}"
 
 
+def files_listed(shown: int, total: int) -> str:
+    """A press's "Show each" heading where `shown` of its `total` files are listed: "100 of 149
+    files", or "149 files" where every one is."""
+    words = _counted("asset", total)
+    return f"{many(shown)} of {words}" if shown < total else words
+
+
 def _capped(kind: str, things: Sequence[Piece], total: int, *, newest: bool = True) -> Group:
     """One "Show each" group, headed by its count; where only some are listed, it says so: "The
     newest 100 of 4,200 files", or "100 of 3,600 usernames" where they are not in time order."""
@@ -72,6 +79,7 @@ def feed_folded(
     first: Mapping[str, object] | None = None,
     payload: Mapping[str, object] | None = None,
     untold: int = 0,
+    newest: bool = True,
 ) -> Said:
     """ONE PRESS OF MANY ACTS as one line of the feed, with what it stands for under "Show each".
 
@@ -80,7 +88,7 @@ def feed_folded(
     object COUNTED rather than named: "Sift filed 4,200 files under 23 usernames from file names",
     and the 23 usernames and the files are what it opens to. The things are in `objects` and
     `subjects` already resolved by the reader and may be only the newest of them;
-    `objects_total` and `subject_counts` are how many there are in all.
+    `objects_total` and `subject_counts` are how many in all; `newest` False: in no time order.
 
     A setting says where it started (`first`) and where it was left (`payload`); backfilled
     usernames say how many arrivals nobody recorded; decisions say their words and how many times;
@@ -97,9 +105,8 @@ def feed_folded(
     many_objects = (objects_total if objects_total is not None else len(objects)) > 1
 
     def groups_of(kinds: Sequence[str]) -> tuple[Group, ...]:
-        found = [
-            _capped(kind, by_kind[kind], counts.get(kind, 0)) for kind in kinds if by_kind.get(kind)
-        ]
+        listed = [kind for kind in kinds if by_kind.get(kind)]
+        found = [_capped(k, by_kind[k], counts.get(k, 0), newest=newest) for k in listed]
         if many_objects and objects and object_kind is not None:
             found.insert(
                 0, _capped(object_kind, objects, objects_total or len(objects), newest=False)

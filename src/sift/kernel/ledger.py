@@ -123,8 +123,8 @@ NAME_NOW: Final[Mapping[str, str]] = {
 _NAMES_PER_READ: Final = 500
 
 
-#: The most subjects one event may name, unless it is a receipt: above it, a list is really a pass
-#: and hands a count.
+#: The most subjects one event may name, unless it is a receipt or a press on many files
+#: (`record_press`): above it, a list is really a pass and hands a count.
 MOST_SUBJECTS: Final = 8
 
 #: The three words `created_by_kind` already stores, reused rather than re-spelled.
@@ -220,7 +220,7 @@ async def record_event(
     if receipt is None and len(subjects) > MOST_SUBJECTS:
         raise LedgerError(
             f"{len(subjects)} subjects for one event, and the ceiling is {MOST_SUBJECTS}."
-            " Write one event per file, or one event with a count. See MOST_SUBJECTS"
+            " A press on many files is `record_press`; a pass hands a count. See MOST_SUBJECTS"
         )
 
     subjects, object = await _named(connection, subjects, object)
@@ -254,6 +254,69 @@ async def record_event(
     await connection.executemany(
         _RECORD_SUBJECT,
         [(event_id, one.kind, one.id, one.name) for one in subjects],
+    )
+    return event_id
+
+
+#: A press's files counted on its own row as each page lands; `touched` moves no fold mark.
+_PRESS_GREW = "UPDATE workbench_decisions SET touched = touched + ? WHERE id = ? AND verb = ?"
+
+
+async def record_press(
+    connection: Connection,
+    *,
+    actor: Actor,
+    verb: str,
+    files: Sequence[str],
+    object: Object,
+    into: str | None = None,
+) -> str:
+    """One act for a whole press on many files, every file a subject and `touched` their count.
+
+    A press written in pages calls this once per page, in that page's own write, handing back the
+    id the first page answered as `into`: the files land on the one act as their rows do, so a
+    press cut short between pages names exactly the files it wrote. A page that wrote no file
+    does not call it."""
+    named = list(dict.fromkeys(files))
+    if not named:
+        raise LedgerError("a press on no files is an event about nothing")
+    subjects = [Subject(kind="asset", id=one) for one in named]
+    if into is not None:
+        cursor = await connection.execute(_PRESS_GREW, (len(named), into, verb))
+        if cursor.rowcount:
+            found, _ = await _named(connection, subjects, None)
+            await connection.executemany(
+                _RECORD_SUBJECT, [(into, one.kind, one.id, one.name) for one in found]
+            )
+            return into
+    _refuse_actor(actor, verb)
+    found, called = await _named(connection, subjects, object)
+    object = called or object
+    stamped = current_client() if actor.kind == ACTOR_USER else None
+    event_id = new_id()
+    await connection.execute(
+        _RECORD,
+        (
+            event_id,
+            LEDGER_QUEUE,
+            actor.id if actor.kind == ACTOR_USER else None,
+            "",
+            "",
+            "",
+            int(time.time()),
+            verb,
+            actor.kind,
+            actor.id,
+            object.kind,
+            object.id,
+            object.name,
+            len(named),
+            None if stamped is None else stamped.kind,
+            None if stamped is None else stamped.device,
+        ),
+    )
+    await connection.executemany(
+        _RECORD_SUBJECT, [(event_id, one.kind, one.id, one.name) for one in found]
     )
     return event_id
 

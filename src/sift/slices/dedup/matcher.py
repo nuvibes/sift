@@ -47,7 +47,7 @@ _BLOCK_RADIUS = 2
 #: Candidate pairs one numpy batch expands at most, which bounds both its memory and its length.
 BATCH_PAIRS = 1 << 18
 
-#: The most (frame, other GIF) sides held at once while GIFs are paired, 8 bytes each. A frame many
+#: The most (frame, other GIF) sides held together while GIFs are paired, 8 bytes each. A frame many
 #: GIFs share (a black first frame) makes sides with the square of their number, so past this the
 #: GIFs are paired a share at a time, each share searching the frames again.
 LOOP_SIDES = 1 << 22

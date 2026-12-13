@@ -401,7 +401,7 @@ class Database(SchemaAtStart):
         # Work over this database that no request waits on, stopped by `close` (`stop_on_close`).
         self._held_until_close: set[asyncio.Task[None]] = set()
         # Set from the start of `close` until the next `connect`: a connection opened meanwhile
-        # is closed at once, since nothing would close it later and its thread keeps a process up.
+        # is closed immediately, since nothing would close it later and its thread keeps a process up.
         self._closing = False
 
     @classmethod
@@ -411,7 +411,7 @@ class Database(SchemaAtStart):
     async def connect(self, *, still_damaged: bool = False) -> None:
         """Open the write connection and the read pool. Idempotent within a process.
 
-        `still_damaged` opens a file known damaged (a repair that failed) refusing writes at once,
+        `still_damaged` opens a file known damaged (a repair that failed) refusing writes immediately,
         rather than once its check has read it through again."""
         if self._writer is not None:
             return
@@ -830,7 +830,7 @@ class Database(SchemaAtStart):
 
     async def _borrow(self) -> aiosqlite.Connection:
         """An idle read connection, or a new one while under the ceiling. New ones open one at a
-        time: each parses the whole schema, and many parsing at once in one process take seconds
+        time: each parses the whole schema, and many parsing together in one process take seconds
         each and slow the writer's statements several times over while they do. A borrower that
         waited for its turn takes a connection given back meanwhile rather than open another."""
         if not self._read_pool.empty() or self._opened >= self._readers:

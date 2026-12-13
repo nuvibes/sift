@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
@@ -69,8 +69,13 @@ class TookTooLong(SubprocessError):
 
 
 def said_tail(stderr: bytes | None) -> str:
-    """The last `SAID_TAIL_CHARS` of what a tool wrote to its errors, as text."""
-    return (stderr or b"").decode("utf-8", "replace").strip()[-SAID_TAIL_CHARS:]
+    """At most `SAID_TAIL_CHARS` of what a tool wrote to its errors, as text: its first line, a
+    cause a tool of many outputs follows with a line per output, and the rest from the end."""
+    said = (stderr or b"").decode("utf-8", "replace").strip()
+    if len(said) <= SAID_TAIL_CHARS:
+        return said
+    first = said.splitlines()[0][: SAID_TAIL_CHARS // 4]
+    return first + "\n" + said[-(SAID_TAIL_CHARS - len(first) - 1) :]
 
 
 #: The statuses Windows ends a program with when it could not be started at all: a file it needs
@@ -373,21 +378,25 @@ async def run(
     extra_env: Mapping[str, str] | None = None,
 ) -> SubprocessResult:
     """Run `argv` to completion on threads, killed with all it started past `time_limit` or on
-    cancel; `SubprocessError` if it will not run."""
-    started = time.perf_counter()
-    process = await _spawn(
-        argv, priority, stdin=stdin is not None, stdout=capture_stdout, extra_env=extra_env
-    )
-    stdout, stderr = await _collect_within(
-        process, argv, stdin=stdin, on_line=on_line, time_limit=time_limit, started=started
-    )
-    if process in _OVER_MEMORY:
-        raise SubprocessError(_over_memory(argv))
-    return SubprocessResult(
-        returncode=process.returncode or 0,
-        stdout=stdout,
-        stderr=stderr,
-    )
+    cancel; `SubprocessError` if it will not run. A refusal a mender rewrites is run once more."""
+
+    async def once(command: list[str]) -> SubprocessResult:
+        started = time.perf_counter()
+        process = await _spawn(
+            command, priority, stdin=stdin is not None, stdout=capture_stdout, extra_env=extra_env
+        )
+        stdout, stderr = await _collect_within(
+            process, command, stdin=stdin, on_line=on_line, time_limit=time_limit, started=started
+        )
+        if process in _OVER_MEMORY:
+            raise SubprocessError(_over_memory(command))
+        return SubprocessResult(returncode=process.returncode or 0, stdout=stdout, stderr=stderr)
+
+    result = await once(argv)
+    if result.returncode == 0:
+        return result
+    again = await _mended(argv, said_tail(result.stderr))
+    return result if again is None else await once(again)
 
 
 async def _collect_within(
@@ -651,6 +660,28 @@ def _release(process: subprocess.Popen[bytes]) -> None:
         close()
 
 
+#: Given a refused command and the end of what its tool said, the command to try once more, or
+#: None. Registered by the module that knows the tool (`mends_refusals`).
+Mender = Callable[[list[str], str], Awaitable[list[str] | None]]
+
+_MENDERS: list[Mender] = []
+
+
+def mends_refusals(mender: Mender) -> None:
+    """Have `capture` and `run` try a refused command once more as `mender` rewrites it."""
+    if mender not in _MENDERS:
+        _MENDERS.append(mender)
+
+
+async def _mended(argv: list[str], said: str) -> list[str] | None:
+    """The first rewrite of a refused command a mender offers, or None."""
+    for mender in _MENDERS:
+        again = await mender(argv, said)
+        if again is not None:
+            return again
+    return None
+
+
 async def capture(
     argv: list[str],
     *,
@@ -658,7 +689,18 @@ async def capture(
     priority: Priority = Priority.NORMAL,
 ) -> bytes:
     """Run `argv` on threads and hand back all it wrote, uncapped; killed past `time_limit` or on
-    cancel. A non-zero exit raises `ToolFailed` with the end of what the tool said."""
+    cancel. A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
+    mender rewrites the command and the rewrite succeeds (`mends_refusals`)."""
+    try:
+        return await _capture_once(argv, time_limit=time_limit, priority=priority)
+    except ToolFailed as refused:
+        again = await _mended(argv, refused.said)
+        if again is None:
+            raise
+    return await _capture_once(again, time_limit=time_limit, priority=priority)
+
+
+async def _capture_once(argv: list[str], *, time_limit: float, priority: Priority) -> bytes:
     started = time.perf_counter()
     paused = _paused_start()
 

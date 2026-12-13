@@ -119,7 +119,7 @@ async def test_the_keeper_copies_nothing_into_a_damaged_file(
 @pytest.mark.parametrize(
     ("must_copy_at", "how"),
     [(10**12, {"between_writes": True}), (80, {})],
-    ids=["between writes", "at once past the must-copy point"],
+    ids=["between writes", "immediately past the must-copy point"],
 )
 async def test_a_log_past_the_copy_point_is_copied(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, must_copy_at: int, how: dict[str, bool]

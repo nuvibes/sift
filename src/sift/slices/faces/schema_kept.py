@@ -3,7 +3,7 @@
 
 The disagreements are kept per file by triggers on every table their rule reads, so a write
 recomputes the rows of the one or two files it touched. The groups that may be somebody depend on
-every reference and every group's middle at once, so their writers only mark them moved
+every reference and every group's middle in one go, so their writers only mark them moved
 (`face_near_state`) and the service works them out again behind the reads (`service_may_be`).
 """
 

@@ -84,6 +84,7 @@ def event_said(
     from_object: bool = False,
     title: str = "",
     payload: Mapping[str, object] | None = None,
+    counted: str | None = None,
 ) -> Said:
     """ONE ledger event as a line on the page of a thing it names. The vantage is the only input
     that is about the screen; everything else is the event's own row.
@@ -144,6 +145,7 @@ def event_said(
         word=word,
         obj=obj,
         others=others,
+        counted=counted,
     )
 
 
@@ -284,10 +286,12 @@ def _said_from_template(
     word: str,
     obj: Piece | None,
     others: list[Piece],
+    counted: str | None = None,
 ) -> Said:
-    """Every other act: its FEED template, filled from this vantage."""
+    """Every other act: its FEED template, filled from this vantage; `counted` names what a
+    count counts where the act's own word does not (a press counts files)."""
     act = FEED.get(verb)
-    counted = act.counted if act is not None else "files"
+    counted = counted or (act.counted if act is not None else "files")
     if from_object:
         subject_line = (
             counted_line(count, counted, others[0] if others else None)

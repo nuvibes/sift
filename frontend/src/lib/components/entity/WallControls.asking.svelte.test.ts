@@ -1,5 +1,5 @@
 /* When a wall's own box asks the wall to search: once typing pauses, never for a bare word of one
- * or two letters, and at once on Enter at any length. */
+ * or two letters, and immediately on Enter at any length. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';

@@ -449,7 +449,9 @@ it('says the pictures are measuring until the server has their size, reading aga
 	button('Duplicate\u{2026}').click();
 	await settle();
 	expect(said()).toContain(`(${PANE.measuring}). Without them, Sift generates the pictures again`);
-	expect(said(), 'the room is read at once').toContain('free on the drive your libraries are on');
+	expect(said(), 'the room is read immediately').toContain(
+		'free on the drive your libraries are on'
+	);
 	const asked = () => get.mock.calls.filter(([url]) => url === '/libraries/duplicate').length;
 	expect(asked()).toBe(1);
 

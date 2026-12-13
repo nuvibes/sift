@@ -36,7 +36,7 @@ from sift.slices import (
     update_notify,
     watermarks,
 )
-from sift.slices.importing.products import PAGE, count_lacking, lacking_on_page
+from sift.slices.importing.products import count_lacking, lacking_files_page, lacking_on_page
 from sift.wiring.built import Storage
 from sift.wiring.dry_runs import dry_run_planners
 
@@ -280,7 +280,7 @@ class _Builds:
         self, keys: list[str], files: int, viewer: Viewer, roots: tuple[str, ...] | None
     ) -> tuple[str, ...]:
         """The first files a run of these products would hand out, by name, in the order its pages
-        walk the library (or the folders `roots` names): the pass's own page read
+        walk the files lacking (or those in the folders `roots` names): the pass's own page read
         (`lacking_on_page`), so these are the files it would start with. Files this viewer cannot
         see are passed over, never named. Stops once enough are named or every lacking file has
         been met."""
@@ -289,7 +289,9 @@ class _Builds:
         met = 0
         after = None
         while len(names) < NAMED and met < files:
-            walked = await store.content.asset_ids_page(after=after, limit=PAGE, roots=roots)
+            walked = await lacking_files_page(
+                self._products, keys, store.content, after=after, roots=roots
+            )
             lacking = await lacking_on_page(self._products, keys, walked.ids, store.content)
             wanted = [one for one in walked.ids if lacking.by_file.get(one)]
             met += len(wanted)
@@ -298,7 +300,7 @@ class _Builds:
             for asset_id in wanted:
                 if asset_id in places and len(names) < NAMED:
                     names.append(places[asset_id][0].filename)
-            if len(walked.ids) < PAGE or walked.last is None:
+            if walked.done:
                 break
             after = walked.last
         return tuple(names)

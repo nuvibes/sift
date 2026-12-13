@@ -17,6 +17,15 @@ from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
+
+# The scan's own harness, so a removal is checked against a real scan (`test_removed_stays_out`).
+from sift.slices.library_roots.tests.conftest import (  # noqa: F401 (fixtures)
+    capabilities,
+    context_for,
+    handlers,
+    reindexer,
+    service,
+)
 from sift.testing.fixtures import create_user
 
 #: A file the ingress gate accepts, reused rather than re-made. The gate has to pass for a file to

@@ -479,10 +479,11 @@ def test_the_archive_cache_drops_what_has_not_been_read_and_keeps_what_has(
     behind for ever.
     """
     cache = tmp_path / "archives"
-    for name, when in (("old", 1_600_000_000), ("new", 1_700_000_000)):
+    # Over 800 by the oldest: dropped to the low-water mark (720), the newer one fits under it.
+    for name, when, size in (("old", 1_600_000_000, 400), ("new", 1_700_000_000, 300)):
         member = cache / name / "001.jpg"
         member.parent.mkdir(parents=True)
-        member.write_bytes(b"x" * 400)
+        member.write_bytes(b"x" * size)
         os.utime(member, (when, when))
     wanted = cache / "wanted" / "001.jpg"
     wanted.parent.mkdir(parents=True)

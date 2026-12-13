@@ -83,7 +83,7 @@ async def test_a_rebuild_and_a_rematch_walk_no_face_on_the_event_loop(
 async def test_who_the_folders_name_is_read_a_bounded_number_of_files_a_turn(
     store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A rematch asks for every unnamed face's file at once; the rows of each read are gathered
+    """A rematch asks for every unnamed face's file in one go; the rows of each read are gathered
     on the event loop, so each read is bounded."""
     asked: list[int] = []
 

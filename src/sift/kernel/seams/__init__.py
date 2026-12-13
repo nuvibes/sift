@@ -10,6 +10,7 @@ from typing import Any, Protocol, runtime_checkable
 from sift.kernel.access import AssetFilter, Viewer
 from sift.kernel.attribution import FolderFaces, FolderStamp
 from sift.kernel.db import Connection, Params, Row
+from sift.kernel.forgetting import RemovedFile
 from sift.kernel.library_write import Placed, Staged
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
 from sift.kernel.vocabulary import SubjectKind
@@ -255,9 +256,9 @@ class PlaybackCacheSeam(Protocol):
 
 @runtime_checkable
 class RemovedMembersSeam(Protocol):
-    """Remembering a picture removed from an archive, so a scan leaves it out."""
+    """Remembering files removed from Sift, so a scan leaves them out until brought back."""
 
-    async def remember_removed(self, *, root_id: str, rel_path: str, size_bytes: int) -> None: ...
+    async def remember_removed(self, removed: Sequence[RemovedFile]) -> None: ...
 
 
 @runtime_checkable
@@ -338,7 +339,7 @@ class FilterEngine(Protocol):
         ...
 
 
-# `Staged` and `Placed` are imported for a signature only; this publishes interfaces.
+# `Staged`, `Placed` and `RemovedFile` are imported for signatures; this publishes interfaces.
 __all__ = [
     "BoxPicturesSeam",
     "CreatorPicturesSeam",

@@ -18,7 +18,7 @@
 	   in order. It does not fetch, so every history address can use it. */
 	import Empty from './Empty.svelte';
 	import HistoryRow from './HistoryRow.svelte';
-	import type { HistoryEvent } from './history';
+	import type { HistoryEvent, HistoryLink } from './history';
 
 	interface Props {
 		/** Oldest first. Drawn in the order given; see the header. */
@@ -29,13 +29,16 @@
 		undoing?: string | null;
 		/** What to say when there is nothing at all. The caller's words: it knows what this is of. */
 		emptyText?: string;
+		/** How a press's next page of files is read on this page; absent, its list is the first page. */
+		pressFiles?: (eventId: string, offset: number) => Promise<readonly HistoryLink[]>;
 	}
 
 	let {
 		events,
 		onundo,
 		undoing = null,
-		emptyText = 'Nothing has been recorded about this yet.'
+		emptyText = 'Nothing has been recorded about this yet.',
+		pressFiles
 	}: Props = $props();
 </script>
 
@@ -45,7 +48,12 @@
 	<ol class="history-list">
 		{#each events as event, index (`${event.kind}-${event.at}-${index}`)}
 			<li>
-				<HistoryRow {event} {onundo} undoing={undoing !== null && event.undo?.id === undoing} />
+				<HistoryRow
+					{event}
+					{onundo}
+					{pressFiles}
+					undoing={undoing !== null && event.undo?.id === undoing}
+				/>
 			</li>
 		{/each}
 	</ol>

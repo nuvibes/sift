@@ -14,6 +14,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
+import time
 import weakref
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -22,6 +24,7 @@ from typing import Any
 import structlog
 
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PagePacer
 
 log = structlog.get_logger(__name__)
 
@@ -37,6 +40,17 @@ ASKED_EVERY_SECONDS = 3600
 #: Files evaluated per statement when folding, and per write when building.
 _FOLD_PER_STATEMENT = 500
 _BUILD_PER_WRITE = 500
+
+#: Marked files folded per write, the page sized by what the last one held the writer for: a
+#: bulk write marks the whole library, and folding that in one write holds every press behind it.
+_FOLD_FIRST_PAGE = 500
+_FOLD_MOST_PAGE = 5000
+_FOLD_LEAST_PAGE = 50
+
+#: The most marked files a read evaluates itself. A read further behind than this (a scan that
+#: touched the library) answers "not kept" and leaves the marks to the paced fold: a press then
+#: starts a run that weighs itself rather than paying for the whole library's marks.
+READ_MOST_MARKS = 5000
 
 _CREATE_CLOCK = """
 CREATE TABLE IF NOT EXISTS backlog_clock (
@@ -103,9 +117,15 @@ _MARK = (
 )
 
 
+#: Each table that marks, and the columns an update of it marks on; None is every column. A kept
+#: term may read only these (`unwatched`).
+WATCHED: dict[str, frozenset[str] | None] = {}
+
+
 def marks(table: str, column: str = "asset_id", *, watched: Sequence[str] = ()) -> tuple[str, ...]:
     """The triggers that mark a file whenever a row of `table` naming it is written. `watched`
     narrows an update to those columns, and to a value that changed; none is every update."""
+    WATCHED[table] = frozenset(watched) if watched else None
     named = f"backlog_{table}"
     changed = " OR ".join(f"OLD.{one} IS NOT NEW.{one}" for one in watched)
     on_update = f"AFTER UPDATE ON {table}"
@@ -130,6 +150,99 @@ class Term:
     def signature(self) -> str:
         text = json.dumps([self.condition, list(self.params)], default=str)
         return hashlib.sha256(text.encode()).hexdigest()
+
+
+#: The file's own columns a kept count may read (over the row `a`): an update of `assets` marks
+#: the file only when one of these changes (`content.schema`). A term reading any other column,
+#: of this or any table, is never kept (`StoredCounts.totals` walks it instead), so no count can
+#: go stale without a mark.
+COUNTED_ASSET_COLUMNS = (
+    "id",
+    "identity",
+    "media_type",
+    "mime",
+    "width",
+    "height",
+    "duration_ms",
+    "fps",
+    "size_bytes",
+    "container",
+    "vcodec",
+    "acodec",
+    "bit_depth",
+    "phash",
+    "videohash",
+    "added_at",
+    "probed_at",
+    "interleave_gap",
+    "oshash",
+    "video_phash",
+    "identity_version",
+    "whole_digest",
+    "color_transfer",
+    "stranded_at",
+    "fingerprint_version",
+    "audio_channels",
+    "audio_sample_rate",
+    "video_duration_ms",
+    "classified_version",
+    "music",
+    "still_at_ms",
+)
+
+#: A term's text in reading order: a bracket, a table read with its alias if it gives one (a
+#: table-valued function is not a table), or a column named through an alias or a table.
+_TERM_PARTS = re.compile(
+    r"(?P<open>\()|(?P<close>\))"
+    r"|\b(?:FROM|JOIN)\s+(?P<table>[a-z_]+)\b(?!\s*\()(?:\s+(?:AS\s+)?(?!(?:WHERE|ON|JOIN|LEFT"
+    r"|INNER|CROSS|USING|GROUP|ORDER|LIMIT|UNION)\b)(?P<alias>[a-z_]+))?"
+    r"|\b(?P<of>[A-Za-z_]+)\.(?P<column>[a-z_]+)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class _Scope:
+    """One bracket of a term: the aliases its FROM gives, and the columns named inside it."""
+
+    parent: _Scope | None
+    aliases: dict[str, str]
+    named: list[tuple[str, str]]
+
+    def table_of(self, alias: str) -> str:
+        scope: _Scope | None = self
+        while scope is not None:
+            if alias in scope.aliases:
+                return scope.aliases[alias]
+            scope = scope.parent
+        return alias
+
+
+def unwatched(term: Term) -> set[str]:
+    """The `table.column` pairs this term reads that no mark watches an update of; empty for one
+    that can be kept. Each alias is resolved in the bracket that gives it (`a` is the file), and
+    one naming no table that marks is never kept."""
+    top = _Scope(None, {"a": "assets", "assets": "assets"}, [])
+    scopes, scope = [top], top
+    for part in _TERM_PARTS.finditer(term.condition):
+        if part["open"]:
+            scope = _Scope(scope, {}, [])
+            scopes.append(scope)
+        elif part["close"]:
+            scope = scope.parent or top
+        elif part["table"]:
+            scope.aliases[part["table"]] = part["table"]
+            scope.aliases[part["alias"] or part["table"]] = part["table"]
+        else:
+            scope.named.append((part["of"], part["column"]))
+    missing: set[str] = set()
+    for one in scopes:
+        for alias, column in one.named:
+            table = one.table_of(alias)
+            watched = WATCHED.get(table, frozenset())
+            if watched is not None and column not in watched:
+                missing.add(f"{table}.{column}")
+    return missing
 
 
 _NOW = "SELECT seq FROM backlog_clock WHERE id = 1"
@@ -157,6 +270,15 @@ _CLEAR_BIT = "UPDATE backlog_files SET mask = mask & ~(1 << ?) WHERE (mask & (1 
 _DROP_EMPTY = "DELETE FROM backlog_files WHERE mask = 0"
 
 _MOVED_SINCE = "SELECT asset_id FROM backlog_moved WHERE seq > ? ORDER BY seq"
+
+#: How many files are marked since, read no further than the bound it is asked against.
+_MARKED_UP_TO = "SELECT COUNT(*) AS n FROM (SELECT 1 FROM backlog_moved WHERE seq > ? LIMIT ?)"
+_LEAST_FOLDED = (
+    "SELECT MIN(folded_to) AS folded_to, (SELECT seq FROM backlog_clock WHERE id = 1) AS seq"
+    " FROM backlog_terms WHERE signature IN (SELECT value FROM json_each(?)) AND building = 0"
+)
+
+_MOVED_PAGE = "SELECT asset_id, seq FROM backlog_moved WHERE seq > ? ORDER BY seq LIMIT ?"
 
 _FILES_OF = (
     "SELECT asset_id, kind, mask FROM backlog_files"
@@ -314,6 +436,10 @@ class StoredCounts:
         #: The terms read with a check due, and the one check under way.
         self._to_check: dict[str, Term] = {}
         self._checking: asyncio.Task[None] | None = None
+        #: The terms whose bits are being claimed behind a read that could not answer.
+        self._ensuring: set[str] = set()
+        #: The terms whose columns of the file are all watched, so each is looked at one time.
+        self._checked_columns: set[str] = set()
         self._stopped = False
         _EVERY.add(self)
 
@@ -337,12 +463,15 @@ class StoredCounts:
         Read on a read connection, never the writer: the stored counts plus what the files marked
         since each term was folded change, all from one snapshot, so the answer is exact and a
         reader never queues behind a write. Folding those files into the rows runs behind it, and
-        so does a check that is due: a read costs the files that moved, never the library."""
+        so does a check that is due: a read costs the files that moved, never the library. A term
+        the snapshot cannot answer is claimed and built behind the answer too, so a press never
+        waits on the writer here."""
         unique = list(dict.fromkeys(terms))
         if (
             self._stopped
             or len(unique) > TERMS_KEPT
             or any(one.signature in self._building for one in unique)
+            or not self._watched(unique)
         ):
             return None
         read = await self._read(unique)
@@ -350,17 +479,38 @@ class StoredCounts:
             counted, behind, due = read
             if behind:
                 self._fold_behind(unique)
+            if counted is None:
+                # Too far behind to add the marks in here (`READ_MOST_MARKS`): the fold catches up.
+                return None
             if due:
                 self._check_behind(unique)
             return [counted[one.signature] for one in terms]
-        return await self._totals_writing(terms, unique)
+        self._ensure_behind(unique)
+        return None
 
-    async def _read(self, terms: Sequence[Term]) -> tuple[dict[str, Totals], bool, bool] | None:
+    def _watched(self, terms: Sequence[Term]) -> bool:
+        """Whether every column of the file these terms read is one a mark watches; a term that
+        reads another is walked every time, and said once."""
+        for term in terms:
+            if term.signature in self._checked_columns:
+                continue
+            missing = unwatched(term)
+            if missing:
+                log.warning("backlog.unwatched_column", columns=sorted(missing))
+                return False
+            self._checked_columns.add(term.signature)
+        return True
+
+    async def _read(
+        self, terms: Sequence[Term]
+    ) -> tuple[dict[str, Totals] | None, bool, bool] | None:
         """Each term's count by signature from one read snapshot, whether a fold is owed and
         whether a check is due; None when a term is not kept and built: the writer's path decides."""
         async with self._db.read() as connection:
             await connection.execute("BEGIN")
             try:
+                if await _too_far_behind(connection, terms):
+                    return None, True, False
                 return await _read_counts(connection, terms, int(self._clock()))
             finally:
                 await _out_of_the_snapshot(connection)
@@ -376,12 +526,19 @@ class StoredCounts:
         task.add_done_callback(self._builds.discard)
 
     async def _fold_pending(self) -> None:
+        """The marks a paced page per write, so a bulk write's marks never hold the writer long."""
+        pacer = PagePacer(_FOLD_FIRST_PAGE, most=_FOLD_MOST_PAGE, least=_FOLD_LEAST_PAGE)
         try:
             while self._to_fold and not self._stopped:
                 pending = list(self._to_fold.values())
                 self._to_fold.clear()
-                async with self._db.write() as connection:
-                    await self._fold(connection, pending)
+                more = True
+                while more and not self._stopped:
+                    async with self._db.write() as connection:
+                        began = time.monotonic()
+                        more = await self._fold(connection, pending, pacer.size)
+                    pacer.held((time.monotonic() - began) * 1000)
+                    await asyncio.sleep(pacer.pause)
         except Exception:
             # The marks stay, so the next fold takes them; a read meanwhile adds them in itself.
             log.exception("backlog.fold_stopped", terms=len(self._to_fold))
@@ -433,23 +590,26 @@ class StoredCounts:
                 log.warning("backlog.mismatch", kept=kept, walked=walked)
                 await _forget(connection, bit)
 
-    async def _totals_writing(
-        self, terms: Sequence[Term], unique: Sequence[Term]
-    ) -> list[Totals] | None:
-        """`totals` under the writer: a term to build, or one built since the snapshot."""
-        bits = await self._ensure(unique)
-        if bits is None:
-            return None
-        async with self._db.write() as connection:
-            if not await self._fold(connection, unique):
-                return None
-            rows = await connection.execute_fetchall(
-                _COUNTS_OF, (json.dumps(sorted(bits.values())),)
-            )
-            totals: dict[int, Totals] = {bit: {} for bit in bits.values()}
-            for row in rows:
-                totals[int(row["bit"])][str(row["kind"])] = int(row["n"])
-        return [totals[bits[one.signature]] for one in terms]
+    def _ensure_behind(self, terms: Sequence[Term]) -> None:
+        """Claim the terms the snapshot could not answer under the writer, never awaited: a term
+        to build is built from there, one built since the snapshot is folded from there."""
+        wanted = [one for one in terms if one.signature not in self._ensuring]
+        if not wanted or self._stopped:
+            return
+        self._ensuring |= {one.signature for one in wanted}
+        task = asyncio.create_task(self._ensure_now(wanted), name="backlog.ensure")
+        self._builds.add(task)
+        task.add_done_callback(self._builds.discard)
+
+    async def _ensure_now(self, terms: Sequence[Term]) -> None:
+        try:
+            if await self._ensure(terms) is not None:
+                self._fold_behind(terms)
+        except Exception:
+            # Nothing claimed stays half done: the next read asks again.
+            log.exception("backlog.ensure_stopped", terms=len(terms))
+        finally:
+            self._ensuring -= {one.signature for one in terms}
 
     async def _ensure(self, terms: Sequence[Term]) -> dict[str, int] | None:
         """Each term's bit; None once the terms not kept yet are being built."""
@@ -507,9 +667,11 @@ class StoredCounts:
         finally:
             self._building -= signatures
 
-    async def _fold(self, connection: Connection, terms: Sequence[Term]) -> bool:
-        """Every file marked since each term was last read, evaluated again for it. False when a
-        term was given up meanwhile to another reader's."""
+    async def _fold(self, connection: Connection, terms: Sequence[Term], most: int) -> bool:
+        """At most `most` of the files marked since each term was last read, evaluated again for
+        it, in the order they were marked, and the term folded to the last of them. True while
+        marks are left; False once none are, or when a term was given up meanwhile to another
+        reader's, which folds nothing."""
         (clock,) = await connection.execute_fetchall(_NOW, ())
         top = int(clock[0])
         rows = await connection.execute_fetchall(
@@ -521,25 +683,26 @@ class StoredCounts:
         groups: dict[int, list[Term]] = {}
         for one in terms:
             groups.setdefault(int(by_term[one.signature]["folded_to"]), []).append(one)
+        more = False
+        asked = int(self._clock())
         for folded_to, group in groups.items():
-            if folded_to >= top:
-                continue
-            ids = [
-                str(row["asset_id"])
-                for row in await connection.execute_fetchall(_MOVED_SINCE, (folded_to,))
-            ]
-            statement, params = _evaluating(_EVALUATE, group)
             order = [int(by_term[one.signature]["bit"]) for one in group]
-            for start in range(0, len(ids), _FOLD_PER_STATEMENT):
-                page = ids[start : start + _FOLD_PER_STATEMENT]
-                evaluated = await connection.execute_fetchall(
-                    statement, (*params, json.dumps(page))
-                )
-                await _apply(connection, page, evaluated, order)
-        every = json.dumps([int(row["bit"]) for row in rows])
-        await connection.execute(_FOLDED, (top, int(self._clock()), every))
+            to = top
+            if folded_to < top:
+                marked = list(await connection.execute_fetchall(_MOVED_PAGE, (folded_to, most)))
+                ids = [str(row["asset_id"]) for row in marked]
+                if len(ids) >= most:
+                    to, more = int(marked[-1]["seq"]), True
+                statement, params = _evaluating(_EVALUATE, group)
+                for start in range(0, len(ids), _FOLD_PER_STATEMENT):
+                    page = ids[start : start + _FOLD_PER_STATEMENT]
+                    evaluated = await connection.execute_fetchall(
+                        statement, (*params, json.dumps(page))
+                    )
+                    await _apply(connection, page, evaluated, order)
+            await connection.execute(_FOLDED, (to, asked, json.dumps(order)))
         await connection.execute(_PRUNE, ())
-        return True
+        return more
 
 
 async def _out_of_the_snapshot(connection: Connection) -> None:
@@ -619,6 +782,20 @@ async def _read_counts(
             known.update(dict.fromkeys(fold.dropped))
     counted = {key: {kind: n for kind, n in totals[bit].items() if n} for key, bit in bits.items()}
     return counted, behind, due
+
+
+async def _too_far_behind(connection: Connection, terms: Sequence[Term]) -> bool:
+    """Whether more than `READ_MOST_MARKS` files are marked since the least folded of these
+    terms. The clock moves once per mark, so a gap within the bound needs no count of the marks."""
+    (row,) = await connection.execute_fetchall(
+        _LEAST_FOLDED, (json.dumps([one.signature for one in terms]),)
+    )
+    if row["folded_to"] is None or int(row["seq"]) - int(row["folded_to"]) <= READ_MOST_MARKS:
+        return False
+    (marked,) = await connection.execute_fetchall(
+        _MARKED_UP_TO, (int(row["folded_to"]), READ_MOST_MARKS + 1)
+    )
+    return int(marked["n"]) > READ_MOST_MARKS
 
 
 async def _known(

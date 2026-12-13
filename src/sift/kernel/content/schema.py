@@ -14,7 +14,7 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 37
+CONTENT_VERSION = 39
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -299,13 +299,22 @@ _START_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_assets_print_version ON assets(fingerprint_version)",
 )
 
+#: An update of a file marks it only when a column a count reads changes: a scan writing a file it
+#: already knows (`identity = excluded.identity`) leaves no mark for every press to fold.
+_MARK_ASSETS = backlog.marks("assets", "id", watched=backlog.COUNTED_ASSET_COLUMNS)
+
+#: A rebuilt picture or a verdict filed again marks the file only when a column a count reads
+#: changes: a pass redoing a file it already finished leaves no mark for every press to fold.
+_MARK_DERIVATIVES = backlog.marks("derivatives", watched=("asset_id", "kind", "recipe_version"))
+_MARK_VERDICTS = backlog.marks("file_verdicts", watched=("asset_id", "product", "transient"))
+
 #: Content version 31: the passes' counts as rows, and the marks each file write leaves for them.
 _BACKLOG = (
     *backlog.TABLES,
-    *backlog.marks("assets", "id"),
+    *_MARK_ASSETS,
     *backlog.marks("asset_locations", watched=("status", "asset_id", "root_id")),
-    *backlog.marks("derivatives"),
-    *backlog.marks("file_verdicts"),
+    *_MARK_DERIVATIVES,
+    *_MARK_VERDICTS,
 )
 
 #: Content version 33: the present copies of each file and their sizes, so the copies totals read
@@ -580,6 +589,18 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     # Each file held in the folder row its path names; the files left outside one are linked
     # behind the start (`library.relink_in_background`).
     (37, FOLDER_TRIGGER_STATEMENTS),
+    # A file is marked only when a column a count reads changes (`backlog.COUNTED_ASSET_COLUMNS`).
+    (38, ("DROP TRIGGER IF EXISTS backlog_assets_moved", _MARK_ASSETS[2])),
+    # The same narrowing for the pictures made and the verdicts filed.
+    (
+        39,
+        (
+            "DROP TRIGGER IF EXISTS backlog_derivatives_moved",
+            _MARK_DERIVATIVES[2],
+            "DROP TRIGGER IF EXISTS backlog_file_verdicts_moved",
+            _MARK_VERDICTS[2],
+        ),
+    ),
 )
 
 

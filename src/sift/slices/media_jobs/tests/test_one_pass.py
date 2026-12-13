@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel import media
+from sift.kernel import media, media_seek
 from sift.kernel import sampling as sampler
 from sift.kernel import subprocess as kernel_subprocess
 from sift.kernel.config import Settings
@@ -23,6 +23,7 @@ from sift.kernel.content import (
     Ingested,
     perceptual,
 )
+from sift.kernel.log import JobCost, costing
 from sift.kernel.media import FileFacts, Source
 from sift.slices.media_jobs import ffmpeg, fingerprints, jobs, one_pass, tuning
 from sift.slices.media_jobs.tests.conftest import VIDEO_SECONDS
@@ -476,3 +477,70 @@ async def test_the_plan_divides_the_running_time_the_ask_divides(
         if isinstance(one, media.FrameFiles)
     ]
     assert [one.moments for one in rounded] != [one.moments for one in asked]
+
+
+# --- seeking once for every product --------------------------------------------------------------
+
+
+def _seek_ask(filters: str, side: int, *seconds: float) -> media.RawFrames:
+    return media.RawFrames(
+        moments=tuple(media.Moment(seek=("-ss", f"{one:.3f}")) for one in seconds),
+        filters=filters,
+        pixel_format="rgb24",
+        frame_bytes=side * side * 3,
+    )
+
+
+async def _slow(_path: Path) -> media.ReadRates | None:
+    return media.ReadRates(decode_fps=1.0, seek_seconds=0.001)
+
+
+async def test_where_seeking_is_cheaper_each_moment_is_seeked_once_for_every_product(
+    video: Path,
+    ingested_video: Ingested,
+    content_store: ContentStore,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two products sharing moments: one launch reads both, each its own seek's very pixels."""
+    await content_store.record_probe(
+        ingested_video.asset.id, width=320, height=240, duration_ms=VIDEO_SECONDS * 1000
+    )
+    small = _seek_ask("scale=16:16", 16, 1.0, 2.0, 3.0)
+    large = _seek_ask("scale=32:32:flags=bilinear", 32, 2.0, 3.0, 4.0)
+    own = [
+        await media.raw_moments(
+            video,
+            ask.moments,
+            filters=ask.filters,
+            pixel_format="rgb24",
+            frame_bytes=ask.frame_bytes,
+            settings=settings,
+            time_limit=60,
+        )
+        for ask in (small, large)
+    ]
+    reader = one_pass.OnePassReader(content_store, settings=settings, rates=_slow)
+    cost = JobCost()
+    with costing(cost):
+        async with reader.prepared(ingested_video.asset.id, [Planned(small), Planned(large)]):
+            prepared = media._PREPARED.get()
+            assert prepared is not None
+            for ask, alone in zip((small, large), own, strict=True):
+                found = prepared.raw(video, ask.moments, filters=ask.filters, pixel_format="rgb24")
+                assert found == alone and None not in alone
+    # One open of the file for both; its stream was read with the products' own seeks above.
+    assert cost.opens == 1
+
+    # One ask alone seeks as before; a refused seek leaves the products to seek.
+    async with reader.prepared(ingested_video.asset.id, [Planned(small)]):
+        assert media._PREPARED.get() is None
+
+    async def refuses(*_args: Any, **_kwargs: Any) -> Any:
+        raise media.FFmpegError("the decoder gave up")
+
+    monkeypatch.setattr(media_seek, "seek_once", refuses)
+    with capture_logs() as logs:
+        async with reader.prepared(ingested_video.asset.id, [Planned(small), Planned(large)]):
+            assert media._PREPARED.get() is None
+    assert any(entry["event"] == "media_jobs.one_pass.seek_refused" for entry in logs)

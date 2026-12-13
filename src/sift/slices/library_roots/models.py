@@ -76,6 +76,28 @@ class RootRejectionsView(Wire):
     root_name: str
     rejections: list[RejectionView]
     rejections_total: int = 0
+    #: How many of `rejections_total` were removed from Sift, for the press that brings them back.
+    removed_total: int = 0
+
+
+class SkippedFile(Wire):
+    """One file under Skipped, by its folder and its path there."""
+
+    root_id: str
+    rel_path: str
+
+
+class BringBack(Wire):
+    """Files to bring back: the ones named, or every file removed from Sift."""
+
+    files: list[SkippedFile] = Field(default_factory=list, max_length=500)
+    every_removed: bool = False
+
+
+class BroughtBack(Wire):
+    """How many files the next scan looks at again."""
+
+    brought_back: int
 
 
 class QuarantineView(Wire):

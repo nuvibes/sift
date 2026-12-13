@@ -595,7 +595,7 @@
 		{ "pattern": "\\b[Tt]here is\\b(?!\\s*(?:not\\b|[.,;:!?)]|$)|\\s+(?:in|on|at|here|there|now|from|for|to|with|of)\\s*(?:[.,;:!?)]|$))", "case": true, "instead": "there's", "example": "There is nothing to review" }
 	],
 
-	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, one pronoun standing for two things, a sentence too long to take in at once. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
+	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, one pronoun standing for two things, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
 	"phrasing": [
 		{ "pattern": "\\btak(?:e|es|en|ing) (?:it |them |this |that )?out\\b", "instead": "the act's own verb: Remove, Send, Export, Share", "example": "Press one again to take it out." },
 		{ "pattern": "\\b(?:go|goes|going|went|gone) out\\b", "instead": "the act's own verb: Send, Export, Share, Swap", "example": "How it goes out" },

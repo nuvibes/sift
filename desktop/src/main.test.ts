@@ -1689,7 +1689,7 @@ describe("the door at start", () => {
     expect(fs.readFileSync(path.join(home, "door.json"), "utf8")).toContain("true");
   });
 
-  it("loads the library at once when its server says there is nobody to sign in yet", async () => {
+  it("loads the library immediately when its server says there is nobody to sign in yet", async () => {
     scene.answers.push(needsSetup(true));
     const electron = await boot({ mode: "standalone", ...LIBRARY, libraries: KNOWN }, atHome);
 
