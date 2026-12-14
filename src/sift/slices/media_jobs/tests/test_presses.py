@@ -159,6 +159,12 @@ class _Book:
         assert isinstance(left, float | int)
         self.left[family.value] = float(left)
 
+    def row(self, *_args: object, **_named: object) -> None:
+        return None
+
+    def open_run(self, _family: object) -> None:
+        return None
+
 
 async def test_a_press_alone_is_priced_from_its_own_rows_never_the_librarys_owed_files() -> None:
     """Identify's library owes 2,500 files and nothing of it is queued; forty files are pressed

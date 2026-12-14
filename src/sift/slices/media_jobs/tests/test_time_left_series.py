@@ -49,7 +49,7 @@ async def test_each_family_says_its_own_time_and_calculating_while_the_walk_coun
     assert {family: round(one["said"] or 0) for family, one in scored.items()} == {
         "scan": 56,
         "generate": 19,
-        "fingerprint": 54,
+        "fingerprint": 56,
         "identify": 56,
         "semantic": 56,
     }
@@ -62,7 +62,7 @@ async def test_each_family_says_its_own_time_and_calculating_while_the_walk_coun
     # times the low at the median minute.
     assert all((one["width"] or 0) <= 3 for one in scored.values())
     # The passes with a window each say their own: on that day every one said the same; replayed,
-    # none share a window at any of 335 reads.
+    # none share a window at any of 342 reads.
     windows: dict[float, dict[str, tuple[int | None, int | None]]] = {}
     for one in said:
         if one.family != "scan" and one.slow:
@@ -72,4 +72,4 @@ async def test_each_family_says_its_own_time_and_calculating_while_the_walk_coun
         for mine in windows.values()
         if {"fingerprint", "identify", "semantic"} <= set(mine)
     ]
-    assert len(three) == 335 and sum(len(one) < 3 for one in three) == 0
+    assert len(three) == 342 and sum(len(one) < 3 for one in three) == 0

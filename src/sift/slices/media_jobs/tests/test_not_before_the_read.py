@@ -126,6 +126,12 @@ class _Book:
         self.kinds[family.value] = dict(kinds or {})
         return Estimate(quick_seconds=int(left), slow_seconds=int(left), items=100, at_once=1)
 
+    def row(self, *_args: object, **_named: object) -> None:
+        """A row's words are not written down here."""
+
+    def open_run(self, _family: Family) -> None:
+        """No run is open here."""
+
 
 def _first_import() -> dict[str, KindOfWork]:
     """The admin's screen at minute 48: 23,167 files read in and lacking their work."""
@@ -203,13 +209,21 @@ async def test_a_product_switched_off_is_given_no_unread_files() -> None:
     assert book.left["generate"] == 23167 + 10
 
 
-def test_the_running_read_names_what_sets_its_pace() -> None:
-    read = _family("Scan", waiting=20, quick=30, slow=60).model_copy(update={"outstanding": 1})
+def test_the_share_is_named_on_each_pass_with_a_task_running_and_on_no_other() -> None:
+    read = _family("Scan", waiting=20, quick=30, slow=60).model_copy(
+        update={"outstanding": 1, "running": 1}
+    )
     said = "Reading is limited by the network share that holds Films."
 
     assert not_known_yet({"scan": read}, uncounted=0, pace=said)["scan"].pace == said
-    idle = read.model_copy(update={"outstanding": 0})
+    idle = read.model_copy(update={"outstanding": 0, "running": 0})
     assert not_known_yet({"scan": idle}, uncounted=0, pace=said)["scan"].pace is None
+    # Work waiting with nothing of it running reads nothing from the share: no blame.
+    held = read.model_copy(update={"outstanding": 11, "running": 0})
+    assert not_known_yet({"scan": held}, uncounted=0, pace=said)["scan"].pace is None
+    making = _family("Generate", waiting=9, quick=30, slow=60).model_copy(update={"running": 3})
+    answer = not_known_yet({"scan": held, "generate": making}, uncounted=0, pace=said)
+    assert (answer["scan"].pace, answer["generate"].pace) == (None, said)
 
 
 def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
@@ -221,6 +235,9 @@ def test_while_a_folder_is_uncounted_no_row_says_a_time() -> None:
         CALCULATING_THE_COUNT,
     )
     assert answer["generate"].time_unknown == CALCULATING_THE_COUNT
+    waiting = blank.model_copy(update={"reason": "Waiting for Generate."})
+    kept = not_known_yet({"scan": read, "identify": waiting}, uncounted=2)["identify"]
+    assert (kept.reason, kept.time_unknown) == ("Waiting for Generate.", None)
 
 
 def test_a_pass_with_no_row_is_left_out_while_a_folder_is_uncounted() -> None:
@@ -252,6 +269,8 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
         (films,): "Films",
         (shows, "/disk/Local", films): "Films and Shows",
         (trips, films, shows): "Films, Shows and Trips",
+        # Past three, two named and the rest counted: never a list of every folder.
+        (trips, films, shows, "/nas/Zoo", "/nas/Art"): "Art, Films and 3 more",
     }
     for where, folders in named.items():
         said = await ROUTER._paced_by(_Folders(*where))
@@ -259,8 +278,9 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
     assert await ROUTER._paced_by(_Folders("/disk/Local")) is None
     given = {"nas": {"remote": True, "achieved_mb_per_second": 23.04}}
     monkeypatch.setattr(ROUTER.lanes, "installed", lambda: SimpleNamespace(readings=lambda: given))
+    # The share's own count leaves out what the tools read through it: no figure is said.
     said = await ROUTER._paced_by(_Folders(films))
-    assert said == "Reading is limited by the network share that holds Films: 23.04 MB/s."
+    assert said == "Reading is limited by the network share that holds Films."
 
 
 def test_a_pass_whose_task_is_not_registered_keeps_its_own_runs(

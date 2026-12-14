@@ -73,7 +73,6 @@ function family(over: Partial<Family>): Family {
 		],
 		task: 'identify',
 		time_unknown: null,
-		calculating_seconds: null,
 		pace: null,
 		for_task: null,
 		failed: 0,

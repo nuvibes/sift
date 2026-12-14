@@ -340,7 +340,7 @@ describe('sayWindow', () => {
 	/* The shapes the rule names, each from the bounds that should produce it. */
 	it('says a window in words, rounded out to a step that grows with the wait', () => {
 		expect(sayWindow(20, 50)).toBe('under a minute');
-		expect(sayWindow(70, 4 * MINUTE)).toBe('a few minutes');
+		expect(sayWindow(70, 4 * MINUTE)).toBe('under 5 minutes');
 		expect(sayWindow(12 * MINUTE, 12 * MINUTE)).toBe('about 10 to 15 minutes');
 		expect(sayWindow(33 * MINUTE, 44 * MINUTE)).toBe('about 30 to 45 minutes');
 		expect(sayWindow(4 * MINUTE, 50 * MINUTE)).toBe('under 50 minutes');
@@ -349,7 +349,7 @@ describe('sayWindow', () => {
 		expect(sayWindow(40 * MINUTE, 55 * MINUTE)).toBe('about 40 to 55 minutes');
 		expect(sayWindow(40 * MINUTE, 58 * MINUTE)).toBe('about 40 minutes to an hour');
 		expect(sayWindow(HOUR, HOUR)).toBe('about an hour');
-		expect(sayWindow(2.2 * HOUR, 4.6 * HOUR)).toBe('a few hours');
+		expect(sayWindow(2.2 * HOUR, 4.6 * HOUR)).toBe('about 2 to 5 hours');
 		expect(sayWindow(100 * MINUTE, 130 * MINUTE)).toBe('about 1 to 3 hours');
 		expect(sayWindow(18 * HOUR, 26 * HOUR)).toBe('about 18 to 27 hours');
 		expect(sayWindow(2.5 * DAY, 2.9 * DAY)).toBe('about 2 to 3 days');

@@ -174,7 +174,8 @@ async def test_a_pass_with_no_pace_of_its_own_yet_is_measuring_not_priced_at_the
         answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
     generate = answer["generate"]
     assert (generate.quick_seconds, generate.slow_seconds) == (None, None)
-    assert generate.time_unknown == MEASURING
+    # Nothing of its own has finished: it waits for its first files, with no clock.
+    assert generate.time_unknown == pooled.FIRST_FILES
     said = {one["family"]: one for one in logs if one["event"] == "ledger.said"}
     # The read's own 2,000 s go on the pass's line, the input it will be priced against.
     assert (said["generate"]["read"], said["generate"]["work"]) == (2000, 100)
@@ -215,7 +216,11 @@ async def test_before_the_read_has_a_pace_every_row_says_measuring(temp_db: Data
     )
     for key in ("scan", "generate"):
         row = answer[key]
-        assert (row.quick_seconds, row.slow_seconds, row.time_unknown) == (None, None, MEASURING)
+        assert (row.quick_seconds, row.slow_seconds, row.time_unknown) == (
+            None,
+            None,
+            pooled.FIRST_FILES,
+        )
     assert await _said(temp_db) == []
 
 
@@ -284,7 +289,29 @@ async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
     stalled = _answer()
     stalled["scan"] = stalled["scan"].model_copy(update={"running": 0})
     alone = await _priced_together(stalled, WORK, KINDS, book, 4, False)
-    assert alone["generate"].time_unknown == MEASURING
+    assert alone["generate"].time_unknown == pooled.FIRST_FILES
+
+
+async def test_a_pass_with_nothing_to_do_or_behind_others_is_no_stall(temp_db: Database) -> None:
+    """A rescan that found nothing has no files waiting: it is not said, nor scored, to stall. A
+    pass whose turn others' tasks hold keeps its range; alone, the same gap is a stall."""
+    book = await _book(temp_db, scan=2.0, generate=0.5)
+    for family in (Family.SCAN, Family.GENERATE):
+        run = book.open_run(family)
+        assert run is not None and run.last_done is not None
+        run.last_done -= 200
+    answer = _answer()
+    answer["scan"] = answer["scan"].model_copy(update={"running": 0, "waiting": 0})
+    answer["generate"] = answer["generate"].model_copy(update={"running": 0})
+    answer["identify"] = _row("Identify", ["facing"], 50, outstanding=6, running=6)
+    answer = await _priced_together(answer, WORK, KINDS, book, 6, False)
+    assert answer["scan"].time_unknown != STALLED
+    assert answer["generate"].time_unknown != STALLED
+    alone = _answer()
+    alone["generate"] = alone["generate"].model_copy(update={"running": 0})
+    alone["scan"] = alone["scan"].model_copy(update={"running": 0, "waiting": 0})
+    alone = await _priced_together(alone, WORK, KINDS, book, 6, False)
+    assert alone["generate"].time_unknown == STALLED
 
 
 @pytest.mark.parametrize(
@@ -356,15 +383,35 @@ def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
     assert ("face_scan", "image") not in pooled._carried_prices(own, {Family.IDENTIFY: row}, work)
 
 
-async def test_a_pass_still_measuring_says_how_long_until_it_has_a_time(temp_db: Database) -> None:
-    # A quarter minute's work and 5 items: 105 s more for two minutes, at that pace 45 for 20.
+async def test_a_pass_still_measuring_says_so_with_no_clock(temp_db: Database) -> None:
+    # Nothing finished yet: it waits for the first files; 5 items in a quarter minute: measuring.
     book = await _book(temp_db, scan=0.1)
+    answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
+    assert answer["generate"].time_unknown == pooled.FIRST_FILES
     throughput = book.throughput(Family.GENERATE)
     throughput.busy(time.monotonic(), 15.0)
     throughput.done(time.monotonic(), 5, 0, 15.0)
     answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
-    generate = answer["generate"]
-    assert (generate.time_unknown, generate.calculating_seconds) == (MEASURING, 105)
+    assert answer["generate"].time_unknown == MEASURING
+    assert "calculating_seconds" not in answer["generate"].model_dump()
+
+
+async def test_a_running_pass_whose_figure_drops_out_keeps_its_range(temp_db: Database) -> None:
+    """Identify showed "About 3 to 6 hours", then a poll priced nothing (its rate between windows):
+    the range stays, counted down, never Calculating; a pass running nothing has none to keep."""
+    book = await _book(temp_db)
+    now = time.monotonic()
+    pooled._STEADY.show(Family.GENERATE, now, 12_000.0, 20_000.0)
+    answer = _answer()
+    pooled._shown(
+        answer, Family.GENERATE, answer["generate"], pooled.Priced(None, False), now + 5, book
+    )
+    kept = answer["generate"]
+    assert (kept.quick_seconds, kept.slow_seconds, kept.time_unknown) == (11_995, 19_995, None)
+    idle = answer["generate"].model_copy(update={"running": 0})
+    pooled._shown(answer, Family.GENERATE, idle, pooled.Priced(None, False), now + 5, book)
+    assert answer["generate"].quick_seconds is None
+    assert answer["generate"].time_unknown == pooled.FIRST_FILES
 
 
 async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_scored(
@@ -381,7 +428,9 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
     # With no range shown yet: Calculating until the count lands.
     pooled._STEADY.forget(Family.GENERATE)
     fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
-    assert (fresh["generate"].time_unknown, fresh["generate"].calculating_seconds) == (MEASURING, 3)
+    # The words a priced row with no range says (`_calculating`), with no clock.
+    assert fresh["generate"].time_unknown == pooled._calculating(book, Family.GENERATE)
+    assert fresh["generate"].time_unknown == MEASURING
 
 
 def _counts(**hours: tuple[dict[str, int], float] | None) -> SimpleNamespace:
@@ -438,11 +487,16 @@ def test_the_work_left_of_a_carried_run_is_priced_over_the_minutes_its_pace_is()
     ledger: Any = SimpleNamespace(rate=rate)
     worked = pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, 1800.0)
     assert worked / 6.0 == pytest.approx(1800 / 5.4)
-    # The files' rate read over the span the pace of this much work is read over.
-    assert calls == [(time_left.ITEMS, time_left.rate_over(1200.0))]
+    # Tasks a second, not products (two to a file here), over the span the pace is read over.
+    assert calls[0] == (time_left.TASKS, time_left.rate_over(1200.0))
     assert pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, None) == 7200.0
     nothing: Any = SimpleNamespace(rate=lambda *_args: None)
     assert pooled._same_window(nothing, Family.IDENTIFY, 7200.0, 6.0, 1800.0) == 7200.0
+    # 2,868 files wait for the carrier: never less than they take, however few products are left.
+    carried = pooled._same_window(ledger, Family.IDENTIFY, 600.0, 6.0, None, 2868.0)
+    assert carried == pytest.approx(600.0 + 6.0 * 2868 / 5.4)
+    more = pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, 1800.0, 10.0)
+    assert more == pytest.approx(worked + 6.0 * 10 / 5.4)
 
 
 def test_only_a_going_carriers_files_of_one_kind_are_counted_as_tasks(
@@ -458,3 +512,146 @@ def test_only_a_going_carriers_files_of_one_kind_are_counted_as_tasks(
     assert pooled._tasks_left(own, row, {}) is None, "no carrier going: items keep prices"
     mixed = {**own, ("face_scan", "video"): 10.0}
     assert pooled._tasks_left(mixed, row, going) is None, "two kinds keep prices by kind"
+    # 2,868 files wait for the carrier, most of them for products of no type of this pass: the
+    # pass ends when they do, not after its own 1,800.
+    many = {"identify_file": KindOfWork(done=0, outstanding=5, failed=0, waiting=2868)}
+    assert pooled._carried_left(row, many) == 2868.0
+    assert pooled._carried_left(row, going) is None
+    # Past the files the pass's own items wait in: those are priced already.
+    assert pooled._carried_left(row, many, own) == 2868.0 - 1800.0
+    assert pooled._carried_left(row, many, {("face_scan", "image"): 3000.0}) is None
+
+
+def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Generate 600 worker seconds left, Identify 1,800, the read 900 that comes first: Generate
+    ends between the read and its own (every worker its own) and all three (Identify first). The
+    read keeps its own pricing, a stopped pass and one with no tasks add nothing, a pass alone has
+    no bounds, and a pool with a worker idle none."""
+    monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
+    minute = time.monotonic() // 60 - 2
+    held = {Family.GENERATE: [[minute, 60.0, 0.0, 0.0, 3600.0, 0.0]]}
+
+    def throughput(family: Family) -> SimpleNamespace:
+        found = time_left.Throughput()
+        found._minutes.extend(held.get(family, []))
+        return SimpleNamespace(worked_over=lambda now, over: found.worked_over(now, over))
+
+    ledger: Any = SimpleNamespace(throughput=throughput, rate=lambda family, of: None)
+    rows = {
+        Family.SCAN: _row("Scan", ["probe"], 10, outstanding=2),
+        Family.GENERATE: _row("Generate", ["thumbnail"], 10, outstanding=2),
+        Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2),
+        Family.FINGERPRINT: _row("Fingerprint", ["fingerprint_file"], 10, outstanding=0),
+    }
+    figs = {
+        Family.SCAN: pooled.Priced(5.0, False, work=900.0),
+        Family.GENERATE: pooled.Priced(50.0, False, work=600.0),
+        Family.IDENTIFY: pooled.Priced(None, False, work=1800.0),
+        Family.FINGERPRINT: pooled.Priced(9.0, False, work=99.0),
+    }
+    assert pooled._bounds(rows, figs, (), ledger, workers=99) == {}, "a worker idle"
+    found = pooled._bounds(rows, figs, (), ledger, workers=1)
+    span = time.monotonic() - minute * 60
+    rate = 3600.0 / span
+    assert found[Family.GENERATE] == pytest.approx((1500 / rate, 3300 / rate), rel=1e-3)
+    assert found[Family.IDENTIFY] == pytest.approx((2700 / rate, 3300 / rate), rel=1e-3)
+    assert set(found) == {Family.GENERATE, Family.IDENTIFY}
+    assert pooled._bounds(rows, figs, (Family.IDENTIFY,), ledger, workers=1) == {}, "alone"
+    ledger.rate = lambda family, of: SimpleNamespace(per_second=1.0)
+    half = KindOfWork(done=0, outstanding=2, failed=0, waiting=300, total=300)
+    two = rows | {Family.IDENTIFY: _row("Identify", ["face_scan", "face_crop"], 10, outstanding=2)}
+    capped = pooled._bounds(
+        two, figs, (), ledger, set(Family), {"face_scan": half, "face_crop": half}, 1
+    )
+    # Identify's 600 tasks, 300 of each type, at its 1 worker second a task, not its 1,800.
+    assert capped[Family.IDENTIFY] == pytest.approx((1500 / rate, 2100 / rate), rel=1e-3)
+    held.clear()
+    assert pooled._bounds(rows, figs, (), ledger, workers=1) == {}, "nothing finished: no rate"
+
+
+def test_the_pool_is_the_bound_only_while_no_worker_sat_idle() -> None:
+    """Six workers busy over ten minutes make it the bound; it stays while no worker sat idle a
+    whole minute, that ends it, and ten busy minutes bring it back."""
+    busy = {pooled.POOL_OVER: 6.0, pooled.IDLE_FOR: 6.0}
+
+    def throughput(family: Family) -> SimpleNamespace:
+        mine = family is Family.GENERATE
+        return SimpleNamespace(
+            worked_over=lambda now, over: (busy[over] * 60 if mine else 0.0, 60.0)
+        )
+
+    ledger: Any = SimpleNamespace(throughput=throughput)
+    assert pooled._pool_is_the_bound(ledger, 0.0, 6)
+    busy[pooled.POOL_OVER] = 3.0
+    assert pooled._pool_is_the_bound(ledger, 0.0, 6), "the last minute busy"
+    busy[pooled.IDLE_FOR] = 5.5
+    assert pooled._pool_is_the_bound(ledger, 0.0, 6), "half a worker's minute idle"
+    busy[pooled.IDLE_FOR] = 5.0
+    assert not pooled._pool_is_the_bound(ledger, 0.0, 6), "a worker's whole minute idle"
+    busy[pooled.IDLE_FOR] = 6.0
+    assert not pooled._pool_is_the_bound(ledger, 0.0, 6), "ten busy minutes to come back"
+    busy[pooled.POOL_OVER] = 6.0
+    assert pooled._pool_is_the_bound(ledger, 0.0, 6)
+    assert not pooled._pool_is_the_bound(ledger, 0.0, 0), "no pool"
+
+
+def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() -> None:
+    """Pace and tasks a second read over two windows priced 3,000 worker seconds for 1,000 tasks
+    while its tasks cost 2 worker seconds each: 2,000. Under its cost, or with nothing to read,
+    its own figure stands."""
+    rates = {time_left.WORK: 6.0, time_left.TASKS: 3.0}
+    ledger: Any = SimpleNamespace(
+        rate=lambda family, of: SimpleNamespace(per_second=rates[of]) if of in rates else None
+    )
+    priced = pooled.Priced(None, False, work=3000.0)
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced, 1000) == 2000.0
+    assert (
+        pooled._at_its_cost(ledger, Family.IDENTIFY, priced._replace(work=1500.0), 1000) == 1500.0
+    )
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced, 0) == 3000.0
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced._replace(work=None), 1000) == 0.0
+    rates[time_left.TASKS] = 0.0
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced, 1000) == 3000.0
+    rates.clear()
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced, 1000) == 3000.0
+
+
+def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two minutes from its first figure, and the clock starts again once it has no work. A pass
+    not settled beside one that is adds its files at the settled pass's cost a task."""
+    monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
+    rows = {
+        Family.GENERATE: _row("Generate", ["thumbnail"], 10, outstanding=2, running=2),
+        Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2),
+    }
+    figs = {
+        Family.GENERATE: pooled.Priced(50.0, False, work=600.0, files=300),
+        Family.IDENTIFY: pooled.Priced(None, False, work=1800.0, files=100),
+    }
+    assert pooled._settled(rows, figs, 1000.0) == set()
+    assert pooled._settled(rows, figs, 1119.0) == set()
+    assert pooled._settled(rows, figs, 1120.0) == {Family.GENERATE}
+    # Identify, priced while it waits its turn, starts no clock until its tasks run.
+    figs[Family.IDENTIFY] = pooled.Priced(90.0, False, work=1800.0, files=100)
+    assert pooled._settled(rows, figs, 1150.0) == {Family.GENERATE}
+    assert pooled._settled(rows, figs, 1300.0) == {Family.GENERATE}
+    rows[Family.GENERATE] = rows[Family.GENERATE].model_copy(update={"outstanding": 0})
+    assert pooled._settled(rows, figs, 1200.0) == set()
+    figs[Family.IDENTIFY] = pooled.Priced(None, False, work=1800.0, files=100)
+    minute = time.monotonic() // 60 - 2
+    found = time_left.Throughput()
+    found._minutes.append([minute, 60.0, 0.0, 0.0, 3600.0, 0.0])
+    ledger: Any = SimpleNamespace(
+        throughput=lambda family: found if family is Family.GENERATE else time_left.Throughput(),
+        rate=lambda family, of: None,
+    )
+    rate = 3600.0 / (time.monotonic() - minute * 60)
+    monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
+    both = rows | {Family.GENERATE: rows[Family.IDENTIFY]}
+    bounds = pooled._bounds(both, figs, (), ledger, workers=1)
+    # Identify's 100 files at Generate's 2 worker seconds a file, not its unsettled 1,800.
+    assert bounds[Family.GENERATE] == pytest.approx((600 / rate, 800 / rate), rel=1e-3)

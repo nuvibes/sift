@@ -70,13 +70,10 @@
 	let generation = 0;
 	/* Activity's rows: a stage's time is the one Activity's Time left states. */
 	const activity = new Queue();
-	let now = $state(Math.floor(Date.now() / 1000));
 
 	onMount(() => {
 		void load();
 		void taskList.ensure();
-		const clock = setInterval(() => (now = Math.floor(Date.now() / 1000)), 1000);
-		return () => clearInterval(clock);
 	});
 
 	/* As work moves, the counts and the time beside them move with it. */
@@ -145,7 +142,7 @@
 		const parts = missing.map(
 			(row) => `${row.files.toLocaleString()} ${naming(row.label, row.files)}`
 		);
-		const about = stageTime(activity.page, products, now);
+		const about = stageTime(activity.page, products);
 		if (about === null) return `${parts.join(', ')}.`;
 		// A sentence of the pass's own (Calculating, or why it stopped) rather than a range.
 		if (/^[A-Z]/.test(about)) return COPY.untimed(parts.join(', '), about);

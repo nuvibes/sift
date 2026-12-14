@@ -184,8 +184,16 @@
 						? () => togglePass(line.pass.id)
 						: undefined}
 					toggleLabel="the kinds of {one.title}"
+					expansion={line.kind === 'pass' && line.pass.pace && !phoneWidth.yes
+						? paceLine
+						: undefined}
 					{compact}
 				/>
+				<!-- What sets the pace, on a line of the row's own under its cells: a sentence
+				     that names a share is never squeezed into the Time left column. -->
+				{#snippet paceLine()}
+					{#if line.kind === 'pass'}<span class="pass-pace">{line.pass.pace}</span>{/if}
+				{/snippet}
 				<!-- Run now, the task's own press; on a pass its pause and cancel after it. -->
 				{#snippet lineActions()}
 					<span class="row-actions">
@@ -214,6 +222,7 @@
 							>{@render nowWord()}{@render timeLeft()}{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}</span
 						>
 						{#if line.kind === 'pass'}{@render passBar()}{/if}
+						{#if line.kind === 'pass' && line.pass.pace}{@render paceLine()}{/if}
 					</span>
 				{/snippet}
 				{#snippet title()}<span class="pass-title">{one.title}</span>{/snippet}
@@ -337,6 +346,14 @@
 		color: var(--sift-bad-text);
 		text-decoration: underline dotted;
 		text-underline-offset: 0.15em;
+	}
+
+	/* The row's own line under its cells: what sets its pace, quiet, and clear of the next row. */
+	.pass-pace {
+		display: block;
+		padding-block-end: var(--space-2);
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	/* Words, so left: right-aligned sentences of different lengths have a ragged left edge. */

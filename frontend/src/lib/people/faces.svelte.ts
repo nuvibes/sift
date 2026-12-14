@@ -540,17 +540,15 @@ class Sweep {
 	/* Activity's rows, read while the scan runs, and the moment they were last asked for. */
 	#activity = new Queue();
 	#askedAt = 0;
-	#now = $state(Date.now() / 1000);
 
 	/** How long is left as Activity's Time left says it for faces: a range, or Calculating. */
 	get timeLeft(): string {
-		return stageTime(this.#activity.page, ['faces'], this.#now) ?? CALCULATING_FIRST_FILES;
+		return stageTime(this.#activity.page, ['faces']) ?? CALCULATING_FIRST_FILES;
 	}
 
 	/* Read Activity's rows again, at most every few seconds. */
 	async #measure(): Promise<void> {
 		const now = Date.now();
-		this.#now = now / 1000;
 		if (now - this.#askedAt < MEASURE_EVERY) return;
 		this.#askedAt = now;
 		await this.#activity.refresh();

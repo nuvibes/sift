@@ -60,6 +60,15 @@ describe('the Now tab', () => {
 		expect(markup).not.toMatch(/<header>/);
 	});
 
+	it('says what paces a pass on its own line spanning the row, never in Time left', () => {
+		const row = markup.slice(markup.indexOf('expansion={'), markup.indexOf('expansion={') + 160);
+		expect(row).toMatch(/line\.pass\.pace/);
+		expect(row).toMatch(/paceLine/);
+		const line = markup.slice(markup.indexOf('{#snippet paceLine()}'));
+		expect(line.slice(0, line.indexOf('{/snippet}'))).toMatch(/class="pass-pace"/);
+		expect(style).toMatch(/\.pass-pace \{[^}]*display: block/);
+	});
+
 	it('says an empty task list as a block: it is one list among the others on the tab', () => {
 		const empty = markup.slice(markup.indexOf('COPY.list.noneOfType') - 200);
 		expect(empty.slice(0, 260)).toMatch(/<Empty scope="block">/);

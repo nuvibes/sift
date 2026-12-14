@@ -232,7 +232,6 @@ function page(
 						parts: [],
 						task: null,
 						time_unknown: null,
-						calculating_seconds: null,
 						pace: null,
 						for_task: null,
 						failed: 0,
@@ -269,7 +268,10 @@ describe('the bar, which is done over what wants doing', () => {
 		);
 
 		expect(one.done).toBe('');
-		expect(one.when).toBe(COUNTING);
+		// Only Calculating in the cell, the reason on the row's own line: the cell's words do not
+		// turn over between Calculating and its reasons.
+		expect(one.when).toBe('Calculating');
+		expect(one.pace).toBe(COUNTING);
 	});
 
 	it('says how much of the library has the work while a pass is part way through', () => {
@@ -586,20 +588,20 @@ describe('the estimate, as a range in words', () => {
 
 	it('says nothing for under a minute of work', () => {
 		expect(priced({ quick_seconds: 2, slow_seconds: 40 }).when).toBe('');
-		expect(priced({ quick_seconds: 60, slow_seconds: 200 }).when).toBe('A few minutes');
+		expect(priced({ quick_seconds: 60, slow_seconds: 200 }).when).toBe('Under 5 minutes');
 	});
 
 	it('says the total is not known while a folder waits to be counted, never a floor', () => {
 		const unknown = COUNTING;
 		const row = priced({ quick_seconds: null, slow_seconds: null, time_unknown: unknown });
-		expect(row.when).toBe(unknown);
+		expect([row.when, row.pace]).toEqual(['Calculating', unknown]);
 		expect(row.now).toBe('In progress');
 	});
 
 	it('does not call a pass up to date while files may still be coming to it', () => {
 		const unknown = COUNTING;
 		const [row] = passes(page({ generate: { label: 'Generate', time_unknown: unknown } }));
-		expect([row.now, row.when]).toEqual(['Not started', unknown]);
+		expect([row.now, row.when, row.pace]).toEqual(['Not started', 'Calculating', unknown]);
 		const [said] = passes(page({ semantic: { reason: NOTHING_WAITING, time_unknown: unknown } }));
 		expect([said.now, said.tone]).toEqual(['Not started', 'plain']);
 	});
@@ -608,43 +610,63 @@ describe('the estimate, as a range in words', () => {
 		const range = { quick_seconds: 6 * 3600, slow_seconds: 8 * 3600 };
 		expect(priced(range).when.toLowerCase()).not.toContain('at least');
 		const unknown = COUNTING;
-		expect(priced({ ...range, time_unknown: unknown }).when).toBe(unknown);
+		expect(priced({ ...range, time_unknown: unknown }).when).toBe('Calculating');
 	});
 
-	it('counts down to the time while it is still calculated, and never counts back up', () => {
-		const calculating = (seconds: number | null, now: number) =>
+	it('says Calculating while measuring, with no clock, whatever the reads between', () => {
+		const measuring = (time_unknown: string | null) =>
 			passes(
 				page({
-					identify: {
-						label: 'Identify',
-						outstanding: 3,
-						waiting: 10,
-						time_unknown: 'Measuring.',
-						calculating_seconds: seconds
-					}
-				}),
-				{ now }
+					identify: { label: 'Identify', outstanding: 3, waiting: 10, time_unknown }
+				})
 			)[0].when;
-		expect(calculating(65, 1000)).toBe('Calculating: 1:05');
-		// Between reads the clock alone moves it; a later read that says longer does not.
-		expect(calculating(65, 1010)).toBe('Calculating: 0:55');
-		expect(calculating(80, 1015)).toBe('Calculating: 0:50');
-		expect(calculating(30, 1020)).toBe('Calculating: 0:30');
-		expect(calculating(30, 1100)).toBe('Calculating: 0:00');
-		expect(calculating(null, 1100)).toBe(CALCULATING_FIRST_FILES);
+		expect(measuring('Measuring.')).toBe('Calculating');
+		/* The long sentence on the row's own line: in the narrow column it stood five lines tall. */
+		expect(measuring(CALCULATING_FIRST_FILES)).toBe('Calculating');
+		const [first] = passes(
+			page({
+				identify: {
+					label: 'Identify',
+					outstanding: 3,
+					waiting: 10,
+					time_unknown: CALCULATING_FIRST_FILES
+				}
+			})
+		);
+		expect(first.pace).toBe(CALCULATING_FIRST_FILES);
+		expect(measuring(null)).not.toMatch(/\d:\d\d/);
 	});
 
-	it('says what sets the pace after the time left', () => {
+	it('keeps what sets the pace out of the time left, on a line of its own', () => {
 		const pace = 'Reading is limited by the network share that holds Films.';
-		expect(priced({ quick_seconds: 64800, slow_seconds: 93600, pace }).when).toBe(
-			`About 18 to 27 hours. ${pace}`
+		const [pass] = passes(
+			page({
+				identify: {
+					label: 'Identify',
+					outstanding: 3,
+					waiting: 10,
+					quick_seconds: 64800,
+					slow_seconds: 93600,
+					pace
+				}
+			})
 		);
+		expect(pass.when).toBe('About 18 to 27 hours');
+		expect(pass.pace).toBe(pace);
+	});
+
+	it('says no time for a pass waiting with nothing of its own running', () => {
+		const words = 'Waiting for Generate.';
+		const [pass] = passes(
+			page({ identify: { label: 'Identify', outstanding: 0, waiting: 10, reason: words } })
+		);
+		expect(pass.when).not.toMatch(/Calculating|\d/);
 	});
 
 	it("says what waits for its task after the arriving files' time, never in it", () => {
 		const for_task = '2,691 more wait for their task.';
 		expect(priced({ quick_seconds: 65, slow_seconds: 89, for_task }).when).toBe(
-			`A few minutes. ${for_task}`
+			`Under 5 minutes. ${for_task}`
 		);
 		expect(priced({ quick_seconds: null, slow_seconds: null, for_task }).when).toBe(
 			`${NOT_ENOUGH}. ${for_task}`
@@ -655,7 +677,8 @@ describe('the estimate, as a range in words', () => {
 		/* The number is not the single newest run of the family with no minimum sample: a run of
 		   ONE arriving file would set the price of a hundred thousand, and an unchanging backlog
 		   would read days apart from one hour to the next. A range or Calculating, nothing else. */
-		expect(priced({ quick_seconds: null, slow_seconds: null }).when).toBe(NOT_ENOUGH);
+		expect(priced({ quick_seconds: null, slow_seconds: null }).when).toBe('Calculating');
+		expect(priced({ quick_seconds: null, slow_seconds: null }).pace).toBe(NOT_ENOUGH);
 		expect(NOT_ENOUGH).toBe(CALCULATING_FIRST_FILES);
 	});
 });
@@ -810,9 +833,9 @@ describe('a stage on Tasks', () => {
 	it("says Calculating, or the pass's own words, while one of its passes cannot state a range", () => {
 		const drawn = page({
 			identify: { outstanding: 5, waiting: 5, quick_seconds: 16, slow_seconds: 35 },
-			semantic: { outstanding: 5, waiting: 5, time_unknown: 'Measuring.', calculating_seconds: 65 }
+			semantic: { outstanding: 5, waiting: 5, time_unknown: 'Measuring.' }
 		});
-		expect(stageTime(drawn, IDENTIFY, 1000)).toBe('Calculating: 1:05');
+		expect(stageTime(drawn, IDENTIFY)).toBe('Calculating');
 		const counting = page({ identify: { outstanding: 0, waiting: 5, time_unknown: COUNTING } });
 		expect(stageTime(counting, IDENTIFY)).toBe(COUNTING);
 		expect(stageTime(page({ identify: { outstanding: 0, waiting: 5 } }), IDENTIFY)).toBe(
@@ -990,7 +1013,7 @@ describe('the housekeeping', () => {
 		expect(waiting.now).toBe('In progress');
 		const moving = swaps({ quick_seconds: 120, slow_seconds: 120 });
 		expect(moving.when).not.toBe('Waiting for them');
-		expect(moving.when).toBe('A few minutes');
+		expect(moving.when).toBe('Under 5 minutes');
 	});
 
 	it('says nothing for a chore with under a minute of work', () => {

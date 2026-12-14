@@ -1,6 +1,6 @@
 // Every estimate of time still to go is worded by one function, `sayWindow` in `src/lib/shell/when.ts`.
 //
-// An estimate is a window in words ("about 30 to 45 minutes", "under an hour", "a few hours")
+// An estimate is a window in words ("about 30 to 45 minutes", "under an hour", "about 2 to 5 hours")
 // and never a figure: what is ahead is not what was measured, and "40 minutes left" is read as a
 // promise. Screens that word their own drift apart ("12m left", "About 40 minutes left"), and one
 // will eventually say "0 minutes left" beside a bar that is not full.

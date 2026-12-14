@@ -213,7 +213,7 @@
 	/* One bar per family, from the page the socket pushes, with each task's When and the files its
 	   products left out; the arithmetic and the words are in `passes`, where a test can reach them. */
 	const whens = $derived(Object.fromEntries(taskList.tasks.map((one) => [one.id, one.when])));
-	const queues = $derived(passes(queue.page, { whens, leftOut: leftOut.counts, now }));
+	const queues = $derived(passes(queue.page, { whens, leftOut: leftOut.counts }));
 	$effect(() => leftOut.follow(queues.map((one) => one.moving).join()));
 	const chored = $derived(chores(queue.page, now));
 

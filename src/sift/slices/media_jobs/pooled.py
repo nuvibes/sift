@@ -21,8 +21,12 @@ from sift.slices.media_jobs.job_types import PROBE
 
 #: What a row says in place of a time while it has stopped.
 STALLED = "Waiting for other work."
+#: What a row says while nothing of its work has finished to price it from.
+FIRST_FILES = "Calculating: waiting for the first files to finish"
 
 _STEADY = time_left.Steady()
+#: The rows `say` may be handed, by their keys.
+_FAMILY_KEYS = frozenset(one.value for one in LONG_PASSES)
 #: When `say` last ran (`time.monotonic`): the clock that says the rows unasked waits on a screen's.
 _LAST_SAID = [-math.inf]
 
@@ -58,10 +62,141 @@ def _pace(ledger: Ledger, family: Family, worked: float | None) -> float | None:
     return (longer or rate).per_second
 
 
+#: A pass that ran a task this recently is not said to wait, nor to have stopped: one task
+#: between two polls would turn the words off and on again.
+RAN_WITHIN = 60.0
+#: When each pass last had a task running (`time.monotonic`), kept by `not_running`.
+LAST_RAN: dict[str, float] = {}
+
+
+#: The wall seconds the pool's whole rate is read over: every pass's finished worker seconds.
+POOL_OVER = 600.0
+#: The share of the pool's worker seconds busy for no worker to have sat idle.
+POOL_FULL = 0.95
+#: Once the bound, the pool stays it until a worker sat idle this long.
+IDLE_FOR = 60.0
+#: Whether the pool was the bound at the last price.
+POOL_HELD = [False]
+
+
+#: A pass says Calculating until this long after its first figure: its first minutes' tasks
+#: cost several times what the rest do, and a range priced from them was missed by hours.
+SETTLE_AFTER = 120.0
+#: When each pass with work first had a figure (`time.monotonic`).
+FIRST_PRICED: dict[Family, float] = {}
+
+
+def _at_its_cost(ledger: Ledger, family: Family, priced: Priced, tasks: float) -> float:
+    """`priced`'s worker seconds left, never more than its `tasks` left at the worker seconds a
+    task it finished over the same busy seconds: its pace and its tasks a second read over two
+    windows price the work left up to twice over for a minute while its pace climbs."""
+    left = priced.work or 0.0
+    work = ledger.rate(family, time_left.WORK)
+    each = ledger.rate(family, time_left.TASKS)
+    if not left or not tasks or work is None or each is None or each.per_second <= 0:
+        return left
+    return min(left, tasks * work.per_second / each.per_second)
+
+
+def _settled(
+    rows: Mapping[Family, FamilyOfWork], figs: Mapping[Family, Priced], now: float
+) -> set[Family]:
+    """The passes whose cost a task has settled; the clock starts at a pass's first figure with
+    its tasks running, not while it waits its turn, and stops when it has no work left."""
+    for one, row in rows.items():
+        if row.outstanding <= 0:
+            FIRST_PRICED.pop(one, None)
+        elif row.running > 0 and figs[one].seconds is not None and not figs[one].at_least:
+            FIRST_PRICED.setdefault(one, now)
+    return {one for one, at in FIRST_PRICED.items() if now - at >= SETTLE_AFTER}
+
+
+def _bounds(
+    rows: Mapping[Family, FamilyOfWork],
+    figs: Mapping[Family, Priced],
+    stopped: Collection[Family],
+    ledger: Ledger,
+    settled: Collection[Family] = (),
+    queued: Mapping[str, KindOfWork] | None = None,
+    workers: int = 0,
+) -> dict[Family, tuple[float, float]]:
+    """Each pass's true bounds at the pool's whole rate: soonest if it gets every worker from now,
+    latest if every other pass with work on these workers finishes first. Only while the pool of
+    `workers` is the bound (`_pool_is_the_bound`): else each pass goes at what its own types or
+    its share's places allow, and one ending frees no one. `queued` holds each type's tasks
+    waiting. The claim takes the oldest task of any pass at one urgency, so nothing is known of
+    who goes first: no share is guessed. The read claims first and a pass is not done before it,
+    so its work comes before every pass's; it keeps its own pricing. A pass alone on the pool has
+    no bounds: `_seconds` prices it closer. A pass not `settled` adds its files at this pass's
+    cost a task, its own cost not yet known."""
+    now = time.monotonic()
+    rate = _pool_rate(ledger, now, POOL_OVER)
+    if rate <= 0 or not _pool_is_the_bound(ledger, now, workers):
+        return {}
+    work = {
+        one: _at_its_cost(ledger, one, figs[one], _tasks_queued(row, queued or {}))
+        for one, row in rows.items()
+        if one in figs and one not in stopped and row.outstanding > 0
+    }
+    first = work.pop(Family.SCAN, 0.0)
+    found: dict[Family, tuple[float, float]] = {}
+    for one, left in work.items():
+        each = left / files if left > 0 and (files := figs[one].files) else None
+        others = sum(
+            (figs[other].files or 0) * each if other not in settled and each else theirs
+            for other, theirs in work.items()
+            if other is not one
+        )
+        if left > 0 and others > 0:
+            found[one] = ((first + left) / rate, (first + left + others) / rate)
+    return found
+
+
+def _pool_rate(ledger: Ledger, now: float, over: float) -> float:
+    """The worker seconds every family finished a wall second over the newest `over` seconds."""
+    done = [ledger.throughput(one).worked_over(now, over) for one in Family]
+    span = max((wall for _worked, wall in done), default=0.0)
+    return sum(worked for worked, _wall in done) / span if span > 0 else 0.0
+
+
+def _pool_is_the_bound(ledger: Ledger, now: float, workers: int) -> bool:
+    """Whether the pool's `workers` were all busy over `POOL_OVER`, and once so, until a worker's
+    whole `IDLE_FOR` sat idle. One poll's count of tasks running would turn the bounds on and off
+    again."""
+    if POOL_HELD[0]:
+        POOL_HELD[0] = workers > 0 and _pool_rate(ledger, now, IDLE_FOR) > workers - 1
+    else:
+        POOL_HELD[0] = workers > 0 and _pool_rate(ledger, now, POOL_OVER) >= workers * POOL_FULL
+    return POOL_HELD[0]
+
+
+def _tasks_queued(row: FamilyOfWork, queued: Mapping[str, KindOfWork]) -> int:
+    """The row's tasks waiting: one a file for each of its types."""
+    return sum(kind.waiting or 0 for one in row.types if (kind := queued.get(one)))
+
+
+def _all_stopped(rows: Mapping[Family, FamilyOfWork], ledger: Ledger) -> set[Family]:
+    """The rows stopped. A pass behind others' tasks in the queue waits its turn and is priced from
+    the share it gets; the read claims first, so it is never behind them."""
+    now = time.monotonic()
+    held = {
+        one
+        for one, row in rows.items()
+        if row.running > 0 or now - LAST_RAN.get(one.value, -math.inf) < RAN_WITHIN
+    }
+    return {
+        one
+        for one, row in rows.items()
+        if _stopped(row, ledger, one) and (one is Family.SCAN or not held - {one})
+    }
+
+
 def _stopped(row: FamilyOfWork, ledger: Ledger, family: Family) -> bool:
     gone = ledger.stopped_for(family)
+    # Nothing left to do is no stall: a rescan that found nothing, walks put off.
     return (
         row.outstanding > 0
+        and row.waiting > 0
         and row.running == 0
         and row.reason is None
         and gone is not None
@@ -220,6 +355,7 @@ def _seconds(
     types_left: Mapping[str, float] | None = None,
     spare: bool = False,
     tasks: float | None = None,
+    carried: float | None = None,
 ) -> Priced:
     """A row's seconds left, and what they were priced from: `alone` is each pass's work priced
     as it costs with no read beside it, `items` its items left. With `spare` workers in a pool
@@ -245,7 +381,7 @@ def _seconds(
         # A pass that has not measured a pace of its own is not priced at the read's: on a share
         # the read's workers mostly wait, and their pace is no measure of what the pass will get.
         return Priced(None, counting or not whole, pace, worked, None, read_seconds)
-    worked = _same_window(ledger, family, worked, pace, tasks)
+    worked = _same_window(ledger, family, worked, pace, tasks, carried)
     seconds: float | None = worked / pace
     if spare:
         slowest, job_type = _slowest(ledger, family, types_left or {}, worked / pace)
@@ -271,18 +407,25 @@ def _seconds(
 
 
 def _same_window(
-    ledger: Ledger, family: Family, worked: float, pace: float, tasks: float | None
+    ledger: Ledger,
+    family: Family,
+    worked: float,
+    pace: float,
+    tasks: float | None,
+    carried: float | None = None,
 ) -> float:
     """The worker seconds left from the minutes the pace is read over: the tasks left at the tasks
     a second finished over those same minutes, times the pace. Items priced at the newest few
-    hundred finished, over a pace read across up to an hour, are two samples of different items.
-    Unchanged with no `tasks`: work of several kinds keeps its prices by kind."""
-    if not tasks:
+    hundred finished, over a pace read across up to an hour, are two samples of different items;
+    a task's products are counted as items, so the rate is of tasks. Unchanged with no `tasks`.
+    With the `carried` files at that rate on top: the pass ends with them."""
+    if not tasks and not carried:
         return worked
-    rate = ledger.rate(family, time_left.ITEMS, time_left.rate_over(worked / pace))
+    rate = ledger.rate(family, time_left.TASKS, time_left.rate_over(worked / pace))
     if rate is None or rate.per_second <= 0:
         return worked
-    return pace * tasks / rate.per_second
+    own = pace * tasks / rate.per_second if tasks else worked
+    return own + pace * (carried or 0.0) / rate.per_second
 
 
 def _tasks_left(
@@ -296,6 +439,21 @@ def _tasks_left(
     for (job_type, _kind), n in own.items():
         per_type[job_type] = per_type.get(job_type, 0.0) + n
     return max(per_type.values(), default=0.0) or None
+
+
+def _carried_left(
+    row: FamilyOfWork, work: Mapping[str, KindOfWork], own: Mapping[Key, float] | None = None
+) -> float | None:
+    """The files waiting for the row's carrier past those its own items wait in (`own`, a file
+    of each type): files lacking only products of no type of the pass, which it still runs
+    before it ends. None with none."""
+    carriers = registered_product_carriers()
+    per_type: dict[str, float] = {}
+    for (job_type, _kind), n in (own or {}).items():
+        per_type[job_type] = per_type.get(job_type, 0.0) + n
+    mine = max(per_type.values(), default=0.0)
+    waiting = [work[one].waiting or 0 for one in row.types if one in carriers and one in work]
+    return max(0.0, max(waiting, default=0) - mine) or None
 
 
 #: The hours back a type's pace is compared hour with hour, for how far the next may swing.
@@ -364,23 +522,31 @@ def _shown(
     priced: Priced,
     now: float,
     ledger: Ledger,
+    bounds: tuple[float, float] | None = None,
 ) -> None:
     """The row's time, steadied; while it has none, how long until it has. Only the least the work
-    takes (a kind not priced yet, files not all counted) is no range to say: it is calculating."""
+    takes (a kind not priced yet, files not all counted) is no range to say: it is calculating.
+    A pass beside others on the pool says its `bounds` (`_bounds`)."""
     if priced.seconds is None or priced.at_least:
-        # The range shown before keeps its hold: one poll without a figure does not reset it.
-        due = ledger.ready_in(family)
+        # A pass running with a range shown keeps it, counted down: a poll whose figure dropped out
+        # (its rate between windows, another pass's run beginning) does not turn it to Calculating.
+        if row.running > 0:
+            _unsettled(answer, family, row, now, ledger)
+            return
         answer[family.value] = row.model_copy(
             update={
                 "quick_seconds": None,
                 "slow_seconds": None,
-                "time_unknown": time_left.MEASURING,
-                "calculating_seconds": None if due is None else math.ceil(due),
+                "time_unknown": _calculating(ledger, family),
             }
         )
         return
     seconds, swing = priced.seconds, priced.swing
-    quick, slow = _STEADY.show(family, now, seconds / swing, seconds * swing)
+    if bounds is not None:
+        # The pass's own swing either side, as a pass alone has always said.
+        quick, slow = _STEADY.contain(family, now, bounds[0] / swing, bounds[1] * swing)
+    else:
+        quick, slow = _STEADY.show(family, now, seconds / swing, seconds * swing, row.waiting)
     answer[family.value] = row.model_copy(
         update={"quick_seconds": int(quick), "slow_seconds": int(slow)}
     )
@@ -392,6 +558,20 @@ async def say(
     """Each priced row's time as the screen shows it, after every rule that moves it, in its run's
     `ledger.said` line with the figures it was priced from; only a window or a stop is scored."""
     _LAST_SAID[0] = time.monotonic()
+    for key, row in answer.items():
+        if key not in figures and key in _FAMILY_KEYS:
+            ledger.row(
+                Family(key),
+                reason=row.reason,
+                unknown=row.time_unknown,
+                quick=row.quick_seconds,
+                slow=row.slow_seconds,
+                outstanding=row.outstanding,
+                running=row.running,
+                waiting=row.waiting,
+                done=row.done,
+                total=row.total,
+            )
     for key, priced in figures.items():
         row = answer[key]
         family = Family(key)
@@ -436,12 +616,12 @@ async def priced_together(
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
     own, `standing` files wait for their task. While a walk is `counting`, each time is the least
     the files counted so far take. What each row was priced from goes in `figures`, for `say`.
-    `recount` is the seconds until the count of what waits lands again after a run's end: until
-    then a row keeps the range it showed, or is "Measuring.", and is not scored."""
+    `recount`, given while the count of what waits is older than a run's end: until it lands
+    again a row keeps the range it showed, or says what a row with no range says, unscored."""
     figures = {} if figures is None else figures
     families = [one for one in LONG_PASSES if one.value in answer]
     rows = {one: answer[one.value] for one in families}
-    stopped = {one for one, row in rows.items() if _stopped(row, ledger, one)}
+    stopped = _all_stopped(rows, ledger)
     prices = _carried_prices(ledger.prices(), rows, work, kinds)
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
     own, passes, queued = _own_work(rows, work, kinds, standing)
@@ -467,14 +647,19 @@ async def priced_together(
     by_itself = {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
     items = {family: sum(mine.values()) for family, mine in own.items()}
     spare = pool_bound and _spare(rows, workers)
-    now = time.monotonic()
     tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
     price = partial(price, counting=counting, alone=by_itself, items=items, spare=spare)
+    figs: dict[Family, Priced] = {}
     for family, row in rows.items():
         types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
-        said = price(family, types_left=types_left, tasks=tasks.get(family))
-        said = said._replace(files=files_left(row, work))
+        carried = _carried_left(row, work, own.get(family))
+        said = price(family, types_left=types_left, tasks=tasks.get(family), carried=carried)
+        figs[family] = said._replace(files=files_left(row, work))
+    settled = _settled(rows, figs, now := time.monotonic())
+    bounds = _bounds(rows, figs, stopped, ledger, settled, work, workers) if pool_bound else {}
+    for family, row in rows.items():
+        said = figs[family]
         if family in stopped:
             _STEADY.forget(family)
             answer[family.value] = row.model_copy(
@@ -487,9 +672,11 @@ async def priced_together(
             _STEADY.forget(family)
             continue
         if recount is not None:
-            _unsettled(answer, family, row, now, recount)
+            _unsettled(answer, family, row, now, ledger)
             continue
-        _shown(answer, family, row, said, now, ledger)
+        if family is not Family.SCAN and family not in settled:
+            said = said._replace(seconds=None)
+        _shown(answer, family, row, said, now, ledger, bounds.get(family))
         figures[family.value] = said
     return answer
 
@@ -501,10 +688,11 @@ def files_left(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> int:
 
 
 def _unsettled(
-    answer: dict[str, FamilyOfWork], family: Family, row: FamilyOfWork, now: float, recount: float
+    answer: dict[str, FamilyOfWork], family: Family, row: FamilyOfWork, now: float, ledger: Ledger
 ) -> None:
     """A row while the count of what waits is older than a run's end: the range it showed, counted
-    down, else "Measuring." until the count lands, never a figure priced from the old count."""
+    down, else what a row with no range says until the count lands, never a figure priced from
+    the old count."""
     held = _STEADY.held(family, now)
     update: dict[str, object] = {}
     if held is not None:
@@ -513,7 +701,13 @@ def _unsettled(
         update |= {
             "quick_seconds": None,
             "slow_seconds": None,
-            "time_unknown": time_left.MEASURING,
-            "calculating_seconds": math.ceil(recount),
+            "time_unknown": _calculating(ledger, family),
         }
     answer[family.value] = row.model_copy(update=update)
+
+
+def _calculating(ledger: Ledger, family: Family) -> str:
+    """What a row says while it has no range: that nothing of its work has finished yet, or that
+    it is measuring. One answer for a row priced and a row whose count is being taken again, so
+    the two never take turns on screen, and no clock: when a rate is quoted is the work's."""
+    return FIRST_FILES if ledger.ready_in(family) is None else time_left.MEASURING

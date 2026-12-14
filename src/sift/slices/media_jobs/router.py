@@ -248,6 +248,7 @@ async def _families_and_holds(
         pace=await _paced_by(library),
         pool_bound=_pool_bound(),
         benchmark=await queue.held_by_exclusive(),
+        put_off=await queue.put_off(),
     )
     families = await after_the_read_first(families, library, _AFTER_THE_READ, _joined)
     roots = None if library is None else {root.id for root in await library.roots()}

@@ -44,6 +44,16 @@ _NEXT_DUE = (
     " WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ?"
 )
 
+#: The rows put off to later with the words each was put off with, a handful at most
+#: (`ix_jobs_queued_later`): a pass whose every waiting row is one of them is not running.
+_PUT_OFF = (
+    "SELECT type, error FROM jobs INDEXED BY ix_jobs_queued_later"
+    " WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ? LIMIT ?"
+)
+
+#: How many put-off rows one read of them takes in.
+PUT_OFF_READ = 500
+
 #: The same for several types together, each type a seek of `ix_jobs_by_type`.
 _NEXT_SCHEDULED_OF = (
     "SELECT type, MIN(run_after) AS due FROM jobs"
@@ -229,10 +239,11 @@ _PARKED_UNTIL_UNLOCKED = (
 
 # The walks waiting or under way, due now: a walk names a root and no file; one naming `paths` is a
 # few files nobody counts ahead. What is left of one under way is its units times what it has not
-# read; one still waiting has no units yet, and all it counted is left.
+# read; one still waiting has no units yet, and all it counted is left. One put back with words
+# of its own (its folder did not answer) is no folder about to be counted: it holds no row's time.
 _TO_READ = """
 SELECT CASE WHEN state = 'running' THEN units * (1 - progress) END AS left, to_read,
-       to_read IS NULL AND json_type(payload, '$.paths') IS NULL AS uncounted
+       to_read IS NULL AND json_type(payload, '$.paths') IS NULL AND error IS NULL AS uncounted
   FROM jobs
  WHERE type IN (SELECT value FROM json_each(?))
    AND unlikely(state IN ('queued', 'running'))
@@ -579,6 +590,15 @@ class Reads(QueueCore):
         now = self._clock()
         (row,) = await self._db.fetch_all(_NEXT_DUE, (int(now),))
         return None if row["due"] is None else max(0.0, int(row["due"]) - now)
+
+    async def put_off(self, *, most: int = PUT_OFF_READ) -> dict[str, list[str]]:
+        """The rows put off to later by type, each as the words it was put off with ("" for
+        none), up to `most` of them."""
+        rows = await self._db.fetch_all(_PUT_OFF, (int(self._clock()), most))
+        found: dict[str, list[str]] = {}
+        for row in rows:
+            found.setdefault(str(row["type"]), []).append(str(row["error"] or ""))
+        return found
 
     async def next_scheduled_of(self, job_types: Sequence[str]) -> dict[str, int]:
         """`next_scheduled` for several types in one statement; a type with none is absent."""

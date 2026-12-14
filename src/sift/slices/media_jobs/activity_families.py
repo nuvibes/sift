@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections import deque
 from collections.abc import Collection, Mapping, Sequence
@@ -25,7 +26,7 @@ from sift.kernel.jobs import (
     registered_families,
     registered_product_carriers,
 )
-from sift.kernel.jobs.failure_words import in_plain_words
+from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import (
     FAMILY_LABELS,
     HOUSEKEEPING,
@@ -43,7 +44,8 @@ from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
 from sift.slices.media_jobs.activity_wire import Chore, FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.jobs import PROBE
-from sift.slices.media_jobs.pooled import Priced, priced_together, say
+from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
+from sift.slices.media_jobs.pooled import RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router_controls import (
     PAUSED,
@@ -70,12 +72,16 @@ _CALCULATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
     "time_unknown": CALCULATING_THE_COUNT,
-    "calculating_seconds": None,
 }
-#: What sets the pace of the read, by the library folders on the share.
+#: What sets the pace of the passes reading now, by the library folders on the share.
 PACED_BY_SHARE = "Reading is limited by the network share that holds {folders}."
-#: The same, with what the share has given Sift over its last minutes of reading.
-PACED_BY_SHARE_AT = "Reading is limited by the network share that holds {folders}: {mbps} MB/s."
+#: How many of a share's folders its sentence names before the rest are counted.
+NAMED_FOLDERS = 2
+#: A pass with work waiting and none of it running while every worker is on the passes named.
+WAITING_FOR_PASSES = "Waiting for {tasks}."
+#: A pass whose every waiting task is put off until its library folder answers again.
+WAITING_FOR_FOLDER = "Waiting for the library folder to answer."
+WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders to answer."
 #: A chore with work outstanding, none of it running, and some of it parked until somebody gives
 #: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
 WAITING_FOR_UNLOCK = "Waiting for your password."
@@ -203,11 +209,13 @@ async def _families(
     benchmark: bool = False,
     pool_bound: bool = True,
     known: bool = True,
+    put_off: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
-    describe a family whose live work is theirs; `unread` is what the walks have still to read.
-    Until `known`, the first count of what each has left is under way: no row is priced, each
-    says it is calculating, and nothing is scored."""
+    describe a family whose live work is theirs; `unread` is what the walks have still to read;
+    `put_off` the words of each type's rows put off to later. Until `known`, the first count of
+    what each has left is under way: no row is priced, each says it is calculating, and nothing
+    is scored."""
     grouped = _job_types_by_family()
     if unread is not None:
         arriving = _with_unread(work, arriving or {}, unread)[1]
@@ -236,7 +244,8 @@ async def _families(
     figures: dict[str, Priced] = {}
     if not known:
         answer = {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
-    elif ledger is not None and pool is not None:
+    answer = not_running(answer, pool, put_off or {}, ledger)
+    if known and ledger is not None and pool is not None:
         answer = await priced_together(
             answer,
             work,
@@ -502,6 +511,70 @@ def pictured_in_the_read(
     return answer
 
 
+#: What a pass that is not running says in place of a time, and which of its words go with it.
+_NOT_RUNNING: dict[str, object] = {
+    "quick_seconds": None,
+    "slow_seconds": None,
+    "time_unknown": None,
+    "pace": None,
+    "for_task": None,
+}
+
+
+def not_running(
+    answer: dict[str, FamilyOfWork],
+    pool: WorkerPool | None,
+    put_off: Mapping[str, Sequence[str]],
+    ledger: Ledger | None = None,
+) -> dict[str, FamilyOfWork]:
+    """A pass with work waiting and none of it running says why in place of a time: every task
+    of it put off (a library folder that does not answer), or, with no run of its own begun, the
+    passes it is behind in the queue, by name; a worker free for a moment between their tasks does
+    not turn the words on and off. Neither is In progress, and neither is a time anything counts
+    down. A pass whose run has begun keeps its own words between one task and the next."""
+    now = time.monotonic()
+    _RAN.update((key, now) for key, row in answer.items() if row.running > 0)
+    # A holder between two of its tasks still holds, and so does a pass whose run goes on.
+    holders = [
+        row.label
+        for key, row in answer.items()
+        if now - _RAN.get(key, -math.inf) < RAN_WITHIN
+        or (row.outstanding > 0 and ledger is not None and ledger.open_run(Family(key)) is not None)
+    ]
+    for key, row in answer.items():
+        if row.outstanding <= 0 or row.running > 0 or row.reason is not None:
+            continue
+        if not row.on or not row.ready:
+            continue
+        words = [one for job_type in row.types for one in put_off.get(job_type, ())]
+        # A row put off with no words of its own is a start somebody set, not a hold.
+        if words and len(words) >= row.outstanding and all(words):
+            said = _put_off_words(words)
+        elif (
+            pool is not None
+            and holders
+            and now - _RAN.get(key, -math.inf) >= RAN_WITHIN
+            and (ledger is None or ledger.open_run(Family(key)) is None)
+        ):
+            said = WAITING_FOR_PASSES.format(tasks=_joined(holders))
+        else:
+            continue
+        answer[key] = row.model_copy(update={**_NOT_RUNNING, "reason": said})
+    return answer
+
+
+def _put_off_words(words: Sequence[str]) -> str:
+    """What a pass whose every waiting task is put off says: its folders that do not answer,
+    counted, or the plain words of the first."""
+    if all(getattr(kind_of(one), "name", None) == "library-unreachable" for one in words):
+        return (
+            WAITING_FOR_FOLDER
+            if len(words) == 1
+            else WAITING_FOR_FOLDERS.format(folders=len(words))
+        )
+    return in_plain_words(words[0])
+
+
 #: The passes made from the files the read takes in: none can finish before the read does.
 _AFTER_THE_READ = (Family.GENERATE, Family.FINGERPRINT, Family.IDENTIFY, Family.SEMANTIC)
 
@@ -559,7 +632,6 @@ def not_before_the_read(
                 "quick_seconds": None,
                 "slow_seconds": None,
                 "time_unknown": reading.time_unknown,
-                "calculating_seconds": reading.calculating_seconds,
             }
         else:
             update = {
@@ -574,21 +646,23 @@ def not_known_yet(
     answer: dict[str, FamilyOfWork], *, uncounted: int, pace: str | None = None
 ) -> dict[str, FamilyOfWork]:
     """No time on the Scan row or any pass after it while a folder waits to be counted, and the
-    running read's pace where a share sets it."""
-    scan = answer.get(Family.SCAN.value)
-    if scan is not None and pace is not None and scan.outstanding > 0:
-        answer[Family.SCAN.value] = scan.model_copy(update={"pace": pace})
+    share that sets the pace on each of them with a task running now: the share's readers are
+    those tasks, and a pass with none running reads nothing from it."""
+    for family in (Family.SCAN, *_AFTER_THE_READ) if pace is not None else ():
+        row = answer.get(family.value)
+        if row is not None and row.running > 0 and row.pace is None:
+            answer[family.value] = row.model_copy(update={"pace": pace})
     if uncounted <= 0:
         return answer
     for family in (Family.SCAN, *_AFTER_THE_READ):
         row = answer.get(family.value)
-        if row is not None:
+        # A row with words of its own (waiting behind another pass, held) says them, no time.
+        if row is not None and row.reason is None:
             answer[family.value] = row.model_copy(
                 update={
                     "quick_seconds": None,
                     "slow_seconds": None,
                     "time_unknown": CALCULATING_THE_COUNT,
-                    "calculating_seconds": None,
                 }
             )
     return answer
@@ -642,6 +716,10 @@ def _pool_bound() -> bool:
 
 
 def _joined(names: Sequence[str]) -> str:
+    """Names said as "A", "A and B", "A, B and C", and past `NAMED_FOLDERS` + 1 the rest
+    counted: "A, B and 10 more"."""
+    if len(names) > NAMED_FOLDERS + 1:
+        return f"{', '.join(names[:NAMED_FOLDERS])} and {len(names) - NAMED_FOLDERS:,} more"
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
@@ -659,12 +737,9 @@ async def _paced_by(library: LibraryStore | None) -> str | None:
         for root in await library.roots()
         if lanes.storage_for(Path(root.abs_path) / "walk").key == busiest
     )
-    if not names:
-        return None
-    given = readings.get(busiest, {}).get("achieved_mb_per_second")
-    if isinstance(given, int | float):
-        return PACED_BY_SHARE_AT.format(folders=_joined(names), mbps=f"{given:g}")
-    return PACED_BY_SHARE.format(folders=_joined(names))
+    # No figure: the share's own count leaves out what the tools read through it, which is most
+    # of what a pass after the read takes from it.
+    return PACED_BY_SHARE.format(folders=_joined(names)) if names else None
 
 
 def _run_type(chore: HousekeepingChore) -> str:

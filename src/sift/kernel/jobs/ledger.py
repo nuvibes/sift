@@ -53,12 +53,8 @@ from sift.kernel.jobs.ledger_store import (
     STEPPED_SPANS_KEPT,
     _prices_from_runs,
 )
-from sift.kernel.jobs.ledger_store import (
-    BUILD_STAGE_PREFIX as BUILD_STAGE_PREFIX,
-)
-from sift.kernel.jobs.ledger_store import (
-    PACE_OVER_ITEMS as PACE_OVER_ITEMS,
-)
+from sift.kernel.jobs.ledger_store import BUILD_STAGE_PREFIX as BUILD_STAGE_PREFIX
+from sift.kernel.jobs.ledger_store import PACE_OVER_ITEMS as PACE_OVER_ITEMS
 from sift.kernel.jobs.pacing import FEWEST_ITEMS as FEWEST_ITEMS
 from sift.kernel.jobs.pacing import STRETCH_ITEMS as STRETCH_ITEMS
 from sift.kernel.jobs.pacing import Estimate as Estimate
@@ -76,6 +72,7 @@ from sift.kernel.jobs.pacing import (
 )
 from sift.kernel.jobs.pacing import priced as priced
 from sift.kernel.jobs.rollup import RunOpens
+from sift.kernel.jobs.rows_said import RowsSaid
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
 from sift.kernel.jobs.run_records import RunReads, run_record
 from sift.kernel.jobs.run_records import RunRecord as RunRecord
@@ -225,7 +222,7 @@ class Run:
         )
 
 
-class Ledger(RunReads):
+class Ledger(RunReads, RowsSaid):
     """The runs of every family: the ones going on now, and the record of the ones that finished.
 
     `machine`, `profile` and `version` describe this process and do not change while it runs;
@@ -261,6 +258,8 @@ class Ledger(RunReads):
         self._version = version
         self._families: dict[str, Family] = dict(families_of or {})
         self._open: dict[Family, Run] = {}
+        #: What each row said in its last `ledger.row` line, and when (`time.monotonic`).
+        self._rows: dict[Family, tuple[tuple[object, ...], float]] = {}
         #: How often each run opened each file, said in its `ledger.run_finished`.
         self._opens = RunOpens()
         self._settings: dict[str, object] = {}
@@ -394,7 +393,7 @@ class Ledger(RunReads):
         if ok and units > 0:
             self._minute(run)[1][(job_type, kind)] += units
             self.throughput(run.family).done(
-                time.monotonic(), units, size_bytes or 0, duration_ms / 1000
+                time.monotonic(), units, size_bytes or 0, duration_ms / 1000, 1.0
             )
             alone = run.family is not Family.SCAN and not self._reading
             for key in ((job_type, kind), (job_type, ANY_KIND)):
@@ -747,7 +746,8 @@ class Ledger(RunReads):
             return
         run.said_words, run.said_at = words, now if minute else run.said_at
         low, high = window if window is not None else (None, None)
-        stalled = window is None and not at_least and not measuring
+        # Nothing left (a rescan that found nothing) is done, not stalled.
+        stalled = window is None and not (at_least or measuring or left == 0 == (files_left or 0))
         # The run's own wall seconds a file so far, the pool's sharing in it: its range's check.
         files = run.files_total
         each = (now - run.began) / files if files else None

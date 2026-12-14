@@ -225,6 +225,18 @@ version's section, dated, when that version is published.
 - **Identify and Fingerprint price videos and pictures apart.** On a recorded Identify run of
   3,985 files, stated ranges that held the real time left went from 1 of 3 to 17 of 17.
 - **The log records Time left through a whole run**, whether or not Activity is open.
+- **Time left accounts for tasks sharing the workers.** A range runs from "this task gets every
+  worker" to "this task finishes last". On a recorded run of Generate and Identify together,
+  Generate's stated ranges that held the real finish went from 6 of 17 to 15 of 15.
+- **A task says Calculating for its first two minutes of work,** then a range. The countdown beside
+  Calculating is gone, and a range no longer alternates with another.
+- **Every stated time is a range with numbers.** "A few hours" is "about 2 to 5 hours".
+- **A waiting task says what it waits for,** "Waiting for Generate and Identify", with no time. A
+  task whose folders do not answer says so instead of "In progress".
+- **The sentence about a slow share sits on its own line,** only on a task that is running, and
+  names at most two folders.
+- **A second Scan starting no longer clears a running task's Time left.**
+- **The log records what every Activity row says,** on each change and once a minute.
 - **The Folder filter lists every folder,** counted as choosing it counts.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 

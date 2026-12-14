@@ -290,20 +290,16 @@ class FamilyOfWork(Wire):
     time_unknown: str | None = Field(
         default=None,
         description="The sentence the time left says instead of a time, or null: while a folder "
-        "waits to be counted, nothing after the walk has a total to price.",
-    )
-    calculating_seconds: int | None = Field(
-        default=None,
-        description="While the time left is still being worked out (`time_unknown` is "
-        '"Measuring."), the seconds until a figure is due: it counts down between reads, never '
-        "rises, and a time follows when it runs out. Null where nothing has finished yet to say "
-        "how long.",
+        "waits to be counted, nothing after the walk has a total to price; while nothing of a "
+        'run has finished, it waits for the first files; "Measuring." once some have and no '
+        "rate is quoted yet. Never a clock: when a rate is quoted is the work's.",
     )
     pace: str | None = Field(
         default=None,
-        description="What sets the pace, in one sentence, or null: on the read, the network share "
-        "whose readers waited most of the last minute; on a pass after it, the share whose files "
-        "are read first. Each named by its library folders.",
+        description="What sets the pace, in one sentence, or null: on a pass with a task running, "
+        "the network share whose readers waited most of the last minute; on a pass after the "
+        "read, the share whose files are read first. Each named by its library folders, two of "
+        "them and the rest counted. A line of the row's own, never part of the time left.",
     )
     for_task: str | None = Field(
         default=None,

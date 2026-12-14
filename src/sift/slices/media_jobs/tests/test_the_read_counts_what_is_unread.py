@@ -52,6 +52,12 @@ class _Paced:
         quick, slow = self.each
         return Estimate(int(self.left * quick), int(self.left * slow), 100, 1)
 
+    def row(self, *_args: object, **_named: object) -> None:
+        """A row's words are not written down here."""
+
+    def open_run(self, _family: Family) -> None:
+        """No run is open here."""
+
 
 #: A new library's first read of one folder of 769 files: the clock, the files the row counted, how
 #: many were read, and the time it said.

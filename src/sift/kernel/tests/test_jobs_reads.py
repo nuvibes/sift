@@ -1350,6 +1350,19 @@ async def test_the_walks_files_to_read_are_shared_out_by_kind_and_the_uncounted_
     assert (await job_queue.files_to_read(["probe"])).by_kind == {}
 
 
+async def test_a_walk_put_back_with_words_is_not_a_folder_about_to_be_counted(
+    job_queue: JobQueue,
+) -> None:
+    held = await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
+    async with job_queue._db.write() as connection:
+        await connection.execute(
+            "UPDATE jobs SET error = 'Waiting for the library folder to answer.' WHERE id = ?",
+            (held,),
+        )
+
+    assert (await job_queue.files_to_read(["walk"])).uncounted == 0
+
+
 async def test_a_counted_walk_still_waiting_has_all_it_counted_left(job_queue: JobQueue) -> None:
     job_id = await _walk(job_queue, {"root_id": "r-1"}, units=1, to_read=None)
     assert await job_queue.set_to_read(job_id, {"video": 100, "image": 200})
@@ -1480,3 +1493,21 @@ async def test_a_read_of_a_long_queue_is_kept_by_its_cost_and_a_cheap_one_never(
     assert await job_queue._kept_read(("dear",), dear) == 1, "kept for ten times its cost"
     assert await job_queue._kept_read(("cheap",), cheap) == 2
     assert await job_queue._kept_read(("cheap",), cheap) == 3, "a cheap read is read again"
+
+
+async def test_the_rows_put_off_are_read_with_the_words_each_was_put_off_with(
+    job_queue: JobQueue,
+) -> None:
+    """A walk whose folder does not answer is put back for a while with that sentence; a run
+    somebody set for later has no words; a row due now is not put off."""
+    walked = await job_queue.enqueue("scan", {"root_id": "R1"}, require_handler=False)
+    await job_queue.enqueue("scan", {"root_id": "R2"}, require_handler=False)
+    claimed = await job_queue.claim(WORKER)
+    assert claimed is not None and claimed.id == walked
+    said = "Waiting for the library folder to answer. Nothing was changed."
+    assert await job_queue.hold(walked, WORKER, said, retry_in=600)
+    later = int(job_queue._now()) + 3600
+    await job_queue.enqueue("backup_run", {}, require_handler=False, run_after=later)
+
+    assert await job_queue.put_off() == {"scan": [said], "backup_run": [""]}
+    assert await job_queue.put_off(most=1) in ({"scan": [said]}, {"backup_run": [""]})

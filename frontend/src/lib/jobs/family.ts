@@ -2,12 +2,10 @@ import type { components } from '$lib/api/schema';
 import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 import { sayDuration } from './labels';
 import {
+	CALCULATING,
 	CALCULATING_FIRST_FILES,
 	COUNTING_THE_LIBRARY,
-	MEASURING,
-	dueAt,
-	forget,
-	sayCalculating
+	MEASURING
 } from './calculating';
 import { sayAgo } from '$lib/shell/when';
 import type { Column } from '$lib/components/common/DataRows.svelte';
@@ -132,8 +130,12 @@ export interface Pass {
 	now: string;
 	/** How to colour that word. */
 	tone: PassTone;
-	/** The "Time left" column: a range, a reason, or one of the two honest fallbacks. */
+	/** The "Time left" column: a range, Calculating and what it waits for, or nothing where the
+	 *  Status column says why the pass is not running. */
 	when: string;
+	/** What sets the pace, or the long Calculating sentence, on a line of the row's own under its
+	 * cells, or null. */
+	pace: string | null;
 	/** Whether `when` is a pointer at the setting that decides it, rather than a plain sentence. */
 	settingLink: boolean;
 	/** How much of the pass's work is finished, 0-100. The bar, and nothing else. */
@@ -163,8 +165,6 @@ export interface Pass {
 export interface Around {
 	whens?: Readonly<Record<string, string>>;
 	leftOut?: Readonly<Record<string, number>>;
-	/** Unix seconds now, which a time still being calculated counts down from. */
-	now?: number;
 }
 
 /** The products whose left-out files are each pass's, by the keys the build sheet gives them. */
@@ -215,17 +215,23 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 		const { failed, why } = failureOf(declared, { on, ready, outstanding });
 		const { leftOutOf, leftOut, when } = aroundOf(family, declared, around);
 		const how = { on, ready, outstanding, idle, failed, waiting, leftOut, when };
+		const time = timeLeft(
+			declared,
+			{ on, ready, idle, outstanding },
+			calculated(declared) ?? range
+		);
+		// The cell says only Calculating, whatever is being calculated: a reason in it would stand
+		// five lines tall in the narrow column, and turn its words over as the reason changes.
+		// The reason takes the row's own line.
+		const long = time === CALCULATING_FIRST_FILES || time === COUNTING_THE_LIBRARY;
 		return [
 			{
 				id: family,
 				title: declared.label,
 				now: nowWord(declared, how),
 				tone: nowTone({ ...how, reason: declared.reason ?? null }),
-				when: timeLeft(
-					declared,
-					{ on, ready, idle, outstanding },
-					calculated(family, declared, around.now) ?? range
-				),
+				when: long ? CALCULATING : time,
+				pace: on && ready ? (declared.pace ?? (long ? time : null)) : null,
 				settingLink: !on,
 				// Done over what wants doing, from the library, so a finished library is full.
 				progress: total > 0 ? (finished / total) * 100 : 0,
@@ -276,11 +282,7 @@ function workOf(
  * has stopped), as a sentence. Null before Activity's page is read and while none of the stage's
  * passes has work. A range starts in lower case, a sentence with a capital.
  */
-export function stageTime(
-	page: JobsPage | null,
-	products: readonly string[],
-	now?: number
-): string | null {
+export function stageTime(page: JobsPage | null, products: readonly string[]): string | null {
 	if (page === null) return null;
 	let low = 0;
 	let high = 0;
@@ -292,7 +294,9 @@ export function stageTime(
 		if (waiting === 0 && outstanding === 0) continue;
 		const { quick_seconds: quick, slow_seconds: slow } = declared;
 		if (typeof quick !== 'number' || typeof slow !== 'number' || quick > slow) {
-			return calculated(family, declared, now) ?? declared.time_unknown ?? CALCULATING_FIRST_FILES;
+			return (
+				calculated(declared) ?? declared.reason ?? declared.time_unknown ?? CALCULATING_FIRST_FILES
+			);
 		}
 		low = Math.max(low, quick);
 		high = Math.max(high, slow);
@@ -302,7 +306,7 @@ export function stageTime(
 }
 
 /** A `stageTime` answer as a status line says it, before its full stop: "About 10 to 15 minutes
- * left", or the pass's own sentence ("Calculating: 1:05"). */
+ * left", or the pass's own sentence ("Waiting for Generate"). */
 export function sayLeft(said: string): string {
 	if (/^[A-Z]/.test(said)) return said.replace(/\.$/, '');
 	return `${said.charAt(0).toUpperCase()}${said.slice(1)} left`;
@@ -344,18 +348,9 @@ function aroundOf(
 	};
 }
 
-/** "Calculating:" and its countdown while the server is still working out the time, else null. */
-function calculated(
-	family: string,
-	declared: NonNullable<JobsPage['families']>[string],
-	now: number = Date.now() / 1000
-): string | null {
-	if (declared.time_unknown !== MEASURING) {
-		forget(family);
-		return null;
-	}
-	const due = dueAt(family, declared.calculating_seconds, now);
-	return sayCalculating(due === null ? null : due - now);
+/** Calculating, with no clock, while the server is still working out the time; else null. */
+function calculated(declared: NonNullable<JobsPage['families']>[string]): string | null {
+	return declared.time_unknown === MEASURING ? CALCULATING : null;
 }
 
 /** When the work will be done, "it cannot start" included, then what waits and the read's pace. */
@@ -369,12 +364,24 @@ function timeLeft(
 	// Work nothing queued or held has no time left, the Now column says what starts it; nor has
 	// under a minute of work.
 	const held = declared.reason && declared.reason !== NOTHING_WAITING;
-	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE;
+	// Held with no time of its own (waiting behind another pass, or put off): the Status column
+	// says why, and nothing here counts down to it.
+	const timeless = held && !declared.time_unknown && !priced(declared);
+	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE || timeless;
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
 	let when = how.idle ? NOTHING_WAITING : (unknown ?? (quiet ? '' : range));
-	for (const then of [declared.for_task, declared.pace])
-		if (then) when = when ? `${when.replace(/\.$/, '')}. ${then}` : then;
+	// What sets the pace is a line of the row's own (`Pass.pace`), never part of this cell.
+	if (declared.for_task)
+		when = when ? `${when.replace(/\.$/, '')}. ${declared.for_task}` : declared.for_task;
 	return when;
+}
+
+/** Whether the server sent a range. */
+function priced(declared: {
+	quick_seconds?: number | null;
+	slow_seconds?: number | null;
+}): boolean {
+	return typeof declared.quick_seconds === 'number' && typeof declared.slow_seconds === 'number';
 }
 
 function failureOf(

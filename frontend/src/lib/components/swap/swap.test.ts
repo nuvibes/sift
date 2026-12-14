@@ -148,7 +148,7 @@ describe("the estimate, from the session's own rate", () => {
 			'About 3 to 4 days left'
 		);
 		expect(timeLeft({ ...left, wanted_bytes: 90_000_000, sent_bytes: 0 })).toBe(
-			'A few minutes left'
+			'Under 5 minutes left'
 		);
 	});
 });

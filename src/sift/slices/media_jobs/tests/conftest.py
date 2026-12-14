@@ -19,6 +19,19 @@ from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.tools import stand_in_tool
 
+
+@pytest.fixture(autouse=True)
+def settled_at_once(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pass's first figure is its range here: the two minutes a pass says Calculating while its
+    cost a task settles are the replay's to play, and the test of that rule's own."""
+    from sift.slices.media_jobs import pooled
+
+    pooled.FIRST_PRICED.clear()
+    pooled.POOL_HELD[0] = False
+    if not request.module.__name__.endswith("test_time_left_replay"):
+        monkeypatch.setattr(pooled, "SETTLE_AFTER", 0.0)
+
+
 #: Long enough to reach the ladder's first rung and be sampled more than once, short enough that a
 #: suite that makes several of them stays quick.
 VIDEO_SECONDS = 5

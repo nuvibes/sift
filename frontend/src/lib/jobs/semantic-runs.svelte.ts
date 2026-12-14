@@ -65,11 +65,10 @@ class Describing {
 	/* Activity's rows, read while describing runs, and when they were last asked for. */
 	#activity = new Queue();
 	#askedAt = 0;
-	#now = $state(Date.now() / 1000);
 
 	/** How long is left as Activity's Time left says it for meaning: a range, or Calculating. */
 	get timeLeft(): string {
-		return stageTime(this.#activity.page, ['meaning'], this.#now) ?? CALCULATING_FIRST_FILES;
+		return stageTime(this.#activity.page, ['meaning']) ?? CALCULATING_FIRST_FILES;
 	}
 
 	/** How far through, as a fraction. Null when there is nothing to divide by: a fresh install
@@ -114,7 +113,6 @@ class Describing {
 			if (mine !== this.#generation) return;
 			if (state === null) return;
 			this.status = state;
-			this.#now = Date.now() / 1000;
 			if (state.running_jobs > 0 && Date.now() - this.#askedAt >= ACTIVITY_EVERY) {
 				this.#askedAt = Date.now();
 				void this.#activity.refresh();

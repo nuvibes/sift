@@ -22,7 +22,7 @@ from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
-from sift.slices.media_jobs import pooled
+from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.router import KindOfWork
 
@@ -127,8 +127,8 @@ class Said:
     waiting: int
     #: The time is the least the work takes, not a window.
     at_least: bool = False
-    #: While it says "Measuring.", the seconds until a figure is due.
-    calculating: int | None = None
+    #: Why the row is not running, where it says.
+    reason: str | None = None
 
 
 async def _nothing(_context: object) -> None:
@@ -164,7 +164,10 @@ async def replay(
         carries = job_type in CARRIED
         register_handler(job_type, _nothing, name=job_type, family=family, carries_products=carries)
     clock = Clock()
-    timed = (vars(ledger_module), vars(pooled))
+    timed = (vars(ledger_module), vars(pooled), vars(activity_families))
+    pooled.LAST_RAN.clear()
+    pooled.FIRST_PRICED.clear()
+    pooled.POOL_HELD[0] = False
     kept = [one["time"] for one in timed]
     for one in timed:
         one["time"] = clock
@@ -339,7 +342,7 @@ class _State:
                 row.time_unknown,
                 row.waiting,
                 False,
-                row.calculating_seconds,
+                row.reason,
             )
             for key, row in answer.items()
             if row.waiting > 0
@@ -549,30 +552,21 @@ def marked(record: Recording, said: list[Said]) -> dict[str, dict[str, int | Non
     return out
 
 
-def countdowns(said: list[Said]) -> dict[str, tuple[int, int]]:
-    """Per row, its "Measuring." countdown: how often it rose from one page to the next, and how
-    often the row still measured a page after the countdown had run out."""
-    out: dict[str, tuple[int, int]] = {}
+def flips(said: list[Said]) -> dict[str, int]:
+    """Per row, how often its words with no range went back, a page later, to what they said
+    the page before the one between (A, B, A, each a sentence): a row taking turns on screen."""
+    out: dict[str, int] = {}
     for family in sorted({one.family for one in said}):
         mine = [one for one in said if one.family == family]
-        rises = late = 0
-        for index, one in enumerate(mine):
-            if one.unknown != time_left.MEASURING or one.calculating is None:
-                continue
-            following = mine[index + 1] if index + 1 < len(mine) else None
-            if following is None or following.at - one.at > STEP:
-                continue
-            if following.unknown == time_left.MEASURING and following.calculating is not None:
-                rises += following.calculating > one.calculating
-            # The row's pages from here, while they follow on: one a poll after the zero measures.
-            due = one.at + one.calculating + STEP
-            for after in mine[index + 1 :]:
-                if after.at - due > STEP:
-                    break
-                if after.at >= due:
-                    late += after.unknown == time_left.MEASURING
-                    break
-        out[family] = (rises, late)
+        words = [
+            None if one.quick is not None and one.slow is not None else (one.reason, one.unknown)
+            for one in mine
+        ]
+        out[family] = sum(
+            1
+            for a, b, c in zip(words, words[1:], words[2:], strict=False)
+            if a is not None and b is not None and a == c != b
+        )
     return out
 
 

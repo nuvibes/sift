@@ -1553,6 +1553,13 @@ async def test_a_queued_runs_units_never_join_a_familys_denominator() -> None:
     assert (families["identify"].done, families["identify"].total) == (9000, 100000)
 
 
+class _Mute:
+    def row(self, *_args: object, **_named: object) -> None:
+        return None
+
+    open_run = row
+
+
 async def test_a_family_is_priced_by_the_media_kinds_its_work_is_waiting_on() -> None:
     """The estimate is asked with the mix of kinds a family's work waits on, or with none."""
     from sift.kernel.jobs import register_handler
@@ -1568,7 +1575,7 @@ async def test_a_family_is_priced_by_the_media_kinds_its_work_is_waiting_on() ->
     register_handler("stripping", nothing, name="Stripping", family=Family.GENERATE)
     asked: dict[str, object] = {}
 
-    class Book:
+    class Book(_Mute):
         async def estimate(self, family: Family, *_args: object, **named: object) -> None:
             asked[family.value] = named.get("kinds")
 
@@ -1598,7 +1605,7 @@ async def test_a_time_priced_from_the_benchmark_floor_is_not_sent_as_a_range() -
     register_handler("picturing", nothing, name="Picturing", family=Family.GENERATE)
     register_handler("facing", nothing, name="Facing", family=Family.IDENTIFY)
 
-    class Book:
+    class Book(_Mute):
         async def estimate(self, family: Family, *_args: object, **_named: object) -> Estimate:
             floor = family is Family.IDENTIFY
             return Estimate(7200, 7200 if floor else 9000, 0 if floor else 40, 4, floor=floor)

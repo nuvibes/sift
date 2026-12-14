@@ -119,8 +119,8 @@ def after_the_read(
     return None if after <= 0 else read + left / after
 
 
-#: What a rate is of: items finished, bytes read, or worker seconds of finished work.
-ITEMS, BYTES, WORK = 0, 1, 2
+#: What a rate is of: items finished, bytes read, worker seconds of finished work, or tasks.
+ITEMS, BYTES, WORK, TASKS = 0, 1, 2, 3
 
 #: A family's rate is read over its newest this many seconds of having work due ...
 RATE_OVER = 600.0
@@ -174,7 +174,7 @@ class Throughput:
     its runs: the rate is the work's, not one run's, so a pass that drains and refills keeps it."""
 
     def __init__(self) -> None:
-        # [minute, busy seconds, items, bytes, worker seconds]
+        # [minute, busy seconds, items, bytes, worker seconds, tasks]
         self._minutes: deque[list[float]] = deque(maxlen=RATE_MINUTES_HELD)
         self._worked_at: float | None = None
         # When a rate was last said to be due (`ready_in`): it is quoted then, and never later.
@@ -185,7 +185,7 @@ class Throughput:
         while self._minutes and self._minutes[0][0] <= minute - RATE_MINUTES_HELD:
             self._minutes.popleft()
         if not self._minutes or self._minutes[-1][0] != minute:
-            self._minutes.append([minute, 0.0, 0.0, 0.0, 0.0])
+            self._minutes.append([minute, 0.0, 0.0, 0.0, 0.0, 0.0])
         return self._minutes[-1]
 
     def busy(self, now: float, seconds: float) -> None:
@@ -195,11 +195,14 @@ class Throughput:
         self._worked_at = now
         self._now(now)[1] += max(0.0, min(seconds, TICK_AT_MOST))
 
-    def done(self, now: float, items: float, nbytes: float = 0.0, worked: float = 0.0) -> None:
+    def done(
+        self, now: float, items: float, nbytes: float = 0.0, worked: float = 0.0, tasks: float = 0.0
+    ) -> None:
         minute = self._now(now)
         minute[2] += items
         minute[3] += nbytes
         minute[4] += worked
+        minute[5] += tasks
 
     def rate(
         self, now: float, of: int = ITEMS, over: float = RATE_OVER, *, filling: bool = True
@@ -234,6 +237,15 @@ class Throughput:
             if seconds >= SPREAD_BUSY_AT_LEAST:
                 rates.append(minute[2 + of] / seconds)
         return busy, items, amount, rates
+
+    def worked_over(self, now: float, over: float) -> tuple[float, float]:
+        """Worker seconds finished over the newest `over` wall seconds, and the wall seconds of
+        them the minutes held reach back over. Only read: no minute is opened."""
+        since = (now - over) // 60
+        held = [minute for minute in self._minutes if minute[0] > since]
+        if not held:
+            return 0.0, 0.0
+        return sum(minute[4] for minute in held), min(over, now - held[0][0] * 60)
 
     def ready_in(self, now: float) -> float | None:
         """Seconds until `rate` quotes one, never more than the last answer less the time since,
@@ -309,17 +321,30 @@ def holds(quick: float, slow: float, seconds: float) -> bool:
     return low <= seconds <= high
 
 
+#: A shown range moves at most this many times nearer the figure in one move, and at most one
+#: move a `MOVE_AFTER`, while the work left is within that many times what it was: a figure that
+#: jumps because the newest files were cheaper is followed a step at a time, not believed immediately.
+MOVE_MOST = 1.5
+
+
 class Steady:
     """A shown range counts down with the clock, and moves only when the figure has stayed off;
-    immediately when its words no longer hold the figure, for a range always holds its own figure,
-    or say "under a minute" over a slow end that is not."""
+    sooner when its words no longer hold the figure, but a step at a time (`MOVE_MOST`) unless
+    the work left itself changed, and never to say "under a minute" over a slow end that is not."""
 
     def __init__(self) -> None:
         self._shown: dict[Hashable, tuple[float, float, float]] = {}
         self._off_since: dict[Hashable, float] = {}
+        #: The work left at the last ask, as the caller counts it.
+        self._left: dict[Hashable, float] = {}
 
-    def show(self, key: Hashable, now: float, quick: float, slow: float) -> tuple[float, float]:
+    def show(
+        self, key: Hashable, now: float, quick: float, slow: float, left: float | None = None
+    ) -> tuple[float, float]:
         shown = self._shown.get(key)
+        was_left = self._left.get(key)
+        if left is not None:
+            self._left[key] = left
         if shown is not None:
             at, was_quick, was_slow = shown
             quick_now = max(0.0, was_quick - (now - at))
@@ -339,9 +364,38 @@ class Steady:
             hold = MOVE_DOWN_AFTER if slow < slow_now else MOVE_AFTER
             if held and now - self._off_since.setdefault(key, now) < hold and slow_now > 0:
                 return quick_now, slow_now
+            same_work = (
+                left is not None
+                and was_left is not None
+                and max(left, was_left) <= MOVE_MOST * max(min(left, was_left), 1.0)
+            )
+            # A figure more than a step outside the shown range moves it immediately: the end it says
+            # is not where the words put it. Inside that, a step a minute.
+            far = slow < quick_now / MOVE_MOST or quick > slow_now * MOVE_MOST
+            if same_work and slow_now >= UNDER_A_MINUTE and not far:
+                if now - at < MOVE_AFTER:
+                    return quick_now, slow_now
+                quick = _step(quick_now, quick)
+                slow = max(quick, _step(slow_now, slow))
         self._shown[key] = (now, quick, slow)
         self._off_since.pop(key, None)
         return quick, slow
+
+    def contain(self, key: Hashable, now: float, fast: float, slow: float) -> tuple[float, float]:
+        """True bounds, steadied: the range shown stays while its words still hold both ends, and
+        otherwise moves to the bounds immediately. Nothing is counted down or stepped: the bounds are
+        the facts, and words that hold them are not wrong."""
+        shown = self._shown.get(key)
+        if shown is not None:
+            low, high = window_of(shown[1], shown[2])
+            if low <= fast and slow <= high:
+                # Held from now: a poll whose figure drops out counts down from here, not from
+                # when the words were first said, and does not turn them over.
+                self._shown[key] = (now, shown[1], shown[2])
+                return shown[1], shown[2]
+        self._shown[key] = (now, fast, slow)
+        self._off_since.pop(key, None)
+        return fast, slow
 
     def held(self, key: Hashable, now: float) -> tuple[float, float] | None:
         """The shown range counted down to `now`, unchanged; None when none is shown or it ran out."""
@@ -356,6 +410,13 @@ class Steady:
     def forget(self, key: Hashable) -> None:
         self._shown.pop(key, None)
         self._off_since.pop(key, None)
+        self._left.pop(key, None)
+
+
+def _step(shown: float, figure: float) -> float:
+    """`figure`, or as near it as one step from `shown` reaches."""
+    floor = max(shown, UNDER_A_MINUTE)
+    return min(max(figure, floor / MOVE_MOST), floor * MOVE_MOST)
 
 
 @dataclass(frozen=True, slots=True)

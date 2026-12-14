@@ -336,13 +336,14 @@ it('says Calculating while a pass of the stage cannot state a range, never "Not 
 		})
 	);
 	activity({
-		generate: { waiting: 449, time_unknown: 'Measuring.', calculating_seconds: 68 },
+		generate: { waiting: 449, time_unknown: 'Measuring.' },
 		fingerprint: { waiting: 3985, quick_seconds: 600, slow_seconds: 1200 }
 	});
 
 	await draw();
 
-	await vi.waitFor(async () => expect(await noteOf(GENERATE)).toContain('Calculating: 1:0'));
+	await vi.waitFor(async () => expect(await noteOf(GENERATE)).toContain('Calculating'));
+	expect(await noteOf(GENERATE)).not.toMatch(/\d:\d\d/);
 	const note = await noteOf(GENERATE);
 	expect(note).toContain('3,985 fingerprints');
 	expect(note).not.toContain('Not enough');

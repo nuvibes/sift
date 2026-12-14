@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A pass with work waiting and none of it running: what it says in place of In progress and a
+time, and that the log says it too."""
+
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+from structlog.testing import capture_logs
+
+from sift.kernel.db import Database
+from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.ledger import Ledger
+from sift.slices.media_jobs import pooled
+from sift.slices.media_jobs.activity_families import (
+    WAITING_FOR_FOLDER,
+    WAITING_FOR_FOLDERS,
+    WAITING_FOR_PASSES,
+    not_running,
+)
+from sift.slices.media_jobs.activity_wire import FamilyOfWork
+
+UNREACHABLE = (
+    "Waiting for the library folder to answer (The system cannot find the file specified)."
+    " Nothing was changed."
+)
+
+
+def _row(
+    label: str, types: list[str], *, outstanding: int, running: int, **more: Any
+) -> FamilyOfWork:
+    return FamilyOfWork(
+        label=label,
+        types=types,
+        outstanding=outstanding,
+        running=running,
+        waiting=outstanding,
+        quick_seconds=600,
+        slow_seconds=1200,
+        pace="Reading is limited by the network share that holds Films.",
+        task=None,
+        **more,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _nothing_ran_before() -> None:
+    pooled.LAST_RAN.clear()
+
+
+def _pool(workers: int) -> Any:
+    return SimpleNamespace(concurrency=workers)
+
+
+def _rows() -> dict[str, FamilyOfWork]:
+    return {
+        "scan": _row("Scan", ["scan"], outstanding=11, running=0),
+        "generate": _row("Generate", ["generate_file"], outstanding=658, running=3),
+        "identify": _row("Identify", ["identify_file"], outstanding=1, running=0),
+        "semantic": _row("Smart Search", ["semantic_describe"], outstanding=1, running=0),
+    }
+
+
+def test_a_pass_behind_every_worker_says_what_it_waits_for_and_no_time() -> None:
+    answer = not_running(_rows(), _pool(3), {})
+    for key in ("identify", "semantic"):
+        row = answer[key]
+        assert row.reason == WAITING_FOR_PASSES.format(tasks="Generate")
+        assert (row.quick_seconds, row.slow_seconds, row.time_unknown, row.pace) == (
+            None,
+            None,
+            None,
+            None,
+        )
+    # The pass that runs keeps its words; a worker free between Generate's tasks changes nothing.
+    assert answer["generate"].reason is None and answer["generate"].quick_seconds == 600
+    assert not_running(_rows(), _pool(4), {})["identify"].reason == answer["identify"].reason
+    assert not_running(_rows(), None, {})["identify"].reason is None
+
+
+def test_a_pass_that_ran_a_task_within_the_minute_is_not_said_to_wait() -> None:
+    pooled.LAST_RAN["identify"] = time.monotonic() - 10
+    assert not_running(_rows(), _pool(3), {})["identify"].reason is None
+    pooled.LAST_RAN["identify"] = time.monotonic() - pooled.RAN_WITHIN - 1
+    assert not_running(_rows(), _pool(3), {})["identify"].reason == "Waiting for Generate."
+    assert pooled.LAST_RAN["generate"] >= pooled.LAST_RAN["identify"]
+    # Generate between two of its tasks, none running this poll, still holds the workers.
+    rows = _rows()
+    rows["generate"] = rows["generate"].model_copy(update={"running": 0})
+    rows["scan"] = rows["scan"].model_copy(update={"running": 3})
+    assert not_running(rows, _pool(3), {})["semantic"].reason == WAITING_FOR_PASSES.format(
+        tasks="Scan and Generate"
+    )
+
+
+def test_a_pass_whose_run_has_begun_keeps_its_words_between_tasks() -> None:
+    ledger = SimpleNamespace(
+        open_run=lambda family: object() if family is Family.IDENTIFY else None
+    )
+    answer = not_running(_rows(), _pool(3), {}, cast(Ledger, ledger))
+    assert answer["identify"].reason is None
+    # A pass whose run goes on holds the workers between its tasks, and is named.
+    assert answer["semantic"].reason == WAITING_FOR_PASSES.format(tasks="Generate and Identify")
+
+
+def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> None:
+    put_off = {"scan": [UNREACHABLE] * 11}
+    answer = not_running(_rows(), _pool(12), put_off)
+    assert answer["scan"].reason == WAITING_FOR_FOLDERS.format(folders=11)
+    assert answer["scan"].reason == "Waiting for 11 library folders to answer."
+    assert answer["scan"].pace is None and answer["scan"].quick_seconds is None
+    one = {"scan": _row("Scan", ["scan"], outstanding=1, running=0)}
+    assert not_running(one, None, {"scan": [UNREACHABLE]})["scan"].reason == WAITING_FOR_FOLDER
+    # Some due now: it is not all put off. Put off with other words: those words.
+    assert not_running(_rows(), None, {"scan": [UNREACHABLE] * 10})["scan"].reason is None
+    failed = {"scan": ["The folder stopped answering partway through the scan."] * 11}
+    assert not_running(_rows(), None, failed)["scan"].reason == (
+        "A folder stopped answering partway through the scan. Scan it again once it's back."
+    )
+    # A start somebody set for later has no words: it is not a hold.
+    assert not_running(_rows(), None, {"scan": [""] * 11})["scan"].reason is None
+
+
+def test_a_pass_already_said_switched_off_or_held_keeps_its_own_words() -> None:
+    rows = _rows()
+    rows["identify"] = rows["identify"].model_copy(update={"reason": "Waiting for quiet hours."})
+    rows["semantic"] = rows["semantic"].model_copy(update={"on": False})
+    answer = not_running(rows, _pool(3), {})
+    assert answer["identify"].reason == "Waiting for quiet hours."
+    assert answer["semantic"].reason is None
+
+
+async def test_every_row_the_screen_shows_is_in_the_log(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    ledger = Ledger(temp_db)
+    await ledger.start()
+    answer = not_running(_rows(), _pool(3), {"scan": [UNREACHABLE] * 11})
+    with capture_logs() as logs:
+        await pooled.say(answer, ledger, {})
+    said = {one["family"]: one["reason"] for one in logs if one["event"] == "ledger.row"}
+    assert said == {
+        "scan": "Waiting for 11 library folders to answer.",
+        "generate": None,
+        "identify": "Waiting for Generate.",
+        "semantic": "Waiting for Generate.",
+    }

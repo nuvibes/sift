@@ -1257,6 +1257,13 @@ async def test_each_types_files_are_counted_over_the_minutes_asked_for(ledger: L
     assert ledger.done_by_type(Family.SCAN, 3600, ending=3600) == ({"probe": 2}, 120)
 
 
+async def test_a_finished_job_is_one_task_however_many_items_it_finished(ledger: Ledger) -> None:
+    ledger.started("probe")
+    ledger.finished("probe", duration_ms=1000, ok=True, media_type="image", units=3)
+    minute = ledger.throughput(Family.SCAN)._minutes[-1]
+    assert (minute[2], minute[5]) == (3, 1)
+
+
 async def test_time_stepped_back_is_not_read_as_pace(ledger: Ledger) -> None:
     ledger.started("probe")
     _gone(ledger, Family.SCAN, 240)
@@ -1302,6 +1309,12 @@ async def test_a_live_run_keeps_what_it_said_once_a_minute(
     run.said_at -= 60
     await ledger.said(Family.SCAN, None, None, None, 30)
     assert (None, None, None, None, 30, 1) in await _said(temp_db)
+    # A rescan that found nothing has nothing left: done, not a minute stalled.
+    run.said_at -= 60
+    with capture_logs() as logs:
+        await ledger.said(Family.SCAN, None, None, None, 0, files_left=0)
+    assert [one["stalled"] for one in logs if one["event"] == "ledger.said"] == [False]
+    assert (None, None, None, None, 0, 0) in await _said(temp_db)
 
 
 async def test_a_change_of_words_inside_the_minute_is_a_line_and_is_not_scored(
@@ -1631,3 +1644,32 @@ async def test_an_items_price_with_no_read_beside_it_is_kept_apart(ledger: Ledge
     assert ledger.prices()[("thumbnail", "image")] == pytest.approx(3.0)
     assert ledger.prices(alone=True)[("thumbnail", "image")] == pytest.approx(1.0)
     assert not any(key[0] == "probe" for key in ledger.prices(alone=True))
+
+
+async def test_a_row_with_no_line_of_its_own_is_written_down_as_the_screen_says_it(
+    ledger: Ledger,
+) -> None:
+    """A pass waiting behind another has no run and no `ledger.said`: its words go in a
+    `ledger.row` line on each change, once a minute while it has work, and not at all while it
+    has never had any."""
+    words: dict[str, Any] = {"unknown": None, "quick": None, "slow": None, "waiting": 9}
+    counts: dict[str, Any] = {"done": 1, "total": 10}
+    with capture_logs() as logs:
+        ledger.row(Family.SEMANTIC, reason=None, outstanding=0, running=0, **words, **counts)
+        waiting = "Waiting for Generate."
+        ledger.row(Family.SEMANTIC, reason=waiting, outstanding=5, running=0, **words, **counts)
+        ledger.row(Family.SEMANTIC, reason=waiting, outstanding=4, running=0, **words, **counts)
+        ledger.row(Family.SEMANTIC, reason=None, outstanding=4, running=2, **words, **counts)
+    rows = [one for one in logs if one["event"] == "ledger.row"]
+    assert [(one["reason"], one["outstanding"]) for one in rows] == [(waiting, 5), (None, 4)]
+    assert rows[0]["family"] == "semantic" and rows[0]["total"] == 10
+    said, at = ledger._rows[Family.SEMANTIC]
+    ledger._rows[Family.SEMANTIC] = (said, at - 60)
+    with capture_logs() as logs:
+        ledger.row(Family.SEMANTIC, reason=None, outstanding=4, running=2, **words, **counts)
+    assert [one["event"] for one in logs] == ["ledger.row"], "once a minute while it has work"
+    with capture_logs() as logs:
+        ledger.row(Family.SEMANTIC, reason=None, outstanding=0, running=0, **words, **counts)
+        ledger._rows[Family.SEMANTIC] = (ledger._rows[Family.SEMANTIC][0], at - 120)
+        ledger.row(Family.SEMANTIC, reason=None, outstanding=0, running=0, **words, **counts)
+    assert len(logs) == 1, "a row with no work is said once, when it changes"

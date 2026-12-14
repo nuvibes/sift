@@ -64,7 +64,7 @@ export function sayWindow(low: number | null | undefined, high: number | null | 
 		return NOT_ENOUGH_TO_SAY;
 	}
 	if (high < MINUTE) return 'under a minute';
-	if (high <= 5 * MINUTE) return 'a few minutes';
+	if (high <= 5 * MINUTE) return 'under 5 minutes';
 	return inSteps(low, high);
 }
 
@@ -88,9 +88,6 @@ function inSteps(low: number, high: number): string {
 		return bottom === HOUR ? 'about an hour' : `about ${counted(count(bottom))} minutes to an hour`;
 	}
 	if (bottom === top) return `about ${units(count(top))}`;
-	if (band.unit === HOUR && bottom >= 2 * HOUR && top <= 5 * HOUR && top - bottom >= 2 * HOUR) {
-		return 'a few hours';
-	}
 	return `about ${counted(count(bottom))} to ${units(count(top))}`;
 }
 

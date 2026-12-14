@@ -210,6 +210,72 @@ def test_a_range_whose_words_no_longer_hold_its_figure_moves_at_once() -> None:
     assert not time_left.holds(755.0, 1286.0, 273)
 
 
+def test_a_range_moves_one_step_a_minute_while_the_work_left_holds() -> None:
+    """3 to 9 hours, then a price four times higher on the same files left: it climbs a step at a
+    time, a minute apart, never the whole way in one move."""
+    steady = Steady()
+    hour = 3600.0
+    assert steady.show("generate", 0.0, 3 * hour, 9 * hour, 15_000) == (3 * hour, 9 * hour)
+    assert steady.show("generate", 30.0, 12 * hour, 24 * hour, 14_990) == (
+        3 * hour - 30,
+        9 * hour - 30,
+    )
+    step = time_left.MOVE_MOST
+    first = steady.show("generate", 61.0, 12 * hour, 24 * hour, 14_980)
+    assert first == ((3 * hour - 61) * step, (9 * hour - 61) * step)
+    assert steady.show("generate", 90.0, 12 * hour, 24 * hour, 14_970) == (
+        first[0] - 29,
+        first[1] - 29,
+    )
+    second = steady.show("generate", 122.0, 12 * hour, 24 * hour, 14_960)
+    assert second == ((first[0] - 61) * step, (first[1] - 61) * step)
+    # Within a step of the figure: the figure itself.
+    assert steady.show("generate", 183.0, second[0] - 61, second[1] - 61, 14_950) == (
+        second[0] - 61,
+        second[1] - 61,
+    )
+
+
+def test_a_figure_more_than_a_step_outside_the_shown_range_moves_it_at_once() -> None:
+    """Shown 30 to 60 minutes; the files say 12 to 18: the end is outside the words by more than
+    a step, so the range moves now, not a step a minute; a figure within a step still waits."""
+    steady = Steady()
+    steady.show("identify", 0.0, 1800.0, 3600.0, 4000)
+    assert steady.show("identify", 70.0, 720.0, 1080.0, 3990) == (720.0, 1080.0)
+    steady.show("generate", 0.0, 1800.0, 3600.0, 4000)
+    near = steady.show("generate", 30.0, 1500.0, 2600.0, 3990)
+    assert near == (1770.0, 3570.0)
+
+
+def test_a_pass_s_tasks_a_second_are_counted_apart_from_its_products() -> None:
+    throughput = time_left.Throughput()
+    for minute in range(5):
+        for tick in range(4):
+            throughput.busy(minute * 60.0 + 15 * tick + 14, 15.0)
+        throughput.done(minute * 60.0 + 59, 20.0, 0.0, 0.0, 10.0)
+    tasks = throughput.rate(299.0, time_left.TASKS, 600.0)
+    items = throughput.rate(299.0, time_left.ITEMS, 600.0)
+    assert tasks is not None and items is not None
+    assert items.per_second == pytest.approx(2 * tasks.per_second)
+
+
+def test_a_range_moves_at_once_when_the_work_left_itself_changed() -> None:
+    steady = Steady()
+    hour = 3600.0
+    steady.show("generate", 0.0, 3 * hour, 9 * hour, 15_000)
+    assert steady.show("generate", 5.0, 12 * hour, 24 * hour, 40_000) == (12 * hour, 24 * hour)
+    # Nothing told of the work left: the rule of the words alone.
+    steady.forget("generate")
+    steady.show("generate", 0.0, 3 * hour, 9 * hour)
+    assert steady.show("generate", 5.0, 12 * hour, 24 * hour) == (12 * hour, 24 * hour)
+
+
+def test_a_step_never_shrinks_a_short_range_below_a_minute() -> None:
+    assert time_left._step(10.0, 500.0) == time_left.UNDER_A_MINUTE * time_left.MOVE_MOST
+    assert time_left._step(600.0, 100.0) == 600.0 / time_left.MOVE_MOST
+    assert time_left._step(600.0, 700.0) == 700.0
+
+
 def test_the_wait_for_a_rate_counts_down_never_rises_and_ends_in_one() -> None:
     throughput = time_left.Throughput()
     assert throughput.ready_in(0.0) is None, "nothing finished: nothing to say how long"
@@ -311,3 +377,25 @@ def test_a_held_range_counts_down_unchanged_until_it_runs_out() -> None:
     steady.show("row", 100.0, 30.0, 60.0)
     assert steady.held("row", 140.0) == (0.0, 20.0)
     assert steady.held("row", 160.0) is None, "ran out"
+
+
+def test_true_bounds_stay_in_words_that_still_hold_them_and_move_at_once_when_not() -> None:
+    steady = Steady()
+    assert steady.contain("generate", 0.0, 400.0, 1400.0) == (400.0, 1400.0)
+    # Narrower bounds inside "5 to 25 minutes": the words stay, nothing counted down.
+    assert steady.contain("generate", 120.0, 500.0, 1000.0) == (400.0, 1400.0)
+    # Held from the last ask: a figure dropping out next counts down from there.
+    assert steady.held("generate", 130.0) == (390.0, 1390.0)
+    # A slow end past 25 minutes: the words move now.
+    assert steady.contain("generate", 180.0, 600.0, 1700.0) == (600.0, 1700.0)
+    assert steady.held("generate", 180.0) == (600.0, 1700.0)
+
+
+def test_the_worker_seconds_over_the_newest_minutes_are_read_without_opening_one() -> None:
+    throughput = time_left.Throughput()
+    assert throughput.worked_over(600.0, 600.0) == (0.0, 0.0)
+    throughput.done(30.0, 1.0, 0.0, 12.0)
+    throughput.done(400.0, 1.0, 0.0, 8.0)
+    assert throughput.worked_over(420.0, 600.0) == (20.0, 420.0)
+    assert throughput.worked_over(900.0, 600.0) == (8.0, 540.0)
+    assert len(throughput._minutes) == 2

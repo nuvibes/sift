@@ -111,7 +111,7 @@ describe('saying roughly how long is left', () => {
 		/* Deliberately vague. */
 		expect(describeWait(20)).toBe('under a minute left');
 		expect(describeWait(59)).toBe('under a minute left');
-		expect(describeWait(60)).toBe('a few minutes left');
+		expect(describeWait(60)).toBe('under 5 minutes left');
 		expect(describeWait(1144)).toBe('about 15 to 20 minutes left');
 		expect(describeWait(7200)).toBe('about 2 hours left');
 		expect(describeWait(20_000)).toBe('about 5 to 6 hours left');
