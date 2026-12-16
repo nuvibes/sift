@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.db import Database, in_clause, point_read
@@ -86,12 +87,10 @@ SELECT (SELECT COUNT(*) FROM filed o
 #: no location has no name to show. `art_marks` feeds the picture token, as the grid's does.
 _FILES_FILED_UNDER = point_read(
     "catalog.files_filed_under",
-    """
+    splice(
+        """
 SELECT f.asset_id AS asset_id, MIN(l.filename) AS filename,
-       (SELECT group_concat(ordered.mark, '|') FROM (
-          SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark
-            FROM derivatives d WHERE d.asset_id = f.asset_id ORDER BY d.kind, d.params
-        ) ordered) AS art_marks
+       {{ART_MARKS}} AS art_marks
   FROM asset_usernames f
   JOIN asset_locations l ON l.asset_id = f.asset_id
  WHERE f.username_id = ? AND f.source IN (?, ?)
@@ -99,20 +98,22 @@ SELECT f.asset_id AS asset_id, MIN(l.filename) AS filename,
  ORDER BY f.asset_id
  LIMIT ?
 """,
+        ART_MARKS=ART_MARKS.format(asset="f.asset_id"),
+    ),
 )
 
 #: The picture token for a page of files, asked once for the page: the fold `_FILES_FILED_UNDER`
 #: does inline, so screens drawing stills off rows that are not the grid's share one reader. A
 #: cache key, never a capability: whether a picture is handed over is decided where it is served.
-_ART_OF_FILES = """
+_ART_OF_FILES = splice(
+    """
 SELECT a.id AS asset_id,
-       (SELECT group_concat(ordered.mark, '|') FROM (
-          SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark
-            FROM derivatives d WHERE d.asset_id = a.id ORDER BY d.kind, d.params
-        ) ordered) AS art_marks
+       {{ART_MARKS}} AS art_marks
   FROM assets a
  WHERE a.id IN (?*)
-"""
+""",
+    ART_MARKS=ART_MARKS.format(asset="a.id"),
+)
 
 
 async def art_of_files(
@@ -207,6 +208,7 @@ async def files_filed_under(
 
     `art` is the still's picture token, or None (`art_of_files`): a cache key, never a capability.
     """
+    # nosemgrep: sift-no-string-built-sql (module constants)
     rows = await db.fetch_all(_FILES_FILED_UNDER, (username_id, *sources, limit))
     return [
         (str(row["asset_id"]), str(row["filename"]), art_version(row["art_marks"], stamp))

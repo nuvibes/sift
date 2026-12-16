@@ -63,6 +63,8 @@ class SignedInResponse(Wire):
     since: int
     last_seen: int
     current: bool
+    #: Begun from outside the local network.
+    outside: bool = False
 
 
 class FailedSignInsResponse(Wire):

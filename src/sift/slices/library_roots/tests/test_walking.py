@@ -175,7 +175,7 @@ def _tree_with_a_shut_folder_and_a_loop(root: Path, monkeypatch: pytest.MonkeyPa
 def test_listing_ahead_keeps_the_one_at_a_time_walk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
 ) -> None:
-    """Directories listed several at once are still taken depth first, last found first."""
+    """Directories listed several at a time are still taken depth first, last found first."""
     _tree_with_a_shut_folder_and_a_loop(tmp_path, monkeypatch)
     monkeypatch.setattr(lanes, "reads_at_once", lambda path: width)
     deep = tmp_path / "one" / "deep"
@@ -227,7 +227,7 @@ def test_listings_overlap_up_to_the_storages_width(
     walk = walking.walk_media(tmp_path)
 
     assert len(walk.files) == 8
-    assert most == 3, "as many listings at once as the storage reads, and no more"
+    assert most == 3, "as many listings together as the storage reads, and no more"
     assert threading.active_count() == before, "no thread outlives the walk"
 
 

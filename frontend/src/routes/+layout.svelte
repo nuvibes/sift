@@ -266,7 +266,7 @@
 		// Signed out on a screen that needs an account: to sign in.
 		if (onShellScreen) return;
 		if (ready && !session.isSignedIn && !onAuthScreen) {
-			void goto('/login', { replaceState: true });
+			void goto('/login', { replace: true });
 		}
 	});
 
@@ -275,7 +275,7 @@
 	const shut = $derived(ready && session.isSignedIn && session.viewer?.locked === true);
 
 	$effect(() => {
-		if (shut && !onAuthScreen) void goto('/locked', { replaceState: true });
+		if (shut && !onAuthScreen) void goto('/locked', { replace: true });
 	});
 
 	/* What the work queue is doing, for the busy indicator: it outlives any screen. */

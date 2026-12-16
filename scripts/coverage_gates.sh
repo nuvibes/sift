@@ -653,7 +653,7 @@ _cov_device_load() { _cov src/sift/kernel/tests/test_device_load.py --cov=sift.k
 # The machine's clock: every day and time of day Sift shows or groups by, in Python and in SQL.
 _cov_when() { _cov src/sift/kernel/tests/test_when.py --cov=sift.kernel.when; }
 # The location door: a copy of a file with its GPS taken out, for everything Sift writes or sends.
-_cov_places() { _cov src/sift/kernel/tests/test_places.py src/sift/kernel/tests/test_places_served.py --cov=sift.kernel.places --cov=sift.kernel.places_pictures --cov=sift.kernel.places_served; }
+_cov_places() { _cov src/sift/kernel/tests/test_places.py src/sift/kernel/tests/test_places_served.py src/sift/kernel/tests/test_places_kept.py --cov=sift.kernel.places --cov=sift.kernel.places_kept --cov=sift.kernel.places_pictures --cov=sift.kernel.places_served; }
 # The HEIF door: a HEIC or AVIF still decoded whole, and the JPEG rendition a browser can draw.
 _cov_heif() { _cov src/sift/kernel/tests/test_heif.py --cov=sift.kernel.heif; }
 # A note written beside its target and renamed over it. The desktop shell reads the library switch

@@ -25,6 +25,9 @@ PROBE_TIMEOUT_SECONDS = 30
 #: Frames are written one file at a time; generous, as this runs in the background.
 DUMP_TIMEOUT_SECONDS = 120
 
+#: Frames times canvas pixels a dump may write, each frame a full-canvas PNG on disk.
+MAX_DUMPED_PIXELS = 2_000_000_000
+
 #: The encode that turns those frames into something every other stage can read.
 ENCODE_TIMEOUT_SECONDS = 300
 
@@ -36,9 +39,9 @@ _FRAME_PATTERN = f"{_FRAME_PREFIX}%04d{_FRAME_SUFFIX}"
 #: For a frame with no useful duration, as browsers do.
 _DEFAULT_FRAME_MS = 100
 
-_CANVAS = re.compile(r"^\s*Canvas size\s+(\d+)\s+x\s+(\d+)\s*$", re.MULTILINE)
-_ANIMATION = re.compile(r"^\s*Animation:\s*(\d+)\s*$", re.MULTILINE)
-_FRAME_DURATION = re.compile(r"^\s*Duration:\s*(\d+)\s*$", re.MULTILINE)
+_CANVAS = re.compile(r"^[ \t]*Canvas size[ \t]+(\d+)[ \t]+x[ \t]+(\d+)[ \t\r]*$", re.MULTILINE)
+_ANIMATION = re.compile(r"^[ \t]*Animation:[ \t]*(\d+)[ \t\r]*$", re.MULTILINE)
+_FRAME_DURATION = re.compile(r"^[ \t]*Duration:[ \t]*(\d+)[ \t\r]*$", re.MULTILINE)
 
 
 class WebpError(Exception):
@@ -66,7 +69,13 @@ async def inspect(path: Path, *, settings: Settings) -> Animation:
     """Read the container by absolute path, as the tools have no `--`; `WebpError` if not a GIF."""
     argv = await asyncio.to_thread(_inspect_args, path, settings)
     try:
-        result = await subprocess.run(argv, time_limit=PROBE_TIMEOUT_SECONDS, capture_stdout=True)
+        result = await subprocess.run(
+            argv,
+            time_limit=PROBE_TIMEOUT_SECONDS,
+            capture_stdout=True,
+            priority=subprocess.Priority.BACKGROUND,
+            confined=True,
+        )
     except subprocess.SubprocessError as error:
         raise WebpError(str(error)) from error
 
@@ -95,11 +104,24 @@ async def inspect(path: Path, *, settings: Settings) -> Animation:
     )
 
 
-async def dump_frames(path: Path, into: Path, *, settings: Settings) -> list[Path]:
-    """Write every frame out composited to the full canvas, in order, and say where they went."""
+async def dump_frames(
+    path: Path, into: Path, *, settings: Settings, animation: Animation
+) -> list[Path]:
+    """Write every frame out composited to the full canvas, in order, and say where they went;
+    `WebpError` before anything is written when `animation` (from `inspect`) is too large."""
+    if animation.width * animation.height * animation.frames > MAX_DUMPED_PIXELS:
+        raise WebpError("this GIF has too many frames at its size to convert")
     argv = await asyncio.to_thread(_dump_args, path, into, settings)
     try:
-        result = await subprocess.run(argv, time_limit=DUMP_TIMEOUT_SECONDS, capture_stdout=True)
+        result = await subprocess.run(
+            argv,
+            time_limit=DUMP_TIMEOUT_SECONDS,
+            capture_stdout=True,
+            priority=subprocess.Priority.BACKGROUND,
+            confined=True,
+            # A numbered sequence: its folder, Sift's scratch, is opened to the tool whole.
+            writes=[into / _FRAME_PATTERN],
+        )
     except subprocess.SubprocessError as error:
         raise WebpError(str(error)) from error
 
@@ -176,7 +198,7 @@ async def readable_copy(
     # Not the cache, whose sweep would offer the frames while the encode still writes them.
     with tempfile.TemporaryDirectory(prefix="sift-webp-") as workspace:
         scratch = Path(workspace)
-        await dump_frames(original, scratch, settings=settings)
+        await dump_frames(original, scratch, settings=settings, animation=animation)
         built = scratch / "readable.mp4"
         await media.run(
             encode_args(scratch, built, fps=animation.fps, settings=settings),

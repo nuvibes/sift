@@ -473,6 +473,36 @@ def test_the_runner_keeps_the_ordinary_token_for_an_output_on_a_share(
     assert not confining and opened is None and chosen.confined
 
 
+def test_a_run_that_lost_its_confinement_is_counted_for_the_health_answer(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: (_Calls(), _Calls()))
+    assert confine.readings() == {"lost": 0, "by_why": {}}
+
+    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "is_remote", lambda path: True)
+    confine.prepare(["ffmpeg", "-i", "a", r"\\nas\share\b.jpg"])
+    monkeypatch.setattr(confine, "available", lambda proof=(): False)
+    confine.prepare([r"C:\Sift\bin\ffprobe.exe", "a"])
+    fresh.refused = True
+    confine.prepare(["ffmpeg", "-i", "a", "b.jpg"])
+    confine.prepare(["yt-dlp", "--", "a"])
+
+    assert confine.readings() == {
+        "lost": 3,
+        "by_why": {confine.SHARE: 1, "ffprobe.exe": 1, confine.UNAVAILABLE: 1},
+    }
+
+
+def test_no_confinement_is_reported_lost_where_there_is_none(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: None)
+    confine.prepare(["ffmpeg", "-i", "a", "b.jpg"])
+    assert confine.readings() is None
+    assert fresh.lost == {}
+
+
 def test_outputs_are_given_back_when_the_tool_never_starts(monkeypatch: pytest.MonkeyPatch) -> None:
     closed: list[object] = []
     monkeypatch.setattr(confine, "close_outputs", closed.append)

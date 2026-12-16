@@ -47,6 +47,13 @@ class MasterKeyStore:
         """Drop a user's master key. Called at logout, once no live session still needs it."""
         self._keys.pop(user_id, None)
 
+    def keep_only(self, user_id: str) -> None:
+        """Drop every key but this user's, when everybody else is signed out."""
+        kept = self._keys.get(user_id)
+        self._keys.clear()
+        if kept is not None:
+            self._keys[user_id] = kept
+
     def has(self, user_id: str) -> bool:
         return user_id in self._keys
 

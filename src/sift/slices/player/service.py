@@ -261,6 +261,8 @@ class PlayerService:
     ) -> None:
         self._cache = cache
         self._queue = queue
+        # How many answers wait on each segment's job: the last to stop waiting lets it go.
+        self._waiting: dict[str, int] = {}
         self._settings = settings
         # The one source of truth for encoding and decoding: the card can be given up mid-session.
         self._accelerator = accelerator
@@ -390,8 +392,29 @@ class PlayerService:
             max_attempts=1,
             # Somebody is watching a spinner; at the ordinary priority this times out when busy.
             priority=WAITED_ON_PRIORITY,
+            # The same segment asked twice is made once.
+            dedupe=True,
         )
-        await self._await_job(job_id)
+        self._waiting[job_id] = self._waiting.get(job_id, 0) + 1
+        try:
+            await self._await_job(job_id)
+        finally:
+            await self._stop_waiting(job_id)
+
+    async def _stop_waiting(self, job_id: str) -> None:
+        """One answer no longer waits on this job; when none does, a job not yet begun is dropped,
+        so a viewer who left or gave up leaves no work behind at a waited-on priority. One already
+        running is let finish into the cache, where the next ask finds it."""
+        left = self._waiting.pop(job_id, 1) - 1
+        if left:
+            self._waiting[job_id] = left
+            return
+        try:
+            job = await self._queue.get(job_id)
+            if job is not None and job.state is JobState.QUEUED:
+                await self._queue.cancel(job_id, why="nobody is waiting for this segment")
+        except Exception as error:
+            log.info("player.segment_not_let_go", job_id=job_id, detail=type(error).__name__)
 
     async def _await_job(self, job_id: str) -> None:
         """Wait for a queued transcode to finish, polling faster than the worker's own cadence."""

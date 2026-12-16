@@ -17,14 +17,21 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from urllib.parse import urlsplit
 
+from starlette.exceptions import HTTPException
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, RedirectResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from sift.kernel.http import FORWARDING_HEADERS, is_https, reached_over_the_local_network
+from sift.kernel.http import (
+    FORWARDING_HEADERS,
+    is_https,
+    origin_is_allowed,
+    reached_over_the_local_network,
+)
 from sift.kernel.log import security_event
-from sift.kernel.wiring import Part, part_or_none
+from sift.kernel.wiring import SETTINGS, Part, hold, part_or_none
 
 PUBLIC_ADDRESS_KEY = "network.public_address"
 
@@ -47,6 +54,19 @@ def _header(headers: Mapping[str, str], name: str) -> str:
 def _host_of(headers: Mapping[str, str]) -> str:
     """The host a request names, without its port."""
     return re.sub(r":\d+$", "", _header(headers, "host").strip().casefold())
+
+
+def _hosts_named(headers: Mapping[str, str]) -> set[str]:
+    """The host a request names, and the hosts of the page its browser says it came from."""
+    named = {_host_of(headers)}
+    for name in ("origin", "referer"):
+        try:
+            said = urlsplit(_header(headers, name)).hostname
+        except ValueError:
+            continue
+        if said:
+            named.add(said.casefold())
+    return named
 
 
 def _is_an_address(host: str | None) -> bool:
@@ -72,8 +92,9 @@ def came_from_outside(connection: HTTPConnection) -> bool:
     if any(name.lower() in FORWARDING_HEADERS for name in names):
         return True
     door = part_or_none(connection, FRONT_DOOR)
-    if door is not None and door.host and _host_of(connection.headers) == door.host:
-        # A proxy that says nothing about itself is still the public address.
+    if door is not None and door.host and door.host in _hosts_named(connection.headers):
+        # A proxy that says nothing about itself is still the public address, and a browser
+        # names the page it is on even where such a proxy rewrote the Host.
         return True
     # The server always has an address for a caller over TCP; a test's client has a word.
     if client is None or not _is_an_address(client):
@@ -153,7 +174,18 @@ _HOME_WRITES = (
 _OPEN_WRITES = (
     "/api/artists",
     "/api/assets",
-    "/api/auth",
+    # Sign-in's own acts, one by one, so a new act there asks until it is named here.
+    "/api/auth/again",
+    "/api/auth/codes",
+    "/api/auth/invite",
+    "/api/auth/lock",
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/auth/password",
+    "/api/auth/pin",
+    "/api/auth/sessions",
+    "/api/auth/unlock",
+    "/api/auth/unlock-secrets",
     "/api/collections",
     "/api/dedup",
     "/api/downloads",
@@ -184,13 +216,17 @@ _OPEN_WRITES = (
 )
 
 #: The same, where the part that says so comes after an id.
-_ASKS_SHAPES = re.compile(r"/api/(assets/[^/]+ DELETE|ledger/[^/]+/undo-all POST)")
+_ASKS_SHAPES = re.compile(
+    r"/api/(assets/[^/]+ DELETE|assets/[^/]+/rename POST|folders/[^/]+ DELETE"
+    r"|ledger/[^/]+/undo-all POST)"
+)
 
 #: Asked even though a wider line above opens them: who may come in, what they see, and removal.
 _ASKS_WRITES = (
     "/api/assets/delete",
     "/api/assets/move",
     "/api/auth/users",
+    "/api/dedup/groups/confirm",
     "/api/organize/rename",
 )
 
@@ -267,6 +303,23 @@ class Pace:
         return waits
 
 
+def pace_of(connection: HTTPConnection, part: Part[Pace], *, per_second: float, burst: int) -> Pace:
+    """The pace one kind of write is held to per User, made the first time it is asked for."""
+    pace = part_or_none(connection, part)
+    if pace is None:
+        pace = Pace(per_second=per_second, burst=burst)
+        hold(connection, part, pace)
+    return pace
+
+
+def too_fast(pace: Pace, who: str) -> HTTPException | None:
+    """The refusal of one more such write from `who` now, or None when it may go."""
+    waits = pace.wait(who)
+    if waits == 0:
+        return None
+    return HTTPException(429, TOO_FAST, headers={"retry-after": str(max(1, round(waits)))})
+
+
 #: Signing in, invites and everything else asked before a session exists. All callers together are
 #: bounded too, as an attacker can have many addresses and one library has few people.
 SIGN_IN_PER_SECOND, SIGN_IN_BURST = 0.2, 12
@@ -282,7 +335,7 @@ CALLER_OPEN = 96
 _SIGN_IN = ("/api/auth/login", "/api/auth/invite", "/api/auth/password/check")
 
 #: Where a password, PIN or code is checked on a session: each check is slow on purpose.
-_CHECKS = "/api/auth"
+_CHECKS = ("/api/auth", "/api/vault/unlock")
 
 
 @dataclass
@@ -333,6 +386,50 @@ WRONG_NAME = (
 )
 
 
+OTHER_SITE = "Sift doesn't take changes sent from another website."
+
+#: The desktop app's own screen, served under its own scheme.
+SHELL_ORIGIN = "sift-shell://app"
+
+
+def sent_by_another_site(connection: HTTPConnection, scope: Scope) -> bool:
+    """Whether a write at home was sent by a page of another site, which a browser says in its
+    Origin and fetch headers. A tool sends neither, and an app with no page of its own says
+    `null` without the fetch headers; both stay allowed."""
+    if str(scope.get("method", "GET")) in SAFE_METHODS:
+        return False
+    headers = connection.headers
+    origin = headers.get("origin")
+    settings = part_or_none(connection, SETTINGS)
+    trusted = (SHELL_ORIGIN, *(settings.cors_origins if settings is not None else ()))
+    if origin in trusted:
+        return False
+    if headers.get("sec-fetch-site", "").casefold() == "cross-site":
+        return True
+    return origin != "null" and not origin_is_allowed(origin, headers.get("host"), ())
+
+
+#: What a shared cache in front of Sift obeys before `Cache-Control`, the second Cloudflare alone.
+#: A browser reads neither, and keeps what `Cache-Control` lets it.
+_KEEP_NOTHING = (
+    (b"cdn-cache-control", b"no-store"),
+    (b"cloudflare-cdn-cache-control", b"no-store"),
+)
+
+
+def _kept_by_no_proxy(send: Send) -> Send:
+    """`send`, with every answer told to be stored by nothing between Sift and the browser."""
+
+    async def told(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            names = {name for name, _ in _KEEP_NOTHING}
+            said = [pair for pair in message.get("headers", ()) if pair[0].lower() not in names]
+            message = {**message, "headers": [*said, *_KEEP_NOTHING]}
+        await send(message)
+
+    return told
+
+
 class Guard:
     """The middleware: every request and socket from outside is judged before the application."""
 
@@ -346,12 +443,17 @@ class Guard:
         connection = HTTPConnection(scope)
         door = part_or_none(connection, FRONT_DOOR) or FrontDoor()
         if not came_from_outside(connection):
-            if answers_to(_host_of(connection.headers), door.host):
-                await self.app(scope, receive, send)
+            if not answers_to(_host_of(connection.headers), door.host):
+                security_event("door.wrong_name")
+                await _refuse(_plain(421, WRONG_NAME), scope, receive, send)
                 return
-            security_event("door.wrong_name")
-            await _refuse(_plain(421, WRONG_NAME), scope, receive, send)
+            if scope["type"] == "http" and sent_by_another_site(connection, scope):
+                security_event("door.other_site")
+                await _refuse(_plain(403, OTHER_SITE), scope, receive, send)
+                return
+            await self.app(scope, receive, send)
             return
+        send = _kept_by_no_proxy(send)
         refusal = self._refusal(door, connection, scope)
         if refusal is not None:
             await _refuse(refusal, scope, receive, send)
@@ -377,8 +479,9 @@ class Guard:
         headers = connection.headers
         path = str(scope["path"])
         method = str(scope.get("method", "GET"))
+        caller = door.caller(connection)
         if not door.host or _host_of(headers) != door.host:
-            security_event("door.wrong_address", set=bool(door.host))
+            security_event("door.wrong_address", caller=caller, set=bool(door.host))
             return _plain(404, NOT_OPEN)
         secure = is_https(
             connection.url.scheme.replace("ws", "http"), _header(headers, "x-forwarded-proto")
@@ -393,9 +496,8 @@ class Guard:
             # A browser always says where such a request came from, signed in or not yet.
             origin = _header(headers, "origin")
             if origin and origin.casefold() != f"https://{door.host}":
-                security_event("door.other_origin")
+                security_event("door.other_origin", caller=caller)
                 return _plain(403, NOT_OPEN)
-        caller = door.caller(connection)
         waits = _wait(door, caller, method, path)
         if waits > 0:
             security_event("door.too_fast", caller=caller, signing_in=_under(path, _SIGN_IN))
@@ -414,7 +516,7 @@ def _wait(door: FrontDoor, caller: str, method: str, path: str) -> float:
         return door.sign_in.wait(caller) or door.sign_in_all.wait("all")
     if method in SAFE_METHODS:
         return door.everything.wait(caller)
-    if _under(path, (_CHECKS,)):
+    if _under(path, _CHECKS):
         return door.checks.wait(caller)
     return door.everything.wait(caller) or door.writes.wait(caller)
 

@@ -285,7 +285,7 @@ async def build(
     named, person = await _named_recipes(database, totals)
     recipes.update(named)
     _with_usual(recipes, rows, period, first)
-    recipes.update(await _file_recipes(database, rows, period, totals))
+    recipes.update(await _file_recipes(database, user_id, rows, period, totals))
     recipes["theater_files"] = await _wall_recipe(
         database, user_id, period, totals, recipes["theater_files"]
     )
@@ -503,8 +503,17 @@ def _session_recipe(totals: Mapping[tuple[str, str], tuple[int, int]]) -> Recipe
     )
 
 
+async def _names_shown(database: Database, user_id: str, files: Iterable[str]) -> dict[str, str]:
+    """The names of these files, less any taken back from the reader. One in Hidden keeps its
+    name here: the card's own sources decide whether it is drawn."""
+    seen = await store.shown_files(database.fetch_all, user_id, files, hidden_too=True)
+    rows = await arrivals.file_names(database.fetch_all, sorted(seen))
+    return {str(row["id"]): str(row["name"]) for row in rows}
+
+
 async def _file_recipes(
     database: Database,
+    user_id: str,
     rows: _Totals,
     period: Period,
     totals: Mapping[tuple[str, str], tuple[int, int]],
@@ -523,10 +532,7 @@ async def _file_recipes(
     )
     ids = {split_file_key(key)[1] for keys in ranked.values() for key in keys}
     ids |= {key for _, key in (*firsts, *lasts)}
-    names = {
-        str(row["id"]): str(row["name"])
-        for row in await arrivals.file_names(database.fetch_all, sorted(ids))
-    }
+    names = await _names_shown(database, user_id, ids)
     out: dict[str, Recipe] = {}
     most = [key for key in ranked["top_file"] if split_file_key(key)[1] in names][:MOSAIC]
     if len(most) > 1:
@@ -617,10 +623,7 @@ async def _wall_recipe(
             _WALL_FILES, (user_id, used[0], start, end, len(wall.slots))
         )
     ]
-    names = {
-        str(row["id"]): str(row["name"])
-        for row in await arrivals.file_names(database.fetch_all, shown)
-    }
+    names = await _names_shown(database, user_id, shown)
     keys = [key for key in _keys(totals, "sittings:file") if split_file_key(key)[1] in names]
     return Recipe(
         sources={**recipe.sources, **_sources(totals, [("sittings:file", key) for key in keys])},

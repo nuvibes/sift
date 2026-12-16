@@ -158,9 +158,9 @@
 	function pick(personId: string) {
 		if (personId === current?.person_id) return;
 		paging.offset = 0;
-		const url = new URL(address.url);
+		const url = new URL(address.url.href);
 		url.searchParams.set('person', personId);
-		void goto(url, { keepFocus: true, noScroll: true });
+		void goto(url, { reset: false });
 	}
 
 	const shown = $derived(facesOf === current?.person_id ? faces : []);

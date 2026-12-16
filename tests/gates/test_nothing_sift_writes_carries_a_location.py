@@ -195,7 +195,9 @@ def _own_calls(function: ast.AST) -> list[ast.Call]:
 
 def _mentions(function: ast.AST, attribute: str) -> bool:
     return any(
-        isinstance(node, ast.Attribute) and node.attr == attribute for node in ast.walk(function)
+        (isinstance(node, ast.Attribute) and node.attr == attribute)
+        or (isinstance(node, ast.Name) and node.id == attribute)
+        for node in ast.walk(function)
     )
 
 
@@ -217,7 +219,8 @@ def test_every_route_that_hands_a_file_out_goes_through_the_door_or_says_why_not
     assert not stale, f"These are in HANDED_OUT and no longer hand a file out: {stale}"
     for key, why in HANDED_OUT.items():
         if why == DOOR:
-            assert _mentions(functions[key], "remove_places"), f"{key} no longer calls the door"
+            through = any(_mentions(functions[key], one) for one in ("kept_copy", "_the_copy"))
+            assert through, f"{key} no longer calls the door"
 
 
 def test_every_copy_of_a_file_says_why_it_lands_no_place() -> None:

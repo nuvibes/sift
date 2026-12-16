@@ -62,6 +62,30 @@
 		);
 	}
 
+	/*
+	 * WATCHING KEEPS HIDDEN OPEN ON THE SERVER TOO. The server shuts Hidden by itself once no
+	 * request has come for as long as Lock Hidden after says, and a clip already loaded asks for
+	 * nothing while it plays. Any ordinary request on this session counts as use (the live feed's
+	 * beat does not), so while something plays one light read of Hidden's state goes, well inside
+	 * the setting. It also brings back the server's own answer, should Hidden have shut.
+	 */
+	let inUseTimer: ReturnType<typeof setInterval> | undefined;
+
+	/* The longest between two reads while something plays; half the setting when that is shorter. */
+	const MOST_BETWEEN_READS_MS = 60_000;
+
+	function keepInUse() {
+		clearInterval(inUseTimer);
+		inUseTimer = undefined;
+		const minutes = prefs[LOCK_AFTER_IDLE_KEY];
+		if (!vault.unlocked || minutes <= 0 || !watching.anything) return;
+		const every = Math.min(MOST_BETWEEN_READS_MS, (minutes * 60_000) / 2);
+		inUseTimer = setInterval(() => {
+			// A read that did not arrive is not use; the next one tries again.
+			vault.load().catch(() => {});
+		}, every);
+	}
+
 	async function lockSiftNow() {
 		// The mark goes on the session row, so every tab and client is shut together.
 		try {
@@ -72,7 +96,7 @@
 		}
 		vault.sessionLocked();
 		// The lock screen: nothing on the front page would re-ask.
-		await goto('/locked', { replaceState: true });
+		await goto('/locked', { replace: true });
 	}
 
 	function armAppLockTimer() {
@@ -113,6 +137,7 @@
 			prefs = await readVaultPreferences();
 			armIdleTimer();
 			armAppLockTimer();
+			keepInUse();
 		})();
 	});
 
@@ -130,11 +155,13 @@
 			await vault.load();
 			armIdleTimer();
 			armAppLockTimer();
+			keepInUse();
 		})();
 
 		return () => {
 			clearTimeout(idleTimer);
 			clearTimeout(appLockTimer);
+			clearInterval(inUseTimer);
 			window.removeEventListener('scroll', onActivity, { capture: true });
 		};
 	});
@@ -146,6 +173,7 @@
 		void watching.anything;
 		armIdleTimer();
 		armAppLockTimer();
+		keepInUse();
 	});
 
 	/*

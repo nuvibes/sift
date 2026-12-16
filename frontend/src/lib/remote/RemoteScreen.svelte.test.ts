@@ -8,6 +8,7 @@
  * anything but its place in the screen's own list, a wall's bar, cells or drawer missing, a
  * scrubber under Every cell that moves one cell, and a drawer that is not folded until opened.
  */
+import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -397,9 +398,7 @@ describe('the Remote screen', () => {
 
 		const trigger = root.querySelector<HTMLElement>('.head .ui-select');
 		expect(trigger, 'no chooser with three screens').not.toBeNull();
-		trigger!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-		trigger!.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-		trigger!.click();
+		pressWithMouse(trigger);
 		flushSync();
 		const rows = [...document.querySelectorAll<HTMLElement>('.ui-select-item')];
 		const words = (one: HTMLElement) => (one.textContent ?? '').replace(/[^\x20-\x7e]/g, '').trim();
@@ -409,9 +408,7 @@ describe('the Remote screen', () => {
 			'Firefox on a Mac'
 		]);
 		const lap = rows[2];
-		lap.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-		lap.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-		lap.click();
+		pressWithMouse(lap);
 		flushSync();
 
 		expect(root.querySelector('section[aria-label]')?.getAttribute('aria-label')).toBe(

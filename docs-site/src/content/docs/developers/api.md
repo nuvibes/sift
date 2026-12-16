@@ -27,6 +27,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/auth/sessions`: List Sessions
 - `DELETE /api/auth/sessions/{session_id}`: End Session
 - `POST /api/auth/setup`: Setup
+- `POST /api/auth/sign-out-everyone`: Sign Out Everyone
 - `GET /api/auth/status`: Setup Status
 - `POST /api/auth/unlock`: Unlock App
 - `POST /api/auth/unlock-secrets`: Unlock Secrets

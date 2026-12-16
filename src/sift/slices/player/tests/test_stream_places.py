@@ -104,6 +104,23 @@ def test_a_place_that_changes_the_length_is_streamed_as_the_doors_copy(
     assert not any(outgoing.glob("unplaced-*/*")), "the copy was left behind"
 
 
+def test_asking_again_and_again_keeps_one_copy_of_the_file(
+    client: TestClient, library: Library
+) -> None:
+    """However often it is asked for, a bad range included, a version of a file costs one copy."""
+    asset_id, path = _the_file(library)
+    _placed(path, _png(_text("GPSPosition", b"48.8577 2.2945")))
+    _as_guest(client, asset_id)
+
+    for _ in range(20):
+        bad = client.get(f"/api/assets/{asset_id}/stream", headers={"range": "bytes=999999-"})
+        assert bad.status_code == 416
+        assert client.get(f"/api/assets/{asset_id}/stream").status_code == 200
+
+    outgoing = Path(client.app.state.settings.cache_dir) / places.OUTGOING_FOLDER  # type: ignore[attr-defined]
+    assert len([one for one in outgoing.rglob("*") if one.is_file()]) == 1
+
+
 def test_a_file_nobody_can_read_far_enough_is_refused_to_a_guest_and_not_to_an_admin(
     client: TestClient, library: Library
 ) -> None:

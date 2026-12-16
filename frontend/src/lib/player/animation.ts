@@ -4,6 +4,8 @@
  * elsewhere the caller falls back to the plain `<img>`.
  */
 
+import { fetchInSession } from '$lib/api/client';
+
 /** The size is set only when it changes: setting it reallocates the backing store. */
 function drawFrame(canvas: HTMLCanvasElement, image: VideoFrame): void {
 	if (canvas.width !== image.displayWidth) canvas.width = image.displayWidth;
@@ -94,7 +96,7 @@ export async function driveAnimation(
 	}
 
 	try {
-		const answer = await fetch(url);
+		const answer = await fetchInSession(url);
 		if (!answer.ok) throw new Error(`${answer.status}`);
 		const type = answer.headers.get('content-type') ?? 'image/gif';
 		const data = await answer.arrayBuffer();

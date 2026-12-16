@@ -168,6 +168,7 @@
     "privacy.clear_history",
     "privacy.saved",
     "privacy.search_history",
+    "privacy.sign_out_everyone",
     "privacy.your_history",
     "search.keep_records_days",
     "sessions.stay_signed_in_days",

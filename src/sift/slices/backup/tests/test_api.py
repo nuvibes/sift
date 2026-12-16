@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.access import Role
 from sift.kernel.config import get_settings
+from sift.kernel.front_door import FRONT_DOOR
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobContext, WorkerPool
 from sift.kernel.wiring import QUEUE, part_of_app
@@ -31,6 +32,7 @@ from sift.testing.auth import establish_session
 pytestmark = [pytest.mark.integration]
 
 PASSWORD = "Corr3ct-Horse!staple9"
+PASSWORD_TWO = "An0ther-Secur3!keyword"
 
 #: Every backup route, by the method that reaches it. Written out rather than discovered, so a
 #: route added without a thought about who may call it is not silently swept up as covered.
@@ -390,3 +392,50 @@ def test_the_contents_answer_while_the_folders_are_still_being_measured(
     told = {one["name"]: (one["files"], one["bytes"]) for one in answer["parts"]}
     assert told["covers"] == (1, len(b"UPLOADED-COVER"))
     assert told["faces/references"] == (0, 0)
+
+
+def test_a_restore_ends_every_other_sign_in_and_keeps_the_restorers_own(
+    app: TestClient,
+) -> None:
+    """A backup holds its day's sessions, links and passwords; put back, they would undo every
+    sign-out and change made since."""
+    db_path = app.app.state.database.path  # type: ignore[attr-defined]
+    admin_id = sign_in(app, Role.ADMIN)
+    _same, elsewhere, _csrf = establish_session(
+        db_path, role="admin", username="backup-admin", password=PASSWORD
+    )
+    guest_id, guest, _guest_csrf = establish_session(
+        db_path, role="guest", username="backup-guest", password=PASSWORD
+    )
+    link = app.post(f"/api/auth/users/{guest_id}/invite").json()["token"]
+    app.put("/api/settings", json={"values": {"network.public_address": "sift.example.net"}})
+    saved = press_and_run(app, admin_id)
+    backup = Path(str(saved["folder"])) / str(saved["name"])
+
+    changed = app.post(
+        "/api/auth/password", json={"old_password": PASSWORD, "new_password": PASSWORD_TWO}
+    )
+    assert changed.status_code == 204, changed.text
+    app.put("/api/settings", json={"values": {"network.public_address": ""}})
+
+    put_back = app.post(
+        "/api/backup/restore",
+        files={"file": ("backup.zip", backup.read_bytes(), "application/octet-stream")},
+    )
+    assert put_back.status_code == 200, put_back.text
+
+    assert app.get("/api/auth/me").status_code == 200
+    mine = app.cookies.get(SESSION_COOKIE_NAME)
+    for other in (elsewhere, guest):
+        app.cookies.set(SESSION_COOKIE_NAME, other)
+        assert app.get("/api/auth/me").status_code == 401
+    app.cookies.set(SESSION_COOKIE_NAME, mine or "")
+    assert app.post("/api/auth/invite/look", json={"token": link}).status_code == 404
+    door = part_of_app(app.app, FRONT_DOOR)  # type: ignore[arg-type]
+    assert door.host == "sift.example.net"
+
+    app.cookies.delete(SESSION_COOKIE_NAME)
+    old = {"username": "backup-admin", "password": PASSWORD}
+    assert app.post("/api/auth/login", json=old).status_code == 401
+    new = {"username": "backup-admin", "password": PASSWORD_TWO}
+    assert app.post("/api/auth/login", json=new).status_code == 200

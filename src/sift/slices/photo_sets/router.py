@@ -565,7 +565,8 @@ async def photo_set_tags(
     """The tags on this set, in the address shape every entity uses."""
     await _require_set(access, viewer, photo_set_id)
     return [
-        TagOnPhotoSet(id=row["id"], name=row["name"]) for row in await service.tags_on(photo_set_id)
+        TagOnPhotoSet(id=row["id"], name=row["name"])
+        for row in await service.tags_on(photo_set_id, viewer)
     ]
 
 
@@ -581,5 +582,6 @@ async def set_photo_set_tag(
     await _require_set(access, viewer, photo_set_id)
     await service.set_tag(photo_set_id, body.tag_id, on=body.add)
     return [
-        TagOnPhotoSet(id=row["id"], name=row["name"]) for row in await service.tags_on(photo_set_id)
+        TagOnPhotoSet(id=row["id"], name=row["name"])
+        for row in await service.tags_on(photo_set_id, viewer)
     ]

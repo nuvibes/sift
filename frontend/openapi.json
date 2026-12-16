@@ -1656,6 +1656,7 @@
             "anyOf": [
               {
                 "contentMediaType": "application/octet-stream",
+                "format": "binary",
                 "type": "string"
               },
               {
@@ -1693,6 +1694,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -1714,6 +1716,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1739,6 +1742,7 @@
           },
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           },
@@ -1764,6 +1768,7 @@
         "properties": {
           "frames": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Frames",
             "type": "string"
           }
@@ -1778,6 +1783,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1792,6 +1798,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1806,6 +1813,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1820,6 +1828,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1834,6 +1843,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1848,6 +1858,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -1862,6 +1873,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -23050,6 +23062,11 @@
             "title": "Last Seen",
             "type": "integer"
           },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "since": {
             "title": "Since",
             "type": "integer"
@@ -23060,7 +23077,8 @@
           "kind",
           "since",
           "last_seen",
-          "current"
+          "current",
+          "outside"
         ],
         "title": "SignedInResponse",
         "type": "object"
@@ -32075,7 +32093,7 @@
     },
     "/api/assets/{asset_id}/outgoing": {
       "get": {
-        "description": "The file as it may leave Sift: its own bytes, or a copy with every location taken out.\n\nWhat a drag out and Copy image fetch; same authority as `stream`.",
+        "description": "The file as it may leave Sift: its own bytes, or a copy with every location taken out.\n\nWhat a drag out and Copy image fetch; same authority as `stream`, and for a guest only while\nsaving to their device is turned on.",
         "operationId": "outgoing_api_assets__asset_id__outgoing_get",
         "parameters": [
           {
@@ -32956,7 +32974,7 @@
     },
     "/api/auth/again": {
       "post": {
-        "description": "Give the password again on this session, so what asks for it goes through for a while.",
+        "description": "Give the password again on this session, so what asks for it goes through for a while.\n\nThe session moves to a new token: the new CSRF token is in the `Sift-Csrf` header.",
         "operationId": "password_again_api_auth_again_post",
         "requestBody": {
           "content": {
@@ -33551,6 +33569,21 @@
         ]
       }
     },
+    "/api/auth/sign-out-everyone": {
+      "post": {
+        "description": "End every session but this one, every invite link and every open Hidden.",
+        "operationId": "sign_out_everyone_api_auth_sign_out_everyone_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sign Out Everyone",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/status": {
       "get": {
         "description": "Whether the instance still needs its admin; the one thing a signed-out client may ask.",
@@ -34089,7 +34122,7 @@
     },
     "/api/backup/restore": {
       "post": {
-        "description": "Put a backup back, proving first that it is one and that this Sift can read it.",
+        "description": "Put a backup back, proving first that it is one and that this Sift can read it.\n\nThe library that came back keeps the restoring admin signed in as they are now, with their\npresent password, PIN and sign-in code; every other session and invite link from the backup's\nday is ended, and Hidden is shut.",
         "operationId": "restore_api_backup_restore_post",
         "requestBody": {
           "content": {

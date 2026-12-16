@@ -311,6 +311,8 @@ def test_destroying_one_session_leaves_the_accounts_other_one_holding_the_key(
     # Two browsers are two sessions on one client: a second `TestClient` would run on a second
     # event loop, which the database's lock refuses.
     first = client.cookies[SESSION_COOKIE_NAME]
+    # A second browser, which arrives with no session of its own to end.
+    client.cookies.delete(SESSION_COOKIE_NAME)
     assert (
         client.post("/api/auth/login", json={"username": "twice", "password": PASSWORD}).status_code
         == 200

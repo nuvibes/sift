@@ -13,7 +13,8 @@ from sift.kernel.access import Viewer
 from sift.kernel.jobs.clock import reschedule
 from sift.kernel.settings_registry import SettingError
 from sift.kernel.wiring import QUEUE, part_of
-from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.auth import SERVICE as AUTH
+from sift.slices.auth import csrf_protect, require_admin, token_from
 from sift.slices.backup.jobs import ask_to_save
 from sift.slices.backup.models import (
     BackupStarted,
@@ -115,15 +116,23 @@ async def restore(
     admin: Annotated[Viewer, Depends(require_admin)],
     file: Annotated[UploadFile, File()],
 ) -> RestoreResult:
-    """Put a backup back, proving first that it is one and that this Sift can read it."""
+    """Put a backup back, proving first that it is one and that this Sift can read it.
+
+    The library that came back keeps the restoring admin signed in as they are now, with their
+    present password, PIN and sign-in code; every other session and invite link from the backup's
+    day is ended, and Hidden is shut."""
     service = _service(request)
+    auth_service = part_of(request, AUTH)
+    kept = await auth_service.keeping(admin.id, token_from(request))
     staged = await service.staged()
     try:
         # Opened and written on a thread, so an upload of gigabytes stalls nothing else.
         with await asyncio.to_thread(staged.open, "wb") as sink:
             while chunk := await file.read(_CHUNK):
                 await asyncio.to_thread(sink.write, chunk)
-        manifest = await service.restore(staged, admin)
+        manifest = await service.restore(
+            staged, admin, signed_in=lambda: auth_service.after_restore(kept)
+        )
     except BackupError as error:
         raise _refusal(error) from error
     finally:

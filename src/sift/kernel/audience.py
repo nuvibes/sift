@@ -18,14 +18,19 @@ class Audience:
     #: Resolved when sent, never a stale copy of who is an admin.
     every_admin: bool = False
 
+    #: Users the change may not concern, as nothing resolved what it was about: told late and
+    #: together (`kernel.changes`), so the telling says nothing of when or how much.
+    maybe: frozenset[str] = frozenset()
+
     def __bool__(self) -> bool:
-        return bool(self.users) or self.every_admin
+        return bool(self.users) or self.every_admin or bool(self.maybe)
 
     def __or__(self, other: Audience) -> Audience:
         """Both audiences together, for one announcement per write."""
         return Audience(
             self.users | other.users,
             every_admin=self.every_admin or other.every_admin,
+            maybe=(self.maybe | other.maybe) - self.users - other.users,
         )
 
     def widened_to_admins(self) -> Audience:

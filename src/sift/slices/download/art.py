@@ -6,7 +6,6 @@ Every picture goes through the cover door (`CoverPictures.receive`); a site's by
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -19,6 +18,7 @@ from sift.kernel.http import read_capped
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
 from sift.slices.download.sources.net import guarded_session
+from sift.slices.download.sources.page_tags import tags
 
 log = get_logger(__name__)
 
@@ -27,17 +27,8 @@ KEEP_FOR_SECONDS = 90 * 24 * 60 * 60
 
 MAX_BYTES = 2 * 1024 * 1024
 
-_SHARING_IMAGE = (
-    re.compile(
-        r"<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", re.IGNORECASE
-    ),
-    re.compile(
-        r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']", re.IGNORECASE
-    ),
-)
-
 #: No fallback: the page's other icon is the site's logo, the same face for everybody.
-_FOR_A_CREATOR = _SHARING_IMAGE
+_SHARING_IMAGE = "og:image"
 
 _HEAD_BYTES = 64 * 1024
 
@@ -245,10 +236,10 @@ def _read_quietly(path: Path) -> bytes | None:
 
 def _first_picture(head: str, page_url: str) -> str | None:
     """The picture the page declares, as an absolute address, or None if it declares none."""
-    for pattern in _FOR_A_CREATOR:
-        found = pattern.search(head)
-        if found is not None:
-            return str(urljoin(page_url, found.group(1)))
+    for tag in tags(head, frozenset({"meta"}), naming=(_SHARING_IMAGE,)):
+        content = tag.attributes.get("content", "").strip()
+        if tag.attributes.get("property", "").lower() == _SHARING_IMAGE and content:
+            return str(urljoin(page_url, content))
     return None
 
 

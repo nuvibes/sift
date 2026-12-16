@@ -63,7 +63,7 @@ export function onPasswordAsked(ask: (() => Promise<boolean>) | null): void {
 	askPassword = ask;
 }
 
-/* Every request refused at once waits on one dialog. */
+/* Every request refused together waits on one dialog. */
 function passwordGiven(): Promise<boolean> {
 	if (!askPassword) return Promise.resolve(false);
 	asking ??= askPassword()
@@ -91,6 +91,69 @@ let csrfToken: string | null = null;
 
 export function setCsrfToken(token: string | null): void {
 	csrfToken = token;
+}
+
+/** Carries the CSRF token of a session the server has just moved to a new token. */
+const CSRF_ANSWER_HEADER = 'Sift-Csrf';
+
+/* How many times this page's session has moved to a new token. */
+let moves = 0;
+
+/* Writes to the sign-in routes still on their way: any of them may move the session, and each
+ * settles once its answer's new token, if any, has been taken. */
+const mayMove = new Set<Promise<void>>();
+
+/* Giving the password again moves the session: the cookie changes, the old one is dead immediately,
+ * and the new CSRF token comes in a header. Taken from any answer, refusal or not. */
+function takeNewToken(response: Response): void {
+	const token = response.headers?.get(CSRF_ANSWER_HEADER);
+	if (!token) return;
+	csrfToken = token;
+	moves += 1;
+}
+
+/* Whether the session moved after a request carrying the old cookie was sent, waiting first for
+ * any sign-in write still on its way, since its answer may be the one that moves it. */
+async function movedSince(sentAt: number): Promise<boolean> {
+	if (moves !== sentAt) return true;
+	await Promise.allSettled([...mayMove]);
+	return moves !== sentAt;
+}
+
+const UNAUTHORIZED = 401;
+
+/* Marks a write to the sign-in routes as on its way, for `movedSince`; the call returned settles
+ * it once the answer's new token, if any, has been taken. Anything else settles nothing. */
+function mayMoveTheSession(method: string, path: ApiPath): () => void {
+	if (!MUTATING.has(method.toUpperCase()) || !path.startsWith('/auth/')) return () => {};
+	let settle = (): void => {};
+	const settled = new Promise<void>((done) => (settle = done));
+	mayMove.add(settled);
+	void settled.then(() => mayMove.delete(settled));
+	return settle;
+}
+
+/* A 401 to a request sent with the cookie the session has since moved away from, not already
+ * asked again. False straight away for any other answer, so an ordinary answer is not held back by even
+ * one tick. */
+function sentBeforeAMove(
+	response: Response,
+	sentAt: number,
+	afterMove: boolean
+): false | Promise<boolean> {
+	return !afterMove && response.status === UNAUTHORIZED && movedSince(sentAt);
+}
+
+/**
+ * `fetch` for a request that does not go through `api` (a HEAD before a download, a file's bytes):
+ * a 401 that met a session moved to a new token after it was sent is asked once more. Never a
+ * write: only a request that changes nothing may be repeated here.
+ */
+export async function fetchInSession(input: string, init?: RequestInit): Promise<Response> {
+	const sentAt = moves;
+	const answer = await fetch(input, init);
+	if (answer.status !== UNAUTHORIZED || !(await movedSince(sentAt))) return answer;
+	return fetch(input, init);
 }
 
 /* What a failed request says. 404 is the interesting one, and it is the only one worth being
@@ -206,7 +269,8 @@ async function send<T>(
 	method: string,
 	path: ApiPath,
 	options: RequestOptions,
-	again = false
+	again = false,
+	afterMove = false
 ): Promise<T> {
 	const url = addressOf(path, options.query);
 
@@ -233,6 +297,9 @@ async function send<T>(
 				? (options.body as FormData)
 				: JSON.stringify(options.body);
 
+	const sentAt = moves;
+	const settle = mayMoveTheSession(method, path);
+
 	let response: Response;
 	try {
 		response = await fetch(url, {
@@ -245,12 +312,22 @@ async function send<T>(
 			keepalive: options.keepalive
 		});
 	} catch (error) {
+		settle();
 		// Aborted by the caller is the caller's to handle; anything else is a server that did not
 		// answer.
 		if (options.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
 			throw error;
 		}
 		throw new Unreachable();
+	}
+	takeNewToken(response);
+	settle();
+
+	/* Sent with the cookie the session has just moved away from: asked once more with the new
+	 * token rather than read as signed out. Safe for a write: a 401 means the server did nothing. */
+	const moved = sentBeforeAMove(response, sentAt, afterMove);
+	if (moved && (await moved)) {
+		return send<T>(method, path, options, again, true);
 	}
 
 	if (!response.ok) {

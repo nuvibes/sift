@@ -16,9 +16,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
-from starlette.background import BackgroundTask
 
-from sift.kernel import heif, places, wiring
+from sift.kernel import heif, places, places_kept, wiring
 from sift.kernel.access import (
     ADMIN_FACETS,
     FACETS,
@@ -916,7 +915,7 @@ async def save_to_device(
     # Sift hands out.
     try:
         unplaced = await asyncio.to_thread(
-            places.remove_places, path, wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
+            places_kept.kept_copy, path, wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
         )
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal
@@ -926,14 +925,7 @@ async def save_to_device(
     # The name the file was imported under, not the name it happens to have on disk.
     asset = await access.open_asset(viewer, asset_id)
     filename = media_name((asset.original_filename if asset else None) or path.name, path)
-    if unplaced is None:
-        return FileResponse(path, filename=filename, media_type="application/octet-stream")
-    return FileResponse(
-        unplaced,
-        filename=filename,
-        media_type="application/octet-stream",
-        background=BackgroundTask(places.discard, unplaced),
-    )
+    return FileResponse(unplaced or path, filename=filename, media_type="application/octet-stream")
 
 
 def _cannot_take_the_place_out() -> HTTPException:

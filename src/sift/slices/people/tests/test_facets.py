@@ -543,14 +543,18 @@ def test_the_people_walls_tag_box_finds_a_tag_below_the_values_held(
 def test_the_people_walls_tag_box_tells_a_guest_only_what_the_column_shows(
     client: TestClient, library: Library
 ) -> None:
-    """A tag on a person the guest is shown nothing of is never found by typing."""
+    """A tag is found by typing only where the Tags wall would list it to this guest: on a file
+    they may see. One on a person they are shown and on no file of theirs is not."""
     sign_in(client)
     seen = make_person(client, "Neve Arbor")
     unseen = make_person(client, "Wren Halloway")
     assign(client, [library.shared], [seen])
     assign(client, [library.private], [unseen])
-    _tagged(client, seen, "sea-cove")
+    cove = _tagged(client, seen, "sea-cove")
+    _tagged(client, seen, "only-on-the-person-cove")
     _tagged(client, unseen, "secret-cove")
+    filed = client.post("/api/assets/tags", json={"asset_ids": [library.shared], "tag_ids": [cove]})
+    assert filed.status_code == 200, filed.text
     guest = sign_in(client, "guest")
     sign_in(client)
     share(client, library.shared, guest)

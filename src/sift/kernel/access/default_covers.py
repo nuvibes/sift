@@ -818,3 +818,27 @@ async def standing(database: Database, kind: str, entity_id: str) -> Standing:
     if row is None:
         return Standing()
     return Standing(cleared=bool(row["cleared"]), by_default=bool(row["by_default"]))
+
+
+#: The marks a file's picture token is made of, `{asset}` its id: its own still, hover clip and
+#: sheet, which every viewer of the file is served. Never a still at a moment or a copy made for
+#: playing, which one viewer's act brings about and another must not see move. Ordered, as
+#: `group_concat` keeps no order of its own.
+ART_MARKS = (
+    "(SELECT group_concat(ordered.mark, '|') FROM ("
+    "SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark"
+    " FROM derivatives d WHERE d.asset_id = {asset}"
+    " AND (d.kind IN ('preview', 'sprite') OR (d.kind = 'thumb' AND d.params = '{{}}'))"
+    " ORDER BY d.kind, d.params) ordered)"
+)
+
+#: The same for a Loop, `{loop}` its alias: its file's marks and its own still, so its token moves
+#: when the picture its tile is drawn with does.
+LOOP_ART_MARKS = (
+    "(SELECT group_concat(ordered.mark, '|') FROM ("
+    "SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark"
+    " FROM derivatives d WHERE d.asset_id = {loop}.asset_id"
+    " AND (d.kind IN ('preview', 'sprite') OR (d.kind = 'thumb' AND (d.params = '{{}}'"
+    " OR json_extract(d.params, '$.at_ms') = {loop}.start_ms)))"
+    " ORDER BY d.kind, d.params) ordered)"
+)

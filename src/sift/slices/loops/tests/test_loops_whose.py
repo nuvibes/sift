@@ -5,6 +5,7 @@ admin is shown every Loop."""
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from tests.gates.authz.seeds import (
 from tests.gates.test_authz_matrix import seed_the_library
 
 from sift.kernel import wiring
+from sift.kernel.changes import COALESCE_SECONDS
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.backup import recycle
 from sift.testing.auth import establish_session
@@ -159,9 +161,11 @@ def test_a_users_loop_moves_no_other_users_screen(
         bus = wiring.part_of_app(client.app, wiring.CHANGES)  # type: ignore[arg-type]
 
         def marks() -> tuple[str, str]:
+            """Both marks once whatever was held for either is due."""
+            later = time.monotonic() + COALESCE_SECONDS
             return (
-                bus.mark_for(made["told-b"][0], admin=False),
-                bus.mark_for(made["told-x"][0], admin=True),
+                bus.mark_for(made["told-b"][0], admin=False, now=later),
+                bus.mark_for(made["told-x"][0], admin=True, now=later),
             )
 
         _as(client, *made["told-a"][1:])

@@ -30,13 +30,25 @@ version's section, dated, when that version is published.
   a tunnel or a forwarded port today, fill this in first: until then it's refused.
 - **Admin sign-in from outside needs a code** from an authenticator app, turned on in
   `Settings > Profile`. At home your password is enough. Guests can turn codes on too.
-- **Away from home, Sift asks for your password again** before you add a User, change what's shared
-  or delete files, and refuses anything that reaches the computer itself.
+- **Away from home, Sift asks for your password again** before you add a User, change what's shared,
+  or rename or delete files or folders, and refuses anything that reaches the computer itself.
+- **Giving your password again starts a fresh session,** so a copied sign-in stops working.
+- **If somebody got in, sign everyone else out** in `Settings > Privacy and Security`: every session
+  but yours ends, and unused invite links stop working. Restoring a backup does the same.
+- **Hidden locks on time even if the browser was closed,** and 000000 or 123456 can't be a new PIN.
 - **Guests can be sent an invite link** that works once, for a week, and lets them choose a password.
-- **You can see where you're signed in** and sign a device out, and sign a guest out everywhere.
+- **You can see where you're signed in,** which sign-ins came from outside, and sign a device out.
+  Signing a guest out everywhere cancels their unused link too.
 - **Failed sign-ins are counted** in `Settings > Privacy and Security`.
-- **Guests see less.** Never where a file was made or the folders it sits in, in File info, History
-  or search, and never another guest's Loops. A video stops when its guest is signed out.
+- **Guests see less.** Never where a file was made or the folders it sits in, in File info, History,
+  search or the filter panel, nor a name that is only on files they weren't given, nor another
+  guest's Loops. Other people's changes reach a guest's screen within two minutes, not immediately.
+- **Guests who may not save to their device can't drag files out either.**
+- **A proxy such as Cloudflare is told to store nothing Sift sends.**
+- **Nothing sent to Sift can fill its memory.** A request is read to 1 MB, an upload only from a User
+  who may make it, straight to disk. Changes sent from another website are refused.
+- **Pages and files from the internet can't freeze Sift,** and a saved login never follows a download
+  to another Site.
 - **Guests can't change their own sign-in unless you allow it** in `Settings > Privacy and Security`,
   so nobody using a shared guest can lock out the rest.
 - **Maintenance no longer freezes Sift while it looks for leftovers.** 300,000 pictures: 12.5 s to
@@ -45,13 +57,10 @@ version's section, dated, when that version is published.
   no other program and follow no link in a file. An edit saved to a share keeps ordinary rights.
 - **The window trusts another computer less.** A Sift elsewhere can't read your clipboard or start a
   drag without your click, or send the window to another site.
-- **The sign-in, setup and invite pages are centered** under the logo.
 - **The window waits for a long first start.** After an update Sift checks the library before it
   opens, about two minutes on a 12 GB database, and the window said "Sift has stopped" at 90 s.
 - **`Settings > Updates and Info` shows the Database engine.** Sift runs on SQLite 3.54.1, which
   carries the fix for the write-ahead log reset fault.
-- **A backup no longer stops every save.** The longest save wait during a backup: 72,503 ms to
-  20.8 ms (over 99% faster); a damaged copy is refused.
 - **Save a backup shows a percent.** The press: 4,528 ms to 3 ms (over 99% faster); the pane says
   "Backing up... N%".
 - **The desktop window takes typing immediately.** Time to type: 5 to 6 s to 7 to 44 ms (at least
@@ -60,14 +69,9 @@ version's section, dated, when that version is published.
 - **Listening, on a 313,000-file library**: 3.36 s to 2.70 s (20% faster)
 - **The first start after an update**: 20.9 s to 14.9 s (29% faster)
 - **Stopping while tasks run**: 31.2 s to 2.7 s (91% faster)
-- **The first seconds after a start stay quick.** Readers open one at a time: the writer's hold
-  after a hide 743 ms to 78 ms (90% faster).
 - **Organize answers immediately.** Each card fills in from its own request.
-- **The board after a change**: 773 ms to 250 ms (68% faster)
 - **Faces to confirm**: 784 ms to 48 ms (94% faster)
-- **A page of the largest Faces to confirm groups, worst**: 106 ms to 16 ms (85% faster)
 - **Disagreements**: 388 ms to 10 ms (97% faster)
-- **Unnamed faces**: 298 ms to 22 ms (93% faster)
 - **The Duplicates card after a restart**: 1,822 ms to 223 ms (88% faster)
 - **Disagreements and Faces to confirm show true numbers.** They no longer stop at 5,000.
 - **`Settings > Get to know Sift` reads kept counts.** 794 ms to 91 ms (89% faster).
@@ -128,7 +132,6 @@ version's section, dated, when that version is published.
 - **Showing it again**: 25 to 42 s to 2 ms (over 99% faster)
 - **Taking a Site back from a guest**: 4.8 s to under 0.25 s (at least 94% faster)
 - **Sharing the whole library with a guest**: 16.7 s to 3 ms (over 99% faster)
-- **A heart on five files**: 41.6 ms to 0.8 ms (98% faster)
 - **Hiding a person no longer costs the square of their files.**
 - **Merging two People or Sites keeps search answering.** Only their files are re-indexed:
   34,166 ms to 38 ms (over 99% faster); a whole rebuild's writer hold: 2,964 ms to 151 ms (95%
@@ -167,12 +170,8 @@ version's section, dated, when that version is published.
   or a crash until Resume.
 - **A stream on a share goes first.** While it plays, and ten seconds after, the import takes half
   that share's places.
-- **The archive cache stops copying at its ceiling.** A cache that cannot free room is walked once
-  a minute instead of once per file.
 - **Moves on a walked share show within a minute.** 300 files moved within a shared root: 8 min
   54 s to within a minute (at least 88% faster).
-- **A stall writes its own evidence.** The loop's stack and every other thread's go into the
-  library's log.
 - **The top bar is one row, any width.** Filter, Sort by and the tile size never leave it; a long
   trail ends in an ellipsis.
 - **One mark on a face crop.** The question when it waits for an answer, Sift's face in a ring when
@@ -181,6 +180,8 @@ version's section, dated, when that version is published.
   copy, and preselect the first.
 - **Every swap step is one list.** What moves is grouped as Sift files it; a guest ticks per group
   and per file.
+- **Starting a swap waits for an idle tunnel.** The provider ignored the first few seconds of asking,
+  and Sift said it gave no port.
 - **A swap ends with a receipt.** It opens from its History line; its Undo takes back only what the
   swap landed.
 - **A change you press stays on screen.** A slower list read no longer draws over a delete, rename
@@ -195,7 +196,6 @@ version's section, dated, when that version is published.
   faster); a failed hide puts the tile back.
 - **Replacing a tunnel's configuration says so.** The Import a tunnel form cannot be sent empty.
 - **A file's History names where a move went.** A tag just created no longer reads as edited.
-- Other minor UI improvements.
 - **Folders that looked empty show their files.** A file could lose its link to its folder when a
   scan could not list a directory on a share; Sift links every such file again behind its start and
   keeps the link from then on.
@@ -210,14 +210,12 @@ version's section, dated, when that version is published.
   file's Location, Organize and Duplicates.
 - **A pressed Identify takes in files that arrive while it runs.** It looks again when it ends, up
   to three times.
-- **A press no longer drops a file that was waiting from its import.**
 - **A file never looked at for faces says so**: "Not looked at for faces yet", with Identify now for
   an admin.
 - **A face with a person offers Show this person** where Show the face group stood disabled.
 - **A tag lists what carries it directly.** A tag's People, Sites, Collections and Photo Sets, and
   their counts, include the ones tagged themselves.
 - **A scan marking files missing costs less.** 1,000 files: 1,212 ms to 95 ms (92% faster).
-- **The delete warning counts the copies on disk.**
 
 - **A pressed task goes straight to the files that lack its work.** On 313,000 files with 7
   lacking: 6.3 s to 0.07 s (99% faster); with 4,237 lacking: 23.1 s to 2.9 s (87% faster).
@@ -250,23 +248,17 @@ version's section, dated, when that version is published.
   Search read one estimate; a range that no longer holds its own figure is replaced.
 - **Identify and Fingerprint price videos and pictures apart.** On a recorded Identify run of
   3,985 files, stated ranges that held the real time left went from 1 of 3 to 17 of 17.
-- **The log records Time left through a whole run**, whether or not Activity is open.
 - **Time left accounts for tasks sharing the workers.** A range runs from "this task gets every
   worker" to "this task finishes last". On a recorded run of Generate and Identify together,
   Generate's stated ranges that held the real finish went from 6 of 17 to 15 of 15.
 - **A task says Calculating for its first two minutes of work,** then a range. The countdown beside
   Calculating is gone, and a range no longer alternates with another.
-- **Every stated time is a range with numbers.** "A few hours" is "about 2 to 5 hours".
 - **A waiting task says what it waits for,** "Waiting for Generate and Identify", with no time. A
   task whose folders do not answer says so instead of "In progress".
-- **The sentence about a slow share sits on its own line,** only on a task that is running, and
-  names at most two folders.
-- **The log records what every Activity row says,** on each change and once a minute.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 - **Scan leaves an unchanged ZIP file closed.** A rescan of 300 unchanged ZIPs: 3.43 s to 0.20 s (94%
   faster). Each ZIP is opened once more on the first Scan after this update.
-- **Time left gives a figure on a Scan that only checks ZIPs,** where it said it was waiting.
-- **Listing a library's folders reads several at once.** A folder that lists slowly: 6.20 s to 3.28 s
+- **Listing a library's folders reads several at a time.** A folder that lists slowly: 6.20 s to 3.28 s
   (47% faster); a network share: 39.4 s to 35.0 s (11% faster).
 
 ### Known limits
@@ -290,6 +282,10 @@ Still slower than a second:
   connection is read-only.
 - **A statement's cost is held as its shape is.** The statement ledger fails a statement that grows
   past its record, or an unrecorded shape.
+- **A release is the commit that was checked.** The wheel is built with locked, hashed tools, a signed
+  build installs from the lockfiles, and the tag and the installer must name the same commit.
+- **The client is on SvelteKit 3,** and every package was moved up. A weekly run checks the locked
+  packages against published advisories.
 - **A test run fails when a worker thread outlives it,** and names the thread.
 - **Picture preparation runs in worker processes** (half the cores, one to six); a gate keeps the
   moved functions out of the server.

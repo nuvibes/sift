@@ -147,11 +147,13 @@ describe('each subject reaching what it is for', () => {
 });
 
 describe('a connection that has gone away', () => {
-	it('gives up when it was told plainly that it may not', () => {
-		/* 1008 arrives intact, because by then there was a connection to carry it. Coming back
-		   would be hammering the server forever on behalf of somebody who is never let in. */
-		expect(nextStep(1008, true)).toBe('give-up');
-		expect(nextStep(1008, false)).toBe('give-up');
+	it('asks whether it may when it was refused mid-stream', () => {
+		/* 1008 arrives intact, because by then there was a connection to carry it. It is also what
+		   a socket holding the old cookie gets when the password is given again and the session
+		   moves to a new token, so it is not read as signed out: the plain read decides, and a
+		   refusal there stops it rather than hammering the server. */
+		expect(nextStep(1008, true)).toBe('ask-whether');
+		expect(nextStep(1008, false)).toBe('ask-whether');
 	});
 
 	it('comes back when it worked and then stopped', () => {
@@ -279,12 +281,28 @@ describe('what it holds while it is away', () => {
 	});
 
 	it('gives up quietly when it is told it may not', async () => {
-		const feed = await started();
+		await started();
+		answers.fail = new ApiError(401, 'Please sign in.');
 
+		FakeSocket.made[0].onopen?.();
 		FakeSocket.made[0].onclose?.({ code: 1008 });
 		await vi.advanceTimersByTimeAsync(5000);
 
 		expect(FakeSocket.made.length).toBe(1);
+	});
+
+	/* THE SESSION MOVED. Giving the password again moves the session to a new token, and the
+	 * socket still holding the old cookie is closed with 1008. The read, with the new cookie, says
+	 * yes, so it connects again rather than going quiet for the rest of the visit. */
+	it('connects again when the read still says yes after a 1008', async () => {
+		const feed = await started();
+
+		FakeSocket.made[0].onopen?.();
+		FakeSocket.made[0].onclose?.({ code: 1008 });
+		await vi.advanceTimersByTimeAsync(2500);
+
+		await vi.waitFor(() => expect(FakeSocket.made.length).toBe(2));
+		expect(feed.standing).not.toBe('stopped');
 	});
 
 	/* THE ENDLESS LOOP.
@@ -414,10 +432,11 @@ describe('where this browser stands', () => {
 		/* 1008 is the one close that arrives intact, and nothing comes back from it. A screen that
 		   said nothing here would never move again and never say why. */
 		const feed = await started();
+		answers.fail = new ApiError(401, 'Please sign in.');
 
 		FakeSocket.made[0].onclose?.({ code: 1008 });
 
-		expect(feed.standing).toBe('stopped');
+		await vi.waitFor(() => expect(feed.standing).toBe('stopped'));
 		expect(liveWords(feed.standing)).toBe('Live updates are off');
 	});
 });

@@ -1,3 +1,4 @@
+import { pressWithMouse } from '../../../test-setup';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Select from './Select.svelte';
@@ -58,11 +59,9 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 }
 
 function open() {
-	// The primitive opens on pointerdown, not on click, so a plain click() opens nothing.
+	// A whole mouse press: the primitive opens on the pointer, and a bare click() shuts it again.
 	const trigger = host.querySelector<HTMLElement>('.ui-select');
-	trigger?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	trigger?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	trigger?.click();
+	pressWithMouse(trigger);
 	flushSync();
 }
 
@@ -71,9 +70,7 @@ function pick(label: string) {
 		(one) => one.textContent?.trim() === label
 	);
 	expect(item, `no row labelled ${label}`).toBeTruthy();
-	item?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	item?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	item?.click();
+	pressWithMouse(item);
 	flushSync();
 }
 

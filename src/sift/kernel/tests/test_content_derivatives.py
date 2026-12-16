@@ -871,7 +871,7 @@ def test_the_cache_digest_of_something_that_is_not_a_regular_file_is_no_digest(
     reader cannot treat as a file."""
     ordinary = tmp_path / "thumb.jpg"
     ordinary.write_bytes(b"\x00" * 16)
-    monkeypatch.setattr(os, "fstat", lambda _fd: SimpleNamespace(st_mode=stat.S_IFIFO))
+    monkeypatch.setattr(os, "fstat", lambda _fd: SimpleNamespace(st_mode=stat.S_IFIFO, st_size=0))
 
     assert hashing._digest_cache_file(ordinary) is None
 

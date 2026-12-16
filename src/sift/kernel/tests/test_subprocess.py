@@ -1723,3 +1723,23 @@ def test_no_priority_handle_is_opened_off_windows(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(sp, "_UNIX_PRIORITY_TOOLS", True)
     assert not sp.PriorityHandle(os.getpid()).held
     assert opened == []
+
+
+async def test_a_long_lived_child_is_given_none_of_sifts_own_variables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SIFT_SHELL_TOKEN", "never-passed-on")
+    said = tmp_path / "said"
+    child = await sp.start_long_lived(
+        [
+            REAL_PYTHON,
+            "-c",
+            "import os, sys; open(sys.argv[1], 'w').write(repr(sorted(os.environ)))",
+            str(said),
+        ]
+    )
+    await child.wait(time_limit=30)
+
+    names = said.read_text()
+    assert "SIFT_SHELL_TOKEN" not in names
+    assert "PATH" in names.upper()

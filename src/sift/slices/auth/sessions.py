@@ -30,8 +30,13 @@ from sift.kernel.log import security_event
 from sift.kernel.wiring import ACCESS, SETTINGS_HUB, part_of
 from sift.slices.auth.crypto import derive_csrf_token, hash_token, tokens_equal
 from sift.slices.auth.models import ViewerResponse
-from sift.slices.auth.service import SERVICE, Authenticated, AuthService
-from sift.slices.auth.tuning import SESSION_DAYS_KEY, VAULT_CONCEALMENT_KEY, session_seconds_from
+from sift.slices.auth.service import SERVICE, Authenticated, AuthService, Moved
+from sift.slices.auth.tuning import (
+    SESSION_DAYS_KEY,
+    VAULT_CONCEALMENT_KEY,
+    VAULT_IDLE_KEY,
+    session_seconds_from,
+)
 
 # --- Wiring --------------------------------------------------------------------------------
 
@@ -108,11 +113,26 @@ async def viewer_on(connection: HTTPConnection) -> SessionViewer:
     viewer = await part_of(connection, ACCESS).load_viewer(resolved.user_id)
     if viewer is None:
         return SessionViewer(None, locked=resolved.locked)
-    unlocked = service.vault_unlocks.is_unlocked(hash_token(token))
+    unlocked = await _hidden_open(connection, service, hash_token(token), viewer.id)
     # Which window and device made this request, for the writers that stamp it.
     enter_client(client_of(connection))
     return SessionViewer(
         await _vault_view(connection, viewer, unlocked=unlocked), locked=resolved.locked
+    )
+
+
+async def _hidden_open(
+    connection: HTTPConnection, service: AuthService, token_hash: str, user_id: str
+) -> bool:
+    """Whether Hidden is open on this session, shut here once it has gone unused for as long as
+    the user's own setting allows. The live feed's beat is not use."""
+    if not service.vault_unlocks.is_unlocked(token_hash):
+        return False
+    minutes = await part_of(connection, SETTINGS_HUB).get_user(user_id, VAULT_IDLE_KEY)
+    return service.vault_unlocks.still_open(
+        token_hash,
+        idle_seconds=int(minutes or 0) * 60,
+        use=connection.scope["type"] != "websocket",
     )
 
 
@@ -214,9 +234,20 @@ async def csrf_protect(request: Request) -> None:
     token = request.cookies.get(SESSION_COOKIE_NAME)
     header = request.headers.get(CSRF_HEADER_NAME)
     if token is None or header is None or not tokens_equal(derive_csrf_token(token), header):
+        if token is not None and header is not None and _missed_a_move(request, token, header):
+            # A page still holding the token from before its session moved: it signs in again
+            # rather than being told it may not.
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED, "not signed in", headers=SESSION_CHALLENGE
+            )
         raise HTTPException(status.HTTP_403_FORBIDDEN, "missing or invalid CSRF token")
     if reach_of(request.method, request.url.path) is Reach.ASKS:
         await recent_password(request)
+
+
+def _missed_a_move(request: Request, token: str, header: str) -> bool:
+    retired = service_of(request).retired_csrf(token)
+    return retired is not None and tokens_equal(retired, header)
 
 
 #: Marks a 403 that giving the password again (`/auth/again`) turns into a yes.
@@ -264,6 +295,16 @@ def set_session_cookie(
         samesite="lax",
         path="/",
     )
+
+
+#: Carries the CSRF token of a session that has just moved to a new token.
+CSRF_ANSWER_HEADER = "Sift-Csrf"
+
+
+def move_session(request: Request, response: Response, settings: Settings, moved: Moved) -> None:
+    """Hand this browser its session's new token, and the CSRF token that goes with it."""
+    set_session_cookie(request, response, settings, moved.session_token, moved.seconds_left)
+    response.headers[CSRF_ANSWER_HEADER] = moved.csrf_token
 
 
 def give_device(request: Request, response: Response, settings: Settings) -> Client:

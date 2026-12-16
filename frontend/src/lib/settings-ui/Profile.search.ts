@@ -71,7 +71,9 @@ export const DEVICES = {
 		remote: 'Remote',
 		unknown: 'Unknown device'
 	} as Record<string, string>,
-	here: 'This device'
+	here: 'This device',
+	/** Said of a device that signed in from outside your network, as the rest of Profile says it. */
+	outside: 'From outside your network.'
 };
 
 /* A guest whose admin keeps one sign-in for several people. */

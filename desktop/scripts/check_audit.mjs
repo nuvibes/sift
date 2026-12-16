@@ -24,17 +24,6 @@ const FAILS_AT = ["high", "critical"];
  */
 const ACCOUNTED_FOR = {
   // An entry lives here only while its advisory is in the tree.
-  "GHSA-ch52-4w7c-c8xp": {
-    reason:
-      "http-cache-semantics max-stale handling (a cross-user disclosure from a SHARED response " +
-      "cache) reached only through got under @electron/get and electron-builder: build-time " +
-      "tools that fetch the Electron binary on the build box and never ship in the installer. " +
-      "No patched release exists yet (npm reports every version), and the fix npm " +
-      "offers is a downgrade of electron-builder, which is no fix.",
-    until:
-      "http-cache-semantics publishes a version outside the advisory and the lockfile takes it " +
-      "(npm audit then stops listing it), or electron-builder moves off got.",
-  },
 };
 
 // One string with `shell: true`, because `npm` on Windows is `npm.cmd` and Node refuses to spawn a

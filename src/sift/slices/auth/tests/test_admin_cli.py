@@ -16,6 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
+# A guest made is a line on History, whose table is this one's.
+import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.secrets import open_secret, seal_secret
 from sift.slices.auth import AuthService, MasterKeyStore, admin_cli
@@ -416,3 +419,25 @@ def test_the_command_needs_to_be_told_what_to_do(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(sys, "argv", ["sift-admin"])
     with pytest.raises(SystemExit):
         admin_cli.main()
+
+
+async def test_resetting_a_guest_keeps_the_saved_logins_and_gives_no_key(
+    service: AuthService, auth_db: Database
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    await service.create_guest(Viewer(admin.user_id, Role.ADMIN), "visitor", PASSWORD)
+    await auth_db.execute(
+        "CREATE TABLE IF NOT EXISTS secrets (id TEXT PRIMARY KEY, ciphertext BLOB NOT NULL,"
+        " nonce BLOB NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
+    )
+    await auth_db.execute(
+        "INSERT INTO secrets (id, ciphertext, nonce, created_at, updated_at)"
+        " VALUES ('S', x'00', x'00', 1700000000, 1700000000)"
+    )
+
+    await reset_password(auth_db, "visitor", PASSWORD_TWO)
+
+    assert [row["id"] for row in await auth_db.fetch_all("SELECT id FROM secrets")] == ["S"]
+    guest = await auth_db.fetch_one("SELECT mk_wrapped FROM users WHERE username = 'visitor'")
+    assert guest is not None and guest["mk_wrapped"] is None
+    assert (await service.login("visitor", PASSWORD_TWO)).role == "guest"

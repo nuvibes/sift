@@ -668,9 +668,8 @@ describe('picking cards to narrow the files', () => {
 		face('Jane Else').click();
 
 		expect(moved).toHaveBeenCalledWith('/people/p1?show=people&people=Jane+Else', {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+			replace: true,
+			reset: false
 		});
 		// The name is still the way to the card's own page, carrying this page as a filter.
 		expect(links().map((link) => link.getAttribute('href'))).toContain(
@@ -695,7 +694,7 @@ describe('picking cards to narrow the files', () => {
 		// The pick from the OTHER tab is kept: picks are gathered across the tabs.
 		expect(moved).toHaveBeenCalledWith(
 			'/people/p1?show=tags&people=Jane+Else',
-			expect.objectContaining({ replaceState: true })
+			expect.objectContaining({ replace: true })
 		);
 	});
 

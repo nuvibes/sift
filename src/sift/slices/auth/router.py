@@ -164,6 +164,8 @@ async def login(
             str(exc),
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
+    # The session this browser arrived with, whoever's it was, ends with the new one begun.
+    await service.logout(token_from(request))
     set_session_cookie(request, response, settings, result.session_token, seconds)
     await service.note_device(result.session_token, give_device(request, response, settings))
     return await viewer_response(request, result)

@@ -3,7 +3,7 @@
 // ## The fault
 //
 // A page of cards is several screenfuls deep, and a browser holds six requests to one server at a
-// time. A list that hands every `<img>` its address at once queues hundreds of requests behind
+// time. A list that hands every `<img>` its address immediately queues hundreds of requests behind
 // each other, and the pictures on screen wait their turn behind the ones nobody has scrolled to.
 // `loading="lazy"` does not stop it: the browser's own distance for "near" is more than a page.
 //

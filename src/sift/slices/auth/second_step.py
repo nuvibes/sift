@@ -51,6 +51,7 @@ _COUNT_BACKUP = "SELECT COUNT(*) AS n FROM backup_codes WHERE user_id = ?"
 #: Every session but the one that turned the code on was begun without one.
 _KEEP_OTHERS_HOME = "UPDATE sessions SET home_only = 1 WHERE user_id = ? AND token_hash != ?"
 _LET_OUT = "UPDATE sessions SET home_only = 0 WHERE user_id = ?"
+_KEEP_HOME = "UPDATE sessions SET home_only = 1 WHERE user_id = ?"
 
 
 class Hashed(Protocol):
@@ -137,11 +138,11 @@ class SecondStep:
         return backup
 
     async def turn_off(self, user_id: str, *, admin: bool) -> None:
-        """Forget it. A guest's sessions then open from outside again; an admin's stay at home."""
+        """Forget it. A guest's sessions then open from outside again; every one of an admin's,
+        those begun outside with a code too, is kept to the local network."""
         async with self._db.write() as connection:
             await forget_codes(connection, user_id)
-            if not admin:
-                await connection.execute(_LET_OUT, (user_id,))
+            await connection.execute(_KEEP_HOME if admin else _LET_OUT, (user_id,))
         security_event("codes.off", user_id=user_id)
 
     async def resealed(self, user_id: str, old: str, new: str) -> tuple[object, ...] | None:
@@ -160,13 +161,16 @@ class SecondStep:
         """Whether a session begun now without a code must stay at home."""
         return admin or (await self.state(user_id)).on
 
-    async def check(self, user_id: str, password: str, code: str | None, *, admin: bool) -> None:
-        """Pass a sign-in from outside, its password already right, or raise what it lacks."""
+    async def check(
+        self, user_id: str, password: str, code: str | None, *, admin: bool
+    ) -> str | None:
+        """Pass a sign-in from outside, its password already right, or raise what it lacks. Says
+        what was spent: "code", "backup code", or None where none is asked."""
         if not (await self.state(user_id)).on:
             if admin:
                 security_event("login.only_from_home", user_id=user_id)
                 raise OnlyFromHome("an admin needs a sign-in code to come in from outside")
-            return
+            return None
         if not code:
             raise CodeNeeded("a code is needed")
         if self._throttle.locked(user_id):
@@ -178,6 +182,7 @@ class SecondStep:
             security_event("login.wrong_code", user_id=user_id)
             raise WrongCode("that code is wrong")
         self._throttle.record_success(user_id)
+        return "backup code" if codes.looks_like_a_backup_code(code) else "code"
 
     async def _spend(self, user_id: str, password: str, code: str) -> bool:
         if codes.looks_like_a_backup_code(code):

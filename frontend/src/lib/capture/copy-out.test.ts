@@ -12,8 +12,17 @@ import {
 import { toasts } from '$lib/shell/toasts.svelte';
 import { noServerAt } from '../../test-setup';
 
+/* Who is signed in, as far as saving goes: an admin, or a guest with saving on, unless a test says. */
+const held = vi.hoisted(() => ({ canSave: true }));
+vi.mock('$lib/shell/session.svelte', () => ({ session: held }));
+
 /* Left unanswered on purpose: the size check a copy makes before it starts: nothing here is about the answer. */
-noServerAt('/api/x.mp4', '/api/x.png', '/api/assets/a2/save-to-device');
+noServerAt(
+	'/api/x.mp4',
+	'/api/x.png',
+	'/api/assets/a2/save-to-device',
+	'/api/assets/a2/local-file'
+);
 
 /* Getting a file out of Sift. The desktop drag is the desktop client's to prove; what is tested
  * here is that a plain browser falls back honestly (a still to the clipboard where the clipboard
@@ -37,6 +46,7 @@ function pretendSecure() {
 }
 
 afterEach(() => {
+	held.canSave = true;
 	delete window.sift;
 	toasts.clear();
 	vi.restoreAllMocks();
@@ -178,6 +188,42 @@ describe('dragging out of the window', () => {
 
 		await vi.waitFor(() => expect(toasts.items.some((toast) => toast.tone === 'error')).toBe(true));
 	});
+
+	/* A guest while Guests can save files is off: `/local-file` would refuse, so no drag starts,
+	 * and the browser's own drag (an in-app drag onto a collection) is left alone. */
+	it('starts no drag for somebody who may not save', () => {
+		held.canSave = false;
+		const startDrag = vi.fn(async () => 'dragged');
+		window.sift = { startDrag };
+		const event = dragEvent();
+
+		expect(dragOut(event, { id: 'a2', filename: 'x.mp4' })).toBe(false);
+		expect(event.preventDefault).not.toHaveBeenCalled();
+		expect(startDrag).not.toHaveBeenCalled();
+		expect(draggingOut()).toBe(false);
+	});
+
+	/* The setting turned off while this window was open: the shell only says the drag did not go,
+	 * so the refusal is asked of `/local-file` and said in the server's own words. */
+	it("says the server's own sentence when the drag was refused with a 403", async () => {
+		window.sift = { startDrag: async () => 'unavailable' };
+		const asked = vi.fn(async (input: RequestInfo | URL) =>
+			String(input).endsWith('/local-file')
+				? new Response(JSON.stringify({ detail: 'saving to your device is turned off' }), {
+						status: 403
+					})
+				: new Response(null, { status: 200 })
+		);
+		vi.stubGlobal('fetch', asked);
+		dragOut(dragEvent(), { id: 'a3', filename: 'x.jpg' });
+
+		await vi.waitFor(() =>
+			expect(toasts.items.map((toast) => toast.message)).toEqual([
+				'Saving to your device is turned off'
+			])
+		);
+		expect(asked.mock.calls[0]?.[0]).toBe('/api/assets/a3/local-file');
+	});
 });
 
 describe('in a secure browser', () => {
@@ -227,6 +273,30 @@ describe('what leaves carries no location', () => {
 
 		expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('/api/assets/a1/outgoing');
 		expect(navigator.clipboard.write).toHaveBeenCalledOnce();
+	});
+
+	/* Copy image for a guest while saving is turned off: `/outgoing` answers 403 with a sentence,
+	 * and that sentence is what is said; no clipboard, and no download that would be refused too. */
+	it("says the server's own sentence when Copy image is refused", async () => {
+		pretendSecure();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response(JSON.stringify({ detail: 'saving to your device is turned off' }), {
+						status: 403
+					})
+			)
+		);
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		await saveAsset({ id: 'a1', media_type: 'image/jpeg', original_filename: 'x.jpg' });
+
+		expect(navigator.clipboard.write).not.toHaveBeenCalled();
+		expect(click).not.toHaveBeenCalled();
+		expect(toasts.items.map((toast) => toast.message)).toEqual([
+			'Saving to your device is turned off'
+		]);
+		expect(toasts.items[0]?.tone).toBe('error');
 	});
 
 	/* The HEAD before a save has to say when the save would refuse the file, or the browser

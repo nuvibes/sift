@@ -55,7 +55,7 @@ const ALLOWED = new Set([
 // carry a verdict forward to a version nobody checked: a bump lands back on the gate.
 const READ_FROM_ITS_OWN_LICENSE_FILE = new Map([
 	// MIT, full text, same authors as the component library that depends on it.
-	['svelte-toolbelt@0.10.6', 'MIT']
+	['svelte-toolbelt@0.10.7', 'MIT']
 ]);
 
 // An expression like "(MIT OR Apache-2.0)" is satisfied if any branch is allowed. "AND" needs all.

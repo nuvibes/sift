@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import aiohttp
 
@@ -41,6 +41,9 @@ _CHUNK = 1 << 16  # 64 KiB per read
 # the guarded resolver for a target that is already a literal IP, so a public link that redirects to
 # an internal address would slip past. Following the chain here, and vetting each hop, closes that.
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+
+#: Headers that speak for the first host only, never sent on to another a redirect names.
+_FIRST_HOST_ONLY = frozenset({"cookie", "authorization", "proxy-authorization", "referer"})
 #: The site agreed to the range and is sending the rest of the file.
 _PARTIAL_CONTENT = 206
 #: The site says there is nothing after the byte asked for, so what is on disk is the whole file.
@@ -368,6 +371,26 @@ class _Interrupted(Exception):
         self.answered = answered
 
 
+def _site_of(url: str) -> tuple[str, str]:
+    """The scheme, and the part of the host its owner registered: a CDN's file hosts share it."""
+    parts = urlsplit(url)
+    labels = (parts.hostname or "").lower().rstrip(".").split(".")
+    # Under a country, a short second label (co.uk, com.au) is an ending many owners share.
+    shared = len(labels[-1]) == 2 and len(labels) > 1 and len(labels[-2]) <= 3
+    return parts.scheme.lower(), ".".join(labels[-3 if shared else -2 :])
+
+
+def headers_for(asked: str, current: str, headers: dict[str, str]) -> dict[str, str]:
+    """The headers for one hop: all of them within the asked address's own site and scheme, and
+    none of its credentials (or, past a step down from https, its referrer) anywhere else."""
+    if _site_of(asked) == _site_of(current):
+        return headers
+    dropped = _FIRST_HOST_ONLY
+    if not (_site_of(asked)[0] == "https" and _site_of(current)[0] != "https"):
+        dropped = dropped - {"referer"}
+    return {name: value for name, value in headers.items() if name.lower() not in dropped}
+
+
 async def _one_attempt(
     session: aiohttp.ClientSession,
     *,
@@ -397,7 +420,10 @@ async def _one_attempt(
             answered = False
             await asyncio.to_thread(check_url, current, here=here)
             async with session.get(
-                current, headers=headers, timeout=_make_timeout(policy), allow_redirects=False
+                current,
+                headers=headers_for(url, current, headers),
+                timeout=_make_timeout(policy),
+                allow_redirects=False,
             ) as resp:
                 answered = True
                 if resp.status in _REDIRECT_STATUSES:

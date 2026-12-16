@@ -13,6 +13,7 @@ from sift.kernel.access import (
     ensure_site,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
+from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.access.sites import SITE_WITHIN
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
@@ -244,14 +245,9 @@ class SiteRecordMixin(PeopleBase):
         return _state_from_row(rows[0])
 
     async def tags_of_site(self, site_id: str, viewer: Viewer | None = None) -> list[Row]:
-        admin = viewer is None or viewer.is_admin
         return await self._db.fetch_all(
             _TAGS_OF_SITE,
-            {
-                "subject": site_id,
-                "is_admin": int(admin),
-                "viewer": None if viewer is None else viewer.id,
-            },
+            {"subject": site_id} | tag_seen_binds(viewer),
         )
 
     async def tag_site(self, site_id: str, tag_id: str, *, add: bool = True) -> None:

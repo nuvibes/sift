@@ -222,7 +222,7 @@ describe('Settings with no section, on a phone', () => {
 
 		enterSettings('library');
 
-		expect(goto).toHaveBeenCalledWith(SETTINGS_LIST_ON_A_PHONE.href, { replaceState: true });
+		expect(goto).toHaveBeenCalledWith(SETTINGS_LIST_ON_A_PHONE.href, { replace: true });
 		expect(replaceState).not.toHaveBeenCalled();
 		vi.unstubAllGlobals();
 	});

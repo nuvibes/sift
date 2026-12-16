@@ -75,13 +75,24 @@ def test_attr_reads_a_string_a_multivalued_attr_or_nothing() -> None:
     assert _attr(_Tag({}), "src") is None  # a missing attribute is nothing
 
 
+class _Stream:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+        self.read = 0
+
+    async def iter_chunked(self, size: int) -> Any:
+        for at in range(0, len(self._body), size):
+            self.read = at + size
+            yield self._body[at : at + size]
+
+
 class _Response:
+    charset: str | None = "utf-8"
+
     def __init__(self, *, ok: bool = True, text: str = "") -> None:
         self.ok = ok
         self._text = text
-
-    async def text(self) -> str:
-        return self._text
+        self.content = _Stream(text.encode())
 
     async def __aenter__(self) -> _Response:
         return self
@@ -1232,3 +1243,51 @@ async def test_a_downloads_connection_timeout_reaches_every_page_read() -> None:
     # A session with no download's settings keeps the ceiling alone.
     bare = _within(cast("aiohttp.ClientSession", _Session()), 15.0)
     assert (bare.total, bare.sock_connect, bare.sock_read) == (15.0, None, None)
+
+
+async def test_an_answer_is_read_no_further_than_its_cap() -> None:
+    from sift.slices.download.sources.sites import extractors
+
+    huge = _Response(text="x" * (extractors.MAX_ANSWER_BYTES + 3 * 1024 * 1024))
+
+    body = await extractors._text(huge)  # type: ignore[arg-type]
+
+    assert len(body) == extractors.MAX_ANSWER_BYTES
+    assert huge.content.read <= extractors.MAX_ANSWER_BYTES + 1024 * 1024
+
+
+async def test_an_answer_in_a_charset_nobody_knows_is_read_as_utf8() -> None:
+    from sift.slices.download.sources.sites import extractors
+
+    odd = _Response(text="caf\u00e9")
+    odd.charset = "no-such-charset"
+
+    assert await extractors._text(odd) == "caf\u00e9"  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("title", "bare"),
+    [
+        ("A clip - HQporner.com", "A clip"),
+        ("A clip\t-hqporner.COM  ", "A clip"),
+        (" - HQporner.com", ""),
+        ("A clip HQporner.com", "A clip HQporner.com"),
+        ("A clip - HQporner.com x", "A clip - HQporner.com x"),
+    ],
+)
+def test_the_site_name_comes_off_a_title_only_at_its_end(title: str, bare: str) -> None:
+    from sift.slices.download.sources.sites.extractors import without_site_name
+
+    assert without_site_name(title, "HQporner.com") == bare
+
+
+def test_a_title_built_to_be_slow_is_read_in_well_under_a_second() -> None:
+    import time
+
+    from sift.slices.download.sources.sites.extractors import hqporner_title, pmvhaven_title
+
+    page = "<title>a" + " " * 1_000_000 + "-x</title>"
+    started = time.perf_counter()
+    hqporner_title(page)
+    pmvhaven_title(page)
+    assert time.perf_counter() - started < 2.0

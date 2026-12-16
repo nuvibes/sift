@@ -32,6 +32,7 @@ class _Provider(asyncio.DatagramProtocol):
 
     def __init__(self) -> None:
         self.questions: list[bytes] = []
+        self.askers: list[Any] = []
         self.external_ports = [61000]
         self.drop = 0
         self.silent = False
@@ -47,6 +48,7 @@ class _Provider(asyncio.DatagramProtocol):
 
     def datagram_received(self, data: bytes, addr: Any) -> None:
         self.questions.append(data)
+        self.askers.append(addr)
         if self.silent:
             return
         if self.drop:
@@ -89,7 +91,7 @@ async def provider() -> AsyncIterator[tuple[_Provider, int]]:
 
 
 def _client(port: int) -> NatPmp:
-    return NatPmp(port, first_wait=_QUICK)
+    return NatPmp(port, first_wait=_QUICK, waking_tries=natpmp.TRIES)
 
 
 # --- the two questions ---------------------------------------------------------------------------
@@ -125,15 +127,35 @@ async def test_a_lost_reply_is_asked_again(provider: tuple[_Provider, int]) -> N
     assert len(answerer.questions) == 2
 
 
-async def test_a_provider_that_never_answers_is_asked_three_times_then_given_up_on(
+async def test_a_provider_that_never_answers_is_given_up_on_after_its_tries(
     provider: tuple[_Provider, int],
 ) -> None:
-    """A server that does not forward ports: known in three tries, not in the protocol's minute."""
+    """A server that does not forward ports: known in seconds, not in the protocol's minute."""
     answerer, port = provider
     answerer.silent = True
     with pytest.raises(NatPmpError, match="no answer"):
         await _client(port).public_address()
-    assert len(answerer.questions) == natpmp.TRIES == 3
+    assert len(answerer.questions) == natpmp.TRIES
+
+
+async def test_a_tunnel_that_was_idle_is_asked_past_the_seconds_it_ignores(
+    provider: tuple[_Provider, int],
+) -> None:
+    """An idle tunnel ignores its first 3.5 s of questions: a new port outlasts that, each try from
+    a fresh socket. A renewal gives up inside what is left of its lease."""
+    answerer, port = provider
+    waits = [natpmp.FIRST_WAIT_SECONDS * min(2**n, natpmp.LONGEST_WAIT) for n in range(20)]
+    assert 15 <= sum(waits[: natpmp.WAKING_TRIES]) <= 25
+    assert sum(waits[: natpmp.TRIES]) * 2 < natpmp.LEASE_SECONDS - natpmp.RENEW_EVERY_SECONDS
+
+    answerer.drop = natpmp.TRIES + 2
+    client = NatPmp(port, first_wait=_QUICK)
+    assert (await client.map_tcp(_INSIDE)).external_port == 61000
+    assert len(set(answerer.askers[: natpmp.TRIES + 3])) == natpmp.TRIES + 3
+
+    answerer.drop = natpmp.TRIES
+    with pytest.raises(NatPmpError, match="no answer"):
+        await client.map_tcp(_INSIDE, renewing=True)
 
 
 async def test_a_refusal_is_final_and_not_asked_again(provider: tuple[_Provider, int]) -> None:
@@ -159,7 +181,7 @@ async def test_nothing_but_datagrams_that_are_not_the_answer_is_no_answer(
     answerer, port = provider
     answerer.mumble_only = True
     with pytest.raises(NatPmpError, match="no answer"):
-        await NatPmp(port, first_wait=_QUICK, tries=1).public_address()
+        await NatPmp(port, first_wait=_QUICK, waking_tries=1).public_address()
 
 
 async def test_a_mapping_for_another_inside_port_is_not_advertised(
@@ -401,7 +423,7 @@ async def test_a_provider_that_never_answers_is_logged_as_the_gateway_after_its_
     (line,) = _port_lines(logs)
     assert line["log_level"] == "warning"
     assert (line["outcome"], line["hop"], line["kind"]) == ("refused", "gateway", "no_answer")
-    assert (line["step"], line["tries"], line["stray"]) == ("address", natpmp.TRIES, 0)
+    assert (line["step"], line["tries"], line["stray"]) == ("address", natpmp.WAKING_TRIES, 0)
     assert line["result"] is None and line["result_name"] is None
 
 
@@ -451,7 +473,7 @@ async def test_only_replies_to_other_questions_is_logged_as_the_answer_not_silen
     answerer, port = provider
     answerer.mumble_only = True
     with capture_logs() as logs, pytest.raises(NatPmpError):
-        await NatPmp(port, first_wait=_QUICK, tries=2).map_tcp(_INSIDE)
+        await NatPmp(port, first_wait=_QUICK, waking_tries=2).map_tcp(_INSIDE)
 
     (line,) = _port_lines(logs)
     assert (line["hop"], line["kind"], line["stray"]) == ("answer", "not_an_answer", 2)
@@ -485,7 +507,7 @@ async def test_a_relay_nobody_listens_on_is_logged_as_the_proxy() -> None:
     transport.close()
 
     with capture_logs() as logs, pytest.raises(NatPmpError) as refused:
-        await NatPmp(empty, first_wait=_QUICK, tries=2).map_tcp(_INSIDE)
+        await NatPmp(empty, first_wait=_QUICK, waking_tries=2).map_tcp(_INSIDE)
 
     assert (refused.value.hop, refused.value.kind) == (natpmp.PROXY, "relay_closed")
     (line,) = _port_lines(logs)

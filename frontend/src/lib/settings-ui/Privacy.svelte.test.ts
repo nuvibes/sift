@@ -55,3 +55,42 @@ describe('the outer door', () => {
 		expect(source).toContain("GUESTS_CHANGE_KEY = 'guests.can_change_sign_in'");
 	});
 });
+
+/* SIGN EVERYONE OUT: an admin's, beside Failed sign-ins, behind a confirm that says what it does.
+ * From outside the server asks for the password first, and the client's own dialog asks it. */
+describe('signing everyone out', () => {
+	function signIn(): string {
+		const drawn = markup();
+		const group = drawn.slice(drawn.indexOf('heading="Sign-in"'));
+		return group.slice(0, group.indexOf('</SettingGroup>'));
+	}
+
+	it('sits beside Failed sign-ins, in the group only an admin is shown', () => {
+		const inside = signIn();
+		expect(inside.indexOf('<FailedSignIns />')).toBeGreaterThan(-1);
+		expect(inside.indexOf('id="privacy.sign_out_everyone"')).toBeGreaterThan(
+			inside.indexOf('<FailedSignIns />')
+		);
+		const drawn = markup();
+		const guard = drawn.lastIndexOf('{#if session.isAdmin}', drawn.indexOf('heading="Sign-in"'));
+		expect(guard).toBeGreaterThan(-1);
+	});
+
+	it('asks first, and only the confirm sends it', () => {
+		const inside = signIn();
+		const row = inside.slice(inside.indexOf('<ActionRow'));
+		expect(row.slice(0, row.indexOf('/>'))).toContain('onclick={() => (signingOut = true)}');
+		const drawn = markup();
+		const dialog = drawn.slice(drawn.indexOf('bind:open={signingOut}'));
+		expect(dialog.slice(0, dialog.indexOf('/>'))).toContain(
+			'onconfirm={() => void signEveryoneOut()}'
+		);
+		const source = readFileSync('src/lib/settings-ui/Privacy.svelte', 'utf8');
+		expect(source).toContain("api.post<void>('/auth/sign-out-everyone')");
+	});
+
+	it('says both things it does before it does them', () => {
+		expect(COPY.everyone.consequence).toContain('Everyone but this browser is signed out');
+		expect(COPY.everyone.consequence).toContain("invite links that haven't been used stop working");
+	});
+});

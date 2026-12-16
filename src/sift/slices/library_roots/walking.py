@@ -179,8 +179,8 @@ def walk_media(root: Path) -> Walk:
     """Every file under a root that might be media, and every directory they sat in. Blocking.
 
     `os.scandir` rather than `Path.rglob`: it carries the stat along with the name. What is taken
-    from each entry is `_worth_reading`'s to say. As many directories are listed at once as the
-    root's storage reads files at once (`lanes.reads_at_once`)."""
+    from each entry is `_worth_reading`'s to say. As many directories are listed together as the
+    root's storage reads files together (`lanes.reads_at_once`)."""
     files: list[Walked] = []
     directories: list[str] = []
     mtimes: dict[str, float | None] = {}

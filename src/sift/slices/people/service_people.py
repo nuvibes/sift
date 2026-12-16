@@ -17,6 +17,7 @@ from sift.kernel.access import (
     PeoplePage,
     Viewer,
 )
+from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.changes import About, telling, who_may_see_a_file
 from sift.kernel.content.user_state import OpinionKind
 from sift.kernel.cover_frame import CoverFrame
@@ -341,14 +342,9 @@ class PersonRecordMixin(PeopleBase):
     async def tags_of_person(self, person_id: str, viewer: Viewer | None = None) -> list[Row]:
         """The tags on one person the viewer may be shown, as rows: a tag's shape is the tags
         slice's."""
-        admin = viewer is None or viewer.is_admin
         return await self._db.fetch_all(
             _TAGS_OF_PERSON,
-            {
-                "subject": person_id,
-                "is_admin": int(admin),
-                "viewer": None if viewer is None else viewer.id,
-            },
+            {"subject": person_id} | tag_seen_binds(viewer),
         )
 
     async def tag_person(self, person_id: str, tag_id: str, *, add: bool = True) -> None:

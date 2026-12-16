@@ -16,7 +16,7 @@
 
 	function clear() {
 		// In place, like a pick: a pick is not a place to go Back to, and neither is taking them off.
-		void goto(clearPicks(page.url), { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(clearPicks(page.url), { replace: true, reset: false });
 	}
 </script>
 

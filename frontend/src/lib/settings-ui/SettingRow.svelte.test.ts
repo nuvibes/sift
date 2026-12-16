@@ -1,3 +1,4 @@
+import { pressWithMouse } from '../../test-setup';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SettingRow from './SettingRow.svelte';
@@ -38,17 +39,13 @@ function show(one: SettingEntry, onchange: (value: unknown) => void) {
 
 function pick(label: string) {
 	const trigger = host.querySelector<HTMLElement>('.ui-select');
-	for (const type of ['pointerdown', 'pointerup'])
-		trigger?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
-	trigger?.click();
+	pressWithMouse(trigger);
 	flushSync();
 	const item = [...document.querySelectorAll<HTMLElement>('.ui-select-item')].find(
 		(one) => one.textContent?.trim() === label
 	);
 	expect(item, `no option labelled ${label}`).toBeTruthy();
-	for (const type of ['pointerdown', 'pointerup'])
-		item?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
-	item?.click();
+	pressWithMouse(item);
 	flushSync();
 }
 

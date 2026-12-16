@@ -14,6 +14,7 @@ import re
 from collections.abc import Sequence
 
 from sift.kernel.access.constraints import SEES_EVERY_FILE
+from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS as ADMIN_FACETS
 from sift.kernel.access.repository.asset_facets import FACET_LABELS as FACET_LABELS
 from sift.kernel.access.repository.asset_facets import FACETS as FACETS
@@ -149,10 +150,7 @@ SELECT a.*,
        -- Ordered inside a subselect because `group_concat` has no ordering of its own: left to the
        -- order rows happen to come back in, the same three pictures could produce two different
        -- strings and an address would change for no reason.
-       (SELECT group_concat(ordered.mark, '|') FROM (
-          SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark
-            FROM derivatives d WHERE d.asset_id = a.id ORDER BY d.kind, d.params
-        ) ordered) AS art_marks,
+       {{ART_MARKS}} AS art_marks,
        -- Kept at the top of this wall by the person asking, and by nobody else. The sixth opinion
        -- on `asset_user_state`, and the file half of the pin the five named kinds already carry.
        -- COALESCE because most files have no row here at all: an absent opinion is "not pinned".
@@ -209,6 +207,7 @@ SELECT a.*,
     ANY_COPY_MISSING=ANY_COPY_MISSING,
     CONCEALED_BY_THIS_FILE=CONCEALED_BY_THIS_FILE,
     SEES_EVERY_FILE=SEES_EVERY_FILE,
+    ART_MARKS=ART_MARKS.format(asset="a.id"),
 )
 
 # Everything from the concealment rules down: what decides which rows a viewer is SHOWN is fixed

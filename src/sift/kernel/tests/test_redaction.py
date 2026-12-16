@@ -128,3 +128,37 @@ def test_the_machines_name_is_taken_out_and_compiled_again_when_it_changes(
         str(redaction.redact("nothing of the machine here", personal=True))
         == "nothing of the machine here"
     )
+
+
+#: A log value as long as a page's error text can make it.
+_LONG = 256 * 1024
+
+
+@pytest.mark.parametrize("size", [32768, _LONG])
+@pytest.mark.parametrize(
+    "chunk",
+    ["a", "Z/", "a@", "a@a.", "a.", "x" * 40 + "/", "@", "a@" + "b" * 50 + ".", "\t", "0/"],
+)
+def test_a_long_hostile_value_is_redacted_in_well_under_a_second(chunk: str, size: int) -> None:
+    import time
+
+    from sift.kernel.redaction import redact
+
+    # A word every secret rule waits for, then the run, then an at sign the run can reach.
+    value = "token " + (chunk * (size // len(chunk) + 1))[:size] + "@!"
+    started = time.perf_counter()
+    redact(value, personal=True)
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    ("line", "shared"),
+    [
+        ("mail her at kate@example.com now", f"mail her at {REDACTED} now"),
+        ("x@y@kate@example.com", f"x@y@{REDACTED}"),
+        ("key abcdefghijklmnopqrstuvwxyz0123== end", f"key {REDACTED} end"),
+        ("a/b/" + "c" * 30 + "== end", f"{REDACTED} end"),
+    ],
+)
+def test_an_email_and_an_encoded_key_go_whole(line: str, shared: str) -> None:
+    assert redacted_line(line) == shared

@@ -1,6 +1,7 @@
 /* Tasks and Activity > Logs hands the desktop shell's own log the library's Detail and Hide
  * personal details in the log: once when the pane reads them, again whenever either is saved or
  * read back changed, and never twice for one pair of answers. */
+import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';
@@ -110,9 +111,7 @@ async function draw(detail: string) {
 }
 
 function press(element: Element | null | undefined) {
-	element?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	element?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	(element as HTMLElement | null | undefined)?.click();
+	pressWithMouse(element);
 	flushSync();
 }
 

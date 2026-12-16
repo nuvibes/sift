@@ -9,7 +9,7 @@ from sift.kernel.db import Database
 
 # No address is stored with a session, so none can be shown.
 _LIVE = """
-SELECT id, token_hash, client_kind, created_at, last_seen_at, home_only
+SELECT id, token_hash, client_kind, created_at, last_seen_at, outside
   FROM sessions WHERE user_id = ? AND expires_at > ?
  ORDER BY last_seen_at DESC, id DESC LIMIT 200
 """
@@ -29,6 +29,8 @@ class SignedIn:
     since: int
     last_seen: int
     current: bool
+    #: Begun from outside the local network.
+    outside: bool = False
 
 
 async def live_sessions(
@@ -41,6 +43,7 @@ async def live_sessions(
             since=int(row["created_at"]),
             last_seen=int(row["last_seen_at"]),
             current=row["token_hash"] == current,
+            outside=bool(row["outside"]),
         )
         for row in await database.fetch_all(_LIVE, (user_id, now))
     ]

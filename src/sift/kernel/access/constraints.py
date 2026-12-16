@@ -439,11 +439,16 @@ PREDICATES: dict[str, str] = {
     # The year, because a facet over exact dates is a column of ones; no date compares false.
     "released": "substr(COALESCE(a.release_date, ''), 1, 4) = {}",
     "container": "LOWER(COALESCE(a.container, '')) = LOWER({})",
-    # Either name, the one it arrived with or its current one. Escaped by `like_anywhere`.
+    # Either name, the one it arrived with or its current one. Escaped by `like_anywhere`. Anybody
+    # but an admin is matched on the name they are shown, the first present copy's
+    # (`names_on_disk`), never on another copy's.
     "filename": (
         "(LOWER(COALESCE(a.original_filename, '')) LIKE LOWER({}) ESCAPE '\\'"
         " OR EXISTS (SELECT 1 FROM asset_locations al WHERE al.asset_id = a.id"
-        " AND LOWER(COALESCE(al.filename, '')) LIKE LOWER({}) ESCAPE '\\'))"
+        " AND LOWER(COALESCE(al.filename, '')) LIKE LOWER({}) ESCAPE '\\'"
+        " AND (EXISTS (SELECT 1 FROM users fu WHERE fu.id = :viewer AND fu.role = 'admin')"
+        " OR al.id = (SELECT fl.id FROM asset_locations fl WHERE fl.asset_id = a.id"
+        " AND fl.status = 'present' ORDER BY fl.first_seen_at, fl.id LIMIT 1))))"
     ),
     # The name somebody gave it, not its name on disk.
     "title": "LOWER(COALESCE(a.title, '')) LIKE LOWER({}) ESCAPE '\\'",

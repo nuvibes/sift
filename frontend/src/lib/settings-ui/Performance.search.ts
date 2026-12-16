@@ -182,7 +182,16 @@ export const COPY = {
 		slowLookups: (microseconds: string) =>
 			`When Sift started, one database lookup on this device took ${microseconds} microseconds, which is what a database on a network drive costs. Moving the data folder to a local disk will help.`,
 		connections: (n: number) =>
-			`Screens share ${n} database ${n === 1 ? 'connection' : 'connections'}, set by Tasks at the same time under Concurrency.`
+			`Screens share ${n} database ${n === 1 ? 'connection' : 'connections'}, set by Tasks at the same time under Concurrency.`,
+		/* Programs Sift starts that ran with Sift's own rights instead of their protection. */
+		unprotected: {
+			lead: (times: string) =>
+				`Some programs ran without their protection since Sift started — ${times}.`,
+			/* Each reason in plain words; any other is the program's own name, said as it is. */
+			share: 'A file on a network share, which is expected when the library lives on one',
+			refused: 'Windows refused it',
+			reason: (why: string, times: string) => `${why} — ${times}`
+		}
 	},
 	/* How much Sift does at the same time: one row on the pane, and a page of its own behind its Edit. */
 	much: {

@@ -136,18 +136,18 @@
 	}
 
 	function explore(folderId: string | null) {
-		const address = new URL(page.url);
+		const address = new URL(page.url.href);
 		address.searchParams.set(EXPLORER, folderId ?? '1');
 		/* The position in the OLD folder's listing goes with it, but ONLY when the scope really
 		 * changed. */
 		if (folderId !== openFolder) address.searchParams.delete(ANCHOR);
-		void goto(`${address.pathname}${address.search}`, { keepFocus: true, noScroll: true });
+		void goto(`${address.pathname}${address.search}`, { reset: false });
 	}
 
 	function closeExplorer() {
-		const address = new URL(page.url);
+		const address = new URL(page.url.href);
 		address.searchParams.delete(EXPLORER);
-		void goto(`${address.pathname}${address.search}`, { keepFocus: true, noScroll: true });
+		void goto(`${address.pathname}${address.search}`, { reset: false });
 	}
 
 	/* The trail above the title, as far as the rows on screen can say. */
@@ -406,9 +406,9 @@
 			Scanning checks every file in your folders. On a large library this can take hours, and this
 			device may feel slower while it runs. Run during quiet hours waits until quiet hours start,
 			which you can set in
-			<SettingLink section="tasks" setting="tasks.quiet-hours"
-				>Settings > Tasks and Activity</SettingLink
-			>.
+			<SettingLink section="tasks" setting="tasks.quiet-hours">
+				Settings > Tasks and Activity
+			</SettingLink>.
 		</p>
 		<!--
 			The switch first, linked where it is turned on: Import tasks, whose Identify page the link
@@ -418,9 +418,9 @@
 			<p class="scan-note">
 				To have Sift find the people in your files during a scan, turn on Recognize faces in your
 				library, in
-				<SettingLink section="tasks" setting={FACES_KEY}
-					>Settings > Tasks and Activity > Import tasks</SettingLink
-				>, before you scan. Sift then shows you where to download the face models.
+				<SettingLink section="tasks" setting={FACES_KEY}>
+					Settings > Tasks and Activity > Import tasks
+				</SettingLink>, before you scan. Sift then shows you where to download the face models.
 			</p>
 		{/if}
 	</div>

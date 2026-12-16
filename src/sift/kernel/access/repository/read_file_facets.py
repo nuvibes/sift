@@ -279,6 +279,22 @@ def _marked_rest(
     return _MARKED_REST[facet][1]
 
 
+def _read_size(viewer: Viewer, column: _Column) -> int:
+    """How many rows to read for a column: every value where they are cut after reading."""
+    return _EVERY_VALUE if _told_apart(viewer, column.facet) else column.size
+
+
+def _told_apart(viewer: Viewer, facet: str) -> bool:
+    """Whether a column is kept to the names of folders this viewer may see: anybody but an
+    admin is never told the name of a folder a file sits in that was not shared with them."""
+    return facet == "in" and not viewer.is_admin
+
+
+def _unlimited(params: Mapping[str, object]) -> str:
+    """A column's binds less its own limit, so columns of one filter walk together."""
+    return repr(sorted((name, value) for name, value in params.items() if name != "limit"))
+
+
 def _files_of(rows: Sequence[Any]) -> int:
     """The `files` of a one-row count; no row is none."""
     return int(rows[0]["files"]) if rows else 0
@@ -324,7 +340,7 @@ class FileFacets(FacetSearch):
         riders: list[tuple[tuple[str, str], _Column]] = []
         for column in columns:
             if column.walks or _asks_presence(column) or _counts_total(column):
-                key = (column.where, repr(sorted(column.params.items())))
+                key = (column.where, _unlimited(column.params))
                 if column.links_first:
                     riders.append((key, column))
                 else:
@@ -457,6 +473,7 @@ class FileFacets(FacetSearch):
         if any(_counts_total(column) for column in columns):
             keys.append(_TOTAL)
         params = columns[0].params | {f"column_{n}": key for n, key in enumerate(keys)}
+        params["limit"] = max(int(cast(int, column.params["limit"])) for column in columns)
         rows = await self._db.fetch_all(
             facet_columns_query(where, arms, total=_TOTAL in keys), params
         )
@@ -518,7 +535,7 @@ class FileFacets(FacetSearch):
                 viewer,
                 asked,
                 reveal=reveal,
-                limit=size if rest is None else _EVERY_VALUE,
+                limit=size if rest is None and not _told_apart(viewer, facet) else _EVERY_VALUE,
                 offset=0,
                 pinned_first=False,
                 bound=bound,
@@ -666,6 +683,9 @@ class FileFacets(FacetSearch):
             walked = {**walked, **await self._subtracted([column])}
         facet, params = column.facet, column.params
         rows, has = await self._column_rows(viewer, column, walked)
+        if _told_apart(viewer, facet):
+            seen = {folder.name for folder in await self._folders(viewer)}
+            rows = [row for row in rows if str(row["facet_value"]) in seen][: column.size]
         if column.rest is not None:
             rows = await self._with_rest(viewer, column, rows)
         counted = [
@@ -733,7 +753,8 @@ class FileFacets(FacetSearch):
     ) -> tuple[Sequence[Any], int | None]:
         """A column's rows, from the source it was decided for, and its Has row where that source
         counts it."""
-        facet, params, size, cut = column.facet, column.params, column.size, column.cut
+        facet, params, cut = column.facet, column.params, column.cut
+        size = _read_size(viewer, column)
         if column.by_kind is not None:
             return await self._kind_rows(column, column.by_kind)
         if column.by_thing is not None:
@@ -756,7 +777,7 @@ class FileFacets(FacetSearch):
         if column.subtree:
             return await self._folder_rows(viewer, column), None
         if facet in walked:
-            return walked[facet], None
+            return walked[facet][: int(cast(int, params["limit"]))], None
         if cut is None:
             return await self._db.fetch_all(column.query, params), None
         every = await self._db.fetch_all(column.query, params | {"limit": MAX_PAGE_SIZE})
@@ -764,7 +785,7 @@ class FileFacets(FacetSearch):
 
     async def _folder_rows(self, viewer: Viewer, column: _Column) -> list[Any]:
         """The folder column with each name counted with everything below it, as choosing it
-        filters; a name the viewer reaches only through a file shared to them keeps its own count."""
+        filters; any other name keeps its own count, which only an admin is shown."""
         named = folders_named(await self._folders(viewer), "", viewer)
         named.pop("", None)
         counted = await self.folder_names_counted(viewer, named, limit=column.size)

@@ -37,7 +37,6 @@ const INPUTS = [
 	join(frontend, 'package-lock.json'),
 	join(frontend, 'vite.config.ts'),
 	join(frontend, 'tsconfig.json'),
-	join(frontend, 'svelte.config.js'),
 	join(frontend, '.npmrc'),
 	// The Documentation pane draws the docs site's pages, built in.
 	join(repo, 'docs-site', 'src'),

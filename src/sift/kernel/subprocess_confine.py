@@ -66,6 +66,8 @@ class _State:
     proven: dict[str, bool] = field(default_factory=dict)
     installed: bool = False
     logged: set[str] = field(default_factory=set)
+    #: Runs that were to start confined and started ordinary, by why: since this start.
+    lost: dict[str, int] = field(default_factory=dict)
 
 
 _STATE = _State()
@@ -544,12 +546,16 @@ def prepare(
     """The plan for `argv`, whether it starts confined, and the outputs opened to it. On a thread:
     the first confined start of a program proves it can start so."""
     chosen = plan(argv, extra_env=extra_env, confined=confined, writes=writes)
-    if not chosen.confined or not available(chosen.proof):
+    if not chosen.confined:
+        return chosen, False, None
+    if not available(chosen.proof):
+        _lost(chosen)
         return chosen, False, None
     if any(is_remote(one) for one in chosen.writes):
         # A share keeps no integrity labels, and whether one takes a confined writer is the
         # server's to say: such a run keeps the ordinary token, said once.
         log_once("subprocess.confinement_skipped", reason="output on a share")
+        _count(SHARE)
         return chosen, False, None
     opened = open_outputs(chosen.writes)
     command = chosen.argv
@@ -557,6 +563,37 @@ def prepare(
     if decoder(command) == FFMPEG and opened.made and not opened.found and "-y" not in command:
         command = [command[0], "-y", *command[1:]]
     return replace(chosen, argv=command), True, opened
+
+
+#: Why a run lost its confinement: no confined start can be made here, or an output on a share.
+UNAVAILABLE = "unavailable"
+SHARE = "share"
+
+
+def _count(why: str) -> None:
+    with _STATE.lock:
+        _STATE.lost[why] = _STATE.lost.get(why, 0) + 1
+
+
+def _lost(chosen: Plan) -> None:
+    """Count a run that was to start confined and could not, under the token or its program."""
+    if _api() is None:
+        return
+    if _STATE.refused:
+        _count(UNAVAILABLE)
+    else:
+        _count(Path(chosen.argv[0]).name.lower())
+
+
+def readings() -> dict[str, Any] | None:
+    """For the admin's health answer: how many runs since this start were to be confined and ran
+    with Sift's own rights, by why (`unavailable`, `share`, or the program whose confined start
+    failed). None where this system has no confinement to lose."""
+    if _api() is None:
+        return None
+    with _STATE.lock:
+        lost = dict(_STATE.lost)
+    return {"lost": sum(lost.values()), "by_why": lost}
 
 
 @contextlib.contextmanager
@@ -592,6 +629,8 @@ def released(process: subprocess.Popen[bytes]) -> None:
 __all__ = [
     "LOW_LABEL",
     "MEDIUM_LABEL",
+    "SHARE",
+    "UNAVAILABLE",
     "Opened",
     "available",
     "close_outputs",
@@ -603,6 +642,7 @@ __all__ = [
     "open_outputs",
     "prepare",
     "process_limit",
+    "readings",
     "released",
     "set_label",
     "token",

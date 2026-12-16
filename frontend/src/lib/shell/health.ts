@@ -50,7 +50,19 @@ interface WideRead {
 	totalRows: number;
 }
 
+/**
+ * Programs Sift starts that were to run with their protection (a confined start on Windows) and ran
+ * with Sift's own rights instead, since Sift started.
+ */
+interface Confinement {
+	lost: number;
+	/** How many by why: `share`, `unavailable`, or the program's own file name. */
+	byWhy: Record<string, number>;
+}
+
 export interface ServerHealth {
+	/** Null off Windows, where there is no protection to lose, and on an older server. */
+	confinement: Confinement | null;
 	loop: LoopHealth;
 	/** Absent only on an older server. */
 	threads: ThreadHealth | null;
@@ -141,6 +153,7 @@ export async function fetchHealth(): Promise<ServerHealth | null> {
 		loop_queue?: unknown;
 		slowest_work?: unknown;
 		widest_reads?: unknown;
+		confinement?: unknown;
 	} | null;
 	const loop = numbers(answer?.loop, ['worst_lag_seconds', 'held_count']);
 	// The loop reading is an admin's alone, so its absence means "not an admin".
@@ -158,6 +171,7 @@ export async function fetchHealth(): Promise<ServerHealth | null> {
 	const queue = numbers(answer?.loop_queue, ['worst_seconds', 'latest_seconds', 'over_count']);
 
 	return {
+		confinement: confinementIn(answer?.confinement),
 		loop: { worstLagSeconds: loop[0], heldCount: loop[1] },
 		queue:
 			queue === null
@@ -183,6 +197,20 @@ export async function fetchHealth(): Promise<ServerHealth | null> {
 						sweeping: sweepingIn(answer?.database)
 					}
 	};
+}
+
+function confinementIn(source: unknown): Confinement | null {
+	const lost = numbers(source, ['lost']);
+	if (lost === null) return null;
+	const named = (source as Record<string, unknown>).by_why;
+	const byWhy: Record<string, number> = {};
+	if (typeof named === 'object' && named !== null) {
+		for (const [why, count] of Object.entries(named)) {
+			// Dropped rather than drawn as zero, as every other reading here.
+			if (why !== '' && typeof count === 'number' && count > 0) byWhy[why] = count;
+		}
+	}
+	return { lost: lost[0], byWhy };
 }
 
 function pointReadsInlineIn(source: unknown): boolean {

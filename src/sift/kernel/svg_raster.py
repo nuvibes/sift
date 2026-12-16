@@ -9,6 +9,7 @@ dark ground, anything else on white, since a JPEG has no transparency.
 
 from __future__ import annotations
 
+import math
 import re
 import struct
 import zlib
@@ -37,7 +38,7 @@ _DROPPED = frozenset({"script", "foreignObject"})
 _PICTURE_ELEMENTS = frozenset({"image", "feImage"})
 _INLINE_PICTURE = re.compile(r"^\s*data:image/(png|jpeg|jpg|gif|webp);base64,", re.IGNORECASE)
 _URL = re.compile(r"url\(\s*['\"]?\s*([^)'\"\s]*)", re.IGNORECASE)
-_NUMBER = re.compile(r"^\s*([0-9]*\.?[0-9]+)\s*(px)?\s*$")
+_NUMBER = re.compile(r"((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z%]*)")
 
 
 class SvgRefused(ValueError):
@@ -86,6 +87,8 @@ def _drawn(
     width, height = tree.int_size()
     if width <= 0 or height <= 0:  # pragma: no cover (a parsed tree is at least one pixel each way)
         raise SvgRefused("it has no size")
+    if max(width, height) > longest:
+        raise SvgRefused("it's too large to draw")
     # The affine is row-major: x' = a*x + b*y + c, y' = d*x + e*y + f.
     identity = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
     if ground is None:
@@ -168,28 +171,59 @@ def _reaches_out(value: str) -> bool:
 
 
 def _sized(root: ElementTree.Element, longest: int) -> None:
-    """Draw the mark with its longest side at `longest`, writing a view box where there is none."""
-    box = root.get("viewBox")
-    if box is None:
+    """Size the mark with its longest side at `longest`, from its view box or else its width and
+    height, writing a view box where there is none; `SvgRefused` where neither gives a size."""
+    width, height = _box_size(root.get("viewBox"))
+    if width is None or height is None:
         width, height = _length(root.get("width")), _length(root.get("height"))
         if width is None or height is None:
-            return
+            raise SvgRefused("it has no size")
         root.set("viewBox", f"0 0 {width:g} {height:g}")
-    else:
-        try:
-            _x, _y, width, height = (float(one) for one in box.replace(",", " ").split())
-        except ValueError:
-            return
-    if width <= 0 or height <= 0:
-        return
     scale = longest / max(width, height)
-    root.set("width", f"{max(1, round(width * scale))}")
-    root.set("height", f"{max(1, round(height * scale))}")
+    root.set("width", f"{max(1, min(longest, round(width * scale)))}")
+    root.set("height", f"{max(1, min(longest, round(height * scale)))}")
+
+
+def _box_size(box: str | None) -> tuple[float | None, float | None]:
+    """The width and height a view box gives, or Nones where it is missing or gives no area."""
+    try:
+        _x, _y, width, height = (float(one) for one in (box or "").replace(",", " ").split())
+    except ValueError:
+        return None, None
+    return (width, height) if _usable(width) and _usable(height) else (None, None)
+
+
+#: User units (CSS pixels) per unit; a percentage needs a viewport the document doesn't have.
+_UNITS = {
+    "": 1.0,
+    "px": 1.0,
+    "pt": 4 / 3,
+    "pc": 16.0,
+    "in": 96.0,
+    "cm": 96 / 2.54,
+    "mm": 96 / 25.4,
+    "q": 96 / 101.6,
+    "em": 16.0,
+    "ex": 8.0,
+}
+
+#: Far longer than any length written by hand or by a drawing program.
+_LONGEST_LENGTH = 64
 
 
 def _length(value: str | None) -> float | None:
-    found = _NUMBER.match(value or "")
-    return float(found.group(1)) if found else None
+    """A width or height in user units, or None for a missing, relative or unusable one."""
+    if value is None or len(value) > _LONGEST_LENGTH:
+        return None
+    found = _NUMBER.fullmatch(value.strip())
+    if found is None or found.group(2).lower() not in _UNITS:
+        return None
+    length = float(found.group(1)) * _UNITS[found.group(2).lower()]
+    return length if _usable(length) else None
+
+
+def _usable(length: float) -> bool:
+    return math.isfinite(length) and length > 0
 
 
 def _mean_lightness(png: bytes) -> float | None:

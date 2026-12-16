@@ -36,12 +36,14 @@ from sift.slices.auth.sessions import (
     require_admin,
     require_vault_pin,
     session_key,
+    token_from,
     viewer_on,
 )
 from sift.slices.auth.tuning import (
     DEFAULT_SESSION_DAYS,
     SESSION_DAYS_KEY,
     VAULT_CONCEALMENT_KEY,
+    VAULT_IDLE_KEY,
     session_seconds_from,
 )
 from sift.slices.auth.unlocks import VaultUnlockStore
@@ -52,6 +54,7 @@ __all__ = [
     "SERVICE",
     "SESSION_DAYS_KEY",
     "VAULT_CONCEALMENT_KEY",
+    "VAULT_IDLE_KEY",
     "Argon2Params",
     "AuthService",
     "Hasher",
@@ -72,5 +75,6 @@ __all__ = [
     "schema",
     "session_key",
     "session_seconds_from",
+    "token_from",
     "viewer_on",
 ]

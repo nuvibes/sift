@@ -151,7 +151,7 @@
 
 	/** The queue, filtered to what no rule could settle or not: a new address, with no anchor. */
 	function narrowTo(on: boolean): void {
-		void goto(on ? `${path}?${NARROW}=${NEEDS_YOU}` : path, { keepFocus: true, noScroll: true });
+		void goto(on ? `${path}?${NARROW}=${NEEDS_YOU}` : path, { reset: false });
 	}
 
 	/* Arrived pointing at one group from the board (`_group_anchor`); once per fragment. */
@@ -342,9 +342,9 @@
 				Identical copies where one carries a person or a Site; the count is the whole
 				library's.
 				-->
-				<Button icon="content_copy" disabled={view.busy} onclick={() => (carryOpen = true)}
-					>Copy details</Button
-				>
+				<Button icon="content_copy" disabled={view.busy} onclick={() => (carryOpen = true)}>
+					Copy details
+				</Button>
 			{/if}
 			<!-- How many groups the press is about is said in the question it asks first. -->
 			<Button disabled={view.busy || view.marked.length === 0} onclick={() => (confirmOpen = true)}>

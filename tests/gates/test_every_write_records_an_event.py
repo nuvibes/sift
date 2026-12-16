@@ -155,6 +155,7 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.people.site_merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
     "slices.people.site_merge._fold_usernames": "one step of a merge; merge_many records each fold in the same transaction",
     # Credentials: nothing anybody can act on (as `test_a_write_says_who_it_concerns.py` says).
+    "slices.auth.everyone.put_back": "the restoring admin's own credentials, carried over a restore",
     "slices.auth.service._admit": "stamps a session; a credential, not a list",
     "slices.download.service_listing.mark_seen": "an acknowledgement for the rail; no download row changes",
     "slices.people.service_sites._rewrite_site_links": "the link rows of a merge, which the merge itself records",

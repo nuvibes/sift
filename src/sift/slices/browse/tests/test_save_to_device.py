@@ -369,7 +369,7 @@ def test_a_saved_picture_carries_no_location_and_the_original_keeps_its_own(
     client: TestClient, library: Library
 ) -> None:
     """The bytes that leave are a copy without the GPS directory; the file in the library is not
-    touched, and the copy made for the send is gone once it has been sent."""
+    touched, and saving it again is answered from the one copy kept without the GPS."""
     sign_in(client, "admin")
     original = library.media / "clips" / "shared.mp4"
     before = _located_jpeg(original)
@@ -384,8 +384,10 @@ def test_a_saved_picture_carries_no_location_and_the_original_keeps_its_own(
     assert len(answer.content) == len(before)
     assert original.read_bytes() == before
     assert original.stat().st_mtime_ns == stamp
+    again = client.get(f"/api/assets/{library.shared}/save-to-device")
+    assert again.content == answer.content
     outgoing = cache_dir(client) / OUTGOING_DIR_NAME
-    assert not outgoing.exists() or not any(outgoing.iterdir())
+    assert len([one for one in outgoing.rglob("*") if one.is_file()]) == 1
 
 
 def test_a_saved_file_with_no_location_is_sent_as_it_is(

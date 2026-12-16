@@ -36,9 +36,9 @@ export async function lockSift(): Promise<void> {
 	if (outcome === 'locked') {
 		vault.sessionLocked();
 		await session.load();
-		await goto('/locked', { replaceState: true });
+		await goto('/locked', { replace: true });
 		return;
 	}
 	session.forget();
-	await goto('/login', { replaceState: true });
+	await goto('/login', { replace: true });
 }

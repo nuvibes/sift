@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from sift.kernel.ids import new_id
-from sift.slices.player.router import _machine_independent
+from sift.slices.player.router import SAVING_TURNED_OFF, _machine_independent
 from sift.slices.player.tests.conftest import Library, db_path, share, sign_in, write
 from sift.testing.outside import from_outside, open_to_outside
 
@@ -148,13 +148,56 @@ def test_a_guest_shown_a_file_is_never_told_where_it_lives(
     """A guest may drag what they may watch, and the drag is a copy: where the library lives, on
     this device or on the network, is not theirs to be told."""
     guest = sign_in(client, "guest", who="shown")
-    share(client, library.id_of("h264"), guest)
+    asset_id = library.id_of("h264")
+    share(client, asset_id, guest)
+    _saving(client, "true")
+    write(
+        db_path(client),
+        [("UPDATE assets SET original_filename = ? WHERE id = ?", ("beach day", asset_id))],
+    )
 
-    answer = client.get(f"/api/assets/{library.id_of('h264')}/local-file")
+    answer = client.get(f"/api/assets/{asset_id}/local-file")
 
     assert answer.status_code == 200
     assert (answer.json()["path"], answer.json()["shared_path"]) == (None, None)
-    assert answer.json()["filename"]
+    # The name it was imported under, never the one it has on disk.
+    assert answer.json()["filename"] == "beach day.mp4"
+
+
+def _saving(client: TestClient, value: str) -> None:
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO app_settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                ("guests.can_save_to_device", value),
+            )
+        ],
+    )
+
+
+def test_a_guest_takes_no_file_out_while_saving_to_their_device_is_off(
+    client: TestClient, library: Library
+) -> None:
+    """A drag and Copy image hand over the file as surely as save to device does."""
+    guest = sign_in(client, "guest", who="shown")
+    asset_id = library.id_of("h264")
+    share(client, asset_id, guest)
+    _saving(client, "false")
+
+    for route in ("local-file", "outgoing"):
+        refused = client.get(f"/api/assets/{asset_id}/{route}")
+        assert (refused.status_code, refused.json()["detail"]) == (403, SAVING_TURNED_OFF)
+    assert client.head(f"/api/assets/{asset_id}/outgoing").status_code == 403
+    _saving(client, "true")
+    assert client.get(f"/api/assets/{asset_id}/outgoing").status_code == 200
+
+
+def test_save_to_device_and_a_drag_refuse_in_the_same_words() -> None:
+    assert SAVING_TURNED_OFF == "saving to your device is turned off"
+    browse = (Path(__file__).parents[2] / "browse" / "router.py").read_text(encoding="utf-8")
+    assert f'"{SAVING_TURNED_OFF}"' in browse
 
 
 # --- the file on a share both machines can see --------------------------------------------------

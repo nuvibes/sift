@@ -95,12 +95,12 @@
 	 * an address is navigated to, a draft is assigned.
 	 */
 	const address: Narrowing = {
-		read: () => new URLSearchParams(page.url.searchParams),
+		read: () => new URLSearchParams(page.url.search),
 		write: (next) => {
 			// A different question has its own results; page three of the old one is not where to land.
 			next.delete('offset');
 			// A pressed chip stays the same element, so the keyboard stays on it.
-			void goto(`${page.url.pathname}?${next}`, { keepFocus: true });
+			void goto(`${page.url.pathname}?${next}`, { reset: false });
 		}
 	};
 

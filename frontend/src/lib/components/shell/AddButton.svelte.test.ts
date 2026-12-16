@@ -10,6 +10,7 @@
  * as in use, and the first test below is that property.
  */
 
+import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import AddButton from './AddButton.svelte';
@@ -233,9 +234,7 @@ describe('the folder chooser', () => {
 
 		// The primitive opens and picks on the pointer, as `Select.svelte.test.ts` drives it.
 		const press = (one: HTMLElement) => {
-			one.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-			one.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-			one.click();
+			pressWithMouse(one);
 			flushSync();
 		};
 		press(panel()!.querySelector<HTMLElement>('.ui-select')!);

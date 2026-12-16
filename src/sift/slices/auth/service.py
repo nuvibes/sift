@@ -8,7 +8,9 @@ its key. The master key is unwrapped at login into memory, never written, never 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import math
+import secrets
 import threading
 import time
 from collections.abc import Awaitable, Callable
@@ -23,7 +25,7 @@ from sift.kernel.client import Client
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
-from sift.kernel.log import get_logger, hashed, security_event
+from sift.kernel.log import get_logger, security_event
 from sift.kernel.wiring import Part
 from sift.slices.auth.crypto import (
     Hasher,
@@ -48,6 +50,7 @@ from sift.slices.auth.errors import (
     SignInBusy,
     WrongCode,
 )
+from sift.slices.auth.everyone import KeptSignIn, end_everyone_else, put_back, read_kept
 from sift.slices.auth.invites import (
     forget_invite,
     spend_invite,
@@ -64,6 +67,7 @@ from sift.slices.auth.passwords import (
     validate_password,
     validate_pin,
 )
+from sift.slices.auth.recent import Recent
 from sift.slices.auth.second_step import SecondStep
 from sift.slices.auth.throttle import InFlight, Tarpit, Throttle
 from sift.slices.auth.tuning import (
@@ -109,6 +113,15 @@ class Authenticated:
 
 
 @dataclass(frozen=True, slots=True)
+class Moved:
+    """A session on its new token: for the cookie, the CSRF token, and the cookie's lifetime."""
+
+    session_token: str
+    csrf_token: str
+    seconds_left: int
+
+
+@dataclass(frozen=True, slots=True)
 class ResolvedSession:
     """Who a live session belongs to, and whether the app lock is on it."""
 
@@ -135,11 +148,16 @@ UPDATE users SET password_hash = ?, mk_wrapped = ?, mk_nonce = ?, mk_kdf_salt = 
 
 _UPDATE_PIN = "UPDATE users SET pin_hash = ? WHERE id = ?"
 
+# Begun only while the password judged is still the user's and they are not turned off.
 _INSERT_SESSION = """
 INSERT INTO sessions
-  (id, user_id, token_hash, created_at, last_seen_at, expires_at, home_only, proved_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  (id, user_id, token_hash, created_at, last_seen_at, expires_at, home_only, proved_at, outside)
+SELECT ?, id, ?, ?, ?, ?, ?, ?, ?
+  FROM users WHERE id = ? AND password_hash = ? AND disabled = 0
 """
+
+# An upgraded hash replaces only the one it was judged against.
+_REHASH_IF_UNCHANGED = "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?"
 
 # A point read on the event loop: one seek by a unique hash.
 _FIND_SESSION = point_read(
@@ -152,13 +170,17 @@ SELECT id, user_id, last_seen_at, expires_at, locked_at, unlock_failures, home_o
 
 _TOUCH_SESSION = "UPDATE sessions SET last_seen_at = ? WHERE id = ?"
 
-_PROVE_SESSION = "UPDATE sessions SET proved_at = ? WHERE token_hash = ?"
+_PROVE_SESSION = """
+UPDATE sessions SET token_hash = ?, proved_at = ? WHERE token_hash = ? RETURNING expires_at
+"""
 
 _NOTE_DEVICE = "UPDATE sessions SET device_id = ?, client_kind = ? WHERE token_hash = ?"
 
 _LOCK_SESSION = "UPDATE sessions SET locked_at = ?, unlock_failures = 0 WHERE id = ?"
 _UNLOCK_SESSION = "UPDATE sessions SET locked_at = NULL, unlock_failures = 0 WHERE id = ?"
-_COUNT_UNLOCK_FAILURE = "UPDATE sessions SET unlock_failures = unlock_failures + 1 WHERE id = ?"
+_COUNT_UNLOCK_FAILURE = """
+UPDATE sessions SET unlock_failures = unlock_failures + 1 WHERE id = ? RETURNING unlock_failures
+"""
 
 _DELETE_SESSION_BY_ID = "DELETE FROM sessions WHERE id = ?"
 
@@ -168,9 +190,15 @@ _DELETE_OTHER_SESSIONS = "DELETE FROM sessions WHERE user_id = ? AND token_hash 
 _COUNT_LIVE_SESSIONS = "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?"
 
 
+#: For this run only: what was typed as a username is sometimes a password, so the log's handle
+#: for it is keyed and cannot be guessed at offline.
+_ACCOUNT_KEY = secrets.token_bytes(16)
+
+
 def _account(key: str) -> str:
     """A name as the log has it, the same from home and from outside."""
-    return hashed(key.partition("\n")[0])
+    typed = key.partition("\n")[0].encode("utf-8", "replace")
+    return hashlib.blake2b(typed, key=_ACCOUNT_KEY, digest_size=6).hexdigest()
 
 
 def _made_aside(make: Callable[[], str]) -> Future[str]:
@@ -246,6 +274,10 @@ class AuthService(ManagedUsers):
         # Sessions begun while the library is damaged and nothing can be written: held in memory
         # for this run only, by token hash, as (session id, user id, expiry).
         self._held: dict[str, tuple[str, str, int]] = {}
+        # Signed out while nothing could be written: refused for the rest of this run.
+        self._ended = Recent()
+        # The CSRF token each moved session had before, by its new token's hash.
+        self._retired = Recent()
         self.codes = SecondStep(database, hashed=self._hash, now=self._now)
 
     def _now(self) -> int:
@@ -316,7 +348,9 @@ class AuthService(ManagedUsers):
         log.info("auth.admin_created", user_id=user_id)
         self._master_keys.store(user_id, master_key)
         await self._release_blocked_jobs()
-        session_token, csrf_token = await self._create_session(user_id, ttl_seconds, home_only=True)
+        session_token, csrf_token = await self._create_session(
+            user_id, ttl_seconds, home_only=True, judged=password_hash
+        )
         return Authenticated(
             user_id=user_id,
             username=username,
@@ -352,15 +386,20 @@ class AuthService(ManagedUsers):
         try:
             row = await self._judge_login(key, username, password, client)
             admin = row["role"] == "admin"
-            if outside:
-                await self.codes.check(row["id"], password, code, admin=admin)
+            used = (
+                await self.codes.check(row["id"], password, code, admin=admin) if outside else None
+            )
             home_only = not outside and await self.codes.owes(row["id"], admin=admin)
-            return await self._admit(row, password, ttl_seconds, home_only=home_only)
+            begun = await self._admit(
+                row, password, ttl_seconds, home_only=home_only, outside=outside, code=used
+            )
         except (InvalidCredentials, WrongCode, LockedOut, OnlyFromHome) as refused:
             await self._note_failed(refused, outside=outside)
             raise
         finally:
             self._signing_in.release(held)
+        self._waits_over(key, client)
+        return begun
 
     async def _note_failed(self, refused: AuthError, *, outside: bool) -> None:
         if self._writing():
@@ -394,26 +433,38 @@ class AuthService(ManagedUsers):
                 user_id=row["id"] if row is not None else None,
             )
             raise InvalidCredentials("Incorrect username or password.")
+        return row
 
+    def _waits_over(self, key: str, client: str | None) -> None:
+        """Clear the waits once the whole sign-in has passed, or the wait would say the password
+        was right where the answer does not."""
         self._login_tarpit.record_success(key)
         if client:
             # Or every sign-in from one router would lengthen the next one's wait.
             self._client_tarpit.record_success(client)
-        return row
 
     async def _admit(
-        self, row: Row, password: str, ttl_seconds: int | None, *, home_only: bool
+        self,
+        row: Row,
+        password: str,
+        ttl_seconds: int | None,
+        *,
+        home_only: bool,
+        outside: bool = False,
+        code: str | None = None,
     ) -> Authenticated:
         """Begin a session for a user who has passed every check."""
-        if self._hasher.needs_rehash(row["password_hash"]) and self._writing():
+        judged = str(row["password_hash"])
+        if self._hasher.needs_rehash(judged) and self._writing():
             # A cheaper hash verifies faster than the dummy, an existence oracle: upgrade it now.
             upgraded = await self._hash(self._hasher.hash, password)
-            await self._db.execute(REHASH_LOGIN, (upgraded, row["id"]))
-        await self._unlock_master_key(row, password)
+            await self._db.execute(_REHASH_IF_UNCHANGED, (upgraded, row["id"], judged))
+            judged = upgraded
         session_token, csrf_token = await self._create_session(
-            row["id"], ttl_seconds, home_only=home_only
+            row["id"], ttl_seconds, home_only=home_only, judged=judged, outside=outside
         )
-        log.info("auth.login", user_id=row["id"], role=row["role"])
+        await self._unlock_master_key(row, password)
+        log.info("auth.login", user_id=row["id"], role=row["role"], outside=outside, code=code)
         return Authenticated(
             user_id=row["id"],
             username=row["username"],
@@ -428,7 +479,12 @@ class AuthService(ManagedUsers):
             self._vault_unlocks.lock(hash_token(token))
             return
         row = await self._db.fetch_one(_FIND_SESSION, (hash_token(token),))
-        if row is None or not self._writing():
+        if row is None:
+            return
+        if not self._writing():
+            # Nothing can be deleted, so it is refused from memory until the next start.
+            self._ended.keep(hash_token(token), "")
+            self._vault_unlocks.lock(hash_token(token))
             return
         user_id = row["user_id"]
         await self._db.execute(_DELETE_SESSION_BY_ID, (row["id"],))
@@ -456,7 +512,7 @@ class AuthService(ManagedUsers):
                 else None
             )
         row = await self._db.fetch_one(_FIND_SESSION, (hash_token(token),))
-        if row is None:
+        if row is None or hash_token(token) in self._ended:
             return None
         writing = self._writing()
         # Expiry outranks the lock, so a month-locked machine falls back to the password.
@@ -477,10 +533,31 @@ class AuthService(ManagedUsers):
         """Whether the password was given on this session in the last few minutes."""
         return 0 <= self._now() - session.proved_at < PROVED_SECONDS
 
-    async def prove(self, user_id: str, password: str, *, token: str) -> None:
-        """Take the password again on a live session, for the acts that ask; InvalidCredentials."""
+    async def password_given(self, user_id: str, password: str) -> None:
+        """Check the password given again, proving nothing yet; InvalidCredentials."""
         await self._password_again(user_id, password)
-        await self._db.execute(_PROVE_SESSION, (self._now(), hash_token(token)))
+        security_event("password_again.ok", user_id=user_id)
+
+    async def move(self, token: str) -> Moved:
+        """Move a session to a new token, marked proved now: a copy of the old cookie is dead from
+        that moment and never shares the proof. Hidden, if open, stays open on the new one."""
+        old = hash_token(token)
+        fresh = new_token()
+        now = self._now()
+        async with self._db.write() as connection:
+            moved = list(
+                await connection.execute_fetchall(_PROVE_SESSION, (hash_token(fresh), now, old))
+            )
+        if not moved:
+            raise InvalidCredentials("the session has ended")
+        self._vault_unlocks.carry(old, hash_token(fresh))
+        self._retired.keep(hash_token(fresh), derive_csrf_token(token))
+        return Moved(fresh, derive_csrf_token(fresh), max(0, int(moved[0]["expires_at"]) - now))
+
+    def retired_csrf(self, token: str) -> str | None:
+        """The CSRF token this session had before it last moved, for telling a page that missed
+        the move to sign in again."""
+        return self._retired.get(hash_token(token))
 
     async def _password_again(self, user_id: str, password: str) -> Row:
         """The user's row where this is their password. Guessed at through a session somebody else
@@ -512,6 +589,34 @@ class AuthService(ManagedUsers):
             self._master_keys.forget(user_id)
         security_event("session.ended", user_id=user_id)
         return True
+
+    async def sign_everyone_out(self, user_id: str, token: str) -> None:
+        """End every session but this one, every invite and every open Hidden."""
+        async with self._db.write() as connection:
+            await end_everyone_else(connection, hash_token(token))
+        self._everyone_else_out(user_id)
+        announce_now(EVERY_ADMIN, About.SETTINGS)
+        security_event("everyone.signed_out", user_id=user_id)
+
+    def _everyone_else_out(self, user_id: str) -> None:
+        self._vault_unlocks.lock_all()
+        self._master_keys.keep_only(user_id)
+        self._held.clear()
+
+    async def keeping(self, user_id: str, token: str) -> KeptSignIn:
+        """This admin's sign-in as it is now, to carry over a restore (`after_restore`)."""
+        return await read_kept(self._db, user_id, hash_token(token))
+
+    async def after_restore(self, kept: KeptSignIn) -> None:
+        """In the library that came back, the restoring admin signs in as they do now, and every
+        other session and invite, and every open Hidden, is gone."""
+        async with self._db.write() as connection:
+            await put_back(connection, kept)
+            await end_everyone_else(connection, kept.token_hash)
+        self._everyone_else_out(kept.user_id)
+        self._retired.clear()
+        announce_now(EVERY_ADMIN, About.SETTINGS)
+        security_event("everyone.signed_out", user_id=kept.user_id, by="restore")
 
     async def note_device(self, token: str, client: Client) -> None:
         """Write on this session which device it runs on and its kind of window."""
@@ -592,8 +697,16 @@ class AuthService(ManagedUsers):
             log.info("auth.app_unlock_pin_not_offered", user_id=user_id)
             return False
         if not await self.verify_pin(user_id, pin):
-            await self._db.execute(_COUNT_UNLOCK_FAILURE, (row["id"],))
-            if int(row["unlock_failures"]) + 1 >= MAX_UNLOCK_FAILURES:
+            async with self._db.write() as connection:
+                counted = list(
+                    await connection.execute_fetchall(_COUNT_UNLOCK_FAILURE, (row["id"],))
+                )
+            # The count this failure made, not the one read before the PIN was judged; a session
+            # ended meanwhile counts as spent.
+            failures = max(
+                (int(r["unlock_failures"]) for r in counted), default=MAX_UNLOCK_FAILURES
+            )
+            if failures >= MAX_UNLOCK_FAILURES:
                 await self._db.execute(_DELETE_SESSION_BY_ID, (row["id"],))
                 self._vault_unlocks.lock(hash_token(token))
                 if await self._live_session_count(user_id) == 0:
@@ -672,20 +785,21 @@ class AuthService(ManagedUsers):
         """Check the PIN that unlocks a locked session; rate-limited, and never a key."""
         if self._pin_throttle.locked(user_id):
             raise LockedOut("too many attempts")
+        # Counted before it is judged, so PINs sent together are not all judged first.
+        self._pin_throttle.record_failure(user_id)
         row = await self._db.fetch_one(_USER_BY_ID, (user_id,))
         stored = row["pin_hash"] if row is not None and row["pin_hash"] is not None else None
         ok = await self._hash(self._hasher.verify, stored, pin) if stored is not None else False
         if ok:
             self._pin_throttle.record_success(user_id)
         else:
-            self._pin_throttle.record_failure(user_id)
             security_event("pin.failed", user_id=user_id)
         return ok
 
     # --- a guest's own password from a link ------------------------------------------------
 
     async def accept_invite(
-        self, token: str, password: str, *, ttl_seconds: int | None = None
+        self, token: str, password: str, *, ttl_seconds: int | None = None, outside: bool = False
     ) -> Authenticated:
         """Set the password a guest chose from their link, use the link up, and sign them in."""
         found = await self.invited(token)
@@ -698,7 +812,7 @@ class AuthService(ManagedUsers):
         row = await self._db.fetch_one(_USER_BY_ID, (found.user_id,))
         if row is None or row["disabled"]:
             raise NoSuchInvite("that link doesn't work")
-        return await self._admit(row, password, ttl_seconds, home_only=False)
+        return await self._admit(row, password, ttl_seconds, home_only=False, outside=outside)
 
     async def unlock_secrets(self, user_id: str, password: str) -> bool:
         """Put a user's master key back in memory after a restart, keeping the session."""
@@ -747,11 +861,19 @@ class AuthService(ManagedUsers):
             await self._queue.unblock()
 
     async def _create_session(
-        self, user_id: str, ttl_seconds: int | None = None, *, home_only: bool
+        self,
+        user_id: str,
+        ttl_seconds: int | None = None,
+        *,
+        home_only: bool,
+        judged: str,
+        outside: bool = False,
     ) -> tuple[str, str]:
         """Mint a session row; return (session_token, csrf_token), the token stored hashed.
 
         The caller gives the lifetime, the same number it gives the cookie; None is the default.
+        The row is written only while `judged` is still the user's password and they are not
+        turned off, so a password changed or a user turned off during the sign-in wins.
         """
         token = new_token()
         now = self._now()
@@ -759,10 +881,13 @@ class AuthService(ManagedUsers):
         if not self._writing():
             self._held[hash_token(token)] = (new_id(), user_id, expires)
             return token, derive_csrf_token(token)
-        await self._db.execute(
-            _INSERT_SESSION,
-            (new_id(), user_id, hash_token(token), now, now, expires, home_only, now),
-        )
+        params = (new_id(), hash_token(token), now, now, expires, home_only, now, outside)
+        async with self._db.write() as connection:
+            cursor = await connection.execute(_INSERT_SESSION, (*params, user_id, judged))
+            begun = cursor.rowcount == 1
+        if not begun:
+            security_event("login.overtaken", user_id=user_id)
+            raise InvalidCredentials("Incorrect username or password.")
         return token, derive_csrf_token(token)
 
     async def _live_session_count(self, user_id: str) -> int:

@@ -149,17 +149,17 @@ it('reads which kind it shows from the address, so the way back keeps it', async
 	const { page } = await import('$app/state');
 	const was = page.url;
 	try {
-		(page as { url: URL }).url = new URL('http://localhost/organize/linked?kind=site');
+		Object.assign(page, { url: new URL('http://localhost/organize/linked?kind=site') });
 		await draw();
 		expect(mocks.get.mock.calls.at(-1)?.[1]?.query?.subject).toBe('site');
 
 		if (drawn) unmount(drawn);
 		drawn = null;
-		(page as { url: URL }).url = new URL('http://localhost/organize/linked?kind=toString');
+		Object.assign(page, { url: new URL('http://localhost/organize/linked?kind=toString') });
 		await draw();
 		expect(mocks.get.mock.calls.at(-1)?.[1]?.query?.subject).toBe('');
 	} finally {
-		(page as { url: URL }).url = was;
+		Object.assign(page, { url: was });
 	}
 });
 

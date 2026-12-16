@@ -12,13 +12,14 @@ from typing import Final
 from weakref import WeakKeyDictionary
 
 from sift.kernel import when as machine
-from sift.kernel.access.arrivals import Fetch
+from sift.kernel.access.arrivals import STILL_HERE, Fetch
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content.view_rule import counts_as_a_view
 from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.memo import MarkedMemo
+from sift.kernel.sql_splice import splice
 from sift.slices.insights.metrics import (
     ANYTHING,
     DAY_OPINION_FILES,
@@ -99,14 +100,16 @@ def _days(day_from: date, day_to: date) -> list[date]:
 
 # --- counting one day -------------------------------------------------------------------------
 
-#: A per-file key is the id or `<kind>:<id>`, so the id is read after the first colon.
-_HIDDEN_FILES = """
+#: A per-file key is the id or `<kind>:<id>`, so the id is read after the first colon. A file still
+#: in the library that the User may no longer see counts as hidden; only one since gone keeps the
+#: state its day was kept with.
+_HIDDEN_FILES = splice(
+    """
 SELECT f.value AS asset_id
   FROM json_each(:files) f
  WHERE NOT EXISTS (SELECT 1 FROM viewer_assets va
                     WHERE va.user_id = :user AND va.asset_id = f.value AND va.concealed = 0)
-   AND (EXISTS (SELECT 1 FROM viewer_assets va
-                 WHERE va.user_id = :user AND va.asset_id = f.value)
+   AND ({{STILL_HERE}}
         OR NOT EXISTS (SELECT 1 FROM insight_days d
                         WHERE d.user_id = :user AND d.day = :day
                           AND d.metric IN ('sittings:file', 'rated:file', 'o:file',
@@ -114,7 +117,9 @@ SELECT f.value AS asset_id
                                            'new_favourites:file', 'rediscovered:file')
                           AND substr(d.key, instr(d.key, ':') + 1) = f.value
                           AND d.hidden = 0))
-"""
+""",
+    STILL_HERE=STILL_HERE.format(file="f.value"),
+)
 
 
 async def views_of_the_day(fetch: Fetch, user_id: str, day: date) -> tuple[list[str], set[str]]:
@@ -129,6 +134,26 @@ async def views_of_the_day(fetch: Fetch, user_id: str, day: date) -> tuple[list[
         if counts_as_a_view(str(row["media_type"]), row["length_ms"], int(row["watched_ms"])):
             views.append(str(row["id"]))
     return views, files
+
+
+#: Which of a list of files the User may see now, those in Hidden only where asked for.
+_SHOWN_FILES = """
+SELECT va.asset_id FROM json_each(:files) f
+ CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = f.value
+ WHERE va.concealed = 0 OR :hidden_too = 1
+"""
+
+
+async def shown_files(
+    fetch: Fetch, user_id: str, files: Iterable[str], *, hidden_too: bool = False
+) -> set[str]:
+    """Which of these files this User may see now; one in Hidden only with `hidden_too`."""
+    wanted = sorted(set(files))
+    if not wanted:
+        return set()
+    binds = {"user": user_id, "files": json.dumps(wanted), "hidden_too": int(hidden_too)}
+    rows = await fetch(_SHOWN_FILES, binds)
+    return {str(row["asset_id"]) for row in rows}
 
 
 async def hidden_files(fetch: Fetch, user_id: str, day: date, files: Iterable[str]) -> list[str]:

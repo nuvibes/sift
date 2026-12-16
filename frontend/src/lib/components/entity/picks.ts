@@ -3,6 +3,7 @@
  * tab, so the card tabs and the Files tab cannot disagree. A value with a minus, pipe or comma is
  * a typed filter, carried untouched and never shown as picked. */
 
+import type { ReadonlyURL, ReadonlyURLSearchParams } from '$app/state';
 import type { components } from '$lib/api/schema';
 import { api } from '$lib/api/client';
 import { bothNarrowings } from '$lib/components/shell/facet-labels';
@@ -54,7 +55,7 @@ function pickedName(value: string): string | null {
 }
 
 /** Every pick an address carries, field by field in tab order, each once. */
-export function picksOf(url: URL): Pick[] {
+export function picksOf(url: ReadonlyURL): Pick[] {
 	const picks: Pick[] = [];
 	for (const field of PICK_FIELDS) {
 		const seen = new Set<string>();
@@ -69,7 +70,7 @@ export function picksOf(url: URL): Pick[] {
 }
 
 /** The address's filter on these fields, typed values included, as a listing takes it. */
-export function narrowingOf(url: URL): Record<string, string[]> {
+export function narrowingOf(url: ReadonlyURL): Record<string, string[]> {
 	const asked: Record<string, string[]> = {};
 	for (const field of PICK_FIELDS) {
 		const values = url.searchParams.getAll(field);
@@ -82,13 +83,16 @@ export function isPicked(picks: readonly Pick[], field: PickField, name: string)
 	return picks.some((one) => one.field === field && one.name === name.trim());
 }
 
-function spelled(url: URL, params: URLSearchParams): string {
+function spelled(url: ReadonlyURL, params: ReadonlyURLSearchParams): string {
 	const search = params.toString();
 	return `${url.pathname}${search ? `?${search}` : ''}`;
 }
 
 /** The parameters with the named picks removed; typed values stay. */
-function without(params: URLSearchParams, drop: (field: PickField, name: string) => boolean) {
+function without(
+	params: ReadonlyURLSearchParams,
+	drop: (field: PickField, name: string) => boolean
+) {
 	return new URLSearchParams(
 		[...params].filter(([key, value]) => {
 			if (!(PICK_FIELDS as readonly string[]).includes(key)) return true;
@@ -99,7 +103,7 @@ function without(params: URLSearchParams, drop: (field: PickField, name: string)
 }
 
 /** This address with one card picked, or un-picked if it already was. */
-export function togglePick(url: URL, pick: Pick): string {
+export function togglePick(url: ReadonlyURL, pick: Pick): string {
 	const name = pick.name.trim();
 	if (isPicked(picksOf(url), pick.field, name)) {
 		const kept = without(url.searchParams, (field, held) => field === pick.field && held === name);
@@ -111,7 +115,7 @@ export function togglePick(url: URL, pick: Pick): string {
 }
 
 /** This address with nothing picked. Typed filters on the same fields stay. */
-export function clearPicks(url: URL): string {
+export function clearPicks(url: ReadonlyURL): string {
 	return spelled(
 		url,
 		without(url.searchParams, () => true)
@@ -119,12 +123,12 @@ export function clearPicks(url: URL): string {
 }
 
 /** A tab's address carrying the picks (and typed values on those fields) to every tab. */
-export function carryPicks(href: string, url: URL): string {
+export function carryPicks(href: string, url: ReadonlyURL): string {
 	const carried = PICK_FIELDS.flatMap((field) =>
 		url.searchParams.getAll(field).map((value) => [field, value] as const)
 	);
 	if (carried.length === 0) return href;
-	const target = new URL(href, url);
+	const target = new URL(href, url.href);
 	for (const field of PICK_FIELDS) target.searchParams.delete(field);
 	for (const [field, value] of carried) target.searchParams.append(field, value);
 	return spelled(target, target.searchParams);
@@ -133,14 +137,14 @@ export function carryPicks(href: string, url: URL): string {
 /** A page's whole tab strip, each tab carrying the picks. See `carryPicks`. */
 export function tabsCarryingPicks<Tab extends { href: string }>(
 	tabs: readonly Tab[],
-	url: URL
+	url: ReadonlyURL
 ): Tab[] {
 	return tabs.map((tab) => ({ ...tab, href: carryPicks(tab.href, url) }));
 }
 
 /** The Files tab's count while picks filter it, from the same listing; null with no picks. */
 export async function narrowedFilesTotal(
-	url: URL,
+	url: ReadonlyURL,
 	own: Record<string, string>
 ): Promise<number | null> {
 	const picks = picksOf(url);

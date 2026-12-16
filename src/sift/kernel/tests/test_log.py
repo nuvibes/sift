@@ -952,6 +952,47 @@ def test_a_security_event_is_recorded_as_a_warning(capsys: pytest.CaptureFixture
     assert "u1" in written
 
 
+def test_refusals_at_the_door_are_counted_not_written_one_by_one(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refusals come as fast as anybody sends them; the log they would fill is the record."""
+    log_module._security_log = None
+    monkeypatch.setattr(log_module, "_door_seen", {})
+    now = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    configure_logging()
+
+    for _ in range(10_000):
+        log_module.security_event("door.too_fast", caller="c1")
+    log_module.security_event("door.too_fast", caller="c2")
+    log_module.security_event("door.home_only", caller="c1")
+    first = capsys.readouterr().out
+    # The first of each kind and caller immediately, the rest counted.
+    assert first.count("security.door.too_fast") == 2
+    assert first.count("security.door.home_only") == 1
+
+    now[0] += log_module.DOOR_EVERY_SECONDS
+    log_module.say_door_counts()
+    later = capsys.readouterr().out
+    assert later.count("security.door.too_fast") == 1
+    assert '"repeated": 9999' in later or "repeated=9999" in later
+    # A window with nothing more in it closes, so the next refusal is written immediately.
+    now[0] += log_module.DOOR_EVERY_SECONDS
+    log_module.say_door_counts()
+    log_module.security_event("door.too_fast", caller="c1")
+    assert capsys.readouterr().out.count("security.door.too_fast") == 1
+
+
+def test_the_door_tally_stays_small_however_many_callers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(log_module, "_door_seen", {})
+    monkeypatch.setattr(log_module, "DOOR_MOST_CALLERS", 8)
+    for n in range(100):
+        log_module._door_first("door.too_fast", f"c{n}")
+    assert len(log_module._door_seen) == 9
+
+
 # --- what a diagnostic is allowed to cost
 
 

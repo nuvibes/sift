@@ -51,8 +51,7 @@ it('clears the picks in place, leaving a typed filter on the same field', () => 
 	draw('/people/p1?show=tags&tags=beach&tags=-dunes');
 	(host.querySelector('button') as HTMLButtonElement).click();
 	expect(moved).toHaveBeenCalledWith('/people/p1?show=tags&tags=-dunes', {
-		replaceState: true,
-		keepFocus: true,
-		noScroll: true
+		replace: true,
+		reset: false
 	});
 });

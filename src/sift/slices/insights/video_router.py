@@ -20,8 +20,10 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
+from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError, render_node
+from sift.kernel.wiring import Part
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.insights import store, video
 
@@ -41,6 +43,10 @@ def film_name(period: str) -> str:
 #: One at a time for the whole Sift: each holds its pictures in memory and the processor for minutes.
 _ENCODING = asyncio.Lock()
 ANOTHER_IS_ENCODING = "Sift is already encoding a video. Try again when it's done."
+
+#: Films one User may have encoded: two in a row, then one every five minutes.
+FILMS_PER_SECOND, FILMS_BURST = 1 / 300, 2
+_FILMS_PACE: Part[Pace] = Part("recap_films_pace")
 
 #: How much of the upload is read at a time.
 _CHUNK = 1 << 20
@@ -72,6 +78,10 @@ async def recap_video(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
     if _ENCODING.locked():
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, ANOTHER_IS_ENCODING)
+    pace = pace_of(request, _FILMS_PACE, per_second=FILMS_PER_SECOND, burst=FILMS_BURST)
+    refused = too_fast(pace, viewer.id)
+    if refused is not None:
+        raise refused
     async with _ENCODING:
         try:
             drawn = await video.frames_of(_chunks(frames))

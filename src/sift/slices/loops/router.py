@@ -21,11 +21,12 @@ from sift.kernel.access import (
     related_filter,
 )
 from sift.kernel.content import DerivativeKind
+from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import OUT_OF_REACH, OUT_OF_REACH_MANY, BulkWriteDone
 from sift.kernel.seams import FilterEngine
 from sift.kernel.serving import keeps, serve_file
-from sift.kernel.wiring import part_of
+from sift.kernel.wiring import Part, part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.loops.models import (
     MAX_LOOP_NAME,
@@ -187,14 +188,26 @@ async def list_loops(
     )
 
 
+#: Loops one User may make: one every five seconds without pause, with a burst of sixty. Each is a
+#: row kept and a still made, so nobody marking by hand meets it.
+LOOPS_PER_SECOND, LOOPS_BURST = 0.2, 60
+_LOOPS_PACE: Part[Pace] = Part("loops_pace")
+
+
 @router.post("/loops", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)])
 async def create_loop(
     body: LoopWrite,
+    request: Request,
     service: Annotated[LoopService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> LoopSummary:
     """Save the stretch somebody marked in the player; a concealed file is a 404."""
+    refused = too_fast(
+        pace_of(request, _LOOPS_PACE, per_second=LOOPS_PER_SECOND, burst=LOOPS_BURST), viewer.id
+    )
+    if refused is not None:
+        raise refused
     asset = await access.open_asset(viewer, body.asset_id)
     if asset is None:
         raise _missing()
@@ -298,7 +311,9 @@ async def loop_tags(
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> list[TagOnLoop]:
     await _require_loop(access, viewer, loop_id)
-    return [TagOnLoop(id=row["id"], name=row["name"]) for row in await service.tags_on(loop_id)]
+    return [
+        TagOnLoop(id=row["id"], name=row["name"]) for row in await service.tags_on(loop_id, viewer)
+    ]
 
 
 @router.post("/loops/{loop_id}/tags", dependencies=[Depends(csrf_protect)])
@@ -312,4 +327,6 @@ async def set_loop_tag(
     """Tag the moment; admin-only, as a tag is shared vocabulary."""
     await _require_loop(access, viewer, loop_id)
     await service.set_tag(loop_id, body.tag_id, on=body.add)
-    return [TagOnLoop(id=row["id"], name=row["name"]) for row in await service.tags_on(loop_id)]
+    return [
+        TagOnLoop(id=row["id"], name=row["name"]) for row in await service.tags_on(loop_id, viewer)
+    ]

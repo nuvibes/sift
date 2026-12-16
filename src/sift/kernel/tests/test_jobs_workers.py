@@ -1093,3 +1093,25 @@ def test_the_face_finders_picture_work_is_asked_of_a_step(
     # Called directly, or handed to a thread (`asyncio.to_thread(self._detector.find, ...)`).
     called = {node.attr for node in ast.walk(found[0]) if isinstance(node, ast.Attribute)}
     assert asks in called, f"{module}:{function} no longer asks a step ({asks}) for its work"
+
+
+async def test_a_worker_told_only_that_the_next_row_moved_measures_its_wait_again(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=5)
+    due, waits = iter([None, 2.0]), []
+    woken = iter([False, True])
+
+    async def seconds_until_due() -> float | None:
+        return next(due)
+
+    async def idle(_stops: object, within: float) -> bool:
+        waits.append(within)
+        return next(woken)
+
+    monkeypatch.setattr(job_queue, "seconds_until_due", seconds_until_due)
+    monkeypatch.setattr(pool._waking, "idle", idle)
+
+    await pool._idle(asyncio.Event())
+
+    assert waits == [5, 2.0]

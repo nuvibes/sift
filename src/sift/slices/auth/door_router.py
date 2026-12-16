@@ -42,6 +42,7 @@ from sift.slices.auth.sessions import (
     csrf_protect,
     current_viewer,
     give_device,
+    move_session,
     own_sign_in,
     require_admin,
     service_of,
@@ -69,18 +70,43 @@ def _already_on() -> HTTPException:
 # --- the password, asked again ---------------------------------------------------------------
 
 
+Config = Annotated[Settings, Depends(wiring.settings)]
+
+
+async def _password(service: AuthService, viewer: Viewer, password: str) -> None:
+    try:
+        await service.password_given(viewer.id, password)
+    except InvalidCredentials as exc:
+        raise _wrong_password() from exc
+
+
+async def _moved(
+    request: Request, response: Response, settings: Settings, service: AuthService
+) -> str:
+    """Move the session to a new token once the act has gone through; the new token. Only then,
+    since a refusal's answer would not carry the new cookie."""
+    try:
+        moved = await service.move(token_from(request))
+    except InvalidCredentials as exc:
+        raise _wrong_password() from exc
+    move_session(request, response, settings, moved)
+    return moved.session_token
+
+
 @router.post("/again", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(csrf_protect)])
 async def password_again(
     body: AgainRequest,
     request: Request,
+    response: Response,
+    settings: Config,
     viewer: Annotated[Viewer, Depends(current_viewer)],
     service: Service,
 ) -> None:
-    """Give the password again on this session, so what asks for it goes through for a while."""
-    try:
-        await service.prove(viewer.id, body.password, token=token_from(request))
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
+    """Give the password again on this session, so what asks for it goes through for a while.
+
+    The session moves to a new token: the new CSRF token is in the `Sift-Csrf` header."""
+    await _password(service, viewer, body.password)
+    await _moved(request, response, settings, service)
 
 
 # --- sign-in codes ---------------------------------------------------------------------------
@@ -100,19 +126,19 @@ async def offer_codes(
     body: AgainRequest,
     request: Request,
     response: Response,
+    settings: Config,
     viewer: Annotated[Viewer, Depends(own_sign_in)],
     service: Service,
 ) -> CodeOfferResponse:
     """What an authenticator app scans. Codes are on only once one has been given back."""
     response.headers["Cache-Control"] = "no-store"
+    await _password(service, viewer, body.password)
     try:
-        await service.prove(viewer.id, body.password, token=token_from(request))
         username = await service.username_of(viewer.id) or ""
         offered = await service.codes.offer(viewer.id, username, body.password)
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
     except CodeAlreadyOn as exc:
         raise _already_on() from exc
+    await _moved(request, response, settings, service)
     return CodeOfferResponse(address=offered.address, typed=offered.typed)
 
 
@@ -121,19 +147,17 @@ async def turn_codes_on(
     body: CodesTurnOnRequest,
     request: Request,
     response: Response,
+    settings: Config,
     viewer: Annotated[Viewer, Depends(own_sign_in)],
     service: Service,
 ) -> BackupCodesResponse:
     """Turn codes on with the first one the app shows; the backup codes are in this reply only."""
     response.headers["Cache-Control"] = "no-store"
-    token = token_from(request)
+    await _password(service, viewer, body.password)
     try:
-        await service.prove(viewer.id, body.password, token=token)
         made = await service.codes.confirm(
-            viewer.id, body.password, body.code, session=hash_token(token)
+            viewer.id, body.password, body.code, session=hash_token(token_from(request))
         )
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
     except CodeAlreadyOn as exc:
         raise _already_on() from exc
     if made is None:
@@ -141,6 +165,8 @@ async def turn_codes_on(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "That code isn't right. Check the time on your phone, then type the newest code.",
         )
+    # The row keeps what `confirm` wrote on it as it moves.
+    await _moved(request, response, settings, service)
     return BackupCodesResponse(codes=made)
 
 
@@ -150,17 +176,17 @@ async def turn_codes_on(
 async def turn_codes_off(
     body: AgainRequest,
     request: Request,
+    response: Response,
+    settings: Config,
     viewer: Annotated[Viewer, Depends(own_sign_in)],
     service: Service,
 ) -> None:
     """Forget the code and its backup codes. An admin does this only at home."""
     if viewer.is_admin and came_from_outside(request):
         raise HTTPException(status.HTTP_403_FORBIDDEN, HOME_ONLY)
-    try:
-        await service.prove(viewer.id, body.password, token=token_from(request))
-    except InvalidCredentials as exc:
-        raise _wrong_password() from exc
+    await _password(service, viewer, body.password)
     await service.codes.turn_off(viewer.id, admin=viewer.is_admin)
+    await _moved(request, response, settings, service)
 
 
 # --- devices ---------------------------------------------------------------------------------
@@ -180,6 +206,7 @@ async def list_sessions(
             since=one.since,
             last_seen=one.last_seen,
             current=one.current,
+            outside=one.outside,
         )
         for one in await service.signed_in(viewer.id, token_from(request))
     ]
@@ -218,6 +245,18 @@ async def sign_out_user(
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
         ) from exc
+
+
+@router.post(
+    "/sign-out-everyone",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def sign_out_everyone(
+    request: Request, admin: Annotated[Viewer, Depends(require_admin)], service: Service
+) -> None:
+    """End every session but this one, every invite link and every open Hidden."""
+    await service.sign_everyone_out(admin.id, token_from(request))
 
 
 @router.get("/failed")
@@ -279,11 +318,14 @@ async def accept_invite(
     """Set the password a guest chose, use the link up, and sign them in."""
     seconds = await session_seconds(request)
     try:
-        result = await service.accept_invite(body.token, body.password, ttl_seconds=seconds)
-    except NoSuchInvite as exc:
+        result = await service.accept_invite(
+            body.token, body.password, ttl_seconds=seconds, outside=came_from_outside(request)
+        )
+    except (NoSuchInvite, InvalidCredentials) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _LINK_GONE) from exc
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await service.logout(token_from(request))
     set_session_cookie(request, response, settings, result.session_token, seconds)
     await service.note_device(result.session_token, give_device(request, response, settings))
     return await viewer_response(request, result)

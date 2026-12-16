@@ -62,6 +62,8 @@ def signer(monkeypatch: pytest.MonkeyPatch) -> Signer:
         "DEFAULT_FEED_URL": f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
     }
     monkeypatch.setattr(release, "_declared_in_the_shell", lambda name: declared[name])
+    # The tag in this clone, the commit it names and HEAD, all as GitHub has them.
+    monkeypatch.setattr(release, "_names", lambda _what: COMMIT)
     return made
 
 
@@ -122,7 +124,10 @@ def _asked(args: list[str]) -> str:
 def _github(release_document: dict[str, Any] | None, *, tagged: bool = True) -> FakeGh:
     return FakeGh(
         {
-            f"repos/{REPOSITORY}/git/ref/tags/{TAG}": {"ref": f"refs/tags/{TAG}"}
+            f"repos/{REPOSITORY}/git/ref/tags/{TAG}": {
+                "ref": f"refs/tags/{TAG}",
+                "object": {"sha": COMMIT},
+            }
             if tagged
             else None,
             f"repos/{REPOSITORY}/releases/tags/{TAG}": release_document,
@@ -286,7 +291,9 @@ def test_the_command_line_dry_run_builds_nothing(
     monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
     monkeypatch.setattr(release, "check_the_notices", lambda: None)
     monkeypatch.setattr(release, "_git", lambda _repo, *_args: _Head())
-    gh.documents[release.release_gates.runs_path(REPOSITORY, COMMIT)] = _runs(_run())
+    for workflow in release.release_gates.NEEDED:
+        asked = release.release_gates.runs_path(REPOSITORY, COMMIT, workflow)
+        gh.documents[asked] = _runs(_run())
 
     assert release.main(["--publish", "--dry-run"]) == 0
     assert gh.writes() == []
@@ -319,7 +326,11 @@ def _runs(*runs: dict[str, Any]) -> dict[str, Any]:
 
 
 def _suite(answer: dict[str, Any] | None) -> FakeGh:
-    return FakeGh({release.release_gates.runs_path(REPOSITORY, COMMIT): answer})
+    """GitHub with this answer for the suite, and every other needed workflow green."""
+    green = _runs(_run())
+    asked = release.release_gates.runs_path
+    others = {asked(REPOSITORY, COMMIT, one): green for one in release.release_gates.NEEDED}
+    return FakeGh({**others, asked(REPOSITORY, COMMIT): answer})
 
 
 def test_a_commit_the_suite_passed_may_be_published(signer: Signer) -> None:
@@ -327,7 +338,7 @@ def test_a_commit_the_suite_passed_may_be_published(signer: Signer) -> None:
 
     release.check_the_suite(gh, COMMIT)
 
-    [(read, _stdin)] = gh.calls
+    (read, _stdin), *_others = gh.calls
     # The query as fields: a `&` on the line would end the command in a Windows shell.
     assert read == [
         "api",

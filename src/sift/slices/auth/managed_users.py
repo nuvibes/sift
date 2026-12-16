@@ -325,9 +325,11 @@ class ManagedUsers:
         await connection.execute(_DELETE_SESSIONS_FOR_USER, (user_id,))
 
     async def sign_out_user(self, user_id: str) -> None:
-        """End every session a guest has, leaving the password as it is."""
+        """End every session a guest has, and any link not yet used, leaving the password as it is."""
         await self._manageable(user_id)
         await self.revoke_all_sessions(user_id)
+        async with self._db.write() as connection:
+            await forget_invite(connection, user_id)
         announce_now(EVERY_ADMIN, About.SETTINGS)
         security_event("account.signed_out", user_id=user_id)
 

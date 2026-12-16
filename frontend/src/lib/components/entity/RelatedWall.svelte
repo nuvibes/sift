@@ -399,9 +399,8 @@
 	function pickRow(row: RelatedRow) {
 		if (!pickField) return;
 		void goto(togglePick(page.url, { field: pickField, name: row.name }), {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+			replace: true,
+			reset: false
 		});
 	}
 

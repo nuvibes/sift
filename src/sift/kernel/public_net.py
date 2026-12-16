@@ -117,6 +117,8 @@ def _blocked(ip: IPAddress) -> bool:
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_unspecified
+        # fec0::/10, deprecated but still routed inside some networks; `is_global` lets it by.
+        or getattr(ip, "is_site_local", False)
     )
 
 

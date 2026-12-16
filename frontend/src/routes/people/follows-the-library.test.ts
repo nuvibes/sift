@@ -138,9 +138,8 @@ describe('the words a People wall is searched by', () => {
 		await settle();
 
 		expect(vi.mocked(goto)).toHaveBeenCalledWith('/people?q=jane', {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+			replace: true,
+			reset: false
 		});
 	});
 });

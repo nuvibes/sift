@@ -47,7 +47,8 @@ describe('reading how well the server has kept up', () => {
 			database: READ_DATABASE,
 			queue: null,
 			work: [],
-			widest: []
+			widest: [],
+			confinement: null
 		});
 	});
 
@@ -74,7 +75,8 @@ describe('reading how well the server has kept up', () => {
 			database: READ_DATABASE,
 			queue: null,
 			work: [],
-			widest: []
+			widest: [],
+			confinement: null
 		});
 	});
 
@@ -89,7 +91,8 @@ describe('reading how well the server has kept up', () => {
 			database: null,
 			queue: null,
 			work: [],
-			widest: []
+			widest: [],
+			confinement: null
 		});
 	});
 
@@ -183,6 +186,35 @@ describe('reading how well the server has kept up', () => {
  * request, or a single endpoint asking a small question two thousand times. Neither of those is
  * visible in a measurement of WAITING.
  */
+describe('programs that ran without their protection', () => {
+	it('reads the count and each reason the server gives', async () => {
+		answers({
+			...ADMIN_ANSWER,
+			confinement: { lost: 5, by_why: { share: 3, unavailable: 1, 'ffmpeg.exe': 1 } }
+		});
+
+		expect((await fetchHealth())?.confinement).toEqual({
+			lost: 5,
+			byWhy: { share: 3, unavailable: 1, 'ffmpeg.exe': 1 }
+		});
+	});
+
+	it('reads nothing where the server has no protection to lose', async () => {
+		// Off Windows the server sends null; an older server sends nothing at all.
+		answers({ ...ADMIN_ANSWER, confinement: null });
+		expect((await fetchHealth())?.confinement).toBeNull();
+
+		answers(ADMIN_ANSWER);
+		expect((await fetchHealth())?.confinement).toBeNull();
+	});
+
+	it('drops a reason without a number rather than drawing it as none', async () => {
+		answers({ ...ADMIN_ANSWER, confinement: { lost: 2, by_why: { share: 2, odd: 'two' } } });
+
+		expect((await fetchHealth())?.confinement).toEqual({ lost: 2, byWhy: { share: 2 } });
+	});
+});
+
 describe('the queue in front of the work, and the work itself', () => {
 	it('reads the queue when the server sends it', async () => {
 		answers({

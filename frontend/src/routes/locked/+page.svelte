@@ -104,7 +104,7 @@
 		}
 		session.forget();
 		theme.forget();
-		await goto('/login', { replaceState: true });
+		await goto('/login', { replace: true });
 	}
 </script>
 

@@ -15,7 +15,14 @@ import { DEVICES } from './Profile.search';
 const NOW = Math.floor(Date.now() / 1000);
 const DEVICES_NOW = [
 	{ id: 's1', kind: 'computer', since: NOW - 3600, last_seen: NOW, current: true },
-	{ id: 's2', kind: 'phone', since: NOW - 86400, last_seen: NOW - 600, current: false },
+	{
+		id: 's2',
+		kind: 'phone',
+		since: NOW - 86400,
+		last_seen: NOW - 600,
+		current: false,
+		outside: true
+	},
 	{ id: 's3', kind: 'something new', since: NOW - 60, last_seen: NOW - 60, current: false }
 ];
 
@@ -47,6 +54,12 @@ describe('where you are signed in', () => {
 		expect(host.textContent).toContain('Computer');
 		expect(host.textContent).toContain(DEVICES.kinds.unknown);
 		expect(host.querySelectorAll('button')).toHaveLength(2);
+	});
+
+	it('says which devices signed in from outside your network, and only those', async () => {
+		await draw();
+		// Once: the phone alone signed in from outside.
+		expect(host.textContent?.split(DEVICES.outside)).toHaveLength(2);
 	});
 
 	it('signs another device out and reads the list again', async () => {

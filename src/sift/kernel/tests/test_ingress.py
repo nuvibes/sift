@@ -1142,7 +1142,7 @@ def test_a_descriptor_that_is_not_a_regular_file_is_refused_wherever_that_can_ha
     cannot slip a special file through: tested on every platform."""
     ordinary = tmp_path / "clip.mp4"
     ordinary.write_bytes(b"\x00" * 64)
-    monkeypatch.setattr(os, "fstat", lambda _fd: SimpleNamespace(st_mode=stat.S_IFIFO))
+    monkeypatch.setattr(os, "fstat", lambda _fd: SimpleNamespace(st_mode=stat.S_IFIFO, st_size=0))
 
     with pytest.raises(OSError, match="not a regular file"):
         ingress.read_ends(ordinary)

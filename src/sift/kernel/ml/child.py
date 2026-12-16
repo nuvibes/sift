@@ -56,6 +56,7 @@ from sift.kernel.subprocess import (
     launch_prefix,
     step_aside,
 )
+from sift.kernel.subprocess_policy import tool_environment
 from sift.kernel.threads import waits_on_storage
 
 if TYPE_CHECKING:
@@ -99,6 +100,32 @@ def relay(pipe: IO[bytes] | None, pid: int | None) -> None:
 #: The module the child runs. Named here and nowhere else, so the parent and the worker cannot
 #: come to disagree about which program is on the other end of the pipe.
 WORKER_MODULE = "sift.kernel.ml.worker"
+
+
+def worker_command(*arguments: str) -> list[str]:
+    """How a model process is started: this interpreter, isolated from the user's site and
+    `PYTHON*` variables as the server is, running the worker module."""
+    return [sys.executable, "-I", "-m", WORKER_MODULE, *arguments]
+
+
+def _secret(field: Any) -> bool:
+    return "SecretStr" in str(field.annotation)
+
+
+def worker_environment(source: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The variables a model process starts with: the launcher's kept few, and every `SIFT_`
+    setting the worker's own `Settings` reads, except a secret one."""
+    source = os.environ if source is None else source
+    fields = Settings.model_fields
+    settings = {
+        name: value
+        for name, value in source.items()
+        if name.upper().startswith("SIFT_")
+        and (field := fields.get(name[5:].lower())) is not None
+        and not _secret(field)
+    }
+    return tool_environment(settings, source)
+
 
 #: The worker's argument for a child that answers the device question and exits.
 DEVICES_FLAG = "--devices"
@@ -455,7 +482,7 @@ class ChildRunner:
     def _start(self) -> subprocess.Popen[bytes]:
         """A fresh child, told what it is running for. Below normal priority, like every tool
         that works for nobody who is waiting."""
-        argv = [*launch_prefix(Priority.BACKGROUND), sys.executable, "-m", WORKER_MODULE]
+        argv = [*launch_prefix(Priority.BACKGROUND), *worker_command()]
         try:
             child = subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
                 argv,
@@ -463,7 +490,7 @@ class ChildRunner:
                 stdout=subprocess.PIPE,
                 # Relayed into this process's log, which is the one the Logs page reads.
                 stderr=subprocess.PIPE,
-                env=os.environ.copy(),
+                env=worker_environment(),
                 creationflags=creation_flags(Priority.BACKGROUND),
             )
         except OSError as error:
@@ -606,18 +633,14 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
     """Ask a new child, which exits once it has answered. Raises `DeviceUnavailable` saying why."""
     argv = [
         *launch_prefix(Priority.BACKGROUND),
-        sys.executable,
-        "-m",
-        WORKER_MODULE,
-        DEVICES_FLAG,
-        str(settings.data_dir),
-        str(settings.cache_dir),
+        *worker_command(DEVICES_FLAG, str(settings.data_dir), str(settings.cache_dir)),
     ]
     try:
         done = subprocess.run(  # noqa: S603 (a list, never a shell; our own interpreter)
             argv,
             stdin=subprocess.DEVNULL,
             capture_output=True,
+            env=worker_environment(),
             timeout=DEVICES_TIMEOUT_SECONDS,
             check=False,
             creationflags=creation_flags(Priority.BACKGROUND),

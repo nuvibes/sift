@@ -96,13 +96,13 @@ def test_a_small_json_body_is_not_refused(
     assert response.status_code != 413
 
 
-def test_a_multipart_upload_is_exempt_from_the_json_body_limit(
+def test_a_form_sent_where_no_upload_is_taken_is_held_to_the_json_ceiling(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A large multipart upload is not turned into a 413 by the small JSON ceiling."""
+    """Calling a body a form buys nothing: only a route that takes an upload reads further."""
     monkeypatch.setattr("sift.kernel.body_cap.MAX_BODY_BYTES", 10)
     response = client.post("/api/auth/login", files={"file": ("big.bin", b"x" * 100)})
-    assert response.status_code != 413
+    assert response.status_code == 413
 
 
 def _sign_in(client: TestClient, role: str) -> None:

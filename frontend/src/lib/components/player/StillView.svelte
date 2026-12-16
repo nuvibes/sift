@@ -27,7 +27,7 @@
 	} from '$lib/player/loop-modes';
 	import { run } from '$lib/player/run.svelte';
 	import { toggleShuffle } from '$lib/player/asset-view';
-	import { api } from '$lib/api/client';
+	import { api, fetchInSession } from '$lib/api/client';
 	import StatsPanel from './StatsPanel.svelte';
 	import { type FileFacts } from '$lib/player/facts';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -213,7 +213,7 @@
 		const asked = id;
 		let there = false;
 		try {
-			there = (await fetch(`/api/assets/${asked}/stream`, { method: 'HEAD' })).ok;
+			there = (await fetchInSession(`/api/assets/${asked}/stream`, { method: 'HEAD' })).ok;
 		} catch {
 			there = false;
 		}

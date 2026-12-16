@@ -32,7 +32,7 @@ from fastapi.responses import JSONResponse
 # Registers the component: a library records a "benchmarks" version.
 import sift.kernel.benchmarks  # noqa: F401
 from sift import client
-from sift.kernel import foreground, lifecycle, listener
+from sift.kernel import foreground, lifecycle, listener, places, places_kept
 from sift.kernel.body_cap import BodyCap
 from sift.kernel.config import ConfigError, Settings, ensure_directories, get_settings
 from sift.kernel.db import (
@@ -400,6 +400,8 @@ def main() -> None:
         since_process_ms=since_the_process_began_ms(),
         modules=len(sys.modules),
     )
+    # Copies handed out by an earlier run, a crashed one's included.
+    places_kept.sweep(settings.cache_dir / places.OUTGOING_FOLDER)
 
     server = uvicorn.Server(server_config(settings))
     listener.rearm(server)

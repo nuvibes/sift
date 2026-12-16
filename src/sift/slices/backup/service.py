@@ -364,8 +364,12 @@ class BackupService:
         workers: Workers | None = None,
         clock: Callable[[], float] = time.time,
         library: LibraryStore | None = None,
+        on_restored: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._db = database
+        # Told once a restored library is open, so what is read from settings at a start is
+        # read again from the settings that came back.
+        self._on_restored = on_restored
         self._settings = settings
         self._read = read_setting
         self._write = write_settings
@@ -839,12 +843,24 @@ class BackupService:
         log.info("backup.unpacked", from_app_version=manifest["app_version"])
         return manifest
 
-    async def restore(self, source: Path, by: Viewer | None = None) -> dict[str, Any]:
-        """Adopt a backup as the live database, then bring its schema up to date."""
+    async def restore(
+        self,
+        source: Path,
+        by: Viewer | None = None,
+        *,
+        signed_in: Callable[[], Awaitable[None]] | None = None,
+    ) -> dict[str, Any]:
+        """Adopt a backup as the live database, then bring its schema up to date. `signed_in`
+        settles who is signed in to the library that came back, before any work starts on it."""
         async with self.exclusively(RESTORING):
-            return await self._restore(source, by)
+            return await self._restore(source, by, signed_in)
 
-    async def _restore(self, source: Path, by: Viewer | None = None) -> dict[str, Any]:
+    async def _restore(
+        self,
+        source: Path,
+        by: Viewer | None = None,
+        signed_in: Callable[[], Awaitable[None]] | None = None,
+    ) -> dict[str, Any]:
         manifest = await self.inspect(source)
         archived = await asyncio.to_thread(is_backup_archive, source)
 
@@ -890,7 +906,7 @@ class BackupService:
         await self._db.connect()
         await self._db.initialize_schema()
         await self._db.execute(_DROP_MANIFEST)
-        await self._record_restored(manifest, by)
+        await self._settle(manifest, by, signed_in)
         if self._workers is not None:
             await self._workers.start()
 
@@ -898,6 +914,19 @@ class BackupService:
             "backup.restored", from_app_version=manifest["app_version"], carried=manifest["carried"]
         )
         return manifest
+
+    async def _settle(
+        self,
+        manifest: dict[str, Any],
+        by: Viewer | None,
+        signed_in: Callable[[], Awaitable[None]] | None,
+    ) -> None:
+        """Who is signed in, the History line, and what is read from settings, before work starts."""
+        if signed_in is not None:
+            await signed_in()
+        await self._record_restored(manifest, by)
+        if self._on_restored is not None:
+            await self._on_restored()
 
     async def _record_restored(self, manifest: dict[str, Any], by: Viewer | None) -> None:
         """Say on the restored library's History that it came back, and from which day."""

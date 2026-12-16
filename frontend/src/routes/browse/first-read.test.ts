@@ -23,14 +23,14 @@ describe('the first read', () => {
 		/* The Faces pane draws a pointer row for the switch ("Change in Identify settings"); a
 		   link to that row would leave the reader one press short. */
 		expect(scanNow).toMatch(
-			/<SettingLink section="tasks" setting=\{FACES_KEY\}\s*>Settings > Tasks and Activity > Import tasks<\/SettingLink/
+			/<SettingLink section="tasks" setting=\{FACES_KEY\}\s*>\s*Settings > Tasks and Activity > Import tasks\s*<\/SettingLink/
 		);
 		expect(scanNow).not.toMatch(/<SettingLink section="faces" setting=\{FACES_KEY\}/);
 	});
 
 	it('links quiet hours where they are set', () => {
 		expect(scanNow).toMatch(
-			/<SettingLink section="tasks" setting="tasks\.quiet-hours"\s*>Settings > Tasks and Activity<\/SettingLink/
+			/<SettingLink section="tasks" setting="tasks\.quiet-hours"\s*>\s*Settings > Tasks and Activity\s*<\/SettingLink/
 		);
 	});
 

@@ -620,8 +620,28 @@ def test_a_tool_that_is_nowhere_is_still_named(
     deep.parent.mkdir(parents=True)
     deep.write_text("", encoding="utf-8")
     monkeypatch.setattr(config, "__file__", str(deep))
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
 
     assert config.vendored_tool("nothing-ships-this") == "nothing-ships-this"
+
+
+def test_a_tool_missing_from_an_installed_copy_is_named_where_it_should_be(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Never the machine's own by name, which Windows looks for in the working folder and on
+    PATH: running the missing path fails, and the tool reads as removed."""
+    monkeypatch.setattr(config, "_WINDOWS", True)
+    shipped = tmp_path / "resources" / "vendor" / "bin"
+    shipped.mkdir(parents=True)
+    deep = tmp_path / "resources" / "runtime" / "Lib" / "sift" / "kernel" / "config.py"
+    deep.parent.mkdir(parents=True)
+    deep.write_text("", encoding="utf-8")
+    monkeypatch.setattr(config, "__file__", str(deep))
+
+    assert config.vendored_tool("yt-dlp") == str(shipped / "yt-dlp.exe")
+
+    shipped.rmdir()
+    assert config.vendored_tool("yt-dlp") == str(deep.parent / "vendor" / "bin" / "yt-dlp.exe")
 
 
 def test_the_shipped_tools_folder_is_found_where_a_pack_put_it_and_nowhere_else(

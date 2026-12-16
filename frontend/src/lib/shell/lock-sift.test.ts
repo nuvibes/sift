@@ -44,7 +44,7 @@ describe('Ctrl+L', () => {
 		expect(mocks.post.mock.calls.map(([path]) => path)).toEqual(['/auth/lock']);
 		expect(reached).toBe(true);
 		expect(mocks.closePanel).toHaveBeenCalled();
-		expect(mocks.goto).toHaveBeenCalledWith('/locked', { replaceState: true });
+		expect(mocks.goto).toHaveBeenCalledWith('/locked', { replace: true });
 	});
 
 	it('signs out where the server ended the session, and goes to the door', async () => {
@@ -54,7 +54,7 @@ describe('Ctrl+L', () => {
 
 		expect(mocks.forget).toHaveBeenCalled();
 		expect(mocks.closePanel).toHaveBeenCalled();
-		expect(mocks.goto).toHaveBeenCalledWith('/login', { replaceState: true });
+		expect(mocks.goto).toHaveBeenCalledWith('/login', { replace: true });
 	});
 
 	it('asks again once the session answers, so Hidden still shuts after it reopens', async () => {

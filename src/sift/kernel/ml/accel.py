@@ -344,7 +344,7 @@ async def works(settings: Settings) -> str | None:
     if not installed(settings):
         return "The graphics-card runtime is not installed."
 
-    argv = [sys.executable, "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
+    argv = [sys.executable, "-I", "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
     try:
         # The limit covers starting the proof too.
         finished = await asyncio.wait_for(

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
+from sift.kernel.log import security_event
 from sift.kernel.reach import BulkWriteDone
 from sift.kernel.wiring import part_of
 from sift.slices.auth import (
@@ -68,6 +69,7 @@ async def unlock(
     if not ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "incorrect PIN")
     _auth(request).vault_unlocks.unlock(key)
+    security_event("vault.opened", user_id=viewer.id)
     return VaultState(unlocked=True, pin_set=True)
 
 

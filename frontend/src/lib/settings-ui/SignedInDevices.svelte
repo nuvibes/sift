@@ -33,7 +33,8 @@
 
 	function when(device: SignedIn): string {
 		const now = Date.now() / 1000;
-		return `Signed in ${sayAgo(device.since, now)}, last used ${sayAgo(device.last_seen, now)}.`;
+		const said = `Signed in ${sayAgo(device.since, now)}, last used ${sayAgo(device.last_seen, now)}.`;
+		return device.outside ? `${said} ${DEVICES.outside}` : said;
 	}
 
 	async function end(device: SignedIn) {

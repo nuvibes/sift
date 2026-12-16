@@ -25,7 +25,6 @@ import io
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -44,6 +43,8 @@ from sift.kernel.ml.child import (
     receive,
     relay,
     send,
+    worker_command,
+    worker_environment,
 )
 from sift.kernel.ml.runtime import DeviceUnavailable, StepFailed
 from sift.kernel.ml.shared import SharedArray, SharedBlock, place, release_all, share
@@ -386,14 +387,14 @@ def start_worker(warm: Step | None = None) -> _Worker:
     It imports the step it is started for before it is put behind everything else on the disk:
     a feature's modules are hundreds of small reads, and at the lowest disk priority on a busy
     machine they take tens of seconds rather than one or two."""
-    argv = [*launch_prefix(Priority.BACKGROUND), sys.executable, "-m", WORKER_MODULE, STEPS_FLAG]
+    argv = [*launch_prefix(Priority.BACKGROUND), *worker_command(STEPS_FLAG)]
     try:
         process = subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
             argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            env=os.environ.copy(),
+            env=worker_environment(),
             creationflags=creation_flags(Priority.BACKGROUND),
         )
     except OSError as error:

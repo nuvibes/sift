@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -199,7 +200,7 @@ def test_an_admin_is_told_of_refused_sign_ins_and_which_had_the_password(
 
 async def test_failed_sign_ins_are_a_week_shown_and_a_month_kept(temp_db: Database) -> None:
     async with temp_db.write() as connection:
-        await initialize_sessions(connection, on_disk=4)
+        await initialize_sessions(connection, on_disk=0)
     day = 24 * 3600
     for at in (NOW - 40 * day, NOW - 8 * day, NOW - day, NOW - day + 1):
         await note_failed(temp_db, outside=True, password_right=False, now=at)
@@ -444,7 +445,7 @@ def test_an_admin_signs_a_guest_out_everywhere(
     assert Person(app).sign_in("visitor", GUEST, away=True).status_code == 200
 
 
-# --- two at once, and a damaged library ----------------------------------------------------------
+# --- two together, and a damaged library ---------------------------------------------------------
 
 
 async def test_two_people_holding_one_link_are_let_in_once(
@@ -479,7 +480,7 @@ async def test_one_code_raced_by_several_lets_in_one(
         ),
         return_exceptions=True,
     )
-    assert sum(one is None for one in racing) == 1
+    assert sum(one == "code" for one in racing) == 1
 
 
 async def test_a_session_kept_in_memory_over_a_damaged_library_stays_at_home(
@@ -516,3 +517,136 @@ async def test_guesses_from_outside_never_slow_the_same_name_at_home(
     waited.clear()
     await service.login("kate", ADMIN)
     assert not any(waited)
+
+
+# --- a copied cookie -------------------------------------------------------------------------------
+
+
+def test_giving_the_password_again_ends_every_copy_of_the_cookie(
+    app: TestClient, admin: Person
+) -> None:
+    copy = Person(app, admin.token)
+    moved = admin.ask("POST", "/auth/again", body={"password": ADMIN})
+    assert moved.status_code == 204
+    assert moved.headers["sift-csrf"] == derive_csrf_token(admin.token)
+    assert copy.token != admin.token
+    assert copy.ask("GET", "/auth/me").status_code == 401
+    assert admin.ask("GET", "/auth/me").status_code == 200
+
+
+def test_a_page_that_missed_the_move_is_signed_out_cleanly_not_refused(
+    app: TestClient, admin: Person
+) -> None:
+    stale = derive_csrf_token(admin.token)
+    admin.ask("POST", "/auth/again", body={"password": ADMIN})
+    app.cookies.clear()
+    headers = {"cookie": f"{SESSION_COOKIE_NAME}={admin.token}", CSRF_HEADER_NAME: stale}
+    missed = app.post("/api/auth/lock", headers=headers)
+    assert (missed.status_code, missed.headers["www-authenticate"]) == (401, "Session")
+    forged = app.post("/api/auth/lock", headers={**headers, CSRF_HEADER_NAME: "made-up"})
+    assert forged.status_code == 403
+
+
+def test_a_wrong_code_keeps_the_session_where_it_was(app: TestClient, admin: Person) -> None:
+    before = admin.token
+    admin.ask("POST", "/auth/codes/offer", body={"password": ADMIN})
+    offered = admin.token
+    assert offered != before
+    wrong = admin.ask("POST", "/auth/codes", body={"password": ADMIN, "code": "000000"})
+    assert wrong.status_code == 422
+    assert admin.token == offered
+    assert admin.ask("GET", "/auth/me").status_code == 200
+
+
+def test_signing_in_or_taking_a_link_ends_the_session_the_browser_came_with(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    guest = Person(app)
+    guest.sign_in("visitor", GUEST)
+    first = guest.token
+    guest.sign_in("visitor", GUEST)
+    assert guest.token != first
+    assert Person(app, first).ask("GET", "/auth/me").status_code == 401
+
+    # A link opened in a browser somebody else is signed in on.
+    link = admin.ask("POST", f"/auth/users/{guest_id}/invite").json()["token"]
+    before = admin.token
+    taken = admin.ask("POST", "/auth/invite", body={"token": link, "password": CHOSEN})
+    assert taken.status_code == 200, taken.text
+    assert Person(app, before).ask("GET", "/auth/me").status_code == 401
+
+
+def test_signing_everyone_out_leaves_the_admin_alone_signed_in(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    guest = Person(app)
+    guest.sign_in("visitor", GUEST)
+    elsewhere = Person(app)
+    elsewhere.sign_in("kate", ADMIN)
+    link = admin.ask("POST", f"/auth/users/{guest_id}/invite").json()["token"]
+    assert guest.ask("POST", "/auth/sign-out-everyone").status_code == 403
+    assert admin.ask("POST", "/auth/sign-out-everyone").status_code == 204
+    assert guest.ask("GET", "/auth/me").status_code == 401
+    assert elsewhere.ask("GET", "/auth/me").status_code == 401
+    assert admin.ask("GET", "/auth/me").status_code == 200
+    assert Person(app).ask("POST", "/auth/invite/look", body={"token": link}).status_code == 404
+
+
+def test_the_devices_say_which_began_from_outside(app: TestClient, admin: Person) -> None:
+    secret, _backup = turn_on(admin, ADMIN)
+    Person(app).sign_in("kate", ADMIN, away=True, code=code_for(secret))
+    listed = admin.ask("GET", "/auth/sessions").json()
+    assert sorted((one["current"], one["outside"]) for one in listed) == [
+        (False, True),
+        (True, False),
+    ]
+
+
+def test_an_admin_turning_the_code_off_keeps_every_session_at_home(
+    app: TestClient, admin: Person
+) -> None:
+    secret, _backup = turn_on(admin, ADMIN)
+    away = Person(app)
+    away.sign_in("kate", ADMIN, away=True, code=code_for(secret))
+    assert away.ask("GET", "/auth/me", away=True).status_code == 200
+    assert admin.ask("POST", "/auth/codes/off", body={"password": ADMIN}).status_code == 204
+    assert away.ask("GET", "/auth/me", away=True).status_code == 401
+    assert admin.ask("GET", "/auth/me").status_code == 200
+
+
+def test_turning_codes_on_twice_is_refused_and_keeps_the_session(
+    app: TestClient, admin: Person
+) -> None:
+    secret, _backup = turn_on(admin, ADMIN)
+    before = admin.token
+    twice = admin.ask("POST", "/auth/codes", body={"password": ADMIN, "code": code_for(secret)})
+    assert twice.status_code == 409
+    assert admin.token == before
+
+
+def test_a_session_ended_while_the_password_was_given_is_not_moved(
+    app: TestClient, admin: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service: AuthService = app.app.state.auth  # type: ignore[attr-defined]
+
+    async def ended(_token: str) -> Any:
+        raise InvalidCredentials("the session has ended")
+
+    monkeypatch.setattr(service, "move", ended)
+    assert admin.ask("POST", "/auth/again", body={"password": ADMIN}).status_code == 401
+
+
+def test_the_log_says_a_sign_in_came_from_outside_with_a_code_and_the_password_given_again(
+    app: TestClient, admin: Person, caplog: pytest.LogCaptureFixture
+) -> None:
+    secret, backup = turn_on(admin, ADMIN)
+    with caplog.at_level(logging.DEBUG, logger="sift"):
+        Person(app).sign_in("kate", ADMIN, away=True, code=code_for(secret))
+        Person(app).sign_in("kate", ADMIN, away=True, code=backup[0])
+        admin.ask("POST", "/auth/again", body={"password": ADMIN})
+    written = [r.getMessage() for r in caplog.records if r.name.startswith("sift")]
+    signed_in = [line for line in written if "'auth.login'" in line]
+    assert len(signed_in) == 2
+    assert all("'outside': True" in line for line in signed_in)
+    assert "'code': 'code'" in signed_in[0] and "'code': 'backup code'" in signed_in[1]
+    assert any("password_again.ok" in line for line in written)

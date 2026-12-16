@@ -262,7 +262,9 @@ def test_the_installer_installs_what_the_lockfile_records() -> None:
     source = (REPO / "scripts" / "release.py").read_text(encoding="utf-8")
     assert '"export", "--frozen"' in source, "the release must export the lockfile"
     assert '"--require-hashes"' in source, "the release must install the export hash-checked"
-    assert '"--no-deps", "."' in source, "Sift itself must go in without resolving again"
+    assert '"--no-deps", str(sift)' in source, "Sift itself must go in without resolving again"
+    origin = (REPO / "scripts" / "release_origin.py").read_text(encoding="utf-8")
+    assert '"--require-hashes"' in origin, "what builds Sift's wheel must be hash-checked too"
 
 
 def test_every_tool_ci_runs_is_declared() -> None:

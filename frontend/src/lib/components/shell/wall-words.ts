@@ -1,5 +1,6 @@
 /* A wall's search words live in its address (`q`), so the box, the chip, Back and a link agree. */
 import { goto } from '$app/navigation';
+import type { ReadonlyURL } from '$app/state';
 import { ANCHOR, NEAR } from '$lib/grid/anchor';
 
 /** The address's name for a wall's search words. */
@@ -11,15 +12,15 @@ export const LOOP_WORDS = 'called';
 export const FACES_WORDS = 'who';
 
 /** The words in this address, trimmed; empty when there are none. */
-export function wordsIn(url: URL, name: string = WORDS): string {
+export function wordsIn(url: ReadonlyURL, name: string = WORDS): string {
 	return (url.searchParams.get(name) ?? '').trim();
 }
 
 /** The address carrying these words, or null if it does; the old position is dropped. */
-export function addressWith(url: URL, typed: string, name: string = WORDS): string | null {
+export function addressWith(url: ReadonlyURL, typed: string, name: string = WORDS): string | null {
 	const wanted = typed.trim();
 	if (wanted === wordsIn(url, name)) return null;
-	const next = new URLSearchParams(url.searchParams);
+	const next = new URLSearchParams(url.search);
 	if (wanted) next.set(name, wanted);
 	else next.delete(name);
 	for (const position of [ANCHOR, NEAR, 'offset']) next.delete(position);
@@ -37,11 +38,11 @@ export class WallWords {
 	}
 
 	/** Put what was typed into the address. False when it was there already. */
-	write(url: URL, typed: string): boolean {
+	write(url: ReadonlyURL, typed: string): boolean {
 		const next = addressWith(url, typed, this.#name);
 		if (next === null) return false;
 		this.#ours = typed.trim();
-		void goto(next, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(next, { replace: true, reset: false });
 		return true;
 	}
 

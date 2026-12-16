@@ -20,7 +20,7 @@
 	import type { IconName } from '$lib/design/icons';
 	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page as address } from '$app/state';
+	import { page as address, type ReadonlyURL } from '$app/state';
 	import { anchorIn, asked, rememberAnchor } from '$lib/grid/anchor';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { exactly, onRecord } from '$lib/shell/when';
@@ -49,7 +49,7 @@
 	const KIND = 'kind';
 	const subject = $derived(kindIn(address.url));
 
-	function kindIn(url: URL): string {
+	function kindIn(url: ReadonlyURL): string {
 		const kind = url.searchParams.get(KIND) ?? '';
 		// Own keys only: `in` would take `toString` from an address for a kind.
 		return Object.hasOwn(KINDS, kind) ? kind : '';
@@ -118,8 +118,7 @@
 	/** Another kind: a new address, with no anchor. */
 	function showKind(kind: string): void {
 		void goto(kind ? `${path}?${KIND}=${encodeURIComponent(kind)}` : path, {
-			keepFocus: true,
-			noScroll: true
+			reset: false
 		});
 	}
 

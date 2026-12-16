@@ -27,10 +27,14 @@ _REPLY = 128
 _PUBLIC_REPLY_SIZE = 12
 _MAP_REPLY_SIZE = 16
 
-#: The first try's wait, doubling on each later try.
+#: The first try's wait, doubling on each later try up to `LONGEST_WAIT` times it.
 FIRST_WAIT_SECONDS = 0.5
-#: Tries before the provider is taken not to be answering.
+LONGEST_WAIT = 4
+#: Tries before the provider is taken not to be answering a renewal, which has a lease to beat.
 TRIES = 3
+#: The same for a new port, about 20 s: a tunnel that has been idle is not answered for its first
+#: 3.5 s and then immediately.
+WAKING_TRIES = 11
 LEASE_SECONDS = 60
 #: Well inside the lease, so one lost renewal is not a lapse.
 RENEW_EVERY_SECONDS = 45.0
@@ -91,6 +95,8 @@ class NatPmpError(Exception):
 class _Trace:
     """What one request met on its way, for its log line."""
 
+    #: How many tries each of its questions gets.
+    allowed: int
     step: str = "address"
     tries: int = 0
     stray: int = 0
@@ -139,17 +145,19 @@ class NatPmp:
         host: str = "127.0.0.1",
         first_wait: float = FIRST_WAIT_SECONDS,
         tries: int = TRIES,
+        waking_tries: int = WAKING_TRIES,
         tunnel: str = "",
     ) -> None:
         self._where = (host, port)
         self._first_wait = first_wait
         self._tries = tries
+        self._waking_tries = waking_tries
         #: The tunnel's name, for the log line; never its configuration.
         self._tunnel = tunnel
 
     async def public_address(self) -> str:
         """The provider's public IPv4 address: its server's, which is what a guest dials."""
-        return await self._public_address(_Trace())
+        return await self._public_address(_Trace(allowed=self._waking_tries))
 
     async def _public_address(self, trace: _Trace) -> str:
         reply = await self._ask(
@@ -173,7 +181,7 @@ class NatPmp:
         Logged as one `tunnel.port` line, answered or refused."""
         asked_at = time.time()
         started = time.monotonic()
-        trace = _Trace()
+        trace = _Trace(allowed=self._tries if renewing else self._waking_tries)
         try:
             answer = await self._map(internal_port, external_requested, lifetime, trace)
         except NatPmpError as exc:
@@ -230,9 +238,10 @@ class NatPmp:
         transport, replies = await self._open(trace)
         try:
             wait = self._first_wait
-            for _try in range(self._tries):
-                if replies.unreachable:
-                    # A Windows socket that has heard "unreachable" never reads again.
+            for attempt in range(trace.allowed):
+                if attempt:
+                    # From a fresh socket: a Windows one that has heard "unreachable" never reads
+                    # again, and an idle tunnel may never answer the one it was first asked from.
                     _close(transport, replies, trace)
                     transport, replies = await self._open(trace)
                 transport.sendto(question)
@@ -240,7 +249,7 @@ class NatPmp:
                 reply = await self._answer(replies, opcode, size, wait)
                 if reply is not None:
                     return reply
-                wait *= 2
+                wait = min(wait * 2, self._first_wait * LONGEST_WAIT)
         finally:
             _close(transport, replies, trace)
         if replies.unreachable:
@@ -378,6 +387,7 @@ __all__ = [
     "RENEW_EVERY_SECONDS",
     "SOCKET",
     "TRIES",
+    "WAKING_TRIES",
     "Mapped",
     "NatPmp",
     "NatPmpError",

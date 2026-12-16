@@ -7,6 +7,7 @@
  */
 
 import { goto } from '$app/navigation';
+import type { ReadonlyURL } from '$app/state';
 
 const CAME_FROM = 'sift:came-from';
 const HERE = 'sift:here';
@@ -125,7 +126,7 @@ export const cameFrom = new CameFrom();
  * registered in the root layout turns every link into a full document load. `sessionStorage`, so a
  * load survives it; a change of query alone is not a move. Also keeps the document's first screen.
  */
-export function noteAddress(url: URL): void {
+export function noteAddress(url: ReadonlyURL): void {
 	if (firstPath === null) firstPath = url.pathname;
 	else if (url.pathname !== firstPath) movedOn = true;
 	const here = read(HERE);
@@ -145,7 +146,7 @@ let movedOn = false;
  * Whether `url` is the first screen of this page load. Not `afterNavigate`'s `from === null`: a
  * route drawn after the session check registers too late to hear it.
  */
-export function isFirstScreen(url: URL): boolean {
+export function isFirstScreen(url: ReadonlyURL): boolean {
 	return firstPath === null || (!movedOn && url.pathname === firstPath);
 }
 
@@ -163,7 +164,7 @@ function read(key: string): URL | null {
 	}
 }
 
-function write(key: string, url: URL): void {
+function write(key: string, url: ReadonlyURL): void {
 	try {
 		sessionStorage.setItem(key, url.href);
 	} catch {

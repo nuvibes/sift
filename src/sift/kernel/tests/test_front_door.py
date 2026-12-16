@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
-from fastapi import FastAPI, Request, WebSocket
+from fastapi import FastAPI, Request, Response, WebSocket
 from fastapi.testclient import TestClient
 from starlette.types import Message, Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
@@ -17,7 +19,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from sift.kernel import body_cap, front_door
 from sift.kernel.body_cap import BodyCap
 from sift.kernel.front_door import FRONT_DOOR, FrontDoor, Guard, Pace, Reach, host_from, reach_of
-from sift.kernel.wiring import provide
+from sift.kernel.wiring import SETTINGS, Part, provide
 
 HOST = "sift.example.com"
 CALLER = "203.0.113.9"
@@ -37,6 +39,11 @@ def outside(caller: str = CALLER, **more: str) -> dict[str, str]:
 @pytest.fixture
 def app() -> FastAPI:
     made = FastAPI()
+
+    @made.get("/_app/immutable/app.js")
+    async def kept_forever() -> Response:
+        kept = {"cache-control": "public, max-age=31536000", "cdn-cache-control": "max-age=60"}
+        return Response("", headers=kept)
 
     @made.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
     async def echo(path: str, request: Request) -> dict[str, Any]:
@@ -66,6 +73,34 @@ def door(app: FastAPI) -> FrontDoor:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app, client=("127.0.0.1", 50000), base_url="http://localhost") as made:
         yield made
+
+
+def _stored_by_proxies(answer: httpx.Response) -> list[list[str]]:
+    names = ("cdn-cache-control", "cloudflare-cdn-cache-control")
+    return [answer.headers.get_list(name) for name in names]
+
+
+@pytest.mark.parametrize(
+    ("path", "more"),
+    [
+        ("/_app/immutable/app.js", {}),
+        ("/api/settings/backup", {}),
+        ("/", {"x-forwarded-proto": "http"}),
+        ("/", {"host": "other.example.com"}),
+    ],
+)
+def test_no_proxy_is_let_keep_any_answer_sent_outside(
+    client: TestClient, door: FrontDoor, path: str, more: dict[str, str]
+) -> None:
+    answer = client.get(path, headers=outside() | more, follow_redirects=False)
+    assert _stored_by_proxies(answer) == [["no-store"], ["no-store"]]
+
+
+def test_a_browser_outside_still_keeps_the_programs_files(
+    client: TestClient, door: FrontDoor
+) -> None:
+    answer = client.get("/_app/immutable/app.js", headers=outside())
+    assert answer.headers["cache-control"] == "public, max-age=31536000"
 
 
 # --- which address ---------------------------------------------------------------------------
@@ -180,6 +215,52 @@ def test_another_sites_page_may_not_write_or_open_a_socket(
         pass
 
 
+@pytest.mark.parametrize(
+    ("headers", "refused"),
+    [
+        ({}, False),
+        ({"origin": "http://localhost"}, False),
+        ({"origin": "http://localhost", "sec-fetch-site": "same-origin"}, False),
+        ({"origin": "null"}, False),
+        ({"origin": front_door.SHELL_ORIGIN, "sec-fetch-site": "cross-site"}, False),
+        ({"origin": "https://elsewhere.example.net"}, True),
+        ({"origin": "http://localhost:5173"}, True),
+        ({"origin": "null", "sec-fetch-site": "cross-site"}, True),
+        ({"sec-fetch-site": "cross-site"}, True),
+    ],
+)
+def test_at_home_a_write_another_site_sent_is_refused(
+    client: TestClient, door: FrontDoor, headers: dict[str, str], refused: bool
+) -> None:
+    answer = client.post("/api/loops", headers=headers)
+    assert (answer.status_code == 403) is refused
+    if refused:
+        assert answer.json()["detail"] == front_door.OTHER_SITE
+    # A read is a link anybody may follow.
+    assert client.get("/api/loops", headers=headers).status_code == 200
+
+
+def test_at_home_an_origin_an_operator_listed_may_write(app: FastAPI, client: TestClient) -> None:
+    listed = "https://elsewhere.example.net"
+    provide(app, SETTINGS, SimpleNamespace(cors_origins=(listed,)))
+    assert client.post("/api/loops", headers={"origin": listed}).status_code == 200
+
+
+def test_a_browser_on_the_public_page_is_outside_whatever_its_proxy_did_to_the_host(
+    client: TestClient, door: FrontDoor
+) -> None:
+    """A proxy that adds no header and sends its own Host leaves only the browser's word."""
+    for said in ({"origin": f"https://{HOST}"}, {"referer": f"https://{HOST}/browse"}):
+        assert client.post("/api/auth/login", headers=said).status_code == 404
+
+
+def test_a_page_address_that_is_no_address_names_nobody(
+    client: TestClient, door: FrontDoor
+) -> None:
+    answer = client.get("/", headers={"host": "localhost", "referer": "http://[x"})
+    assert answer.status_code == 200
+
+
 def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor) -> None:
     for forged in ("127.0.0.1", "192.168.1.2"):
         # A proxy appends the address it saw to whatever the caller sent.
@@ -214,6 +295,15 @@ def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor
         ("PUT", "/api/assets/x", Reach.OPEN),
         ("POST", "/api/something/new", Reach.ASKS),
         ("POST", "/api/backups-of-mine", Reach.ASKS),
+        ("DELETE", "/api/folders/x", Reach.ASKS),
+        ("PUT", "/api/folders/x/vault", Reach.OPEN),
+        ("POST", "/api/dedup/groups/confirm", Reach.ASKS),
+        ("POST", "/api/dedup/groups/dismiss", Reach.OPEN),
+        ("POST", "/api/assets/x/rename", Reach.ASKS),
+        ("POST", "/api/auth/login", Reach.OPEN),
+        ("POST", "/api/auth/again", Reach.OPEN),
+        ("DELETE", "/api/auth/sessions/x", Reach.OPEN),
+        ("POST", "/api/auth/sign-everyone-out", Reach.ASKS),
     ],
 )
 def test_how_far_each_act_reaches(method: str, path: str, reach: Reach) -> None:
@@ -298,9 +388,24 @@ def test_callers_through_a_proxy_on_another_machine_are_told_apart() -> None:
 def test_password_checks_on_a_session_are_limited_apart_from_the_rest(
     client: TestClient, door: FrontDoor
 ) -> None:
-    answers = [client.post("/api/auth/again", headers=outside()).status_code for _ in range(20)]
-    assert answers.count(429) >= 20 - front_door.SIGN_IN_BURST - 1
+    for path in ("/api/auth/again", "/api/vault/unlock"):
+        answers = [client.post(path, headers=outside()).status_code for _ in range(20)]
+        assert answers.count(429) >= 20 - front_door.SIGN_IN_BURST - 1
     assert client.get("/api/auth/me", headers=outside()).status_code == 200
+
+
+def test_one_kind_of_write_is_paced_per_user() -> None:
+    part: Part[Pace] = Part("test_pace")
+    app = FastAPI()
+    connection = Request({"type": "http", "app": app, "headers": []})
+    pace = front_door.pace_of(connection, part, per_second=0.1, burst=2)
+    assert front_door.pace_of(connection, part, per_second=9, burst=9) is pace
+    assert [front_door.too_fast(pace, "u1") for _ in range(2)] == [None, None]
+    refused = front_door.too_fast(pace, "u1")
+    assert refused is not None
+    assert refused.status_code == 429
+    assert refused.headers is not None and int(refused.headers["retry-after"]) >= 1
+    assert front_door.too_fast(pace, "u2") is None
 
 
 def test_a_bucket_refills_and_forgets_the_longest_unseen() -> None:
@@ -387,18 +492,6 @@ def test_a_body_is_capped_as_it_arrives_not_as_it_was_declared(client: TestClien
     assert client.post("/api/auth/login", content=b"x" * over).status_code == 413
     assert client.post("/api/auth/login", content=_in_pieces(over)).status_code == 413
     assert client.post("/api/auth/login", content=_in_pieces(8192)).json()["bytes"] == 8192
-
-
-def test_an_upload_is_capped_only_from_outside(
-    client: TestClient, door: FrontDoor, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(body_cap, "MAX_OUTSIDE_UPLOAD_BYTES", 2048)
-    upload = {"file": ("a.bin", b"x" * 4096)}
-    assert client.post("/api/people/x/cover-picture", files=upload).status_code == 200
-    assert (
-        client.post("/api/people/x/cover-picture", files=upload, headers=outside()).status_code
-        == 413
-    )
 
 
 async def test_a_route_that_hides_the_stop_still_answers_too_large() -> None:

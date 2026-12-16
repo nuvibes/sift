@@ -48,6 +48,8 @@ Anything that lets one person reach what their sign-in may not, or reach the com
 - Swap: a device that wasn't paired reading or sending files.
 - Anything that sends a file's fingerprint, name or picture to a stash-box or AcoustID when the
   admin hasn't turned that lookup on.
+- A flaw in a tool Sift ships (ffmpeg, the downloaders, the image libraries, the desktop app's
+  browser), when something a person supplies can make Sift hand it the input that triggers it.
 
 ### Not in scope
 
@@ -72,12 +74,32 @@ From outside, Sift itself:
 
 - limits sign-ins by the caller's address and for all callers together, before a password is checked
 - refuses an admin who has no sign-in code from an authenticator app, and asks for it otherwise
-- asks an admin for the password again before anybody is let in, shown more, or files are deleted
+- asks an admin for the password again before anybody is let in, shown more, or files are deleted,
+  moved or renamed
 - refuses everything that reaches the computer: folders, backups, tunnels, keys, logs and settings
   for the whole of Sift
 
-The proxy runs on the same computer. It has to pass on the caller's address, or every caller shares
-one limit. A minimal nginx example:
+On its own network, Sift refuses a change that a page of another site sent, and reads no request
+body past 1 MB unless the route takes an upload and the request carries a signed-in session.
+
+### How Sift tells outside from home
+
+Sift treats a request as coming from outside when any one of these is true:
+
+- it carries a proxy's header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`,
+  `Via` and the like)
+- it names Sift's public address as its host, or a browser says it was sent from a page there
+- it comes straight from an address that isn't on this network
+
+**A proxy that adds no header and replaces the host makes every stranger look like they're at
+home.** A bare nginx `proxy_pass` does both by default, and so does a raw TCP forward (`ssh -R`,
+`netsh portproxy`, a `tcp://` tunnel), where the caller writes the host themselves. Through such a
+proxy a stranger gets the limits, sign-in code and password checks of somebody at home, and a script
+can say it's anybody. A browser's own sign-in through it is refused, because the browser names the
+public page, but a script isn't stopped by that.
+
+Run the proxy on the same computer, and have it pass on the host and the caller's address. A
+minimal nginx example:
 
 ```nginx
 location / {
@@ -91,10 +113,16 @@ location / {
 }
 ```
 
+To check, sign in from outside, for example from a phone with Wi-Fi turned off. An admin with an
+authenticator app is asked for its code; an admin without one is refused. If you're let in on the
+password alone, the proxy is hiding where you are: fix it before anybody else is given the address.
+
 ## Saved Cookies and a forgotten password
 
 A Site's saved Cookies are encrypted with a key locked with the password of the User who
-saved them. The password is stored nowhere, so a backup file by itself gives nobody those Cookies.
+saved them. The password is stored nowhere, so somebody holding a backup file still needs that
+password. A weak one can be guessed offline, with no limit on tries, so a backup is only as safe as
+the admin's password: keep backups where you keep other private files.
 
 A forgotten password is reset on the computer Sift runs on, which nobody on the internet can
 reach. Quit Sift, then run this in a Command Prompt:
@@ -106,6 +134,17 @@ reach. Quit Sift, then run this in a Command Prompt:
 From a source checkout, run `uv run sift-admin reset-password`. The reset keeps your library and
 deletes that User's saved Cookies, because nothing can open them without the old password. The
 command says so and asks before it changes anything.
+
+## If you think somebody got in
+
+1. Change the admin's password. That ends every session the admin had.
+2. Sign everyone out, so every User signs in again, and change the password of any User you're
+   unsure of.
+3. Look at **Where you're signed in**, and remove invites and sign-in codes you don't recognize.
+4. Read the security lines in Settings, **Logs**: refusals from outside are written there, the
+   first of each kind immediately, and the rest counted once a minute per caller.
+5. If you restore a backup made before the break-in, its sessions, passwords and invites come back
+   with it: do steps 1 and 2 again afterwards.
 
 ## Supported versions
 
@@ -132,6 +171,18 @@ Then compare the installer's SHA-256 with the one in the verified file. Sift che
 manifest and the SHA-256 before it runs an update, and refuses a release that isn't newer than the
 one running.
 
+The installer itself has no Windows code signature, so Windows doesn't check who published it and
+may warn that the publisher is unknown. The minisign check above is what tells you it's a real
+release.
+
+### If the GitHub account were taken
+
+Somebody holding the account that publishes Sift could replace the installer and its checksums on
+the releases page, hide a release, or change the notes Sift shows. They couldn't make an installed
+copy update itself to their build: an update runs only with a valid signature from the key above,
+which isn't kept on GitHub. A first-time download is the exposed case, so check the signature by
+hand before installing.
+
 ## The checks on every change
 
 This isn't a claim that Sift is secure. It's what a change has to get past before it's published:
@@ -139,7 +190,8 @@ This isn't a claim that Sift is secure. It's what a change has to get past befor
 - `gitleaks` over every commit, and over the whole history before every push.
 - `semgrep` rules written for Sift's own rules, each with tests that it fires on a violation and
   stays quiet on the correct code.
-- `pip-audit` on the locked Python packages, and `npm audit` on the browser client and the desktop
-  app.
+- `pip-audit` on the locked Python packages, and `npm audit` on the browser client, the desktop
+  app and the documentation site, every week as well as on changes. The npm audits fail on a high
+  or critical advisory. A release is published only once these quick checks are green.
 - An authorization matrix that sends every route every role, and a browser run that walks a
   guest's screens for anything they shouldn't be offered.

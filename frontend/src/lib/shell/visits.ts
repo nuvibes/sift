@@ -7,6 +7,7 @@
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import type { ReadonlyURLSearchParams } from '$app/state';
 import { bridge } from '$lib/bridge';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { kindOf, setClientKind } from '$lib/shell/client-kind';
@@ -74,7 +75,7 @@ const A_WORD = /^[A-Za-z0-9_.-]{0,64}$/;
 export interface Where {
 	route: string | null;
 	params: Readonly<Record<string, string | undefined>>;
-	search: URLSearchParams;
+	search: ReadonlyURLSearchParams;
 	settings?: string | null;
 }
 
@@ -370,7 +371,11 @@ export function watchVisits(): () => void {
 }
 
 /** A file opened from the library's wall with words typed in. */
-export function noteSearchOpen(route: string | null, search: URLSearchParams, id: string): void {
+export function noteSearchOpen(
+	route: string | null,
+	search: ReadonlyURLSearchParams,
+	id: string
+): void {
 	const query = route === '/browse' ? (search.get('q') ?? '').trim() : '';
 	if (!query || !session.viewer) return;
 	api.post('/search/opened', { body: { query, asset_id: id } }).catch(() => {

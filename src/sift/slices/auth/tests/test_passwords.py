@@ -76,9 +76,15 @@ def test_an_empty_or_blank_breach_list_fails_closed() -> None:
     assert _parse_breach_list("123456\nqwerty\n") == frozenset({"123456", "qwerty"})
 
 
-@pytest.mark.parametrize("pin", ["123456", "000000", "246810"])
+@pytest.mark.parametrize("pin", ["246810", "135790", "918273", "120934"])
 def test_a_valid_pin_is_accepted(pin: str) -> None:
     validate_pin(pin)
+
+
+@pytest.mark.parametrize("pin", ["000000", "777777", "123456", "654321", "890123", "121212"])
+def test_a_pin_too_easy_to_guess_is_refused_where_one_is_set(pin: str) -> None:
+    with pytest.raises(PasswordPolicyError, match="too easy"):
+        validate_pin(pin)
 
 
 # Four and five digits are refused where a PIN is set: one length everywhere a PIN is typed.

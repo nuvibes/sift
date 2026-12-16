@@ -230,6 +230,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
        CASE WHEN :prefix = '' OR p.name LIKE :like ESCAPE '\\' THEN NULL ELSE
          (SELECT ac.name FROM usernames ac
            WHERE ac.person_id = p.id AND ac.name LIKE :like ESCAPE '\\'
+             AND {{USERNAME_SHOWN_AC}}
            ORDER BY ac.name COLLATE NOCASE LIMIT 1) END AS matched_username,
        -- How many this viewer may see in total, counted over the whole scoped result rather than
        -- over the page taken out of it. The same window the asset listing uses, and for the same
@@ -251,7 +252,8 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
         OR EXISTS (SELECT 1 FROM people_aliases al
                     WHERE al.person_id = p.id AND al.alias LIKE :like ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM usernames ac
-                    WHERE ac.person_id = p.id AND ac.name LIKE :like ESCAPE '\\')) ELSE 0 END))
+                    WHERE ac.person_id = p.id AND ac.name LIKE :like ESCAPE '\\'
+                      AND {{USERNAME_SHOWN_AC}})) ELSE 0 END))
    AND (:person_id IS NULL OR p.id = :person_id)
    -- A SET of people, for a caller holding a list of ids that needs a name for each of them.
    --
@@ -356,6 +358,7 @@ SELECT p.id, CASE WHEN {{LOCKED}} THEN '' ELSE p.name END AS name,
 """,
     SITE_REACH=SITE_REACH,
     A_USERNAME_SHOWS_ITS_PERSON=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
+    USERNAME_SHOWN_AC=_A_USERNAME_SHOWS_ITS_PERSON.format(u="ac"),
     OWN_TAG=carries_own_tag("person_tags", "person_id", "person", "p.id"),
     LOCKED=locked_tile("person", "p"),
     SHOWN=shown("person", "p"),

@@ -1184,3 +1184,53 @@ def test_the_gate_refuses_a_setting_that_reaches_one_side_only() -> None:
     assert _the_real_gaps(read_off={}) == [
         "pacing.wait_chosen: on the policy and read from no setting"
     ]
+
+
+@pytest.mark.parametrize(
+    ("target", "cookie_kept", "referer_kept"),
+    [
+        ("https://store2.files.example/f.mp4", True, True),
+        ("https://elsewhere.test/f.mp4", False, True),
+        ("http://elsewhere.test/f.mp4", False, False),
+        ("http://store2.files.example/f.mp4", False, False),
+    ],
+)
+async def test_a_redirect_to_another_site_carries_no_cookie(
+    tmp_path: Path, target: str, cookie_kept: bool, referer_kept: bool
+) -> None:
+    redirect = _Response(chunks=[], status=302, headers={"Location": target})
+    session = _SeqSession([redirect, _Response(chunks=[b"x"])])
+
+    await fetcher.fetch_to_file(
+        _as_session(session),
+        url="https://store1.files.example/f",
+        dest=tmp_path / "f.mp4",
+        referer="https://files.example/",
+        cookie="accountToken=abc",
+    )
+
+    first, then = session.calls[0][1], session.calls[1][1]
+    assert first["Cookie"] == "accountToken=abc"
+    assert ("Cookie" in then) is cookie_kept
+    assert ("Referer" in then) is referer_kept
+
+
+def test_an_authorization_header_never_follows_to_another_site() -> None:
+    sent = {"Authorization": "Bearer x", "Proxy-Authorization": "y", "Accept": "*/*"}
+    assert fetcher.headers_for("https://a.example/1", "https://b.test/2", sent) == {"Accept": "*/*"}
+    assert fetcher.headers_for("https://a.example/1", "https://a.example/2", sent) == sent
+
+
+@pytest.mark.parametrize(
+    ("asked", "current", "kept"),
+    [
+        ("https://shop.co.uk/1", "https://other.co.uk/2", False),
+        ("https://www.shop.co.uk/1", "https://files.shop.co.uk/2", True),
+        ("https://gofile.io/1", "https://store3.gofile.io/2", True),
+        ("https://93.184.215.14/1", "https://1.2.215.14/2", False),
+    ],
+)
+def test_a_cookie_follows_only_within_what_one_owner_registered(
+    asked: str, current: str, kept: bool
+) -> None:
+    assert bool(fetcher.headers_for(asked, current, {"Cookie": "a=b"})) is kept

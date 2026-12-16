@@ -54,7 +54,7 @@ export function showSettingsSection(section: string, key?: string, show?: string
 export function enterSettings(section: string, key?: string, show?: string): void {
 	/* An address naming no section, on a phone, is the list: the same place the More tab opens. */
 	if (onAPhone() && page.url.pathname === '/settings' && key === undefined && show === undefined) {
-		void goto(SETTINGS_LIST_ON_A_PHONE.href, { replaceState: true });
+		void goto(SETTINGS_LIST_ON_A_PHONE.href, { replace: true });
 		return;
 	}
 	const to = resolveAddress(section, key, show);

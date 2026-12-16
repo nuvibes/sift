@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import release_bytecode
 import release_gates
+import release_origin
 import release_signing
 from release_artefacts import ARTEFACT, INTERMEDIATE, KEEP_RELEASES, OURS, put_on_the_desktop
 from release_changelog import UNRELEASED, changelog_covers, notes_for, read_changelog, release_notes
@@ -252,7 +253,8 @@ def _install_the_locked_packages(uv: str, staging: Path) -> None:
         [uv, "pip", "install", "--python", python, "--require-hashes", "-r", str(locked)],
         where=ROOT,
     )
-    run([uv, "pip", "install", "--python", python, "--no-deps", "."], where=ROOT)
+    sift = release_origin.build_wheel(uv, PYTHON_VERSION, ROOT, run)
+    run([uv, "pip", "install", "--python", python, "--no-deps", str(sift)], where=ROOT)
     # Checked against its pin here: `--skip-vendor` skips the fetch that would have.
     for wheel in _pinned_wheels():
         built = ROOT / "vendor" / str(wheel["file"])
@@ -394,6 +396,9 @@ def sign_what_is_built(folder: Path = ARTIFACTS, *, signing: bool = True) -> Non
     installer = folder / f"Sift-{VERSION}-x64-setup.exe"
     sums = installer.with_name(f"{installer.name}.sha256")
     if signing and sums.is_file() and not sums.with_name(f"{sums.name}.minisig").is_file():
+        wrong = release_origin.why_not_this_commit(installer, _names("HEAD"))
+        if wrong is not None:
+            raise ReleaseFailed(f"Only an installer built from this commit is signed: {wrong}.")
         manifest = write_manifest(installer, sums)
         put_on_the_desktop([installer, sums, manifest, *sign(sums, manifest)])
 
@@ -604,12 +609,16 @@ def publish(
     kind = "a pre-release" if pre_release else "a full release"
     print(f"\n  Publishing Sift {VERSION} to {repository} as {tag}, {kind}")
 
-    if _github(call, f"repos/{repository}/git/ref/tags/{tag}") is None:
+    tagged = _github(call, f"repos/{repository}/git/ref/tags/{tag}")
+    if tagged is None:
         raise ReleaseFailed(
             f"GitHub shows no tag {tag} in {repository}. Tag the commit this release was built "
             "from and push the tag, then publish; if the tag is there, this login cannot see the "
             "repository."
         )
+    wrong = release_origin.why_not_this_tag(tagged, tag, _names)
+    if wrong is not None:
+        raise ReleaseFailed(f"A release is published under the tag of its own commit: {wrong}.")
     existing = _github(call, f"repos/{repository}/releases/tags/{tag}")
     print(f"  {tag} {'has no release yet' if existing is None else 'already has a release'}")
     steps = publish_steps(
@@ -635,14 +644,12 @@ def check_the_suite(gh: Gh | None = None, commit: str | None = None) -> None:
     """Refuse to publish a commit the hosted suite has not passed."""
     call: Gh = gh if gh is not None else (lambda args, stdin: run_gh(args, stdin, where=ROOT))
     if commit is None:
-        head = _git(ROOT, "rev-parse", "HEAD")
-        if head.returncode != 0:
-            raise ReleaseFailed(f"git could not name HEAD: {head.stderr.strip()}")
-        commit = head.stdout.strip()
-    runs = _github(call, release_gates.runs_path(release_repository(), commit))
-    found = release_gates.suite_verdict(runs, commit)
-    if found is not None:
-        raise ReleaseFailed(f"A release is published only from a commit the suite passed: {found}")
+        commit = _names("HEAD")
+    for workflow in release_gates.NEEDED:
+        runs = _github(call, release_gates.runs_path(release_repository(), commit, workflow))
+        found = release_gates.suite_verdict(runs, commit, workflow)
+        if found is not None:
+            raise ReleaseFailed(f"A release is published only from a commit that passed: {found}")
 
 
 def check_the_notices(manifest: Path = MANIFEST) -> None:
@@ -666,6 +673,19 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
         errors="replace",
         check=False,
     )
+
+
+def _names(what: str) -> str:
+    """The object a name stands for in this clone."""
+    found = _git(ROOT, "rev-parse", "--verify", what)
+    if found.returncode != 0:
+        raise ReleaseFailed(f"git could not name {what}: {found.stderr.strip()}")
+    return found.stdout.strip()
+
+
+def _matches_its_commit() -> bool:
+    lines = [one for one in _git(ROOT, "status", "--porcelain").stdout.splitlines() if one.strip()]
+    return all(release_signing.written_by_the_build(one, VERSION) for one in lines)
 
 
 def check_the_tree(*, signed: bool, repo: Path = ROOT) -> None:
@@ -699,6 +719,12 @@ def check_the_tree(*, signed: bool, repo: Path = ROOT) -> None:
 def build(*, skip_vendor: bool, no_sign: bool) -> None:
     """The installer, its hash and, unless `no_sign`, the manifest and the two signatures."""
     print(f"\n  Building Sift {VERSION}")
+    if not no_sign:
+        if skip_vendor:
+            raise ReleaseFailed("a signed build verifies every vendored tool; drop --skip-vendor.")
+        # What is installed here may not be what the lockfiles say.
+        for workspace in (FRONTEND, DESKTOP):
+            run(["npm", "ci", "--no-audit", "--no-fund"], where=workspace)
     build_client(with_gallery=no_sign)
     if not skip_vendor:
         fetch_vendor()
@@ -713,6 +739,7 @@ def build(*, skip_vendor: bool, no_sign: bool) -> None:
     build_shell()
     installer = pack()
     sums = write_hash(installer)
+    release_origin.write_record(installer, commit=_names("HEAD"), clean=_matches_its_commit())
     # No manifest without a signature: the desktop application refuses one that carries none.
     manifest = None if no_sign else write_manifest(installer, sums)
     signatures = [] if manifest is None else sign(sums, manifest)

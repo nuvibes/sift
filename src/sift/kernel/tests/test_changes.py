@@ -7,6 +7,7 @@ message with no payload still says that something exists.
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import cast
@@ -530,8 +531,8 @@ def test_something_never_written_down_can_still_be_announced(bus: ChangeBus) -> 
 async def test_a_file_arriving_reaches_every_admin_and_the_users_a_share_names(
     bus: ChangeBus, database: Database
 ) -> None:
-    """An arrival is announced to every admin and to every user holding any share: the resolver is
-    per viewer and has no place on the path taking a file in."""
+    """An arrival is announced to every admin then and to every user holding any share once its
+    stretch has ended: the resolver is per viewer and has no place on the path taking a file in."""
     admin = bus.subscribe("admin")
     holder = bus.subscribe("holder")
     nobody = bus.subscribe("has-nothing")
@@ -548,6 +549,8 @@ async def test_a_file_arriving_reaches_every_admin_and_the_users_a_share_names(
         changes.resolves_arrivals(None)
 
     assert admin.take(as_admin=True).about == (About.ARRIVALS,)
+    assert holder.take(as_admin=False).about == ()
+    bus.mark_for("holder", admin=False, now=time.monotonic() + 2 * changes.COALESCE_SECONDS)
     assert holder.take(as_admin=False).about == (About.ARRIVALS,)
     assert nobody.take(as_admin=False).about == ()
 
@@ -709,3 +712,53 @@ def test_each_users_mark_moves_only_for_what_that_user_is_told() -> None:
     )
     assert bus.mark_for("guest", admin=False) != guest
     assert ChangeBus().mark_for("guest", admin=False) != guest, "a restart kept a mark"
+
+
+def test_a_change_that_may_not_concern_a_user_waits_out_its_stretch(bus: ChangeBus) -> None:
+    """A change nothing resolved is told to a guest it may not concern once its stretch has ended,
+    and once for all of it, so the guest learns nothing of when or how much anybody else did."""
+    start = changes.COALESCE_SECONDS * 100
+    waiting = bus.subscribe("guest")
+    before = bus.mark_for("guest", admin=False, now=start)
+    maybe = Audience(frozenset(), every_admin=True, maybe=frozenset({"guest"}))
+
+    bus.publish(maybe, About.ARRIVALS, now=start + 1)
+    bus.publish(maybe, About.ARRIVALS, now=start + 2)
+
+    assert bus.mark_for("guest", admin=False, now=start + 3) == before
+    assert waiting.take(as_admin=False).about == ()
+
+    later = bus.mark_for("guest", admin=False, now=start + changes.COALESCE_SECONDS)
+    assert later != before
+    assert waiting.take(as_admin=False).about == (About.ARRIVALS,)
+    assert bus.mark_for("guest", admin=False, now=start + changes.COALESCE_SECONDS * 3) == later
+
+
+def test_a_users_mark_counts_nothing() -> None:
+    """A mark is a new word each time, never a count a guest could read others' work from."""
+    bus = ChangeBus()
+    marks = []
+    for _ in range(3):
+        bus.publish(Audience(frozenset({"guest"})), About.LIBRARY)
+        marks.append(bus.mark_for("guest", admin=False).split(":", 1)[1])
+
+    assert len(set(marks)) == 3
+    assert not {"1", "2", "3"} & set(marks)
+
+
+async def test_a_file_change_nothing_resolved_is_held_for_guests(database: Database) -> None:
+    """The wide answer names guests only as users a change may not concern."""
+
+    async def given(_connection: Connection) -> Audience:
+        return Audience(frozenset({"guest"}))
+
+    changes.resolves_arrivals(given)
+    try:
+        async with database.write() as connection:
+            told = await changes.who_may_see_a_file(connection)
+    finally:
+        changes.resolves_arrivals(None)
+
+    assert told.users == frozenset()
+    assert told.every_admin
+    assert told.maybe == frozenset({"guest"})

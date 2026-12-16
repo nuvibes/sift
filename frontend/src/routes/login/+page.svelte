@@ -11,7 +11,7 @@
 	/* Whether somebody is already signed in is not known yet when this mounts: the layout asks
 	 * the server and the answer arrives after. */
 	$effect(() => {
-		if (session.isSignedIn) void goto('/browse', { replaceState: true });
+		if (session.isSignedIn) void goto('/browse', { replace: true });
 	});
 
 	onMount(async () => {

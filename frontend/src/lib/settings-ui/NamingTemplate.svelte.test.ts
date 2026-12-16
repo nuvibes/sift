@@ -1,3 +1,4 @@
+import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import NamingTemplate from './NamingTemplate.svelte';
@@ -389,9 +390,7 @@ function presetIn(within: HTMLElement, label: string): void {
 
 /** Press as a pointer does: the primitive opens and picks on pointer events, not on click alone. */
 function open(element: Element | null | undefined): void {
-	element?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	element?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	(element as HTMLElement | null | undefined)?.click();
+	pressWithMouse(element);
 	flushSync();
 }
 

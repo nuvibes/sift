@@ -1,5 +1,6 @@
 /* The Logs tab's level filter: the choices are the log's own levels, and each one is what the
  * server is asked for. */
+import { pressWithMouse } from '../../test-setup';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -62,9 +63,7 @@ afterEach(() => {
 
 function press(element: Element | null | undefined) {
 	// The primitive opens and picks on pointer events, not on click alone.
-	element?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	element?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	(element as HTMLElement | null | undefined)?.click();
+	pressWithMouse(element);
 	flushSync();
 }
 

@@ -31,6 +31,12 @@ export default defineConfig(({ mode }) => ({
 				strict: false
 			}),
 
+			alias: { $lib: 'src/lib' },
+
+			// No polling for a newer build: the server already tells the open window when Sift has
+			// been updated (the stale-build banner), and a timer here would only add requests.
+			version: { pollInterval: 0 },
+
 			// The server sends Content-Security-Policy with `default-src 'self'` and no
 			// 'unsafe-inline'. SvelteKit's bootstrap is an inline script, so it has to be named in
 			// the policy or the browser refuses to start the app.

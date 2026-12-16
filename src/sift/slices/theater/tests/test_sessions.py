@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from importlib import import_module
 from typing import Any
 
 import pytest
@@ -112,3 +113,15 @@ def test_a_report_without_the_csrf_token_is_refused(client: TestClient) -> None:
     del client.headers[CSRF_HEADER_NAME]
 
     assert client.post("/api/theater/sessions/any", json={}).status_code == 403
+
+
+def test_one_user_writes_only_so_many_session_reports(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each new name is a row kept, so a script naming one after another is held to the pace a wall
+    is opened at; the report past it is answered the same and written nowhere."""
+    monkeypatch.setattr(import_module("sift.slices.theater.router"), "SESSIONS_BURST", 3)
+    sign_in(client)
+    answers = [client.post(f"/api/theater/sessions/s{n}", json={}).status_code for n in range(6)]
+    assert set(answers) == {204}
+    assert len(_sessions(client)) == 3

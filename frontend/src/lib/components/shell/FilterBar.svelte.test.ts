@@ -371,7 +371,7 @@ describe('one chip per value', () => {
 			['tags', '-a'],
 			['people', 'c']
 		]);
-		expect(vi.mocked(goto).mock.lastCall?.[1]).toEqual({ keepFocus: true });
+		expect(vi.mocked(goto).mock.lastCall?.[1]).toEqual({ reset: false });
 	});
 
 	it('says a presence filter whole, and a press swaps Has for No', () => {

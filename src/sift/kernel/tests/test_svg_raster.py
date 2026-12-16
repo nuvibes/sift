@@ -160,7 +160,7 @@ def test_the_mark_is_drawn_with_its_longest_side_at_the_size_the_door_wants() ->
 @pytest.mark.parametrize(
     ("raw", "why"),
     [
-        (b'<svg xmlns="http://www.w3.org/2000/svg"/>', "draws nothing"),
+        (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>', "draws nothing"),
         (b'<html xmlns="http://www.w3.org/1999/xhtml"/>', "isn't an SVG"),
         (b"<svg xmlns='http://www.w3.org/2000/svg'><rect", "isn't well-formed"),
         (b"\xff\xfe<\x00s\x00", "isn't text"),
@@ -184,7 +184,7 @@ def test_an_svg_is_known_by_its_bytes_not_its_name() -> None:
 def test_a_width_of_nought_is_refused_rather_than_crashing_the_renderer() -> None:
     """The renderer's binding panics on a size it cannot draw, and a panic passes every ordinary
     handler: the door must answer with a refusal like any other bad picture."""
-    with pytest.raises(SvgRefused, match="couldn't read it"):
+    with pytest.raises(SvgRefused, match="no size"):
         rasterise(
             b'<svg xmlns="http://www.w3.org/2000/svg" width="0" height="10">'
             b'<rect width="5" height="5" fill="#333"/></svg>'
@@ -245,16 +245,75 @@ def test_a_document_too_large_once_its_entities_are_expanded_is_refused() -> Non
         rasterise(raw)
 
 
-@pytest.mark.parametrize("box", ["0 0 wide tall", "0 0 0 10", "0 0 -5 10"])
-def test_a_view_box_that_says_no_size_leaves_the_mark_at_its_own_size(box: str) -> None:
-    """Not four numbers, or no area: nothing to scale from, so the mark is drawn as written
-    rather than refused or stretched from a guess."""
+@pytest.mark.parametrize("box", ["0 0 wide tall", "0 0 0 10", "0 0 -5 10", "0 0 inf 10"])
+def test_a_view_box_that_says_no_size_gives_way_to_the_width_and_height(box: str) -> None:
+    """Not four numbers, or no area: the width and height say the size instead."""
     png = rasterise(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" width="10" height="10">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" width="10" height="5">'
         '<rect width="10" height="10" fill="#333"/></svg>'.encode()
     )
 
-    assert _size(png) == (10, 10)
+    assert _size(png) == (svg_raster.LONGEST_SIDE, svg_raster.LONGEST_SIDE // 2)
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        ("60000pt", "30000pt"),
+        ("1500pt", "750"),
+        ("8in", "4in"),
+        ("200mm", "10cm"),
+        ("40em", "20ex"),
+        ("1e5", "5e4px"),
+        (" 2.5pc ", "20px"),
+        ("0.001", "0.0005"),
+    ],
+)
+def test_every_unit_is_drawn_at_the_longest_side_asked(width: str, height: str) -> None:
+    png = rasterise(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
+        '<rect width="100%" height="100%" fill="#333"/></svg>'.encode()
+    )
+
+    assert max(_size(png)) == svg_raster.LONGEST_SIDE
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        ("100%", "50%"),
+        (None, "10"),
+        ("10", None),
+        (None, None),
+        ("10furlongs", "10"),
+        ("1" * 100, "10"),
+        ("-10", "10"),
+        ("nan", "10"),
+    ],
+)
+def test_a_document_whose_size_cannot_be_worked_out_is_refused(
+    width: str | None, height: str | None
+) -> None:
+    sizes = "".join(
+        f' {name}="{value}"' for name, value in (("width", width), ("height", height)) if value
+    )
+    with pytest.raises(SvgRefused, match="no size"):
+        rasterise(
+            f'<svg xmlns="http://www.w3.org/2000/svg"{sizes}>'
+            '<rect width="10" height="10" fill="#333"/></svg>'.encode()
+        )
+
+
+def test_a_drawing_larger_than_asked_is_refused_before_it_is_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(svg_raster, "_sized", lambda _root, _longest: None)
+
+    with pytest.raises(SvgRefused, match="too large to draw"):
+        rasterise(
+            b'<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="10">'
+            b'<rect width="10" height="10" fill="#333"/></svg>'
+        )
 
 
 def _png(width: int, rows: list[tuple[int, bytes]], *, colour: int = 6) -> bytes:

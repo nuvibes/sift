@@ -89,30 +89,6 @@ Only paths inside your profile folder on this device change, since that's the on
 - **Default**: Off
 - **Who sets it**: each User, for themselves
 
-<a id="search.keep_records_days"></a>
-
-### Keep search history for
-
-Sift saves each search you run, so it can show how you use your library. Set a number of days to delete older searches.
-
-Only you can see your search history, and Sift's log never records a search. Leave it empty to keep it until you clear it yourself.
-
-- **Path**: [Settings > Privacy and Security > Keep search history for](/settings/privacy#search.keep_records_days)
-- **Default**: Forever
-- **Range**: Forever to 3650 days
-- **Who sets it**: an admin, for everyone on this Sift
-
-<a id="privacy.search_history"></a>
-
-### Delete old search history
-
-Deletes searches from your search history once they are older than the limit set in Privacy.
-
-- **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#privacy.search_history)
-- **Default**: During quiet hours
-- **Choices**: On a schedule, During quiet hours, Only when I press it
-- **Who sets it**: an admin, for everyone on this Sift
-
 <a id="sessions.stay_signed_in_days"></a>
 
 ### Stay signed in for
@@ -204,3 +180,27 @@ Leave it empty to never lock Sift automatically.
 - **Default**: Never
 - **Range**: Never to 1440 min
 - **Who sets it**: each User, for themselves
+
+<a id="search.keep_records_days"></a>
+
+### Keep search history for
+
+Sift saves each search you run, so it can show how you use your library. Set a number of days to delete older searches.
+
+Only you can see your search history, and Sift's log never records a search. Leave it empty to keep it until you clear it yourself.
+
+- **Path**: [Settings > Privacy and Security > Keep search history for](/settings/privacy#search.keep_records_days)
+- **Default**: Forever
+- **Range**: Forever to 3650 days
+- **Who sets it**: an admin, for everyone on this Sift
+
+<a id="privacy.search_history"></a>
+
+### Delete old search history
+
+Deletes searches from your search history once they are older than the limit set in Privacy.
+
+- **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#privacy.search_history)
+- **Default**: During quiet hours
+- **Choices**: On a schedule, During quiet hours, Only when I press it
+- **Who sets it**: an admin, for everyone on this Sift

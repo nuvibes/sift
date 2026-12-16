@@ -688,3 +688,28 @@ def test_the_quote_is_the_last_failure_line_whichever_tool_wrote_it() -> None:
     assert failures.tool_words(output) == "yt-dlp: Video is gone"
     # Nothing left once the quotes are off is no quote at all.
     assert failures.tool_words("ERROR: ''") is None
+
+
+@pytest.mark.parametrize("filler", [" ", "\t", " ;", "/a", "word "])
+def test_a_tool_line_built_to_be_slow_is_quoted_in_well_under_a_second(filler: str) -> None:
+    import time
+
+    line = "ERROR: [x] y: " + filler * (256 * 1024 // len(filler)) + "!"
+    started = time.perf_counter()
+    failures.tool_words(line)
+    failures.classify("https://example.test/v", line)
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    ("said", "quoted"),
+    [
+        ("ERROR: Gone.  please report this issue on x", "yt-dlp: Gone"),
+        ("ERROR: Gone;please report this issue", "yt-dlp: Gone"),
+        ("ERROR: Gone \t (caused by Thing) ; please report", "yt-dlp: Gone"),
+    ],
+)
+def test_the_cause_and_report_line_are_cut_with_the_mark_before_them(
+    said: str, quoted: str
+) -> None:
+    assert failures.tool_words(said) == quoted

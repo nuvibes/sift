@@ -21,7 +21,8 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.attention import PLAYED
 from sift.kernel.db import Database
-from sift.kernel.wiring import part_of
+from sift.kernel.front_door import Pace, pace_of, too_fast
+from sift.kernel.wiring import Part, part_of
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.theater.models import (
     ArrangementBody,
@@ -204,9 +205,16 @@ async def delete_arrangement(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+#: Reports one User may write: a wall opened and closed every few seconds without pause, with room.
+#: Each is a row kept, so past it a report is dropped; nobody waits on its answer.
+SESSIONS_PER_SECOND, SESSIONS_BURST = 0.1, 30
+_SESSIONS_PACE: Part[Pace] = Part("theater_sessions_pace")
+
+
 @router.post("/theater/sessions/{session}", status_code=status.HTTP_204_NO_CONTENT)
 async def report_session(
     body: SessionReport,
+    request: Request,
     database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     session: Annotated[str, Path(min_length=1, max_length=64)],
@@ -219,6 +227,9 @@ async def report_session(
     It arrives with `keepalive` from a page that may be closing, so nothing is waiting on the
     answer: it is always a 204 once it is past validation.
     """
+    pace = pace_of(request, _SESSIONS_PACE, per_second=SESSIONS_PER_SECOND, burst=SESSIONS_BURST)
+    if too_fast(pace, viewer.id) is not None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     await record_session(
         database,
         user_id=viewer.id,

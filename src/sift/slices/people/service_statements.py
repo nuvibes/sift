@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sift.kernel.access.repository.walls import shown
+from sift.kernel.access.entity_facets import tag_seen
 from sift.kernel.access.sites import site_address
 from sift.kernel.sql_splice import splice
 
@@ -267,7 +267,7 @@ SELECT t.* FROM tags t
  WHERE pt.person_id = :subject AND {{SHOWN}}
  ORDER BY COALESCE(t.name_sort, t.name) ASC, t.id ASC
 """,
-    SHOWN=shown("tag", "t"),
+    SHOWN=tag_seen("t.id", "ts"),
 )
 
 
@@ -278,7 +278,7 @@ SELECT t.* FROM tags t
  WHERE pt.site_id = :subject AND {{SHOWN}}
  ORDER BY COALESCE(t.name_sort, t.name) ASC, t.id ASC
 """,
-    SHOWN=shown("tag", "t"),
+    SHOWN=tag_seen("t.id", "ts"),
 )
 
 

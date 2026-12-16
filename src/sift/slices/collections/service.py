@@ -6,13 +6,14 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_object
+from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
-from sift.kernel.changes import About, announce, telling, who_may_see_a_file
+from sift.kernel.changes import About, announce, telling
 from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
@@ -28,6 +29,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event, record_press
 from sift.kernel.log import get_logger
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 
@@ -50,12 +52,15 @@ def _and_the_actor(told: Audience, actor: Actor) -> Audience:
 _TAG = "INSERT OR IGNORE INTO collection_tags (collection_id, tag_id, added_at) VALUES (?, ?, ?)"
 _UNTAG = "DELETE FROM collection_tags WHERE collection_id = ? AND tag_id = ?"
 
-_TAGS_OF_COLLECTION = """
+_TAGS_OF_COLLECTION = splice(
+    """
 SELECT t.* FROM tags t
   JOIN collection_tags ct ON ct.tag_id = t.id
- WHERE ct.collection_id = ?
+ WHERE ct.collection_id = :subject AND {{SEEN}}
  ORDER BY COALESCE(t.name_sort, t.name) ASC, t.id ASC
-"""
+""",
+    SEEN=tag_seen("t.id", "ts"),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +168,27 @@ _ITEMS = "SELECT asset_id FROM collection_items WHERE collection_id = ? ORDER BY
 
 _HOLDS_ITEM = "SELECT 1 FROM collection_items WHERE collection_id = ? AND asset_id = ?"
 
+#: Everybody but an admin who is shown one collection: its maker, and anybody with a file in it they
+#: may see. A seek per user, of whom there are few.
+_SHOWN_TO = """
+SELECT u.id FROM users u
+ WHERE u.role <> 'admin'
+   AND (u.id = (SELECT c.owner_id FROM collections c WHERE c.id = :collection)
+        OR EXISTS (SELECT 1 FROM viewer_entity_counts e
+                    WHERE e.user_id = u.id AND e.kind = 'collection'
+                      AND e.object_id = :collection AND e.permitted > 0))
+"""
+
+
+def shown_to(collection_id: str) -> Callable[[Connection], Awaitable[Audience]]:
+    """Who a change to one collection is told to: every admin and whoever is shown it."""
+
+    async def resolve(connection: Connection) -> Audience:
+        rows = await connection.execute_fetchall(_SHOWN_TO, {"collection": collection_id})
+        return Audience.of(rows).widened_to_admins()
+
+    return resolve
+
 
 class CollectionService:
     """Collection writes, and the unscoped reads they check themselves against."""
@@ -183,7 +209,9 @@ class CollectionService:
 
     async def create(self, name: str, *, owner_id: str, actor: Actor) -> Collection:
         """A new, empty collection: flat, with no cover, and out of the vault."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(
+            self._db, Audience.of_user(owner_id).widened_to_admins(), About.LIBRARY
+        ) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT_COLLECTION,
@@ -201,7 +229,7 @@ class CollectionService:
     async def rename(self, collection_id: str, name: str, *, actor: Actor) -> Collection | None:
         """Rename, recording the old name; None when there is no such collection."""
         was_called = await self._name_of(collection_id)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, shown_to(collection_id), About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _RENAME_COLLECTION, (name, sort_key(name), collection_id)
@@ -308,12 +336,14 @@ class CollectionService:
 
     # --- tags on a collection ------------------------------------------------------------
 
-    async def tags_of(self, collection_id: str) -> list[Row]:
-        """The tags on one collection, by name."""
-        return await self._db.fetch_all(_TAGS_OF_COLLECTION, (collection_id,))
+    async def tags_of(self, collection_id: str, viewer: Viewer | None = None) -> list[Row]:
+        """The tags on one collection this viewer is shown, by name."""
+        return await self._db.fetch_all(
+            _TAGS_OF_COLLECTION, {"subject": collection_id} | tag_seen_binds(viewer)
+        )
 
     async def tag(self, collection_id: str, tag_id: str, *, add: bool = True) -> None:
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, shown_to(collection_id), About.LIBRARY) as connection:
             if add:
                 await connection.execute(_TAG, (collection_id, tag_id, int(time.time())))
             else:
@@ -341,7 +371,7 @@ class CollectionService:
         frame: CoverFrame | None = None,
     ) -> Collection | None:
         """Set or clear the cover; the caller checks the asset. None when there is no such one."""
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        async with telling(self._db, shown_to(collection_id), About.LIBRARY) as connection:
             # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (collection_id,)))
             change = cover_change(
@@ -376,6 +406,7 @@ class CollectionService:
         # Read before the cascade: afterwards there is nothing left to name.
         was_called = await self._name_of(collection_id)
         async with self._db.write() as connection:
+            told = await shown_to(collection_id)(connection)
             held = [
                 str(row["asset_id"])
                 for row in await connection.execute_fetchall(_ITEMS, (collection_id,))
@@ -388,7 +419,7 @@ class CollectionService:
                     verb="deleted",
                     subject=Subject(kind="collection", id=collection_id, name=was_called),
                 )
-                announce(await who_may_see_a_file(connection), About.LIBRARY)
+                announce(told, About.LIBRARY)
         if not rows:
             return None
         # No name in the log: what somebody collects says a great deal about a library.

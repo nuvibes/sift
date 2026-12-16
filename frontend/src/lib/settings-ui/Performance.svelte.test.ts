@@ -346,7 +346,8 @@ const QUIET: ServerHealth = {
 	},
 	queue: { worstSeconds: 0.01, latestSeconds: 0, overCount: 0 },
 	work: [],
-	widest: []
+	widest: [],
+	confinement: null
 };
 
 async function show(health: ServerHealth | null) {
@@ -485,6 +486,48 @@ describe('is Sift keeping up', () => {
 		const said = host.querySelector('[data-testid="point-reads-verdict"]')?.textContent ?? '';
 		expect(said).toContain('402');
 		expect(said).toContain('local disk');
+	});
+
+	/* PROGRAMS THAT RAN WITHOUT THEIR PROTECTION: a fault beside the verdict, each reason in plain
+	 * words. A library on a network share is expected to lose it, so that alone is not marked. */
+	function unprotected(): HTMLElement | null {
+		return host.querySelector('[data-testid="unprotected"]');
+	}
+
+	it('says nothing while every program ran with its protection', async () => {
+		await show({ ...QUIET, confinement: { lost: 0, byWhy: {} } });
+		expect(unprotected()).toBeNull();
+	});
+
+	it('says nothing where there is no protection to lose', async () => {
+		await show({ ...QUIET, confinement: null });
+		expect(unprotected()).toBeNull();
+	});
+
+	it('says how many ran without it, and why, in plain words', async () => {
+		await show({
+			...QUIET,
+			confinement: { lost: 6, byWhy: { 'ffmpeg.exe': 1, share: 4, unavailable: 1 } }
+		});
+
+		expect(unprotected()?.querySelector('.verdict')?.textContent?.trim()).toBe(
+			'Some programs ran without their protection since Sift started — 6 times.'
+		);
+		expect(
+			[...(unprotected()?.querySelectorAll('li') ?? [])].map((one) => one.textContent?.trim())
+		).toEqual([
+			'A file on a network share, which is expected when the library lives on one — 4 times',
+			'ffmpeg.exe — 1 time',
+			'Windows refused it — 1 time'
+		]);
+		expect(unprotected()?.querySelectorAll('.verdict.bad')).toHaveLength(1);
+	});
+
+	it('says a network share as information, not as a fault', async () => {
+		await show({ ...QUIET, confinement: { lost: 2, byWhy: { share: 2 } } });
+
+		expect(unprotected()).not.toBeNull();
+		expect(unprotected()?.querySelectorAll('.verdict.bad')).toHaveLength(0);
 	});
 
 	it('names the pass reading the whole library, and how many connections screens share', async () => {

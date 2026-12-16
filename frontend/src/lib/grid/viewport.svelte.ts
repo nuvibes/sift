@@ -3,7 +3,7 @@
  * elements given to the most central tiles: each is a decoder, and too many hang the tab.
  */
 
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 // Read during render, so collections Svelte watches.
 import { SvelteMap } from 'svelte/reactivity';
 

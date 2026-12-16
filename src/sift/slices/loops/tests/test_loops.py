@@ -6,6 +6,7 @@ it, and its row wears the video's heart."""
 from __future__ import annotations
 
 import asyncio
+from importlib import import_module
 from typing import Any, cast
 
 import pytest
@@ -45,6 +46,19 @@ def test_a_mark_is_saved_and_carries_its_own_length(client: TestClient, videos: 
     assert body["end_ms"] == 4_000
     # The Loop's length, sent so no reader computes it a second time.
     assert body["duration_ms"] == 3_000
+
+
+def test_one_user_makes_only_so_many_loops_in_a_while(
+    client: TestClient, videos: Videos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Loop is a row and a still made, so a script is held to a pace marking by hand never
+    meets; somebody else is not held up by it."""
+    monkeypatch.setattr(import_module("sift.slices.loops.router"), "LOOPS_BURST", 2)
+    sign_in(client)
+    made = [mark(client, videos.shared, 1_000 + n, 4_000).status_code for n in range(3)]
+    assert made == [201, 201, 429]
+    sign_in(client, who="other")
+    assert mark(client, videos.shared, 1_000, 4_000).status_code == 201
 
 
 def test_the_service_knows_a_stretch_it_has_already_marked(

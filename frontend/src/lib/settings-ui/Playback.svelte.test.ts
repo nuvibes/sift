@@ -1,5 +1,6 @@
 /* The Playback pane, and Theater's rows on it. */
 
+import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';
@@ -183,9 +184,7 @@ it('says Portrait and Landscape on the default layout chooser, from the one plac
 	await draw();
 
 	const trigger = host.querySelector<HTMLElement>('[id="theater.layout"] .ui-select')!;
-	trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-	trigger.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-	trigger.click();
+	pressWithMouse(trigger);
 	flushSync();
 	const rows = [...document.querySelectorAll<HTMLElement>('.ui-select-item')];
 	expect(rows.map((one) => one.querySelector('.wrap') !== null)).toEqual([false, true, true]);

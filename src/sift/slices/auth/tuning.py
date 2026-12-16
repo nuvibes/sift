@@ -51,6 +51,7 @@ PIN_LOCKOUT_SECONDS = 300
 MAX_UNLOCK_FAILURES = 3
 
 VAULT_CONCEALMENT_KEY = "vault.concealment"
+VAULT_IDLE_KEY = "vault.lock_after_idle_minutes"
 SESSION_DAYS_KEY = "sessions.stay_signed_in_days"
 DEFAULT_SESSION_DAYS = 7
 _SECONDS_PER_DAY = 24 * 60 * 60

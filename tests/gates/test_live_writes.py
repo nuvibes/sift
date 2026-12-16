@@ -10,6 +10,7 @@ a writer narrowed back to the admins fails by name. A user given nothing is neve
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,7 +36,11 @@ pytestmark = [pytest.mark.gate, pytest.mark.integration]
 RECORD = Path(__file__).resolve().parent / "data" / "live_writes.json"
 
 #: Who hears a write, by the record's word: (an admin, a user given something, given nothing).
-REACH = {"admins+shared": (True, True, False)}
+REACH = {
+    "admins+shared": (True, True, False),
+    # Told only to whoever is shown the thing: the bench's guest is given a person, not it.
+    "admins+shown": (True, False, False),
+}
 
 Write = Callable[[], Awaitable[object]]
 
@@ -58,10 +63,13 @@ class LastWord(ChangeBus):
     """Keeps only a write's last announcement: an earlier one can be read before the write lands,
     as a delete's grants are forgotten, and told to everyone, before its row goes."""
 
-    def publish(self, audience: Audience, about: About) -> None:
+    def publish(
+        self, audience: Audience, about: About, *, picture: bool = False, now: float | None = None
+    ) -> None:
         for one in self._everyone():
             one.take(as_admin=True)
-        super().publish(audience, about)
+        self._held.clear()
+        super().publish(audience, about, picture=picture, now=now)
 
 
 @pytest.fixture
@@ -290,8 +298,12 @@ async def _listeners(
     )
 
 
-def _heard(about: About, *listening: Subscription) -> tuple[bool, ...]:
+def _heard(bus: ChangeBus, about: About, *listening: Subscription) -> tuple[bool, ...]:
+    """Who heard, once what is held for a user a change may not concern is due, as a beat does."""
     admin, *others = listening
+    due = time.monotonic() + 2 * changes.COALESCE_SECONDS
+    for one in others:
+        bus.mark_for(one.user_id, admin=False, now=due)
     return (
         about in admin.take(as_admin=True).about,
         *(about in one.take(as_admin=False).about for one in others),
@@ -313,9 +325,9 @@ async def test_every_write_reaches_whoever_the_record_says(
     wrong: list[str] = []
     for entry in _record():
         write = await WRITES[entry["write"]](bench)
-        _heard(About.LIBRARY, *listening)
+        _heard(bus, About.LIBRARY, *listening)
         await write()
-        heard = _heard(About(entry["subject"]), *listening)
+        heard = _heard(bus, About(entry["subject"]), *listening)
         if heard != REACH[entry["reach"]]:
             wrong.append(f"{entry['write']}: (admin, given something, given nothing) {heard}")
 
@@ -327,9 +339,9 @@ async def test_a_write_that_moved_nothing_tells_nobody(
 ) -> None:
     listening = await _listeners(bus, temp_db, access, bench)
     assert await bench.people.ensure_alias(bench.world.person, "Halla Nordquist") is not None
-    _heard(About.LIBRARY, *listening)
+    _heard(bus, About.LIBRARY, *listening)
 
     assert await bench.loops.rename("no-such-loop", "warmup") is None
     assert await bench.people.ensure_alias(bench.world.person, "Halla Nordquist") is None
 
-    assert _heard(About.LIBRARY, *listening) == (False, False, False)
+    assert _heard(bus, About.LIBRARY, *listening) == (False, False, False)

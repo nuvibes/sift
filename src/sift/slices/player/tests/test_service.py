@@ -8,6 +8,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.content.user_state import HEAT_BUCKETS
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.http import CSRF_HEADER_NAME
+from sift.kernel.jobs import JobState
 from sift.kernel.media import Accelerator, Encoder, choose_encoder
 from sift.kernel.wiring import HARDWARE, part_of_app
 from sift.slices.player import policy, tuning
@@ -24,6 +26,7 @@ from sift.slices.player.jobs import job_limits
 from sift.slices.player.service import (
     TRANSCODE,
     PlayerService,
+    SegmentUnavailable,
     byte_range,
     capped,
     master_playlist,
@@ -1475,3 +1478,49 @@ def test_a_curve_cannot_be_asked_for_a_file_the_viewer_cannot_see(
     sign_in(client, "guest", who="outsider")
 
     assert client.get(f"/api/assets/{asset_id}/replays").status_code == 404
+
+
+class _SegmentQueue:
+    """A queue whose one segment job never starts, as on a machine busy with others."""
+
+    def __init__(self) -> None:
+        self.asked: list[dict[str, Any]] = []
+        self.canceled: list[str] = []
+
+    async def enqueue(self, kind: str, payload: dict[str, Any], **given: Any) -> str:
+        self.asked.append(given)
+        return "job-1"
+
+    async def get(self, job_id: str) -> Any:
+        state = JobState.CANCELED if self.canceled else JobState.QUEUED
+        return SimpleNamespace(state=state, error=None)
+
+    async def cancel(self, job_id: str, **given: Any) -> list[str]:
+        self.canceled.append(job_id)
+        return [job_id]
+
+
+async def test_a_segment_nobody_waits_for_any_more_is_not_left_queued(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked twice it is one job, and when the last asker gives up the job goes with them, so
+    asking and leaving builds no queue of work at a waited-on priority."""
+    monkeypatch.setattr(tuning, "SEGMENT_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(tuning, "JOB_POLL_SECONDS", 0.01)
+    service = _service(Encoder.CPU, tmp_path)
+    queue = _SegmentQueue()
+    service._queue = cast("Any", queue)
+    asset = cast("Any", SimpleNamespace(id="a1"))
+    plan = policy.Plan(route=policy.Route.TRANSCODE, reason="", scale_height=720)
+
+    first = asyncio.create_task(service._produce(asset, index=3, plan=plan))
+    await asyncio.sleep(0.02)
+    assert queue.canceled == []
+    with pytest.raises(SegmentUnavailable):
+        await service._produce(asset, index=3, plan=plan)
+    # The first asker still waits, so the job stays.
+    assert queue.canceled == [] or first.done()
+    with pytest.raises(SegmentUnavailable):
+        await first
+    assert queue.canceled == ["job-1"]
+    assert all(one.get("dedupe") is True for one in queue.asked)

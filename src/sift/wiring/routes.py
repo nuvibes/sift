@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from sift import client
-from sift.kernel import lifecycle, wiring
+from sift.kernel import lifecycle, subprocess_confine, wiring
 from sift.kernel.access import Viewer
 from sift.kernel.db_repair_run import REPAIR, RepairRefused, RepairState
 from sift.kernel.serving import serve_file
@@ -125,6 +125,8 @@ def _health_detail(request: Request) -> dict[str, Any]:
         "slowest_work": slowest.worst(),
         # Ranked by the widest single read: a wide read is a fault in one statement.
         "widest_reads": widest.widest(),
+        # Tool runs that were to start confined and ran with Sift's own rights; None off Windows.
+        "confinement": subprocess_confine.readings(),
     }
 
 

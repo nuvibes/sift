@@ -3,6 +3,7 @@
  * server it is on; the one chosen last time is offered first and a new choice is remembered; the
  * join carries the chosen tunnel; and the form says where the files will land.
  */
+import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -187,18 +188,14 @@ async function filledIn(): Promise<HTMLElement> {
 	box.value = 'ABCD-EFGH';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	const trigger = where.querySelector('#swap-folder')!;
-	for (const type of ['pointerdown', 'pointerup'])
-		trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
-	(trigger as HTMLElement).click();
+	pressWithMouse(trigger);
 	flushSync();
 	const item = [...document.querySelectorAll('.ui-select-item-label')].find(
 		(one) => one.textContent?.trim() === 'Received'
 	);
 	expect(item, 'no folder labelled Received').toBeTruthy();
 	const row = item!.closest('.ui-select-item')!;
-	for (const type of ['pointerdown', 'pointerup'])
-		row.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
-	(row as HTMLElement).click();
+	pressWithMouse(row);
 	await settled();
 	return where;
 }

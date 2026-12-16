@@ -965,3 +965,26 @@ async def test_a_name_a_pack_adds_tells_every_admin_and_one_already_held_tells_n
     assert told == [(EVERY_ADMIN, About.LIBRARY)]
     assert not await store.add_alias(person_id, "Nadia V")
     assert told == [(EVERY_ADMIN, About.LIBRARY)]
+
+
+@pytest.mark.parametrize("member", [packs.MANIFEST, packs.VECTORS, f"{packs.PICTURES}/a.jpg"])
+def test_a_file_that_unpacks_to_far_more_than_it_holds_is_refused_unread(member: str) -> None:
+    buffer = BytesIO()
+    manifest = {
+        "format": packs.FORMAT,
+        "recognizer": "r",
+        "dimension": 1,
+        "people": [{"name": "A", "faces": [{"digest": "a"}]}],
+    }
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name, body in (
+            (packs.MANIFEST, json.dumps(manifest).encode()),
+            (packs.VECTORS, b"\0" * 4),
+            (f"{packs.PICTURES}/a.jpg", b"jpg"),
+        ):
+            bundle.writestr(name, b" " * (80 * 1024 * 1024) if name == member else body)
+    raw = buffer.getvalue()
+    assert len(raw) < 1024 * 1024
+
+    with pytest.raises(packs.PackError, match="unpacks to far more"):
+        packs.read(raw, expect_recognizer="r")

@@ -11,6 +11,7 @@ from sift.kernel.jobs import JobQueue, WorkerPool
 from sift.kernel.wiring import provide
 from sift.slices import backup, settings_hub
 from sift.wiring.built import Storage
+from sift.wiring.sign_in import open_front_door
 
 
 async def build_backup(
@@ -23,7 +24,14 @@ async def build_backup(
 ) -> None:
     """Snapshots of the database, given the pool so a restore can stop the workers for the swap."""
     service = backup.BackupService(
-        store.database, settings, hub.get_app, hub.apply, workers=pool, library=store.library
+        store.database,
+        settings,
+        hub.get_app,
+        hub.apply,
+        workers=pool,
+        library=store.library,
+        # The public address that came back is answered immediately, not at the next start.
+        on_restored=lambda: open_front_door(app, hub),
     )
     provide(app, backup.SERVICE, service)
     # The backup folder is a use of a granted folder, so the grant stays while the folder is chosen.

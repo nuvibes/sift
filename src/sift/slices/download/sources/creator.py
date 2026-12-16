@@ -5,29 +5,23 @@ Only a Person, never the site's own name, and best effort: no failure here costs
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
-import html as markup
 import json
-import re
 from typing import Any
 
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.hosts import source_host
+from sift.slices.download.sources.page_tags import Tag, tags
 from sift.slices.download.sources.registry import classify, match_site
 
 #: The file is already on disk; the name is a bonus, not worth stalling the queue.
 _TIME_LIMIT = 12.0
 
-_MAX_PAGE_BYTES = 4_000_000
-
-_LD_JSON = re.compile(
-    r'<script[^>]*\btype\s*=\s*["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-    re.IGNORECASE | re.DOTALL,
-)
-
-_META = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
-_OG_URL = re.compile(r"""\bproperty\s*=\s*["']og:url["']""", re.IGNORECASE)
-_CONTENT = re.compile(r"""\bcontent\s*=\s*(["'])(.*?)\1""", re.IGNORECASE | re.DOTALL)
+_READ = frozenset({"meta", "script"})
+_LD_JSON = "application/ld+json"
+#: What a tag read here holds in its own text; any other is passed over unread.
+_NAMING = ("ld+json", "og:url")
 
 #: An Article's author is a journalist, not the uploader a library files under.
 _MEDIA_TYPES = frozenset({"videoobject", "imageobject", "mediaobject", "audioobject"})
@@ -38,12 +32,13 @@ _CREATOR_KEYS = ("creator", "author", "uploader")
 _MAX_NAME = 64
 
 
-def _blocks(html: str) -> list[Any]:
+def _blocks(read: list[Tag]) -> list[Any]:
     """Every JSON-LD block on the page, parsed, in document order, with the unparseable dropped."""
     found: list[Any] = []
-    for match in _LD_JSON.finditer(html):
-        with contextlib.suppress(ValueError):
-            found.append(json.loads(match.group(1)))
+    for tag in read:
+        if tag.name == "script" and tag.attributes.get("type", "").strip().lower() == _LD_JSON:
+            with contextlib.suppress(ValueError):
+                found.append(json.loads(tag.body))
     return found
 
 
@@ -102,7 +97,8 @@ def _site_names(nodes: list[dict[str, Any]], url: str) -> set[str]:
 
 def creator_in_page(html: str, *, url: str) -> str | None:
     """The uploader's name from a page's schema.org metadata, else from its `og:url`, or None."""
-    nodes = [node for block in _blocks(html) for node in _flatten(block)]
+    read = tags(html, _READ, naming=_NAMING)
+    nodes = [node for block in _blocks(read) for node in _flatten(block)]
     forbidden = _site_names(nodes, url) if nodes else set()
     for node in nodes:
         if not (_types_of(node) & _MEDIA_TYPES):
@@ -114,16 +110,24 @@ def creator_in_page(html: str, *, url: str) -> str | None:
             if name.casefold() in forbidden:
                 continue
             return name
-    return creator_in_address(html, url=url)
+    return _creator_in_address(read, url=url)
 
 
 def creator_in_address(html: str, *, url: str) -> str | None:
     """The uploader named by the page's own `og:url` on the same Site, if its users are people."""
-    for tag in _META.findall(html):
-        content = _CONTENT.search(tag)
-        if _OG_URL.search(tag) is None or content is None:
+    return _creator_in_address(tags(html, _READ, naming=_NAMING), url=url)
+
+
+def _creator_in_address(read: list[Tag], *, url: str) -> str | None:
+    for tag in read:
+        content = tag.attributes.get("content")
+        if (
+            tag.name != "meta"
+            or tag.attributes.get("property", "").lower() != "og:url"
+            or content is None
+        ):
             continue
-        own = markup.unescape(content.group(2)).strip()
+        own = content.strip()
         asked = match_site(url)
         if asked is None or match_site(own) is not asked:
             return None
@@ -140,4 +144,4 @@ async def creator_of(url: str, *, proxy: str | None = None) -> str | None:
         return None
     if fetched.status_code != 200:
         return None
-    return creator_in_page(fetched.text[:_MAX_PAGE_BYTES], url=url)
+    return await asyncio.to_thread(creator_in_page, fetched.text, url=url)

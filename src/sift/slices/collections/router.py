@@ -694,7 +694,7 @@ async def tags_of_collection(
     await _require_collection(access, viewer, collection_id)
     return [
         TagOnCollection(id=row["id"], name=row["name"])
-        for row in await service.tags_of(collection_id)
+        for row in await service.tags_of(collection_id, viewer)
     ]
 
 
@@ -711,5 +711,5 @@ async def tag_collection(
     await service.tag(collection_id, body.tag_id, add=body.add)
     return [
         TagOnCollection(id=row["id"], name=row["name"])
-        for row in await service.tags_of(collection_id)
+        for row in await service.tags_of(collection_id, viewer)
     ]

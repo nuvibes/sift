@@ -2,7 +2,7 @@
 """The sign-in code: six digits from an authenticator app, asked away from the local network.
 
 RFC 6238 with the parameters every app reads: SHA-1, six digits, thirty seconds. The secret is
-sealed with the user's master key, so a copied database yields no codes without the password.
+sealed under the user's password, so a copied database yields no codes without it.
 """
 
 from __future__ import annotations

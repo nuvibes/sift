@@ -52,6 +52,15 @@ MANIFEST = "manifest.json"
 VECTORS = "vectors.bin"
 PICTURES = "pictures"
 
+#: What a file may unpack to: its fingerprints and pictures barely compress, so a file that
+#: claims far more than this is built to fill memory.
+_UNPACKED_FLOOR = 64 * 1024 * 1024
+_UNPACKED_PER_BYTE = 16
+
+TOO_LARGE = (
+    "This file unpacks to far more than a file of facial fingerprints holds, so it wasn't read."
+)
+
 
 class PackError(Exception):
     """A pack cannot be read, or does not belong here. The message is written to be shown, in the
@@ -174,7 +183,8 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
         raise PackError(NOT_ONE) from error
 
     with bundle:
-        manifest = _manifest(bundle)
+        unpacked = _Unpacked(bundle, most=max(_UNPACKED_FLOOR, _UNPACKED_PER_BYTE * len(raw)))
+        manifest = _manifest(unpacked)
         recognizer_name = str(manifest.get("recognizer") or "")
         if recognizer_name != expect_recognizer and not other_model:
             raise PackError(
@@ -190,7 +200,7 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
                 "This file doesn't say how its faces were measured, so it can't be read."
             )
 
-        block = bundle.read(VECTORS)
+        block = unpacked.read(VECTORS)
         stride = dimension * 4
         expected = sum(len(person.get("faces") or []) for person in manifest.get("people") or [])
         if len(block) != expected * stride:
@@ -209,7 +219,7 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
                         digest=digest,
                         quality=float(face.get("quality") or 0.0),
                         vector=recognize.unpack(block[offset : offset + stride]),
-                        picture=bundle.read(member) if member in held else None,
+                        picture=unpacked.read(member) if member in held else None,
                     )
                 )
                 offset += stride
@@ -234,9 +244,25 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
     )
 
 
-def _manifest(bundle: zipfile.ZipFile) -> dict[str, Any]:
+class _Unpacked:
+    """A pack's members read by name, refused once what they say they unpack to passes `most`."""
+
+    def __init__(self, bundle: zipfile.ZipFile, *, most: int) -> None:
+        self._bundle = bundle
+        self._left = most
+
+    def read(self, name: str) -> bytes:
+        size = self._bundle.getinfo(name).file_size
+        if size > self._left:
+            raise PackError(TOO_LARGE)
+        self._left -= size
+        # The reader stops at the size the member declares, so the declaration is the bound.
+        return self._bundle.read(name)
+
+
+def _manifest(unpacked: _Unpacked) -> dict[str, Any]:
     try:
-        payload = json.loads(bundle.read(MANIFEST))
+        payload = json.loads(unpacked.read(MANIFEST))
     except (KeyError, json.JSONDecodeError) as error:
         raise PackError(NOT_ONE) from error
     if not isinstance(payload, dict):

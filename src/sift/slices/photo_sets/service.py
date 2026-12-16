@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Repository, Viewer
+from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, telling
@@ -27,6 +28,7 @@ from sift.kernel.db_writer import (
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.sorting import sort_key
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import VIA_ARCHIVE, VIA_FOLDER, VIA_STASH_LIBRARY, Subject
 from sift.kernel.wiring import Part
 
@@ -151,12 +153,15 @@ INSERT INTO photo_set_tags (photo_set_id, tag_id, added_at) VALUES (?, ?, ?)
 ON CONFLICT(photo_set_id, tag_id) DO NOTHING
 """
 _UNSET_TAG = "DELETE FROM photo_set_tags WHERE photo_set_id = ? AND tag_id = ?"
-_TAGS_ON = """
+_TAGS_ON = splice(
+    """
 SELECT t.id, t.name
   FROM tags t JOIN photo_set_tags pst ON pst.tag_id = t.id
- WHERE pst.photo_set_id = ?
+ WHERE pst.photo_set_id = :subject AND {{SEEN}}
  ORDER BY COALESCE(t.name_sort, t.name), t.id
-"""
+""",
+    SEEN=tag_seen("t.id", "ts"),
+)
 
 #: What makes a second pass over a folder idempotent.
 _BY_FOLDER = "SELECT * FROM photo_sets WHERE folder_id = ? LIMIT 1"
@@ -595,9 +600,11 @@ class PhotoSetService:
             else:
                 await connection.execute(_UNSET_TAG, (photo_set_id, tag_id))
 
-    async def tags_on(self, photo_set_id: str) -> list[Row]:
-        """The tags on one, by name."""
-        return await self._db.fetch_all(_TAGS_ON, (photo_set_id,))
+    async def tags_on(self, photo_set_id: str, viewer: Viewer | None = None) -> list[Row]:
+        """The tags on one this viewer is shown, by name."""
+        return await self._db.fetch_all(
+            _TAGS_ON, {"subject": photo_set_id} | tag_seen_binds(viewer)
+        )
 
     async def from_folder(
         self, folder_id: str, name: str, asset_ids: Sequence[str]

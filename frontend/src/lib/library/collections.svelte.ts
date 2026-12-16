@@ -7,6 +7,7 @@ import { recorded } from '$lib/library/changes.svelte';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import { FIELDS } from '$lib/search/search.svelte';
 import type { components } from '$lib/api/schema';
+import type { ReadonlyURL } from '$app/state';
 import { ENTITY_OPINION_SORTS, UNIVERSAL_SORTS } from '$lib/grid/sort-state.svelte';
 import { asked } from '$lib/grid/anchor';
 import { fillHeld, type CardPaging } from '$lib/grid/cards.svelte';
@@ -20,7 +21,7 @@ export type Collection = components['schemas']['CollectionSummary'];
 export type CollectionItem = components['schemas']['CollectionItem'];
 
 /** The address's filters as a collection's contents take them: the words and every field. */
-export function contentsAsked(url: URL): Record<string, string[]> {
+export function contentsAsked(url: ReadonlyURL): Record<string, string[]> {
 	const asked: Record<string, string[]> = {};
 	for (const name of ['q', ...FIELDS]) {
 		const values = url.searchParams.getAll(name).filter((value) => value.trim());

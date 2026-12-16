@@ -3,13 +3,16 @@
 
 from __future__ import annotations
 
-LOCK_AFTER_IDLE_KEY = "vault.lock_after_idle_minutes"
+from sift.slices.auth import VAULT_IDLE_KEY
+
+LOCK_AFTER_IDLE_KEY = VAULT_IDLE_KEY
 LOCK_ON_BLUR_KEY = "vault.lock_on_blur"
 LOCK_ON_LAUNCH_KEY = "vault.lock_on_launch"
 LOCK_ON_CLOSE_KEY = "vault.lock_on_close"
 """The lock triggers, by the names their values are stored under. Read by the screen, which is what
 arms them: a timer and a tab event live in the browser, and what they do when they fire is ask the
-server to lock, so the closing is real even though the noticing is not."""
+server to lock. The idle one is also kept by the server, which shuts Hidden on a session that has
+made no request for that long, so a browser that went to sleep cannot leave it open."""
 
 APP_LOCK_ENABLED_KEY = "vault.app_lock_enabled"
 APP_LOCK_AFTER_IDLE_KEY = "vault.app_lock_after_idle_minutes"

@@ -223,18 +223,18 @@ export class WallOrder {
 	 */
 	async choose(next: string): Promise<void> {
 		if (next === RANDOM || next === RESHUFFLE) {
-			const url = new URL(address.url);
+			const url = new URL(address.url.href);
 			url.searchParams.set('sort', RANDOM);
 			url.searchParams.set('seed', String(mintSeed()));
 			// A page number means nothing in an arrangement that did not exist a moment ago.
 			url.searchParams.delete('offset');
-			await goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+			await goto(url, { replace: true, reset: false });
 			gridSort.set(RANDOM);
 			return;
 		}
 		gridSort.set(next);
 		if (!address.url.searchParams.has('sort') && !address.url.searchParams.has('seed')) return;
-		const url = new URL(address.url);
+		const url = new URL(address.url.href);
 		// The shuffle goes with the order that replaced it.
 		url.searchParams.delete('seed');
 		/* Where the address carries the legacy spelling of a search by meaning, the search is kept by
@@ -242,6 +242,6 @@ export class WallOrder {
 		if (url.searchParams.get('sort') === RELEVANCE_BY_MEANING) url.searchParams.set('meaning', '1');
 		url.searchParams.delete('sort');
 		url.searchParams.delete('offset');
-		void goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(url, { replace: true, reset: false });
 	}
 }

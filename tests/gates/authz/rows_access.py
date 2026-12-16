@@ -56,6 +56,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/users/{user_id}/sign-out"): Case(
         Policy.ADMIN, params={"user_id": A_GUEST_USER}
     ),
+    # Every other session ends, so the users the rest of the matrix signs in as would too.
+    ("POST", "/api/auth/sign-out-everyone"): Case(Policy.ADMIN, destructive=True),
     ("POST", "/api/auth/users"): Case(Policy.ADMIN),
     ("POST", "/api/auth/users/generate"): Case(Policy.ADMIN),
     # Renaming acts on the caller's OWN user, so it is open to every user ("you, or an admin").

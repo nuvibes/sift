@@ -1,4 +1,5 @@
 /* What the Browse address ASKS, as against where in the answer it stands. */
+import type { ReadonlyURLSearchParams } from '$app/state';
 import { ANCHOR, NEAR } from '$lib/grid/anchor';
 
 /** Parameters that say where the wall is, never what it is asked. */
@@ -6,7 +7,7 @@ const POSITION: readonly string[] = [ANCHOR, NEAR];
 
 /** Every parameter but the position and the ones named in `also`. */
 export function questionIn(
-	params: URLSearchParams,
+	params: ReadonlyURLSearchParams,
 	also: readonly string[] = []
 ): Record<string, string> {
 	return Object.fromEntries(
@@ -26,7 +27,7 @@ const PLACE: readonly string[] = [...POSITION, 'offset'];
 
 /** The address with its words, its filters or both taken off; `also` names neither (the explorer). */
 export function cleared(
-	params: URLSearchParams,
+	params: ReadonlyURLSearchParams,
 	take: { words: boolean; filters: boolean },
 	also: readonly string[] = []
 ): URLSearchParams {

@@ -4,7 +4,7 @@
  */
 
 import { replaceState } from '$app/navigation';
-import { navigating, page } from '$app/state';
+import { navigating, page, type ReadonlyURL } from '$app/state';
 
 import { noteAddress } from '$lib/shell/navigation.svelte';
 
@@ -25,7 +25,7 @@ function leaving(): boolean {
 }
 
 /** The address as the BROWSER has it: `page.url` stays at arrival after a `replaceState`. */
-function inTheBar(url: URL): URL {
+function inTheBar(url: ReadonlyURL): ReadonlyURL {
 	try {
 		const live = new URL(window.location.href);
 		return live.pathname === url.pathname ? live : url;
@@ -35,7 +35,7 @@ function inTheBar(url: URL): URL {
 }
 
 /** Read ONCE, when the screen first settles; `near` counts only beside a `from`. */
-export function anchorIn(url: URL): Anchor | null {
+export function anchorIn(url: ReadonlyURL): Anchor | null {
 	const from = url.searchParams.get(ANCHOR);
 	if (!from) return null;
 	return { from, near: offsetIn(url.searchParams.get(NEAR)) };
@@ -50,48 +50,55 @@ function offsetIn(raw: string | null): number | null {
  * Written once the page has landed; a row with no id is not written. `path` is captured at mount.
  */
 export function rememberAnchor(
-	url: URL,
+	url: ReadonlyURL,
 	path: string,
 	id: string | null | undefined,
 	near: number
 ): void {
 	if (url.pathname !== path || !id || leaving()) return;
 	const now = inTheBar(url);
-	const wanted = new URL(now);
+	const wanted = new URL(now.href);
 	wanted.searchParams.set(ANCHOR, id);
 	if (Number.isInteger(near) && near >= 0) wanted.searchParams.set(NEAR, String(near));
 	else wanted.searchParams.delete(NEAR);
 	// A write to where you already are still costs a history entry.
 	if (wanted.href === now.href) return;
-	write(wanted);
+	void write(wanted);
 }
 
-export function forgetAnchor(url: URL, path: string): void {
+export function forgetAnchor(url: ReadonlyURL, path: string): void {
 	if (url.pathname !== path || leaving()) return;
 	const now = inTheBar(url);
 	if (!now.searchParams.has(ANCHOR) && !now.searchParams.has(NEAR)) return;
-	const wanted = new URL(now);
+	const wanted = new URL(now.href);
 	wanted.searchParams.delete(ANCHOR);
 	wanted.searchParams.delete(NEAR);
-	write(wanted);
+	void write(wanted);
 }
 
-/** Not a navigation; `page.url` never moves, so the recorder (`noteAddress`) is told directly. */
-function write(wanted: URL): void {
-	replaceState(here(wanted), page.state);
-	recordOnEntry();
+/**
+ * Not a navigation; `page.url` never moves, so the recorder (`noteAddress`) is told directly. The
+ * router writes the entry once its promise settles, so the stamp is corrected after that.
+ */
+async function write(wanted: URL): Promise<void> {
 	noteAddress(wanted);
+	await replaceState(here(wanted), page.state);
+	recordOnEntry();
 }
 
-const ROUTERS_RECORD = 'sveltekit:pageurl';
+const ROUTERS_RECORD = 'sveltekit:metadata';
 
-/** SvelteKit stamps the entry with the stale `page.url`; this copies the bar into the stamp. */
+/**
+ * SvelteKit stamps a shallow entry with the stale `page.url` (`pageUrl`); this copies the bar into
+ * the stamp. Entries without one are the router's own navigations and are left alone.
+ */
 function recordOnEntry(): void {
 	try {
 		const kept = history.state as Record<string, unknown> | null;
-		if (!kept || !(ROUTERS_RECORD in kept)) return;
+		const record = kept?.[ROUTERS_RECORD];
+		if (!kept || typeof record !== 'object' || record === null || !('pageUrl' in record)) return;
 		history.replaceState(
-			{ ...kept, [ROUTERS_RECORD]: window.location.href },
+			{ ...kept, [ROUTERS_RECORD]: { ...record, pageUrl: window.location.href } },
 			'',
 			window.location.href
 		);

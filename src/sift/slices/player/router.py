@@ -18,9 +18,8 @@ from typing import Annotated, Literal, cast, get_args
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import Field
-from starlette.background import BackgroundTask
 
-from sift.kernel import lanes, places, places_served, wiring
+from sift.kernel import lanes, places, places_kept, places_served, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import PLAYED
 from sift.kernel.client import Client, client_of
@@ -29,7 +28,9 @@ from sift.kernel.content.user_state import HEAT_BUCKETS, resume_minimum_ms, resu
 from sift.kernel.db import Database
 from sift.kernel.front_door import came_from_outside
 from sift.kernel.http import is_local_request
+from sift.kernel.ingress import media_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, registered_families
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import Family
 from sift.kernel.media_sources import CopiesAway, MissingAsset, NoReadableCopy, resolve
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
@@ -188,7 +189,7 @@ async def plan_playback(
     )
     del settings  # the plan needs none of it; kept explicit so the dependency is not re-added
 
-    plan = await _unread(request, content, asset, plan)
+    plan = await _unread(request, content, asset, plan, viewer)
     _say_planned(asset, capabilities, client, plan, fallback=fallback)
 
     base = f"/api/assets/{asset_id}"
@@ -201,7 +202,8 @@ async def plan_playback(
     return PlaybackPlan(
         route=plan.route.value,
         reason=plan.reason,
-        copy_kind=copy.value if copy is not None else None,
+        # Only while the copy is what plays, so it says nothing of who else played the file.
+        copy_kind=copy.value if copy is not None and plan.route is policy.Route.REMUX else None,
         url=url,
         scale_height=plan.scale_height,
         projected_realtime=plan.projected_realtime,
@@ -295,13 +297,17 @@ def _client_of(capabilities: Capabilities) -> policy.ClientCapabilities:
 
 
 async def _unread(
-    request: Request, content: ContentStore, asset: Asset, plan: policy.Plan
+    request: Request, content: ContentStore, asset: Asset, plan: policy.Plan, viewer: Viewer
 ) -> policy.Plan:
     # An unread file is read now, ahead of the queue, unless the read already failed.
     if plan.route is policy.Route.UNREAD:
         given_up = await content.verdict_of(asset.id, VerdictProduct.PROBE)
         if given_up is not None and not given_up.transient:
-            plan = replace(plan, reason=f"Sift could not read this file: {given_up.reason}")
+            # A tool's own words can name a path: only an admin reads them.
+            said = (
+                given_up.reason if viewer.is_admin else why_left_out(given_up.code, given_up.reason)
+            )
+            plan = replace(plan, reason=f"Sift could not read this file: {said}")
         else:
             await _read(request, asset.id)
     return plan
@@ -402,9 +408,16 @@ async def local_file(
     asset = await access.open_asset(viewer, asset_id)
     if asset is None:
         raise await refuse_one(access, viewer, asset_id, _missing)
+    await _may_take_it_out(request, viewer)
     located = await access.locate(viewer, asset.id)
     if located is None:
         raise _missing()
+    # The name on disk is an admin's; anybody else is told the name it was imported under.
+    filename = (
+        located.name
+        if viewer.is_admin
+        else media_name(asset.original_filename or located.name, located)
+    )
 
     # A file that says where it was made is never dragged as it is: the shell fetches `outgoing`.
     try:
@@ -415,7 +428,7 @@ async def local_file(
         raise _missing() from None
     if unplaced is not None:
         return LocalFile(
-            filename=located.name,
+            filename=filename,
             size_bytes=unplaced,
             holds_a_place=True,
         )
@@ -427,10 +440,22 @@ async def local_file(
         path=str(located) if local and viewer.is_admin else None,
         # A network share reachable from both machines saves copying the file across.
         shared_path=_machine_independent(located) if viewer.is_admin else None,
-        # The name on disk, as the person would find it in their folders.
-        filename=located.name,
+        filename=filename,
         size_bytes=asset.size_bytes,
     )
+
+
+#: The words save to device refuses with, so a drag and Copy image say the same.
+SAVING_TURNED_OFF = "saving to your device is turned off"
+_SAVE_TO_DEVICE_KEY = "guests.can_save_to_device"
+
+
+async def _may_take_it_out(request: Request, viewer: Viewer) -> None:
+    """A file leaves Sift for a guest only while saving to their device is turned on."""
+    if viewer.is_admin:
+        return
+    if not await part_of(request, SETTINGS_HUB).get_app(_SAVE_TO_DEVICE_KEY):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, SAVING_TURNED_OFF)
 
 
 def _cannot_take_the_place_out() -> HTTPException:
@@ -450,9 +475,11 @@ async def outgoing(
 ) -> Response:
     """The file as it may leave Sift: its own bytes, or a copy with every location taken out.
 
-    What a drag out and Copy image fetch; same authority as `stream`.
+    What a drag out and Copy image fetch; same authority as `stream`, and for a guest only while
+    saving to their device is turned on.
     """
     asset = await _open(access, viewer, asset_id)
+    await _may_take_it_out(request, viewer)
     path = await access.locate(viewer, asset.id)
     if path is None or not await on_serving_thread(path.is_file):
         raise _missing()
@@ -463,20 +490,8 @@ async def outgoing(
         except places.CannotRemovePlaces as refusal:
             raise _cannot_take_the_place_out() from refusal
         return FileResponse(path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
-    try:
-        unplaced = await on_serving_thread(
-            places.remove_places, path, wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
-        )
-    except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
-    if unplaced is None:
-        return FileResponse(path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
-    return FileResponse(
-        unplaced,
-        media_type=media_type,
-        headers=dict(_CACHE_PRIVATE),
-        background=BackgroundTask(places.discard, unplaced),
-    )
+    unplaced = await _the_copy(request, path)
+    return FileResponse(unplaced or path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
 
 
 @router.head("/assets/{asset_id}/outgoing", include_in_schema=False)
@@ -523,7 +538,6 @@ async def stream(
     blanks, copy = (None, None) if viewer.is_admin else await _unplaced(request, path, stat)
     if copy is not None:
         path, stat = copy, await on_serving_thread(copy.stat)
-    done = None if copy is None else BackgroundTask(places.discard, copy)
 
     size = stat.st_size
     raw_range = request.headers.get("range")
@@ -555,11 +569,8 @@ async def stream(
                 status_code=status.HTTP_200_OK,
                 headers=headers,
                 media_type=media_type,
-                background=done,
             )
-        return StreamingResponse(
-            sent(whole), media_type=media_type, headers=headers, background=done
-        )
+        return StreamingResponse(sent(whole), media_type=media_type, headers=headers)
 
     span = capped(span, raw_range, tuning.MAX_OPEN_RANGE_BYTES)
     headers["Content-Range"] = span.content_range
@@ -569,7 +580,6 @@ async def stream(
         status_code=status.HTTP_206_PARTIAL_CONTENT,
         media_type=media_type,
         headers=headers,
-        background=done,
     )
 
 
@@ -589,11 +599,10 @@ async def _unplaced(
 
 
 async def _the_copy(request: Request, path: Path) -> Path | None:
-    """The door's copy of a file whose places cannot be blanked at its own length; None when it
-    turned out to hold none."""
+    """The door's kept copy of a file with its places taken out; None when it holds none."""
     try:
         return await on_serving_thread(
-            places.remove_places, path, wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
+            places_kept.kept_copy, path, wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
         )
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal

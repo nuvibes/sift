@@ -2,6 +2,7 @@
  * by the panel and the bar's chips, and following preferences without a reload. */
 
 import { SvelteMap } from 'svelte/reactivity';
+import type { ReadonlyURLSearchParams } from '$app/state';
 import type { ApiPath } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { appearance } from '$lib/theme/appearance.svelte';
@@ -669,7 +670,10 @@ function declared(key: string, subject?: Subject): Facet | undefined {
 }
 
 /** The facet parameters in an address for this noun; repeats stay repeats. */
-export function facetParams(subject: Subject, params: URLSearchParams): Record<string, string[]> {
+export function facetParams(
+	subject: Subject,
+	params: ReadonlyURLSearchParams
+): Record<string, string[]> {
 	const wanted: Record<string, string[]> = {};
 	for (const key of facetKeys(subject)) {
 		const held = params.getAll(key).filter((one) => one.trim() !== '');

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access.filter_parts import AGE_YEARS, HEIGHT_BAND, ConstraintError
 from sift.kernel.access.sites import SITE_CONCEALED
+from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
 
 
@@ -84,12 +85,31 @@ def _presence(condition: str) -> EntityFacet:
     return EntityFacet(value=value, narrow=value + " IN (SELECT value FROM json_each({}))")  # noqa: S608
 
 
-def _tag_shown(tag: str, held: str) -> str:
-    """Whether this viewer is shown the tag `tag`; `held` names the lookup's alias."""
+def tag_seen(tag: str, held: str) -> str:
+    """Whether this viewer is shown the tag whose id is `tag`, as the Tags wall lists it: an admin
+    every tag, anybody else one on a file they may see; and none they put in Hidden while it is
+    shut. `held` prefixes the lookups' aliases. Binds `:viewer`, `:is_admin`, `:reveal` and
+    `:reveal_named` (`tag_seen_binds`)."""
     return (
-        f"(:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM tag_user_state {held}"  # noqa: S608
-        f" WHERE {held}.tag_id = {tag} AND {held}.user_id = :viewer AND {held}.hidden = 1))"
+        f"((:is_admin = 1 OR {tag} IN (SELECT {held}c.object_id"  # noqa: S608
+        f" FROM viewer_entity_counts {held}c WHERE {held}c.user_id = :viewer"
+        f" AND {held}c.kind = 'tag'"
+        f" AND {held}c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE {held}c.concealed END > 0))"
+        f" AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM tag_user_state {held}"
+        f" WHERE {held}.tag_id = {tag} AND {held}.user_id = :viewer AND {held}.hidden = 1)))"
     )
+
+
+def tag_seen_binds(viewer: Viewer | None) -> dict[str, object]:
+    """What `tag_seen` binds for this viewer; no viewer is an admin's read."""
+    if viewer is None:
+        return {"viewer": None, "is_admin": 1, "reveal": 1, "reveal_named": 1}
+    return {
+        "viewer": viewer.id,
+        "is_admin": int(viewer.is_admin),
+        "reveal": int(reveals_existence(viewer)),
+        "reveal_named": int(viewer.show_hidden),
+    }
 
 
 def _own_tags(table: str, key: str, alias: str) -> EntityFacet:
@@ -99,7 +119,7 @@ def _own_tags(table: str, key: str, alias: str) -> EntityFacet:
     def tagged(link: str) -> str:
         return (
             f"EXISTS (SELECT 1 FROM {table} {link} WHERE {link}.{key} = {alias}.id"  # noqa: S608
-            f" AND {_tag_shown(link + '.tag_id', link + 'h')})"
+            f" AND {tag_seen(link + '.tag_id', link + 'h')})"
         )
 
     return EntityFacet(
@@ -109,7 +129,7 @@ def _own_tags(table: str, key: str, alias: str) -> EntityFacet:
         joins=(
             "\n  JOIN (SELECT 1 AS k UNION ALL SELECT 0) fxk"
             f"\n  LEFT JOIN {table} fxjt ON fxk.k = 1 AND fxjt.{key} = {alias}.id"
-            "\n  LEFT JOIN tags fxt ON fxt.id = fxjt.tag_id AND " + _tag_shown("fxt.id", "fxth")
+            "\n  LEFT JOIN tags fxt ON fxt.id = fxjt.tag_id AND " + tag_seen("fxt.id", "fxth")
         ),
         narrow=(
             "EXISTS (SELECT 1 FROM json_each({}) nv WHERE"  # noqa: S608

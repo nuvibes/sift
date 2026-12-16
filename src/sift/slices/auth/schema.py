@@ -9,7 +9,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.migrations import column_exists
 
 SESSIONS_COMPONENT = "sessions"
-SESSIONS_VERSION = 5
+SESSIONS_VERSION = 6
 
 
 # `locked_at` makes the lock the server's; `unlock_failures` caps PIN guesses per session.
@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   device_id       TEXT,
   client_kind     TEXT,
   home_only       INTEGER NOT NULL DEFAULT 0,
-  proved_at       INTEGER NOT NULL DEFAULT 0
+  proved_at       INTEGER NOT NULL DEFAULT 0,
+  outside         INTEGER NOT NULL DEFAULT 0
 )
 """
 
@@ -92,6 +93,9 @@ _ADD_DEVICE = (
     ("client_kind", "ALTER TABLE sessions ADD COLUMN client_kind TEXT"),
 )
 
+# `outside`: begun from outside the local network, for the list of devices.
+_ADD_OUTSIDE = (("outside", "ALTER TABLE sessions ADD COLUMN outside INTEGER NOT NULL DEFAULT 0"),)
+
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id)",
     "CREATE INDEX IF NOT EXISTS ix_sessions_expires ON sessions(expires_at)",
@@ -120,6 +124,8 @@ async def initialize_sessions(connection: Connection, on_disk: int) -> None:
         await connection.execute(_KEEP_ADMINS_HOME)
     if on_disk < 5:
         await connection.execute(_CREATE_FAILED)
+    if 0 < on_disk < 6:
+        await _add_missing(connection, _ADD_OUTSIDE)
 
 
 register_schema_initializer(

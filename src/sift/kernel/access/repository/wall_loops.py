@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.default_covers import LOOP_ART_MARKS
+from sift.kernel.access.entity_facets import tag_seen
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.repository.walls import _cut, _filtered, _position, _wall
 from sift.kernel.access.visibility import (
@@ -128,10 +130,7 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
        EXISTS (SELECT 1 FROM derivatives d
                 WHERE d.asset_id = a.id AND d.kind = 'thumb'
                   AND json_extract(d.params, '$.at_ms') = l.start_ms) AS has_still,
-       (SELECT group_concat(ordered.mark, '|') FROM (
-          SELECT d.kind || ':' || COALESCE(d.content_hash, '') AS mark
-            FROM derivatives d WHERE d.asset_id = a.id ORDER BY d.kind, d.params
-        ) ordered) AS art_marks,
+       {{ART_MARKS}} AS art_marks,
        -- The LOOP's own tags, as one string. A Loop can be tagged in its own right, and a write
        -- with no read is indistinguishable from a write that did not happen.
        --
@@ -141,7 +140,7 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
        (SELECT group_concat(ordered.mark, char(31)) FROM (
           SELECT t.id || char(30) || t.name AS mark
             FROM tags t JOIN loop_tags lt ON lt.tag_id = t.id
-           WHERE lt.loop_id = l.id ORDER BY t.name
+           WHERE lt.loop_id = l.id AND {{TAG_SEEN}} ORDER BY t.name
         ) ordered) AS own_tags,
        CASE WHEN EXISTS (SELECT 1 FROM viewer_assets cv WHERE cv.asset_id = l.asset_id AND cv.user_id = :viewer AND (:reveal_named = 1 OR cv.concealed = 0)) THEN 1 ELSE 0 END AS showable,
        -- The scoped total, over the whole result rather than over the page. See the tag query.
@@ -205,6 +204,8 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
     CONCEALED_BY_THIS_FILE=CONCEALED_BY_THIS_FILE,
     TAGGED=_TAGGED,
     LOOP_SHOWN=loop_shown("l"),
+    TAG_SEEN=tag_seen("t.id", "ts"),
+    ART_MARKS=LOOP_ART_MARKS.format(loop="l"),
 )
 _LOOPS_HEAD, _LOOPS_ACCESS = _cut(_VISIBLE_LOOPS, "_VISIBLE_LOOPS")
 #: The loops wall in pieces. The one of the five with no ROW filter seam (a Loop has no facets

@@ -30,7 +30,7 @@ _NO_MEMORY_STATUS = 0xC0000017
 
 def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None = None) -> Any:
     """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION` with `KILL_ON_JOB_CLOSE` set, and the memory limit
-    and the most processes the job may hold at once with it when there are such."""
+    and the most processes the job may hold together with it when there are such."""
     import ctypes
     from ctypes import wintypes
 

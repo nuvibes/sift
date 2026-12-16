@@ -743,7 +743,8 @@ export interface paths {
          * Outgoing
          * @description The file as it may leave Sift: its own bytes, or a copy with every location taken out.
          *
-         *     What a drag out and Copy image fetch; same authority as `stream`.
+         *     What a drag out and Copy image fetch; same authority as `stream`, and for a guest only while
+         *     saving to their device is turned on.
          */
         get: operations["outgoing_api_assets__asset_id__outgoing_get"];
         put?: never;
@@ -1134,6 +1135,8 @@ export interface paths {
         /**
          * Password Again
          * @description Give the password again on this session, so what asks for it goes through for a while.
+         *
+         *     The session moves to a new token: the new CSRF token is in the `Sift-Csrf` header.
          */
         post: operations["password_again_api_auth_again_post"];
         delete?: never;
@@ -1469,6 +1472,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sign-out-everyone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everyone
+         * @description End every session but this one, every invite link and every open Hidden.
+         */
+        post: operations["sign_out_everyone_api_auth_sign_out_everyone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/status": {
         parameters: {
             query?: never;
@@ -1771,6 +1794,10 @@ export interface paths {
         /**
          * Restore
          * @description Put a backup back, proving first that it is one and that this Sift can read it.
+         *
+         *     The library that came back keeps the restoring admin signed in as they are now, with their
+         *     present password, PIN and sign-in code; every other session and invite link from the backup's
+         *     day is ended, and Hidden is shut.
          */
         post: operations["restore_api_backup_restore_post"];
         delete?: never;
@@ -11549,63 +11576,96 @@ export interface components {
         };
         /** Body_import_library_api_libraries_import_post */
         Body_import_library_api_libraries_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Name */
             name: string;
         };
         /** Body_import_pack_api_faces_packs_import_post */
         Body_import_pack_api_faces_packs_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_upload_api_capture_import_file_post */
         Body_import_upload_api_capture_import_file_post: {
             /** Dest Folder Id */
             dest_folder_id?: string | null;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Screenshot Of */
             screenshot_of?: string | null;
         };
         /** Body_recap_video_api_insights_recaps__recap_id__video_post */
         Body_recap_video_api_insights_recaps__recap_id__video_post: {
-            /** Frames */
+            /**
+             * Frames
+             * Format: binary
+             */
             frames: string;
         };
         /** Body_restore_api_backup_restore_post */
         Body_restore_api_backup_restore_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_collection_cover_api_collections__collection_id__cover_picture_post */
         Body_upload_collection_cover_api_collections__collection_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_person_cover_api_people__person_id__cover_picture_post */
         Body_upload_person_cover_api_people__person_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_photo_set_cover_api_photo_sets__photo_set_id__cover_picture_post */
         Body_upload_photo_set_cover_api_photo_sets__photo_set_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_site_cover_api_sites__site_id__cover_picture_post */
         Body_upload_site_cover_api_sites__site_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_song_cover_api_songs__song_id__cover_picture_post */
         Body_upload_song_cover_api_songs__song_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_tag_cover_api_tags__tag_id__cover_picture_post */
         Body_upload_tag_cover_api_tags__tag_id__cover_picture_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**
@@ -20819,6 +20879,11 @@ export interface components {
             kind: string;
             /** Last Seen */
             last_seen: number;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /** Since */
             since: number;
         };
@@ -26044,6 +26109,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    sign_out_everyone_api_auth_sign_out_everyone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

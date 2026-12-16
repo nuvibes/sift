@@ -4,12 +4,12 @@
 	 * WHY NOT FRAMED: this route draws nothing at all.
 	 */
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
+	import { page, type ReadonlyURLSearchParams } from '$app/state';
 	import { enterAsset } from '$lib/player/asset-view';
 	import { isFirstScreen } from '$lib/shell/navigation.svelte';
 
 	/* A moment out of the address, or nothing. */
-	function momentFromAddress(query: URLSearchParams, name = 't'): number | null {
+	function momentFromAddress(query: ReadonlyURLSearchParams, name = 't'): number | null {
 		const raw = query.get(name);
 		if (raw === null) return null;
 		const ms = Number(raw);

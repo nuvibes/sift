@@ -212,6 +212,8 @@ def _fold(
 ) -> MutableMapping[str, Any]:
     """At Normal, a line the job's summary already says is dropped, and a per-file line counted."""
     event = event_dict.get("event")
+    if _door_seen and time.monotonic() - _door_checked[0] >= 1.0:
+        say_door_counts()
     if event in COUNTED_PER_BATCH:
         cost = _JOB_COST.get()
         if cost is not None:
@@ -374,7 +376,56 @@ def security_event(kind: str, **fields: Any) -> None:
     global _security_log
     if _security_log is None:
         _security_log = get_logger("sift.security")
+    if kind.startswith(_DOOR):
+        say_door_counts()
+        if not _door_first(kind, str(fields.get("caller", ""))):
+            return
     _security_log.warning(f"security.{kind}", **fields)
+
+
+#: Refusals at the door arrive as fast as anybody sends them, so each kind and caller is written
+#: once, then counted, and its count written at most once a window.
+_DOOR = "door."
+DOOR_EVERY_SECONDS = 60.0
+#: Callers past this many in one window are counted together, so the tally stays small.
+DOOR_MOST_CALLERS = 4096
+_door_seen: dict[tuple[str, str], list[float]] = {}
+_door_lock = threading.Lock()
+_door_checked = [0.0]
+
+
+def _door_first(kind: str, caller: str) -> bool:
+    """Whether this refusal opens its window, and so is written now; else it is counted."""
+    with _door_lock:
+        if (kind, caller) not in _door_seen and len(_door_seen) >= DOOR_MOST_CALLERS:
+            caller = "many"
+        held = _door_seen.get((kind, caller))
+        if held is None:
+            _door_seen[(kind, caller)] = [0, time.monotonic()]
+            return True
+        held[0] += 1
+        return False
+
+
+def say_door_counts(*, every: float = DOOR_EVERY_SECONDS) -> None:
+    """One line per kind and caller refused again since its window opened, once it has closed."""
+    now = _door_checked[0] = time.monotonic()
+    said: list[tuple[str, str, int, float]] = []
+    with _door_lock:
+        for key, (count, began) in list(_door_seen.items()):
+            if now - began < every:
+                continue
+            if count:
+                said.append((*key, int(count), now - began))
+                _door_seen[key] = [0, now]
+            else:
+                del _door_seen[key]
+    if said and _security_log is not None:
+        for kind, caller, count, seconds in said:
+            fields = {"caller": caller} if caller else {}
+            _security_log.warning(
+                f"security.{kind}", repeated=count, seconds=round(seconds), **fields
+            )
 
 
 def user_safe_message(error: Exception) -> str:

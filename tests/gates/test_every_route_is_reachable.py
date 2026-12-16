@@ -62,12 +62,6 @@ NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
         "GET",
         "/api/assets/{asset_id}/hls/{segment}",
     ): "the segments behind those playlists, listed by them",
-    # --- Not the browser client at all.
-    ("GET", "/api/assets/{asset_id}/local-file"): (
-        "the DESKTOP SHELL asks this, not the page: it is how a drag-out finds the file to hand "
-        "Windows. The page only ever passes an asset id, which is the security property the bridge "
-        "is built on: a page that could name a path could name any path"
-    ),
     # `DELETE /api/assets/{asset_id}` is not excused: the entity walls delete through
     # `/${kind}/${id}`, which the wildcard rule reads as reaching it.
 }

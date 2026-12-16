@@ -207,6 +207,8 @@ def _settled(proxy: ToolProxy, address: str, connections: int) -> public_net.Tra
         ("::1", False),
         ("::ffff:127.0.0.1", False),
         ("fe80::1", False),
+        ("fec0::1", False),
+        ("feff::1", False),
         ("0.0.0.0", False),  # noqa: S104 (an address judged, not bound)
         ("224.0.0.1", False),
         ("not-an-ip", False),

@@ -144,8 +144,15 @@ def test_an_unsigned_build_carries_no_manifest(
 
     monkeypatch.setattr(release, "sign", sign)
 
-    argv = ["--skip-vendor", *(["--no-sign"] if unsigned else [])]
-    assert release.main(argv) == 0
+    ran: list[list[str]] = []
+    monkeypatch.setattr(release, "run", lambda command, **_given: ran.append(command) or "")
+    monkeypatch.setattr(release, "fetch_vendor", lambda: ran.append(["fetch_vendor"]))
+    monkeypatch.setattr(release, "_names", lambda _what: "a" * 40)
+
+    assert release.main(["--skip-vendor", "--no-sign"] if unsigned else []) == 0
+    # A signed build installs both workspaces from their lockfiles and checks every tool first.
+    locked = ["npm", "ci", "--no-audit", "--no-fund"]
+    assert ran == ([] if unsigned else [locked, locked, ["fetch_vendor"]])
     assert (tmp_path / "vendor" / "THIRD-PARTY-NOTICES.txt").is_file()
 
     # Only a release dumps its library for the next upgrade test.
@@ -259,6 +266,8 @@ def test_no_build_signs_a_release_an_earlier_run_built_and_left_unsigned(
 
     release.sign_what_is_built(tmp_path, signing=False)
     assert signed == [], "a dry run signs nothing"
+    monkeypatch.setattr(release, "_names", lambda _what: "a" * 40)
+    release.release_origin.write_record(installer, commit="a" * 40, clean=True)
     release.sign_what_is_built(tmp_path)
     release.sign_what_is_built(tmp_path)
 

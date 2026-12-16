@@ -24,6 +24,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.media import Encoder, FFmpegError
+from sift.kernel.subprocess import Priority
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.insights import (
@@ -198,6 +199,39 @@ async def test_a_refused_encode_is_said_in_words(
     assert (
         answer.status_code == 500 and answer.json()["detail"] == "Sift couldn't encode the video."
     )
+
+
+async def test_one_user_films_only_so_often(
+    app: FastAPI, client: httpx.AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each film holds the processor for minutes, so one User asks again only after a pause."""
+    monkeypatch.setattr(video_router, "FILMS_BURST", 2)
+    month = await store.write_recap(world.db, world.user, "month:2026-09", "[]")
+    as_(app, reader(world, unlocked=True))
+    said = [
+        (
+            await client.post(
+                f"/api/insights/recaps/{month.id}/video", files={"frames": ("film", b"junk")}
+            )
+        ).status_code
+        for _ in range(3)
+    ]
+    assert said == [400, 400, 429]
+
+
+async def test_a_film_is_encoded_below_what_people_are_waiting_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: dict[str, object] = {}
+
+    async def run(argv: list[str], **given: object) -> None:
+        asked.update(given)
+        Path(argv[-1]).write_bytes(b"film")
+
+    monkeypatch.setattr(video, "run", run)
+    frames = await video.frames_of(chunks(film((jpeg(1), 1))))
+    assert await video.encode(frames, ffmpeg="ffmpeg", accelerator=None, device=None) == b"film"
+    assert asked["priority"] is Priority.BACKGROUND
 
 
 # --- how one session went -------------------------------------------------------------------------

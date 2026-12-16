@@ -6,6 +6,7 @@ The breach list ships with Sift and is checked offline: a floor, not a promise."
 from __future__ import annotations
 
 import functools
+import itertools
 import secrets
 from importlib import resources
 
@@ -114,6 +115,20 @@ def validate_pin(pin: str) -> None:
         raise PasswordPolicyError("A PIN is digits only.")
     if len(pin) != PIN_DIGITS:
         raise PasswordPolicyError(f"A PIN is {PIN_DIGITS} digits.")
+    if is_trivial_pin(pin):
+        raise PasswordPolicyError("That PIN is too easy to guess. Choose another.")
+
+
+#: The commonest PINs that are neither one digit repeated nor a straight run.
+_COMMON_PINS = frozenset(
+    {"121212", "123123", "112233", "123321", "159753", "147258", "696969", "101010", "131313"}
+)
+
+
+def is_trivial_pin(pin: str) -> bool:
+    """One digit throughout, a straight run up or down, or one of the commonest PINs."""
+    steps = {(int(b) - int(a)) % 10 for a, b in itertools.pairwise(pin)}
+    return (len(steps) <= 1 and steps <= {0, 1, 9}) or pin in _COMMON_PINS
 
 
 #: Without l, I, 1, o, O and 0, since it is read off one screen and typed into another.

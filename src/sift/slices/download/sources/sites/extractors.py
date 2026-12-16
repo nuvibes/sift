@@ -20,6 +20,7 @@ import aiohttp
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup
 
+from sift.kernel.http import read_capped
 from sift.slices.download.sources.policy import PACE_MS_MAX
 from sift.slices.download.sources.progress import Progress, Report, nowhere
 from sift.slices.download.sources.sites.common import (
@@ -46,6 +47,18 @@ _API_CEILING = 15.0
 #: budget (the session paces as a request starts). The setting's own maximum, so the longest wait
 #: somebody can choose never eats a read's time.
 _PACE_ROOM = PACE_MS_MAX / 1000
+
+#: The most of a page or API answer read: far past any real one, short of filling memory.
+MAX_ANSWER_BYTES = 8 * 1024 * 1024
+
+
+async def _text(answer: aiohttp.ClientResponse) -> str:
+    """An answer's body as text, read no further than `MAX_ANSWER_BYTES`."""
+    body = await read_capped(answer.content, MAX_ANSWER_BYTES)
+    try:
+        return body.decode(answer.charset or "utf-8", "replace")
+    except LookupError:
+        return body.decode("utf-8", "replace")
 
 
 def _within(session: aiohttp.ClientSession, ceiling: float) -> aiohttp.ClientTimeout:
@@ -89,9 +102,6 @@ _HQPORNER_SOURCE_RE = re.compile(
 )
 _HQPORNER_LABEL_HEIGHT_RE = re.compile(r"(\d{3,4})p")
 _HQPORNER_FILE_HEIGHT_RE = re.compile(r"/(\d{3,4})\.\w+$")
-_HQPORNER_TITLE_SUFFIX_RE = re.compile(r"\s*-\s*HQporner\.com\s*$", re.IGNORECASE)
-# A PMVHaven page's `<title>` is the video's title and then the site's own name.
-_PMVHAVEN_TITLE_SUFFIX_RE = re.compile(r"\s*-\s*PMVHaven\s*$", re.IGNORECASE)
 # A cyberfile page calls showFileInformation(<id>); the id feeds a file_details AJAX whose HTML
 # carries an openUrl('...download_token=...') the download button fires.
 _CYBERFILE_FILEID_RE = re.compile(r"showFileInformation\((\d+)\)")
@@ -161,7 +171,7 @@ async def extract_pixeldrain(
         ) as r:
             if not r.ok:
                 return []
-            data = json.loads(await r.text())
+            data = json.loads(await _text(r))
         files = data.get("files", []) if isinstance(data, dict) else []
         return [
             ExtractedFile(
@@ -184,7 +194,7 @@ async def _pixeldrain_name(session: aiohttp.ClientSession, item_id: str) -> str 
         ) as answer:
             if not answer.ok:
                 return None
-            data = json.loads(await answer.text())
+            data = json.loads(await _text(answer))
     except (aiohttp.ClientError, TimeoutError, ValueError):
         return None
     return _name_in(data)
@@ -204,7 +214,7 @@ async def extract_fapello(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        soup = _soup(await r.text())
+        soup = _soup(await _text(r))
     found: list[ExtractedFile] = []
     for tag in soup.select("div#content img, div#content video > source"):
         src = _attr(tag, "src")
@@ -233,7 +243,7 @@ async def _cyberdrop_file(file_id: str, session: aiohttp.ClientSession) -> list[
         f"{_CYBERDROP_API}/file/info/{file_id}", timeout=_within(session, _API_CEILING)
     ) as r:
         if r.ok:  # the name is best-effort; a miss leaves the filename to the hash rule
-            info = json.loads(await r.text())
+            info = json.loads(await _text(r))
             if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"]:
                 name = info["name"]
     async with session.get(
@@ -241,7 +251,7 @@ async def _cyberdrop_file(file_id: str, session: aiohttp.ClientSession) -> list[
     ) as r:
         if not r.ok:
             return []
-        data = json.loads(await r.text())
+        data = json.loads(await _text(r))
     direct = data.get("url") if isinstance(data, dict) else None
     return [ExtractedFile(direct, filename=name)] if isinstance(direct, str) and direct else []
 
@@ -252,7 +262,7 @@ async def _cyberdrop_album(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        soup = _soup(await r.text())
+        soup = _soup(await _text(r))
     found: list[ExtractedFile] = []
     for anchor in soup.select("a.image"):
         href = _attr(anchor, "href")
@@ -271,7 +281,7 @@ async def extract_xbunkr(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        soup = _soup(await r.text())
+        soup = _soup(await _text(r))
     found: list[ExtractedFile] = []
     for anchor in soup.select("a.image"):
         href = _attr(anchor, "href")
@@ -304,7 +314,7 @@ async def extract_jpg5(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        soup = _soup(await r.text())
+        soup = _soup(await _text(r))
     for script in soup.find_all("script"):
         if "obfuscated" in (script.text or ""):
             match = _JPG5_DATA_SRC_RE.search(script.text)
@@ -378,7 +388,7 @@ async def extract_gofile(
     ) as r:
         if not r.ok:
             return []
-        account = json.loads(await r.text())
+        account = json.loads(await _text(r))
     token = account.get("data", {}).get("token") if isinstance(account, dict) else None
     if not isinstance(token, str) or not token:
         return []
@@ -407,7 +417,7 @@ async def extract_gofile(
     ) as r:
         if not r.ok:
             return []
-        data = json.loads(await r.text())
+        data = json.loads(await _text(r))
     if not isinstance(data, dict) or data.get("status") != "ok":
         return []
     return gofile_files(data.get("data"), f"accountToken={token}")
@@ -444,7 +454,7 @@ async def _bunkr_fetch_page(
         try:
             async with session.get(target, timeout=_within(session, _PAGE_CEILING)) as r:
                 if r.ok:
-                    return _soup(await r.text())
+                    return _soup(await _text(r))
         except (aiohttp.ClientError, TimeoutError):
             continue
     return None
@@ -460,7 +470,7 @@ async def _bunkr_sign(session: aiohttp.ClientSession, path: str) -> tuple[str, i
         ) as r:
             if not r.ok:
                 return None
-            data = json.loads(await r.text())
+            data = json.loads(await _text(r))
     except (aiohttp.ClientError, TimeoutError, ValueError):
         return None
     token, ex = data.get("token"), data.get("ex")
@@ -481,7 +491,7 @@ async def _bunkr_api_download(
         ) as r:
             if not r.ok:
                 return None
-            data = json.loads(await r.text())
+            data = json.loads(await _text(r))
     except (aiohttp.ClientError, TimeoutError, ValueError):
         return None
     media, path = data.get("mediafiles"), data.get("path")
@@ -678,7 +688,7 @@ async def _coomer_like(
     ) as r:
         if not r.ok:
             return []
-        data = json.loads(await r.text())
+        data = json.loads(await _text(r))
     return parse_coomer_post(data, api_base)
 
 
@@ -726,11 +736,21 @@ def find_pmvhaven_video(html: str) -> str | None:
     return max(matches, key=len) if matches else None
 
 
+def without_site_name(title: str, site: str) -> str:
+    """`title` less a closing " - <site>" (any case) that a page adds to its own. Read from the
+    end in steps: a pattern led by a run of spaces takes time squared in a long one."""
+    text = title.rstrip()
+    if text[-len(site) :].lower() != site.lower():
+        return title
+    rest = text[: -len(site)].rstrip()
+    return rest[:-1].rstrip() if rest.endswith("-") else title
+
+
 def pmvhaven_title(html: str) -> str | None:
     """The video's title from its page, less the Site's name: its stored file name is not one."""
     soup = _soup(html)
     title = soup.title.get_text(strip=True) if soup.title is not None else ""
-    return _PMVHAVEN_TITLE_SUFFIX_RE.sub("", title) or None
+    return without_site_name(title, "PMVHaven") or None
 
 
 async def extract_pmvhaven(
@@ -744,7 +764,7 @@ async def extract_pmvhaven(
     async with session.get(url, headers=headers, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        html = await r.text()
+        html = await _text(r)
     video = find_pmvhaven_video(html)
     if not video:
         return []
@@ -773,7 +793,7 @@ def hqporner_title(html: str) -> str | None:
     """The video's name from its page: the `<title>` less the site's suffix, else the heading."""
     soup = _soup(html)
     title = soup.title.get_text(strip=True) if soup.title is not None else ""
-    title = _HQPORNER_TITLE_SUFFIX_RE.sub("", title)
+    title = without_site_name(title, "HQporner.com")
     if not title:
         heading = soup.select_one("h1.main-h1")
         title = heading.get_text(" ", strip=True) if heading is not None else ""
@@ -808,7 +828,7 @@ async def extract_hqporner(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        page = await r.text()
+        page = await _text(r)
     player = hqporner_player(page, url)
     if player is None:
         return []
@@ -817,7 +837,7 @@ async def extract_hqporner(
     ) as r:
         if not r.ok:
             return []
-        source = hqporner_best_source(await r.text(), player, ctx.quality)
+        source = hqporner_best_source(await _text(r), player, ctx.quality)
     if source is None:
         return []
     title = hqporner_title(page)
@@ -856,7 +876,7 @@ async def _turbovid_sign(
             ) as r:
                 if not r.ok:
                     continue
-                parsed = parse_sign_response(json.loads(await r.text()))
+                parsed = parse_sign_response(json.loads(await _text(r)))
         except (aiohttp.ClientError, TimeoutError, ValueError):
             continue
         if parsed is None:
@@ -882,7 +902,7 @@ async def extract_turbovid(
         async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
             if not r.ok:
                 return []
-            soup = _soup(await r.text())
+            soup = _soup(await _text(r))
         found_files: list[ExtractedFile] = []
         for row in soup.select("#fileTbody tr[data-id]"):
             data_id = _attr(row, "data-id")
@@ -913,7 +933,7 @@ async def extract_cyberfile(
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
-        page = await r.text()
+        page = await _text(r)
     match = _CYBERFILE_FILEID_RE.search(page)
     if not match:
         return []
@@ -925,7 +945,7 @@ async def extract_cyberfile(
     ) as r:
         if not r.ok:
             return []
-        detail = json.loads(await r.text())
+        detail = json.loads(await _text(r))
     html = detail.get("html") if isinstance(detail, dict) else None
     return parse_cyberfile_details(html) if isinstance(html, str) else []
 

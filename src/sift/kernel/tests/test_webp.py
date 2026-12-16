@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel import subprocess as tool_runs
 from sift.kernel import webp
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
@@ -70,6 +71,9 @@ Chunk VP8X at offset     12, length     18
   Animation: 0
   Canvas size 64 x 64
 """
+
+
+SMALL = webp.Animation(width=64, height=64, frames=12, duration_ms=1200)
 
 
 def stand_in(
@@ -193,7 +197,9 @@ async def test_frames_come_back_in_order(tmp_path: Path, tools: Path) -> None:
     unless the names are padded, which is what the prefix and the pattern are for."""
     settings = settings_with(tmp_path, anim_dump=stand_in(tools, "anim_dump", makes=12))
 
-    frames = await webp.dump_frames(tmp_path / "anim.webp", tmp_path / "out", settings=settings)
+    frames = await webp.dump_frames(
+        tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=SMALL
+    )
 
     assert [frame.name for frame in frames] == [f"frame_{index:04d}.png" for index in range(12)]
 
@@ -205,7 +211,9 @@ async def test_a_dump_that_produced_nothing_is_an_error(tmp_path: Path, tools: P
     settings = settings_with(tmp_path, anim_dump=stand_in(tools, "anim_dump"))
 
     with pytest.raises(webp.WebpError, match="no frames"):
-        await webp.dump_frames(tmp_path / "anim.webp", tmp_path / "out", settings=settings)
+        await webp.dump_frames(
+            tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=SMALL
+        )
 
 
 @pytest.mark.asyncio
@@ -213,7 +221,9 @@ async def test_a_failing_dump_keeps_what_it_said(tmp_path: Path, tools: Path) ->
     settings = settings_with(tmp_path, anim_dump=stand_in(tools, "anim_dump", exits=2))
 
     with pytest.raises(webp.WebpError, match="anim_dump failed"):
-        await webp.dump_frames(tmp_path / "anim.webp", tmp_path / "out", settings=settings)
+        await webp.dump_frames(
+            tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=SMALL
+        )
 
 
 @pytest.mark.asyncio
@@ -221,7 +231,50 @@ async def test_a_dump_tool_that_is_not_installed_says_so(tmp_path: Path) -> None
     settings = settings_with(tmp_path, anim_dump="/nowhere/anim_dump")
 
     with pytest.raises(webp.WebpError):
-        await webp.dump_frames(tmp_path / "anim.webp", tmp_path / "out", settings=settings)
+        await webp.dump_frames(
+            tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=SMALL
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_dump_too_large_for_the_disk_is_refused_before_the_tool_runs(
+    tmp_path: Path, tools: Path
+) -> None:
+    settings = settings_with(tmp_path, anim_dump=stand_in(tools, "anim_dump", makes=1))
+    huge = webp.Animation(width=16383, height=16383, frames=8, duration_ms=800)
+
+    with pytest.raises(webp.WebpError, match="too many frames"):
+        await webp.dump_frames(
+            tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=huge
+        )
+
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.asyncio
+async def test_both_tools_run_confined_in_the_background_writing_only_their_folder(
+    tmp_path: Path, tools: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[dict[str, object]] = []
+
+    async def run(argv: list[str], **options: object) -> object:
+        asked.append(options)
+        raise tool_runs.SubprocessError("stopped here")
+
+    monkeypatch.setattr(tool_runs, "run", run)
+    settings = settings_with(tmp_path, webpinfo="webpinfo", anim_dump="anim_dump")
+    with pytest.raises(webp.WebpError):
+        await webp.inspect(tmp_path / "anim.webp", settings=settings)
+    with pytest.raises(webp.WebpError):
+        await webp.dump_frames(
+            tmp_path / "anim.webp", tmp_path / "out", settings=settings, animation=SMALL
+        )
+
+    for options in asked:
+        assert options["confined"] is True
+        assert options["priority"] is tool_runs.Priority.BACKGROUND
+    assert "writes" not in asked[0]
+    assert asked[1]["writes"] == [tmp_path / "out" / "frame_%04d.png"]
 
 
 # --- the encode -------------------------------------------------------------------------------
@@ -443,3 +496,11 @@ def test_the_tools_are_never_run_through_a_shell(tmp_path: Path) -> None:
     # One argument, semicolon and spaces included, rather than three words a shell would split.
     assert argv[-1] == str(awkward)
     assert argv.count(str(awkward)) == 1
+
+
+def test_a_report_with_windows_line_ends_is_read() -> None:
+    report = "  Animation: 1\r\n  Canvas size 64 x 48\r\n  Duration: 80\r\n"
+    canvas = webp._CANVAS.search(report)
+    assert canvas is not None and canvas.groups() == ("64", "48")
+    assert webp._ANIMATION.search(report) is not None
+    assert [m.group(1) for m in webp._FRAME_DURATION.finditer(report)] == ["80"]

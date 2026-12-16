@@ -96,13 +96,14 @@ _SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
     re.compile(r"(?i)\b(bearer|basic)\s+\S+"),
     _KEY_LED_SECRET,
-    re.compile(r"\b[A-Za-z0-9+/]{23,}={1,2}(?![A-Za-z0-9+/=])"),
+    # Begun only where a run begins: from every place inside a long run it would be quadratic.
+    re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{23,}={1,2}(?![A-Za-z0-9+/=])"),
 )
 
 
 # What every secret rule needs somewhere in a value; a value with none of it skips all eight.
 _SECRET_HINT = re.compile(
-    r"://|\t|\\t|[A-Za-z0-9_\-]{32,}|[A-Za-z0-9+/]{23,}="
+    r"://|\t|\\t|[A-Za-z0-9_\-]{32}|[A-Za-z0-9+/]{23}="
     r"|(?i:cookie|address|bearer|basic|password|passwd|pwd|secret|api[_-]?key|apikey"
     r"|token|sessionid|phpsessid|session[_-]?id)"
 )
@@ -160,7 +161,8 @@ _CLIENT_ADDRESS = re.compile(
 )
 # An email has nothing worth keeping.
 _PII_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}"),
+    # Begun only where a word begins, so a long word is read once rather than from every letter.
+    re.compile(r"(?<![^\s@])[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}"),
     _CLIENT_ADDRESS,
 )
 

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import dataclasses
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -165,13 +164,26 @@ def _site(box: Box, raw: Mapping[str, Any], *, confidence: float) -> FoundRecord
     )
 
 
-_NETWORK_BRACKET = re.compile(r"\s*\(\s*network\s*\)\s*$", re.IGNORECASE)
+def without_network_word(name: str, *, bracketed: bool) -> str:
+    """`name` less a closing "network" word in any case, in brackets, or (unless `bracketed`)
+    with either bracket or none. Read from the end in steps: a pattern with spaces on both sides of
+    an optional bracket takes time cubed in a run of spaces."""
+    text = name.rstrip()
+    closed = text.endswith(")")
+    inner = text[:-1].rstrip() if closed else text
+    if inner[-7:].lower() != "network":
+        return name
+    before = inner[:-7].rstrip()
+    opened = before.endswith("(")
+    if bracketed and not (opened and closed):
+        return name
+    return before[:-1] if opened else before
 
 
 def network_name(name: str) -> str:
     """What Sift calls a network a box names: its name without the box's "(Network)" bracket."""
     cleaned = name.strip()
-    bare = _NETWORK_BRACKET.sub("", cleaned).strip()
+    bare = without_network_word(cleaned, bracketed=True).strip()
     return bare or cleaned
 
 
@@ -348,11 +360,18 @@ def _scene_refs(
 #: The kind a creator's username is keyed under in `FoundRecord.refs`; not a `Subject`.
 USERNAME_REFS = "username"
 
-#: A studio named for a creator on a network: "<handle> (<network>)", the network in brackets.
-_CREATOR_STUDIO = re.compile(r"(?P<handle>[^()]+?)\s+\((?P<network>[^()]+)\)")
 
-#: The word a box puts after a network's name, in brackets or not: "<name> (network)".
-_NETWORK_WORD = re.compile(r"\s*\(?\s*network\s*\)?\s*$", re.IGNORECASE)
+def creator_studio(name: str) -> tuple[str, str] | None:
+    """A studio named for a creator on a network, "<handle> (<network>)", as (handle, network);
+    None for any other name. Split at its one pair of brackets, not matched by a pattern: one that
+    backtracks over a run of spaces takes time squared in it."""
+    if not name.endswith(")") or name.count("(") != 1 or name.count(")") != 1:
+        return None
+    before, _, network = name[:-1].partition("(")
+    handle = before.rstrip()
+    if not network or handle == before or not handle:
+        return None
+    return handle, network
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,13 +395,13 @@ def creator_account(studio: Mapping[str, Any]) -> CreatorAccount | None:
     host of the creator's own page, or the network's name where the icon pack knows it.
     """
     parent = studio.get("parent") if isinstance(studio.get("parent"), dict) else {}
-    network = _NETWORK_WORD.sub("", str((parent or {}).get("name") or "")).strip()
-    shaped = _CREATOR_STUDIO.fullmatch(str(studio.get("name") or "").strip())
+    network = without_network_word(str((parent or {}).get("name") or ""), bracketed=False).strip()
+    shaped = creator_studio(str(studio.get("name") or "").strip())
     if not network or shaped is None:
         return None
-    if shaped["network"].strip().casefold() != network.casefold():
+    if shaped[1].strip().casefold() != network.casefold():
         return None
-    handle = shaped["handle"].strip()
+    handle = shaped[0].strip()
     for one in studio.get("urls") or []:
         url = str(one.get("url") or "").strip() if isinstance(one, dict) else ""
         site = name_for(url) if url else None

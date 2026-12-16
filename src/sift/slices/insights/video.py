@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.media import BASE_FLAGS, Accelerator, Encoder, run
+from sift.kernel.subprocess import Priority
 
 #: Frames a second, as the client draws them.
 FPS = 30
@@ -35,8 +36,8 @@ MOST_BYTES = 400 * 1024 * 1024
 MOST_PICTURE_BYTES = 8 * 1024 * 1024
 MOST_PIXELS = 24_000_000
 
-#: How long the encode may take before it is given up on: somebody is waiting, so it runs at
-#: normal priority, and a slow machine is still given its minutes.
+#: How long the encode may take before it is given up on. It runs below everything a person is
+#: waiting on elsewhere, so a slow machine is given its minutes.
 TIME_LIMIT = 900.0
 
 #: A frame's head on the wire: its length in bytes and how many frames it is held for.
@@ -149,7 +150,7 @@ async def encode(
             argv = encode_args(
                 ffmpeg, destination, encoder, device if encoder is Encoder.VAAPI else None
             )
-            await run(argv, time_limit=TIME_LIMIT, stdin=pictures)
+            await run(argv, time_limit=TIME_LIMIT, stdin=pictures, priority=Priority.BACKGROUND)
             return await asyncio.to_thread(destination.read_bytes)
 
         if accelerator is None:

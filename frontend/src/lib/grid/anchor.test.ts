@@ -217,19 +217,29 @@ describe('what a wall asks the server for', () => {
 
 /*
  * WHAT BACK RETURNS TO: the history entry's own record, which `replaceState` stamps with the stale
- * address.
+ * address once its promise settles.
  */
 describe("the history entry's own record of the address it is for", () => {
-	const ROUTERS_RECORD = 'sveltekit:pageurl';
+	const ROUTERS_RECORD = 'sveltekit:metadata';
+	const STALE = `${window.location.origin}/people`;
+	/** What the router stamps: `page.url` as it was on arrival. */
+	let arrival = STALE;
+
+	function record(): Record<string, unknown> {
+		return history.state[ROUTERS_RECORD] as Record<string, unknown>;
+	}
 
 	beforeEach(() => {
-		history.replaceState(
-			{ 'sveltekit:history': 1, [ROUTERS_RECORD]: `${window.location.origin}/people` },
-			'',
-			'/people'
-		);
-		went.mockImplementation((where) => {
-			history.replaceState(history.state, '', String(where));
+		arrival = STALE;
+		history.replaceState({ [ROUTERS_RECORD]: { historyIndex: 1, pageUrl: STALE } }, '', '/people');
+		// As the router does it: a moment later, with `page.url` as it was on arrival.
+		went.mockImplementation(async (where) => {
+			await Promise.resolve();
+			history.replaceState(
+				{ ...history.state, [ROUTERS_RECORD]: { ...record(), pageUrl: arrival } },
+				'',
+				String(where)
+			);
 		});
 	});
 
@@ -237,35 +247,56 @@ describe("the history entry's own record of the address it is for", () => {
 		went.mockReset();
 	});
 
-	it('is corrected to the address that was just written', () => {
+	it('is corrected to the address that was just written', async () => {
 		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
 
-		expect(window.location.pathname + window.location.search).toBe('/people?from=p7&near=0');
-		expect(history.state[ROUTERS_RECORD]).toBe(`${window.location.origin}/people?from=p7&near=0`);
+		await vi.waitFor(() => {
+			expect(window.location.pathname + window.location.search).toBe('/people?from=p7&near=0');
+			expect(record().pageUrl).toBe(`${window.location.origin}/people?from=p7&near=0`);
+		});
 	});
 
-	it('is corrected when the anchor is taken off again', () => {
+	it('is corrected when the anchor is taken off again', async () => {
+		arrival = `${window.location.origin}/people?from=p7`;
 		history.replaceState(history.state, '', '/people?from=p7');
 
 		forgetAnchor(new URL('/people?from=p7', window.location.origin), '/people');
 
-		expect(history.state[ROUTERS_RECORD]).toBe(`${window.location.origin}/people`);
+		await vi.waitFor(() => {
+			expect(window.location.search).toBe('');
+			expect(record().pageUrl).toBe(`${window.location.origin}/people`);
+		});
 	});
 
-	it('keeps everything else the router put on the entry', () => {
+	it('keeps everything else the router put on the entry', async () => {
 		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
 
-		expect(history.state['sveltekit:history']).toBe(1);
+		await vi.waitFor(() => expect(record().pageUrl).not.toBe(STALE));
+		expect(record().historyIndex).toBe(1);
 	});
 
-	/* Held against the router's own file, so a rename is caught. */
+	it('leaves an entry with no stamp alone', async () => {
+		history.replaceState({ [ROUTERS_RECORD]: { historyIndex: 2 } }, '', '/people');
+		went.mockImplementation(async (where) => {
+			await Promise.resolve();
+			history.replaceState(history.state, '', String(where));
+		});
+
+		rememberAnchor(new URL('/people', window.location.origin), '/people', 'p7', 0);
+
+		await vi.waitFor(() => expect(window.location.search).toBe('?from=p7&near=0'));
+		expect(record()).toEqual({ historyIndex: 2 });
+	});
+
+	/* Held against the router's own files, so a rename is caught. */
 	it('is named the way the router names it', () => {
 		// From the project root: `import.meta.url` is an http address under the dev server.
-		const constants = readFileSync(
-			resolve(process.cwd(), 'node_modules/@sveltejs/kit/src/runtime/client/constants.js'),
-			'utf8'
-		);
+		const client = resolve(process.cwd(), 'node_modules/@sveltejs/kit/src/runtime/client');
+		const constants = readFileSync(resolve(client, 'constants.js'), 'utf8');
+		const router = readFileSync(resolve(client, 'client.js'), 'utf8');
 
-		expect(constants).toContain(`PAGE_URL_KEY = '${ROUTERS_RECORD}'`);
+		expect(constants).toContain(`HISTORY_METADATA_KEY = '${ROUTERS_RECORD}'`);
+		expect(router).toContain('pageUrl: page.url.href');
+		expect(router).toContain('new URL(history_metadata.pageUrl ?? location.href)');
 	});
 });

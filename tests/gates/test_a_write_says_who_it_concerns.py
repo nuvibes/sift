@@ -132,7 +132,7 @@ SILENT: dict[str, str] = {
     "auth.service.create_first_admin": "the first admin, before anything is on screen to tell",
     "auth.service._admit": "a session row, which only its own user's Profile reads, on opening",
     "auth.service.accept_invite": "a guest's own password and session, before they have a screen",
-    "auth.service.prove": "stamps a session as having given its password again; drawn nowhere",
+    "auth.service.move": "moves a session to a new token as its password is given again; drawn nowhere",
     "auth.devices.end_session": "the press that ends it reads the list again itself",
     "auth.invites.make_invite": "the link is said once, in the answer to the press",
     "auth.second_step.offer": "a code not yet confirmed, shown only in the answer to the press",

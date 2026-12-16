@@ -218,10 +218,12 @@ _TOOL_REASON_PATTERNS = tuple(
 #: Each tool's failure line; only the part after the extractor and the id is the reason.
 _YTDLP_ERROR = re.compile(r"^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[\w-]+:\s+)?(.+)$", re.MULTILINE)
 _GALLERYDL_ERROR = re.compile(r"^\[[\w.-]+\]\[error\]\s*(.+)$", re.MULTILINE)
-#: Cut before quoting: an address, yt-dlp's bracketed cause, its report-this line.
+#: Cut before quoting, with all that follows: yt-dlp's bracketed cause, its report-this line. Found
+#: without the space before them, which a pattern would scan again from every space in a run.
+_CAUSED_BY = re.compile(r"\(caused by ", re.IGNORECASE)
+_REPORT_THIS = re.compile(r"please report this issue|use --cookies|confirm you are on", re.I)
+#: Cut before quoting: an address, a path.
 _CUT = (
-    re.compile(r"\s*\(caused by .*$", re.IGNORECASE),
-    re.compile(r"[;.]?\s*(?:please report this issue|use --cookies|confirm you are on).*$", re.I),
     re.compile(r"https?://\S+"),
     re.compile(r"'?[A-Za-z]:[\\/][^'\n]*'?"),
     re.compile(r"'?(?:/[\w.~-]+){2,}/?'?"),
@@ -371,6 +373,15 @@ def _named(site: str, meaning: str, said: str | None) -> str:
     return f"{site}: {meaning}" + (f" ({said})." if said else ".")
 
 
+def _before(words: str, pattern: re.Pattern[str], *, marks: str = "") -> str:
+    """`words` up to where `pattern` is first found, less the spaces and one of `marks` before it."""
+    found = pattern.search(words)
+    if found is None:
+        return words
+    kept = words[: found.start()].rstrip()
+    return kept[:-1] if marks and kept.endswith(tuple(marks)) else kept
+
+
 def tool_words(output: str) -> str | None:
     """The tool's own last words for why it stopped, cut of addresses and paths and kept short."""
     found: tuple[int, str, str] | None = None
@@ -381,6 +392,7 @@ def tool_words(output: str) -> str | None:
     if found is None:
         return None
     _where, tool, words = found
+    words = _before(_before(words, _CAUSED_BY), _REPORT_THIS, marks=";.")
     for cut in _CUT:
         words = cut.sub("", words)
     words = words.strip().strip("'\"").rstrip(" :;,").strip()

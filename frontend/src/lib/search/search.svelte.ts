@@ -6,6 +6,7 @@
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import type { ReadonlyURLSearchParams } from '$app/state';
 import { quoted, valuesIn } from '$lib/search/quoting';
 
 export { quoted };
@@ -331,7 +332,7 @@ export function readAddress(asked: string, followed: string | null, whole: strin
 }
 
 /** `q`, unless the screen has a box of its own (`screenBar.claimOwnBox`). */
-export function addressQuery(params: URLSearchParams, screenHasItsOwnBox: boolean): string {
+export function addressQuery(params: ReadonlyURLSearchParams, screenHasItsOwnBox: boolean): string {
 	if (screenHasItsOwnBox) return '';
 	return params.get('q') ?? '';
 }

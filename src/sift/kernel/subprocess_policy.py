@@ -26,6 +26,9 @@ WHITELIST = "-protocol_whitelist"
 FFMPEG = "ffmpeg"
 FFPROBE = "ffprobe"
 
+#: libwebp's readers, which take a file anybody can supply and answer `-version`.
+LIBWEBP = frozenset({"webpinfo", "anim_dump"})
+
 #: ffmpeg options that take no value, so an argument after one is not its value. Every other
 #: option takes one; a name missing here reads its neighbour as a value, never as an output.
 _SWITCHES = frozenset(
@@ -139,11 +142,16 @@ def tool_environment(
     return {**kept, **(extra or {})}
 
 
+def program(argv: Sequence[str]) -> str:
+    """The name of the program `argv` starts, in lower case, without `.exe`; empty for none."""
+    if not argv:
+        return ""
+    return Path(argv[0].replace("\\", "/")).name.lower().removesuffix(".exe")
+
+
 def decoder(argv: Sequence[str]) -> str | None:
     """`FFMPEG` or `FFPROBE` when `argv` starts one, else None."""
-    if not argv:
-        return None
-    name = Path(argv[0].replace("\\", "/")).name.lower().removesuffix(".exe")
+    name = program(argv)
     return name if name in (FFMPEG, FFPROBE) else None
 
 
@@ -191,7 +199,7 @@ class Plan:
     confined: bool = False
     #: The files it may write, each made beforehand and opened to it alone.
     writes: tuple[Path, ...] = ()
-    #: How many processes its job may hold at once, or None for no limit.
+    #: How many processes its job may hold together, or None for no limit.
     processes: int | None = None
     #: A command that proves a confined start works for this program, run once per program.
     proof: tuple[str, ...] = field(default=())
@@ -210,13 +218,14 @@ def plan(
     confined: bool | None = None,
     writes: Sequence[Path] = (),
 ) -> Plan:
-    """The plan for starting `argv`. A decoder is confined unless `confined` says otherwise; any
-    other program only when asked, as Sift's own child reading a file (`writes` its output)."""
+    """The plan for starting `argv`. A decoder or libwebp reader is confined unless `confined` says
+    otherwise; any other program only when asked, as Sift's own child reading a file (`writes` its
+    output)."""
     command = whitelisted(argv)
     kind = decoder(command)
     variables = tool_environment(extra_env)
     if confined is None:
-        confined = kind is not None
+        confined = kind is not None or program(command) in LIBWEBP
     if not confined:
         return Plan(argv=command, variables=variables)
     if kind is not None:
@@ -228,6 +237,15 @@ def plan(
             writes=(*outputs, *writes),
             processes=1,
             proof=(command[0], "-hide_banner", "-loglevel", "quiet", "-version"),
+        )
+    if program(command) in LIBWEBP:
+        return Plan(
+            argv=command,
+            variables=variables,
+            confined=True,
+            writes=tuple(writes),
+            processes=1,
+            proof=(command[0], "-version"),
         )
     python = os.path.normcase(command[0]) == os.path.normcase(sys.executable)
     return Plan(
@@ -241,12 +259,14 @@ def plan(
 
 
 __all__ = [
+    "LIBWEBP",
     "PROTOCOLS",
     "WHITELIST",
     "Plan",
     "decoder",
     "ffmpeg_outputs",
     "plan",
+    "program",
     "tool_environment",
     "whitelisted",
 ]

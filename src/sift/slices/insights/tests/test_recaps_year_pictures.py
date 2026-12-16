@@ -47,6 +47,23 @@ async def test_the_months_draw_their_files(world: World) -> None:
     ]
 
 
+async def test_the_months_draw_no_file_taken_back_from_the_reader(world: World) -> None:
+    harbour, lantern = await a_year(world)
+    await row(world, JANUARY, "sittings:file", f"video:{harbour}", 6)
+    await row(world, DECEMBER, "sittings:file", f"image:{lantern}", 8)
+    recap_id = await year_recap(world)
+    # Taken back after the days were kept as shown, and renamed since.
+    await world.run(
+        "DELETE FROM viewer_assets WHERE user_id = ? AND asset_id = ?", (world.user, lantern)
+    )
+    await world.run("UPDATE assets SET title = 'renamed since' WHERE id = ?", (lantern,))
+    for unlocked in (True, False):
+        shifted = of(await opened(world, recap_id, unlocked=unlocked), "before_after")
+        assert shifted is not None
+        assert "renamed since" not in [one.piece.text for one in shifted.rows]
+        assert thumb(lantern) not in [one.cover for one in shifted.rows]
+
+
 async def test_the_close_draws_the_top_file(world: World) -> None:
     harbour, _ = await a_year(world)
     recap = await opened(world, await year_recap(world), unlocked=False)

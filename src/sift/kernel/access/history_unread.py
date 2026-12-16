@@ -76,6 +76,8 @@ _ARRIVAL_SLACK = 60
 _DERIVATIVES = point_read(
     "history.derivatives",
     "SELECT kind, created_at FROM derivatives WHERE asset_id = ?"
+    "\n -- the file's own pictures: a still drawn for somebody's Loop or cover is theirs"
+    "\n AND (kind <> 'thumb' OR params = '{}')"
     "\n -- ordered by the clock: a sitting's line is dated by its first build, and a rebuild keeps"
     "\n -- its id and moves created_at forward (`identity._ADD_DERIVATIVE`)"
     "\n ORDER BY created_at ASC",

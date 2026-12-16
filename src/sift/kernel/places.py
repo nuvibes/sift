@@ -727,7 +727,7 @@ def _copy_range(reading: BinaryIO, writing: BinaryIO, start: int, end: int) -> N
 OUTGOING_FOLDER = "outgoing"
 
 #: What the directory a copy is written into is called, so `discard` removes nothing else.
-_COPY_PREFIX = "unplaced-"
+COPY_PREFIX = "unplaced-"
 
 
 def remove_places(source: Path, scratch: Path) -> Path | None:
@@ -745,7 +745,7 @@ def remove_places(source: Path, scratch: Path) -> Path | None:
     if not splices:
         return None
     scratch.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix=_COPY_PREFIX, dir=scratch))
+    folder = Path(tempfile.mkdtemp(prefix=COPY_PREFIX, dir=scratch))
     copy = folder / source.name
     try:
         _write(source, copy, splices)
@@ -787,7 +787,7 @@ def discard(copy: Path) -> None:
     """Remove a copy `remove_places` made, and the directory it made for it. Blocking.
 
     Refuses anything else: a path whose directory is not one of the door's own is left alone."""
-    if not copy.parent.name.startswith(_COPY_PREFIX):
+    if not copy.parent.name.startswith(COPY_PREFIX):
         raise ValueError("not a copy this door made")
     # The door's own directory under Sift's own scratch folder, checked by name on the line above.
     shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash

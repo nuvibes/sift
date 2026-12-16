@@ -58,6 +58,23 @@
 		}
 	}
 
+	/* Every sign-in but this browser's ends, with every unused invite link. From outside the
+	   server asks for the password first, and the client's own dialog asks it. */
+	let signingOut = $state(false);
+	let signingOutNow = $state(false);
+
+	async function signEveryoneOut() {
+		signingOutNow = true;
+		try {
+			await api.post<void>('/auth/sign-out-everyone');
+			toasts.show(COPY.everyone.done, { tone: 'success' });
+		} catch {
+			toasts.show(COPY.everyone.failed, { tone: 'error' });
+		} finally {
+			signingOutNow = false;
+		}
+	}
+
 	/* The declarations, for the rows. */
 	const declarations = new SettingsPanel();
 
@@ -155,6 +172,16 @@
 					{/if}
 				{/each}
 				<FailedSignIns />
+				<ActionRow
+					id="privacy.sign_out_everyone"
+					label={COPY.everyone.label}
+					help={COPY.everyone.help}
+					action={COPY.everyone.action}
+					actionLabel={COPY.everyone.label}
+					destructive
+					busy={signingOutNow}
+					onclick={() => (signingOut = true)}
+				/>
 			</SettingGroup>
 		{/if}
 
@@ -299,6 +326,14 @@
 	consequence={COPY.yourHistory.clear.consequence}
 	confirmLabel={COPY.yourHistory.clear.confirm}
 	onconfirm={() => void clearHistory()}
+/>
+
+<ConfirmDialog
+	bind:open={signingOut}
+	title={COPY.everyone.title}
+	consequence={COPY.everyone.consequence}
+	confirmLabel={COPY.everyone.confirm}
+	onconfirm={() => void signEveryoneOut()}
 />
 
 <style>

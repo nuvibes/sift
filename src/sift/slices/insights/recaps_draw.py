@@ -521,7 +521,7 @@ async def _month_pictures(
 ) -> None:
     """The first and last month's most viewed files beside their shares, as many of each, read
     when the card is drawn from those months' own rows. Never a file with any hidden part, nor one
-    since gone, so the card names nothing hidden for any reader."""
+    since gone or no longer the reader's to see, so the card names nothing hidden for any reader."""
     card = next((one for one in cards if one.kind == "before_after" and not one.hidden), None)
     recipe = next((one.recipe for one in kept if one.kind == "before_after" and one.recipe), None)
     if card is None or recipe is None:
@@ -539,7 +539,10 @@ async def _month_pictures(
             key=lambda one: (-one[0], one[1]),
         )
         months.append({asset: whole for whole, asset in ranked[: MONTH_PICTURES * 2]})
-    ids = sorted({asset for month in months for asset in month})
+    seen = await store.shown_files(
+        database.fetch_all, user_id, {asset for month in months for asset in month}
+    )
+    ids = sorted(seen)
     names = {
         str(one["id"]): str(one["name"])
         for one in await arrivals.file_names(database.fetch_all, ids)

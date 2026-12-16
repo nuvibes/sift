@@ -1,5 +1,5 @@
 {
-  "about": "Each write to a shared person, tag, collection or Loop, the subject it is announced under, and who must hear it. admins+shared: every admin and every user given anything, and never a user given nothing. Read by tests/gates/test_live_writes.py.",
+  "about": "Each write to a shared person, tag, collection or Loop, the subject it is announced under, and who must hear it. admins+shared: every admin and every user given anything, and never a user given nothing. admins+shown: every admin, its owner and the users shown it. Read by tests/gates/test_live_writes.py.",
   "writes": [
     {"write": "person created", "subject": "library", "reach": "admins+shared"},
     {"write": "person renamed", "subject": "library", "reach": "admins+shared"},
@@ -15,11 +15,11 @@
     {"write": "tag record filled", "subject": "library", "reach": "admins+shared"},
     {"write": "tag cover set", "subject": "library", "reach": "admins+shared"},
     {"write": "tag deleted", "subject": "library", "reach": "admins+shared"},
-    {"write": "collection created", "subject": "library", "reach": "admins+shared"},
-    {"write": "collection renamed", "subject": "library", "reach": "admins+shared"},
-    {"write": "collection tagged", "subject": "library", "reach": "admins+shared"},
-    {"write": "collection cover set", "subject": "library", "reach": "admins+shared"},
-    {"write": "collection deleted", "subject": "library", "reach": "admins+shared"},
+    {"write": "collection created", "subject": "library", "reach": "admins+shown"},
+    {"write": "collection renamed", "subject": "library", "reach": "admins+shown"},
+    {"write": "collection tagged", "subject": "library", "reach": "admins+shown"},
+    {"write": "collection cover set", "subject": "library", "reach": "admins+shown"},
+    {"write": "collection deleted", "subject": "library", "reach": "admins+shown"},
     {"write": "Loop saved", "subject": "library", "reach": "admins+shared"},
     {"write": "Loop renamed", "subject": "library", "reach": "admins+shared"},
     {"write": "Loop tagged", "subject": "library", "reach": "admins+shared"},

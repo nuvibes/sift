@@ -242,3 +242,71 @@ describe('the triggers that shut Hidden', () => {
 		expect(mocks.vault.lock).toHaveBeenCalledWith({ keepalive: true });
 	});
 });
+
+/* --- keeping Hidden in use on the server while something plays ------------------------------- */
+
+/*
+ * The server shuts Hidden by itself once no request has come for as long as Lock Hidden after
+ * says. A clip already loaded asks nothing while it plays, so one light read goes while it does,
+ * and only then: Hidden open, the setting not Never, something playing.
+ */
+describe('while something plays with Hidden open', () => {
+	beforeEach(() => {
+		mocks.prefs = { ...quiet(), [APP_LOCK_ENABLED_KEY]: false, [LOCK_AFTER_IDLE_KEY]: 5 };
+		mocks.vault.unlocked = true;
+		mocks.vault.load.mockClear();
+	});
+
+	afterEach(() => {
+		while (watching.anything) watching.stopped();
+	});
+
+	/** Reads of Hidden's state after the one every mount makes. */
+	function readsSinceMount(): number {
+		return mocks.vault.load.mock.calls.length - 1;
+	}
+
+	it('reads often enough that the server counts it as use', async () => {
+		watching.started();
+		await render();
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+		// At least one read inside every stretch the setting allows, never one long silence.
+		expect(readsSinceMount()).toBeGreaterThanOrEqual(5);
+		expect(mocks.vault.lock).not.toHaveBeenCalled();
+	});
+
+	it('reads inside half the setting when the setting is short', async () => {
+		mocks.prefs[LOCK_AFTER_IDLE_KEY] = 1;
+		watching.started();
+		await render();
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(readsSinceMount()).toBeGreaterThanOrEqual(2);
+	});
+
+	it('sends nothing when nothing plays', async () => {
+		await render();
+		await vi.advanceTimersByTimeAsync(3 * 60_000);
+
+		expect(readsSinceMount()).toBe(0);
+	});
+
+	it('sends nothing while Hidden is shut', async () => {
+		mocks.vault.unlocked = false;
+		watching.started();
+		await render();
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+		expect(readsSinceMount()).toBe(0);
+	});
+
+	it('sends nothing while Lock Hidden after is Never', async () => {
+		mocks.prefs[LOCK_AFTER_IDLE_KEY] = 0;
+		watching.started();
+		await render();
+		await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+		expect(readsSinceMount()).toBe(0);
+	});
+});

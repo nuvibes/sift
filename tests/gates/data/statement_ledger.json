@@ -655,7 +655,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 886
+   "count": 915
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -663,7 +663,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 886
+   "count": 915
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -1004,7 +1004,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 149,
+   "count": 154,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1030,7 +1030,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 140
+   "count": 145
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1046,7 +1046,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 142,
+   "count": 147,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
@@ -1063,7 +1063,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 151,
+   "count": 157,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1081,7 +1081,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 304,
+   "count": 313,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1416,7 +1416,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1691
+   "count": 1721
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1475,7 +1475,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1707,
+   "count": 1738,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -1669,7 +1669,7 @@
     "20000": 5440,
     "80000": 22128
    },
-   "count": 1,
+   "count": 2,
    "scans": [
     "folders"
    ],
@@ -2989,7 +2989,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1707,
+   "count": 1738,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#c9f07d5a": {
@@ -3014,7 +3014,7 @@
     "20000": 32,
     "80000": 48
    },
-   "count": 1707,
+   "count": 1738,
    "why": "whether any refill, filing or fold is owed: three probes of one row each"
   },
   "select:work_runs#55ccd370": {
@@ -3125,7 +3125,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1707,
+   "count": 1738,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -3712,11 +3712,11 @@
    "count": 1,
    "why": "a guest's page of the files they viewed, read from their own views"
   },
-  "with:json_each#184b273f": {
+  "with:json_each#1be909dc": {
    "stage": "db.read",
    "steps": {
-    "20000": 83360,
-    "80000": 176480
+    "20000": 83424,
+    "80000": 176544
    },
    "count": 1,
    "scans": [
@@ -3725,24 +3725,15 @@
    "why": "the People wall of one tag: the people on the tag's files and the people carrying the tag themselves, every person this viewer may be shown read to put them in order; the tag's files listed from its links as the recorded tag walls list them; it grows with the people and the tag's files",
    "per": "library"
   },
-  "with:json_each#1b206813": {
+  "with:json_each#1d0486f2": {
    "stage": "db.read",
    "steps": {
-    "20000": 112,
-    "80000": 112
+    "20000": 374688,
+    "80000": 977728
    },
    "count": 1,
-   "why": "the hidden page driven by the concealed files' own index: priced by the page"
-  },
-  "with:json_each#1bd5d6af": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 238416,
-    "80000": 451696
-   },
-   "count": 1,
-   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
-   "per": "library"
+   "why": "a Photo Set's page is in the set's own sequence, which no index holds: every file of the set is sorted",
+   "per": "photo_set"
   },
   "with:json_each#1d83b672": {
    "stage": "db.read",
@@ -3786,15 +3777,25 @@
    "why": "the Favorites column on a stored total: only the files this viewer hearted are grouped, every other file is the total less them",
    "per": "viewer"
   },
-  "with:json_each#267fa66d": {
+  "with:json_each#2467ef07": {
    "stage": "db.read",
    "steps": {
-    "20000": 145424,
-    "80000": 490352
+    "20000": 20096,
+    "80000": 54176
    },
    "count": 1,
-   "why": "every file of the most-filed person, read from that person's files",
-   "per": "person"
+   "why": "the People wall as the scale probe asks it: every person this viewer may be shown is read to put them in order, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with the people the library holds, not with its files",
+   "per": "library"
+  },
+  "with:json_each#248d7eca": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 20144,
+    "80000": 72784
+   },
+   "count": 1,
+   "why": "the tags column of the People wall's panel searched by name: every person this viewer may be shown is read with the tags they carry themselves, the names tested; it grows with the people the library holds, not with its files",
+   "per": "library"
   },
   "with:json_each#2857812a": {
    "stage": "db.read",
@@ -3806,14 +3807,6 @@
    "why": "the People column searched by name under one kind of file, from the counts kept per kind: every person's row for the kinds asked is read and its name tested; it grows with the people the library holds, not with its files",
    "per": "library"
   },
-  "with:json_each#2993778b": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 368,
-    "80000": 368
-   },
-   "count": 1
-  },
   "with:json_each#31901892": {
    "stage": "db.read",
    "steps": {
@@ -3824,14 +3817,14 @@
    "why": "the Photo Sets column searched by name under one person: that person's files, each with the Photo Sets it sits in, the names tested; it costs the person's files",
    "per": "person"
   },
-  "with:json_each#33085045": {
+  "with:json_each#3192977d": {
    "stage": "db.read",
    "steps": {
-    "20000": 26672,
-    "80000": 23680
+    "20000": 10720,
+    "80000": 10800
    },
-   "count": 3,
-   "why": "the near-duplicate pairs' files read by id for a page of groups: flat with the library"
+   "count": 1,
+   "why": "a continued page from its keyset: priced by the page"
   },
   "with:json_each#366830a1": {
    "stage": "db.read",
@@ -3846,6 +3839,15 @@
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
+  "with:json_each#399ce178": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 384,
+    "80000": 384
+   },
+   "count": 1,
+   "why": "the same read; a picture's token now counts only the pictures every viewer of the file is served"
+  },
   "with:json_each#3ebeb070": {
    "stage": "db.read",
    "steps": {
@@ -3854,15 +3856,14 @@
    },
    "count": 1
   },
-  "with:json_each#405f3442": {
+  "with:json_each#4087095a": {
    "stage": "db.read",
    "steps": {
-    "20000": 20032,
-    "80000": 54112
+    "20000": 27360,
+    "80000": 24304
    },
-   "count": 1,
-   "why": "the People wall as the scale probe asks it: every person this viewer may be shown is read to put them in order, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with the people the library holds, not with its files",
-   "per": "library"
+   "count": 3,
+   "why": "the near-duplicate pairs' files read by id for a page of groups: flat with the library"
   },
   "with:json_each#41bf67cd": {
    "stage": "db.read",
@@ -3873,15 +3874,6 @@
    "count": 1,
    "why": "a page of the files this user viewed, most recent first: read from their own views, as many as they made",
    "per": "viewer"
-  },
-  "with:json_each#426233af": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 304,
-    "80000": 304
-   },
-   "count": 1,
-   "why": "a guest's recent page from their own viewed rows: priced by the page"
   },
   "with:json_each#427c52e5": {
    "stage": "db.read",
@@ -3901,27 +3893,72 @@
    },
    "count": 1
   },
-  "with:json_each#44c4f724": {
+  "with:json_each#46d8f443": {
    "stage": "db.read",
    "steps": {
-    "20000": 17888,
-    "80000": 70656
+    "20000": 86032,
+    "80000": 155328
    },
    "count": 1,
-   "why": "the tags column of the People wall's panel searched by name: every person this viewer may be shown is read with the tags they carry themselves, the names tested; it grows with the people the library holds, not with its files",
+   "scans": [
+    "asset_tags",
+    "derivatives"
+   ],
+   "why": "a guest's page of one tag reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
-  "with:json_each#511b2195": {
+  "with:json_each#47a8c403": {
    "stage": "db.read",
    "steps": {
-    "20000": 20752,
-    "80000": 23744
+    "20000": 352880,
+    "80000": 884896
+   },
+   "count": 1,
+   "why": "the people on one person's files: each of that person's files is read to count who else is on it, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with that person's files",
+   "per": "person"
+  },
+  "with:json_each#4811708e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21536,
+    "80000": 24512
    },
    "count": 1,
    "scans": [
     "assets"
    ],
-   "why": "the newest page walked in date order and stopped at the page: flat with the library"
+   "why": "the by-name page walked in name order and stopped at the page: flat with the library"
+  },
+  "with:json_each#48229e42": {
+   "stage": "db.read",
+   "steps": {
+    "80000": 248976
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "a guest's page of one Username walks the files in the order's index until the page is full, each tested against the files the guest is shown; reading the Username's files instead costs the same, every file the guest is shown",
+   "per": "library"
+  },
+  "with:json_each#4f8448e0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 125376,
+    "80000": 79504
+   },
+   "count": 1,
+   "why": "one Username's page from its own files: falls as the library grows here"
+  },
+  "with:json_each#506d5cb3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 61680,
+    "80000": 162464
+   },
+   "count": 1,
+   "why": "the files this user viewed, read from their own views for the page's order: as many as they made",
+   "per": "viewer"
   },
   "with:json_each#541860c4": {
    "stage": "db.read",
@@ -3943,6 +3980,18 @@
     "80000": 1120
    },
    "count": 1
+  },
+  "with:json_each#60a385b8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23184,
+    "80000": 31104
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "a page of videos, walked in the order's index"
   },
   "with:json_each#6571f71e": {
    "stage": "db.read",
@@ -3966,15 +4015,6 @@
    "count": 1,
    "why": "the Collections wall ordered by size, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
   },
-  "with:json_each#6d329745": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 124608,
-    "80000": 80128
-   },
-   "count": 1,
-   "why": "one Username's page from its own files: falls as the library grows here"
-  },
   "with:json_each#70a9e994": {
    "stage": "db.read",
    "steps": {
@@ -3985,14 +4025,24 @@
    "why": "the tags column searched by name under a filter of kinds: the files the filter keeps bound the walk, each with its tags; under one kind that is every file of the kind, so it grows with the library",
    "per": "library"
   },
-  "with:json_each#74069f38": {
+  "with:json_each#72766e74": {
    "stage": "db.read",
    "steps": {
-    "20000": 23344,
-    "80000": 60656
+    "20000": 61168,
+    "80000": 112704
    },
    "count": 1,
-   "why": "the People wall ordered by size: every person this viewer may be shown is read to put them in order, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with the people the library holds, not with its files",
+   "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
+   "per": "library"
+  },
+  "with:json_each#80459ced": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 238416,
+    "80000": 451712
+   },
+   "count": 1,
+   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
   "with:json_each#84c922e4": {
@@ -4017,19 +4067,14 @@
    "why": "the Sites wall of one tag: the Sites on the tag's files and the Sites carrying the tag themselves; the tag's files listed from its links as the recorded tag walls list them; it grows with the tag's files",
    "per": "library"
   },
-  "with:json_each#8df559c5": {
+  "with:json_each#91659e7d": {
    "stage": "db.read",
    "steps": {
-    "20000": 85520,
-    "80000": 154528
+    "20000": 336,
+    "80000": 336
    },
    "count": 1,
-   "scans": [
-    "asset_tags",
-    "derivatives"
-   ],
-   "why": "a guest's page of one tag reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
-   "per": "library"
+   "why": "a guest's recent page from their own viewed rows: priced by the page"
   },
   "with:json_each#922ecd43": {
    "stage": "db.read",
@@ -4040,14 +4085,26 @@
    "count": 1,
    "why": "the songs one file is on, each link sought by the file"
   },
-  "with:json_each#96c695a1": {
+  "with:json_each#93a95706": {
    "stage": "db.read",
    "steps": {
-    "20000": 26368,
-    "80000": 46000
+    "20000": 144,
+    "80000": 144
    },
    "count": 1,
-   "why": "a guest's shuffled page reads every file the guest is shown by position; the guest is shown more files on the larger library",
+   "why": "the hidden page driven by the concealed files' own index: priced by the page"
+  },
+  "with:json_each#96f7ad78": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 293632,
+    "80000": 538656
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
   "with:json_each#99322cfc": {
@@ -4058,30 +4115,6 @@
    },
    "count": 1,
    "why": "History reads each press by its label: a folded line is counted and named on one walk of the acts of its press that the vault leaves this viewer, a press on many files shown where any file it names may be seen, each act tested by seeks (the walk folds every verb-less decision of the library into one press, so it grows with the library)",
-   "per": "library"
-  },
-  "with:json_each#9a50f4d9": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 22704,
-    "80000": 30624
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "a page of videos, walked in the order's index"
-  },
-  "with:json_each#9dac893b": {
-   "stage": "db.read",
-   "steps": {
-    "80000": 248208
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "a guest's page of one Username walks the files in the order's index until the page is full, each tested against the files the guest is shown; reading the Username's files instead costs the same, every file the guest is shown",
    "per": "library"
   },
   "with:json_each#a0177413": {
@@ -4111,28 +4144,6 @@
    "count": 1,
    "why": "the Photo Sets wall ordered by size, with the Photo Sets a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
   },
-  "with:json_each#a5bc20ba": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 21072,
-    "80000": 23792
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "the by-name page walked in name order and stopped at the page: flat with the library"
-  },
-  "with:json_each#a7996780": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 60912,
-    "80000": 161696
-   },
-   "count": 1,
-   "why": "the files this user viewed, read from their own views for the page's order: as many as they made",
-   "per": "viewer"
-  },
   "with:json_each#a7a01388": {
    "stage": "db.read",
    "steps": {
@@ -4146,6 +4157,18 @@
    "why": "the Filter panel's opening columns on a Username's wall, now narrowed to that Username as the wall is: one walk of the Username's files, which the synthetic library grows with its size",
    "per": "library"
   },
+  "with:json_each#aa932273": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 236704,
+    "80000": 53344
+   },
+   "count": 1,
+   "scans": [
+    "viewer_assets"
+   ],
+   "why": "one folder's page: the planner reads the viewer's files at the smaller size and the folder's at the larger; does not grow"
+  },
   "with:json_each#ab1d760f": {
    "stage": "db.read",
    "steps": {
@@ -4154,18 +4177,6 @@
    },
    "count": 1,
    "why": "the collections one file is in, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
-  },
-  "with:json_each#ae368412": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 235968,
-    "80000": 52576
-   },
-   "count": 1,
-   "scans": [
-    "viewer_assets"
-   ],
-   "why": "one folder's page: the planner reads the viewer's files at the smaller size and the folder's at the larger; does not grow"
   },
   "with:json_each#b51ba8f8": {
    "stage": "db.read",
@@ -4180,6 +4191,15 @@
    "why": "the Resolution column on the whole wall groups every file the viewer may see by its band: no count is kept by band yet, so it walks the library until one is",
    "per": "library"
   },
+  "with:json_each#b5633316": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 672,
+    "80000": 672
+   },
+   "count": 1,
+   "why": "the people a file wall is narrowed to, read by their ids, with the people a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
+  },
   "with:json_each#b9a8fde5": {
    "stage": "db.read",
    "steps": {
@@ -4192,14 +4212,15 @@
    ],
    "why": "a guest's page of one folder reads every file the guest is shown, never a list built over files hidden from them"
   },
-  "with:json_each#beb0089e": {
+  "with:json_each#bbd61937": {
    "stage": "db.read",
    "steps": {
-    "20000": 608,
-    "80000": 608
+    "20000": 26832,
+    "80000": 46576
    },
    "count": 1,
-   "why": "the people a file wall is narrowed to, read by their ids, with the people a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
+   "why": "a guest's shuffled page reads every file the guest is shown by position; the guest is shown more files on the larger library",
+   "per": "library"
   },
   "with:json_each#c147a84f": {
    "stage": "db.read",
@@ -4235,6 +4256,16 @@
    "count": 1,
    "why": "the newest file this viewer may see under each username on the page, one seek per username into its filings newest first, which stops at the first it may see"
   },
+  "with:json_each#d01ebbf0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 147136,
+    "80000": 492608
+   },
+   "count": 1,
+   "why": "every file of the most-filed person, read from that person's files",
+   "per": "person"
+  },
   "with:json_each#d26a1786": {
    "stage": "db.read",
    "steps": {
@@ -4256,25 +4287,6 @@
    ],
    "why": "the facet columns read together, with the Loops a guest is not shown left out of the Loops column"
   },
-  "with:json_each#d61cd29e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 10320,
-    "80000": 10400
-   },
-   "count": 1,
-   "why": "a continued page from its keyset: priced by the page"
-  },
-  "with:json_each#d6fb10f7": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 61088,
-    "80000": 112544
-   },
-   "count": 1,
-   "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
-   "per": "library"
-  },
   "with:json_each#d8baf407": {
    "stage": "db.read",
    "steps": {
@@ -4284,19 +4296,6 @@
    "count": 1,
    "why": "the rating column counts this user's own ratings, as many as they gave",
    "per": "viewer"
-  },
-  "with:json_each#d8e44e28": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 292896,
-    "80000": 537680
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
-   "per": "library"
   },
   "with:json_each#d9575a1e": {
    "stage": "db.read",
@@ -4312,15 +4311,15 @@
    "why": "the Collections wall of one tag: the Collections holding the tag's files and those carrying the tag themselves; the tag's files listed from its links as the recorded tag walls list them; it grows with the tag's files",
    "per": "library"
   },
-  "with:json_each#db2bb3f7": {
+  "with:json_each#db282e57": {
    "stage": "db.read",
    "steps": {
-    "20000": 373952,
-    "80000": 977008
+    "20000": 36560,
+    "80000": 63280
    },
    "count": 1,
-   "why": "a Photo Set's page is in the set's own sequence, which no index holds: every file of the set is sorted",
-   "per": "photo_set"
+   "why": "this user's favorites, read from their own hearts for the page's order: as many as they pressed",
+   "per": "viewer"
   },
   "with:json_each#dbd7d8e9": {
    "stage": "db.read",
@@ -4330,6 +4329,16 @@
    },
    "count": 1,
    "why": "a page's total and positions read for the files it shows: flat with the library"
+  },
+  "with:json_each#de410396": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23408,
+    "80000": 60720
+   },
+   "count": 1,
+   "why": "the People wall ordered by size: every person this viewer may be shown is read to put them in order, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with the people the library holds, not with its files",
+   "per": "library"
   },
   "with:json_each#e77150dd": {
    "stage": "db.read",
@@ -4341,25 +4350,17 @@
    "why": "a page of this user's favorites: read from their own hearts, as many as they pressed",
    "per": "viewer"
   },
-  "with:json_each#e92189be": {
+  "with:json_each#f69cd69b": {
    "stage": "db.read",
    "steps": {
-    "20000": 352816,
-    "80000": 884976
+    "20000": 21840,
+    "80000": 24528
    },
    "count": 1,
-   "why": "the people on one person's files: each of that person's files is read to count who else is on it, the people a tag carries itself one more arm that is empty off a tag's wall; it grows with that person's files",
-   "per": "person"
-  },
-  "with:json_each#f646fbf1": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 35776,
-    "80000": 62512
-   },
-   "count": 1,
-   "why": "this user's favorites, read from their own hearts for the page's order: as many as they pressed",
-   "per": "viewer"
+   "scans": [
+    "assets"
+   ],
+   "why": "the newest page walked in date order and stopped at the page: flat with the library"
   },
   "with:json_each#f780d62c": {
    "stage": "db.read",
@@ -4382,15 +4383,15 @@
    },
    "count": 1
   },
-  "with:people#a9d5ac82": {
+  "with:people#aee37128": {
    "stage": "db.read",
    "steps": {
-    "20000": 6480,
-    "80000": 15600
+    "20000": 6512,
+    "80000": 15232
    },
    "count": 1,
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
+   "why": "costs this before the ledger: a debt on the record, not a decision",
+   "per": "library"
   },
   "with:sites#04b2c7af": {
    "stage": "db.read",

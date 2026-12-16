@@ -42,7 +42,7 @@ const TRY_AGAIN_LATER = 1013;
  */
 const BLIND_POLL_MS = 30_000;
 
-type NextStep = 'give-up' | 'come-back' | 'ask-whether';
+type NextStep = 'come-back' | 'ask-whether';
 
 /** `opening` says nothing: a line during the second a page connects would be noise. */
 export type Standing = 'opening' | 'live' | 'reconnecting' | 'full' | 'stopped';
@@ -60,7 +60,10 @@ export function liveWords(standing: Standing): string {
  * asking the plain read. Its own function, so it can be checked without a socket.
  */
 export function nextStep(code: number, opened: boolean): NextStep {
-	if (code === POLICY_VIOLATION) return 'give-up';
+	/* Refused mid-stream: the session ended, Sift locked, or the session moved to a new token when
+	 * the password was given again, which closes a socket holding the old cookie. Only the plain
+	 * read can tell these apart: a 401 there stops it, a yes reconnects with the new cookie. */
+	if (code === POLICY_VIOLATION) return 'ask-whether';
 	// Too slow to keep up; the mark says whether anything needs re-reading.
 	if (code === TRY_AGAIN_LATER) return 'come-back';
 	// It worked, then stopped.
@@ -212,11 +215,6 @@ export class LiveFeed {
 
 	#closed(code: number, opened: boolean): void {
 		const step = nextStep(code, opened);
-		if (step === 'give-up') {
-			/* Told plainly that this account may not; the screen says so. */
-			this.standing = 'stopped';
-			return;
-		}
 		if (step === 'come-back') {
 			this.standing = 'reconnecting';
 			this.#later();

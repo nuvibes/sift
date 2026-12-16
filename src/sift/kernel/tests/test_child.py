@@ -592,6 +592,18 @@ def a_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, body: 
     already = os.environ.get("PYTHONPATH")
     found = str(package.parent) + (os.pathsep + already if already else "")
     monkeypatch.setenv("PYTHONPATH", found)
+    # A real child is isolated from `PYTHONPATH` and given no such variable; these are not.
+    from sift.kernel.ml import steps
+
+    def loose(*arguments: str) -> list[str]:
+        return [sys.executable, "-m", ml_child.WORKER_MODULE, *arguments]
+
+    def with_the_library() -> dict[str, str]:
+        return {**os.environ}
+
+    for module in (ml_child, steps):
+        monkeypatch.setattr(module, "worker_command", loose)
+        monkeypatch.setattr(module, "worker_environment", with_the_library)
 
 
 #: What a runtime does when it dies in native code, without the Windows crash dialog.
@@ -832,3 +844,18 @@ async def test_a_running_child_s_lines_reach_this_process_s_log(
     assert list(cost.stages) == ["ml.run"]
     pid = {fields.get("child_pid") for _, event, fields in heard.lines if event.startswith("ml.")}
     assert pid and None not in pid
+
+
+def test_a_model_process_is_given_sifts_settings_but_no_secret_and_starts_isolated() -> None:
+    given = ml_child.worker_environment(
+        {
+            "PATH": r"C:\runtime",
+            "SIFT_FFMPEG_PATH": r"C:\tools\ffmpeg.exe",
+            "SIFT_SHELL_TOKEN": "never-passed-on",
+            "SIFT_NOT_A_SETTING": "x",
+            "AWS_SECRET_ACCESS_KEY": "x",
+        }
+    )
+
+    assert given == {"PATH": r"C:\runtime", "SIFT_FFMPEG_PATH": r"C:\tools\ffmpeg.exe"}
+    assert ml_child.worker_command("--x")[1:3] == ["-I", "-m"]

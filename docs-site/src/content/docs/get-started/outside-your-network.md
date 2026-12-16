@@ -24,7 +24,18 @@ Until your sign-in codes are on, your admin sign-in is refused from outside. The
 
 Empty the box to close Sift to the outside immediately.
 
-Sift limits sign-ins by the visitor's own address. Your tunnel or proxy must send that address in `X-Forwarded-For`, and `X-Forwarded-Proto: https`. A Cloudflare Tunnel sends both. Tell any cache in front of Sift to store nothing.
+Sift limits sign-ins by the visitor's own address. Your tunnel or proxy must send that address in `X-Forwarded-For`, and `X-Forwarded-Proto: https`. A Cloudflare Tunnel sends both.
+
+## Turn the cache off
+
+Sift tells Cloudflare to store nothing it sends, so Cloudflare keeps no copy of your files. A rule in your Cloudflare account can override that. To be certain, add a rule there too, under **Caching > Cache Rules**: match the **Hostname** you gave Sift and choose **Bypass cache**.
+
+Two things stay true with the cache off:
+
+- **Cloudflare can read everything sent through it.** It opens the encrypted connection and makes a new one to your computer.
+- **Cloudflare's terms limit video.** Its Free, Pro and Business plans don't allow [video through a tunnel's public address](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/). Turning the cache off doesn't change that. Cloudflare may limit or redirect your address, so read its terms and decide for yourself.
+
+With a different proxy, turn off any cache it has.
 
 ## Invite a guest
 

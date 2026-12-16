@@ -4,11 +4,12 @@ import { flushSync, mount, unmount } from 'svelte';
 /* What stays in reach: a chip pressed from the keyboard keeps it (so the address here is a live
    one), and a screen's title row stays clear of the open panel. */
 
-const held = vi.hoisted(() => ({ gone: [] as string[] }));
+const held = vi.hoisted(() => ({ gone: [] as string[], url: null as URL | null }));
 
 vi.mock('$app/state', async () => {
 	const { SvelteURL } = await import('svelte/reactivity');
 	const url = new SvelteURL('http://x/browse');
+	held.url = url;
 	return { page: { url } };
 });
 vi.mock('$app/navigation', () => ({
@@ -27,7 +28,13 @@ vi.mock('$lib/api/client', () => ({
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 
 const FilterBar = (await import('./FilterBar.svelte')).default;
-const { page } = await import('$app/state');
+await import('$app/state');
+
+/** The live address the mocked page carries. */
+function address(): URL {
+	if (!held.url) throw new Error('the page mock was not loaded');
+	return held.url;
+}
 const { screenBar, FILTERS_PANEL } = await import('./screen-bar.svelte');
 const { keepClear } = await import('./kept-clear.svelte');
 
@@ -47,7 +54,7 @@ it.each([
 	['a presence chip, Has for No', '?tags=any&media=video', 'tags: No tags'],
 	["a tag's own chip, refused", '?tags=runway&media=video', 'tags: not runway']
 ])('keeps the keyboard on %s', async (_name, at, then) => {
-	page.url.href = `http://x/browse${at}`;
+	address().href = `http://x/browse${at}`;
 	screenBar.publish(owner, { filterable: true });
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -57,7 +64,7 @@ it.each([
 	const chip = host.querySelector<HTMLElement>('.filters .chip .body');
 	chip?.focus();
 	chip?.click();
-	page.url.href = `http://x${held.gone[0]}`;
+	address().href = `http://x${held.gone[0]}`;
 	flushSync();
 
 	expect(host.querySelector('.filters .chip .body')).toBe(chip);
@@ -75,10 +82,11 @@ it('hangs the open panel below the title row a screen keeps clear', () => {
 		'ResizeObserver',
 		class {
 			observe() {}
+			unobserve() {}
 			disconnect() {}
 		}
 	);
-	page.url.href = 'http://x/tags/t1';
+	address().href = 'http://x/tags/t1';
 	screenBar.publish(owner, { filterable: true });
 	const title = document.createElement('div');
 	title.getBoundingClientRect = () => ({ bottom: 150 }) as DOMRect;

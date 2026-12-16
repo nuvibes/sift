@@ -74,6 +74,22 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 }
 
 /*
+ * A mouse press as a browser delivers it. jsdom turns no pointer events into a click, and
+ * `element.click()` carries `detail: 0`, which the component library reads as a press with no
+ * pointer (a screen reader's) and toggles the list it just opened shut again. A mouse's click
+ * counts its presses, so `detail: 1`.
+ */
+export function pressWithMouse(element: Element | null | undefined): void {
+	if (!element) return;
+	for (const type of ['pointerdown', 'pointerup'] as const) {
+		element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+	}
+	element.dispatchEvent(
+		new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1 })
+	);
+}
+
+/*
  * No unit test reaches the network: a stray request lands in whichever test runs later. `fetch`
  * refuses and keeps the refusal, since a screen swallows a failed fetch quietly; `afterEach` fails
  * the test that asked, naming it.

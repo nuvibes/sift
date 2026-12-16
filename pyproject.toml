@@ -34,7 +34,8 @@ dependencies = [
     # AESGCM is used, from `hazmat.primitives.ciphers.aead`. 50.0.0 removes nothing and deprecates
     # only finite-field Diffie-Hellman, which is not used anywhere in this project.
     "cryptography>=44,<51",
-    "watchdog>=6.0.0",
+    # Below 7: that version replaced the Windows emitter `library_roots.native_watch` is built on.
+    "watchdog>=6.0.0,<7",
     # The streaming media fetcher. A resolved direct-CDN URL is streamed to disk in bounded chunks
     # with split connect/read timeouts and a stall floor, so a long-but-live transfer is not killed
     # while a dead socket is. Its egress is pinned to a vetted IP by the SSRF guard.
@@ -90,11 +91,12 @@ dependencies = [
     # reads one tile of it (its size, its tile, its faces); libheif assembles the grid. Run in a
     # process of its own, never inside the server (kernel/heif.py). The wheels carry libheif and
     # libde265 (LGPL-3.0) and x265 (GPL-2.0-or-later), listed in NOTICE.
-    "pillow-heif~=1.8",
+    # The version of the wheel `scripts/build_pillow_heif.bat` builds, which is the one that ships.
+    "pillow-heif==1.8.0",
     # The picture library pillow-heif hands its pictures to, and the AVIF reader for an AVIF
     # photograph (libavif, which assembles a grid the same way). Declared because Sift imports it
     # directly; 11.2 is the first release that reads AVIF.
-    "pillow>=11.2",
+    "pillow>=13.0",
     # Not imported by Sift: uvicorn pulls it for its own command line, which Sift never runs (the
     # server is built by hand in main.py). Declared only to hold the floor above the release a
     # security advisory was fixed in (PYSEC-2026-2132, fixed in 8.3.3), so the lock cannot settle
@@ -145,6 +147,10 @@ Documentation = "https://nuvibes.github.io/sift/"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# What a release builds the wheel with, locked and hash-checked like the rest (`scripts/release_origin.py`).
+[dependency-groups]
+packaging = ["hatchling~=1.27"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sift"]

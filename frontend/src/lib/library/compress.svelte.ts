@@ -1,6 +1,6 @@
 /* Asking the server what a compression would do, and then asking it to do it. */
 
-import { api } from '$lib/api/client';
+import { api, fetchInSession } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
 /** The named targets. `custom` carries its number in the request instead of in a setting. */
@@ -41,7 +41,7 @@ export function sampleUrl(jobId: string): string {
 export async function waitForSample(jobId: string, attempts = 60): Promise<boolean> {
 	for (let tried = 0; tried < attempts; tried += 1) {
 		try {
-			const response = await fetch(sampleUrl(jobId), {
+			const response = await fetchInSession(sampleUrl(jobId), {
 				method: 'GET',
 				headers: { Range: 'bytes=0-0' }
 			});

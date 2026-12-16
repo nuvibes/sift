@@ -123,3 +123,7 @@ async def file_names(fetch: FetchListed, ids: Sequence[str]) -> Sequence[Row]:
         return []
     sql, params = in_clause(_FILE_NAMES, list(ids))
     return await fetch(sql, params)
+
+
+#: Whether a file is still in the library, `{file}` its id, for a reader that keeps its own rows.
+STILL_HERE = "EXISTS (SELECT 1 FROM assets still WHERE still.id = {file})"

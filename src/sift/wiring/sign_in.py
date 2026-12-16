@@ -7,7 +7,10 @@ import threading
 from concurrent.futures import Future
 
 from fastapi import FastAPI
+from starlette.requests import HTTPConnection
 
+from sift.kernel.access import Viewer
+from sift.kernel.body_cap import SIGNED_IN
 from sift.kernel.config import Settings
 from sift.kernel.front_door import FRONT_DOOR, PUBLIC_ADDRESS_KEY, FrontDoor
 from sift.kernel.hardware import HardwareReport
@@ -45,6 +48,12 @@ def hasher_for(hardware: HardwareReport) -> auth.Hasher:
     return DecoyAhead(auth.resolve_argon2_params(hardware.total_ram_bytes))
 
 
+async def signed_in(connection: HTTPConnection) -> Viewer | None:
+    """Who a request's open session belongs to, asked before its body is read."""
+    found = await auth.viewer_on(connection)
+    return None if found.locked else found.viewer
+
+
 def build_auth(
     app: FastAPI,
     settings: Settings,
@@ -61,6 +70,7 @@ def build_auth(
     if hasher is None:
         hasher = hasher_for(hardware)
     provide(app, auth.MASTER_KEYS, master_keys)
+    provide(app, SIGNED_IN, signed_in)
 
     async def may_reopen_with_pin(user_id: str) -> bool:
         """Has this user asked for its PIN to reopen a locked session? Asked across two features."""

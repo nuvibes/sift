@@ -66,6 +66,7 @@ async def start_long_lived(
     """
     # Here, not at the top: the tool runner re-exports this module.
     from sift.kernel.subprocess import SubprocessError
+    from sift.kernel.subprocess_policy import tool_environment
 
     def launch() -> subprocess.Popen[bytes]:
         child = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
@@ -73,6 +74,8 @@ async def start_long_lived(
             stdin=subprocess.DEVNULL,
             stdout=stdout,
             stderr=stderr,
+            # The launcher's kept few: nothing of Sift's own, its desktop bridge's token included.
+            env=tool_environment(),
         )
         _contain(child)
         return child

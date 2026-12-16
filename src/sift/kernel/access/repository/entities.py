@@ -236,7 +236,8 @@ matched(person_id) AS (
           OR EXISTS (SELECT 1 FROM people_aliases al
                       WHERE al.person_id = p.id AND al.alias = :term COLLATE NOCASE)
           OR EXISTS (SELECT 1 FROM usernames un
-                      WHERE un.person_id = p.id AND un.name = :term COLLATE NOCASE))
+                      WHERE un.person_id = p.id AND un.name = :term COLLATE NOCASE
+                        AND {{USERNAME_SHOWN}}))
 )
 -- Scoped exactly as the people list is, and that is why the resolver is here rather than being a
 -- bare name lookup. A term is a probe: type one, and an answer tells the asker that somebody by
@@ -256,6 +257,7 @@ SELECT p.id
  LIMIT :limit
 """,
     SHOWN=shown("person", "p"),
+    USERNAME_SHOWN=_A_USERNAME_SHOWS_ITS_PERSON.format(u="un"),
 )
 
 

@@ -20,20 +20,23 @@
     "pack": "electron-builder --win --x64 --config electron-builder.yml --publish never"
   },
   "devDependencies": {
-    "@electron/rebuild": "4.2.0",
-    "@types/node": "22.20.4",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@electron/rebuild": "4.2.1",
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "cross-env": "10.1.0",
-    "electron": "43.7.5",
-    "electron-builder": "26.15.3",
+    "electron": "43.9.2",
+    "electron-builder": "26.18.1",
     "node-gyp": "12.4.0",
     "typescript": "5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "node-addon-api": "8.9.2"
   },
   "overrides": {
-    "tar": "7.5.22"
+    "tar": "8.1.6",
+    "semver@7": "7.8.6",
+    "minimatch@10": "11.0.12",
+    "minimatch@9": "11.0.12"
   }
 }

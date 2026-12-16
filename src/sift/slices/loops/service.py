@@ -8,6 +8,8 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access import Viewer
+from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.audience import Audience
 from sift.kernel.changes import About, Told, telling, who_may_see_a_file
@@ -121,12 +123,15 @@ _SET_TAG = (
     "INSERT INTO loop_tags (loop_id, tag_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
 )
 _UNSET_TAG = "DELETE FROM loop_tags WHERE loop_id = ? AND tag_id = ?"
-_TAGS_ON = """
+_TAGS_ON = splice(
+    """
 SELECT t.id, t.name
   FROM tags t JOIN loop_tags lt ON lt.tag_id = t.id
- WHERE lt.loop_id = ?
+ WHERE lt.loop_id = :subject AND {{SEEN}}
  ORDER BY COALESCE(t.name_sort, t.name), t.id
-"""
+""",
+    SEEN=tag_seen("t.id", "ts"),
+)
 
 #: Below this it is a mis-click, a double press of the one button.
 MIN_LOOP_MS = 250
@@ -261,9 +266,9 @@ class LoopService:
             else:
                 await connection.execute(_UNSET_TAG, (loop_id, tag_id))
 
-    async def tags_on(self, loop_id: str) -> list[Row]:
-        """The tags on one, by name."""
-        return await self._db.fetch_all(_TAGS_ON, (loop_id,))
+    async def tags_on(self, loop_id: str, viewer: Viewer | None = None) -> list[Row]:
+        """The tags on one this viewer is shown, by name."""
+        return await self._db.fetch_all(_TAGS_ON, {"subject": loop_id} | tag_seen_binds(viewer))
 
 
 SERVICE: Part[LoopService] = Part("loops")

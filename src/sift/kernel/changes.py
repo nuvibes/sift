@@ -58,6 +58,15 @@ phone produces a few a second. Past it the OLDEST go, because the newest is what
 pressing now and a remote that dropped the latest press would act on a stale one instead."""
 
 
+COALESCE_SECONDS = 60.0
+"""How long a change told to a user it may not concern waits, at most two of these.
+
+A write that cannot say which files it moved (an import, a file's fields) is told to everyone it
+could concern. Told then, a user would learn when anybody else works and how much; held to the
+end of the next whole stretch of this many seconds of the process's clock, and told once for all
+of it, a user learns only that something may have changed in that minute."""
+
+
 COMMAND_SECONDS = 4.0
 """How long a remote command waits for the screen it names, in seconds of this process's clock.
 
@@ -276,8 +285,11 @@ class ChangeBus:
         #: How many of the `ARRIVALS` were a file gaining or losing a picture and nothing else.
         self._pictures = 0
         self._boot = secrets.token_hex(4)
-        #: How many announcements each user was named in, and how many went to every admin.
-        self._told: Counter[str] = Counter()
+        #: Each user's mark, a new random word whenever they are told something: never a count.
+        self._told: dict[str, str] = {}
+        #: What each user is owed late (`COALESCE_SECONDS`), by subject and the stretch it fell in.
+        self._held: dict[str, dict[About, int]] = {}
+        #: How many announcements went to every admin, who may be told how much happens.
         self._told_admins = 0
 
     @property
@@ -286,12 +298,28 @@ class ChangeBus:
         browser, which is given `mark_for` its own user."""
         return f"{self._boot}:{self._published}"
 
-    def mark_for(self, user_id: str, *, admin: bool) -> str:
-        """Where the announcements this user is told stand: it moves for nothing anybody else is
-        told, so a browser sees nothing of what others do. Compared for equality only; a restart
-        or a change of role is a new mark, which a browser that was away reads as missed."""
-        told = f"{self._boot}:{self._told[user_id]}"
+    def mark_for(self, user_id: str, *, admin: bool, now: float | None = None) -> str:
+        """Where the announcements this user is told stand, once what was held for them is due:
+        it moves for nothing anybody else is told and counts nothing, so a browser sees nothing of
+        what others do. Compared for equality only; a restart or a change of role is a new mark,
+        which a browser that was away reads as missed."""
+        self._release(user_id, time.monotonic() if now is None else now)
+        told = f"{self._boot}:{self._told.get(user_id, '0')}"
         return f"{told}.{self._told_admins}" if admin else told
+
+    def _tell(self, user_id: str) -> None:
+        self._told[user_id] = secrets.token_hex(4)
+
+    def _release(self, user_id: str, now: float) -> None:
+        """Tell a user what was held for them, once the stretch it fell in has ended."""
+        held = self._held.get(user_id)
+        if not held or min(held.values()) >= _stretch(now):
+            return
+        del self._held[user_id]
+        self._tell(user_id)
+        for about in held:
+            for subscription in self._by_user.get(user_id, ()):
+                subscription.note(about, admins_only=False)
 
     def mark_of(self, subjects: Iterable[About], *, pictures: bool = True) -> str:
         """Like `mark`, for `subjects` alone; without `pictures`, a picture does not count."""
@@ -331,13 +359,24 @@ class ChangeBus:
     def _everyone(self) -> list[Subscription]:
         return [one for open_now in self._by_user.values() for one in open_now]
 
-    def publish(self, audience: Audience, about: About, *, picture: bool = False) -> None:
-        """Mark this change waiting for everyone it moved; each connection sends on its beat."""
+    def publish(
+        self,
+        audience: Audience,
+        about: About,
+        *,
+        picture: bool = False,
+        now: float | None = None,
+    ) -> None:
+        """Mark this change waiting for everyone it moved; each connection sends on its beat. A
+        user it may not concern is told when the stretch it fell in has ended."""
         self._published += 1
         self._by_subject[about] += 1
         self._pictures += picture
+        stretch = _stretch(time.monotonic() if now is None else now)
+        for user_id in audience.maybe - audience.users:
+            self._held.setdefault(user_id, {}).setdefault(about, stretch)
         for user_id in audience.users:
-            self._told[user_id] += 1
+            self._tell(user_id)
         if audience.every_admin:
             self._told_admins += 1
             for subscription in self._everyone():
@@ -350,7 +389,7 @@ class ChangeBus:
         """Carry one of a user's own opinions to their other connections, and only theirs."""
         self._published += 1
         self._by_subject[About.OPINIONS] += 1
-        self._told[user_id] += 1
+        self._tell(user_id)
         for subscription in self._by_user.get(user_id, ()):
             subscription.note(About.OPINIONS, admins_only=False)
             subscription.note_opinion(opinion)
@@ -362,6 +401,11 @@ class ChangeBus:
         for subscription in told:
             subscription.note_command(command, expires_at=expires_at)
         return len(told)
+
+
+def _stretch(now: float) -> int:
+    """Which whole `COALESCE_SECONDS` of the process's clock `now` falls in."""
+    return int(now // COALESCE_SECONDS)
 
 
 #: A module handle, since writes everywhere would otherwise carry a bus; None is ordinary.
@@ -411,9 +455,12 @@ async def announce_picture(connection: Connection) -> None:
 
 
 async def who_may_see_a_file(connection: Connection) -> Audience:
-    """Every admin and every user given anything: the cheap wide question, not the resolver's."""
+    """Every admin, and every user given anything as one it may not concern: the cheap wide
+    question, not the resolver's."""
     resolve = _ARRIVALS
-    return EVERY_ADMIN if resolve is None else (await resolve(connection)).widened_to_admins()
+    if resolve is None:
+        return EVERY_ADMIN
+    return Audience(frozenset(), every_admin=True, maybe=(await resolve(connection)).users)
 
 
 Told = Audience | Callable[[Connection], Awaitable[Audience]]

@@ -559,7 +559,7 @@ it('names what an empty page holds, on both tabs', async () => {
 	/* The pager says "No <noun>", so it is handed a noun. */
 	const pagers: (PagerProps | null)[] = [];
 	const drawOn = async (search: string) => {
-		(page as { url: URL }).url = new URL(`http://localhost/organize/tagger${search}`);
+		Object.assign(page, { url: new URL(`http://localhost/organize/tagger${search}`) });
 		drawn = mount(TaggerPanel, {
 			target: host,
 			props: { onpaging: (pager: PagerProps | null) => void pagers.push(pager) }
@@ -576,6 +576,6 @@ it('names what an empty page holds, on both tabs', async () => {
 		await drawOn('?show=answered');
 		expect(pagers.at(-1)?.noun).toBe('answered matches');
 	} finally {
-		(page as { url: URL }).url = new URL('http://localhost/');
+		Object.assign(page, { url: new URL('http://localhost/') });
 	}
 });

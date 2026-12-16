@@ -109,6 +109,35 @@
 		)}${measuring}`;
 	});
 
+	/* Reasons the server counts by these words (`kernel/subprocess_confine`); any other is a program. */
+	const ON_A_SHARE = 'share';
+	const NO_CONFINED_START = 'unavailable';
+
+	/* PROGRAMS THAT RAN WITHOUT THEIR PROTECTION, most first. Only a share is expected; it is said
+	 * as information, and the line is marked only when another reason is among them. */
+	const unprotected = $derived.by(() => {
+		const lost = health.confinement;
+		if (!lost || lost.lost <= 0) return null;
+		const reasons = Object.entries(lost.byWhy)
+			.sort(([a, one], [b, other]) => other - one || a.localeCompare(b))
+			.map(([why, count]) => ({
+				why,
+				said: COPY.keepingUp.unprotected.reason(
+					why === ON_A_SHARE
+						? COPY.keepingUp.unprotected.share
+						: why === NO_CONFINED_START
+							? COPY.keepingUp.unprotected.refused
+							: why,
+					COPY.keepingUp.times(count)
+				)
+			}));
+		return {
+			lead: COPY.keepingUp.unprotected.lead(COPY.keepingUp.times(lost.lost)),
+			reasons,
+			expected: reasons.every((one) => one.why === ON_A_SHARE)
+		};
+	});
+
 	/* The figures behind the fold, as text somebody pastes into a bug report. */
 	let reportCopied = $state(false);
 
@@ -142,6 +171,16 @@
 		</p>
 		{#if waitingNow}
 			<p class="note">{COPY.keepingUp.busyHelp}</p>
+		{/if}
+		{#if unprotected}
+			<div class="unprotected" data-testid="unprotected">
+				<p class="verdict" class:bad={!unprotected.expected}>{unprotected.lead}</p>
+				<ul class="note">
+					{#each unprotected.reasons as one (one.why)}
+						<li data-why={one.why}>{one.said}</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 		<!-- The pane's fold, named for what it holds. Not `MoreAbout`, whose summary never
 			     changes on purpose. -->
@@ -319,6 +358,16 @@
 
 	.block {
 		margin-block-end: var(--space-8);
+	}
+
+	.unprotected {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+
+	.unprotected ul {
+		padding-inline-start: var(--space-5);
 	}
 
 	.verdict {

@@ -38,6 +38,7 @@ from sift.slices.player.tests.conftest import (
     Library,
     db_path,
     read,
+    share,
     sign_in,
     write,
 )
@@ -230,6 +231,29 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     assert plan["route"] == "unread"
     assert "could not read this file" in str(plan["reason"])
     assert _reads_queued_for(client, asset_id) == 0
+
+
+def test_a_tools_own_words_about_a_file_reach_only_an_admin(
+    client: TestClient, library: Library
+) -> None:
+    """A probe's reason can quote the tool, which can name where the file is."""
+    asset_id = _unread_row(client, library, mime="video/x-matroska")
+    told = "ffprobe failed: C:/library/private/clip.mkv: Invalid data"
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                " VALUES (?, 'probe', 'not_decodable', ?, 0, 1)",
+                (asset_id, told),
+            )
+        ],
+    )
+    guest = sign_in(client, "guest", who="shown")
+    share(client, asset_id, guest)
+    assert told not in str(_plan(client, asset_id, NO_MATROSKA)["reason"])
+    sign_in(client)
+    assert told in str(_plan(client, asset_id, NO_MATROSKA)["reason"])
 
 
 def test_an_unread_file_in_a_box_the_browser_opens_plays_as_it_is(
@@ -683,6 +707,20 @@ def test_a_repaired_matroska_file_is_planned_from_the_copy_that_will_be_sent(
     # "Repackaged", and somebody looking at it should not be told the original was readable.
     assert plan["route"] == "remux"
     assert str(plan["url"]).endswith("/stream")
+    assert plan["copy_kind"] == "repackaged"
+
+
+def test_a_copy_is_named_only_when_it_is_what_plays(client: TestClient, library: Library) -> None:
+    """A copy exists because somebody played the file; a browser that is not sent it is not told
+    of it, so asking says nothing of who played what."""
+    sign_in(client)
+    asset_id = library.id_of("hevc_mkv")
+    _install_repair(client, asset_id, b"the plan never opens this")
+
+    plan = _plan(client, asset_id, {})
+
+    assert plan["route"] != "remux"
+    assert plan["copy_kind"] is None
 
 
 def test_a_file_with_no_repair_is_still_cut_from_the_original(

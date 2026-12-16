@@ -7,6 +7,8 @@ import { bridge, type DragOutcome, type DragProgress } from '$lib/bridge';
 import { toasts, type ToastProgress } from '$lib/shell/toasts.svelte';
 import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
+import { session } from '$lib/shell/session.svelte';
+import { fetchInSession } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
 export interface Copyable {
@@ -37,7 +39,9 @@ export function copyOutAction(kind: Copyable['kind']): 'copy' | 'download' {
 
 export async function copyOut(asset: Copyable): Promise<void> {
 	if (asset.kind === 'image' && canCopyImages()) {
-		if (await copyImageToClipboard(asset.src)) return;
+		const copied = await copyImageToClipboard(asset.src);
+		// Refused is said already, and a download would only be refused the same way.
+		if (copied !== 'failed') return;
 		// The copy did not go: fall through to a download rather than leaving with nothing.
 	}
 	await download(asset.src, asset.filename);
@@ -53,6 +57,9 @@ export function draggingOut(): boolean {
 }
 
 export function dragOut(event: DragEvent, asset: { id: string; filename: string }): boolean {
+	/* A guest while Guests can save files is off: the server refuses the file, so no drag starts
+	 * that could only end in that refusal. */
+	if (!session.canSave) return false;
 	if (!bridge.canNativeDrag()) return false;
 	event.preventDefault();
 	nativeDragInFlight = true;
@@ -96,12 +103,21 @@ async function prepareOrDrag(asset: { id: string; filename: string }): Promise<v
 	}
 }
 
-/** Say "it did not go" once for both callers, settling the toast; the reason is asked by HEAD. */
+/**
+ * Say "it did not go" once for both callers, settling the toast. A 403 is asked of `/local-file`,
+ * the route the drag used; every other reason by HEAD.
+ */
 async function announceFailure(
 	filename: string,
 	announced: number | null,
 	id: string
 ): Promise<void> {
+	const refused = await dragRefusal(id);
+	if (refused !== undefined) {
+		if (announced !== null) toasts.dismiss(announced);
+		announceForbidden(refused);
+		return;
+	}
 	const why = await isThere(`/api/assets/${id}/save-to-device`);
 	if (why === 'locked') {
 		if (announced !== null) toasts.dismiss(announced);
@@ -251,7 +267,7 @@ type Reachable = 'there' | 'gone' | 'locked' | 'placed';
 
 async function isThere(src: string): Promise<Reachable> {
 	try {
-		const answer = await fetch(src, { method: 'HEAD' });
+		const answer = await fetchInSession(src, { method: 'HEAD' });
 		if (answer.status === 423) return 'locked';
 		/* A location the server could not take out: said here, not a silent failed download. */
 		if (answer.status === 422) return 'placed';
@@ -282,17 +298,55 @@ function announceUnreachable(named: string | ToastPiece, why: Reachable): void {
 	toasts.show(["Sift couldn't get ", named, ". The file isn't where it was."], { tone: 'error' });
 }
 
-async function copyImageToClipboard(src: string): Promise<boolean> {
+async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' | 'failed'> {
 	try {
-		const answer = await fetch(src);
-		// A refusal is not a picture: the download below asks again and says why.
-		if (!answer.ok) return false;
+		const answer = await fetchInSession(src);
+		if (answer.status === FORBIDDEN) {
+			announceForbidden(await sentenceOf(answer));
+			return 'refused';
+		}
+		// Any other refusal is not a picture: the download below asks again and says why.
+		if (!answer.ok) return 'failed';
 		const blob = await answer.blob();
 		await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
 		toasts.show('Copied to the clipboard', { tone: 'success' });
-		return true;
+		return 'copied';
 	} catch {
-		return false;
+		return 'failed';
+	}
+}
+
+/* The answer `/outgoing` and `/local-file` give a guest while Guests can save files is off. */
+const FORBIDDEN = 403;
+
+/** The server's own sentence from a refusal's body, or null when it sent none. */
+async function sentenceOf(answer: Response): Promise<string | null> {
+	try {
+		const body: unknown = await answer.json();
+		const detail = (body as { detail?: unknown } | null)?.detail;
+		return typeof detail === 'string' && detail.trim() !== '' ? detail.trim() : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Say a 403 in the server's words, with a capital: the server's sentence starts lower case. */
+function announceForbidden(sentence: string | null): void {
+	const said = sentence ?? "That isn't allowed.";
+	toasts.show(said.charAt(0).toUpperCase() + said.slice(1), { tone: 'error' });
+}
+
+/**
+ * Whether the desktop shell's drag was refused by `/local-file` with a 403, and in what words:
+ * undefined when it was not, null when it was without words. The shell reports only that the drag
+ * did not go, so the route is asked again for its reason.
+ */
+async function dragRefusal(id: string): Promise<string | null | undefined> {
+	try {
+		const answer = await fetchInSession(`/api/assets/${id}/local-file`);
+		return answer.status === FORBIDDEN ? await sentenceOf(answer) : undefined;
+	} catch {
+		return undefined;
 	}
 }
 

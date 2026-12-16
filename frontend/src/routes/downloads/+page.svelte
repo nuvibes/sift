@@ -439,7 +439,7 @@
 	}
 
 	/* THE TAB, THE SITES AND THE ORDER LIVE IN THE ADDRESS. */
-	const QUIETLY = { replaceState: true, keepFocus: true, noScroll: true } as const;
+	const QUIETLY = { replace: true, reset: false } as const;
 
 	function readShow(value: string | null): QueueFilter {
 		return FILTERS.find((one) => one === value) ?? 'all';
@@ -456,7 +456,7 @@
 
 	/** This screen's address with some of what it says changed. Anything left at rest is left out. */
 	function addressFor(changes: Partial<{ show: QueueFilter; sort: QueueSort }>): string {
-		const query = new URLSearchParams(page.url.searchParams);
+		const query = new URLSearchParams(page.url.search);
 		// A pointer at one row is honoured once and is not part of what the list is filtered to.
 		query.delete('row');
 		query.delete('job');

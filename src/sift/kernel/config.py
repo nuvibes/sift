@@ -106,13 +106,17 @@ def checkout_dotenv(here: Path | None = None) -> Path | None:
 
 
 def vendored_tool(name: str) -> str:
-    """The tool the application ships when it is there; otherwise the machine's own by name."""
+    """The tool the application ships when it is there. Missing from an installed copy, where it
+    should be, so running it says it's missing; only a source checkout falls back to the
+    machine's own by name."""
     if not _WINDOWS:
         return name
     for root in _vendor_directories():
         candidate = root / f"{name}.exe"
         if candidate.exists():
             return str(candidate)
+    if checkout_dotenv() is None:
+        return str((vendor_folder() or _vendor_directories()[0]) / f"{name}.exe")
     return name
 
 

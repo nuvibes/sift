@@ -969,3 +969,46 @@ describe("the file menu's parts", () => {
 		expect(wall.at(-1)).toBe('danger');
 	});
 });
+
+/*
+ * COPY IMAGE, OFFERED ONLY WHERE IT CAN BE USED. The row is the `save` verb worded for a still; a
+ * guest while Guests can save files is off would be refused by `/outgoing`, so the row is not
+ * drawn at all, the same as Save to device. An admin, and a guest with it on, keep it.
+ */
+describe('Copy image for somebody who may not save', () => {
+	const COPYING = {
+		label: () => 'Copy image',
+		icon: () => 'content_copy' as const
+	};
+	const still = { media_type: 'image', favorite: false, concealed: false };
+
+	function offered(isAdmin: boolean, canSave: boolean): string[] {
+		return fileVerbs(
+			{
+				isAdmin,
+				canSave,
+				showingHidden: false,
+				count: 1,
+				subject: still,
+				handlers: HANDLERS
+			},
+			COPYING
+		)
+			.filter((verb) => verb.id === 'save')
+			.map((verb) => verb.label);
+	}
+
+	it('is not offered to a guest while saving is turned off', () => {
+		expect(offered(false, false)).toEqual([]);
+	});
+
+	it('is offered to an admin, and to a guest with saving turned on', () => {
+		expect(offered(true, true)).toEqual(['Copy image']);
+		expect(offered(false, true)).toEqual(['Copy image']);
+	});
+
+	it("is fed from the session's own answer in the shared file menu", () => {
+		const menu = readFileSync('src/lib/components/common/FileVerbs.svelte', 'utf8');
+		expect(menu).toMatch(/canSave: session\.canSave,/);
+	});
+});

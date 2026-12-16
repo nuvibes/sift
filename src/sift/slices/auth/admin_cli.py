@@ -22,13 +22,15 @@ from sift.slices.auth.passwords import PasswordPolicyError, validate_password
 from sift.slices.auth.second_step import forget_codes
 
 _FIND_ADMINS = "SELECT id, username FROM users WHERE role = 'admin' ORDER BY id"
-_USER_BY_USERNAME = "SELECT id, username FROM users WHERE username = ?"
+_USER_BY_USERNAME = "SELECT id, username, mk_wrapped FROM users WHERE username = ?"
 # `disabled = 0` too: recovery restores access, not only the password.
 _UPDATE = """
 UPDATE users
    SET password_hash = ?, mk_wrapped = ?, mk_nonce = ?, mk_kdf_salt = ?, disabled = 0
  WHERE id = ?
 """
+# A guest holds no key, so nothing sealed is theirs to lose.
+_UPDATE_KEYLESS = "UPDATE users SET password_hash = ?, disabled = 0 WHERE id = ?"
 _DELETE_SESSIONS = "DELETE FROM sessions WHERE user_id = ?"
 _SECRETS_TABLE = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'secrets'"
 
@@ -38,7 +40,8 @@ class ResetError(Exception):
 
 
 async def reset_password(database: Database, username: str, new_password: str) -> str:
-    """Give a user a new password and master key; drop the unopenable logins and every session."""
+    """Give a user a new password, and a new master key where they held one, dropping the saved
+    logins that key opened; every session ends."""
     validate_password(new_password)
 
     row = await database.fetch_one(_USER_BY_USERNAME, (username,))
@@ -48,19 +51,23 @@ async def reset_password(database: Database, username: str, new_password: str) -
 
     hasher = Hasher(resolve_argon2_params(None))
     password_hash = hasher.hash(new_password)
-    wrapped = wrap_master_key(generate_master_key(), new_password)
+    keyed = row["mk_wrapped"] is not None
 
     async with database.write() as connection:
-        await connection.execute(
-            _UPDATE,
-            (password_hash, wrapped.ciphertext, wrapped.nonce, wrapped.salt, user_id),
-        )
+        if keyed:
+            wrapped = wrap_master_key(generate_master_key(), new_password)
+            await connection.execute(
+                _UPDATE,
+                (password_hash, wrapped.ciphertext, wrapped.nonce, wrapped.salt, user_id),
+            )
+        else:
+            await connection.execute(_UPDATE_KEYLESS, (password_hash, user_id))
         await connection.execute(_DELETE_SESSIONS, (user_id,))
         # Sealed under the password that was forgotten, so it can never be opened again.
         await forget_codes(connection, user_id)
         # The table exists only once the download feature has been used.
         has_secrets = await connection.execute_fetchall(_SECRETS_TABLE)
-        if has_secrets:
+        if keyed and has_secrets:
             await connection.execute("DELETE FROM secrets")
 
     return user_id

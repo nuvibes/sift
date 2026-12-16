@@ -411,17 +411,15 @@ def test_a_guest_is_counted_only_the_folders_they_can_reach(
 ) -> None:
     """A count is a disclosure before it is a convenience, and a folder name is as much of one as a
     tag: it names a place on disk somebody was kept out of. Two files in one folder, one of them
-    shared: the guest is told about the folder they can reach something through, and the number
-    beside it is what they can really open."""
+    shared by itself: the guest opens the file and is never told the folder it sits in."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     share(client, library.shared, guest)
     sign_in(client, "guest")
 
-    counted = _facets(client, "in")
-
-    assert counted == {"clips": 1}
-    assert sum(counted.values()) == _reachable(client)
+    assert _reachable(client) == 1
+    assert _facets(client, "in") == {}
+    assert _facets(client, "in", q="clip") == {}
 
 
 def test_a_concealed_folder_is_absent_from_the_column(client: TestClient, library: Library) -> None:

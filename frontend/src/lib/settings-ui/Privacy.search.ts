@@ -29,6 +29,19 @@ export const COPY = {
 			failed: "Your history couldn't be cleared. Try again."
 		}
 	},
+	/* Ends every sign-in but this browser's, and every invite link not yet used: behind a confirm
+	   naming both. */
+	everyone: {
+		label: 'Sign everyone out',
+		help: "Signs out every browser and device but this one, and stops invite links that haven't been used.",
+		action: 'Sign out',
+		title: 'Sign everyone out?',
+		consequence:
+			"Everyone but this browser is signed out, including you on your other devices, and invite links that haven't been used stop working. Hidden locks everywhere it's open.",
+		confirm: 'Sign everyone out',
+		done: 'Everyone else is signed out',
+		failed: "Sift couldn't sign everyone out. Try again."
+	},
 	/* A pointer, not a list: what left this device is Activity's History filtered to saves,
 	   which keeps every save and says who saved what. */
 	saved: {
@@ -67,6 +80,13 @@ export const SEARCHABLE: Searchable[] = [
 		name: 'Sign-in',
 		section: 'privacy',
 		keywords: 'sign in session how long stay signed in login'
+	},
+	{
+		name: COPY.everyone.label,
+		key: 'privacy.sign_out_everyone',
+		section: 'privacy',
+		help: COPY.everyone.help,
+		keywords: 'sign everyone out log out all sessions devices invites stolen revoke'
 	},
 	{
 		name: 'Hidden',

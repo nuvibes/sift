@@ -313,7 +313,7 @@
 		if (on) prepareByLook();
 		// Claimed before the navigation, while "was this box being typed in" can still be answered.
 		owedTheCaret = true;
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		if (on) url.searchParams.set(MEANING, '1');
 		else url.searchParams.delete(MEANING);
 		/* The legacy spelling comes off either way: on, so the Sort panel stays; off, so the address

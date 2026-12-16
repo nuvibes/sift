@@ -83,7 +83,7 @@ def test_signing_in_gives_the_browser_a_device_and_the_session_keeps_it(
     (session,) = _read(client, "SELECT device_id, client_kind FROM sessions")
     assert session == {"device_id": device, "client_kind": "app"}
 
-    # Signing in again on the same browser is the same device.
+    # Signing in again on the same browser is the same device, and ends the session it had.
     again = client.post(
         "/api/auth/login",
         json={"username": "wren", "password": PASSWORD},
@@ -92,8 +92,7 @@ def test_signing_in_gives_the_browser_a_device_and_the_session_keeps_it(
     assert again.status_code == 200, again.text
     assert client.cookies.get(DEVICE_COOKIE_NAME) == device
     rows = _read(client, "SELECT device_id, client_kind FROM sessions ORDER BY created_at, id")
-    assert {row["device_id"] for row in rows} == {device}
-    assert {row["client_kind"] for row in rows} == {"app", "phone"}
+    assert rows == [{"device_id": device, "client_kind": "phone"}]
 
 
 def test_a_browser_signed_in_before_devices_were_kept_is_given_one_when_it_asks_who_it_is(
