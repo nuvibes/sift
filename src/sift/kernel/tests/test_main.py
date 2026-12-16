@@ -35,6 +35,7 @@ from sift.slices import semantic
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.performance.selftest import Measurement, Recommendation, SelfTest
 from sift.testing.auth import establish_session, signed_in_id
+from sift.testing.outside import from_outside, open_to_outside
 from sift.wiring.lifespan import _quieten_a_reset_at_teardown
 
 pytestmark = pytest.mark.integration
@@ -82,7 +83,7 @@ def test_an_oversized_json_body_is_refused(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A huge body is refused before FastAPI buffers it, so a stranger cannot post gigabytes."""
-    monkeypatch.setattr("sift.main.MAX_REQUEST_BODY_BYTES", 10)
+    monkeypatch.setattr("sift.kernel.body_cap.MAX_BODY_BYTES", 10)
     response = client.post("/api/auth/login", json={"username": "x", "password": "y" * 100})
     assert response.status_code == 413
 
@@ -90,7 +91,7 @@ def test_an_oversized_json_body_is_refused(
 def test_a_small_json_body_is_not_refused(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("sift.main.MAX_REQUEST_BODY_BYTES", 10_000)
+    monkeypatch.setattr("sift.kernel.body_cap.MAX_BODY_BYTES", 10_000)
     response = client.post("/api/auth/login", json={"username": "nobody", "password": "wrong"})
     assert response.status_code != 413
 
@@ -99,7 +100,7 @@ def test_a_multipart_upload_is_exempt_from_the_json_body_limit(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A large multipart upload is not turned into a 413 by the small JSON ceiling."""
-    monkeypatch.setattr("sift.main.MAX_REQUEST_BODY_BYTES", 10)
+    monkeypatch.setattr("sift.kernel.body_cap.MAX_BODY_BYTES", 10)
     response = client.post("/api/auth/login", files={"file": ("big.bin", b"x" * 100)})
     assert response.status_code != 413
 
@@ -434,7 +435,8 @@ def test_a_request_that_arrived_over_https_is_told_to_keep_using_it(client: Test
     plain = client.get("/health")
     assert HSTS_HEADER_NAME not in plain.headers
 
-    forwarded = client.get("/health", headers={"x-forwarded-proto": "https"})
+    open_to_outside(client.app)
+    forwarded = client.get("/health", headers=from_outside())
     assert forwarded.headers[HSTS_HEADER_NAME] == HSTS_HEADER_VALUE
 
 
@@ -445,7 +447,8 @@ def test_a_page_answer_carries_the_same_headers_a_route_answer_does(
     if not client_module.is_built():
         pytest.skip("no client built in this checkout")
 
-    answer = client.get("/browse", headers={"x-forwarded-proto": "https"})
+    open_to_outside(client.app)
+    answer = client.get("/browse", headers=from_outside())
 
     for name in security_headers():
         assert name in answer.headers, name
@@ -459,6 +462,11 @@ def test_every_answer_carries_sifts_mark_including_a_refusal(client: TestClient)
     refused = client.get("/api/settings")
     assert refused.status_code == 401
     assert refused.headers["x-sift"] == "1"
+
+
+def test_no_shared_cache_may_keep_an_answer(client: TestClient) -> None:
+    for path in ("/api/auth/status", "/api/settings"):
+        assert client.get(path).headers["cache-control"].startswith("private")
 
 
 def test_a_handler_that_raises_is_answered_generically_and_still_dressed(
@@ -480,7 +488,8 @@ def test_a_handler_that_raises_is_answered_generically_and_still_dressed(
 
     try:
         with TestClient(app, raise_server_exceptions=False) as raising:
-            answer = raising.get("/api/deliberately-broken", headers={"x-forwarded-proto": "https"})
+            open_to_outside(app)
+            answer = raising.get("/api/deliberately-broken", headers=from_outside())
             # Over plain http the same answer must NOT carry HSTS.
             plain = raising.get("/api/deliberately-broken")
     finally:

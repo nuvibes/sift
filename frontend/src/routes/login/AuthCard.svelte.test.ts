@@ -110,6 +110,65 @@ describe('the card follows the button and error rules every form does', () => {
 	});
 });
 
+describe('a sign-in that asks for a code', () => {
+	const asked = (detail: string, status = 401) =>
+		new ApiError(status, 'Please sign in.', detail, undefined, true);
+
+	function send(where: HTMLElement) {
+		where
+			.querySelector('form')
+			?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	}
+
+	it('draws one more field, and sends the code with the password', async () => {
+		const post = vi
+			.spyOn(api, 'post')
+			.mockRejectedValueOnce(asked('Enter the code from your app.'))
+			.mockRejectedValueOnce(asked("That code isn't right."))
+			.mockRejectedValueOnce(asked('Too many wrong codes. Try again in 15 minutes.', 429));
+		const where = render('login');
+		expect(where.querySelector('input[name="code"]')).toBeNull();
+		send(where);
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(where.querySelector('input[name="code"]')).not.toBeNull();
+		});
+		const box = where.querySelector<HTMLInputElement>('input[name="code"]')!;
+		expect(box.getAttribute('autocomplete')).toBe('one-time-code');
+		expect(box.getAttribute('inputmode')).toBe('numeric');
+		expect(box.type).toBe('text');
+		expect(where.textContent).toContain(
+			'From your authenticator app, or one of your backup codes.'
+		);
+		// The first ask is the field appearing, not a refusal.
+		expect(where.querySelector('.problem[role="alert"]')?.textContent ?? '').not.toContain(
+			'Enter the code'
+		);
+
+		box.value = 'ab12-cd34';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		send(where);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(where.querySelector('.problem[role="alert"]')?.textContent).toContain(
+				"That code isn't right."
+			);
+		});
+		expect(post.mock.calls[1][1]).toEqual({
+			body: { username: '', password: '', code: 'ab12-cd34' }
+		});
+
+		send(where);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(where.querySelector('.problem[role="alert"]')?.textContent).toContain(
+				'Too many wrong codes.'
+			);
+		});
+	});
+});
+
 describe('a sign-in the server refuses', () => {
 	/* A sign-in turned away because another for the same name is being checked is not a wrong
 	   password, and must not be told as one to somebody who typed the right one. */

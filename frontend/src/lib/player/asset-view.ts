@@ -135,6 +135,7 @@ export const OPENS_NO_FILE: readonly string[] = [
 	'/design/insights',
 	'/library-location',
 	'/locked',
+	'/invite',
 	'/login',
 	'/people',
 	'/people/new',

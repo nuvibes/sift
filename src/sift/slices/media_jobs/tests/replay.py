@@ -5,6 +5,7 @@ the time left each row said against when its work really ended."""
 from __future__ import annotations
 
 import gzip
+import math
 import statistics
 from collections import Counter
 from collections.abc import Callable
@@ -168,6 +169,8 @@ async def replay(
     pooled.LAST_RAN.clear()
     pooled.FIRST_PRICED.clear()
     pooled.POOL_HELD[0] = False
+    pooled.READ_LEFT.clear()
+    pooled.READ_FELL[0] = -math.inf
     kept = [one["time"] for one in timed]
     for one in timed:
         one["time"] = clock
@@ -263,6 +266,12 @@ class _State:
         #: The bytes of the files the read has left, and how many files they are of.
         self.unread_bytes = 0.0
         self.sized = 0
+        #: The images the walks still had to read at the newest `unread` mark: files they settle
+        #: with no task of their own (an archive found as it was), which only a walk's count shows.
+        self.unread: float | None = None
+        for name, mark_at, files in record.marks:
+            if name == "unread" and mark_at <= at:
+                self.unread = float(files)
         walking = counting = False
         for job in record.jobs:
             ended = job.ended is not None and job.ended <= at
@@ -317,6 +326,12 @@ class _State:
                 work[walk] = KindOfWork(done=0, outstanding=self.active[walk], failed=0)
         if not self.kinds_counted:
             kinds = {one: {time_left.ANY_KIND: sum(mix.values())} for one, mix in kinds.items()}
+        if self.unread is not None:
+            # The read's own count, there with nothing waiting, as the library's has it.
+            work.setdefault("probe", KindOfWork(done=self.done["probe"], outstanding=0, failed=0))
+            work["probe"] = work["probe"].model_copy(
+                update={"waiting": work["probe"].waiting or 0, "total": work["probe"].total or 0}
+            )
         self._carried(work, kinds)
         answer = await _families(
             work,
@@ -328,7 +343,10 @@ class _State:
             held={},
             kinds=kinds,
             unread=FilesToRead(
-                uncounted=int(self.uncounted), bytes=self.unread_bytes, sized=self.sized
+                by_kind={} if self.unread is None else {"image": self.unread},
+                uncounted=int(self.uncounted),
+                bytes=self.unread_bytes,
+                sized=self.sized,
             ),
             benchmark=bench,
             pool_bound=bound,

@@ -18,6 +18,26 @@ class InvalidCredentials(AuthError):
     """A username or password did not match: one error, so nothing says which part."""
 
 
+class CodeNeeded(AuthError):
+    """The password is right and this sign-in, from outside, also needs a code."""
+
+
+class WrongCode(AuthError):
+    """The password is right and the code is not."""
+
+
+class CodeAlreadyOn(AuthError):
+    """A sign-in code is set up already; it is turned off before another is made."""
+
+
+class OnlyFromHome(AuthError):
+    """The password is right, and this user has no code set up to sign in from outside with."""
+
+
+class NoSuchInvite(AuthError):
+    """No invite by that token: used, replaced, run out, or never made. One answer for all."""
+
+
 class LockedOut(AuthError):
     """Too many failures in a row. The target is locked for a few minutes."""
 

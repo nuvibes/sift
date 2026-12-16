@@ -187,6 +187,19 @@ SELECT l.rel_path, l.size_bytes, l.mtime, l.status, a.probed_at IS NOT NULL AS p
  WHERE f.root_id = ? AND f.rel_path = ?
 """
 
+#: The same for every picture recorded inside one archive, in the order they were first recorded:
+#: a seek on the path index, since every one sits under the archive's own path.
+_KNOWN_IN_ARCHIVE = """
+SELECT l.rel_path, l.asset_id, l.mtime, l.status, a.probed_at IS NOT NULL AS probed,
+       EXISTS (SELECT 1 FROM file_verdicts v WHERE v.asset_id = l.asset_id AND v.transient = 1)
+         AS transient
+  FROM asset_locations l
+  JOIN assets a ON a.id = l.asset_id
+ WHERE l.root_id = :root AND l.rel_path > :under AND l.rel_path < :past
+   AND l.archive_rel_path = :archive
+ ORDER BY l.rowid
+"""
+
 _LOCATION_BY_ID = "SELECT * FROM asset_locations WHERE id = ?"
 
 _ROOT_PATH = "SELECT abs_path FROM library_roots WHERE id = ?"
@@ -196,6 +209,17 @@ class KnownPlace(NamedTuple):
     """One file as its location row records it, for a scan deciding without a read per file."""
 
     size_bytes: int | None
+    mtime: int | None
+    status: str
+    probed: bool
+    transient: bool
+
+
+class ArchivePlace(NamedTuple):
+    """One picture recorded inside an archive, for a scan deciding whether to open it again."""
+
+    rel_path: str
+    asset_id: str
     mtime: int | None
     status: str
     probed: bool
@@ -421,6 +445,30 @@ class Places(StoreCore):
             )
             for row in rows
         }
+
+    async def known_in_archive(self, root_id: str, archive_rel_path: str) -> list[ArchivePlace]:
+        """Every picture recorded inside the archive at this path, in one statement."""
+        rows = await self._db.fetch_all(
+            _KNOWN_IN_ARCHIVE,
+            {
+                "root": root_id,
+                "under": archive_rel_path + "/",
+                # The character after "/": every path under the archive sorts before it.
+                "past": archive_rel_path + "0",
+                "archive": archive_rel_path,
+            },
+        )
+        return [
+            ArchivePlace(
+                str(row["rel_path"]),
+                str(row["asset_id"]),
+                row["mtime"],
+                str(row["status"]),
+                bool(row["probed"]),
+                bool(row["transient"]),
+            )
+            for row in rows
+        ]
 
     async def path_of(self, location: Location) -> Path:
         """Where a location's bytes actually are: the ONLY way from an asset to a file, so the

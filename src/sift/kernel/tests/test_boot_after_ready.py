@@ -179,6 +179,32 @@ async def test_the_shell_is_told_once_the_socket_listens_and_not_before() -> Non
 
 
 @pytest.mark.unit
+async def test_a_long_start_says_it_is_still_starting_and_stops_once_it_listens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sift_main, "STARTING_BEAT_SECONDS", 0.001)
+    told: list[str] = []
+    heard = asyncio.Event()
+
+    def tell(line: str) -> None:
+        told.append(line)
+        if len(told) == 3:
+            heard.set()
+
+    class Slow(_Server):
+        async def startup(self, sockets: Any = None) -> None:
+            await heard.wait()
+            await super().startup(sockets)
+
+    server = Slow(starts=True)
+    sift_main.say_when_listening(server, tell)
+    await server.startup()
+    await asyncio.sleep(0.01)
+
+    assert told == [sift_main.STARTING_LINE] * 3 + [sift_main.READY_LINE]
+
+
+@pytest.mark.unit
 async def test_a_start_that_failed_tells_the_shell_nothing() -> None:
     told: list[str] = []
     server = _Server(starts=False)

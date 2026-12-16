@@ -61,17 +61,18 @@ HANDED_OUT: dict[str, str] = {
     ),
     # The drag out of the window (the desktop shell fetches it) and Copy image (the clipboard).
     "slices/player/router.py::outgoing": DOOR,
-    # THE ONE ORIGINAL SERVED AS IT IS: the file, to Sift's own player on the page that asked. It
-    # plays in the app's session and is never saved by it; saving is `save_to_device`, the door.
+    # THE ONE ORIGINAL SERVED AS IT IS, and to an admin alone: anybody else is sent it blanked.
     "slices/player/router.py::stream": (
-        "the original, to the app's own player in this session; saving, a drag out of the window"
-        " and Copy image go through the door"
+        "the original to an admin; to anybody else blanked where it lies (`places_served`) or the"
+        " door's copy (`_the_copy`), and refused where neither can be sure"
     ),
-    "slices/player/router.py::rendition": _PILLOW_JPEG,
+    "slices/player/router.py::rendition": "through `serve_file`, which takes any place out",
     "slices/player/router_hls.py::hls_segment": (
-        "segments of a transcode Sift made to play a file, written by ffmpeg with no place tag"
+        "a transcode's segment; to anybody but an admin through `places_served.sent_instead`"
     ),
-    "kernel/serving.py::serve_file": "the shared helper; each caller is listed here on its own",
+    "kernel/serving.py::serve_file": (
+        "the shared helper: every file it serves goes through `places_served.sent_instead`"
+    ),
     "kernel/covers.py::serve_cover": (
         "Sift's own JPEG, encoded by ffmpeg with -map_metadata -1 (kernel/media.py)"
     ),

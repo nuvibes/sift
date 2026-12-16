@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Who a request is: the session cookie read, its viewer built, and the refusals routes ask for.
+
+`current_viewer` resolves the session cookie to a user from the database on every request.
+A state-changing request also passes `csrf_protect`; with the SameSite cookie, that is the CSRF
+defence, neither half trusted alone.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Annotated, Any, Protocol
+
+from fastapi import Depends, HTTPException, Request, Response, status
+from starlette.requests import HTTPConnection
+
+from sift.kernel.access import Concealment, Viewer
+from sift.kernel.client import (
+    DEVICE_COOKIE_NAME,
+    DEVICE_COOKIE_SECONDS,
+    Client,
+    client_of,
+    new_device,
+)
+from sift.kernel.client import enter as enter_client
+from sift.kernel.config import Settings
+from sift.kernel.front_door import Reach, came_from_outside, reach_of
+from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME, is_https
+from sift.kernel.log import security_event
+from sift.kernel.wiring import ACCESS, SETTINGS_HUB, part_of
+from sift.slices.auth.crypto import derive_csrf_token, hash_token, tokens_equal
+from sift.slices.auth.models import ViewerResponse
+from sift.slices.auth.service import SERVICE, Authenticated, AuthService
+from sift.slices.auth.tuning import SESSION_DAYS_KEY, VAULT_CONCEALMENT_KEY, session_seconds_from
+
+# --- Wiring --------------------------------------------------------------------------------
+
+
+def token_from(connection: HTTPConnection) -> str:
+    """The session credential this connection carries, or empty, read in one place."""
+    return connection.cookies.get(SESSION_COOKIE_NAME) or ""
+
+
+def service_of(connection: HTTPConnection) -> AuthService:
+    """The auth service, off any connection: a WebSocket carries the same cookie."""
+    return part_of(connection, SERVICE)
+
+
+# --- Dependencies other slices use ---------------------------------------------------------
+
+
+class SettingsReader(Protocol):
+    """The one thing session resolution needs from the preference store, typed structurally."""
+
+    async def get_user(self, user_id: str, key: str) -> Any: ...
+
+
+async def _concealment_for(connection: HTTPConnection, user_id: str) -> Concealment:
+    """How this user has asked the vault to hide things, read on every request."""
+    hub = part_of(connection, SETTINGS_HUB)
+    return Concealment(await hub.get_user(user_id, VAULT_CONCEALMENT_KEY))
+
+
+async def _vault_view(connection: HTTPConnection, viewer: Viewer, *, unlocked: bool) -> Viewer:
+    """Settle both Hidden facts for this viewer: whether it is open, and how it conceals.
+
+    Every user gets both: what a viewer hid is hidden only from that viewer.
+    """
+    return replace(
+        viewer,
+        show_hidden=unlocked,
+        concealment=await _concealment_for(connection, viewer.id),
+    )
+
+
+#: 423, not 401: a 401 makes a browser drop the session the PIN would open.
+LOCKED_SESSION = "Sift is locked on this session"
+
+#: Marks this 423 as the whole session shut, not one file in a vault (`kernel.reach.vault_locked`).
+#: The mark is on this one, so a refusal that forgets it reads as the ordinary kind.
+SESSION_LOCKED_MARK = {"Sift-Locked": "session"}
+
+
+@dataclass(frozen=True, slots=True)
+class SessionViewer:
+    """Who is behind a connection and whether Sift is locked on it; a socket cannot get a 423."""
+
+    viewer: Viewer | None
+    locked: bool
+
+
+async def viewer_on(connection: HTTPConnection) -> SessionViewer:
+    """The user behind this connection, rebuilt from the database, or None.
+
+    The one place a session becomes a viewer, sockets included, with both Hidden facts settled.
+    """
+    token = token_from(connection)
+    if not token:
+        return SessionViewer(None, locked=False)
+    service = service_of(connection)
+    resolved = await service.resolve_session_state(token)
+    if resolved is None:
+        return SessionViewer(None, locked=False)
+    if resolved.home_only and came_from_outside(connection):
+        # Begun at home with no code asked: outside, it is no session at all.
+        return SessionViewer(None, locked=False)
+    # Built closed, then opened as far as this browser has opened it.
+    viewer = await part_of(connection, ACCESS).load_viewer(resolved.user_id)
+    if viewer is None:
+        return SessionViewer(None, locked=resolved.locked)
+    unlocked = service.vault_unlocks.is_unlocked(hash_token(token))
+    # Which window and device made this request, for the writers that stamp it.
+    enter_client(client_of(connection))
+    return SessionViewer(
+        await _vault_view(connection, viewer, unlocked=unlocked), locked=resolved.locked
+    )
+
+
+async def _resolve_viewer(request: Request, *, allow_locked: bool = False) -> Viewer | None:
+    """The user behind the session, or None; a locked session is refused (423) unless allowed."""
+    found = await viewer_on(request)
+    if found.locked and not allow_locked:
+        raise HTTPException(status.HTTP_423_LOCKED, LOCKED_SESSION, headers=SESSION_LOCKED_MARK)
+    return found.viewer
+
+
+#: Marks a 401 as no session, not a wrong credential, so a mistyped password signs nobody out.
+SESSION_CHALLENGE = {"WWW-Authenticate": "Session"}
+
+
+async def current_viewer(request: Request) -> Viewer:
+    """The signed-in user, or a 401. The dependency a scoped route asks for."""
+    viewer = await _resolve_viewer(request)
+    if viewer is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "not signed in", headers=SESSION_CHALLENGE
+        )
+    return viewer
+
+
+async def optional_viewer(request: Request) -> Viewer | None:
+    """The signed-in user, or None; a locked session is refused rather than read as nobody."""
+    return await _resolve_viewer(request)
+
+
+async def viewer_even_if_locked(request: Request) -> Viewer:
+    """The signed-in user, locked or not: for unlocking, signing out and asking who you are."""
+    viewer = await _resolve_viewer(request, allow_locked=True)
+    if viewer is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "not signed in", headers=SESSION_CHALLENGE
+        )
+    return viewer
+
+
+async def require_admin(
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+) -> Viewer:
+    """An admin, or a 403, enforced here on the server."""
+    if not viewer.is_admin:
+        security_event("admin_only.refused", user_id=viewer.id)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admins only")
+    return viewer
+
+
+#: Written out, as `can_save_to_device` is below: the setting is drawn with the others.
+_GUESTS_CHANGE_KEY = "guests.can_change_sign_in"
+
+
+async def may_change_sign_in(request: Request, *, is_admin: bool) -> bool:
+    """Whether this user looks after their own sign-in: an admin always, a guest if let."""
+    if is_admin:
+        return True
+    return bool(await part_of(request, SETTINGS_HUB).get_app(_GUESTS_CHANGE_KEY))
+
+
+async def own_sign_in(
+    request: Request, viewer: Annotated[Viewer, Depends(current_viewer)]
+) -> Viewer:
+    """The signed-in user where their sign-in is theirs to change, or a 403: where several people
+    share one guest, none of them may shut out the rest."""
+    if not await may_change_sign_in(request, is_admin=viewer.is_admin):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "The admin looks after this sign-in. Ask them to change it."
+        )
+    return viewer
+
+
+async def master_key(request: Request) -> bytes | None:
+    """The unwrapped master key for this session, or None, which means wait for a login."""
+    viewer = await _resolve_viewer(request)
+    if viewer is None:
+        return None
+    return service_of(request).master_keys.get(viewer.id)
+
+
+def session_key(request: Request) -> str | None:
+    """This session's handle in the vault-unlock store: the hashed token, never the token."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    return None if token is None else hash_token(token)
+
+
+async def require_vault_pin(request: Request, viewer: Viewer) -> None:
+    """Refuse to conceal anything for a user with no PIN, which alone opens the vault."""
+    if not await service_of(request).has_pin(viewer.id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "set a PIN before using the vault \u2014 it's the only thing that opens it again",
+        )
+
+
+async def csrf_protect(request: Request) -> None:
+    """Refuse a state-changing request whose header lacks the session's CSRF token."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    header = request.headers.get(CSRF_HEADER_NAME)
+    if token is None or header is None or not tokens_equal(derive_csrf_token(token), header):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "missing or invalid CSRF token")
+    if reach_of(request.method, request.url.path) is Reach.ASKS:
+        await recent_password(request)
+
+
+#: Marks a 403 that giving the password again (`/auth/again`) turns into a yes.
+ASKS_AGAIN = {"Sift-Asks": "password"}
+
+
+async def recent_password(request: Request) -> None:
+    """From outside, refuse an admin whose password was not given in the last few minutes, so a
+    session taken from them cannot let anybody in, show anybody more, or delete."""
+    if not came_from_outside(request):
+        return
+    service = service_of(request)
+    session = await service.resolve_session_state(token_from(request))
+    if session is None or service.recently_proved(session):
+        return
+    viewer = await part_of(request, ACCESS).load_viewer(session.user_id)
+    if viewer is not None and viewer.is_admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Enter your password to do this.", headers=ASKS_AGAIN
+        )
+
+
+# --- Helpers -------------------------------------------------------------------------------
+
+
+async def session_seconds(request: Request) -> int:
+    """How long a sign-in lasts, read now from the setting, for both the row and the cookie."""
+    return session_seconds_from(await part_of(request, SETTINGS_HUB).get_app(SESSION_DAYS_KEY))
+
+
+def set_session_cookie(
+    request: Request, response: Response, settings: Settings, token: str, ttl_seconds: int
+) -> None:
+    secure = (
+        settings.cookie_secure
+        if settings.cookie_secure is not None
+        else is_https(request.url.scheme, request.headers.get("x-forwarded-proto", ""))
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=ttl_seconds,
+        httponly=True,
+        secure=secure,
+        samesite="lax",
+        path="/",
+    )
+
+
+def give_device(request: Request, response: Response, settings: Settings) -> Client:
+    """Give this browser its device id cookie, keeping one it already has, and answer the client."""
+    found = client_of(request)
+    device = found.device or new_device()
+    secure = (
+        settings.cookie_secure
+        if settings.cookie_secure is not None
+        else is_https(request.url.scheme, request.headers.get("x-forwarded-proto", ""))
+    )
+    response.set_cookie(
+        key=DEVICE_COOKIE_NAME,
+        value=device,
+        max_age=DEVICE_COOKIE_SECONDS,
+        httponly=True,
+        secure=secure,
+        samesite="lax",
+        path="/",
+    )
+    return Client(found.kind, device)
+
+
+# Written out: importing it back from `browse` or `settings_hub` would be a cycle.
+_CAN_SAVE_KEY = "guests.can_save_to_device"
+
+
+async def can_save_to_device(request: Request, *, is_admin: bool) -> bool:
+    """Whether this viewer may save originals: an admin always, a guest when turned on."""
+    if is_admin:
+        return True
+    return bool(await part_of(request, SETTINGS_HUB).get_app(_CAN_SAVE_KEY))
+
+
+async def viewer_response(request: Request, result: Authenticated) -> ViewerResponse:
+    """What a browser that has just signed in is told about itself."""
+    admin = result.role == "admin"
+    return ViewerResponse(
+        id=result.user_id,
+        username=result.username,
+        role=result.role,
+        csrf_token=result.csrf_token,
+        can_save_to_device=await can_save_to_device(request, is_admin=admin),
+        outside=came_from_outside(request),
+        may_change_sign_in=await may_change_sign_in(request, is_admin=admin),
+    )

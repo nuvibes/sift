@@ -18,6 +18,11 @@ STREAM_CHUNK_BYTES = 1024 * 1024
 #: The most one response commits to for an open range: players take a buffer's worth and hang up.
 MAX_OPEN_RANGE_BYTES = 8 * 1024 * 1024
 
+#: How often a long send asks again whether its session may still have the file: after this
+#: many bytes or this many seconds, whichever comes first.
+RECHECK_BYTES = 16 * 1024 * 1024
+RECHECK_SECONDS = 15.0
+
 COMPAT_PRESET = "veryfast"
 COMPAT_CRF = 23
 COMPAT_AUDIO_BITRATE = "128k"

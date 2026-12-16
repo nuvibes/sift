@@ -165,22 +165,41 @@ def test_a_shared_dotenv_may_hold_non_sift_keys(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A shared .env's keys that were never Sift's are ignored, not a boot failure."""
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SIFT_DATA_DIR", raising=False)
     (tmp_path / ".env").write_text(
         "SIFT_DATA_DIR=/x\nMEDIA_DIR=/srv/media\nCOMPOSE_PROJECT_NAME=sift\n"
     )
-    settings = Settings()
+    settings = Settings(_env_file=tmp_path / ".env")  # type: ignore[call-arg]
     assert settings.data_dir == Path("/x")
 
 
-def test_a_typod_sift_key_in_the_dotenv_still_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_typod_sift_key_in_the_dotenv_still_fails(tmp_path: Path) -> None:
     """A misspelt SIFT_ name keeps its prefix, so it is still caught in a shared .env."""
-    monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").write_text("SIFT_CHACE_DIR=/typo\n")
     with pytest.raises(ValidationError):
-        Settings()
+        Settings(_env_file=tmp_path / ".env")  # type: ignore[call-arg]
+
+
+def test_a_dotenv_in_the_working_directory_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever chooses where Sift starts does not choose which ffmpeg it runs."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SIFT_FFMPEG_PATH", raising=False)
+    planted = tmp_path / "planted.exe"
+    (tmp_path / ".env").write_text(f"SIFT_FFMPEG_PATH={planted}\n")
+    assert Settings().ffmpeg_path != str(planted)
+
+
+def test_only_a_source_checkout_has_a_dotenv(tmp_path: Path) -> None:
+    """A checkout's root holds the project file; an installed application has none above it."""
+    checkout = tmp_path / "checkout"
+    (checkout / "src" / "sift" / "kernel").mkdir(parents=True)
+    (checkout / "pyproject.toml").write_text("")
+    here = checkout / "src" / "sift" / "kernel" / "config.py"
+    assert config.checkout_dotenv(here) == checkout / ".env"
+    installed = tmp_path / "Lib" / "site-packages" / "sift" / "kernel" / "config.py"
+    assert config.checkout_dotenv(installed) is None
 
 
 def test_cors_origins_parse_from_a_comma_separated_list(tmp_path: Path) -> None:

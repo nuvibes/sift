@@ -43,3 +43,15 @@ describe('the Privacy pane', () => {
 		expect(inside).not.toContain('<SettingLink');
 	});
 });
+
+describe('the outer door', () => {
+	it('draws the public address and whether guests change their own sign-in under Sign-in', () => {
+		const drawn = markup();
+		const group = drawn.slice(drawn.indexOf('heading="Sign-in"'));
+		const inside = group.slice(0, group.indexOf('</SettingGroup>'));
+		for (const key of ['SESSION_DAYS_KEY', 'PUBLIC_ADDRESS_KEY', 'GUESTS_CHANGE_KEY'])
+			expect(inside, key).toContain(key);
+		const source = readFileSync('src/lib/settings-ui/Privacy.svelte', 'utf8');
+		expect(source).toContain("GUESTS_CHANGE_KEY = 'guests.can_change_sign_in'");
+	});
+});

@@ -17,15 +17,18 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
+from pathlib import Path
 from typing import IO, Any
 
+from sift.kernel import subprocess_confine as confine
 from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
+from sift.kernel.subprocess_capture import capture_once as _capture_once
 from sift.kernel.subprocess_jobs import (
     _EXTENDED_LIMIT_INFORMATION,
     _IO_ACCOUNTING,
@@ -376,14 +379,23 @@ async def run(
     stdin: bytes | None = None,
     on_line: OnLine | None = None,
     extra_env: Mapping[str, str] | None = None,
+    confined: bool | None = None,
+    writes: Sequence[Path] = (),
 ) -> SubprocessResult:
     """Run `argv` to completion on threads, killed with all it started past `time_limit` or on
-    cancel; `SubprocessError` if it will not run. A refusal a mender rewrites is run once more."""
+    cancel; `SubprocessError` if it will not run. A refusal a mender rewrites is run once more.
+    `confined=True` confines a program reading anybody's file, to write only `writes`."""
 
     async def once(command: list[str]) -> SubprocessResult:
         started = time.perf_counter()
         process = await _spawn(
-            command, priority, stdin=stdin is not None, stdout=capture_stdout, extra_env=extra_env
+            command,
+            priority,
+            stdin=stdin is not None,
+            stdout=capture_stdout,
+            extra_env=extra_env,
+            confined=confined,
+            writes=writes,
         )
         stdout, stderr = await _collect_within(
             process, command, stdin=stdin, on_line=on_line, time_limit=time_limit, started=started
@@ -430,20 +442,14 @@ async def _spawn(
     stdin: bool,
     stdout: bool,
     extra_env: Mapping[str, str] | None = None,
+    confined: bool | None = None,
+    writes: Sequence[Path] = (),
 ) -> subprocess.Popen[bytes]:
     """Start the tool on a thread, in its own job on Windows; `SubprocessError` if it cannot."""
-    variables = {**os.environ, **extra_env} if extra_env else None
     paused = _paused_start()
 
     def start() -> subprocess.Popen[bytes]:
-        process = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
-            [*launch_prefix(priority), *argv],
-            stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
-            stdout=subprocess.PIPE if stdout else subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            creationflags=creation_flags(priority) | paused,
-            env=variables,
-        )
+        process = _start(argv, priority, paused, stdin, stdout, extra_env, confined, writes)
         _hold_then_start(process, priority, paused)
         return process
 
@@ -451,6 +457,31 @@ async def _spawn(
         return await asyncio.to_thread(start)
     except OSError as exc:
         raise SubprocessError(f"could not run {argv[0]!r}") from exc
+
+
+def _start(
+    argv: list[str],
+    priority: Priority,
+    paused: int,
+    stdin: bool,
+    stdout: bool,
+    extra_env: Mapping[str, str] | None,
+    confined: bool | None,
+    writes: Sequence[Path],
+) -> subprocess.Popen[bytes]:
+    """Start the tool as `subprocess_confine.prepare` plans it; not yet in its job."""
+    chosen, confining, opened = confine.prepare(argv, extra_env, confined, writes)
+    with confine.launching(opened), confine.confining(confining):
+        process = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
+            [*launch_prefix(priority), *chosen.argv],
+            stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
+            stdout=subprocess.PIPE if stdout else subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            creationflags=creation_flags(priority) | paused,
+            env=chosen.variables,
+        )
+    confine.launched(process, chosen, opened)
+    return process
 
 
 # --- the whole tree, on Windows -------------------------------------------------------------------
@@ -532,14 +563,15 @@ def _contain(
     job = api.CreateJobObjectW(None, None)
     if not job:
         return
-    limits = _kill_on_close_limits(memory_limit)
+    processes = confine.process_limit(process)
+    limits = _kill_on_close_limits(memory_limit, processes)
     key = None
     if memory_limit is not None:
         watch = _memory_watch()
         key = None if watch is None else watch.watch(job, process)
         if key is None:
             # A limit nobody hears would leave a tool refused memory and never ended.
-            limits = _kill_on_close_limits()
+            limits = _kill_on_close_limits(None, processes)
     # The process handle `subprocess` holds: the one thing Windows accepts to name the process.
     handle = int(process._handle)  # type: ignore[attr-defined, unused-ignore]
     if not (
@@ -658,6 +690,7 @@ def _release(process: subprocess.Popen[bytes]) -> None:
     close = _JOBS.pop(process, None)
     if close is not None:
         close()
+    confine.released(process)
 
 
 #: Given a refused command and the end of what its tool said, the command to try once more, or
@@ -687,96 +720,24 @@ async def capture(
     *,
     time_limit: float,
     priority: Priority = Priority.NORMAL,
+    confined: bool | None = None,
+    writes: Sequence[Path] = (),
 ) -> bytes:
     """Run `argv` on threads and hand back all it wrote, uncapped; killed past `time_limit` or on
     cancel. A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
-    mender rewrites the command and the rewrite succeeds (`mends_refusals`)."""
+    mender rewrites the command and the rewrite succeeds (`mends_refusals`). `confined` and
+    `writes` are as `run` takes them."""
     try:
-        return await _capture_once(argv, time_limit=time_limit, priority=priority)
+        return await _capture_once(
+            argv, time_limit=time_limit, priority=priority, confined=confined, writes=writes
+        )
     except ToolFailed as refused:
         again = await _mended(argv, refused.said)
         if again is None:
             raise
-    return await _capture_once(again, time_limit=time_limit, priority=priority)
-
-
-async def _capture_once(argv: list[str], *, time_limit: float, priority: Priority) -> bytes:
-    started = time.perf_counter()
-    paused = _paused_start()
-
-    def launch() -> subprocess.Popen[bytes]:
-        try:
-            process = subprocess.Popen(  # noqa: S603 (a list, never a shell; see the module header)
-                [*launch_prefix(priority), *argv],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                creationflags=creation_flags(priority) | paused,
-            )
-        except OSError as exc:
-            raise SubprocessError(f"could not run {argv[0]!r}") from exc
-        try:
-            _hold_then_start(process, priority, paused)
-        except BaseException:
-            process.kill()
-            process.communicate()
-            raise
-        return process
-
-    def talk(process: subprocess.Popen[bytes]) -> tuple[bytes, bytes]:
-        try:
-            return process.communicate(timeout=time_limit)
-        except subprocess.TimeoutExpired as exc:
-            process.kill()
-            process.communicate()
-            raise TookTooLong(f"{argv[0]!r} took too long and was stopped") from exc
-
-    launching = asyncio.ensure_future(asyncio.to_thread(launch))
-    try:
-        process = await asyncio.shield(launching)
-    except asyncio.CancelledError:
-        with contextlib.suppress(Exception):
-            abandoned = await launching
-            abandoned.kill()
-            await asyncio.to_thread(abandoned.communicate)
-            _release(abandoned)
-        raise
-    talking = asyncio.ensure_future(asyncio.to_thread(talk, process))
-    filed = False
-    try:
-        output, errors = await asyncio.shield(talking)
-    except asyncio.CancelledError:
-        # The thread cannot be cancelled: ending the tool and all it started closes its pipes,
-        # which ends the thread. Filed first: a closed job has no counters left to ask.
-        with contextlib.suppress(OSError):
-            process.kill()
-        _ran(process, started)
-        filed = True
-        _release(process)
-        with contextlib.suppress(Exception):
-            await talking
-        raise
-    finally:
-        if not filed:
-            _ran(process, started)
-        _release(process)
-    return _captured(process, argv, output, errors)
-
-
-def _captured(
-    process: subprocess.Popen[bytes], argv: list[str], output: bytes | None, errors: bytes | None
-) -> bytes:
-    """What `capture` hands back, or the failure its tool's exit says."""
-    if process in _OVER_MEMORY:
-        raise SubprocessError(_over_memory(argv))
-    if process.returncode != 0:
-        said = said_tail(errors) or unsaid(process.returncode)
-        raise ToolFailed(
-            f"{argv[0]!r} failed with exit code {process.returncode}: {said}",
-            returncode=process.returncode,
-            said=said,
-        )
-    return output or b""
+    return await _capture_once(
+        again, time_limit=time_limit, priority=priority, confined=confined, writes=writes
+    )
 
 
 async def _collect(
@@ -887,19 +848,23 @@ async def _launch_streaming(
 ) -> tuple[asyncio.subprocess.Process, subprocess.Popen[bytes] | None]:
     """Start a streamed tool on the loop, contained like the others, and the `Popen` behind it."""
     paused = _paused_start()
+    chosen, confining, opened = await asyncio.to_thread(confine.prepare, argv)
     try:
-        process = await asyncio.create_subprocess_exec(
-            *launch_prefix(priority),
-            *argv,
-            stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-            creationflags=creation_flags(priority) | paused,
-        )
+        with confine.launching(opened), confine.confining(confining):
+            process = await asyncio.create_subprocess_exec(
+                *launch_prefix(priority),
+                *chosen.argv,
+                stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+                creationflags=creation_flags(priority) | paused,
+                env=chosen.variables,
+            )
     except OSError as exc:
         raise SubprocessError(f"could not run {argv[0]!r}") from exc
     held = _popen_of(process)
     if held is not None:
+        confine.launched(held, chosen, opened)
         await asyncio.to_thread(_hold_then_start, held, priority, paused)
     elif paused and not _let_go_by_id(process.pid):
         await _kill(process)
@@ -968,6 +933,7 @@ __all__ = [
     "SubprocessResult",
     "TookTooLong",
     "ToolFailed",
+    "_capture_once",
     "_job_api",
     "background_memory_limit",
     "background_rate",

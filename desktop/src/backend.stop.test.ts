@@ -466,6 +466,22 @@ describe('the backend saying it is listening', () => {
 		expect(heard('sift.listening')).toBe(false);
 	});
 
+	it('takes a word that it is still starting as a sign of life, and not as ready', () => {
+		vi.useFakeTimers({ now: 5_000_000 });
+		const backend = new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});
+		(backend as unknown as { spawnChild(): void }).spawnChild();
+		const [, take] = spawned.stdout.on.mock.calls.at(-1) as [string, (chunk: Buffer) => void];
+		const state = backend as unknown as { alive: number; listening: boolean };
+		vi.setSystemTime(5_060_000);
+		take(Buffer.from('{"event":"db.writer_held"}\n'));
+		expect(state.alive).toBe(5_000_000);
+		take(Buffer.from('sift.starting\n'));
+		expect(state).toMatchObject({ alive: 5_060_000, listening: false });
+		take(Buffer.from('sift.listening\n'));
+		expect(state.listening).toBe(true);
+		vi.useRealTimers();
+	});
+
 	it('ends the wait for ready without another poll', async () => {
 		vi.useFakeTimers();
 		const backend = new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});

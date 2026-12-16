@@ -172,6 +172,33 @@ describe('the sign-in sent for the door', () => {
 		]);
 	});
 
+	/* From outside the home network the server may want a code as well as the pair. */
+	it('asks for a code when the server does, sends it with the same pair, and says why one failed', async () => {
+		const asked = () =>
+			new Response(JSON.stringify({ detail: 'That code is not right.' }), {
+				status: 401,
+				headers: { 'Sift-Code': 'asked' }
+			});
+		const first = server(asked());
+		expect(await postSignIn(ORIGIN, TYPED, jar(), first.send)).toEqual({ ok: false, problem: '', code: true });
+
+		const wrong = server(asked());
+		expect(await postSignIn(ORIGIN, { ...TYPED, code: '000000' }, jar(), wrong.send)).toEqual({
+			ok: false,
+			problem: 'That code is not right.',
+			code: true
+		});
+		expect(JSON.parse(String(wrong.asked[0]?.init?.body))).toEqual({ ...TYPED, code: '000000' });
+
+		const right = server(signedIn());
+		expect(await postSignIn(ORIGIN, { ...TYPED, code: '123456' }, jar(), right.send)).toEqual({ ok: true });
+
+		const outside = server(new Response(JSON.stringify({ detail: 'Not from outside.' }), { status: 403 }));
+		expect(await postSignIn(ORIGIN, TYPED, jar(), outside.send)).toEqual({ ok: false, problem: 'Not from outside.' });
+		expect(typedFrom('alex', 'pw', '123456')).toEqual({ username: 'alex', password: 'pw', code: '123456' });
+		for (const bad of ['', 42, 'x'.repeat(33)]) expect(typedFrom('alex', 'pw', bad)).toBeNull();
+	});
+
 	it('says the app own sentence for a refusal, the server own for a busy name', async () => {
 		const refused = server(new Response('{}', { status: 401 }));
 		expect(await postSignIn(ORIGIN, TYPED, jar(), refused.send)).toEqual({

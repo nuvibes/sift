@@ -187,6 +187,22 @@
         "title": "AddBox",
         "type": "object"
       },
+      "AgainRequest": {
+        "description": "The caller's own password, given again on a live session.",
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "AgainRequest",
+        "type": "object"
+      },
       "AliasMatchView": {
         "description": "Who a typed term names; `people` is empty when nobody.",
         "properties": {
@@ -1478,6 +1494,23 @@
         ],
         "title": "Attribution",
         "type": "string"
+      },
+      "BackupCodesResponse": {
+        "description": "The only clear copy of the backup codes.",
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codes"
+        ],
+        "title": "BackupCodesResponse",
+        "type": "object"
       },
       "BackupStarted": {
         "description": "The task saving the backup a press asked for, for the screen to follow.",
@@ -3186,6 +3219,65 @@
           "match"
         ],
         "title": "CodeAnswer",
+        "type": "object"
+      },
+      "CodeOfferResponse": {
+        "description": "What an authenticator app scans, and the same to type by hand.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "typed": {
+            "title": "Typed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "typed"
+        ],
+        "title": "CodeOfferResponse",
+        "type": "object"
+      },
+      "CodesResponse": {
+        "properties": {
+          "backup_codes_left": {
+            "title": "Backup Codes Left",
+            "type": "integer"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "backup_codes_left"
+        ],
+        "title": "CodesResponse",
+        "type": "object"
+      },
+      "CodesTurnOnRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "code"
+        ],
+        "title": "CodesTurnOnRequest",
         "type": "object"
       },
       "CollectionContents": {
@@ -10333,6 +10425,75 @@
         "title": "InterfaceUpdate",
         "type": "object"
       },
+      "InviteAcceptRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "InviteAcceptRequest",
+        "type": "object"
+      },
+      "InviteLookRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InviteLookRequest",
+        "type": "object"
+      },
+      "InviteLookResponse": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "InviteLookResponse",
+        "type": "object"
+      },
+      "InviteResponse": {
+        "description": "The only clear copy of a link's token.",
+        "properties": {
+          "expires_at": {
+            "title": "Expires At",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "InviteResponse",
+        "type": "object"
+      },
       "JobState": {
         "enum": [
           "queued",
@@ -12187,6 +12348,18 @@
       },
       "LoginRequest": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "password": {
             "maxLength": 1024,
             "minLength": 1,
@@ -22822,6 +22995,40 @@
         "title": "SightingView",
         "type": "object"
       },
+      "SignedInResponse": {
+        "description": "One place the caller is signed in.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_seen": {
+            "title": "Last Seen",
+            "type": "integer"
+          },
+          "since": {
+            "title": "Since",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "since",
+          "last_seen",
+          "current"
+        ],
+        "title": "SignedInResponse",
+        "type": "object"
+      },
       "SimilarItem": {
         "description": "One file that looks like the one asked about.",
         "properties": {
@@ -27782,6 +27989,11 @@
             "title": "Role",
             "type": "string"
           },
+          "signed_in": {
+            "default": 0,
+            "title": "Signed In",
+            "type": "integer"
+          },
           "username": {
             "title": "Username",
             "type": "string"
@@ -27792,7 +28004,8 @@
           "username",
           "role",
           "disabled",
-          "created_at"
+          "created_at",
+          "signed_in"
         ],
         "title": "UserResponse",
         "type": "object"
@@ -28555,6 +28768,16 @@
             "title": "Locked",
             "type": "boolean"
           },
+          "may_change_sign_in": {
+            "default": true,
+            "title": "May Change Sign In",
+            "type": "boolean"
+          },
+          "outside": {
+            "default": false,
+            "title": "Outside",
+            "type": "boolean"
+          },
           "pin_unlock_offered": {
             "default": false,
             "title": "Pin Unlock Offered",
@@ -28593,6 +28816,8 @@
           "can_save_to_device",
           "secrets_locked",
           "pin_unlock_offered",
+          "outside",
+          "may_change_sign_in",
           "locked",
           "zone",
           "boot"
@@ -32474,7 +32699,7 @@
     },
     "/api/assets/{asset_id}/stream": {
       "get": {
-        "description": "The file itself, over HTTP range requests. No ffmpeg runs.",
+        "description": "The file itself, over HTTP range requests. No ffmpeg runs.\n\nTo anyone but an admin, never with a place in it: blanked where it lies as it is read\n(`places_served`), or the door's copy where a blank would change the file's length, or a 422\nwhere nobody can say the file carries none. Who is asking is asked again during a long send.",
         "operationId": "stream_api_assets__asset_id__stream_get",
         "parameters": [
           {
@@ -32693,6 +32918,264 @@
         ]
       }
     },
+    "/api/auth/again": {
+      "post": {
+        "description": "Give the password again on this session, so what asks for it goes through for a while.",
+        "operationId": "password_again_api_auth_again_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Password Again",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/codes": {
+      "get": {
+        "description": "Whether the caller has sign-in codes on, and how many backup codes are left.",
+        "operationId": "read_codes_api_auth_codes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Codes",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "Turn codes on with the first one the app shows; the backup codes are in this reply only.",
+        "operationId": "turn_codes_on_api_auth_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodesTurnOnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn Codes On",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/codes/off": {
+      "post": {
+        "description": "Forget the code and its backup codes. An admin does this only at home.",
+        "operationId": "turn_codes_off_api_auth_codes_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn Codes Off",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/codes/offer": {
+      "post": {
+        "description": "What an authenticator app scans. Codes are on only once one has been given back.",
+        "operationId": "offer_codes_api_auth_codes_offer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeOfferResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Offer Codes",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/invite": {
+      "post": {
+        "description": "Set the password a guest chose, use the link up, and sign them in.",
+        "operationId": "accept_invite_api_auth_invite_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Invite",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/invite/look": {
+      "post": {
+        "description": "Who a link is for, so the page can say the username it will sign in.",
+        "operationId": "look_at_invite_api_auth_invite_look_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteLookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLookResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Look At Invite",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/lock": {
       "post": {
         "description": "Shut this session, and say which way it was shut.\n\nDecided here, where the setting and the PIN are. Allowed on a session already locked, so a\nsecond press is not worse than the first; it never fails.",
@@ -32901,6 +33384,68 @@
           }
         },
         "summary": "Set Pin",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "description": "Where the caller is signed in.",
+        "operationId": "list_sessions_api_auth_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SignedInResponse"
+                  },
+                  "title": "Response List Sessions Api Auth Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/sessions/{session_id}": {
+      "delete": {
+        "description": "Sign the caller out of one of their own devices.",
+        "operationId": "end_session_api_auth_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Session",
         "tags": [
           "auth"
         ]
@@ -33262,6 +33807,49 @@
         ]
       }
     },
+    "/api/auth/users/{user_id}/invite": {
+      "post": {
+        "description": "A link for a guest to choose their own password from, once; it replaces the last one.",
+        "operationId": "make_invite_api_auth_users__user_id__invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Invite",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/users/{user_id}/password": {
       "post": {
         "description": "Set a guest's password without the old one, and end their sessions.",
@@ -33303,6 +33891,42 @@
           }
         },
         "summary": "Reset User Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/users/{user_id}/sign-out": {
+      "post": {
+        "description": "End every session a guest has. Their password still works.",
+        "operationId": "sign_out_user_api_auth_users__user_id__sign_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Out User",
         "tags": [
           "auth"
         ]

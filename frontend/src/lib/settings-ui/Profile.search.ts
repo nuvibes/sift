@@ -41,7 +41,74 @@ export const SIGN_OUT = {
 	action: 'Sign out'
 };
 
+/* A code from an authenticator app, asked as well as the password from outside the network. */
+export const CODES = {
+	name: 'Sign-in codes',
+	help: 'Ask for a code from an authenticator app as well as your password.',
+	ledeOff:
+		"When this is on, signing in from outside your network asks for a code from an authenticator app as well as your password. The code changes every 30 seconds, so a password alone isn't enough.",
+	ledeOffAdmin:
+		"When this is on, signing in from outside your network asks for a code from an authenticator app as well as your password. Until it is on, an admin can't sign in from outside your network at all.",
+	ledeOn:
+		'Signing in from outside your network asks for a code from your authenticator app as well as your password.',
+	scan: 'Scan this with your authenticator app, or type the key into it. Then type the code the app shows.',
+	left: 'Backup codes left',
+	password: 'Your password',
+	code: 'Code from the app',
+	backup:
+		'Each of these works once, in place of a code, if you lose your phone. They appear only now. Keep them somewhere safe, away from your phone.'
+};
+
+/* Every session of yours that is still signed in. */
+export const DEVICES = {
+	name: "Where you're signed in",
+	help: "Every device signed in as you. Sign out any you don't recognize.",
+	kinds: {
+		app: 'Sift app',
+		computer: 'Computer',
+		phone: 'Phone',
+		tablet: 'Tablet',
+		remote: 'Remote',
+		unknown: 'Unknown device'
+	} as Record<string, string>,
+	here: 'This device'
+};
+
+/* A guest whose admin keeps one sign-in for several people. */
+export const LOOKED_AFTER = 'Your admin looks after this sign-in.';
+
 export const SEARCHABLE: Searchable[] = [
+	{
+		...CODES,
+		key: 'profile.codes',
+		section: 'profile',
+		keywords:
+			'two factor 2fa mfa totp authenticator app code one time backup codes security sign in from outside'
+	},
+	{
+		name: CODES.left,
+		key: 'profile.codes',
+		section: 'profile',
+		keywords: 'backup codes recovery codes lost phone left remaining'
+	},
+	{
+		name: CODES.code,
+		key: 'profile.codes',
+		section: 'profile',
+		keywords: 'authenticator code six digits totp one time'
+	},
+	{
+		name: CODES.password,
+		key: 'profile.codes',
+		section: 'profile',
+		keywords: 'password sign-in codes turn off set up'
+	},
+	{
+		...DEVICES,
+		key: 'profile.devices',
+		section: 'profile',
+		keywords: 'devices sessions signed in where sign out other browsers phones log out everywhere'
+	},
 	{
 		...USERNAME,
 		key: 'profile.name',

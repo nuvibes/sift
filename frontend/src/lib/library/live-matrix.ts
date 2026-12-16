@@ -158,6 +158,12 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'a setup step, before any library'
 	},
 	{
+		screen: 'routes/invite/+page.svelte',
+		file: 'routes/invite/+page.svelte',
+		shows: [],
+		why: 'an invite link, before any library'
+	},
+	{
 		screen: 'routes/locked/+page.svelte',
 		file: 'routes/locked/+page.svelte',
 		shows: [],

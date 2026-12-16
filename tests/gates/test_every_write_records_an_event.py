@@ -155,14 +155,14 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.people.site_merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
     "slices.people.site_merge._fold_usernames": "one step of a merge; merge_many records each fold in the same transaction",
     # Credentials: nothing anybody can act on (as `test_a_write_says_who_it_concerns.py` says).
-    "slices.auth.service._judge_login": "stamps a session; a credential, not a list",
+    "slices.auth.service._admit": "stamps a session; a credential, not a list",
     "slices.download.service_listing.mark_seen": "an acknowledgement for the rail; no download row changes",
     "slices.people.service_sites._rewrite_site_links": "the link rows of a merge, which the merge itself records",
     "slices.auth.service.set_pin": "a credential, not an act on the library",
     "slices.auth.service.change_password": "a credential, not an act on the library",
-    "slices.auth.service.reset_user_password": "a credential, not an act on the library",
+    "slices.auth.managed_users._replace_password": "a credential, not an act on the library",
     "slices.auth.admin_cli.reset_password": "a credential, from the console, with no session behind it",
-    "slices.auth.service._record_rename": "the daily rename allowance; a counter, not an act",
+    "slices.auth.managed_users._record_rename": "the daily rename allowance; a counter, not an act",
     # The downloads queue's bookkeeping: the row moving through states is work in progress, and
     # `mark_done` and `mark_failed` each write the one event.
     "slices.download.service_base._queue_for": "writes which job runs this row; the job is how, not what",

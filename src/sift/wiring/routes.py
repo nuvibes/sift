@@ -131,6 +131,7 @@ def _health_detail(request: Request) -> dict[str, Any]:
 def _mount_slices(app: FastAPI) -> None:
     # Slice routers mount here, one line each, under the single prefix (see API_PREFIX).
     app.include_router(auth.router, prefix=API_PREFIX)
+    app.include_router(auth.door_router, prefix=API_PREFIX)
     app.include_router(settings_hub.router, prefix=API_PREFIX)
     app.include_router(media_jobs.router, prefix=API_PREFIX)
     app.include_router(live.router, prefix=API_PREFIX)

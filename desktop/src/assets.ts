@@ -4,8 +4,10 @@ import { app, session } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { ORIGIN as LOCAL_ORIGIN } from './backend';
 import type { Arriving, Progress } from './transfer';
 import { transfers } from './transfers';
+import { zoneFor } from './zone';
 
 export type { Arriving, Progress };
 
@@ -139,5 +141,6 @@ export async function fetchToTemp(
 	if (fs.existsSync(at.finished)) return at.finished;
 	const url = outgoingUrl(origin, assetId, file);
 	const headers = await signedInHeaders(origin);
-	return transfers().start(url, headers, at, file.size_bytes, onProgress);
+	/* A file from another computer keeps Windows' mark of where it came from. */
+	return transfers().start(url, headers, at, file.size_bytes, onProgress, zoneFor(url, LOCAL_ORIGIN));
 }

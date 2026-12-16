@@ -119,9 +119,9 @@ def test_the_decoder_is_never_run_through_a_shell_and_is_given_absolute_paths(
     tmp_path: Path,
 ) -> None:
     argv = heif.decode_args(Path("-rf.heic"), tmp_path / "out.jpg")
-    assert argv[1] == "-c"
-    assert Path(argv[3]).is_absolute() and Path(argv[4]).is_absolute()
-    assert not argv[3].startswith("-")
+    assert argv[1:4] == ["-I", "-B", "-c"]
+    assert Path(argv[5]).is_absolute() and Path(argv[6]).is_absolute()
+    assert not argv[5].startswith("-")
 
 
 def _asset(media_type: str, mime: str) -> Asset:

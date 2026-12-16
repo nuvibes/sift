@@ -1065,7 +1065,7 @@ async def test_extra_variables_are_added_to_the_environment_never_instead_of_it(
             sys.executable,
             "-c",
             "import os, sys; sys.stdout.write(os.environ['SIFT_PROBE'] + '|'"
-            " + str(len(os.environ) > 1))",
+            " + str('PATH' in os.environ))",
         ],
         time_limit=20,
         extra_env={"SIFT_PROBE": "here"},

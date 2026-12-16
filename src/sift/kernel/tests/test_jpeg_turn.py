@@ -219,3 +219,22 @@ def test_the_take_in_asks_the_same_question_of_the_same_head() -> None:
     assert not jpeg_turn.looked_at("image/jpeg", "video")
     assert jpeg_turn.drawn_apart_in(_jpeg(_exif(6), _exif(1)))
     assert not jpeg_turn.drawn_apart_in(_jpeg(_exif(6)))
+
+
+def test_the_copy_takes_no_place_with_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sift.kernel import places
+    from sift.kernel.tests.test_places import _exif_segment, _tiff
+    from sift.kernel.tests.test_places import _jpeg as _placed_jpeg
+
+    data = _placed_jpeg(_exif_segment(_tiff()))
+    built = tmp_path / "turned.jpg"
+    assert jpeg_turn._write(data, built) == len(data)
+    assert places.without_places(built.read_bytes()) is None
+
+    def unreadable(_data: bytes) -> bytes:
+        raise places.CannotRemovePlaces("unreadable")
+
+    monkeypatch.setattr(places, "without_places", unreadable)
+    kept = tmp_path / "kept.jpg"
+    jpeg_turn._write(data, kept)
+    assert kept.read_bytes() == data, "the decoders' copy was lost with the place"

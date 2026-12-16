@@ -528,6 +528,7 @@ WHOLE_RUN_ONLY: dict[str, str] = {
     "test_no_dead_job_types.py": "boots the application",
     "test_no_setting_that_does_nothing.py": "builds the application",
     "test_no_thread_outlives_the_run.py": "opens a database and plants threads",
+    "test_no_route_hands_a_guest_a_place.py": "boots the application and asks every route",
     "test_no_unreachable_service_work.py": "finds every service method's callers: most of a minute",
     "test_numeric_threads_are_pinned.py": "starts an interpreter for every proof",
     "test_one_page_ceiling.py": "builds the application",

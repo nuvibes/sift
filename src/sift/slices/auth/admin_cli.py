@@ -19,6 +19,7 @@ from sift.slices.auth.crypto import (
     wrap_master_key,
 )
 from sift.slices.auth.passwords import PasswordPolicyError, validate_password
+from sift.slices.auth.second_step import forget_codes
 
 _FIND_ADMINS = "SELECT id, username FROM users WHERE role = 'admin' ORDER BY id"
 _USER_BY_USERNAME = "SELECT id, username FROM users WHERE username = ?"
@@ -55,6 +56,8 @@ async def reset_password(database: Database, username: str, new_password: str) -
             (password_hash, wrapped.ciphertext, wrapped.nonce, wrapped.salt, user_id),
         )
         await connection.execute(_DELETE_SESSIONS, (user_id,))
+        # Sealed under the password that was forgotten, so it can never be opened again.
+        await forget_codes(connection, user_id)
         # The table exists only once the download feature has been used.
         has_secrets = await connection.execute_fetchall(_SECRETS_TABLE)
         if has_secrets:

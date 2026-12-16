@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Loops wall: the loops a viewer may know about, on the files they may see."""
+"""The Loops wall: the Loops a viewer is shown (`loop_reach`), on the files they may see."""
 
 from __future__ import annotations
 
+from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.repository.walls import _cut, _filtered, _position, _wall
 from sift.kernel.access.visibility import (
     ANY_COPY_MISSING,
@@ -62,11 +63,11 @@ in_scope(grp, folder_id) AS (
 -- that have already been through every rule and closed as their own CTE, so no arrangement of ORs
 -- inside it can reach a permission rule at all.
 --
--- A loop is a pointer into a file, so this is an INNER join to the visible set and there is
--- nothing else to decide. A loop of a file this viewer may not see produces no row (not a row
--- with a zero, not a locked placeholder, no row), which is the same answer an id that was never
--- minted gets, and it is what makes "you cannot be shown a loop of something you cannot be shown"
--- a property of the join rather than of a second rule kept in step with the first.
+-- A loop is a pointer into a file, so this is an INNER join to the visible set. A loop of a file
+-- this viewer may not see produces no row (not a row with a zero, not a locked placeholder, no
+-- row), which is the same answer an id that was never minted gets. The one other rule is whose
+-- Loop it is: a viewer who is not an admin is shown their own, the machine's and an admin's,
+-- never another User's (`loop_reach`, the same condition every count of Loops reads).
 --
 -- The source file's own shape rides along, because a loop is drawn as a still from that file at
 -- that moment and the client needs the proportions to lay the wall out before the picture arrives.
@@ -163,6 +164,8 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
                     WHERE fl.asset_id = l.asset_id
                       AND fl.filename LIKE :loop_called ESCAPE '\\')))
    AND (:reveal = 1 OR v.concealed = 0)
+   -- And only a Loop this viewer is shown: their own, the machine's or an admin's (`loop_reach`).
+   AND {{LOOP_SHOWN}}
    AND 1 = 1
      -- The wall's own narrowing is spliced in here. See `_filtered`.
    -- A tag reaches a Loop two ways, answered per Loop and kept out of the file filter (see
@@ -201,6 +204,7 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
     ANY_COPY_MISSING=ANY_COPY_MISSING,
     CONCEALED_BY_THIS_FILE=CONCEALED_BY_THIS_FILE,
     TAGGED=_TAGGED,
+    LOOP_SHOWN=loop_shown("l"),
 )
 _LOOPS_HEAD, _LOOPS_ACCESS = _cut(_VISIBLE_LOOPS, "_VISIBLE_LOOPS")
 #: The loops wall in pieces. The one of the five with no ROW filter seam (a Loop has no facets

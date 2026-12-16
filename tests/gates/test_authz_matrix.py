@@ -372,8 +372,8 @@ def call(
     """
     if method != WEBSOCKET:
         if body is None:
-            return client.request(method, path).status_code
-        return client.request(method, path, json=body).status_code
+            return int(client.request(method, path).status_code)
+        return int(client.request(method, path, json=body).status_code)
     try:
         with client.websocket_connect(path):
             return 200
@@ -546,7 +546,7 @@ def test_a_path_with_a_converter_can_be_asked_for() -> None:
     assert fill("/health", {}) == "/health"
 
     with pytest.raises(ValueError, match="Invalid format specifier"):
-        "/{path:path}".format(path="browse")
+        str.format("/{path:path}", path="browse")
 
     with pytest.raises(KeyError, match="gives no value for it"):
         fill("/{asset_id}", {})
@@ -635,7 +635,8 @@ def test_a_guest_cannot_tell_an_unseen_tag_from_an_unknown_one(own_library: Test
     sign_in(own_library, Viewer(id=Role.GUEST.value, role=Role.GUEST))
 
     def vault(tag_id: str) -> int:
-        return own_library.put(f"/api/tags/{tag_id}/vault", json={"vault": False}).status_code
+        answer = own_library.put(f"/api/tags/{tag_id}/vault", json={"vault": False})
+        return int(answer.status_code)
 
     assert vault(A_TAG) == 204
     assert vault(AN_UNSEEN_TAG) == vault(AN_UNKNOWN_TAG) == 404

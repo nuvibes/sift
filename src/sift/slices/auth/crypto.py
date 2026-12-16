@@ -29,6 +29,7 @@ from sift.slices.auth.tuning import (
 # Domain separators: the wrapping key never equals the login hash, and each AAD binds a purpose.
 _KDF_DOMAIN = b"sift/master-key-wrapping-key/v1"
 _WRAP_AAD = b"sift/master-key-wrap/v1"
+_CODES_AAD = b"sift/sign-in-codes/v1"
 _SECRET_AAD = b"sift/secret/v1"
 
 # A fresh random 96-bit nonce per wrap and seal, so none repeats under a key.
@@ -159,6 +160,24 @@ def unwrap_master_key(wrapped: WrappedKey, password: str) -> bytes | None:
     wrapping_key = _wrapping_key(password, wrapped.salt)
     try:
         return AESGCM(wrapping_key).decrypt(wrapped.nonce, wrapped.ciphertext, _WRAP_AAD)
+    except Exception:
+        return None
+
+
+def seal_for_codes(secret: bytes, password: str) -> WrappedKey:
+    """Lock an authenticator secret under its user's password: a guest has no master key."""
+    salt = secrets.token_bytes(ARGON2_SALT_LENGTH)
+    nonce = secrets.token_bytes(_NONCE_BYTES)
+    ciphertext = AESGCM(_wrapping_key(password, salt)).encrypt(nonce, secret, _CODES_AAD)
+    return WrappedKey(ciphertext=ciphertext, nonce=nonce, salt=salt)
+
+
+def open_for_codes(sealed: WrappedKey, password: str) -> bytes | None:
+    """The authenticator secret, or None where the password does not open it."""
+    try:
+        return AESGCM(_wrapping_key(password, sealed.salt)).decrypt(
+            sealed.nonce, sealed.ciphertext, _CODES_AAD
+        )
     except Exception:
         return None
 

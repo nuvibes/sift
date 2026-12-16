@@ -104,22 +104,22 @@ def test_how_much_one_read_takes_is_readable_without_reaching_for_a_private_name
 
 
 @pytest.mark.parametrize(
-    ("client_host", "forwarded_for", "expected"),
+    ("client_host", "headers", "expected"),
     [
-        pytest.param("127.0.0.1", "", True, id="loopback_v4"),
-        pytest.param("::1", "", True, id="loopback_v6"),
-        pytest.param("localhost", "", True, id="by_name"),
-        pytest.param("192.168.1.41", "", False, id="another_machine"),
-        pytest.param(None, "", False, id="no_client_at_all"),
+        pytest.param("127.0.0.1", [], True, id="loopback_v4"),
+        pytest.param("::1", ["host"], True, id="loopback_v6"),
+        pytest.param("localhost", [], True, id="by_name"),
+        pytest.param("192.168.1.41", [], False, id="another_machine"),
+        pytest.param(None, [], False, id="no_client_at_all"),
         # Behind a proxy the loopback address is the proxy's own.
-        pytest.param("127.0.0.1", "203.0.113.7", False, id="loopback_behind_a_proxy"),
-        pytest.param("127.0.0.1", "   ", True, id="an_empty_header_is_no_proxy"),
+        pytest.param("127.0.0.1", ["X-Forwarded-For"], False, id="loopback_behind_a_proxy"),
+        pytest.param("127.0.0.1", ["cf-connecting-ip"], False, id="loopback_behind_a_tunnel"),
     ],
 )
 def test_whether_a_caller_is_on_this_machine(
-    client_host: str | None, forwarded_for: str, expected: bool
+    client_host: str | None, headers: list[str], expected: bool
 ) -> None:
-    assert is_local_request(client_host, forwarded_for) is expected
+    assert is_local_request(client_host, headers) is expected
 
 
 @pytest.mark.parametrize(

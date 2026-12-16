@@ -6,11 +6,14 @@ from __future__ import annotations
 import errno
 import os
 import stat as stat_module
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
+from sift.kernel import lanes
 from sift.kernel.archives import ARCHIVE_EXTENSIONS
 from sift.kernel.content import (
     ContentStore,
@@ -110,55 +113,106 @@ def _worth_reading(entry: os.DirEntry[str], stack: list[Path]) -> os.stat_result
         return None
 
 
+@dataclass(frozen=True, slots=True)
+class _Listing:
+    """One directory's timestamp and what its listing held, or the error that refused it."""
+
+    seen_at: float | None
+    error: OSError | None = None
+    files: tuple[tuple[str, os.stat_result], ...] = ()
+    subdirectories: tuple[Path, ...] = ()
+
+
+def _list(directory: Path) -> _Listing:
+    """Stat a directory, then list it. Blocking; safe to run on a worker thread."""
+    # BEFORE the listing: a change made in between leaves the older timestamp recorded, so the
+    # folder is looked at again next time, the safe direction.
+    try:
+        seen_at: float | None = directory.stat().st_mtime
+    except OSError:
+        seen_at = None
+    try:
+        entries = list(os.scandir(directory))
+    except OSError as exc:
+        return _Listing(seen_at, error=exc)
+    subdirectories: list[Path] = []
+    files: list[tuple[str, os.stat_result]] = []
+    for entry in entries:
+        stat = _worth_reading(entry, subdirectories)
+        if stat is not None:
+            files.append((entry.path, stat))
+    return _Listing(seen_at, files=tuple(files), subdirectories=tuple(subdirectories))
+
+
+def _listings(root: Path, width: int) -> Generator[tuple[Path, _Listing]]:
+    """Every directory under `root` with its listing, depth first, last found first.
+
+    Above one, the next `2 * width` directories the walk will take are listed ahead on `width`
+    threads; each is still handed out in that same order, so the result does not depend on it."""
+    if width <= 1:
+        stack = [root]
+        while stack:
+            directory = stack.pop()
+            listing = _list(directory)
+            stack.extend(listing.subdirectories)
+            yield directory, listing
+        return
+    ahead = 2 * width
+    pool = ThreadPoolExecutor(max_workers=width, thread_name_prefix="walk")
+    try:
+        pending: list[tuple[Path, Future[_Listing] | None]] = [(root, None)]
+        while pending:
+            directory, future = pending.pop()
+            if future is None:
+                future = pool.submit(_list, directory)
+            listing = future.result()
+            pending.extend((below, None) for below in listing.subdirectories)
+            for at in range(max(0, len(pending) - ahead), len(pending)):
+                if pending[at][1] is None:
+                    pending[at] = (pending[at][0], pool.submit(_list, pending[at][0]))
+            yield directory, listing
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def walk_media(root: Path) -> Walk:
     """Every file under a root that might be media, and every directory they sat in. Blocking.
 
     `os.scandir` rather than `Path.rglob`: it carries the stat along with the name. What is taken
-    from each entry is `_worth_reading`'s to say."""
+    from each entry is `_worth_reading`'s to say. As many directories are listed at once as the
+    root's storage reads files at once (`lanes.reads_at_once`)."""
     files: list[Walked] = []
     directories: list[str] = []
     mtimes: dict[str, float | None] = {}
     unlisted: list[str] = []
     looked = False
-    stack = [root]
-    while stack:
-        directory = stack.pop()
-        # BEFORE the listing: a change made in between leaves the older timestamp recorded, so the
-        # folder is looked at again next time, the safe direction.
-        try:
-            seen_at: float | None = directory.stat().st_mtime
-        except OSError:
-            seen_at = None
-        here = "." if directory == root else str(directory.relative_to(root).as_posix())
-        try:
-            entries = list(os.scandir(directory))
-        except OSError as exc:
-            # A shut folder is not an empty one, nor a reason to stop: kept, and looked at again.
-            log.warning("library.directory_unreadable", error=exc.strerror)
-            if here != ".":
-                directories.append(here)
-                unlisted.append(here)
-                mtimes[here] = None
-            continue
-
-        if here == ".":
-            looked = True
-        else:
-            directories.append(here)
-        mtimes[here] = seen_at
-
-        for entry in entries:
-            stat = _worth_reading(entry, stack)
-            if stat is None:
+    with closing(_listings(root, lanes.reads_at_once(root))) as listings:
+        for directory, listing in listings:
+            here = "." if directory == root else str(directory.relative_to(root).as_posix())
+            if listing.error is not None:
+                # A shut folder is not an empty one, nor a reason to stop: kept, and looked at again.
+                log.warning("library.directory_unreadable", error=listing.error.strerror)
+                if here != ".":
+                    directories.append(here)
+                    unlisted.append(here)
+                    mtimes[here] = None
                 continue
-            files.append(
-                Walked(
-                    rel_path=str(Path(entry.path).relative_to(root).as_posix()),
-                    path=Path(entry.path),
-                    size=stat.st_size,
-                    mtime_ns=stat.st_mtime_ns,
+
+            if here == ".":
+                looked = True
+            else:
+                directories.append(here)
+            mtimes[here] = listing.seen_at
+
+            for entry_path, stat in listing.files:
+                files.append(
+                    Walked(
+                        rel_path=str(Path(entry_path).relative_to(root).as_posix()),
+                        path=Path(entry_path),
+                        size=stat.st_size,
+                        mtime_ns=stat.st_mtime_ns,
+                    )
                 )
-            )
 
     return Walk(
         files=tuple(files),

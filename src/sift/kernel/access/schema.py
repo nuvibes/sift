@@ -328,8 +328,8 @@ CREATE TABLE IF NOT EXISTS loop_tags (
 """
 
 
-# --- loops: a stretch of one video, kept as a row so keeping one costs no disk. Visible exactly
-# when its file is, so it has no grant of its own.
+# --- loops: a stretch of one video, kept as a row so keeping one costs no disk. Who is
+# shown one is `loop_reach`; it has no grant of its own. A NULL maker is the machine's.
 _CREATE_LOOPS = """
 CREATE TABLE IF NOT EXISTS loops (
   id         TEXT PRIMARY KEY,

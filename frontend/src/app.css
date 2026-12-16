@@ -315,8 +315,10 @@
 	 * be seen and the gesture would be finished blind. Lighter than the crop veil for the same
 	 * reason it is: the picture underneath is still being read. */
 	--sift-drop-veil: rgba(var(--p-veil), 0.3);
-	--sift-shutter: rgba(var(--p-veil), 0.35); /* a screenshot's shutter, at its darkest */
-	/* Ground for a control floating ON a picture: the player's bar, a still's fullscreen chip.
+	--sift-shutter: rgba(
+		var(--p-veil),
+		0.35
+	); /* a screenshot's shutter, at its darkest */ /* Ground for a control floating ON a picture: the player's bar, a still's fullscreen chip.
 	 * Lighter than the veil above, which exists to put a whole screen behind a dialog; this only has
 	 * to keep a white glyph legible over whatever frame happens to be underneath it. At 0.55 it does
 	 * not: over a white frame the primary ink measures 3.96:1, under the floor for the words it is
@@ -1064,6 +1066,8 @@
 	   under it is what is read; 14 is the accent dot's size on the same pane. */
 	--colour-square: 176px;
 	--colour-marker: 14px;
+	/* A QR code on screen: a phone held at arm's length reads a module this size. */
+	--qr-square: 200px;
 	/* The floor under a data row's figure cell (`DataRow.figure`): wide enough for a size like
 	   "84.2 MB" in the data face, so the column keeps its width when a row's figure is "--". */
 	--data-figure: 5.5rem;

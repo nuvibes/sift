@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
 
-from sift.kernel import wiring
+from sift.kernel import places, places_served, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import PLAYED
 from sift.kernel.content import Asset
@@ -19,6 +20,7 @@ from sift.slices.player import policy, tuning
 from sift.slices.player.router_common import _CACHE_PRIVATE, _missing, _open, _player, log
 from sift.slices.player.service import (
     PlayerService,
+    Segment,
     SegmentUnavailable,
     byte_range,
     master_playlist,
@@ -110,6 +112,16 @@ async def hls_segment(
             detail="That part of the video couldn't be prepared. Try again.",
         ) from None
 
+    try:
+        # A conversion is ffmpeg's, which carries the source's tags over: none of them a place.
+        instead = None if viewer.is_admin else await _place_free(produced.path)
+    except places.CannotRemovePlaces:
+        await _dropped(produced)
+        raise _missing() from None
+    if instead is not None:
+        await _dropped(produced)
+        return Response(content=instead, media_type=tuning.SEGMENT_MIME, headers=_CACHE_PRIVATE)
+
     size = (await asyncio.to_thread(produced.path.stat)).st_size
     span = byte_range(None, size) or _whole(size)
 
@@ -118,14 +130,24 @@ async def hls_segment(
             async for chunk in read_range(produced.path, span, played=PLAYED.now):
                 yield chunk
         finally:
-            if produced.ephemeral:
-                await asyncio.to_thread(produced.path.unlink, missing_ok=True)
+            await _dropped(produced)
 
     return StreamingResponse(
         body(),
         media_type=tuning.SEGMENT_MIME,
         headers={"Content-Length": str(size), **_CACHE_PRIVATE},
     )
+
+
+async def _place_free(path: Path) -> bytes | None:
+    """A segment's bytes with its places taken out, or None when it carries none."""
+    return await asyncio.to_thread(places_served.sent_instead, path)
+
+
+async def _dropped(produced: Segment) -> None:
+    """A segment made for this request alone, removed once it is sent or refused."""
+    if produced.ephemeral:
+        await asyncio.to_thread(produced.path.unlink, missing_ok=True)
 
 
 def _whole(size: int) -> Any:

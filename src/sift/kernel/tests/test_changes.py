@@ -677,3 +677,35 @@ async def test_an_opinion_is_carried_once_the_write_that_made_it_has_landed(
     taken = watching.take(as_admin=False)
     assert taken.about == (About.OPINIONS,)
     assert [one.asset_id for one in taken.opinions] == ["asset"]
+
+
+def test_each_users_mark_moves_only_for_what_that_user_is_told() -> None:
+    bus = ChangeBus()
+    guest, other, admin = (
+        bus.mark_for("guest", admin=False),
+        bus.mark_for("other", admin=False),
+        bus.mark_for("admin", admin=True),
+    )
+
+    bus.publish(Audience(frozenset({"other"})), About.LIBRARY)
+    assert bus.mark_for("guest", admin=False) == guest
+    assert bus.mark_for("admin", admin=True) == admin
+    assert bus.mark_for("other", admin=False) != other
+
+    bus.publish(EVERY_ADMIN, About.JOBS)
+    assert bus.mark_for("guest", admin=False) == guest
+    assert bus.mark_for("admin", admin=True) != admin
+
+    bus.publish_opinion(
+        "guest",
+        AssetOpinion(
+            asset_id="01HX0000000000000000000A01",
+            favorite=True,
+            rating=None,
+            views=0,
+            pinned=False,
+            o_count=0,
+        ),
+    )
+    assert bus.mark_for("guest", admin=False) != guest
+    assert ChangeBus().mark_for("guest", admin=False) != guest, "a restart kept a mark"

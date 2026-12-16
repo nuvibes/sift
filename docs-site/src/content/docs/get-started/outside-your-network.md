@@ -1,0 +1,50 @@
+---
+title: Sift from outside your network
+description: Put Sift on a web address of your own, safely, and invite guests to it.
+sidebar:
+  order: 6
+---
+
+Sift answers nobody outside your network until you give it a public address. You give it one in [Settings > Privacy and Security](/settings/privacy), under **Public address**. People then reach Sift through a tunnel or a proxy that you set up, and guests see only what you share with them.
+
+Anyone on the internet can reach a public address, so finish every step here before you share it.
+
+## Before you start
+
+- Choose a long password for your admin sign-in that you use nowhere else.
+- Turn on sign-in codes in [Settings > Profile](/settings/profile), under **Sign-in codes**. Scan the picture with an authenticator app on your phone, and keep the backup codes somewhere safe.
+
+Until your sign-in codes are on, your admin sign-in is refused from outside. The refusal reads the same as a wrong password.
+
+## Set the address
+
+1. Set up a tunnel or a proxy on the computer Sift runs on. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5171`.
+2. In Sift on that computer, open [Settings > Privacy and Security](/settings/privacy).
+3. Under **Public address**, type the address, such as `sift.example.com`.
+
+Empty the box to close Sift to the outside immediately.
+
+Sift limits sign-ins by the visitor's own address. Your tunnel or proxy must send that address in `X-Forwarded-For`, and `X-Forwarded-Proto: https`. A Cloudflare Tunnel sends both. Tell any cache in front of Sift to store nothing.
+
+## Invite a guest
+
+Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send it privately: the link works once, for a week, and the guest chooses their own password.
+
+A guest needs a username and a password only. Sift keeps no email address, no real name and no record of their internet address.
+
+If several people use one guest, turn off **Guests can change their own sign-in** in [Settings > Privacy and Security](/settings/privacy). None of them can then lock out the rest. A guest for each person is better, because you can sign one out and leave the others alone.
+
+## What changes when you're away
+
+- An admin gives a code from the authenticator app as well as the password.
+- You give your password again before you add a User, change what's shared, or delete files.
+- Anything that reaches the computer itself is refused: library folders, backups, tunnels, saved Cookies, logs, and settings for the whole of Sift. Change those at home.
+- Your PIN works only on your local network.
+
+## If something looks wrong
+
+- **A guest's password got out**: open the menu on their row in [Settings > User Management](/settings/users) and choose **Sign out everywhere**. Then choose **Create invite link**, so they can set a new password.
+- **You lost your phone**: sign in with a backup code, or sign in at home, where no code is needed. Then turn sign-in codes off and on again.
+- **You want to close Sift to the outside**: empty **Public address**.
+
+Sift's log notes each refused sign-in and each refused request.

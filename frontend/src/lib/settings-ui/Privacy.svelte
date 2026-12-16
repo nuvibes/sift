@@ -11,6 +11,7 @@
 	import SettingRow from './SettingRow.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './Privacy.search';
+	import { PUBLIC_ADDRESS_KEY } from './invite-link';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {
@@ -32,6 +33,8 @@
 	const GUESTS_MAY_SAVE_KEY = 'guests.can_save_to_device';
 	/* How long a sign-in lasts. */
 	const SESSION_DAYS_KEY = 'sessions.stay_signed_in_days';
+	/* Whether a guest may change their own sign-in, for a guest several people share. */
+	const GUESTS_CHANGE_KEY = 'guests.can_change_sign_in';
 	/* How long Sift keeps its notes about searches. The install's rule, so an admin's row. */
 	const SEARCH_RECORDS_KEY = 'search.keep_records_days';
 	/* Whether a full path names the account Sift runs as. */
@@ -137,15 +140,19 @@
 			door rather than the inner one.
 		-->
 		{#if session.isAdmin}
+			<!-- How long a sign-in lasts, where Sift answers from outside, and who may change a
+			     guest's sign-in: the outer door, all of it. -->
 			<SettingGroup heading="Sign-in">
-				{@const entry = declarations.entry(SESSION_DAYS_KEY)}
-				{#if entry}
-					<SettingRow
-						{entry}
-						value={declarations.value(SESSION_DAYS_KEY)}
-						onchange={(next: unknown) => void declarations.save(SESSION_DAYS_KEY, next)}
-					/>
-				{/if}
+				{#each [SESSION_DAYS_KEY, PUBLIC_ADDRESS_KEY, GUESTS_CHANGE_KEY] as key (key)}
+					{@const entry = declarations.entry(key)}
+					{#if entry}
+						<SettingRow
+							{entry}
+							value={declarations.value(key)}
+							onchange={(next: unknown) => void declarations.save(key, next)}
+						/>
+					{/if}
+				{/each}
 			</SettingGroup>
 		{/if}
 

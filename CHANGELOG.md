@@ -25,6 +25,25 @@ version's section, dated, when that version is published.
   Files gone from disk: how many entries have no file left, by library folder, and a Delete that
   runs as a task you can cancel. It looks for each file again first, keeps the entry if the file
   is there, and skips a library folder that doesn't answer.
+- **Sift can be put on a web address safely.** It answers nobody outside your network until you
+  name one in `Settings > Privacy and Security > Public address`. If you reach Sift through a proxy,
+  a tunnel or a forwarded port today, fill this in first: until then it's refused.
+- **Admin sign-in from outside needs a code** from an authenticator app, turned on in
+  `Settings > Profile`. At home your password is enough. Guests can turn codes on too.
+- **Away from home, Sift asks for your password again** before you add a User, change what's shared
+  or delete files, and refuses anything that reaches the computer itself.
+- **Guests can be sent an invite link** that works once, for a week, and lets them choose a password.
+- **You can see where you're signed in** and sign a device out, and sign a guest out everywhere.
+- **Guests see less.** Never where a file was made, never another guest's Loops or how busy others are.
+  A video stops when its guest is signed out; a deleted guest's Loops go with them.
+- **Maintenance no longer freezes Sift while it looks for leftovers.** 300,000 pictures: 12.5 s to
+  1.4 s (89% faster), with other requests answered meanwhile.
+- **The tools that read your files can do less.** They can write only the file they're making, start
+  no other program and follow no link in a file. An edit saved to a share keeps ordinary rights.
+- **The window trusts another computer less.** A Sift elsewhere can't read your clipboard or start a
+  drag without your click, and files saved from it carry Windows' "from the internet" mark.
+- **The window waits for a long first start.** After an update Sift checks the library before it
+  opens, about two minutes on a 12 GB database, and the window said "Sift has stopped" at 90 s.
 - **`Settings > Updates and Info` shows the Database engine.** Sift runs on SQLite 3.54.1, which
   carries the fix for the write-ahead log reset fault.
 - **A backup no longer stops every save.** The longest save wait during a backup: 72,503 ms to
@@ -243,6 +262,11 @@ version's section, dated, when that version is published.
 - **The log records what every Activity row says,** on each change and once a minute.
 - **The Folder filter lists every folder,** counted as choosing it counts.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
+- **Scan leaves an unchanged ZIP file closed.** A rescan of 300 unchanged ZIPs: 3.43 s to 0.20 s (94%
+  faster). Each ZIP is opened once more on the first Scan after this update.
+- **Time left gives a figure on a Scan that only checks ZIPs,** where it said it was waiting.
+- **Listing a library's folders reads several at once.** A folder that lists slowly: 6.20 s to 3.28 s
+  (47% faster); a network share: 39.4 s to 35.0 s (11% faster).
 
 ### Known limits
 

@@ -70,6 +70,8 @@ const VIEWER: Viewer = {
 	can_save_to_device: false,
 	secrets_locked: true,
 	pin_unlock_offered: false,
+	outside: false,
+	may_change_sign_in: true,
 	locked: false,
 	zone: null,
 	boot: null

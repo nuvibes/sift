@@ -3,17 +3,45 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
-from sift.kernel.changes import About, telling, who_may_see_a_file
+from sift.kernel.access.loop_reach import loop_shown
+from sift.kernel.audience import Audience
+from sift.kernel.changes import About, Told, telling, who_may_see_a_file
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 from sift.kernel.wiring import Part
 
 log = get_logger(__name__)
+
+
+#: Who made each of these Loops, and whether that User is an admin; a Loop nobody made has no row.
+_MAKERS = (
+    "SELECT u.id, u.role FROM loops l JOIN users u ON u.id = l.created_by"
+    " WHERE l.id IN (SELECT value FROM json_each(?))"
+)
+_ROLE = "SELECT id, role FROM users WHERE id = ?"
+
+
+def _told(makers: Sequence[Row]) -> Told:
+    """Who a write to Loops is told about: a Loop a User who is not an admin made is theirs and
+    the admins' to see, so nobody else's screen moves for it. Any other Loop is everyone's."""
+    if not makers or any(row["role"] == "admin" for row in makers):
+        return who_may_see_a_file
+    return Audience(frozenset(str(row["id"]) for row in makers), every_admin=True)
+
+
+async def _told_of(database: Database, loop_ids: Sequence[str]) -> Told:
+    """`_told` for Loops already there, read before the write that may remove them."""
+    makers = await database.fetch_all(_MAKERS, (json.dumps(list(loop_ids)),))
+    if len(makers) < len(set(loop_ids)):
+        return who_may_see_a_file
+    return _told(makers)
 
 
 class Refused(ValueError):
@@ -52,8 +80,14 @@ _RENAME = "UPDATE loops SET name = ? WHERE id = ? RETURNING *"
 _RETIME = "UPDATE loops SET start_ms = ?, end_ms = ? WHERE id = ? RETURNING *"
 _DELETE = "DELETE FROM loops WHERE id = ?"
 
-#: Every mark of exactly this stretch: nothing knows the id, so the stretch is the key.
-_SUPERSEDED = "SELECT id, name FROM loops WHERE asset_id = ? AND start_ms = ? AND end_ms = ?"
+#: Every mark of exactly this stretch that everybody is shown (the machine's or an admin's): nothing
+#: knows the id, so the stretch is the key. A User's own mark of the same stretch is left as it is,
+#: so its name and tags never move onto a Loop every other User is shown.
+_SUPERSEDED = splice(
+    "SELECT id, name FROM loops l"
+    " WHERE asset_id = :asset_id AND start_ms = :start_ms AND end_ms = :end_ms AND {{SHOWN}}",
+    SHOWN=loop_shown("l"),
+)
 
 #: Move the retired mark's tags, which `ON DELETE CASCADE` would otherwise destroy.
 _MOVE_MARK_TAGS = """
@@ -137,7 +171,8 @@ class LoopService:
     ) -> Loop:
         """Mark a stretch of a file; an unprobed file's end is taken as given."""
         self._check(start_ms, end_ms, duration_ms)
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        maker = [] if created_by is None else await self._db.fetch_all(_ROLE, (created_by,))
+        async with telling(self._db, _told(maker), About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
                     _INSERT,
@@ -175,7 +210,8 @@ class LoopService:
             raise Refused("a loop cannot end after the file does")
 
     async def rename(self, loop_id: str, name: str | None) -> Loop | None:
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        told = await _told_of(self._db, [loop_id])
+        async with telling(self._db, told, About.LIBRARY) as connection:
             rows = list(await connection.execute_fetchall(_RENAME, (name, loop_id)))
         return loop_from_row(rows[0]) if rows else None
 
@@ -183,7 +219,8 @@ class LoopService:
         """Forget a selection of marks in one write and one announcement; returns how many went."""
         if not loop_ids:
             return 0
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        told = await _told_of(self._db, loop_ids)
+        async with telling(self._db, told, About.LIBRARY) as connection:
             gone = 0
             for loop_id in loop_ids:
                 cursor = await connection.execute(_DELETE, (loop_id,))
@@ -194,7 +231,17 @@ class LoopService:
         """Retire every mark of this exact stretch, name and tags moved first; returns how many."""
         async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
             marks = list(
-                await connection.execute_fetchall(_SUPERSEDED, (asset_id, start_ms, end_ms))
+                await connection.execute_fetchall(
+                    _SUPERSEDED,
+                    # Asked as nobody in particular: the Loops every User is shown.
+                    {
+                        "asset_id": asset_id,
+                        "start_ms": start_ms,
+                        "end_ms": end_ms,
+                        "viewer": None,
+                        "is_admin": 0,
+                    },
+                )
             )
             for row in marks:
                 gone = str(row["id"])
@@ -207,7 +254,8 @@ class LoopService:
         return len([row for row in marks if str(row["id"]) != into])
 
     async def set_tag(self, loop_id: str, tag_id: str, *, on: bool) -> None:
-        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+        told = await _told_of(self._db, [loop_id])
+        async with telling(self._db, told, About.LIBRARY) as connection:
             if on:
                 await connection.execute(_SET_TAG, (loop_id, tag_id, self._now()))
             else:

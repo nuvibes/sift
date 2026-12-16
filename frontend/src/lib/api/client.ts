@@ -30,17 +30,47 @@ export class ApiError extends Error {
 	 * change. */
 	readonly field?: string;
 
-	constructor(status: number, message: string, detail?: string, field?: string) {
+	/** A sign-in refused for want of a code (`Sift-Code: asked`): the form asks for one. */
+	readonly codeAsked: boolean;
+
+	constructor(status: number, message: string, detail?: string, field?: string, codeAsked = false) {
 		super(message);
 		this.name = 'ApiError';
 		this.status = status;
 		this.detail = detail;
 		this.field = field;
+		this.codeAsked = codeAsked;
 	}
 }
 
 /** The header a refusal names its field in. See `ApiError.field`. */
 const FIELD_HEADER = 'Sift-Field';
+
+/** Says a sign-in needs a code from an authenticator app. */
+const CODE_HEADER = 'Sift-Code';
+
+/** Says the password, given again, turns this refusal into a yes. */
+const ASKS_HEADER = 'Sift-Asks';
+
+/** Where the password is given again; never itself asked about, or the dialog waits on itself. */
+const AGAIN_PATH: ApiPath = '/auth/again';
+
+/* Who asks for the password again: the app's one dialog, true once it was accepted. */
+let askPassword: (() => Promise<boolean>) | null = null;
+let asking: Promise<boolean> | null = null;
+
+export function onPasswordAsked(ask: (() => Promise<boolean>) | null): void {
+	askPassword = ask;
+}
+
+/* Every request refused at once waits on one dialog. */
+function passwordGiven(): Promise<boolean> {
+	if (!askPassword) return Promise.resolve(false);
+	asking ??= askPassword()
+		.catch(() => false)
+		.finally(() => (asking = null));
+	return asking;
+}
 
 /** The server did not answer at all: nothing came back to read a status from. */
 export class Unreachable extends Error {
@@ -172,7 +202,12 @@ function addressOf(path: ApiPath, query: RequestOptions['query']): URL {
 	return url;
 }
 
-async function send<T>(method: string, path: ApiPath, options: RequestOptions): Promise<T> {
+async function send<T>(
+	method: string,
+	path: ApiPath,
+	options: RequestOptions,
+	again = false
+): Promise<T> {
 	const url = addressOf(path, options.query);
 
 	// A file upload is multipart, and the browser has to write the content-type itself: it carries
@@ -219,14 +254,12 @@ async function send<T>(method: string, path: ApiPath, options: RequestOptions): 
 	}
 
 	if (!response.ok) {
-		if (endsTheSession(response)) onSessionEnded();
-		if (locksTheSession(response)) onSessionLocked();
-		throw new ApiError(
-			response.status,
-			messageFor(response.status),
-			await detailOf(response),
-			response.headers?.get(FIELD_HEADER) ?? undefined
-		);
+		const refused = await refusalOf(response);
+		// Sent once more, body and all (a FormData is read afresh), after the password is given.
+		if (!again && path !== AGAIN_PATH && asksPassword(response) && (await passwordGiven())) {
+			return send<T>(method, path, options, true);
+		}
+		throw refused;
 	}
 
 	if (response.status === 204) return undefined as T;
@@ -234,9 +267,26 @@ async function send<T>(method: string, path: ApiPath, options: RequestOptions): 
 	return (await response.json()) as T;
 }
 
+/* What a refusal says, after the session-wide answers to it have been acted on. */
+async function refusalOf(response: Response): Promise<ApiError> {
+	if (endsTheSession(response)) onSessionEnded();
+	if (locksTheSession(response)) onSessionLocked();
+	return new ApiError(
+		response.status,
+		messageFor(response.status),
+		await detailOf(response),
+		response.headers?.get(FIELD_HEADER) ?? undefined,
+		response.headers?.get(CODE_HEADER) === 'asked'
+	);
+}
+
 /* The session has ended underneath somebody who is still looking at the app. */
 function endsTheSession(response: Response): boolean {
 	return response.status === 401 && response.headers.get('www-authenticate') === 'Session';
+}
+
+function asksPassword(response: Response): boolean {
+	return response.status === 403 && response.headers?.get(ASKS_HEADER) === 'password';
 }
 
 /* Sift is locked on this session. A different answer from a 401 and it has to stay different. */
@@ -247,7 +297,7 @@ function locksTheSession(response: Response): boolean {
 }
 
 /* Screens a session refusal must NEVER navigate away from. */
-const NO_SESSION_TO_END_HERE = ['/connect', '/setup', '/login'];
+const NO_SESSION_TO_END_HERE = ['/connect', '/setup', '/login', '/invite'];
 
 function noSessionToEndHere(): boolean {
 	if (typeof window === 'undefined') return false;

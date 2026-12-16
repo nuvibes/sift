@@ -160,8 +160,10 @@
     "theater.timer_seconds"
   ],
   "privacy": [
+    "guests.can_change_sign_in",
     "guests.can_save_to_device",
     "history.keep",
+    "network.public_address",
     "paths.hide_account_name",
     "privacy.clear_history",
     "privacy.saved",
@@ -178,6 +180,8 @@
     "vault.lock_on_launch"
   ],
   "profile": [
+    "profile.codes",
+    "profile.devices",
     "profile.name",
     "profile.password",
     "profile.pin",

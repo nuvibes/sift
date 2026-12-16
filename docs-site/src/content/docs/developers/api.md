@@ -9,6 +9,13 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 ## Auth
 
+- `POST /api/auth/again`: Password Again
+- `GET /api/auth/codes`: Read Codes
+- `POST /api/auth/codes`: Turn Codes On
+- `POST /api/auth/codes/off`: Turn Codes Off
+- `POST /api/auth/codes/offer`: Offer Codes
+- `POST /api/auth/invite`: Accept Invite
+- `POST /api/auth/invite/look`: Look At Invite
 - `POST /api/auth/lock`: Lock App
 - `POST /api/auth/login`: Login
 - `POST /api/auth/logout`: Logout
@@ -16,6 +23,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/auth/password`: Change Password
 - `POST /api/auth/password/check`: Check Password
 - `PUT /api/auth/pin`: Set Pin
+- `GET /api/auth/sessions`: List Sessions
+- `DELETE /api/auth/sessions/{session_id}`: End Session
 - `POST /api/auth/setup`: Setup
 - `GET /api/auth/status`: Setup Status
 - `POST /api/auth/unlock`: Unlock App
@@ -26,7 +35,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/auth/users/generate`: Generate Guest
 - `DELETE /api/auth/users/{user_id}`: Delete User
 - `PUT /api/auth/users/{user_id}/disabled`: Set User Disabled
+- `POST /api/auth/users/{user_id}/invite`: Make Invite
 - `POST /api/auth/users/{user_id}/password`: Reset User Password
+- `POST /api/auth/users/{user_id}/sign-out`: Sign Out User
 - `POST /api/auth/users/{user_id}/username`: Rename User
 
 ## Backup

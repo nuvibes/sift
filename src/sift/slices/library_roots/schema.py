@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the scanner remembers about the files it would not take, keyed by path, size and mtime,
 and for a file removed from Sift by its identity as well. A refused file is left where it is, so
-without this every scan would refuse it again."""
+without this every scan would refuse it again. And the archives a scan need not open again."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from sift.kernel.ingress import Reason
 from sift.kernel.migrations import column_exists
 
 SCAN_MEMORY_COMPONENT = "scan_memory"
-SCAN_MEMORY_VERSION = 3
+SCAN_MEMORY_VERSION = 4
 
 # One row per path, rewritten when the file changes.
 _CREATE_SCAN_REJECTIONS = """
@@ -50,6 +50,57 @@ _INDEX_REMOVED_SIZES = (
 )
 
 
+#: An archive's own size and age when every picture in it was last taken in, and how many of its
+#: pictures that left recorded: a pass finding the archive as it was claims them from the rows and
+#: does not open it. Written only once a take-in is whole, so a pass cut short leaves none.
+_CREATE_SCAN_ARCHIVES = """
+CREATE TABLE IF NOT EXISTS scan_archives (
+  root_id    TEXT NOT NULL REFERENCES library_roots(id) ON DELETE CASCADE,
+  rel_path   TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  mtime_ns   INTEGER NOT NULL,
+  pictures   INTEGER NOT NULL,
+  taken_at   INTEGER NOT NULL,
+  PRIMARY KEY(root_id, rel_path)
+)
+"""
+
+#: A picture removed from Sift inside an archive, or brought back, changes what a take-in of it
+#: does, so the archive is opened again on the next pass whichever way its memory was written.
+_ARCHIVE_FORGOTTEN_ON = (
+    """
+CREATE TRIGGER IF NOT EXISTS scan_archives_removed_added AFTER INSERT ON scan_rejections
+BEGIN
+  DELETE FROM scan_archives
+   WHERE root_id = NEW.root_id
+     AND substr(NEW.rel_path, 1, length(rel_path) + 1) = rel_path || '/';
+END
+""",
+    """
+CREATE TRIGGER IF NOT EXISTS scan_archives_removed_moved AFTER UPDATE ON scan_rejections
+BEGIN
+  DELETE FROM scan_archives
+   WHERE root_id = NEW.root_id
+     AND substr(NEW.rel_path, 1, length(rel_path) + 1) = rel_path || '/';
+END
+""",
+    """
+CREATE TRIGGER IF NOT EXISTS scan_archives_removed_gone AFTER DELETE ON scan_rejections
+BEGIN
+  DELETE FROM scan_archives
+   WHERE root_id = OLD.root_id
+     AND substr(OLD.rel_path, 1, length(rel_path) + 1) = rel_path || '/';
+END
+""",
+)
+
+
+async def _create_archive_memory(connection: Connection) -> None:
+    await connection.execute(_CREATE_SCAN_ARCHIVES)
+    for trigger in _ARCHIVE_FORGOTTEN_ON:
+        await connection.execute(trigger)
+
+
 async def initialize_scan_memory(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_SCAN_REJECTIONS)
@@ -64,6 +115,10 @@ async def initialize_scan_memory(connection: Connection, on_disk: int) -> None:
         if not await column_exists(connection, "scan_rejections", "on_disk"):
             await connection.execute(_ADD_ON_DISK)
         await connection.execute(_INDEX_REMOVED_SIZES)
+    if on_disk < 4:
+        # Nothing to carry over: an existing library's next scan opens each archive once, finds
+        # its pictures unchanged, and writes this down.
+        await _create_archive_memory(connection)
 
 
 register_schema_initializer(

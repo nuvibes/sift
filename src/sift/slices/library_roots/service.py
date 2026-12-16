@@ -8,6 +8,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.audience import EVERY_ADMIN
@@ -167,6 +168,40 @@ UPDATE scan_rejections
  WHERE root_id = :root
    AND (rel_path = :old OR substr(rel_path, 1, :prefix_length) = :prefix)
 """
+
+
+_ARCHIVES_OF_ROOT = """
+SELECT rel_path, size_bytes, mtime_ns, pictures FROM scan_archives WHERE root_id = ?
+"""
+
+_REMEMBER_ARCHIVE = """
+INSERT INTO scan_archives (root_id, rel_path, size_bytes, mtime_ns, pictures, taken_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(root_id, rel_path) DO UPDATE SET
+  size_bytes = excluded.size_bytes,
+  mtime_ns   = excluded.mtime_ns,
+  pictures   = excluded.pictures,
+  taken_at   = excluded.taken_at
+"""
+
+_FORGET_ARCHIVE = "DELETE FROM scan_archives WHERE root_id = ? AND rel_path = ?"
+
+# A moved folder takes its archives' memory with it, as it does their pictures' rows.
+_MOVE_ARCHIVES = """
+UPDATE scan_archives
+   SET rel_path = :new || substr(rel_path, :cut)
+ WHERE root_id = :root
+   AND (rel_path = :old OR substr(rel_path, 1, :prefix_length) = :prefix)
+"""
+
+
+class TakenWhole(NamedTuple):
+    """An archive as it was when every picture in it was last taken in (`scan_archives`)."""
+
+    size_bytes: int
+    mtime_ns: int
+    #: How many of its pictures that take-in left recorded.
+    pictures: int
 
 
 class LibraryService:
@@ -478,17 +513,45 @@ class LibraryService:
     async def move_rejections(self, *, root_id: str, old_rel_path: str, new_rel_path: str) -> None:
         """A folder moved, so what it was refusing moved with it. See `_MOVE_REJECTIONS`."""
         prefix = old_rel_path + "/"
-        await self._say(
-            _MOVE_REJECTIONS,
-            {
-                "root": root_id,
-                "old": old_rel_path,
-                "prefix": prefix,
-                "prefix_length": len(prefix),
-                "cut": len(old_rel_path) + 1,
-                "new": new_rel_path,
-            },
-        )
+        said = {
+            "root": root_id,
+            "old": old_rel_path,
+            "prefix": prefix,
+            "prefix_length": len(prefix),
+            "cut": len(old_rel_path) + 1,
+            "new": new_rel_path,
+        }
+        await self._say(_MOVE_REJECTIONS, said)
+        # After: a removed picture arriving inside a remembered archive forgets it
+        # (`scan_archives_removed_moved`), and moving with it changes nothing.
+        async with self._db.write() as connection:
+            await connection.execute(_MOVE_ARCHIVES, said)
+
+    async def archives_taken_whole(self, root_id: str) -> dict[str, TakenWhole]:
+        """Every archive under a root whose last take-in was whole, by path; read once per pass."""
+        rows = await self._db.fetch_all(_ARCHIVES_OF_ROOT, (root_id,))
+        return {
+            str(row["rel_path"]): TakenWhole(
+                int(row["size_bytes"]), int(row["mtime_ns"]), int(row["pictures"])
+            )
+            for row in rows
+        }
+
+    async def remember_taken_whole(
+        self, *, root_id: str, rel_path: str, size_bytes: int, mtime_ns: int, pictures: int
+    ) -> None:
+        """Every picture of this archive is taken in: a pass finding it as it is now opens nothing.
+        Nothing on screen shows it, so nothing is announced."""
+        async with self._db.write() as connection:
+            await connection.execute(
+                _REMEMBER_ARCHIVE,
+                (root_id, rel_path, size_bytes, mtime_ns, pictures, self._now()),
+            )
+
+    async def forget_taken_whole(self, *, root_id: str, rel_path: str) -> None:
+        """This archive is being opened again: until it is whole, no pass may walk past it."""
+        async with self._db.write() as connection:
+            await connection.execute(_FORGET_ARCHIVE, (root_id, rel_path))
 
     async def rejection_count(self) -> int:
         """How many files the scanner is walking past, across every folder, in one `COUNT`."""

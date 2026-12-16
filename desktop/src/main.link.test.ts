@@ -14,6 +14,8 @@ import {
   settle,
 } from "../test/main-scene";
 
+/* The real session has permission handlers; the scene's stand-in does not. */
+vi.mock("./permissions", () => ({ guardPermissions: vi.fn() }));
 vi.mock("./verbs", async (original) =>
   (await import("../test/main-scene")).doubles.verbs(original),
 );

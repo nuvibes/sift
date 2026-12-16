@@ -14,6 +14,7 @@ import { notePress } from './gesture';
 import { logTo } from './log';
 import {
 	type Bundled,
+	archiveFile,
 	archiveName,
 	BUNDLE_TIMEOUT_MS,
 	bundleLogs,
@@ -175,6 +176,29 @@ describe('downloading the log with no backend', () => {
 				else process.env[name] = kept[at];
 			});
 		}
+	});
+
+	/* The name is made here: never over a file already there, never into a file's stream. */
+	it('never writes over a file, and takes only a plain zip name from the page', () => {
+		const asked = 'sift-log 2026-10-05 04-03-52.zip';
+		expect(archiveFile(folder, asked, NOW)).toBe(asked);
+		fs.writeFileSync(path.join(folder, asked), 'kept');
+		expect(archiveFile(folder, asked, NOW)).toBe('sift-log 2026-10-05 04-03-52 (1).zip');
+		for (const odd of ['notes.txt:hidden.zip', 'a.zip:stream', 'notes.txt', '.zip', 'con.zip', ' x.zip']) {
+			expect(archiveFile(folder, odd, NOW)).toBe(archiveName(NOW));
+		}
+		expect(archiveFile(folder, undefined, NOW)).toBe(archiveName(NOW));
+	});
+
+	it('makes its archive beside one already there, never over it', async () => {
+		const asked = 'sift-log 2026-10-05 04-03-52.zip';
+		fs.writeFileSync(path.join(folder, asked), 'kept');
+		const made = bundleLogs(ask({ name: asked }));
+		const out = path.join(folder, 'sift-log 2026-10-05 04-03-52 (1).zip');
+		fs.writeFileSync(out, 'zip');
+		child.emit('close', 0);
+		expect(await made).toEqual({ ok: true, file: out });
+		expect(fs.readFileSync(path.join(folder, asked), 'utf8')).toBe('kept');
 	});
 
 	it("names the archive as the page does, by this device's own time", () => {

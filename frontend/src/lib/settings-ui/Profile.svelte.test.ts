@@ -81,7 +81,7 @@ describe('the PIN form', () => {
 describe('the presses', () => {
 	it('light only the form that has something to save', () => {
 		const presses = [...host.querySelectorAll<HTMLButtonElement>('button[type="submit"]')];
-		expect(presses.length).toBe(3);
+		expect(presses.length).toBe(4);
 		expect(presses.every((one) => one.disabled)).toBe(true);
 	});
 
@@ -119,5 +119,22 @@ describe('renaming yourself', () => {
 	it('says only that it could not be saved for any other failure', async () => {
 		const failure = new ApiError(500, 'Internal Server Error', 'a trace nobody should read');
 		expect(await refusedWith(failure)).toBe("That couldn't be saved.");
+	});
+});
+
+describe('a guest whose admin looks after the sign-in', () => {
+	it('draws none of the sign-in forms, and says who looks after it', () => {
+		session.viewer = {
+			id: 'g1',
+			username: 'shared',
+			role: 'guest',
+			may_change_sign_in: false
+		} as never;
+		flushSync();
+		expect(host.textContent).toContain('Your admin looks after this sign-in.');
+		expect(host.querySelector('input[type="password"]')).toBeNull();
+		expect(host.querySelector('.pin-box')).toBeNull();
+		expect(host.textContent).not.toContain('Sign-in codes');
+		expect(host.textContent).toContain('Sign out of this browser');
 	});
 });

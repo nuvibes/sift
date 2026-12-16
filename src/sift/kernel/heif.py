@@ -72,9 +72,14 @@ def is_heif_still(asset: Asset) -> bool:
 
 
 def decode_args(source: Path, destination: Path) -> list[str]:
-    """The child's command. Absolute paths, so a filename beginning `-` is never an option."""
+    """The child's command. Absolute paths, so a filename beginning `-` is never an option.
+
+    Isolated (`-I`): no variable, user folder or working directory decides what it imports, and
+    it writes no bytecode (`-B`), as it runs confined and may write only `destination`."""
     return [
         sys.executable,
+        "-I",
+        "-B",
         "-c",
         _DECODE,
         str(source.resolve()),
@@ -91,6 +96,8 @@ async def decode(source: Path, destination: Path) -> Decoded:
             argv,
             time_limit=DECODE_TIMEOUT_SECONDS,
             priority=subprocess.Priority.BACKGROUND,
+            confined=True,
+            writes=[Path(argv[-2])],
         )
     except subprocess.SubprocessError as error:
         raise HeifError(str(error)) from error

@@ -6,8 +6,9 @@ Each area registers its own; a costly tidying reads the disk, so it answers from
 from __future__ import annotations
 
 import asyncio
+import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -256,6 +257,25 @@ async def in_thread_files(root: Path) -> list[Path]:
     return await asyncio.to_thread(walk_files, root)
 
 
+def unrecorded(
+    files: Sequence[Path], cache: Path, known: Collection[str], apart: Path
+) -> list[Path]:
+    """The cache files no row names, `apart`'s left out. Blocking, as there are hundreds of
+    thousands: compared as text, since a path's own parents cost many times as much. What is not
+    plainly inside the cache is left alone."""
+    inside, skipped = (os.path.normcase(os.path.join(one, "")) for one in (cache, apart))
+    found = []
+    for path in files:
+        whole = os.path.normcase(path)
+        if not whole.startswith(inside) or whole.startswith(skipped):
+            continue
+        # Rows use slashes everywhere; a file in the cache's root is Sift's own.
+        rel = str(path)[len(inside) :].replace(os.sep, "/")
+        if "/" in rel and rel not in known:
+            found.append(path)
+    return found
+
+
 #: How long a stranded record is kept before Maintenance offers it, so re-adding brings it back.
 STRANDED_KEEP_DAYS = 30
 
@@ -375,21 +395,12 @@ class LeftoverDerivatives:
         self._content = ContentStore(resources.database, resources.settings)
 
     async def _orphans(self) -> list[Path]:
-        cache = self._settings.cache_dir
         known = await self._content.derivative_paths()
-        files = await in_thread_files(cache)
+        files = await in_thread_files(self._settings.cache_dir)
         # The transcode cache has its own lifetime and no rows here; never swept from this.
-        transcode = self._settings.transcode_cache_dir
-        return [
-            path
-            for path in files
-            # `as_posix`, as rows use slashes everywhere; a file in the cache's root is Sift's own.
-            if (
-                not path.is_relative_to(transcode)
-                and len(path.relative_to(cache).parts) > 1
-                and path.relative_to(cache).as_posix() not in known
-            )
-        ]
+        return await asyncio.to_thread(
+            unrecorded, files, self._settings.cache_dir, known, self._settings.transcode_cache_dir
+        )
 
     async def survey(self) -> Leftovers:
         orphans = await self._orphans()

@@ -78,7 +78,7 @@ from sift.wiring.preferences import build_preferences
 from sift.wiring.products import build_products
 from sift.wiring.reactions import build_settings_reactions
 from sift.wiring.searching import build_search
-from sift.wiring.sign_in import build_auth, hasher_for
+from sift.wiring.sign_in import build_auth, hasher_for, open_front_door
 from sift.wiring.staging import build_capture
 from sift.wiring.storage import build_storage, open_the_queue
 from sift.wiring.swapping import build_swap
@@ -327,6 +327,7 @@ async def _before_the_workers(
         built.downloads.tunnels,
         hasher=hasher,
     )
+    await open_front_door(app, built.hub)
     task_service, task_clock = await build_tasks(app, store, built.queue, built.hub)
     teardown.callback(install_task_clock, None)
     await build_swap(

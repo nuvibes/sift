@@ -12,10 +12,12 @@ from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.responses import FileResponse, Response
 
+from sift.kernel import places, places_served
 from sift.kernel.content.hashing import fingerprint
 from sift.kernel.threads import on_serving_thread
 
 NOT_MODIFIED = 304
+NOT_FOUND = 404
 
 #: Ask before reusing: everything not addressed by contents, and everything concealed.
 CAREFUL = {"Cache-Control": "private, no-cache"}
@@ -92,29 +94,27 @@ def _measured(path: Path, limit: int) -> tuple[os.stat_result, bytes | None]:
 async def serve_file(
     request: Request, path: Path, *, media_type: str, headers: Mapping[str, str]
 ) -> Response:
-    """A file, or 304 with no body when the browser holds this exact copy, from one stat."""
+    """A file, or 304 with no body when the browser holds this exact copy, from one stat.
+
+    Never with a place in it, whoever asks: what is served here is Sift's own (a still, a clip, a
+    copy for the browser) and a place in one is taken out, or the file is not sent.
+    """
     try:
         stat, body = await on_serving_thread(_measured, path, SMALL_FILE_BYTES)
+        instead = await on_serving_thread(places_served.sent_instead, path, stat, body)
+    except places.CannotRemovePlaces:
+        return Response(status_code=NOT_FOUND, headers=dict(headers))
     except OSError:
         return FileResponse(path, media_type=media_type, headers=dict(headers))
     response = FileResponse(path, media_type=media_type, headers=dict(headers), stat_result=stat)
-    if already_held(request.headers, response.headers):
-        return Response(
-            status_code=NOT_MODIFIED,
-            headers={
-                "etag": response.headers["etag"],
-                "last-modified": response.headers["last-modified"],
-                **dict(headers),
-            },
-        )
+    tag = response.headers["etag"]
+    if instead is not None:
+        # Not the file's own tag: what is sent is not the file's own bytes.
+        body = instead
+        tag = tag[:-1] + '-u"'
+    holding = {"etag": tag, "last-modified": response.headers["last-modified"]}
+    if already_held(request.headers, holding):
+        return Response(status_code=NOT_MODIFIED, headers={**holding, **dict(headers)})
     if body is None:
         return response
-    return Response(
-        content=body,
-        media_type=media_type,
-        headers={
-            "etag": response.headers["etag"],
-            "last-modified": response.headers["last-modified"],
-            **dict(headers),
-        },
-    )
+    return Response(content=body, media_type=media_type, headers={**holding, **dict(headers)})

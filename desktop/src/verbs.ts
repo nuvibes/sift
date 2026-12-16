@@ -80,10 +80,11 @@ import {
 } from './channels';
 import * as channels from './channels';
 import { firewallState, openFirewall, type FirewallReport, type FirewallScope } from './firewall';
-import { takeGesture } from './gesture';
+import { takeGesture, type PressKind } from './gesture';
 import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } from './log';
 import { isHomeNetworkAddress, type Reach } from './origins';
 import { machineName, thisMachine, type LocalMachine } from './machine';
+import { isHomeNetworkHost, isSharePath } from './shares';
 import type { StartWithWindows } from './startup';
 import { dragAddonFile } from './paths';
 import { applyUpdate, feedAddress, type UpdateOutcome } from './update';
@@ -285,8 +286,22 @@ function dragArriving(at: Arriving, name: string, total: number | null): void {
 /** The frame that asked, or null when it may not ask: EVERY HANDLER GOES THROUGH THIS, at the
  * moment of the call. */
 /** Whether a page from another computer asks just after a real press here; a refusal is logged. */
-function pressed(event: IpcMainInvokeEvent, reachOf: ReachCheck, what: string): boolean {
-	const ok = reachOf(event.senderFrame?.url ?? '') !== 'remote' || takeGesture(event.sender);
+function pressed(
+	event: IpcMainInvokeEvent,
+	reachOf: ReachCheck,
+	what: string,
+	kind: PressKind = 'any'
+): boolean {
+	const ok =
+		reachOf(event.senderFrame?.url ?? '') !== 'remote' ||
+		takeGesture(event.sender, undefined, kind);
+	if (!ok) log.warning(`${what}.refused`, { why: 'no-recent-press' });
+	return ok;
+}
+
+/** Whether ANY page, this machine's own included, asks just after a real press here. */
+function pressedHere(event: IpcMainInvokeEvent, what: string): boolean {
+	const ok = takeGesture(event.sender);
 	if (!ok) log.warning(`${what}.refused`, { why: 'no-recent-press' });
 	return ok;
 }
@@ -301,15 +316,16 @@ export function askingFrame(event: IpcMainInvokeEvent, reachOf: ReachCheck, chan
 
 /** Whether a share path a remote server named is one this machine may hand to a drag: a server
  * describes ITS files, so only a `\\server\share\...` path elsewhere, never a local drive, a
- * device path, an administrative share or a share on this machine. */
+ * device path, an administrative share or a share on this machine. Opening a share sends this
+ * computer's sign-in to its host, so the host must be on the home network. */
 export function isShareFromElsewhere(named: string): boolean {
 	const match = /^\\\\([^\\/?.:][^\\/:]*)\\([^\\/]+)\\[^/]+$/.exec(named);
 	if (match === null) return false;
 	const host = (match[1] as string).toLowerCase();
 	const share = match[2] as string;
 	if (share.endsWith('$')) return false;
-	if (host === 'localhost' || /^127\./.test(host) || host === hostname().toLowerCase())
-		return false;
+	if (!isHomeNetworkHost(host)) return false;
+	if (host === 'localhost' || host === hostname().toLowerCase()) return false;
 	if (ownAddresses().includes(host)) return false;
 	return !named.split('\\').some((part) => part === '..' || part === '.');
 }
@@ -494,6 +510,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 			log.warning('drag.refused', { why: 'no-origin', url: frame.url });
 			return 'unavailable';
 		}
+		if (!pressed(event, reachOf, 'drag')) return 'unavailable';
 
 		const answered = await localFile(origin, assetId);
 		/* A server elsewhere describes its file but never names one of this machine's. */
@@ -630,7 +647,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 
 	ipcMain.handle(READ_CLIPBOARD, async (event): Promise<ClipboardContents | null> => {
 		const frame = askingFrame(event, reachOf, READ_CLIPBOARD);
-		if (frame === null || !pressed(event, reachOf, 'clipboard')) return null;
+		if (frame === null || !pressed(event, reachOf, 'clipboard', 'button')) return null;
 		return readClipboard();
 	});
 
@@ -653,6 +670,8 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		const frame = askingFrame(event, reachOf, SET_SHARING);
 		if (frame === null || sharing === null) return null;
 		if (typeof on !== 'boolean') return sharing.read();
+		/* Opening a socket is the person's own switch; closing one never needs it. */
+		if (on && !pressedHere(event, 'sharing')) return sharing.read();
 		await sharing.write(on);
 		return sharing.read();
 	});
@@ -759,6 +778,8 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(SHOW_IN_FOLDER, async (event, path: unknown): Promise<boolean> => {
 		const frame = askingFrame(event, reachOf, SHOW_IN_FOLDER);
 		if (frame === null || !isBackupPath(path)) return false;
+		/* Looking at a share sends this computer's sign-in to its host: only on the Show press. */
+		if (isSharePath(path) && !pressedHere(event, 'show_in_folder')) return false;
 		try {
 			if (!(await stat(path)).isFile()) return false;
 		} catch {
@@ -790,7 +811,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	/* Forgetting is a write and nothing else; the next launch asks the first question again. */
 	ipcMain.handle(FORGET_MODE, async (event): Promise<boolean> => {
 		const frame = askingFrame(event, reachOf, FORGET_MODE);
-		if (frame === null || storage === null) return false;
+		if (frame === null || storage === null || !pressed(event, reachOf, 'forget_mode')) return false;
 		storage.forget();
 		return true;
 	});
@@ -824,6 +845,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(SET_KEEP_RUNNING, async (event, on: unknown): Promise<boolean | null> => {
 		const frame = askingFrame(event, reachOf, SET_KEEP_RUNNING);
 		if (frame === null || closing === null) return null;
+		if (!pressed(event, reachOf, 'keep_running')) return closing.keepRunning();
 		/* Checked against `true`, not cast: it keeps this machine working after the window closes. */
 		closing.keep(on === true);
 		return closing.keepRunning();
@@ -839,6 +861,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(SET_START_WITH_WINDOWS, async (event, on: unknown): Promise<boolean | null> => {
 		const frame = askingFrame(event, reachOf, SET_START_WITH_WINDOWS);
 		if (frame === null || startup === null) return null;
+		if (!pressed(event, reachOf, 'start_with_windows')) return startup.read();
 		/* Checked against `true`, like close-to-tray; it answers Windows' state after the write. */
 		return startup.write(on === true);
 	});

@@ -16,8 +16,7 @@ from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.main import create_app
 from sift.slices import auth
-from sift.slices.auth import AuthService, Hasher
-from sift.slices.auth import service as service_module
+from sift.slices.auth import AuthService, Hasher, managed_users
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.testing.auth import establish_session
 
@@ -232,7 +231,7 @@ def test_running_out_of_invented_names_is_refused_rather_than_worked_around(
 ) -> None:
     """Running out of invented names is refused rather than inventing a longer one."""
     sign_in(client, "admin")
-    monkeypatch.setattr(service_module, "generated_username", lambda: "guest-0001")
+    monkeypatch.setattr(managed_users, "generated_username", lambda: "guest-0001")
 
     assert client.post("/api/auth/users/generate").status_code == 201
     assert client.post("/api/auth/users/generate").status_code == 409

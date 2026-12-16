@@ -40,9 +40,13 @@ function scene({ button: drawn = true } = {}) {
 		setAttribute: (name: string, value: string) => attributes.set(name, value),
 		removeAttribute: (name: string) => attributes.delete(name)
 	};
+	const code = new Field();
+	const codeRow = { hidden: true };
 	const byId: Record<string, unknown> = {
 		'door-username': username,
 		'door-password': password,
+		'door-code': code,
+		'door-code-row': codeRow,
 		'door-problem': problem,
 		...(drawn ? { 'door-action': button } : {})
 	};
@@ -75,6 +79,8 @@ function scene({ button: drawn = true } = {}) {
 	return {
 		username,
 		password,
+		code,
+		codeRow,
 		problem,
 		button,
 		busy: () => attributes.get('aria-busy') === 'true',
@@ -151,6 +157,27 @@ describe('the door press', () => {
 		door.press();
 		expect(door.asked.at(-1)).toEqual([DOOR_SIGN_IN, 'alex', 'wrong!']);
 		expect(door.problem.textContent).toBe('');
+	});
+
+	it('shows the code field when the server asks, and sends the code with the same pair', async () => {
+		const door = scene();
+		door.username.type('alex');
+		door.password.type('pw');
+		door.press();
+		expect(door.asked.at(-1)).toEqual([DOOR_SIGN_IN, 'alex', 'pw']);
+		await door.answer({ ok: false, problem: '', code: true });
+
+		expect(door.codeRow.hidden).toBe(false);
+		expect(door.code.focused).toBe(1);
+		/* Nothing goes until a code is typed. */
+		door.press();
+		expect(door.asked).toHaveLength(1);
+		door.code.type(' 123456 ');
+		door.press();
+		expect(door.asked.at(-1)).toEqual([DOOR_SIGN_IN, 'alex', 'pw', '123456']);
+		await door.answer({ ok: false, problem: 'That code is not right.', code: true });
+		expect(door.problem.textContent).toBe('That code is not right.');
+		expect(door.username.writes + door.password.writes + door.code.writes).toBe(0);
 	});
 
 	it('takes the next press after the shell could not be asked, with nothing typed lost', async () => {

@@ -26,6 +26,7 @@ from sift.slices.auth.service import LockOutcome
 from sift.slices.auth.tuning import MAX_UNLOCK_FAILURES
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.library import hide_for, seed_asset, seed_root, share_folder
+from sift.testing.outside import PUBLIC_HOST, open_to_outside
 
 pytestmark = [pytest.mark.integration]
 
@@ -414,6 +415,13 @@ def test_a_locked_session_is_told_it_is_locked_when_it_asks_who_it_is(client: Te
     assert me.json()["locked"] is True, "the shell has no way to know before it draws"
 
 
+def let_outside(client: TestClient) -> None:
+    """As if every session had been begun with a sign-in code."""
+    database = client.app.state.database  # type: ignore[attr-defined]
+    assert client.portal is not None
+    client.portal.call(database.execute, "UPDATE sessions SET home_only = 0")
+
+
 # --- the PIN is for the local network ------------------------------------------------------
 
 
@@ -441,6 +449,9 @@ def test_the_pin_is_refused_through_a_tunnel_with_the_sentence(
     still opens the session."""
     sign_in(client)
     lock_now(client)
+    open_to_outside(client.app)
+    let_outside(client)
+    headers = headers | {"Host": PUBLIC_HOST, "X-Forwarded-Proto": "https"}
 
     assert client.get("/api/auth/me", headers=headers).json()["pin_unlock_offered"] is False
     for _ in range(MAX_UNLOCK_FAILURES + 1):
@@ -456,12 +467,13 @@ def test_the_pin_is_refused_through_a_tunnel_with_the_sentence(
 
 
 def test_the_pin_is_refused_from_an_address_outside_the_network(client: TestClient) -> None:
-    """A port forwarded straight to Sift adds no header; the address itself is the fact."""
+    """A port forwarded straight to Sift adds no header; the address itself is the fact, and
+    nothing at all is answered there."""
     sign_in(client)
     lock_now(client)
     outside = TestClient(client.app, client=(OUTSIDE_ADDRESS, 50000))
     outside.cookies.set(SESSION_COOKIE_NAME, client.cookies[SESSION_COOKIE_NAME])
     outside.headers[CSRF_HEADER_NAME] = client.headers[CSRF_HEADER_NAME]
 
-    assert outside.post("/api/auth/unlock", json={"pin": TEST_PIN}).status_code == 403
+    assert outside.post("/api/auth/unlock", json={"pin": TEST_PIN}).status_code == 404
     assert client.post("/api/auth/unlock", json={"pin": TEST_PIN}).status_code == 204

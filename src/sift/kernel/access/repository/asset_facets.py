@@ -14,12 +14,14 @@ from sift.kernel.access.constraints import (
     KEPT_LOCAL_HERE,
     only_shown,
 )
+from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_thing import THING_TERMS, kept, kind_of
 from sift.kernel.access.visibility_by_viewed import HELD_FROM, HELD_WHERE
 from sift.kernel.content.identity import VerdictProduct
 from sift.kernel.content.user_state import RESUMING
 from sift.kernel.db import point_read
+from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:
     from sift.kernel.access.repository.views import Folder
@@ -241,11 +243,15 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN asset_user_state fxf ON fxf.asset_id = a.id AND fxf.user_id = :viewer",
         "CASE WHEN COALESCE(fxf.favorite, 0) = 1 THEN 'yes' ELSE 'no' END",
     ),
-    # Whether a Loop is marked in the file: `loops:any` or `loops:none`.
+    # Whether a Loop this viewer is shown (`loop_reach`) is marked in the file: `loops:any` or
+    # `loops:none`. Another User's Loop marks nothing here.
     "loops": (
         "",
-        "CASE WHEN EXISTS (SELECT 1 FROM loops fxl WHERE fxl.asset_id = a.id)"
-        " THEN 'any' ELSE 'none' END",
+        splice(
+            "CASE WHEN EXISTS (SELECT 1 FROM loops fxl WHERE fxl.asset_id = a.id"
+            " AND {{SHOWN}}) THEN 'any' ELSE 'none' END",
+            SHOWN=loop_shown("fxl"),
+        ),
     ),
     # Which of Sift's products gave up on the file (`left_out:`). A transient verdict is a retry
     # still to come, so it is not counted.

@@ -21,7 +21,7 @@ from sift.main import create_app
 from sift.slices import auth
 from sift.slices.auth import AuthService, Hasher
 from sift.slices.auth.crypto import resolve_argon2_params
-from sift.slices.auth.router import (
+from sift.slices.auth.sessions import (
     current_viewer,
     master_key,
     optional_viewer,

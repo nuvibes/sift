@@ -1,0 +1,609 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A decoder started confined, on Windows: a restricted token at low integrity.
+
+Low integrity may read what the user may read but write only to objects labelled low, so an
+exploited decoder cannot change the user's files, Sift's data or another program's settings, and
+cannot open a process of higher integrity. The token drops every privilege but bypass-traverse,
+and is made from Sift's own, so no right to assign tokens is needed, elevated or not.
+
+`subprocess.Popen` has no token argument. While `confining()` is open on a thread or task, the one
+`CreateProcess` call the standard library makes is answered by `CreateProcessAsUserW` with the same
+arguments and the confined token; every other process start is untouched. Where the token cannot be
+made, or a confined start of a program fails its proof, the program starts as before and this is
+logged once.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import subprocess
+import sys
+import threading
+import weakref
+from collections.abc import Iterator, Mapping, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from sift.kernel.subprocess_policy import FFMPEG, Plan, decoder, plan, tool_environment
+
+#: Whether a process started here, now, on this thread or task, is to be confined.
+_CONFINING: ContextVar[bool] = ContextVar("sift_tool_confined", default=False)
+
+#: Low integrity, as a label every new file under it inherits, closed to writes from below.
+LOW_LABEL = "S:(ML;OICI;NW;;;LW)"
+#: Medium, which is what an unlabelled file reads as: the label a kept output is given back.
+MEDIUM_LABEL = "S:(ML;;NW;;;ME)"
+
+_SE_FILE_OBJECT = 1
+_LABEL_SECURITY_INFORMATION = 0x10
+_SDDL_REVISION = 1
+_DISABLE_MAX_PRIVILEGE = 0x1
+_LUA_TOKEN = 0x4
+_TOKEN_INTEGRITY_LEVEL = 25
+_SE_GROUP_INTEGRITY = 0x20
+_LOW_INTEGRITY_SID = "S-1-16-4096"
+#: Assign, duplicate, query, adjust default, adjust session: what a primary token for a child needs.
+_TOKEN_RIGHTS = 0x0001 | 0x0002 | 0x0008 | 0x0080 | 0x0100
+_CREATE_UNICODE_ENVIRONMENT = 0x00000400
+_EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+_HANDLE_LIST = 0x00020002
+_WAIT_TIMEOUT = 0x102
+_DRIVE_REMOTE = 4
+
+#: How long a proof start may take before it is judged to have failed.
+PROOF_SECONDS = 10.0
+
+
+@dataclass(slots=True)
+class _State:
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    token: int | None = None
+    refused: bool = False
+    proven: dict[str, bool] = field(default_factory=dict)
+    installed: bool = False
+    logged: set[str] = field(default_factory=set)
+
+
+_STATE = _State()
+
+
+def log_once(event: str, **fields: Any) -> None:
+    """Log `event` the first time only: once per run says it."""
+    if event in _STATE.logged:
+        return
+    _STATE.logged.add(event)
+    # Here, not at the top: this module is loaded by bare interpreters with no logging installed.
+    from sift.kernel.log import get_logger
+
+    get_logger(__name__).warning(event, **fields)
+
+
+def _signatures(ctypes: Any, w: Any) -> dict[str, dict[str, tuple[list[Any], Any]]]:
+    """Each call used here, by library: its arguments' types and its answer's."""
+    p, h, d, ok, ref = ctypes.c_void_p, w.HANDLE, w.DWORD, w.BOOL, ctypes.POINTER
+    size = ctypes.c_size_t
+    return {
+        "kernel32": {
+            "GetCurrentProcess": ([], h),
+            "CloseHandle": ([h], ok),
+            "LocalFree": ([p], p),
+            "WaitForSingleObject": ([h, d], d),
+            "GetExitCodeProcess": ([h, ref(d)], ok),
+            "TerminateProcess": ([h, w.UINT], ok),
+            "GetDriveTypeW": ([w.LPCWSTR], w.UINT),
+            "InitializeProcThreadAttributeList": ([p, d, d, ref(size)], ok),
+            "UpdateProcThreadAttribute": ([p, d, size, p, size, p, p], ok),
+            "DeleteProcThreadAttributeList": ([p], None),
+        },
+        "advapi32": {
+            "OpenProcessToken": ([h, d, ref(h)], ok),
+            "CreateRestrictedToken": ([h, d, d, p, d, p, d, p, ref(h)], ok),
+            "ConvertStringSidToSidW": ([w.LPCWSTR, ref(p)], ok),
+            "GetLengthSid": ([p], d),
+            "SetTokenInformation": ([h, ctypes.c_int, p, d], ok),
+            "CreateProcessAsUserW": ([h, w.LPCWSTR, w.LPWSTR, p, p, ok, d, p, w.LPCWSTR, p, p], ok),
+            "ConvertStringSecurityDescriptorToSecurityDescriptorW": ([w.LPCWSTR, d, ref(p), p], ok),
+            "GetSecurityDescriptorSacl": ([p, ref(ok), ref(p), ref(ok)], ok),
+            "SetNamedSecurityInfoW": ([w.LPWSTR, ctypes.c_int, d, p, p, p, p], d),
+        },
+    }
+
+
+@cache
+def _api() -> Any:
+    """kernel32 and advapi32 with the calls used here typed, or None off Windows."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+
+    loaded = []
+    for name, calls in _signatures(ctypes, w).items():
+        library = ctypes.WinDLL(name, use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+        for call, (arguments, answer) in calls.items():
+            function = getattr(library, call)
+            function.argtypes = arguments
+            function.restype = answer
+        loaded.append(library)
+    return tuple(loaded)
+
+
+def _make_token() -> int | None:
+    """A restricted, privilege-free, low-integrity copy of this process's token, or None."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    kernel32, adv = _api()
+    own = w.HANDLE()
+    if not adv.OpenProcessToken(kernel32.GetCurrentProcess(), _TOKEN_RIGHTS, ctypes.byref(own)):
+        return None
+    made = w.HANDLE()
+    try:
+        flags = _DISABLE_MAX_PRIVILEGE | _LUA_TOKEN
+        if not adv.CreateRestrictedToken(own, flags, 0, None, 0, None, 0, None, ctypes.byref(made)):
+            return None
+    finally:
+        kernel32.CloseHandle(own)
+    sid = ctypes.c_void_p()
+    if not adv.ConvertStringSidToSidW(_LOW_INTEGRITY_SID, ctypes.byref(sid)):
+        kernel32.CloseHandle(made)
+        return None
+
+    class Label(ctypes.Structure):
+        _fields_ = (("Sid", ctypes.c_void_p), ("Attributes", w.DWORD))
+
+    label = Label(sid, _SE_GROUP_INTEGRITY)
+    size = ctypes.sizeof(label) + adv.GetLengthSid(sid)
+    lowered = adv.SetTokenInformation(made, _TOKEN_INTEGRITY_LEVEL, ctypes.byref(label), size)
+    kernel32.LocalFree(sid)
+    if not lowered:
+        kernel32.CloseHandle(made)
+        return None
+    return int(made.value or 0) or None
+
+
+def token() -> int | None:
+    """The confined token, made once and kept; None where it cannot be made, said once."""
+    if _api() is None:
+        return None
+    with _STATE.lock:
+        if _STATE.token is None and not _STATE.refused:
+            _STATE.token = _make_token()
+            if _STATE.token is None:
+                _STATE.refused = True
+                log_once("subprocess.confinement_unavailable", reason="token")
+        return _STATE.token
+
+
+def _environment_block(env: Any) -> Any:
+    """The sorted, doubly ended block `CreateProcessAsUserW` takes, or None to inherit."""
+    import ctypes
+
+    if env is None:
+        return None
+    pairs = sorted(((str(k), str(v)) for k, v in env.items()), key=lambda kv: kv[0].upper())
+    text = "".join(f"{k}={v}\0" for k, v in pairs) + "\0"
+    return ctypes.create_unicode_buffer(text, len(text))
+
+
+@cache
+def _structures() -> tuple[Any, Any]:
+    """`STARTUPINFOEXW` and `PROCESS_INFORMATION`."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    d, text = w.DWORD, w.LPWSTR
+    sizes = ("dwX", "dwY", "dwXSize", "dwYSize", "dwXCountChars", "dwYCountChars")
+
+    class StartupInfo(ctypes.Structure):
+        _fields_ = (
+            ("cb", d),
+            ("lpReserved", text),
+            ("lpDesktop", text),
+            ("lpTitle", text),
+            *((name, d) for name in sizes),
+            ("dwFillAttribute", d),
+            ("dwFlags", d),
+            ("wShowWindow", w.WORD),
+            ("cbReserved2", w.WORD),
+            ("lpReserved2", ctypes.c_void_p),
+            ("hStdInput", w.HANDLE),
+            ("hStdOutput", w.HANDLE),
+            ("hStdError", w.HANDLE),
+        )
+
+    class StartupInfoEx(ctypes.Structure):
+        _fields_ = (("StartupInfo", StartupInfo), ("lpAttributeList", ctypes.c_void_p))
+
+    class ProcessInformation(ctypes.Structure):
+        _fields_ = (("hProcess", w.HANDLE), ("hThread", w.HANDLE), ("dwId", d), ("dwThreadId", d))
+
+    return StartupInfoEx, ProcessInformation
+
+
+def _handle_list(handles: list[int]) -> tuple[Any, Any]:
+    """An attribute list naming the only handles the child inherits, and the array it points at."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    kernel32, _adv = _api()
+    size = ctypes.c_size_t(0)
+    kernel32.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
+    attributes = ctypes.create_string_buffer(size.value)
+    if not kernel32.InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size)):
+        raise ctypes.WinError(ctypes.get_last_error())  # type: ignore[attr-defined, unused-ignore]
+    listed = (w.HANDLE * len(handles))(*handles)
+    if not kernel32.UpdateProcThreadAttribute(
+        attributes, 0, _HANDLE_LIST, listed, ctypes.sizeof(listed), None, None
+    ):
+        kernel32.DeleteProcThreadAttributeList(attributes)
+        raise ctypes.WinError(ctypes.get_last_error())  # type: ignore[attr-defined, unused-ignore]
+    return attributes, listed
+
+
+def _start_as(
+    held: int,
+    inherit: int,
+    executable: str | None,
+    args: str,
+    flags: int,
+    env: Any,
+    cwd: str | None,
+    info: Any,
+) -> tuple[int, int, int, int]:
+    """`CreateProcessAsUserW` as `_winapi.CreateProcess` is called, answering as it answers."""
+    import ctypes
+
+    kernel32, adv = _api()
+    startup_ex, process_information = _structures()
+    ex = startup_ex()
+    ex.StartupInfo.cb = ctypes.sizeof(ex.StartupInfo)
+    passes = bool(inherit)
+    handles: list[int] = []
+    if info is not None:
+        ex.StartupInfo.dwFlags = info.dwFlags
+        ex.StartupInfo.wShowWindow = info.wShowWindow
+        ex.StartupInfo.hStdInput = info.hStdInput or None
+        ex.StartupInfo.hStdOutput = info.hStdOutput or None
+        ex.StartupInfo.hStdError = info.hStdError or None
+        handles = [int(h) for h in (info.lpAttributeList or {}).get("handle_list", [])]
+    attributes = listed = None
+    if handles:
+        attributes, listed = _handle_list(handles)
+        ex.lpAttributeList = ctypes.cast(attributes, ctypes.c_void_p)
+        ex.StartupInfo.cb = ctypes.sizeof(ex)
+        flags |= _EXTENDED_STARTUPINFO_PRESENT
+        passes = True
+    block = _environment_block(env)
+    if block is not None:
+        flags |= _CREATE_UNICODE_ENVIRONMENT
+    line = ctypes.create_unicode_buffer(args)
+    done = process_information()
+    try:
+        made = adv.CreateProcessAsUserW(
+            held,
+            executable,
+            line,
+            None,
+            None,
+            passes,
+            flags,
+            block,
+            cwd,
+            ctypes.byref(ex),
+            ctypes.byref(done),
+        )
+        if not made:
+            raise ctypes.WinError(ctypes.get_last_error())  # type: ignore[attr-defined, unused-ignore]
+    finally:
+        if attributes is not None:
+            kernel32.DeleteProcThreadAttributeList(attributes)
+    del listed
+    return int(done.hProcess), int(done.hThread), int(done.dwId), int(done.dwThreadId)
+
+
+class _Launcher:
+    """The standard library's `_winapi`, answering one call differently while `confining()`."""
+
+    def __init__(self, real: Any) -> None:
+        self._real = real
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._real, name)
+
+    def CreateProcess(  # the name the standard library calls
+        self,
+        executable: str | None,
+        args: str,
+        process_attributes: Any,
+        thread_attributes: Any,
+        inherit: int,
+        flags: int,
+        env: Any,
+        cwd: str | None,
+        info: Any,
+    ) -> tuple[int, int, int, int]:
+        held = token() if _CONFINING.get() else None
+        if held is None:
+            return self._real.CreateProcess(  # type: ignore[no-any-return]
+                executable,
+                args,
+                process_attributes,
+                thread_attributes,
+                inherit,
+                flags,
+                env,
+                cwd,
+                info,
+            )
+        return _start_as(held, inherit, executable, args, flags, env, cwd, info)
+
+
+def _install() -> bool:
+    """Put the launcher in front of `_winapi` for `subprocess`, once; False off Windows."""
+    if _api() is None:
+        return False
+    with _STATE.lock:
+        if not _STATE.installed:
+            real = subprocess._winapi  # type: ignore[attr-defined]
+            if not isinstance(real, _Launcher):
+                subprocess._winapi = _Launcher(real)  # type: ignore[attr-defined]
+            _STATE.installed = True
+    return True
+
+
+def _proven(proof: Sequence[str]) -> bool:
+    """Whether `proof` runs confined to a clean exit, asked once per program; True with no proof."""
+    if not proof:
+        return True
+    key = os.path.normcase(proof[0])
+    with _STATE.lock:
+        known = _STATE.proven.get(key)
+    if known is not None:
+        return known
+    works = _prove(proof)
+    with _STATE.lock:
+        _STATE.proven[key] = works
+    if not works:
+        log_once("subprocess.confinement_refused", program=Path(proof[0]).name)
+    return works
+
+
+def _prove(proof: Sequence[str]) -> bool:
+    import ctypes
+    from ctypes import wintypes as w
+
+    held = token()
+    if held is None:
+        return False
+    kernel32, _adv = _api()
+    try:
+        process, thread, _pid, _tid = _start_as(
+            held,
+            0,
+            None,
+            subprocess.list2cmdline(proof),
+            0x08000000,
+            tool_environment(),
+            None,
+            None,
+        )
+    except OSError:
+        return False
+    try:
+        if kernel32.WaitForSingleObject(process, int(PROOF_SECONDS * 1000)) == _WAIT_TIMEOUT:
+            kernel32.TerminateProcess(process, 1)
+            return False
+        code = w.DWORD()
+        kernel32.GetExitCodeProcess(process, ctypes.byref(code))
+        return code.value == 0
+    finally:
+        kernel32.CloseHandle(process)
+        kernel32.CloseHandle(thread)
+
+
+def available(proof: Sequence[str] = ()) -> bool:
+    """Whether a confined start can be made here, for the program `proof` starts."""
+    return _install() and token() is not None and _proven(proof)
+
+
+@contextlib.contextmanager
+def confining(wanted: bool = True) -> Iterator[None]:
+    """Confine the processes this thread or task starts inside the block."""
+    if not wanted:
+        yield
+        return
+    mark = _CONFINING.set(True)
+    try:
+        yield
+    finally:
+        _CONFINING.reset(mark)
+
+
+def set_label(path: Path, sddl: str) -> bool:
+    """Give `path` the integrity label `sddl` says; False where its volume keeps none (a share,
+    a FAT drive) or it is not Sift's to label."""
+    if _api() is None:
+        return False
+    import ctypes
+    from ctypes import wintypes as w
+
+    kernel32, adv = _api()
+    described = ctypes.c_void_p()
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        sddl, _SDDL_REVISION, ctypes.byref(described), None
+    ):
+        return False
+    try:
+        present, defaulted = w.BOOL(), w.BOOL()
+        sacl = ctypes.c_void_p()
+        if not adv.GetSecurityDescriptorSacl(
+            described, ctypes.byref(present), ctypes.byref(sacl), ctypes.byref(defaulted)
+        ):
+            return False
+        named = ctypes.create_unicode_buffer(str(path))
+        status = adv.SetNamedSecurityInfoW(
+            named, _SE_FILE_OBJECT, _LABEL_SECURITY_INFORMATION, None, None, None, sacl
+        )
+        return bool(status == 0)
+    finally:
+        kernel32.LocalFree(described)
+
+
+@dataclass(slots=True)
+class Opened:
+    """The outputs a confined tool was opened, and which of them it found missing."""
+
+    made: list[Path] = field(default_factory=list)
+    labelled: list[Path] = field(default_factory=list)
+    #: Folders a numbered sequence (`frame-%04d.jpg`) is written into, opened whole.
+    folders: list[Path] = field(default_factory=list)
+    #: Whether an output was already there, which ffmpeg is then left to refuse as before.
+    found: bool = False
+
+
+def is_remote(path: Path) -> bool:
+    """Whether `path` is on another machine: a UNC path, or a drive letter mapped to a share."""
+    text = str(path)
+    if text.startswith(("\\\\", "//")):
+        return True
+    api = _api()
+    if api is None or len(text) < 2 or text[1] != ":":
+        return False
+    kernel32, _adv = api
+    return bool(kernel32.GetDriveTypeW(text[:2] + "\\") == _DRIVE_REMOTE)
+
+
+def open_outputs(paths: Sequence[Path]) -> Opened:
+    """Make each output that is missing, empty, and label each low, so a confined tool may write
+    those files and no others. A numbered sequence opens its folder, which is Sift's scratch. A
+    folder that is missing stays missing: the tool says so."""
+    opened = Opened()
+    for path in paths:
+        if path.is_dir() or not path.parent.is_dir():
+            continue
+        if "%" in path.name:
+            if path.parent not in opened.folders and set_label(path.parent, LOW_LABEL):
+                opened.folders.append(path.parent)
+            continue
+        if path.exists():
+            opened.found = True
+        else:
+            try:
+                with path.open("xb"):
+                    pass
+            except OSError:
+                continue
+            opened.made.append(path)
+        if set_label(path, LOW_LABEL):
+            opened.labelled.append(path)
+    return opened
+
+
+def close_outputs(opened: Opened) -> None:
+    """Give each output back its ordinary label, and take away any the tool left empty."""
+    for folder in opened.folders:
+        set_label(folder, MEDIUM_LABEL)
+        with contextlib.suppress(OSError):
+            for written in folder.iterdir():
+                set_label(written, MEDIUM_LABEL)
+    for path in opened.labelled:
+        set_label(path, MEDIUM_LABEL)
+    for path in opened.made:
+        with contextlib.suppress(OSError):
+            if path.stat().st_size == 0:
+                # An empty file Sift made a moment ago for the tool: never a library file.
+                path.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
+# --- what a tool is allowed, decided at the one launch point in `kernel.subprocess` ------------
+
+
+@dataclass(slots=True)
+class _Launch:
+    """What a started tool was given, undone by `released`."""
+
+    opened: Opened | None
+    processes: int | None
+
+
+#: Each started tool's launch record; weak, so no tool is kept alive.
+_LAUNCHES: weakref.WeakKeyDictionary[subprocess.Popen[bytes], _Launch] = weakref.WeakKeyDictionary()
+
+
+def prepare(
+    argv: Sequence[str],
+    extra_env: Mapping[str, str] | None = None,
+    confined: bool | None = None,
+    writes: Sequence[Path] = (),
+) -> tuple[Plan, bool, Opened | None]:
+    """The plan for `argv`, whether it starts confined, and the outputs opened to it. On a thread:
+    the first confined start of a program proves it can start so."""
+    chosen = plan(argv, extra_env=extra_env, confined=confined, writes=writes)
+    if not chosen.confined or not available(chosen.proof):
+        return chosen, False, None
+    if any(is_remote(one) for one in chosen.writes):
+        # A share keeps no integrity labels, and whether one takes a confined writer is the
+        # server's to say: such a run keeps the ordinary token, said once.
+        log_once("subprocess.confinement_skipped", reason="output on a share")
+        return chosen, False, None
+    opened = open_outputs(chosen.writes)
+    command = chosen.argv
+    # Made a moment ago, so ffmpeg must be told it may write over them; never a file it found.
+    if decoder(command) == FFMPEG and opened.made and not opened.found and "-y" not in command:
+        command = [command[0], "-y", *command[1:]]
+    return replace(chosen, argv=command), True, opened
+
+
+@contextlib.contextmanager
+def launching(opened: Opened | None) -> Iterator[None]:
+    """Give the outputs back if the tool never starts."""
+    try:
+        yield
+    except BaseException:
+        if opened is not None:
+            close_outputs(opened)
+        raise
+
+
+def launched(process: subprocess.Popen[bytes], chosen: Plan, opened: Opened | None) -> None:
+    """Remember what `process` was given, for its job and for `released`."""
+    if opened is not None or chosen.processes is not None:
+        _LAUNCHES[process] = _Launch(opened=opened, processes=chosen.processes)
+
+
+def process_limit(process: subprocess.Popen[bytes]) -> int | None:
+    """How many processes `process`'s job may hold, or None for no limit."""
+    launch = _LAUNCHES.get(process)
+    return None if launch is None else launch.processes
+
+
+def released(process: subprocess.Popen[bytes]) -> None:
+    """Give back what `process` was opened, once it has ended."""
+    launch = _LAUNCHES.pop(process, None)
+    if launch is not None and launch.opened is not None:
+        close_outputs(launch.opened)
+
+
+__all__ = [
+    "LOW_LABEL",
+    "MEDIUM_LABEL",
+    "Opened",
+    "available",
+    "close_outputs",
+    "confining",
+    "is_remote",
+    "launched",
+    "launching",
+    "log_once",
+    "open_outputs",
+    "prepare",
+    "process_limit",
+    "released",
+    "set_label",
+    "token",
+]

@@ -48,13 +48,6 @@ def is_https(scheme: str, forwarded_proto: str) -> bool:
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
-def is_local_request(client_host: str | None, forwarded_for: str) -> bool:
-    """Whether the caller is on Sift's machine; behind a proxy the loopback proves nothing."""
-    if forwarded_for.strip():
-        return False
-    return client_host in _LOOPBACK_HOSTS
-
-
 #: A direct browser sends none, so any one means the connection is not the person's.
 FORWARDING_HEADERS = frozenset(
     {
@@ -68,6 +61,13 @@ FORWARDING_HEADERS = frozenset(
         "via",
     }
 )
+
+
+def is_local_request(client_host: str | None, header_names: Iterable[str]) -> bool:
+    """Whether the caller is on Sift's machine; behind a proxy the loopback proves nothing."""
+    if any(name.lower() in FORWARDING_HEADERS for name in header_names):
+        return False
+    return client_host in _LOOPBACK_HOSTS
 
 
 #: Named rather than `is_private`, which also accepts reserved ranges no network uses.

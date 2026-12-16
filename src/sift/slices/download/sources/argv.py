@@ -103,8 +103,16 @@ _SIFT_OWNED: frozenset[str] = frozenset(
         "--flat-playlist",
         "--print",
         "--impersonate",
+        "--ignore-config",
+        "--no-plugin-dirs",
+        "--config-ignore",
     }
 )
+
+#: Only what Sift passes is read: no configuration file and no plugin folder on the machine,
+#: which anybody able to write to the user's profile could otherwise fill.
+_YTDLP_OWN_ONLY = ("--ignore-config", "--no-plugin-dirs")
+_GALLERYDL_OWN_ONLY = ("--config-ignore",)
 
 
 #: The family, not a version, so yt-dlp picks the newest target its build carries.
@@ -215,6 +223,7 @@ def build_ytdlp_argv(
     """The command that fetches a video with yt-dlp into `dest_dir`."""
     argv = [
         YTDLP_BINARY,
+        *_YTDLP_OWN_ONLY,
         "--output",
         # The title and the id, both capped in bytes (Windows' 260-character path).
         # The id keeps two clips of one title apart; it is taken off before the library.
@@ -318,6 +327,7 @@ def build_enumerate_argv(
     """The command that lists what is behind a playlist or channel without fetching it."""
     return [
         YTDLP_BINARY,
+        *_YTDLP_OWN_ONLY,
         "--flat-playlist",
         "--print",
         "%(url)s",
@@ -347,6 +357,7 @@ def build_gallerydl_argv(
     """
     argv = [
         GALLERYDL_BINARY,
+        *_GALLERYDL_OWN_ONLY,
         "--directory",
         str(dest_dir),
         "--user-agent",

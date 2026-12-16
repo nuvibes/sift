@@ -291,3 +291,53 @@ class TestHowLongTheClientIsKept:
     def test_any_other_file_is_kept_and_asked_about(self) -> None:
         version = client.CLIENT_DIR / "_app" / "version.json"
         assert client.cache_control_for("_app/version.json", version) == "no-cache"
+
+
+def _gps_jpeg() -> bytes:
+    from sift.kernel.tests.test_places import _exif_segment, _jpeg, _tiff
+
+    return _jpeg(_exif_segment(_tiff()))
+
+
+@pytest.mark.parametrize("small", [True, False], ids=["read-at-once", "read-when-sent"])
+def test_a_picture_holding_a_place_is_served_without_it_under_its_own_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, small: bool
+) -> None:
+    from sift.kernel import places, places_served
+
+    places_served.forget()
+    picture = tmp_path / "placed.jpg"
+    picture.write_bytes(_gps_jpeg())
+    app = FastAPI()
+    if not small:
+        monkeypatch.setattr(serving, "SMALL_FILE_BYTES", 0)
+
+    @app.get("/thumb")
+    async def thumb(request: Request) -> Response:
+        return await serve_file(request, picture, media_type="image/jpeg", headers=CACHE)
+
+    served = TestClient(app)
+    response = served.get("/thumb")
+
+    assert response.status_code == 200
+    assert len(response.content) == picture.stat().st_size
+    assert places.without_places(response.content) is None
+    assert response.headers["etag"].endswith('-u"')
+    again = served.get("/thumb", headers={"If-None-Match": response.headers["etag"]})
+    assert again.status_code == 304
+
+
+def test_a_picture_nobody_can_say_carries_no_place_is_not_served(tmp_path: Path) -> None:
+    from sift.kernel import places_served
+    from sift.kernel.tests.test_places import _FTYP, _box
+
+    places_served.forget()
+    broken = tmp_path / "broken.mp4"
+    broken.write_bytes(_FTYP + _box(b"moov", (4).to_bytes(4, "big") + b"udta"))
+    app = FastAPI()
+
+    @app.get("/clip")
+    async def clip(request: Request) -> Response:
+        return await serve_file(request, broken, media_type="video/mp4", headers=CACHE)
+
+    assert TestClient(app).get("/clip").status_code == 404

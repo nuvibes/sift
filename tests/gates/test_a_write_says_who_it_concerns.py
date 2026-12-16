@@ -103,6 +103,8 @@ SILENT: dict[str, str] = {
     "kernel.access.visibility_by_media.fill_in_background": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
     "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
+    "library_roots.service.remember_taken_whole": "the size and age of an archive whose pictures are all taken in, read only by the next scan; no screen draws it",
+    "library_roots.service.forget_taken_whole": "the same record dropped before an archive is opened again; no screen draws it",
     # The two halves of clearing the Smart Search index: `clear` announces once every batch has
     # landed, which is the one moment the size on the settings screen is right.
     "semantic.store._delete_in_batches": "a batch of `clear`, which announces when all have landed",
@@ -127,7 +129,15 @@ SILENT: dict[str, str] = {
         "a new password and master key from the host console, where no screen is open to tell"
     ),
     "auth.service.create_first_admin": "the first admin, before anything is on screen to tell",
-    "auth.service._judge_login": "a session row, which nothing lists",
+    "auth.service._admit": "a session row, which only its own user's Profile reads, on opening",
+    "auth.service.accept_invite": "a guest's own password and session, before they have a screen",
+    "auth.service.prove": "stamps a session as having given its password again; drawn nowhere",
+    "auth.devices.end_session": "the press that ends it reads the list again itself",
+    "auth.invites.make_invite": "the link is said once, in the answer to the press",
+    "auth.second_step.offer": "a code not yet confirmed, shown only in the answer to the press",
+    "auth.second_step.confirm": "the user's own sign-in, read again by the press that changed it",
+    "auth.second_step.turn_off": "the same, turned off",
+    "auth.second_step._took": "marks a code as spent; drawn nowhere",
     "auth.service.logout": "the same row, removed",
     "auth.service.resolve_session_state": "stamps a session as seen; drawn nowhere",
     "auth.service.lock_app": "the lock is a fact about one session",
@@ -135,7 +145,7 @@ SILENT: dict[str, str] = {
     "auth.service.unlock_app": "the same, by PIN",
     "auth.service.change_password": "a credential, not a list",
     "auth.service.set_pin": "a credential, not a list",
-    "auth.service.revoke_all_sessions": "sessions again, and the screens they held close with them",
+    "auth.managed_users.revoke_all_sessions": "sessions again, and the screens they held close with them",
     "auth.service._create_session": "a session row, which nothing lists",
     "auth.service.note_device": (
         "which device and kind of window a session runs in, kept on the session row for"

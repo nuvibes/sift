@@ -38,6 +38,7 @@ import { StartFrame } from './opening';
 import { log, tail as tailShellLog } from './log';
 import { registerLogArchive } from './logbundle';
 import { saveWithoutAsking } from './saving';
+import { guardPermissions } from './permissions';
 import { registerWindowStage } from './stage';
 import { machineName } from './machine';
 import { watchGestures } from './gesture';
@@ -143,7 +144,6 @@ async function main(): Promise<void> {
 	clearFetchedFiles();
 	serveShellPages();
 
-	/* Before any window exists, so no page is ever shown unwired verbs. */
 	/* The shell's connect screen is this machine's too; the dev server stands in for the
 	   backend. */
 	const trust: ReachCheck = (url) => {
@@ -152,6 +152,7 @@ async function main(): Promise<void> {
 		return reachOf(settings, url);
 	};
 	registerLogArchive(trust, crashDialog.archive);
+	guardPermissions(session.defaultSession, (url) => trust(url) !== null);
 	registerWindowStage(trust, frame.drawn);
 	registerDoor();
 	registerVerbs(trust, {

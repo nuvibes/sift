@@ -253,3 +253,40 @@ describe('the guest rows are the shared row', () => {
 		expect(source).toContain('<DataRows');
 	});
 });
+
+describe('signing a guest out, and inviting them', () => {
+	it('says how many devices each guest is signed in on', async () => {
+		await show([ADMIN, { ...GUEST, signed_in: 2 }, { ...BLOCKED, signed_in: 0 }]);
+
+		expect(text()).toContain('signed in on 2 devices');
+		expect(text()).toContain('not signed in anywhere');
+	});
+
+	it('signs a guest out everywhere only after the question naming them', async () => {
+		await show([ADMIN, { ...GUEST, signed_in: 1 }]);
+		await press('Sign out everywhere');
+		await until(() => document.body.textContent?.includes('Sign sam out everywhere?') ?? false);
+		expect(mocks.post).not.toHaveBeenCalled();
+
+		mocks.post.mockResolvedValue(undefined);
+		const confirm = [...document.querySelectorAll('button')].find(
+			(each) => each.textContent?.trim() === 'Sign out everywhere'
+		);
+		confirm?.click();
+		await until(() => mocks.post.mock.calls.length > 0);
+		expect(mocks.post).toHaveBeenCalledWith('/auth/users/u2/sign-out');
+	});
+
+	it('shows the link once, with how it works, and copies it', async () => {
+		await show([ADMIN, { ...GUEST, signed_in: 0 }]);
+		mocks.post.mockResolvedValue({ token: 'tok123', expires_at: 0 });
+		await press('Create invite link');
+		await until(() => text().includes('/invite#tok123'));
+
+		expect(text()).toContain(`${window.location.origin.toLowerCase()}/invite#tok123`);
+		expect(text()).toContain('works once, for a week');
+		expect(text().replace(/\s+/g, ' ')).toContain('send it privately');
+		expect(text().replace(/\s+/g, ' ')).toContain('only opens on this network');
+		expect(mocks.post).toHaveBeenCalledWith('/auth/users/u2/invite');
+	});
+});

@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse
 import sift.kernel.benchmarks  # noqa: F401
 from sift import client
 from sift.kernel import foreground, lifecycle, listener
+from sift.kernel.body_cap import BodyCap
 from sift.kernel.config import ConfigError, Settings, ensure_directories, get_settings
 from sift.kernel.db import (
     DatabaseError,
@@ -43,6 +44,7 @@ from sift.kernel.db import (
     library_database,
 )
 from sift.kernel.db_damage import LibraryDamaged
+from sift.kernel.front_door import Guard
 from sift.kernel.http import is_https
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobSwitchedOff
@@ -111,9 +113,6 @@ def security_headers() -> dict[str, str]:
 HSTS_HEADER_NAME = "strict-transport-security"
 HSTS_HEADER_VALUE = "max-age=63072000; includeSubDomains"
 
-# FastAPI buffers a body before validating it, so an unbounded one could exhaust memory.
-MAX_REQUEST_BODY_BYTES = 1024 * 1024
-
 
 def _add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
@@ -165,21 +164,8 @@ def _add_error_handlers(app: FastAPI) -> None:
 
 
 def _add_middleware(app: FastAPI, settings: Settings) -> None:
-    @app.middleware("http")
-    async def limit_request_body(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        """Refuse an oversized non-upload body before it is read; innermost, so still logged."""
-        content_type = request.headers.get("content-type", "")
-        declared = request.headers.get("content-length")
-        if (
-            not content_type.startswith("multipart/form-data")
-            and declared is not None
-            and declared.isdigit()
-            and int(declared) > MAX_REQUEST_BODY_BYTES
-        ):
-            return JSONResponse(status_code=413, content={"detail": "Request body too large."})
-        return await call_next(request)
+    # Innermost, so what it refuses is still logged.
+    app.add_middleware(BodyCap)
 
     @app.middleware("http")
     async def time_every_request(
@@ -215,6 +201,9 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
         response = await call_next(request)
         for name, value in security_headers().items():
             response.headers[name] = value
+        if request.url.path.startswith("/api/"):
+            # An answer is one person's, so a cache between Sift and them keeps none of it.
+            response.headers.setdefault("cache-control", "private, no-cache")
         if is_https(request.url.scheme, request.headers.get("x-forwarded-proto", "")):
             response.headers[HSTS_HEADER_NAME] = HSTS_HEADER_VALUE
         return response
@@ -228,6 +217,8 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Outermost: what may not come in from outside is refused before anything reads it.
+    app.add_middleware(Guard)
 
 
 def create_app() -> FastAPI:
@@ -306,6 +297,10 @@ def answer_about_a_library(argv: Sequence[str], say: Callable[[str], None]) -> i
 #: The shell loads the window on this line instead of polling.
 READY_LINE = "sift.listening"
 
+#: Said on a beat until then, so a long first start after an update is not taken for a dead one.
+STARTING_LINE = "sift.starting"
+STARTING_BEAT_SECONDS = 5.0
+
 
 #: A name rather than the test inline, so the type checker keeps both branches.
 _WINDOWS = sys.platform == "win32"
@@ -340,11 +335,21 @@ def since_the_process_began_ms() -> int | None:
 
 
 def say_when_listening(server: Any, say: Callable[[str], None]) -> None:
-    """Say `READY_LINE` once uvicorn's socket is listening, which is after the lifespan's start."""
+    """Say `READY_LINE` once uvicorn's socket is listening, which is after the lifespan's start,
+    and `STARTING_LINE` on a beat until then. The beat is the loop's own: a stuck loop is silent."""
     startup = server.startup
 
+    async def still_starting() -> None:
+        while True:
+            await asyncio.sleep(STARTING_BEAT_SECONDS)
+            say(STARTING_LINE)
+
     async def startup_then_say(sockets: Any = None) -> None:
-        await startup(sockets=sockets)
+        beat = asyncio.create_task(still_starting(), name="boot.still_starting")
+        try:
+            await startup(sockets=sockets)
+        finally:
+            beat.cancel()
         if server.started:
             say(READY_LINE)
 

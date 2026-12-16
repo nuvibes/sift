@@ -570,7 +570,7 @@ def seed_face(db_path: Path, track_id: str, asset_id: str, *, data_dir: Path) ->
     stored = f"detected/{track_id[:2]}/{track_id}.jpg"
     picture = data_dir / "faces" / stored
     picture.parent.mkdir(parents=True, exist_ok=True)
-    picture.write_bytes(b"\xff\xd8\xff\xdb seeded face")
+    picture.write_bytes(b"\xff\xd8\xff\xfe\x00\x0e seeded face\xff\xd9")
     _write(
         db_path,
         [
@@ -637,7 +637,7 @@ def seed_art(db_path: Path, scope: str, *, cache_dir: Path) -> None:
     name = f"{scope.replace(':', '_')}.jpg"
     picture = cache_dir / "covers" / name
     picture.parent.mkdir(parents=True, exist_ok=True)
-    picture.write_bytes(b"\xff\xd8\xff seeded art")
+    picture.write_bytes(b"\xff\xd8\xff\xfe\x00\x0d seeded art\xff\xd9")
     _write(db_path, [(_INSERT_ART, (scope, f"covers/{name}", 0))])
 
 
@@ -664,7 +664,8 @@ def seed_cover_picture(
     relative = Path("covers") / f"{upload_id}.jpg"
     picture = cache_dir / relative
     picture.parent.mkdir(parents=True, exist_ok=True)
-    picture.write_bytes(b"\xff\xd8\xff\xe0 seeded cover")
+    # A JPEG that reads to its end: one comment segment, so a check for a place can read it.
+    picture.write_bytes(b"\xff\xd8\xff\xfe\x00\x0eseeded cover\xff\xd9")
     # Annotated rather than inferred: a list takes its type from its first element, and the
     # pointer rows below bind two values where this one binds three.
     writes: list[tuple[str, tuple[object, ...]]] = [

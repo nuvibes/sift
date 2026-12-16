@@ -96,6 +96,7 @@ import {
   setVersion,
 } from "../test/electron-stub";
 import * as channels from "./channels";
+import { notePress } from "./gesture";
 import {
   ADD_LIBRARY,
   APPLY_UPDATE,
@@ -284,6 +285,19 @@ describe("showing a saved backup in its folder", () => {
       );
     }
     expect(revealed).toEqual([backup]);
+  });
+
+  /* Looking at a share sends this computer's sign-in to its host: only on the Show press. */
+  it("looks at a path on another computer only just after a press", async () => {
+    const backup = path.join(temp, NAME);
+    fs.writeFileSync(backup, "PK");
+    const named = `\\\\?\\${backup}`;
+
+    expect(await ipcRenderer.invoke(channels.SHOW_IN_FOLDER, named)).toBe(false);
+    expect(revealed).toEqual([]);
+    notePress(sender.sender as object);
+    expect(await ipcRenderer.invoke(channels.SHOW_IN_FOLDER, named)).toBe(true);
+    expect(revealed).toEqual([named]);
   });
 
   it("refuses a page that has been navigated somewhere else", async () => {

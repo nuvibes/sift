@@ -52,6 +52,9 @@ def test_ytdlp_argv_is_exactly_this() -> None:
     command = build_ytdlp_argv(_URL, _DEST)
     assert command == [
         YTDLP_BINARY,
+        # Nothing but what Sift passes: no configuration file and no plugin folder on the machine.
+        "--ignore-config",
+        "--no-plugin-dirs",
         "--output",
         _TEMPLATE_ARG,
         "--no-playlist",
@@ -102,6 +105,7 @@ def test_gallerydl_argv_is_exactly_this() -> None:
     command = build_gallerydl_argv(_URL, _DEST)
     assert command == [
         GALLERYDL_BINARY,
+        "--config-ignore",
         "--directory",
         _DEST_ARG,
         # Not quiet. This tool has no progress template to ask for, so the one thing it can report
@@ -179,6 +183,10 @@ def test_impersonate_is_off_unless_a_record_asks_for_it() -> None:
     asks for it, and the default command is the one pinned above."""
     assert "--impersonate" not in build_ytdlp_argv(_URL, _DEST)
     assert "--impersonate" not in build_enumerate_argv(_URL)
+
+
+def test_listing_reads_no_configuration_or_plugin_either() -> None:
+    assert build_enumerate_argv(_URL)[1:3] == ["--ignore-config", "--no-plugin-dirs"]
 
 
 # --- The tool proxy -------------------------------------------------------------------------------

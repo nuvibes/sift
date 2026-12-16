@@ -18,15 +18,22 @@ export const ORIGIN = `http://${HOST}:${PORT}`;
 /* The address the backend listens on when the library is offered to the network. */
 export const SHARED_HOST = '0.0.0.0';
 
-/* Enough to cover a first start that has to create a database and run migrations, and little enough
- * that a backend which is never going to answer does not hang the window indefinitely. */
+/* How long a start may go without a sign of life. The backend says `STARTING_LINE` every few
+ * seconds while it works, and each one starts this again: the first start after an update can wait
+ * minutes on a check of a large library. */
 const HEALTH_TIMEOUT_MS = 90_000;
+/* The longest a start is waited for whatever it says. */
+const MOST_START_MS = 30 * 60_000;
 const HEALTH_INTERVAL_MS = 250;
 
 /* What the backend says on stdout once it is listening (`READY_LINE` in sift/main.py): the start
  * is over on that line, not at the next poll of /health. */
 export const READY_LINE = 'sift.listening';
 const READY = /(?:^|\n)sift\.listening\r?\n/;
+
+/* Said on a beat until then (`STARTING_LINE` in sift/main.py). */
+export const STARTING_LINE = 'sift.starting';
+const STARTING = /(?:^|\n)sift\.starting\r?\n/;
 
 /* How long a clean shutdown is given before it is taken instead. */
 const STOP_TIMEOUT_MS = 40_000;
@@ -111,6 +118,8 @@ export class Backend {
 	private drained: Promise<void> = Promise.resolve();
 	/** Whether this child has said `READY_LINE`, and who is waiting to hear it. */
 	private listening = false;
+	/** When this child last said it is still starting. */
+	private alive = 0;
 	private heard: (() => void) | null = null;
 
 	constructor(
@@ -228,12 +237,18 @@ export class Backend {
 		void writeFacts(python, this.holdOptional);
 		/* Through this side, so each start has a file of its own and a cap. */
 		this.listening = false;
+		this.alive = Date.now();
 		let tail = '\n';
 		this.child.stdout?.on('data', (chunk: Buffer) => {
 			log.write(chunk);
 			if (this.listening) return;
 			tail = (tail + chunk.toString('utf8')).slice(-256);
-			if (!READY.test(tail)) return;
+			if (!READY.test(tail)) {
+				if (!STARTING.test(tail)) return;
+				this.alive = Date.now();
+				tail = '';
+				return;
+			}
 			this.listening = true;
 			this.heard?.();
 		});
@@ -297,9 +312,12 @@ export class Backend {
 
 	/* Polling /health, not sleeping for a guessed interval. */
 	private async waitForHealth(): Promise<void> {
-		const deadline = Date.now() + HEALTH_TIMEOUT_MS;
+		const began = Date.now();
 		let lastError = '';
-		while (Date.now() < deadline) {
+		while (
+			Date.now() - Math.max(began, this.alive) < HEALTH_TIMEOUT_MS &&
+			Date.now() - began < MOST_START_MS
+		) {
 			if (this.child === null) {
 				await this.drained;
 				throw new BackendStartError(

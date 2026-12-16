@@ -30,6 +30,7 @@ WRITES = frozenset({"write", "telling", "writing", "_writing"})
 
 #: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
+    "slices/auth/second_step.py::confirm::backup": "the ten backup codes of one user",
     "kernel/access/catalog/numbers.py::set_username_numbers::by_username.items()": (
         "the usernames one filename pass found numbers for"
     ),

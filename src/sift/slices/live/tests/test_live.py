@@ -23,7 +23,7 @@ from fastapi.websockets import WebSocketDisconnect
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.audience import EVERY_ADMIN, Audience
-from sift.kernel.changes import About, ChangeBus
+from sift.kernel.changes import About, AssetOpinion, ChangeBus
 from sift.kernel.config import get_settings
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.worker_pool import WorkerPool
@@ -684,3 +684,79 @@ async def test_a_client_that_sends_anything_at_all_is_finished() -> None:
 
     assert still_there is False
     assert chatty.receives == 1, "it should have stopped on the first frame"
+
+
+# --- each user's own mark ---------------------------------------------------------------------
+
+
+def as_user(client: TestClient, role: str, name: str) -> str:
+    """A real user of this role with a real session, signed in on `client`. Returns the id."""
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    user_id, token, csrf = establish_session(
+        db_path, role=role, username=name, password="Live-Test-Passw0rd!"
+    )
+    client.cookies.set(SESSION_COOKIE_NAME, token)
+    client.headers[CSRF_HEADER_NAME] = csrf
+    return user_id
+
+
+def mark(client: TestClient) -> str:
+    found: str = client.get(STATE).json()["marker"]
+    return found
+
+
+def test_a_guests_mark_stays_while_others_are_told_things(client: TestClient) -> None:
+    other = as_user(client, "guest", "live-guest-b")
+    as_user(client, "admin", "live-admin")
+    guest = as_user(client, "guest", "live-guest-a")
+    before = mark(client)
+
+    bus = bus_of(client)
+    bus.publish(only(other), About.LIBRARY)
+    bus.publish(EVERY_ADMIN, About.JOBS)
+    bus.publish_opinion(
+        other,
+        AssetOpinion(
+            asset_id="01HX0000000000000000000A01",
+            favorite=True,
+            rating=None,
+            views=0,
+            pinned=False,
+            o_count=0,
+        ),
+    )
+
+    assert mark(client) == before, "a guest's mark moved for what somebody else was told"
+    bus.publish(only(guest), About.LIBRARY)
+    assert mark(client) != before
+
+
+def test_an_admins_mark_moves_for_what_every_admin_is_told(client: TestClient) -> None:
+    other = as_user(client, "guest", "live-guest-b")
+    as_user(client, "admin", "live-admin")
+    before = mark(client)
+
+    bus_of(client).publish(only(other), About.LIBRARY)
+    assert mark(client) == before
+    bus_of(client).publish(EVERY_ADMIN, About.JOBS)
+    assert mark(client) != before
+
+
+def test_a_guest_back_after_others_acted_is_not_told_to_read_again(client: TestClient) -> None:
+    """The mark still finds a missed announcement: one to this guest is caught on return, and what
+    others were told while it was away is not."""
+    other = as_user(client, "guest", "live-guest-b")
+    guest = as_user(client, "guest", "live-guest-a")
+    since = mark(client)
+    bus_of(client).publish(only(other), About.LIBRARY)
+    bus_of(client).publish(EVERY_ADMIN, About.JOBS)
+
+    with client.websocket_connect(f"{STREAM}?since={since}") as socket:
+        time.sleep(QUIET_SECONDS)
+        assert messages_waiting(socket) == 0, "a guest was repaired for what others were told"
+
+    bus_of(client).publish(only(guest), About.LIBRARY)
+    with client.websocket_connect(f"{STREAM}?since={since}") as socket:
+        message = socket.receive_json()
+    assert "library" in message["about"]
+    assert message["marker"] == mark(client)

@@ -292,7 +292,7 @@ _cov_access() {
 # scheduling setting that was assembled and quietly never applied. Both look like success.
 _cov_mp4() { _cov src/sift/kernel/tests/test_mp4.py --cov=sift.kernel.mp4; }
 
-_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py --cov=sift.kernel.subprocess --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs; }
+_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_subprocess_confine.py --cov=sift.kernel.subprocess --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
 # The proxy every download tool goes out through. A branch here that lets a private address past
 # is a tool reaching into the home network on a stranger's say-so, and it looks like a download.
 _cov_public_net() { _cov src/sift/kernel/tests/test_public_net.py --cov=sift.kernel.public_net; }
@@ -413,6 +413,9 @@ _cov_tags_ratings() { _cov src/sift/slices/tags_ratings/tests --cov=sift.slices.
 # The console password-reset tool is not in the figure. It is named in the omit list in
 # pyproject.toml, with the reason and what removing it costs.
 _cov_auth() { _cov src/sift/slices/auth/tests --cov=sift.slices.auth; }
+# What stands before every route: who came from outside, what is open to them and how fast, and how
+# large a body may be. A branch lost here is a request let through that should have been refused.
+_cov_front_door() { _cov src/sift/kernel/tests/test_front_door.py src/sift/slices/auth/tests/test_from_outside.py --cov=sift.kernel.front_door --cov=sift.kernel.body_cap; }
 # Producing the grants the resolver reads. This slice enforces nothing (the resolver decides, on
 # every request), so what is held to 100% here is the other half: that a grant which could never
 # mean anything is refused rather than stored, and that every route is admin-only. An inert row is
@@ -650,7 +653,7 @@ _cov_device_load() { _cov src/sift/kernel/tests/test_device_load.py --cov=sift.k
 # The machine's clock: every day and time of day Sift shows or groups by, in Python and in SQL.
 _cov_when() { _cov src/sift/kernel/tests/test_when.py --cov=sift.kernel.when; }
 # The location door: a copy of a file with its GPS taken out, for everything Sift writes or sends.
-_cov_places() { _cov src/sift/kernel/tests/test_places.py --cov=sift.kernel.places --cov=sift.kernel.places_pictures; }
+_cov_places() { _cov src/sift/kernel/tests/test_places.py src/sift/kernel/tests/test_places_served.py --cov=sift.kernel.places --cov=sift.kernel.places_pictures --cov=sift.kernel.places_served; }
 # The HEIF door: a HEIC or AVIF still decoded whole, and the JPEG rendition a browser can draw.
 _cov_heif() { _cov src/sift/kernel/tests/test_heif.py --cov=sift.kernel.heif; }
 # A note written beside its target and renamed over it. The desktop shell reads the library switch
@@ -864,6 +867,7 @@ COV_LABELS=(
   "coverage: library slice gate"
   "coverage: delete gate"
   "coverage: auth slice gate"
+  "coverage: front door gate"
   "coverage: sharing slice gate"
   "coverage: tags/ratings gate"
   "coverage: people slice gate"
@@ -1000,6 +1004,7 @@ COV_FNS=(
   _cov_library_roots
   _cov_delete
   _cov_auth
+  _cov_front_door
   _cov_sharing
   _cov_tags_ratings
   _cov_people

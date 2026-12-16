@@ -46,9 +46,10 @@ class LiveState(Wire):
 REPAIRED = tuple(about for about in About if about not in {About.OPINIONS, About.REMOTE})
 
 
-def _marker(bus: ChangeBus) -> str:
-    """The bus's mark, not `cache_stamp`, which a setting or a job never moves."""
-    return bus.mark
+def _marker(bus: ChangeBus, viewer: Viewer) -> str:
+    """This user's mark on the bus, not `cache_stamp`, which a setting or a job never moves; never
+    the bus's own count, which would say how much everybody else is doing."""
+    return bus.mark_for(viewer.id, admin=viewer.is_admin)
 
 
 async def _close(websocket: WebSocket, code: int) -> None:
@@ -76,7 +77,7 @@ async def live_state(
         )
     return LiveState(
         about=[],
-        marker=_marker(bus),
+        marker=_marker(bus, viewer),
         opinions=[],
         more_opinions=False,
     )
@@ -128,7 +129,7 @@ async def _feed(
             await _close(websocket, _POLICY_VIOLATION)
             return
 
-        marker = _marker(bus)
+        marker = _marker(bus, found.viewer)
         # Filtered here, not at publish, so a user demoted a second ago stops hearing the next beat.
         pending = subscription.take(as_admin=found.viewer.is_admin)
         waiting = list(pending.about)

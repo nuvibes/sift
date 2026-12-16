@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
+from sift.kernel.access.loop_reach import loop_id_shown
 from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
     _VISIBLE_COLLECTIONS as _VISIBLE_COLLECTIONS,
@@ -461,6 +462,8 @@ counted(id, kind, n) AS (
      -- A Loop has no hide of its own: its file's verdict, already applied above, is the whole rule.
      WHEN 'loop' THEN 0
      ELSE 1 END)
+     -- And whose Loop it is (`loop_reach`): another User's is never counted for this viewer.
+     AND (r.kind != 'loop' OR {{REACHED_LOOP_SHOWN}})
    GROUP BY r.id, r.kind
 ),
 -- The partners READ OFF ONE ROW: every other cell of every card but a site's.
@@ -500,6 +503,7 @@ stored(id, kind, n) AS (
    WHERE :kind = 'tag'
      AND CASE WHEN :reveal = 1 THEN ec.permitted ELSE ec.permitted - ec.concealed END > 0
      AND NOT {{ALIVE_TAG_LOOP}}
+     AND {{TAG_LOOP_SHOWN}}
    GROUP BY s.id
   UNION ALL
   -- The people, collections and Photo Sets a TAG carries on themselves (`own`), each counted only
@@ -524,6 +528,20 @@ stored(id, kind, n) AS (
      ELSE {{ALIVE_OWN_PHOTO_SET}} END)
    GROUP BY s.id, s.kind
 ),
+-- THE LOOPS THIS VIEWER IS NOT SHOWN (`loop_reach`): another User's, which the stored totals
+-- above count for everybody who may see the file, taken back off the card's Loops cell. Walked
+-- from the card's own alive Loop pairs (a range of the key, the Loops the stored total counted),
+-- each Loop's maker read by its key; nothing for an admin. A Loop is always the pair's second side.
+taken(id, kind, n) AS (
+  SELECT s.id, 'loop', -COUNT(*)
+    FROM page s
+    CROSS JOIN viewer_pair_counts p
+      ON p.user_id = :viewer AND p.kind_a = :kind AND p.id_a = s.id AND p.kind_b = 'loop'
+   WHERE :is_admin = 0 AND :kind != 'site'
+     AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
+     AND NOT {{PAIRED_LOOP_SHOWN}}
+   GROUP BY s.id
+),
 -- THE SITES THAT ARE PART OF A SITE CARD: its network mark, and the number its Sites tab carries.
 --
 -- The tab counts the Sites wall asked for one parent (`list_sites(parent=...)`), so this is that
@@ -545,7 +563,7 @@ within(id, kind, n) AS (
 )
 SELECT id, kind, SUM(n) AS n
   FROM (SELECT id, kind, n FROM counted UNION ALL SELECT id, kind, n FROM stored
-        UNION ALL SELECT id, kind, n FROM within)
+        UNION ALL SELECT id, kind, n FROM within UNION ALL SELECT id, kind, n FROM taken)
  GROUP BY id, kind
 """,
     SITE_REACH=SITE_REACH,
@@ -558,6 +576,9 @@ SELECT id, kind, SUM(n) AS n
     ALIVE_PHOTO_SET=_ALIVE_PAIR.format(partner_kind="'photo_set'", partner="h.photo_set_id"),
     ALIVE_SONG=_ALIVE_PAIR.format(partner_kind="'song'", partner="h.song_id"),
     ALIVE_TAG_LOOP=_ALIVE_PAIR.format(partner_kind="'loop'", partner="lt.loop_id"),
+    PAIRED_LOOP_SHOWN=loop_id_shown("p.id_b"),
+    REACHED_LOOP_SHOWN=loop_id_shown("r.partner"),
+    TAG_LOOP_SHOWN=loop_id_shown("lt.loop_id"),
     OWN_PERSON=tag_shows("person", "ot.person_id"),
     OWN_SITE=tag_shows("site", "ot.site_id"),
     OWN_COLLECTION=tag_shows("collection", "ot.collection_id"),

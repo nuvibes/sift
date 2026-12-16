@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Loops wall and its lookups, scoped to the viewer asking."""
+"""The Loops wall and its lookups, scoped to the viewer asking: the files they may see, and only
+the Loops they are shown on them (their own, the machine's and an admin's; see `loop_reach`)."""
 
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ class LoopReads(RepositoryCore):
         tag: str | None = None,
         called: str | None = None,
     ) -> LoopPage:
-        """One page of the loops this viewer may see.
+        """One page of the loops this viewer is shown (`loop_reach`).
 
         `asset_id` filters to the loops on one file, which is what the player asks for. An id that
         names no file matches nothing: the predicate's doing rather than a check in front of it,
@@ -88,7 +89,8 @@ class LoopReads(RepositoryCore):
         return LoopPage(items=[_loop_from_row(row, viewer) for row in rows], total=total)
 
     async def visible_loop(self, viewer: Viewer, loop_id: str) -> LoopView | None:
-        """One loop, if this viewer may see the file it is cut from. None either way."""
+        """One loop, if this viewer may see the file it is cut from and is shown the Loop
+        (`loop_reach`). None either way."""
         where, bound = NO_FILTER.predicate()
         rows = await self._db.fetch_all(
             loops_query(where),

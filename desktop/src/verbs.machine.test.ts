@@ -90,6 +90,7 @@ import {
 } from '../test/electron-stub';
 import * as channels from './channels';
 import { GET_SHARING, SET_SHARING } from './channels';
+import { notePress } from './gesture';
 import { log } from './log';
 import type { Reach } from './origins';
 import type { LocalMachine } from './machine';
@@ -567,7 +568,16 @@ describe('offering the library to the network', () => {
 		});
 	});
 
+	/* Opening a socket is the person's own switch, even from this machine's own page. */
+	it('opens the socket only just after a press in the window, and closes it without one', async () => {
+		expect(await ipcRenderer.invoke(SET_SHARING, true)).toMatchObject({ enabled: false });
+		expect(write).not.toHaveBeenCalled();
+		await ipcRenderer.invoke(SET_SHARING, false);
+		expect(write).toHaveBeenCalledWith(false);
+	});
+
 	it('answers what is true after the socket moved, not the word the page sent', async () => {
+		notePress(sender.sender as object);
 		expect(await ipcRenderer.invoke(SET_SHARING, true)).toMatchObject({
 			enabled: true,
 			live: true

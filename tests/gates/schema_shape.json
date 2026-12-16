@@ -45,7 +45,7 @@
     "ix_dedup_asset_a": "create index ix_dedup_asset_a on dedup_candidates ( asset_a )",
     "ix_dedup_asset_b": "create index ix_dedup_asset_b on dedup_candidates ( asset_b )",
     "ix_dedup_shown": "create index ix_dedup_shown on dedup_candidates ( status , method , distance , duration_gap_ms , id )",
-    "ix_dedup_status":"create index ix_dedup_status on dedup_candidates ( status , distance )",
+    "ix_dedup_status": "create index ix_dedup_status on dedup_candidates ( status , distance )",
     "ix_derivatives_preview": "create index ix_derivatives_preview on derivatives ( asset_id , params ) where kind = 'preview'",
     "ix_download_sites_site": "create index ix_download_sites_site on download_sites ( site_id )",
     "ix_downloads_asset": "create index ix_downloads_asset on downloads ( asset_id ) where asset_id is not null",
@@ -69,9 +69,9 @@
     "ix_face_pile_unnamed_size": "create index ix_face_pile_unnamed_size on face_pile_unnamed ( unnamed , pile_id )",
     "ix_face_piles_id_status": "create index ix_face_piles_id_status on face_piles ( id , status )",
     "ix_face_piles_status": "create index ix_face_piles_status on face_piles ( status )",
+    "ix_face_reference_moves_moved": "create index ix_face_reference_moves_moved on face_reference_moves ( moved )",
     "ix_face_references_asset": "create index ix_face_references_asset on face_references ( person_id , asset_id )",
     "ix_face_references_digest": "create index ix_face_references_digest on face_references ( crop_digest )",
-    "ix_face_reference_moves_moved": "create index ix_face_reference_moves_moved on face_reference_moves ( moved )",
     "ix_face_references_pack": "create index ix_face_references_pack on face_references ( pack_id ) where pack_id is not null",
     "ix_face_references_person": "create index ix_face_references_person on face_references ( person_id )",
     "ix_face_references_track": "create index ix_face_references_track on face_references ( track_id )",
@@ -274,8 +274,8 @@
     ],
     "dedup_pair_floor": [
       {
-        "id": 1,
-        "floor": 0
+        "floor": 0,
+        "id": 1
       }
     ],
     "dedup_pending": [
@@ -696,6 +696,16 @@
       "constraints": [],
       "options": ""
     },
+    "backup_codes": {
+      "columns": {
+        "code_hash": "text not null",
+        "user_id": "text not null references users ( id ) on delete cascade"
+      },
+      "constraints": [
+        "primary key ( user_id , code_hash )"
+      ],
+      "options": "without rowid"
+    },
     "browse_grants": {
       "columns": {
         "abs_path": "text not null unique",
@@ -855,17 +865,17 @@
     },
     "dedup_pair_changes": {
       "columns": {
+        "kind": "integer not null",
         "mark": "integer primary key autoincrement",
-        "pair": "text not null",
-        "kind": "integer not null"
+        "pair": "text not null"
       },
       "constraints": [],
       "options": ""
     },
     "dedup_pair_floor": {
       "columns": {
-        "id": "integer primary key check ( id = 1 )",
-        "floor": "integer not null default 0"
+        "floor": "integer not null default 0",
+        "id": "integer primary key check ( id = 1 )"
       },
       "constraints": [],
       "options": ""
@@ -1141,32 +1151,6 @@
       ],
       "options": "without rowid"
     },
-    "face_pile_seen": {
-      "columns": {
-        "user_id": "text not null",
-        "pile_id": "text not null",
-        "status": "text not null",
-        "open": "integer not null",
-        "shut": "integer not null"
-      },
-      "constraints": [
-        "primary key ( user_id , pile_id )"
-      ],
-      "options": "without rowid"
-    },
-    "face_pile_sizes": {
-      "columns": {
-        "user_id": "text not null",
-        "status": "text not null",
-        "revealed": "integer not null",
-        "seen": "integer not null",
-        "piles": "integer not null"
-      },
-      "constraints": [
-        "primary key ( user_id , status , revealed , seen )"
-      ],
-      "options": "without rowid"
-    },
     "face_pile_proposals": {
       "columns": {
         "created_at": "integer not null",
@@ -1183,6 +1167,32 @@
         "primary key ( pile_id , person_id )"
       ],
       "options": ""
+    },
+    "face_pile_seen": {
+      "columns": {
+        "open": "integer not null",
+        "pile_id": "text not null",
+        "shut": "integer not null",
+        "status": "text not null",
+        "user_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , pile_id )"
+      ],
+      "options": "without rowid"
+    },
+    "face_pile_sizes": {
+      "columns": {
+        "piles": "integer not null",
+        "revealed": "integer not null",
+        "seen": "integer not null",
+        "status": "text not null",
+        "user_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , status , revealed , seen )"
+      ],
+      "options": "without rowid"
     },
     "face_pile_unnamed": {
       "columns": {
@@ -1208,8 +1218,8 @@
     },
     "face_reference_counts": {
       "columns": {
-        "person_id": "text primary key",
         "faces": "integer not null",
+        "person_id": "text primary key",
         "starters": "integer not null"
       },
       "constraints": [],
@@ -1217,8 +1227,8 @@
     },
     "face_reference_moves": {
       "columns": {
-        "person_id": "text primary key",
-        "moved": "integer not null"
+        "moved": "integer not null",
+        "person_id": "text primary key"
       },
       "constraints": [],
       "options": "without rowid"
@@ -1566,6 +1576,15 @@
       "constraints": [
         "primary key ( user_id , key )"
       ],
+      "options": ""
+    },
+    "invites": {
+      "columns": {
+        "expires_at": "integer not null",
+        "token_hash": "text not null unique",
+        "user_id": "text primary key references users ( id ) on delete cascade"
+      },
+      "constraints": [],
       "options": ""
     },
     "job_family_tallies": {
@@ -2152,15 +2171,29 @@
       ],
       "options": ""
     },
+    "scan_archives": {
+      "columns": {
+        "mtime_ns": "integer not null",
+        "pictures": "integer not null",
+        "rel_path": "text not null",
+        "root_id": "text not null references library_roots ( id ) on delete cascade",
+        "size_bytes": "integer not null",
+        "taken_at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( root_id , rel_path )"
+      ],
+      "options": ""
+    },
     "scan_rejections": {
       "columns": {
         "detected": "text",
         "first_seen_at": "integer not null",
         "id": "text primary key",
         "identity": "text",
-        "on_disk": "integer not null default 1",
         "last_seen_at": "integer not null",
         "mtime_ns": "integer not null",
+        "on_disk": "integer not null default 1",
         "reason": "text not null",
         "rel_path": "text not null",
         "root_id": "text not null references library_roots ( id ) on delete cascade",
@@ -2319,9 +2352,11 @@
         "created_at": "integer not null",
         "device_id": "text",
         "expires_at": "integer not null",
+        "home_only": "integer not null default 0",
         "id": "text primary key",
         "last_seen_at": "integer not null",
         "locked_at": "integer",
+        "proved_at": "integer not null default 0",
         "token_hash": "text not null unique",
         "unlock_failures": "integer not null default 0",
         "user_id": "text not null references users ( id ) on delete cascade"
@@ -2365,6 +2400,18 @@
         "made_at": "integer not null",
         "photo_set_id": "text not null",
         "proposal_id": "text primary key"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "sign_in_codes": {
+      "columns": {
+        "confirmed_at": "integer",
+        "last_step": "integer not null default 0",
+        "nonce": "blob not null",
+        "salt": "blob not null",
+        "secret": "blob not null",
+        "user_id": "text primary key references users ( id ) on delete cascade"
       },
       "constraints": [],
       "options": ""
@@ -3128,6 +3175,33 @@
       ],
       "options": "without rowid"
     },
+    "visibility_by_file": {
+      "columns": {
+        "done": "integer not null",
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "visibility_by_media": {
+      "columns": {
+        "done": "integer not null",
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "visibility_by_thing": {
+      "columns": {
+        "done": "integer not null",
+        "id": "integer primary key check ( id = 1 )",
+        "upto": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "visibility_decided": {
       "columns": {
         "asset_id": "text not null references assets ( id ) on delete cascade",
@@ -3138,33 +3212,6 @@
         "primary key ( user_id , asset_id )"
       ],
       "options": "without rowid"
-    },
-    "visibility_by_file": {
-      "columns": {
-        "id": "integer primary key check ( id = 1 )",
-        "upto": "text not null",
-        "done": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "visibility_by_media": {
-      "columns": {
-        "id": "integer primary key check ( id = 1 )",
-        "upto": "text not null",
-        "done": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "visibility_by_thing": {
-      "columns": {
-        "id": "integer primary key check ( id = 1 )",
-        "upto": "text not null",
-        "done": "integer not null"
-      },
-      "constraints": [],
-      "options": ""
     },
     "visibility_filing": {
       "columns": {
@@ -3237,22 +3284,6 @@
       ],
       "options": "without rowid"
     },
-    "visibility_triggers_made": {
-      "columns": {
-        "digest": "text not null",
-        "id": "integer primary key check ( id = 1 )"
-      },
-      "constraints": [],
-      "options": ""
-    },
-    "visibility_refill": {
-      "columns": {
-        "after": "text not null default ''",
-        "user_id": "text primary key references users ( id ) on delete cascade"
-      },
-      "constraints": [],
-      "options": "without rowid"
-    },
     "visibility_places": {
       "columns": {
         "place": "text not null",
@@ -3266,6 +3297,22 @@
         "primary key ( user_id , root_id , place )"
       ],
       "options": "without rowid"
+    },
+    "visibility_refill": {
+      "columns": {
+        "after": "text not null default ''",
+        "user_id": "text primary key references users ( id ) on delete cascade"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "visibility_triggers_made": {
+      "columns": {
+        "digest": "text not null",
+        "id": "integer primary key check ( id = 1 )"
+      },
+      "constraints": [],
+      "options": ""
     },
     "watermark_reads": {
       "columns": {
@@ -3614,6 +3661,9 @@
     "placeless_place_added": "asset_locations",
     "placeless_place_moved": "asset_locations",
     "placeless_place_removed": "asset_locations",
+    "scan_archives_removed_added": "scan_rejections",
+    "scan_archives_removed_gone": "scan_rejections",
+    "scan_archives_removed_moved": "scan_rejections",
     "search_unindexed_asset_in": "assets",
     "search_unindexed_asset_out": "assets",
     "search_unindexed_row_in": "assets_fts_rows",
@@ -3860,10 +3910,10 @@
     "player": 7,
     "produced_files": 1,
     "save_log": 1,
-    "scan_memory": 3,
+    "scan_memory": 4,
     "search_history": 11,
     "semantic": 7,
-    "sessions": 3,
+    "sessions": 4,
     "settings": 19,
     "shoots": 1,
     "stash_boxes": 21,

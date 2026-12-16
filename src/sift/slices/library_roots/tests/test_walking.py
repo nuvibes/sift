@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -140,6 +142,115 @@ def test_a_root_that_refuses_its_listing_is_a_walk_that_learned_nothing(
 
     assert not walk.looked
     assert (walk.directories, walk.unlisted, walk.mtimes) == ((), (), {})
+
+
+#: A folder's timestamp when the walk reaches it, and after it was changed during its listing.
+SEEN, CHANGED = 1_000_000_000.0, 2_000_000_000.0
+
+
+def _tree_with_a_shut_folder_and_a_loop(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Folders two deep, a file that is not media, a folder that refuses its listing and a link
+    back to the root; listings come back sorted so the order is the same on every machine."""
+    for rel in ("a.mp4", "notes.txt", "one/x.jpg", "one/deep/y.mp4", "shut/z.mp4", "two/w.mp4"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"x")
+    if sys.platform == "win32":
+        junction(root / "loop", root)
+    else:
+        (root / "loop").symlink_to(root, target_is_directory=True)
+    real = os.scandir
+
+    def sorted_and_shut(path: Any) -> Any:
+        if Path(path).name == "shut":
+            raise PermissionError(13, "Access is denied")
+        if Path(path).name == "deep":
+            # Changed while being listed: the time recorded is the one from before.
+            os.utime(path, (CHANGED, CHANGED))
+        return sorted(real(path), key=lambda entry: entry.name)
+
+    monkeypatch.setattr(os, "scandir", sorted_and_shut)
+
+
+@pytest.mark.parametrize("width", [1, 4])
+def test_listing_ahead_keeps_the_one_at_a_time_walk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
+) -> None:
+    """Directories listed several at once are still taken depth first, last found first."""
+    _tree_with_a_shut_folder_and_a_loop(tmp_path, monkeypatch)
+    monkeypatch.setattr(lanes, "reads_at_once", lambda path: width)
+    deep = tmp_path / "one" / "deep"
+    os.utime(deep, (SEEN, SEEN))
+
+    walk = walking.walk_media(tmp_path)
+
+    assert [item.rel_path for item in walk.files] == [
+        "a.mp4",
+        "two/w.mp4",
+        "one/x.jpg",
+        "one/deep/y.mp4",
+    ]
+    assert walk.directories == ("two", "shut", "one", "one/deep")
+    assert walk.unlisted == ("shut",)
+    assert walk.looked
+    assert list(walk.mtimes) == [".", "two", "shut", "one", "one/deep"]
+    assert walk.mtimes["shut"] is None
+    assert walk.mtimes["one/deep"] == SEEN
+    os.utime(deep, (SEEN, SEEN))
+    monkeypatch.setattr(lanes, "reads_at_once", lambda path: 1)
+    assert walking.walk_media(tmp_path) == walk
+
+
+def test_listings_overlap_up_to_the_storages_width(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for n in range(8):
+        (tmp_path / f"d{n}").mkdir()
+        (tmp_path / f"d{n}" / "clip.mp4").write_bytes(b"x")
+    real = os.scandir
+    lock = threading.Lock()
+    now = most = 0
+
+    def slow(path: Any) -> Any:
+        nonlocal now, most
+        with lock:
+            now += 1
+            most = max(most, now)
+        time.sleep(0.05)
+        with lock:
+            now -= 1
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", slow)
+    monkeypatch.setattr(lanes, "reads_at_once", lambda path: 3)
+    before = threading.active_count()
+
+    walk = walking.walk_media(tmp_path)
+
+    assert len(walk.files) == 8
+    assert most == 3, "as many listings at once as the storage reads, and no more"
+    assert threading.active_count() == before, "no thread outlives the walk"
+
+
+def test_a_listing_that_fails_outright_stops_the_walk_and_its_threads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for n in range(4):
+        (tmp_path / f"d{n}").mkdir()
+    real = os.scandir
+
+    def broken(path: Any) -> Any:
+        if Path(path).name == "d2":
+            raise RuntimeError("not an OSError")
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", broken)
+    monkeypatch.setattr(lanes, "reads_at_once", lambda path: 2)
+    before = threading.active_count()
+
+    with pytest.raises(RuntimeError, match="not an OSError"):
+        walking.walk_media(tmp_path)
+
+    assert threading.active_count() == before
 
 
 async def test_a_scan_for_a_root_that_is_gone_says_so(

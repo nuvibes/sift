@@ -11,6 +11,7 @@ import { INTERPRETER_ARGS } from './backend';
 import { SAVE_LOG_ARCHIVE } from './channels';
 import { takeGesture } from './gesture';
 import { log, type Fields } from './log';
+import { uniqueIn } from './saving';
 import { askingFrame, type ReachCheck } from './verbs';
 
 /** Long enough for a few megabytes of logs; a scrubber that hangs is ended and said. */
@@ -41,8 +42,20 @@ export function archiveName(now: Date): string {
 	return `sift-log ${day} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}.zip`;
 }
 
+/** The archive's name as asked when it is a plain `.zip` name, else the time's; never a name
+ *  already in `into`, and never one that writes into a file's stream (`name:stream`). */
+export function archiveFile(into: string, asked: string | undefined, now: Date): string {
+	const plain =
+		asked !== undefined &&
+		/^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,150}\.zip$/i.test(asked) &&
+		!/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(asked)
+			? asked
+			: null;
+	return uniqueIn(into, plain ?? archiveName(now));
+}
+
 export function bundleLogs(ask: BundleAsk): Promise<Bundled> {
-	const out = path.join(ask.into, ask.name ?? archiveName(ask.now ?? new Date()));
+	const out = path.join(ask.into, archiveFile(ask.into, ask.name, ask.now ?? new Date()));
 	const facts = path.join(os.tmpdir(), `sift-facts-${process.pid}-${Date.now()}.txt`);
 	try {
 		fs.writeFileSync(

@@ -50,6 +50,13 @@ describe('the markers', () => {
 		expect(fs.existsSync(markerFiles(at).failed)).toBe(false);
 	});
 
+	/* A file from another computer arrives with Windows' mark of where it came from. */
+	it.runIf(process.platform === 'win32')('carries the mark it is given under its finished name', async () => {
+		const zone = '[ZoneTransfer]\r\nZoneId=3\r\n';
+		await transferTo(answering(reply('hello')), URL_ASKED, {}, at, 5, () => {}, zone);
+		expect(fs.readFileSync(`${at.finished}:Zone.Identifier`, 'utf8')).toBe(zone);
+	});
+
 	it('marks a failure, so a reader is not left waiting out its patience', async () => {
 		const written = await transferTo(
 			answering(reply(null, { ok: false })),

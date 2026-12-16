@@ -5,6 +5,7 @@
 	import {
 		Button,
 		FormCard,
+		Note,
 		PasswordInput,
 		PasswordStrength,
 		PinBox,
@@ -20,7 +21,10 @@
 	import FactRow from './FactRow.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { PASSWORD, PIN, SIGN_OUT, USERNAME, WHO } from './Profile.search';
+	import { LOOKED_AFTER, PASSWORD, PIN, SIGN_OUT, USERNAME, WHO } from './Profile.search';
+	import { mayChangeSignIn } from '$lib/api/door';
+	import SignInCodes from './SignInCodes.svelte';
+	import SignedInDevices from './SignedInDevices.svelte';
 
 	let oldPassword = $state('');
 	let newPassword = $state('');
@@ -146,117 +150,132 @@
 	</SettingGroup>
 {/if}
 
-<!-- Renaming yourself, here rather than only under Settings. -->
-<SettingGroup id="profile.name" heading={USERNAME.name} help={USERNAME.lede}>
-	<FormCard onsubmit={renameSelf}>
-		<FieldRow label="Username" error={nameError}>
-			{#snippet control({ id, describedBy, invalid })}
-				<TextInput
-					{id}
-					{describedBy}
-					{invalid}
-					type="text"
-					autocomplete="username"
-					autocapitalize="none"
-					spellcheck="false"
-					bind:value={newName}
-				/>
-			{/snippet}
-			{#snippet press()}
-				<Button
-					type="submit"
-					tone="primary"
-					icon="edit_square"
-					busy={renaming}
-					disabled={!nameChanged}>Rename</Button
-				>
-			{/snippet}
-		</FieldRow>
-	</FormCard>
-</SettingGroup>
+{#if !mayChangeSignIn(session.viewer)}
+	<!-- A guest several people share: nobody may lock the rest out by changing the sign-in. -->
+	<SettingGroup id="profile.looked-after">
+		<Note>{LOOKED_AFTER}</Note>
+	</SettingGroup>
+{:else}
+	<!-- Renaming yourself, here rather than only under Settings. -->
+	<SettingGroup id="profile.name" heading={USERNAME.name} help={USERNAME.lede}>
+		<FormCard onsubmit={renameSelf}>
+			<FieldRow label="Username" error={nameError}>
+				{#snippet control({ id, describedBy, invalid })}
+					<TextInput
+						{id}
+						{describedBy}
+						{invalid}
+						type="text"
+						autocomplete="username"
+						autocapitalize="none"
+						spellcheck="false"
+						bind:value={newName}
+					/>
+				{/snippet}
+				{#snippet press()}
+					<Button
+						type="submit"
+						tone="primary"
+						icon="edit_square"
+						busy={renaming}
+						disabled={!nameChanged}>Rename</Button
+					>
+				{/snippet}
+			</FieldRow>
+		</FormCard>
+	</SettingGroup>
 
-<!-- Two sentences, and which one you get depends on what is true for you. -->
-<SettingGroup
-	id="profile.password"
-	heading={PASSWORD.name}
-	help={session.isAdmin ? PASSWORD.ledeAdmin : PASSWORD.ledeGuest}
->
-	<FormCard onsubmit={changePassword}>
-		<FieldRow label="Current password" error={oldError}>
-			{#snippet control({ id, describedBy, invalid })}
-				<PasswordInput
-					{id}
-					{describedBy}
-					{invalid}
-					autocomplete="current-password"
-					bind:value={oldPassword}
-				/>
-			{/snippet}
-		</FieldRow>
+	<!-- Two sentences, and which one you get depends on what is true for you. -->
+	<SettingGroup
+		id="profile.password"
+		heading={PASSWORD.name}
+		help={session.isAdmin ? PASSWORD.ledeAdmin : PASSWORD.ledeGuest}
+	>
+		<FormCard onsubmit={changePassword}>
+			<FieldRow label="Current password" error={oldError}>
+				{#snippet control({ id, describedBy, invalid })}
+					<PasswordInput
+						{id}
+						{describedBy}
+						{invalid}
+						autocomplete="current-password"
+						bind:value={oldPassword}
+					/>
+				{/snippet}
+			</FieldRow>
 
-		<FieldRow label="New password" error={newError}>
-			{#snippet control({ id, describedBy, invalid })}
-				<PasswordInput {id} {describedBy} {invalid} bind:value={newPassword} />
-			{/snippet}
-			{#snippet under()}
-				<PasswordStrength password={newPassword} />
-			{/snippet}
-		</FieldRow>
+			<FieldRow label="New password" error={newError}>
+				{#snippet control({ id, describedBy, invalid })}
+					<PasswordInput {id} {describedBy} {invalid} bind:value={newPassword} />
+				{/snippet}
+				{#snippet under()}
+					<PasswordStrength password={newPassword} />
+				{/snippet}
+			</FieldRow>
 
-		<FieldRow label="New password again">
-			{#snippet control({ id, describedBy })}
-				<PasswordInput {id} {describedBy} bind:value={confirmation} />
-			{/snippet}
-			{#snippet press()}
-				<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}
-					>Save password</Button
-				>
-			{/snippet}
-		</FieldRow>
-	</FormCard>
-</SettingGroup>
+			<FieldRow label="New password again">
+				{#snippet control({ id, describedBy })}
+					<PasswordInput {id} {describedBy} bind:value={confirmation} />
+				{/snippet}
+				{#snippet press()}
+					<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}
+						>Save password</Button
+					>
+				{/snippet}
+			</FieldRow>
+		</FormCard>
+	</SettingGroup>
 
-<!--
+	<!--
 	Your PIN, after your password. The head of this file says why it is here and why the argument for
 	Privacy is a real one to lose.
 -->
-<SettingGroup id="profile.pin" heading={PIN.name} help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}>
-	<FormCard onsubmit={savePin}>
-		<FieldRow
-			label="Your password"
-			help="So that no one can change your PIN from a screen you left signed in."
-		>
-			{#snippet control({ id, describedBy })}
-				<TextInput
-					{id}
-					{describedBy}
-					type="password"
-					autocomplete="current-password"
-					bind:value={pinPassword}
-				/>
-			{/snippet}
-		</FieldRow>
+	<SettingGroup
+		id="profile.pin"
+		heading={PIN.name}
+		help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}
+	>
+		<FormCard onsubmit={savePin}>
+			<FieldRow
+				label="Your password"
+				help="So that no one can change your PIN from a screen you left signed in."
+			>
+				{#snippet control({ id, describedBy })}
+					<TextInput
+						{id}
+						{describedBy}
+						type="password"
+						autocomplete="current-password"
+						bind:value={pinPassword}
+					/>
+				{/snippet}
+			</FieldRow>
 
-		<FieldRow label="New PIN" help="Six digits." error={pinError ?? undefined}>
-			{#snippet control({ id, describedBy, invalid })}
-				<!-- The shared PIN control. See `PinBox`. -->
-				<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
-			{/snippet}
-			{#snippet press()}
-				<Button
-					type="submit"
-					tone="primary"
-					icon={vault.pinSet ? 'save' : 'add'}
-					disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
-				>
-					{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
-				</Button>
-			{/snippet}
-		</FieldRow>
-	</FormCard>
+			<FieldRow label="New PIN" help="Six digits." error={pinError ?? undefined}>
+				{#snippet control({ id, describedBy, invalid })}
+					<!-- The shared PIN control. See `PinBox`. -->
+					<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
+				{/snippet}
+				{#snippet press()}
+					<Button
+						type="submit"
+						tone="primary"
+						icon={vault.pinSet ? 'save' : 'add'}
+						disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
+					>
+						{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
+					</Button>
+				{/snippet}
+			</FieldRow>
+		</FormCard>
 
-	<p class="note">{PIN.after}</p>
-</SettingGroup>
+		<p class="note">{PIN.after}</p>
+	</SettingGroup>
+
+	<SignInCodes />
+
+	<SignedInDevices />
+{/if}
 
 <SettingGroup heading={SIGN_OUT.name}>
 	<ActionRow

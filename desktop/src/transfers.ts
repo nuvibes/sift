@@ -44,13 +44,14 @@ export class TransferPool {
 		headers: Record<string, string>,
 		at: Arriving,
 		total: number | null,
-		onProgress: Progress
+		onProgress: Progress,
+		zone: string | null = null
 	): Promise<string | null> {
 		const id = String(++this.next);
 		return new Promise((settle) => {
 			this.waiting.set(id, { at, onProgress, settle });
 			try {
-				this.running().postMessage({ id, url, headers, at, total });
+				this.running().postMessage({ id, url, headers, at, total, zone });
 			} catch {
 				/* A process that would not start at all. Answered the same way as one that died: the
 				 * marker is left so a receiver does not wait, and the caller is told nothing came. */

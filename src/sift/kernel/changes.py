@@ -276,11 +276,22 @@ class ChangeBus:
         #: How many of the `ARRIVALS` were a file gaining or losing a picture and nothing else.
         self._pictures = 0
         self._boot = secrets.token_hex(4)
+        #: How many announcements each user was named in, and how many went to every admin.
+        self._told: Counter[str] = Counter()
+        self._told_admins = 0
 
     @property
     def mark(self) -> str:
-        """Boot token and global announcement count; two marks are only compared for equality."""
+        """Boot token and global announcement count, for Sift's own caches: never sent to a
+        browser, which is given `mark_for` its own user."""
         return f"{self._boot}:{self._published}"
+
+    def mark_for(self, user_id: str, *, admin: bool) -> str:
+        """Where the announcements this user is told stand: it moves for nothing anybody else is
+        told, so a browser sees nothing of what others do. Compared for equality only; a restart
+        or a change of role is a new mark, which a browser that was away reads as missed."""
+        told = f"{self._boot}:{self._told[user_id]}"
+        return f"{told}.{self._told_admins}" if admin else told
 
     def mark_of(self, subjects: Iterable[About], *, pictures: bool = True) -> str:
         """Like `mark`, for `subjects` alone; without `pictures`, a picture does not count."""
@@ -325,7 +336,10 @@ class ChangeBus:
         self._published += 1
         self._by_subject[about] += 1
         self._pictures += picture
+        for user_id in audience.users:
+            self._told[user_id] += 1
         if audience.every_admin:
+            self._told_admins += 1
             for subscription in self._everyone():
                 subscription.note(about, admins_only=True)
         for user_id in audience.users:
@@ -336,6 +350,7 @@ class ChangeBus:
         """Carry one of a user's own opinions to their other connections, and only theirs."""
         self._published += 1
         self._by_subject[About.OPINIONS] += 1
+        self._told[user_id] += 1
         for subscription in self._by_user.get(user_id, ()):
             subscription.note(About.OPINIONS, admins_only=False)
             subscription.note_opinion(opinion)

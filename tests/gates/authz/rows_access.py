@@ -34,7 +34,27 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/unlock"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/unlock/password"): Case(Policy.AUTHENTICATED),
     # User management, admin throughout: who else has a user here is a fact about the household.
+    ("POST", "/api/auth/again"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/auth/codes/offer"): Case(Policy.AUTHENTICATED),
+    ("POST", "/api/auth/codes/off"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/auth/sessions"): Case(Policy.AUTHENTICATED),
+    # Only the caller's own: an id that is somebody else's is answered as one that is nobody's.
+    ("DELETE", "/api/auth/sessions/{session_id}"): Case(
+        Policy.AUTHENTICATED, params={"session_id": "no-such-session"}, answers_anyway=404
+    ),
+    # An invited guest has no session yet: the link's token is the credential, and it names nobody
+    # until it is the right one.
+    ("POST", "/api/auth/invite/look"): Case(Policy.PUBLIC),
+    ("POST", "/api/auth/invite"): Case(Policy.PUBLIC),
     ("GET", "/api/auth/users"): Case(Policy.ADMIN),
+    ("POST", "/api/auth/users/{user_id}/invite"): Case(
+        Policy.ADMIN, params={"user_id": A_GUEST_USER}
+    ),
+    ("POST", "/api/auth/users/{user_id}/sign-out"): Case(
+        Policy.ADMIN, params={"user_id": A_GUEST_USER}
+    ),
     ("POST", "/api/auth/users"): Case(Policy.ADMIN),
     ("POST", "/api/auth/users/generate"): Case(Policy.ADMIN),
     # Renaming acts on the caller's OWN user, so it is open to every user ("you, or an admin").

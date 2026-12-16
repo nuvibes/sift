@@ -4,6 +4,7 @@ through the real gate."""
 
 from __future__ import annotations
 
+import math
 import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -28,6 +29,8 @@ def settled_at_once(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
 
     pooled.FIRST_PRICED.clear()
     pooled.POOL_HELD[0] = False
+    pooled.READ_LEFT.clear()
+    pooled.READ_FELL[0] = -math.inf
     if not request.module.__name__.endswith("test_time_left_replay"):
         monkeypatch.setattr(pooled, "SETTLE_AFTER", 0.0)
 

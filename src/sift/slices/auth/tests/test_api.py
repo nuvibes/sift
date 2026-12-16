@@ -175,11 +175,9 @@ def test_the_cookie_is_secure_only_when_the_request_arrived_over_https(client: T
     assert "secure" not in over_http.headers["set-cookie"].lower()
 
     client.cookies.clear()
-    # The same request arriving through a TLS-terminating proxy is marked Secure.
+    # One arriving over HTTPS itself is marked Secure.
     over_https = client.post(
-        "/api/auth/login",
-        json={"username": "kate", "password": PASSWORD},
-        headers={"x-forwarded-proto": "https"},
+        "https://testserver/api/auth/login", json={"username": "kate", "password": PASSWORD}
     )
     assert "secure" in over_https.headers["set-cookie"].lower()
 
@@ -436,6 +434,8 @@ def test_no_response_carries_key_material(client: TestClient) -> None:
         "can_save_to_device",
         "secrets_locked",
         "pin_unlock_offered",
+        "outside",
+        "may_change_sign_in",
         "locked",
         "zone",
         "boot",

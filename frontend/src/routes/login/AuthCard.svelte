@@ -30,6 +30,9 @@
 	let username = $state('');
 	let password = $state('');
 	let confirmation = $state('');
+	/* Asked for only when the server says a code is needed (`ApiError.codeAsked`). */
+	let codeAsked = $state(false);
+	let code = $state('');
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -53,6 +56,26 @@
 		busy = false;
 	}
 
+	/* What a refused setup or sign-in says. */
+	function refusal(caught: unknown): string {
+		if (!(caught instanceof ApiError)) return "That didn't work.";
+		if (caught.status === 422 && mode === 'setup') {
+			// The server owns the password policy; it says what is wrong with this one.
+			return caught.detail ?? "That password isn't strong enough.";
+		}
+		if (caught.status === 409) return 'This instance already has an admin. Sign in instead.';
+		if (caught.status === 429 && mode === 'login') {
+			// Not a refusal: another sign-in for this name is still being checked.
+			return (
+				caught.detail ??
+				'A sign-in for that username is already being checked. Try again in a moment.'
+			);
+		}
+		/* One sentence for every way a sign-in can fail, and it is deliberately vague. */
+		if (mode === 'login') return 'Incorrect username or password.';
+		return caught.message;
+	}
+
 	async function submit(event: Event) {
 		event.preventDefault();
 		error = null;
@@ -64,29 +87,20 @@
 
 		busy = true;
 		try {
+			const body = codeAsked ? { username, password, code } : { username, password };
 			const viewer = await api.post<Viewer>(mode === 'setup' ? '/auth/setup' : '/auth/login', {
-				body: { username, password }
+				body
 			});
 			session.adopt(viewer);
 			await goto(LANDING);
 		} catch (caught) {
-			if (caught instanceof ApiError && caught.status === 422 && mode === 'setup') {
-				// The server owns the password policy; it says what is wrong with this one.
-				error = caught.detail ?? "That password isn't strong enough.";
-			} else if (caught instanceof ApiError && caught.status === 409) {
-				error = 'This instance already has an admin. Sign in instead.';
-			} else if (caught instanceof ApiError && caught.status === 429 && mode === 'login') {
-				// Not a refusal: another sign-in for this name is still being checked.
-				error =
-					caught.detail ??
-					'A sign-in for that username is already being checked. Try again in a moment.';
-			} else if (caught instanceof ApiError && mode === 'login') {
-				/* One sentence for every way a sign-in can fail, and it is deliberately vague. */
-				error = 'Incorrect username or password.';
-			} else if (caught instanceof ApiError) {
-				error = caught.message;
+			if (caught instanceof ApiError && caught.codeAsked && mode === 'login') {
+				/* The first ask is the field appearing; a code refused says so. */
+				error = codeAsked || caught.status === 429 ? (caught.detail ?? caught.message) : null;
+				codeAsked = true;
+				code = '';
 			} else {
-				error = "That didn't work.";
+				error = refusal(caught);
 			}
 		} finally {
 			busy = false;
@@ -127,6 +141,28 @@
 			/>
 		{/snippet}
 	</Field>
+
+	{#if codeAsked}
+		<!-- Letters too: a backup code is typed here as well, so `numeric` is a keyboard hint only. -->
+		<Field label="Code" help="From your authenticator app, or one of your backup codes.">
+			{#snippet control({ id, describedBy, invalid })}
+				<TextInput
+					{id}
+					{describedBy}
+					{invalid}
+					type="text"
+					name="code"
+					bind:value={code}
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					autocapitalize="none"
+					spellcheck="false"
+					autofocus
+					required
+				/>
+			{/snippet}
+		</Field>
+	{/if}
 
 	{#if mode === 'setup'}
 		<!-- Only while one is being CHOSEN. On a sign-in the password already exists and the

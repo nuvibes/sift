@@ -1,0 +1,478 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A decoder is told which protocols it may open, starts with only the variables it needs, and on
+Windows runs confined: low integrity, writing only the files it was asked to write."""
+
+from __future__ import annotations
+
+import socket
+import subprocess as std
+import sys
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import ClassVar
+
+import pytest
+
+from sift.kernel import heif
+from sift.kernel import subprocess as sp
+from sift.kernel import subprocess_confine as confine
+from sift.kernel import subprocess_policy as policy
+from sift.kernel.config import vendored_tool
+
+pytestmark = pytest.mark.unit
+
+FFMPEG = vendored_tool("ffmpeg")
+FFPROBE = vendored_tool("ffprobe")
+WINDOWS = sys.platform == "win32"
+VENDORED = Path(FFMPEG).is_absolute() and Path(FFPROBE).is_absolute()
+on_windows = pytest.mark.skipif(not WINDOWS, reason="confinement is a Windows token")
+with_vendored = pytest.mark.skipif(not VENDORED, reason="needs the shipped ffmpeg and ffprobe")
+
+
+# --- the arguments -------------------------------------------------------------------------------
+
+
+def test_every_ffmpeg_input_is_told_its_protocols() -> None:
+    argv = ["C:/x/FFmpeg.EXE", "-ss", "1", "-i", "a.mp4", "-i", "pipe:0", "out.jpg"]
+    assert policy.whitelisted(argv) == [
+        "C:/x/FFmpeg.EXE",
+        "-ss",
+        "1",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+        "a.mp4",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+        "pipe:0",
+        "out.jpg",
+    ]
+
+
+def test_ffprobe_is_told_once_and_a_second_pass_changes_nothing() -> None:
+    once = policy.whitelisted(["/usr/bin/ffprobe", "-v", "error", "x.mp4"])
+    assert once == ["/usr/bin/ffprobe", "-protocol_whitelist", "file,pipe", "-v", "error", "x.mp4"]
+    assert policy.whitelisted(once) == once
+    ffmpeg = policy.whitelisted(["ffmpeg", "-i", "a", "b"])
+    assert policy.whitelisted(ffmpeg) == ffmpeg
+
+
+def test_another_program_is_left_as_it_was() -> None:
+    argv = ["wireproxy", "-c", "conf", "-i", "127.0.0.1:1"]
+    assert policy.whitelisted(argv) == argv
+    assert policy.decoder([]) is None
+    assert policy.ffmpeg_outputs(argv) == []
+
+
+def test_ffmpegs_outputs_are_the_arguments_no_option_takes() -> None:
+    argv = [
+        "ffmpeg",
+        "-hide_banner",
+        "-y",
+        "-i",
+        "in.mp4",
+        "-map_metadata",
+        "-1",
+        "-an",
+        "first.jpg",
+        "-f",
+        "rawvideo",
+        "pipe:1",
+        "-f",
+        "null",
+        "-",
+        "frames/frame-%04d.jpg",
+    ]
+    assert policy.ffmpeg_outputs(argv) == ["first.jpg", "frames/frame-%04d.jpg"]
+
+
+def test_a_tool_keeps_only_the_variables_it_needs() -> None:
+    source = {"PATH": "p", "SystemRoot": "s", "SIFT_SHELL_TOKEN": "t", "PYTHONPATH": "x"}
+    kept = policy.tool_environment({"TMP": "scratch"}, source)
+    assert kept == {"PATH": "p", "SystemRoot": "s", "TMP": "scratch"}
+
+
+def test_a_decoder_is_planned_confined_and_alone() -> None:
+    planned = policy.plan(["ffmpeg", "-i", "a.mp4", "b.jpg"], extra_env={"X_ONE": "1"})
+    assert planned.confined and planned.processes == 1
+    assert planned.writes == (Path("b.jpg"),)
+    assert planned.proof[0] == "ffmpeg"
+    assert planned.variables["X_ONE"] == "1"
+    assert not policy.plan(["yt-dlp", "--", "u"]).confined
+    assert not policy.plan(["ffmpeg", "-version"], confined=False).confined
+
+
+def test_sifts_own_reader_is_planned_confined_when_asked() -> None:
+    child = policy.plan([sys.executable, "-I", "-c", ""], confined=True, writes=[Path("o.jpg")])
+    assert child.confined and child.writes == (Path("o.jpg"),)
+    assert child.processes in (1, 2) and child.proof[:2] == (sys.executable, "-I")
+    other = policy.plan(["reader"], confined=True)
+    assert other.processes is None and other.proof == ()
+
+
+def test_the_picture_reader_runs_isolated() -> None:
+    argv = heif.decode_args(Path("a.heic"), Path("b.jpg"))
+    assert argv[1:4] == ["-I", "-B", "-c"]
+
+
+# --- the token, on this machine ------------------------------------------------------------------
+
+
+@pytest.fixture
+def listener() -> Iterator[tuple[int, list[bytes]]]:
+    """A loopback listener that records the first line of every connection it is sent."""
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(5)
+    server.settimeout(0.2)
+    heard: list[bytes] = []
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                continue
+            with conn:
+                heard.append(conn.recv(256).split(b"\r\n")[0])
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield server.getsockname()[1], heard
+    stop.set()
+    thread.join(5)
+    server.close()
+
+
+@with_vendored
+async def test_a_playlist_inside_a_file_cannot_reach_the_network(
+    tmp_path: Path, listener: tuple[int, list[bytes]]
+) -> None:
+    port, heard = listener
+    playlist = tmp_path / "list.m3u8"
+    playlist.write_text(
+        f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nhttp://127.0.0.1:{port}/a.ts\n"
+        "#EXT-X-ENDLIST\n"
+    )
+    probed = await sp.run([FFPROBE, "-v", "error", str(playlist)], time_limit=60)
+    with pytest.raises(sp.ToolFailed) as refused:
+        await sp.capture(
+            [FFMPEG, "-v", "error", "-i", str(playlist), "-f", "null", "-"], time_limit=60
+        )
+    streamed: list[bytes] = []
+    with pytest.raises(sp.SubprocessError):
+        command = [FFMPEG, "-v", "error", "-i", str(playlist), "-f", "rawvideo", "pipe:1"]
+        async for piece in sp.stream(command, frame_bytes=1, time_limit=60):
+            streamed.append(piece)
+    assert probed.returncode != 0
+    assert b"not on whitelist 'file,pipe'" in probed.stderr
+    assert "not on whitelist 'file,pipe'" in refused.value.said
+    assert streamed == [] and heard == []
+
+
+@on_windows
+def test_a_confined_child_is_low_and_cannot_write_an_ordinary_folder(tmp_path: Path) -> None:
+    assert confine.available()
+    target = tmp_path / "written.txt"
+    with confine.confining():
+        wrote = std.run(
+            [r"C:\Windows\System32\cmd.exe", "/c", f"echo x> {target}"],
+            capture_output=True,
+            timeout=60,
+        )
+        who = std.run(
+            [r"C:\Windows\System32\whoami.exe", "/groups"], capture_output=True, timeout=60
+        )
+    assert wrote.returncode != 0 and not target.exists()
+    assert b"Low Mandatory Level" in who.stdout
+
+
+def _can_write_low(path: Path) -> bool:
+    with confine.confining():
+        done = std.run(
+            [r"C:\Windows\System32\cmd.exe", "/c", f"echo x>> {path}"],
+            capture_output=True,
+            timeout=60,
+        )
+    return done.returncode == 0
+
+
+@on_windows
+@with_vendored
+async def test_a_confined_ffmpeg_writes_its_output_which_then_closes_again(tmp_path: Path) -> None:
+    source = tmp_path / "in.mp4"
+    await sp.run(
+        [
+            FFMPEG,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x64:rate=5",
+            "-t",
+            "1",
+            "-pix_fmt",
+            "yuv420p",
+            str(source),
+        ],
+        time_limit=60,
+        confined=False,
+    )
+    still = tmp_path / "still.jpg"
+    # No `-y`: the output Sift opens for it beforehand is one ffmpeg is told it may write.
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(source), "-frames:v", "1", str(still)], time_limit=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert still.stat().st_size > 0
+    assert not _can_write_low(still), "a kept output stayed open to low-integrity programs"
+
+    folder = tmp_path / "frames"
+    folder.mkdir()
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(source), str(folder / "f-%03d.jpg")], time_limit=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert len(list(folder.glob("f-*.jpg"))) == 5
+    assert not _can_write_low(folder / "f-001.jpg")
+    assert not _can_write_low(folder / "new.txt")
+
+
+@on_windows
+@with_vendored
+async def test_a_failed_tool_leaves_no_empty_output_behind(tmp_path: Path) -> None:
+    out = tmp_path / "never.jpg"
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(tmp_path / "gone.mp4"), str(out)], time_limit=60
+    )
+    assert done.returncode != 0 and not out.exists()
+
+
+@on_windows
+async def test_a_confined_child_cannot_start_another(tmp_path: Path) -> None:
+    out = tmp_path / "o.txt"
+    script = (
+        "import subprocess, sys\n"
+        "open(sys.argv[1], 'w').write('ran')\n"
+        "subprocess.run([r'C:\\Windows\\System32\\cmd.exe', '/c', 'exit 0'], check=True)\n"
+    )
+    done = await sp.run(
+        [sys.executable, "-I", "-c", script, str(out)], time_limit=60, confined=True, writes=[out]
+    )
+    assert out.read_text() == "ran"
+    assert done.returncode != 0
+
+
+def test_a_share_is_known_as_one() -> None:
+    assert confine.is_remote(Path(r"\\server\share\a.mp4"))
+    assert not confine.is_remote(Path("relative.mp4"))
+
+
+# --- the refusals, with Windows standing in -------------------------------------------------------
+
+
+class _Calls:
+    """A stand-in for a Windows library: every call answers `answer`, or what `answers` names."""
+
+    def __init__(self, answer: object = 1, **answers: object) -> None:
+        self._answer = answer
+        self._answers = answers
+        self.called: list[str] = []
+
+    def __getattr__(self, name: str) -> object:
+        def call(*_args: object) -> object:
+            self.called.append(name)
+            return self._answers.get(name, self._answer)
+
+        return call
+
+
+@pytest.fixture
+def fresh(monkeypatch: pytest.MonkeyPatch) -> confine._State:
+    state = confine._State()
+    monkeypatch.setattr(confine, "_STATE", state)
+    return state
+
+
+def _stand_in(monkeypatch: pytest.MonkeyPatch, kernel32: _Calls, adv: _Calls) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: (kernel32, adv))
+
+
+@pytest.mark.parametrize(
+    "refused",
+    ["OpenProcessToken", "CreateRestrictedToken", "ConvertStringSidToSidW", "SetTokenInformation"],
+)
+@on_windows
+def test_a_token_any_step_refuses_is_none(monkeypatch: pytest.MonkeyPatch, refused: str) -> None:
+    _stand_in(monkeypatch, _Calls(), _Calls(**{refused: 0}))
+    assert confine._make_token() is None
+
+
+@on_windows
+def test_a_token_that_cannot_be_made_is_said_once_and_not_asked_again(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    asked: list[int] = []
+    monkeypatch.setattr(confine, "_make_token", lambda: asked.append(1))
+    assert confine.token() is None and confine.token() is None
+    assert asked == [1] and fresh.refused
+    assert "subprocess.confinement_unavailable" in fresh.logged
+    assert not confine.available()
+
+
+def test_nothing_is_confined_off_windows(monkeypatch: pytest.MonkeyPatch, fresh: object) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert confine._api.__wrapped__() is None
+    monkeypatch.setattr(confine, "_api", lambda: None)
+    assert confine.token() is None
+    assert not confine._install()
+    assert not confine.set_label(Path("x"), confine.LOW_LABEL)
+    assert not confine.is_remote(Path("C:/x"))
+
+
+class _Info:
+    dwFlags = 0
+    wShowWindow = 0
+    hStdInput = 1
+    hStdOutput = 2
+    hStdError = 0
+    lpAttributeList: ClassVar[dict[str, list[int]]] = {"handle_list": [1, 2]}
+
+
+@pytest.mark.parametrize(
+    "refused", ["InitializeProcThreadAttributeList", "UpdateProcThreadAttribute"]
+)
+@on_windows
+def test_a_handle_list_windows_refuses_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, refused: str
+) -> None:
+    _stand_in(monkeypatch, _Calls(**{refused: 0}), _Calls())
+    with pytest.raises(OSError):
+        confine._start_as(1, 1, None, "x", 0, {"A": "1"}, None, _Info())
+
+
+@on_windows
+def test_a_start_windows_refuses_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stand_in(monkeypatch, _Calls(), _Calls(CreateProcessAsUserW=0))
+    with pytest.raises(OSError):
+        confine._start_as(1, 0, None, "x", 0, None, None, None)
+
+
+@on_windows
+def test_outside_the_block_a_start_is_the_standard_librarys(fresh: object) -> None:
+    real = _Calls(answer=(1, 2, 3, 4))
+    launcher = confine._Launcher(real)
+    assert launcher.CreateProcess(None, "x", None, None, 0, 0, None, None, None) == (1, 2, 3, 4)
+    assert callable(launcher.CloseHandle)
+    assert real.called == ["CreateProcess"]
+
+
+@on_windows
+def test_the_launcher_is_put_in_once(monkeypatch: pytest.MonkeyPatch, fresh: object) -> None:
+    import subprocess as stdlib
+
+    real = getattr(stdlib._winapi, "_real", stdlib._winapi)  # type: ignore[attr-defined]
+    monkeypatch.setattr(stdlib, "_winapi", confine._Launcher(real))
+    assert confine._install() and confine._install()
+    assert not isinstance(stdlib._winapi._real, confine._Launcher)  # type: ignore[attr-defined]
+
+
+@on_windows
+def test_a_program_that_fails_its_proof_starts_unconfined_said_once(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    proofs: list[object] = []
+
+    def refuse(proof: object) -> bool:
+        proofs.append(proof)
+        return False
+
+    monkeypatch.setattr(confine, "_prove", refuse)
+    assert not confine.available(("tool", "-version"))
+    assert not confine.available(("TOOL", "-version"))
+    assert len(proofs) == 1
+    assert "subprocess.confinement_refused" in fresh.logged
+
+
+@on_windows
+def test_a_proof_that_cannot_run_or_hangs_fails(
+    monkeypatch: pytest.MonkeyPatch, fresh: object
+) -> None:
+    monkeypatch.setattr(confine, "token", lambda: None)
+    assert not confine._prove(("tool",))
+    monkeypatch.setattr(confine, "token", lambda: 1)
+
+    def refuse(*_args: object) -> object:
+        raise OSError("refused")
+
+    monkeypatch.setattr(confine, "_start_as", refuse)
+    assert not confine._prove(("tool",))
+    monkeypatch.setattr(confine, "_start_as", lambda *_args: (1, 2, 3, 4))
+    hangs = _Calls(WaitForSingleObject=confine._WAIT_TIMEOUT)
+    _stand_in(monkeypatch, hangs, _Calls())
+    assert not confine._prove(("tool",))
+    assert "TerminateProcess" in hangs.called
+
+
+@pytest.mark.parametrize(
+    "refused", ["ConvertStringSecurityDescriptorToSecurityDescriptorW", "GetSecurityDescriptorSacl"]
+)
+@on_windows
+def test_a_label_windows_refuses_is_false(monkeypatch: pytest.MonkeyPatch, refused: str) -> None:
+    _stand_in(monkeypatch, _Calls(), _Calls(**{refused: 0}))
+    assert not confine.set_label(Path("x"), confine.LOW_LABEL)
+
+
+@on_windows
+def test_outputs_open_only_where_they_can(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    there = tmp_path / "there.jpg"
+    there.write_bytes(b"x")
+    folder = tmp_path / "seq"
+    folder.mkdir()
+    opened = confine.open_outputs(
+        [
+            tmp_path / "missing" / "a.jpg",
+            folder,
+            folder / "a-%02d.jpg",
+            folder / "b-%02d.jpg",
+            there,
+            tmp_path / "bad?name.jpg",
+        ]
+    )
+    assert opened.found and opened.folders == [folder] and opened.made == []
+    assert opened.labelled == [there]
+    confine.close_outputs(opened)
+    monkeypatch.setattr(confine, "set_label", lambda *_args: False)
+    refused = confine.open_outputs([tmp_path / "new.jpg", folder / "c-%02d.jpg"])
+    assert refused.labelled == [] and refused.folders == []
+    assert refused.made == [tmp_path / "new.jpg"]
+
+
+def test_the_runner_keeps_the_ordinary_token_for_an_output_on_a_share(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(confine, "is_remote", lambda path: True)
+    chosen, confining, opened = confine.prepare(["ffmpeg", "-i", "a", r"\\nas\share\b.jpg"])
+    assert not confining and opened is None and chosen.confined
+
+
+def test_outputs_are_given_back_when_the_tool_never_starts(monkeypatch: pytest.MonkeyPatch) -> None:
+    closed: list[object] = []
+    monkeypatch.setattr(confine, "close_outputs", closed.append)
+    opened = confine.Opened()
+    with pytest.raises(OSError), confine.launching(opened):
+        raise OSError("no such program")
+    with pytest.raises(OSError), confine.launching(None):
+        raise OSError("no such program")
+    assert closed == [opened]
+
+
+def test_said_once_is_said_once(fresh: confine._State) -> None:
+    confine.log_once("subprocess.test_event")
+    confine.log_once("subprocess.test_event")
+    assert fresh.logged == {"subprocess.test_event"}

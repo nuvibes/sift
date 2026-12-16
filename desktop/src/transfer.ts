@@ -3,6 +3,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { markFromElsewhere } from './zone';
+
 /** Where a fetch writes, where it ends up, and how the reader alongside it knows which. */
 export interface Arriving {
 	/** The file being written, which a reader may open and follow while it grows. */
@@ -40,14 +42,15 @@ const PROGRESS_INTERVAL_MS = 500;
 /** How a request is made. Injected so a test can answer without a network. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
-/** Fetch bytes to `at.partial` and rename to `at.finished`. */
+/** Fetch bytes to `at.partial` and rename to `at.finished`, carrying `zone` (`zone.ts`) if given. */
 export async function transferTo(
 	fetchImpl: Fetch,
 	url: string,
 	headers: Record<string, string>,
 	at: Arriving,
 	total: number | null,
-	onProgress: Progress
+	onProgress: Progress,
+	zone: string | null = null
 ): Promise<string | null> {
 	if (fs.existsSync(at.finished)) return at.finished;
 	// The folder FIRST, before anything is written into it, including the marker that says this
@@ -101,6 +104,8 @@ export async function transferTo(
 	// The marker BEFORE the rename, deliberately. A reader that has caught up needs to know the
 	// file is complete, and it needs to know it whether or not it notices the rename.
 	mark(marks.done);
+	/* Before the rename, so the finished name never exists without its mark. */
+	markFromElsewhere(at.partial, zone);
 	fs.renameSync(at.partial, at.finished);
 	onProgress(received, total);
 	return at.finished;

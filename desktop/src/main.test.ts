@@ -23,6 +23,8 @@ import {
   type Stub,
 } from "../test/main-scene";
 
+/* The real session has permission handlers; the scene's stand-in does not. */
+vi.mock("./permissions", () => ({ guardPermissions: vi.fn() }));
 vi.mock("./verbs", async (original) =>
   (await import("../test/main-scene")).doubles.verbs(original),
 );
@@ -116,6 +118,16 @@ describe("starting", () => {
       "verbs",
     ]);
     expect(electron.BrowserWindow.instances).toHaveLength(1);
+  });
+
+  it("answers permissions before any window exists, granting nothing to a page it does not trust", async () => {
+    const { guardPermissions } = await import("./permissions");
+    vi.mocked(guardPermissions).mockClear();
+    await boot();
+
+    expect(guardPermissions).toHaveBeenCalledOnce();
+    const trusted = vi.mocked(guardPermissions).mock.calls[0]?.[1];
+    expect(trusted?.("https://example.com/")).toBe(false);
   });
 
   it("makes the window with the page sealed off from Node", async () => {
@@ -1473,22 +1485,60 @@ describe("saving a file without asking", () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
-  function download(electron: Stub, name: string): string {
+  /** One save: where it was put, and its end, `done`, to say it finished. */
+  let finish: (state: string) => void = () => {};
+
+  function download(
+    electron: Stub,
+    name: string,
+    from = `${LOCAL}/api/assets/a/stream`,
+  ): string {
     const listener = electron.sessionListeners.get(
       "will-download",
-    ) as unknown as (
-      event: unknown,
-      item: { getFilename: () => string; setSavePath: (to: string) => void },
-    ) => void;
+    ) as unknown as (event: unknown, item: unknown, contents: unknown) => void;
     let savedTo = "";
-    listener(null, {
-      getFilename: () => name,
-      setSavePath: (to) => {
-        savedTo = to;
+    listener(
+      null,
+      {
+        getFilename: () => name,
+        getURL: () => from,
+        setSavePath: (to: string) => {
+          savedTo = to;
+        },
+        once: (_event: string, done: (event: unknown, state: string) => void) => {
+          finish = (state) => done(null, state);
+        },
       },
-    });
+      { isDestroyed: () => false, getURL: () => `${LOCAL}/browse` },
+    );
     return savedTo;
   }
+
+  /* A file saved from another computer keeps Windows' mark of where it came from. */
+  it.runIf(process.platform === "win32")(
+    "marks a finished save from another computer, and none from this one",
+    async () => {
+      const electron = await boot({
+        mode: "standalone",
+        ...LIBRARY,
+        downloadDir: folder,
+      });
+      const remote = download(electron, "far.mp4", "https://sift.example/api/assets/a/stream");
+      fs.writeFileSync(remote, "data");
+      finish("completed");
+      expect(fs.readFileSync(`${remote}:Zone.Identifier`, "utf8")).toContain("ZoneId=3");
+
+      const local = download(electron, "near.mp4");
+      fs.writeFileSync(local, "data");
+      finish("completed");
+      expect(fs.existsSync(`${local}:Zone.Identifier`)).toBe(false);
+
+      const stopped = download(electron, "half.mp4", "https://sift.example/x");
+      fs.writeFileSync(stopped, "da");
+      finish("interrupted");
+      expect(fs.existsSync(`${stopped}:Zone.Identifier`)).toBe(false);
+    },
+  );
 
   it("saves into the chosen folder under the name Sift asked for", async () => {
     const electron = await boot({

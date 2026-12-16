@@ -12,6 +12,7 @@
 		Button,
 		ConfirmDialog,
 		FormCard,
+		Note,
 		PasswordInput,
 		PasswordStrength,
 		Problem,
@@ -27,8 +28,61 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import type { components } from '$lib/api/schema';
+	import type { Invite } from '$lib/api/door';
+	import { fetchSettingValues } from './settings';
+	import { inviteLink, PUBLIC_ADDRESS_KEY, type InviteLink } from './invite-link';
 
 	type User = components['schemas']['UserResponse'];
+
+	/* Who is being signed out everywhere, and whether the question is on screen. */
+	let signingOut = $state<User | null>(null);
+	let signOutOpen = $state(false);
+
+	/* An invite link, shown once, for the guest it was made for. */
+	let invited = $state<{ user: User; link: InviteLink } | null>(null);
+
+	async function signOutEverywhere(user: User) {
+		busy = user.id;
+		try {
+			await api.post<void>(`/auth/users/${encodeURIComponent(user.id)}/sign-out`);
+			await load();
+			toasts.show(`${user.username} was signed out everywhere`, { tone: 'success' });
+		} catch {
+			toasts.show(`Couldn't sign ${user.username} out`, { tone: 'error' });
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function invite(user: User) {
+		busy = user.id;
+		try {
+			const made = await api.post<Invite>(`/auth/users/${encodeURIComponent(user.id)}/invite`);
+			const values = await fetchSettingValues().catch(() => new Map<string, unknown>());
+			invited = {
+				user,
+				link: inviteLink(made.token, values.get(PUBLIC_ADDRESS_KEY), window.location.origin)
+			};
+		} catch {
+			toasts.show(`Couldn't make a link for ${user.username}`, { tone: 'error' });
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function copyLink() {
+		if (!invited) return;
+		const copied = await copyText(invited.link.link);
+		toasts.show(copied ? 'Link copied' : "Couldn't copy the link. Select it and copy it instead.", {
+			tone: copied ? 'success' : 'error'
+		});
+	}
+
+	function signedInWords(user: User): string {
+		const count = user.signed_in;
+		if (count === 0) return 'Not signed in anywhere';
+		return count === 1 ? 'Signed in on 1 device' : `Signed in on ${count} devices`;
+	}
 
 	let users = $state<User[]>([]);
 	let loadFailed = $state(false);
@@ -143,6 +197,21 @@
 					resetting = user;
 					resetPassword = '';
 					resetError = undefined;
+				}
+			},
+			{
+				id: 'invite',
+				label: 'Create invite link',
+				icon: 'link',
+				run: () => void invite(user)
+			},
+			{
+				id: 'signout',
+				label: 'Sign out everywhere',
+				icon: 'link_off',
+				run: () => {
+					signingOut = user;
+					signOutOpen = true;
 				}
 			},
 			{
@@ -275,7 +344,7 @@
 	{:else}
 		<SettingGroup
 			heading="New guest"
-			help="You choose their first password and tell them what it is. Sift sends no email or invitation. They can change it themselves later."
+			help="You choose their first password and tell them what it is. An invite link from their row lets them choose their own instead. Sift sends no email. They can change it themselves later."
 		>
 			<FormCard onsubmit={create}>
 				<FieldRow label="Username" error={nameError}>
@@ -359,7 +428,11 @@
 						<DataRow verbs={userVerbs(user)} ids={[user.id]} menuLabel="More for {user.username}">
 							<span class="who" class:off={user.disabled}>
 								<span class="name">{user.username}</span>
-								<span class="state">{user.disabled ? 'Sign-in turned off' : 'Can sign in'}</span>
+								<span class="state"
+									>{user.disabled ? 'Sign-in turned off' : 'Can sign in'}. {signedInWords(
+										user
+									)}</span
+								>
 							</span>
 						</DataRow>
 					{/snippet}
@@ -368,6 +441,30 @@
 				<p class="note">
 					Turning off someone's sign-in also signs them out of every browser right away.
 				</p>
+			{/if}
+
+			{#if invited}
+				<div class="generated">
+					<p class="username">Invite link for {invited.user.username}</p>
+					<p class="password">{invited.link.link}</p>
+					<p class="note">
+						It works once, for a week, and a new link ends this one. Until it's used, anyone holding
+						it can set {invited.user.username}'s password, so send it privately. It appears only
+						now.
+					</p>
+					{#if invited.link.homeOnly}
+						<Note tone="caution">
+							No public address is set in Privacy and Security, so this link only opens on this
+							network.
+						</Note>
+					{/if}
+					<span class="actions">
+						<Button tone="ghost" icon="content_copy" onclick={() => void copyLink()}
+							>Copy link</Button
+						>
+						<Button tone="ghost" onclick={() => (invited = null)}>Done</Button>
+					</span>
+				</div>
 			{/if}
 		</SettingGroup>
 
@@ -446,9 +543,19 @@
 </section>
 
 <ConfirmDialog
+	bind:open={signOutOpen}
+	title={signingOut ? `Sign ${signingOut.username} out everywhere?` : 'Sign this guest out?'}
+	consequence="Every device signed in as them is signed out now. Their password still works, so they can sign in again."
+	confirmLabel="Sign out everywhere"
+	onconfirm={() => {
+		if (signingOut) void signOutEverywhere(signingOut);
+	}}
+/>
+
+<ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Delete ${removing.username}?` : 'Delete this guest?'}
-	consequence="Their sign-in, their sessions and everything shared with them are deleted. Your files aren't touched."
+	consequence="Their sign-in, their Loops and everything shared with them are deleted. Your files aren't touched."
 	confirmLabel="Delete guest"
 	onconfirm={() => {
 		if (removing) void remove(removing);

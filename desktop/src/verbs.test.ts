@@ -119,7 +119,9 @@ import {
 	SET_KEEP_RUNNING,
 	SET_SHARING,
 	SET_START_WITH_WINDOWS,
-	SHELL_LOG
+	SHELL_LOG,
+	SHOW_IN_FOLDER,
+	FORGET_MODE
 } from './channels';
 import { log, tail as tailShellLog } from './log';
 import type { Reach } from './origins';
@@ -145,6 +147,7 @@ import {
 	REMOTE_VERBS,
 	verbsFor
 } from './verbs';
+import { isHomeNetworkHost } from './shares';
 import { screenOf, WINDOW_STAGE } from './opening';
 import { registerWindowStage } from './stage';
 
@@ -292,6 +295,7 @@ describe('startDrag', () => {
 		const another = 'http://192.168.1.9:5171';
 		registerVerbs(remoteAt(another));
 		sender.senderFrame = { url: `${another}/browse`, parent: null };
+		notePress(sender.sender as object);
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
 		fetchAnswers.push(reply('data'));
 
@@ -774,14 +778,50 @@ describe('a page served by another computer', () => {
 		sender.senderFrame = { url: `${SERVER}/settings`, parent: null };
 
 		expect(await ipcRenderer.invoke(GET_START_WITH_WINDOWS)).toBe(false);
+		/* Changed only just after a press in this window: the page cannot change them by itself. */
+		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(false);
+		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
+		expect(startup.write).not.toHaveBeenCalled();
+		expect(closing.keep).not.toHaveBeenCalled();
+		notePress(sender.sender as object);
 		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(true);
 		expect(startup.write).toHaveBeenCalledWith(true);
+		notePress(sender.sender as object);
 		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
 		expect(closing.keep).toHaveBeenCalledWith(true);
 		/* A navigated page is still refused: the reach is the saved server's, not anybody's. */
 		sender.senderFrame = { url: 'https://example.com/settings', parent: null };
 		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, false)).toBeNull();
 		expect(startup.write).toHaveBeenCalledTimes(1);
+	});
+
+	it('forgets how this copy is set up only just after a press in the window', async () => {
+		const storage = { read: vi.fn(), move: vi.fn(), forget: vi.fn() };
+		resetElectronStub();
+		registerVerbs(remoteAt(SERVER), { storage } as unknown as Parameters<typeof registerVerbs>[1]);
+		sender.senderFrame = { url: `${SERVER}/settings`, parent: null };
+
+		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(false);
+		expect(storage.forget).not.toHaveBeenCalled();
+		notePress(sender.sender as object);
+		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(true);
+		expect(storage.forget).toHaveBeenCalledOnce();
+	});
+
+	/* A drag hands over a file or reaches a share: only from a press, like the clipboard. */
+	it('drags nothing without a press in the window, and asks nobody', async () => {
+		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
+
+		expect(await ipcRenderer.invoke(START_DRAG, AN_ASSET)).toBe('unavailable');
+		expect(fetched).toHaveLength(0);
+		expect(addon.calls).toHaveLength(0);
+	});
+
+	/* Typing is not asking for the clipboard: only a click, a tap, or Enter or Space. */
+	it('does not read the clipboard after typing in a field', async () => {
+		clipboardContents.text = 'https://example.com/a';
+		notePress(sender.sender as object, performance.now(), false);
+		expect(await ipcRenderer.invoke(READ_CLIPBOARD)).toBeNull();
 	});
 
 	/* THE CLIPBOARD, ONLY JUST AFTER A REAL PRESS. The press is what the operating system
@@ -836,6 +876,7 @@ describe('a page served by another computer', () => {
 
 	/* The server describes its own file; it never names one of this machine's. */
 	it('never drags a local path a remote server named', async () => {
+		notePress(sender.sender as object);
 		fetchAnswers.push(
 			reply({
 				path: 'C:\\Users\\someone\\Documents\\taxes.pdf',
@@ -852,6 +893,7 @@ describe('a page served by another computer', () => {
 	});
 
 	it('never drags a file on this machine named as a share path', async () => {
+		notePress(sender.sender as object);
 		const onThisDisk = path.join(temp, 'private.txt');
 		fs.writeFileSync(onThisDisk, 'data');
 		fetchAnswers.push(
@@ -897,6 +939,25 @@ describe('which share paths a remote server may name', () => {
 		''
 	])('refuses %s', (named) => {
 		expect(isShareFromElsewhere(named)).toBe(false);
+	});
+
+	it.each([
+		'\\\\public.example\\media\\clip.mp4',
+		'\\\\attacker@SSL\\media\\clip.mp4',
+		'\\\\attacker@SSL@443\\media\\clip.mp4',
+		'\\\\attacker@8080\\media\\clip.mp4',
+		'\\\\8.8.8.8\\media\\clip.mp4',
+		'\\\\134744072\\media\\clip.mp4',
+		'\\\\0x08080808\\media\\clip.mp4'
+	])('refuses a host outside the home network, which would be sent this sign-in: %s', (named) => {
+		expect(isShareFromElsewhere(named)).toBe(false);
+	});
+
+	it('takes a home address, one plain name, or a suffix nobody can register', () => {
+		for (const host of ['10.0.0.4', 'nas', 'nas-2', 'nas.local', 'box.lan', 'nas.home.arpa', 'x.internal'])
+			expect(isHomeNetworkHost(host)).toBe(true);
+		for (const host of ['nas.example', 'home.arpa', 'a.b.com', 'x@ssl', '127.0.0.1', '1234', '0x7f000001', ''])
+			expect(isHomeNetworkHost(host)).toBe(false);
 	});
 
 	it("refuses a share on one of this machine's own addresses", () => {

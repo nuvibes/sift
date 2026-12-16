@@ -8,6 +8,7 @@ rewrite rather than a remux, which would rewrite the whole container.
 
 from __future__ import annotations
 
+import io
 import shutil
 import struct
 import tempfile
@@ -26,6 +27,7 @@ from sift.kernel.places_pictures import (
     _exif_splices,
     _gif,
     _jpeg,
+    _jpeg_one,
     _picture,
     _png,
     _Splice,
@@ -45,9 +47,11 @@ __all__ = [
     "discard",
     "names_a_place",
     "places_in",
+    "planned",
     "remove_places",
     "remove_places_from_own",
     "strip_places",
+    "without_places",
 ]
 
 
@@ -363,7 +367,9 @@ def _spread(edits: list[_Splice], whole: bytes, spans: list[tuple[int, int]]) ->
     return splices
 
 
-def _isobmff(reader: _Source) -> list[_Splice]:
+def _isobmff(reader: _Source, *, trailing: bool = False) -> list[_Splice]:
+    """Every place in an ISO file. `trailing`: the boxes end where one stops looking like a box,
+    as a video a motion photo carries can be followed by its maker's own records."""
     splices: list[_Splice] = []
     at = 0
     while at + 8 <= reader.size:
@@ -376,6 +382,8 @@ def _isobmff(reader: _Source) -> list[_Splice]:
         elif size == 0:
             size = reader.size - at
         if size < header or at + size > reader.size:
+            if trailing:
+                return splices
             raise _Unreadable("a box runs past the end of the file")
         if kind in (b"moov", b"udta"):
             splices += _moov(reader.read(at, size), at, 0, size, reader)
@@ -543,10 +551,53 @@ def _past_open_cluster(reader: _Source, start: int, end: int) -> int:
     return end
 
 
+# --- a motion photo: a JPEG with a video after it ---------------------------------------------------
+
+#: The largest `ftyp` box a video after a still is believed to start with.
+_MOST_FTYP = 4096
+
+
+def _appended_video(data: bytes) -> int | None:
+    """Where a video carried after a JPEG's pictures starts (a motion photo), or None."""
+    end = _jpeg_end(data)
+    at = data.find(b"ftyp", end + 4)
+    while at >= 0:
+        start = at - 4
+        size = _u32(data, start)
+        following = start + size
+        if (
+            8 <= size <= _MOST_FTYP
+            and following + 8 <= len(data)
+            and data[at + 4 : at + 8].isascii()
+            and data[following + 4 : following + 8].isascii()
+            and data[following + 4 : following + 8].strip(b" ").isalnum()
+        ):
+            return start
+        at = data.find(b"ftyp", at + 1)
+    return None
+
+
+def _jpeg_end(data: bytes) -> int:
+    """Where the first picture of a JPEG ends."""
+    return _jpeg_one(data, 0, 0, [])
+
+
+def _still(data: bytes) -> list[_Splice]:
+    """A JPEG's places, and those of a video a motion photo carries after its pictures."""
+    video = _appended_video(data)
+    if video is None:
+        return _jpeg(data)
+    splices = _jpeg(data[:video])
+    carried = data[video:]
+    for one in _isobmff(_Source(io.BytesIO(carried), len(carried)), trailing=True):
+        splices.append(_Splice(one.start + video, one.end + video, one.data))
+    return splices
+
+
 # --- the door --------------------------------------------------------------------------------------
 
 _WHOLE: dict[str, Callable[[bytes], list[_Splice]]] = {
-    "jpeg": _jpeg,
+    "jpeg": _still,
     "png": _png,
     "webp": _webp,
     "gif": _gif,
@@ -570,21 +621,64 @@ def _plan(path: Path) -> tuple[str, list[_Splice]]:
     if media is None:
         return "", []
     size = path.stat().st_size
+    with path.open("rb") as handle:
+        return media.family, _edits(media.family, handle, size)
+
+
+def _edits(family: str, handle: BinaryIO, size: int) -> list[_Splice]:
+    """Every edit of one family's file, in order, none overlapping another."""
     try:
-        with path.open("rb") as handle:
-            if media.family in _WHOLE:
-                if size > _READ_CAP:
-                    raise _Unreadable("a picture is too large to examine")
-                splices = _WHOLE[media.family](handle.read())
-            else:
-                splices = _WALKED[media.family](_Source(handle, size))
+        if family in _WHOLE:
+            if size > _READ_CAP:
+                raise _Unreadable("a picture is too large to examine")
+            splices = _WHOLE[family](handle.read())
+        else:
+            splices = _WALKED[family](_Source(handle, size))
     except (_Unreadable, IndexError, struct.error) as error:
         raise CannotRemovePlaces(str(error)) from error
     ordered = sorted(splices, key=lambda one: one.start)
     for before, after in pairwise(ordered):
         if after.start < before.end:
             raise CannotRemovePlaces("two edits overlap")
-    return media.family, ordered
+    return ordered
+
+
+def _plan_bytes(data: bytes) -> list[_Splice]:
+    """`_plan` of bytes held in memory."""
+    found = classify(data[:_HEAD_BYTES], data[-_TAIL_BYTES:])
+    if not isinstance(found, MediaType):
+        return []
+    return _edits(found.family, io.BytesIO(data), len(data))
+
+
+#: As much of a file's ends as `classify` reads.
+_HEAD_BYTES = 4096
+_TAIL_BYTES = 32
+
+
+def planned(path: Path) -> list[_Splice]:
+    """Every edit that takes this file's places out, in order: empty for a file with none. Each
+    keeps the file's length unless its `data` is shorter than what it replaces. Blocking."""
+    return _plan(path)[1]
+
+
+def without_places(data: bytes) -> bytes | None:
+    """A file's bytes, held in memory, with every place taken out, or None when they carry none.
+
+    Raises `CannotRemovePlaces` where `remove_places` would, the result read again included."""
+    splices = _plan_bytes(data)
+    if not splices:
+        return None
+    out = bytearray()
+    at = 0
+    for one in splices:
+        out += data[at : one.start]
+        out += one.data
+        at = one.end
+    out += data[at:]
+    if _plan_bytes(bytes(out)):
+        raise CannotRemovePlaces("a place is still there after it was taken out")
+    return bytes(out)
 
 
 def places_in(path: Path) -> int:

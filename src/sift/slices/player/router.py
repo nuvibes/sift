@@ -8,7 +8,9 @@ Every path comes from the access layer, denied and missing are one 404, and ever
 from __future__ import annotations
 
 import asyncio
+import os
 import time
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Literal, cast, get_args
@@ -18,13 +20,14 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import Field
 from starlette.background import BackgroundTask
 
-from sift.kernel import lanes, places, wiring
+from sift.kernel import lanes, places, places_served, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import PLAYED
 from sift.kernel.client import Client, client_of
 from sift.kernel.content import Asset, ContentStore, DerivativeKind, UserStateStore, VerdictProduct
 from sift.kernel.content.user_state import HEAT_BUCKETS, resume_minimum_ms, resume_point
 from sift.kernel.db import Database
+from sift.kernel.front_door import came_from_outside
 from sift.kernel.http import is_local_request
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, registered_families
 from sift.kernel.jobs.families import Family
@@ -37,7 +40,7 @@ from sift.kernel.use_history import keeps_history
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import HARDWARE, QUEUE, SETTINGS, SETTINGS_HUB, part_of
 from sift.slices import media_jobs
-from sift.slices.auth import csrf_protect, current_viewer
+from sift.slices.auth import csrf_protect, current_viewer, viewer_on
 from sift.slices.player import policy, router_hls, tuning
 from sift.slices.player.about import about_of
 from sift.slices.player.plays import (
@@ -54,6 +57,7 @@ from sift.slices.player.plays import (
 from sift.slices.player.qualities import Quality, _qualities
 from sift.slices.player.router_common import _CACHE_PRIVATE, _missing, _open, _player, log
 from sift.slices.player.service import (
+    ByteRange,
     PlayerService,
     byte_range,
     capped,
@@ -416,9 +420,8 @@ async def local_file(
             holds_a_place=True,
         )
 
-    local = is_local_request(
-        request.client.host if request.client else None,
-        request.headers.get("x-forwarded-for", ""),
+    local = not came_from_outside(request) and is_local_request(
+        request.client.host if request.client else None, request.headers.keys()
     )
     return LocalFile(
         path=str(located) if local and viewer.is_admin else None,
@@ -494,7 +497,12 @@ async def stream(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
-    """The file itself, over HTTP range requests. No ffmpeg runs."""
+    """The file itself, over HTTP range requests. No ffmpeg runs.
+
+    To anyone but an admin, never with a place in it: blanked where it lies as it is read
+    (`places_served`), or the door's copy where a blank would change the file's length, or a 422
+    where nobody can say the file carries none. Who is asking is asked again during a long send.
+    """
     asked = time.perf_counter()
     asset = await _open(access, viewer, asset_id)
     # A file whose audio sits far from its video is served from its repaired copy.
@@ -512,8 +520,12 @@ async def stream(
         raise _missing() from None
     marks = (asked, located, time.perf_counter())
 
-    size = stat.st_size
+    blanks, copy = (None, None) if viewer.is_admin else await _unplaced(request, path, stat)
+    if copy is not None:
+        path, stat = copy, await on_serving_thread(copy.stat)
+    done = None if copy is None else BackgroundTask(places.discard, copy)
 
+    size = stat.st_size
     raw_range = request.headers.get("range")
     try:
         span = byte_range(raw_range, size)
@@ -530,28 +542,94 @@ async def stream(
     # A picture opened isn't a clip playing.
     played = PLAYED.now if asset.media_type == "video" else None
 
+    def sent(span: ByteRange) -> AsyncIterator[bytes]:
+        read = read_range(path, span, gone=request.is_disconnected, played=played)
+        held = _while_allowed(read, request, access, viewer, asset.id)
+        return watched(path, places_served.blanked(held, span.start, blanks), marks)
+
     if span is None:
         headers["Content-Length"] = str(size)
         whole = byte_range(f"bytes=0-{size - 1}", size) if size else None
         if whole is None:
-            return Response(status_code=status.HTTP_200_OK, headers=headers, media_type=media_type)
+            return Response(
+                status_code=status.HTTP_200_OK,
+                headers=headers,
+                media_type=media_type,
+                background=done,
+            )
         return StreamingResponse(
-            watched(
-                path, read_range(path, whole, gone=request.is_disconnected, played=played), marks
-            ),
-            media_type=media_type,
-            headers=headers,
+            sent(whole), media_type=media_type, headers=headers, background=done
         )
 
     span = capped(span, raw_range, tuning.MAX_OPEN_RANGE_BYTES)
     headers["Content-Range"] = span.content_range
     headers["Content-Length"] = str(span.length)
     return StreamingResponse(
-        watched(path, read_range(path, span, gone=request.is_disconnected, played=played), marks),
+        sent(span),
         status_code=status.HTTP_206_PARTIAL_CONTENT,
         media_type=media_type,
         headers=headers,
+        background=done,
     )
+
+
+async def _unplaced(
+    request: Request, path: Path, stat: os.stat_result
+) -> tuple[places_served.Blanks | None, Path | None]:
+    """How a file reaches somebody who is not an admin: the blanks laid over it as it is read, or
+    the door's copy to send instead; neither for a file with no place."""
+    try:
+        return await on_serving_thread(places_served.blanks_for, path, stat), None
+    except places_served.NeedsACopy:
+        return None, await _the_copy(request, path)
+    except places.CannotRemovePlaces as refusal:
+        raise _cannot_take_the_place_out() from refusal
+    except OSError:
+        raise _missing() from None
+
+
+async def _the_copy(request: Request, path: Path) -> Path | None:
+    """The door's copy of a file whose places cannot be blanked at its own length; None when it
+    turned out to hold none."""
+    try:
+        return await on_serving_thread(
+            places.remove_places, path, wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
+        )
+    except places.CannotRemovePlaces as refusal:
+        raise _cannot_take_the_place_out() from refusal
+
+
+async def _while_allowed(
+    chunks: AsyncIterator[bytes],
+    request: Request,
+    access: Repository,
+    viewer: Viewer,
+    asset_id: str,
+) -> AsyncIterator[bytes]:
+    """A long send's chunks, stopped when its session ends, its user is turned off or demoted, or
+    the file is no longer theirs to have: asked again every `RECHECK_BYTES` or `RECHECK_SECONDS`.
+    """
+    sent = 0
+    asked = time.monotonic()
+    async for chunk in chunks:
+        sent += len(chunk)
+        if sent >= tuning.RECHECK_BYTES or time.monotonic() - asked >= tuning.RECHECK_SECONDS:
+            sent, asked = 0, time.monotonic()
+            if not await _still_allowed(request, access, viewer, asset_id):
+                log.info("player.stream_stopped_no_longer_allowed", asset_id=asset_id)
+                return
+        yield chunk
+
+
+async def _still_allowed(
+    request: Request, access: Repository, viewer: Viewer, asset_id: str
+) -> bool:
+    """Whether the session behind this send would still be given the file now, as it was."""
+    found = await viewer_on(request)
+    now = found.viewer
+    if found.locked or now is None or now.id != viewer.id or now.is_admin != viewer.is_admin:
+        return False
+    return await access.can_view(now, asset_id)
 
 
 # HEAD on every route that answers with bytes, out of the schema and delegating to the GET.

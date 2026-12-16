@@ -109,6 +109,39 @@ describe('waiting for the backend to be ready', () => {
 		expect(asked).toEqual([]);
 	});
 
+	/* The first start after an update checks the whole library before it listens. */
+	it('waits past the deadline while the backend says it is still starting', async () => {
+		vi.useFakeTimers();
+		const { backend, wait } = waiting();
+		answers = [new Error('connection refused')];
+		let over = false;
+		const waited = failed(wait()).then((failure) => {
+			over = true;
+			return failure;
+		});
+
+		for (let beat = 0; beat < 4; beat += 1) {
+			await vi.advanceTimersByTimeAsync(60_000);
+			(backend as unknown as { alive: number }).alive = Date.now();
+		}
+		expect(over).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(95_000);
+		expect((await waited).message).toContain('never became ready');
+	});
+
+	it('stops waiting after half an hour whatever the backend says', async () => {
+		vi.useFakeTimers();
+		const { backend, wait } = waiting();
+		answers = [new Error('connection refused')];
+		const waited = failed(wait());
+		for (let beat = 0; beat < 31; beat += 1) {
+			await vi.advanceTimersByTimeAsync(60_000);
+			(backend as unknown as { alive: number }).alive = Date.now();
+		}
+		expect((await waited).message).toContain('never became ready');
+	});
+
 	it('gives up after the deadline, and carries both the last failure and the log', async () => {
 		vi.useFakeTimers();
 		logText.value = 'sift.main: something went wrong at the end\n';

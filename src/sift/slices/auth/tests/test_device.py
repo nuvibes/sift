@@ -130,6 +130,7 @@ def test_an_act_taken_from_a_window_carries_its_kind_and_device(client: TestClie
 
 async def test_the_sessions_step_adds_the_device_once(temp_db: Database) -> None:
     async with temp_db.write() as connection:
+        await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT)")
         await connection.execute(
             "CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT, token_hash TEXT,"
             " created_at INTEGER, last_seen_at INTEGER, expires_at INTEGER)"

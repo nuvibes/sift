@@ -25,6 +25,7 @@
 	import UnlockBanner from '$lib/components/shell/UnlockBanner.svelte';
 	import LockTriggers from '$lib/components/vault/LockTriggers.svelte';
 	import PinPrompt from '$lib/components/vault/PinPrompt.svelte';
+	import AskAgain from '$lib/components/shell/AskAgain.svelte';
 	import SearchOverlay from '$lib/components/shell/SearchOverlay.svelte';
 	import SwapDrawer from '$lib/swap/SwapDrawer.svelte';
 	import SwapModeKeeper from '$lib/swap/SwapModeKeeper.svelte';
@@ -89,7 +90,7 @@
 
 	// The screens somebody not inside the app may see, drawn without the shell, whose every control
 	// would answer 401 (or 423 on the lock screen, a real session the server is refusing).
-	const AUTH_ROUTES = ['/login', '/setup', '/locked'];
+	const AUTH_ROUTES = ['/login', '/setup', '/locked', '/invite'];
 	const onAuthScreen = $derived(AUTH_ROUTES.includes(page.url.pathname));
 	/* The two of them that ask whether the instance has its admin before drawing a form. */
 	const SETUP_ASKERS = ['/login', '/setup'];
@@ -579,6 +580,9 @@
 		<!-- Asking for the PIN, once, for the whole app: a toast's action is a function and cannot
 		     mount a dialog, so it is out here, driven by `vaultPrompt`. -->
 		<PinPrompt bind:open={vaultPrompt.asking} reason={vaultPrompt.reason} />
+
+		<!-- The password asked again from outside the home network, once for the whole app. -->
+		<AskAgain />
 	</div>
 	<!-- Once, out here, for the whole app: the toaster is a place on the screen. -->
 	<div class="toast-home" {@attach drawnWhileFilled}>

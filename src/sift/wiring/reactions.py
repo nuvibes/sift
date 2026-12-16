@@ -8,6 +8,7 @@ import contextlib
 from fastapi import FastAPI
 
 from sift.kernel import mp4, wiring
+from sift.kernel.front_door import PUBLIC_ADDRESS_KEY
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.jobs.clock import TaskClock
 from sift.kernel.jobs.schedules import registered_schedules
@@ -24,6 +25,7 @@ from sift.slices import (
     tasks,
 )
 from sift.wiring.built import Storage, Understanding
+from sift.wiring.sign_in import open_front_door
 
 _REPAIRS_AT_ONCE = 1000
 
@@ -36,12 +38,14 @@ class _Reactions:
 
     def __init__(
         self,
+        app: FastAPI,
         store: Storage,
         queue: JobQueue,
         hub: settings_hub.SettingsService,
         understanding: Understanding,
         task_clock: TaskClock,
     ) -> None:
+        self.app = app
         self.store = store
         self.queue = queue
         self.hub = hub
@@ -49,6 +53,8 @@ class _Reactions:
         self.task_clock = task_clock
 
     async def __call__(self, changed: set[str]) -> None:
+        if PUBLIC_ADDRESS_KEY in changed:
+            await open_front_door(self.app, self.hub)
         await self._features(changed)
         await self._schedules(changed)
         await self._repair(changed)
@@ -125,5 +131,7 @@ def build_settings_reactions(
     """What has to happen the moment a preference is saved, assembled across features."""
 
     provide(
-        app, wiring.ON_SETTINGS_CHANGED, _Reactions(store, queue, hub, understanding, task_clock)
+        app,
+        wiring.ON_SETTINGS_CHANGED,
+        _Reactions(app, store, queue, hub, understanding, task_clock),
     )

@@ -1025,6 +1025,10 @@ export interface paths {
         /**
          * Stream
          * @description The file itself, over HTTP range requests. No ffmpeg runs.
+         *
+         *     To anyone but an admin, never with a place in it: blanked where it lies as it is read
+         *     (`places_served`), or the door's copy where a blank would change the file's length, or a 422
+         *     where nobody can say the file carries none. Who is asking is asked again during a long send.
          */
         get: operations["stream_api_assets__asset_id__stream_get"];
         put?: never;
@@ -1112,6 +1116,130 @@ export interface paths {
          *     whatever the view; a view counts on the piece that crosses `policy.counts_as_a_view`.
          */
         post: operations["record_view_api_assets__asset_id__view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Password Again
+         * @description Give the password again on this session, so what asks for it goes through for a while.
+         */
+        post: operations["password_again_api_auth_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Codes
+         * @description Whether the caller has sign-in codes on, and how many backup codes are left.
+         */
+        get: operations["read_codes_api_auth_codes_get"];
+        put?: never;
+        /**
+         * Turn Codes On
+         * @description Turn codes on with the first one the app shows; the backup codes are in this reply only.
+         */
+        post: operations["turn_codes_on_api_auth_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/codes/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn Codes Off
+         * @description Forget the code and its backup codes. An admin does this only at home.
+         */
+        post: operations["turn_codes_off_api_auth_codes_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/codes/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Codes
+         * @description What an authenticator app scans. Codes are on only once one has been given back.
+         */
+        post: operations["offer_codes_api_auth_codes_offer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invite
+         * @description Set the password a guest chose, use the link up, and sign them in.
+         */
+        post: operations["accept_invite_api_auth_invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invite/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look At Invite
+         * @description Who a link is for, so the page can say the username it will sign in.
+         */
+        post: operations["look_at_invite_api_auth_invite_look_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1256,6 +1384,46 @@ export interface paths {
         put: operations["set_pin_api_auth_pin_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description Where the caller is signed in.
+         */
+        get: operations["list_sessions_api_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Session
+         * @description Sign the caller out of one of their own devices.
+         */
+        delete: operations["end_session_api_auth_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1448,6 +1616,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/users/{user_id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Invite
+         * @description A link for a guest to choose their own password from, once; it replaces the last one.
+         */
+        post: operations["make_invite_api_auth_users__user_id__invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/users/{user_id}/password": {
         parameters: {
             query?: never;
@@ -1462,6 +1650,26 @@ export interface paths {
          * @description Set a guest's password without the old one, and end their sessions.
          */
         post: operations["reset_user_password_api_auth_users__user_id__password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users/{user_id}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out User
+         * @description End every session a guest has. Their password still works.
+         */
+        post: operations["sign_out_user_api_auth_users__user_id__sign_out_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10699,6 +10907,14 @@ export interface components {
             route?: string | null;
         };
         /**
+         * AgainRequest
+         * @description The caller's own password, given again on a live session.
+         */
+        AgainRequest: {
+            /** Password */
+            password: string;
+        };
+        /**
          * AliasMatchView
          * @description Who a typed term names; `people` is empty when nobody.
          */
@@ -11219,6 +11435,14 @@ export interface components {
          * @enum {string}
          */
         Attribution: "matched" | "suggested" | "confirmed";
+        /**
+         * BackupCodesResponse
+         * @description The only clear copy of the backup codes.
+         */
+        BackupCodesResponse: {
+            /** Codes */
+            codes: string[];
+        };
         /**
          * BackupStarted
          * @description The task saving the backup a press asked for, for the screen to follow.
@@ -11979,6 +12203,30 @@ export interface components {
              * @default true
              */
             share_boxes: boolean;
+        };
+        /**
+         * CodeOfferResponse
+         * @description What an authenticator app scans, and the same to type by hand.
+         */
+        CodeOfferResponse: {
+            /** Address */
+            address: string;
+            /** Typed */
+            typed: string;
+        };
+        /** CodesResponse */
+        CodesResponse: {
+            /** Backup Codes Left */
+            backup_codes_left: number;
+            /** On */
+            on: boolean;
+        };
+        /** CodesTurnOnRequest */
+        CodesTurnOnRequest: {
+            /** Code */
+            code: string;
+            /** Password */
+            password: string;
         };
         /**
          * CollectionContents
@@ -14973,6 +15221,33 @@ export interface components {
                 [key: string]: string | null;
             };
         };
+        /** InviteAcceptRequest */
+        InviteAcceptRequest: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** InviteLookRequest */
+        InviteLookRequest: {
+            /** Token */
+            token: string;
+        };
+        /** InviteLookResponse */
+        InviteLookResponse: {
+            /** Username */
+            username: string;
+        };
+        /**
+         * InviteResponse
+         * @description The only clear copy of a link's token.
+         */
+        InviteResponse: {
+            /** Expires At */
+            expires_at: number;
+            /** Token */
+            token: string;
+        };
         /**
          * JobState
          * @enum {string}
@@ -15824,6 +16099,8 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
+            /** Code */
+            code?: string | null;
             /** Password */
             password: string;
             /** Username */
@@ -20496,6 +20773,22 @@ export interface components {
             turned: boolean;
         };
         /**
+         * SignedInResponse
+         * @description One place the caller is signed in.
+         */
+        SignedInResponse: {
+            /** Current */
+            current: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Last Seen */
+            last_seen: number;
+            /** Since */
+            since: number;
+        };
+        /**
          * SimilarItem
          * @description One file that looks like the one asked about.
          */
@@ -22630,6 +22923,11 @@ export interface components {
             id: string;
             /** Role */
             role: string;
+            /**
+             * Signed In
+             * @default 0
+             */
+            signed_in: number;
             /** Username */
             username: string;
         };
@@ -22888,6 +23186,16 @@ export interface components {
              * @default false
              */
             locked: boolean;
+            /**
+             * May Change Sign In
+             * @default true
+             */
+            may_change_sign_in: boolean;
+            /**
+             * Outside
+             * @default false
+             */
+            outside: boolean;
             /**
              * Pin Unlock Offered
              * @default false
@@ -25203,6 +25511,220 @@ export interface operations {
             };
         };
     };
+    password_again_api_auth_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_codes_api_auth_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodesResponse"];
+                };
+            };
+        };
+    };
+    turn_codes_on_api_auth_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodesTurnOnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupCodesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_codes_off_api_auth_codes_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    offer_codes_api_auth_codes_offer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOfferResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invite_api_auth_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_at_invite_api_auth_invite_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteLookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLookResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lock_app_api_auth_lock_post: {
         parameters: {
             query?: never;
@@ -25370,6 +25892,55 @@ export interface operations {
                 "application/json": components["schemas"]["PinSetRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInResponse"][];
+                };
+            };
+        };
+    };
+    end_session_api_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -25676,6 +26247,37 @@ export interface operations {
             };
         };
     };
+    make_invite_api_auth_users__user_id__invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reset_user_password_api_auth_users__user_id__password_post: {
         parameters: {
             query?: never;
@@ -25690,6 +26292,35 @@ export interface operations {
                 "application/json": components["schemas"]["PasswordResetRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_user_api_auth_users__user_id__sign_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

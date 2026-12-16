@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
+from sift.kernel.tests.test_places import _jpeg, _segment
 from sift.slices.player.tests.conftest import Library, conceal, db_path, sign_in, write
 
 pytestmark = [pytest.mark.integration]
@@ -45,7 +46,7 @@ def _copy(client: TestClient, asset_id: str, body: bytes, *, extension: str = "j
 def test_the_copy_is_served_as_a_jpeg(client: TestClient, library: Library) -> None:
     sign_in(client)
     asset_id = library.id_of("h264")
-    body = b"\xff\xd8\xff standing in for the whole picture"
+    body = _jpeg(_segment(0xFE, b"standing in for the whole picture"))
     _copy(client, asset_id, body)
 
     response = client.get(f"/api/assets/{asset_id}/rendition")

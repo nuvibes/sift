@@ -1245,3 +1245,52 @@ def test_a_built_file_still_holding_a_place_after_its_edit_is_left_as_it_was(
         places.remove_places_from_own(built)
     assert built.read_bytes() == data
     assert [one.name for one in tmp_path.iterdir()] == [built.name]
+
+
+# --- a motion photo's video, and the door in memory ---------------------------------------------
+
+#: What a motion photo's maker may write after its video: no box at all.
+_MAKERS_TRAILER = b"SEFH" + bytes(12)
+
+
+def _motion(*after: bytes) -> bytes:
+    return _jpeg(_exif_segment(_tiff())) + b"".join(after)
+
+
+def test_a_motion_photos_video_loses_its_place_too(tmp_path: Path) -> None:
+    video = _FTYP + _box(b"moov", _box(b"udta", _XYZ)) + _box(b"mdat", bytes(64))
+    data = _motion(video, _MAKERS_TRAILER)
+
+    copy = places.remove_places(_made(tmp_path, "motion.jpg", data), tmp_path / "scratch")
+
+    assert copy is not None
+    after = copy.read_bytes()
+    assert len(after) == len(data)
+    assert _PLACE not in after
+    assert after.endswith(_MAKERS_TRAILER)
+
+
+def test_bytes_that_only_look_like_a_video_after_a_still_are_not_read_as_one(
+    tmp_path: Path,
+) -> None:
+    # An `ftyp` with an impossible size, then one whose next box is not a box: neither is a video.
+    data = _motion(
+        b"\x00\x00\x00\x03ftypisom", b"\x00\x00\x00\x10ftypisom" + bytes(8) + b"\x01" * 8
+    )
+
+    assert places.planned(_made(tmp_path, "still.jpg", data))
+
+
+def test_the_door_in_memory_takes_the_place_out_of_the_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    data = _jpeg(_exif_segment(_tiff()))
+    out = places.without_places(data)
+    assert out is not None
+    assert len(out) == len(data)
+    assert places.without_places(out) is None
+    assert places.without_places(b"not media at all") is None
+
+    monkeypatch.setattr(places, "_plan_bytes", lambda _data: [places_pictures._Splice(0, 1, b"x")])
+    with pytest.raises(places.CannotRemovePlaces, match="still there"):
+        places.without_places(data)

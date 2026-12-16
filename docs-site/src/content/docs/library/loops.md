@@ -5,6 +5,8 @@ description: The stretches of video you saved as a Loop, and what you can do wit
 
 Loops holds every stretch of a video you saved as a Loop, each as a tile that plays the stretch. To open it, click [Loops](/loops) in the sidebar.
 
+An admin sees every Loop. Any other User sees the Loops they saved and the ones an admin saved, on the videos they can see. Another User's Loops never show, and no count includes them.
+
 ![Loops, with one Loop on the wall](../../../assets/screens/library-loops.jpg)
 
 ## Save a Loop

@@ -22,6 +22,67 @@ class SetupRequest(Wire):
 class LoginRequest(Wire):
     username: str = _Username
     password: str = _Password
+    #: Six digits from an authenticator app, or a backup code, where one is asked for.
+    code: str | None = Field(default=None, max_length=32)
+
+
+class AgainRequest(Wire):
+    """The caller's own password, given again on a live session."""
+
+    password: str = _Password
+
+
+class CodesResponse(Wire):
+    on: bool
+    backup_codes_left: int
+
+
+class CodeOfferResponse(Wire):
+    """What an authenticator app scans, and the same to type by hand."""
+
+    address: str
+    typed: str
+
+
+class CodesTurnOnRequest(Wire):
+    password: str = _Password
+    code: str = Field(min_length=1, max_length=32)
+
+
+class BackupCodesResponse(Wire):
+    """The only clear copy of the backup codes."""
+
+    codes: list[str]
+
+
+class SignedInResponse(Wire):
+    """One place the caller is signed in."""
+
+    id: str
+    kind: str
+    since: int
+    last_seen: int
+    current: bool
+
+
+class InviteResponse(Wire):
+    """The only clear copy of a link's token."""
+
+    token: str
+    expires_at: int
+
+
+class InviteLookRequest(Wire):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class InviteLookResponse(Wire):
+    username: str
+
+
+class InviteAcceptRequest(Wire):
+    token: str = Field(min_length=1, max_length=128)
+    password: str = _Password
 
 
 class UnlockSecretsRequest(Wire):
@@ -90,6 +151,8 @@ class UserResponse(Wire):
     role: str
     disabled: bool
     created_at: int
+    #: How many devices are signed in as them now.
+    signed_in: int = 0
 
 
 class GeneratedUserResponse(Wire):
@@ -109,6 +172,9 @@ class ViewerResponse(Wire):
     can_save_to_device: bool
     secrets_locked: bool = False
     pin_unlock_offered: bool = False
+    #: Reached from off the local network, where some things ask more or are refused.
+    outside: bool = False
+    may_change_sign_in: bool = True
     locked: bool = False
     zone: str | None = Field(default_factory=zone_name)
     boot: str | None = None

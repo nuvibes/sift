@@ -36,6 +36,7 @@ from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_HERE as KEPT_FROM_SW
 from sift.kernel.access.filter_parts import KEPT_LOCAL_FILES as KEPT_LOCAL_FILES
 from sift.kernel.access.filter_parts import KEPT_LOCAL_HERE as KEPT_LOCAL_HERE
 from sift.kernel.access.filter_parts import ConstraintError as ConstraintError
+from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.tag_tree import TAGS_UNDER
 from sift.kernel.content.user_state import RESUMING
@@ -313,9 +314,11 @@ PREDICATES: dict[str, str] = {
         for name, (link, _) in PRESENCE_LINKS.items()
     },
     # No `loops:` value filter: a loop is a piece of the file, not a thing it is in.
-    "has_loops": "EXISTS (SELECT 1 FROM loops lp WHERE lp.asset_id = a.id)",
+    "has_loops": (
+        f"EXISTS (SELECT 1 FROM loops lp WHERE lp.asset_id = a.id AND {loop_shown('lp')})"  # noqa: S608
+    ),
     # The same files as a list read once, so a read of them costs the Loops, not the library.
-    "looped": "a.id IN (SELECT lp.asset_id FROM loops lp)",
+    "looped": f"a.id IN (SELECT lp.asset_id FROM loops lp WHERE {loop_shown('lp')})",  # noqa: S608
     # A face nobody named, outside a group somebody set aside: dismissed work must not come back.
     "has_unnamed_face": (
         "EXISTS (SELECT 1 FROM face_tracks ft"

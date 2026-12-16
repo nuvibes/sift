@@ -10,6 +10,7 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
+from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.tests import replay
 
 pytestmark = pytest.mark.integration
@@ -234,3 +235,44 @@ async def test_a_fingerprint_pass_whose_videos_come_first_is_priced_by_kind(
     at, (low, high) = windows[0]
     first = round((max(low, 60) * high) ** 0.5 / (end - at), 2)
     assert (held, len(windows), first) == FINGERPRINTED[counted]
+
+
+#: The shape of a rescan of a share whose work was archives found as they were: this many of them,
+#: settled at about this many a second, no file arriving and so no task finishing.
+UNCHANGED_ARCHIVES, ARCHIVES_A_SECOND = 1_649, 4.1
+
+
+def _archives_settled() -> replay.Recording:
+    """The walk counted, then its archives settled at a steady pace, its count falling each page."""
+    took = UNCHANGED_ARCHIVES / ARCHIVES_A_SECOND
+    jobs = [
+        replay.Job("scan_count", "", 0.0, 0.0, 30.0, True),
+        replay.Job("scan", "", 0.0, 30.0, 30.0 + took, True),
+    ]
+    marks = [
+        ("unread", 30.0 + at, max(0, round(UNCHANGED_ARCHIVES - at * ARCHIVES_A_SECOND)))
+        for at in range(0, int(took) + 1, 10)
+    ]
+    return replay.Recording(jobs, marks)
+
+
+async def test_a_walk_settling_unchanged_archives_says_its_time_by_its_falling_count(
+    temp_db: Database,
+) -> None:
+    """No file of it is read, so no task finishes and nothing prices it: once its files left
+    have fallen a minute it says a range from that fall, which holds when it really ends, and
+    never that it has stopped."""
+    record = _archives_settled()
+    said = await replay.replay(record, temp_db, workers=23, pool_bound=lambda _at: False)
+    end = 30.0 + UNCHANGED_ARCHIVES / ARCHIVES_A_SECOND
+    scan = [one for one in said if one.family == "scan" and one.at < end - 30]
+    assert scan, "the walk's row was never said"
+    assert not any(one.unknown == pooled.STALLED for one in scan)
+    windows = [(one.at, one.quick, one.slow) for one in scan if one.quick is not None]
+    # Said once it would otherwise have stopped, two minutes into the run with no task finished.
+    assert windows[0][0] <= 30.0 + time_left.STALLED_AFTER
+    held = sum(
+        quick is not None and slow is not None and quick - 60 <= end - at <= slow + 60
+        for at, quick, slow in windows
+    )
+    assert held == len(windows)

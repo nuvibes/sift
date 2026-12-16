@@ -15,6 +15,9 @@ from typing import Any
 _KILL_ON_JOB_CLOSE = 0x2000
 #: The same flags: hold everything in the job, together, to `JobMemoryLimit` bytes of commit.
 _JOB_MEMORY = 0x200
+#: The same flags: no more than `ActiveProcessLimit` processes in the job, so a decoder that
+#: starts nothing of its own cannot start anything.
+_ACTIVE_PROCESS = 0x8
 #: The information class `SetInformationJobObject` is told it is being handed.
 _EXTENDED_LIMIT_INFORMATION = 9
 #: The information class that ties a job to a completion port, which is how a breach is heard.
@@ -25,9 +28,9 @@ _MESSAGE_JOB_MEMORY_LIMIT = 10
 _NO_MEMORY_STATUS = 0xC0000017
 
 
-def _kill_on_close_limits(memory_limit: int | None = None) -> Any:
+def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None = None) -> Any:
     """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION` with `KILL_ON_JOB_CLOSE` set, and the memory limit
-    with it when there is one."""
+    and the most processes the job may hold at once with it when there are such."""
     import ctypes
     from ctypes import wintypes
 
@@ -72,6 +75,9 @@ def _kill_on_close_limits(memory_limit: int | None = None) -> Any:
     if memory_limit is not None:
         limits.BasicLimitInformation.LimitFlags |= _JOB_MEMORY
         limits.JobMemoryLimit = memory_limit
+    if processes is not None:
+        limits.BasicLimitInformation.LimitFlags |= _ACTIVE_PROCESS
+        limits.BasicLimitInformation.ActiveProcessLimit = processes
     return limits
 
 

@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
-from sift.kernel.settings_registry import register_setting
+from typing import Any
+
+from sift.kernel.front_door import PUBLIC_ADDRESS_KEY, host_from
+from sift.kernel.settings_registry import SettingError, register_setting
 from sift.kernel.where import HIDE_ACCOUNT_NAME_KEY
 from sift.slices.settings_hub import schema
 from sift.slices.settings_hub.router import router
@@ -29,6 +32,48 @@ register_setting(
         "This isn't a lock. A file a guest plays is sent to them whole, so share only what "
         "you're comfortable with a guest keeping."
     ),
+)
+
+register_setting(
+    key="guests.can_change_sign_in",
+    scope="app",
+    default=True,
+    section="Privacy and Security",
+    label="Guests can change their own sign-in",
+    help=(
+        "A guest can change their username, password and PIN, and turn on sign-in codes. Turn it "
+        "off if several people use one guest, so none can lock out the rest."
+    ),
+)
+
+
+def _public_address(value: Any) -> str:
+    """Nothing, or a host name; the scheme a person pasted with it is dropped."""
+    if not isinstance(value, str):
+        raise SettingError("expected text")
+    if not value.strip():
+        return ""
+    host = host_from(value)
+    if host is None:
+        raise SettingError("Type a web address, such as sift.example.com.")
+    return host
+
+
+register_setting(
+    key=PUBLIC_ADDRESS_KEY,
+    scope="app",
+    default="",
+    section="Privacy and Security",
+    label="Public address",
+    help=(
+        "The web address people outside your network use to reach Sift, such as "
+        "sift.example.com. Sift answers nobody outside your network while this is empty."
+    ),
+    disclosure=(
+        "It must be served over HTTPS, by a tunnel or a proxy you set up. From outside, an admin "
+        "needs a sign-in code, and nobody can change what reaches the computer Sift runs on."
+    ),
+    validator=_public_address,
 )
 
 # Only an admin sees a full path; the name is removed on the server, never just blurred.

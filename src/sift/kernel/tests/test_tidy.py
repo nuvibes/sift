@@ -9,9 +9,11 @@ only checked the count went down.
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -286,6 +288,36 @@ async def test_a_file_no_row_names_is_counted_and_removed(resources: Resources) 
 
     assert await LeftoverDerivatives(resources).run() == 1
     assert not stray.exists()
+
+
+async def test_the_cache_is_compared_off_the_event_loop(
+    resources: Resources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every request waits while the loop is busy, and a large cache takes seconds to compare."""
+    compared_on: list[int] = []
+    real = tidy.unrecorded
+
+    def watched(*given: Any) -> list[Path]:
+        compared_on.append(threading.get_ident())
+        return real(*given)
+
+    monkeypatch.setattr(tidy, "unrecorded", watched)
+    await LeftoverDerivatives(resources).survey()
+    assert compared_on and threading.get_ident() not in compared_on
+
+
+def test_only_what_is_plainly_in_the_cache_and_unnamed_is_found(tmp_path: Path) -> None:
+    cache, apart = tmp_path / "cache", tmp_path / "cache" / "transcode"
+    stray = cache / "ab" / "stray.jpg"
+    files = [
+        stray,
+        cache / "ab" / "named.jpg",
+        cache / "its-own.json",
+        apart / "ab" / "one.ts",
+        tmp_path / "cache-beside" / "ab" / "other.jpg",
+        tmp_path / "data" / "sift.sqlite3",
+    ]
+    assert tidy.unrecorded(files, cache, {"ab/named.jpg"}, apart) == [stray]
 
 
 class _Switch:

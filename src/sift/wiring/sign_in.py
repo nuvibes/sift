@@ -9,10 +9,11 @@ from concurrent.futures import Future
 from fastapi import FastAPI
 
 from sift.kernel.config import Settings
+from sift.kernel.front_door import FRONT_DOOR, PUBLIC_ADDRESS_KEY, FrontDoor
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue
 from sift.kernel.tunnels import TunnelStore
-from sift.kernel.wiring import provide
+from sift.kernel.wiring import part_of_app_or_none, provide
 from sift.slices import auth, settings_hub, vault
 from sift.wiring.built import Storage
 
@@ -82,3 +83,12 @@ def build_auth(
             on_key_available=tunnels.start_enabled,
         ),
     )
+
+
+async def open_front_door(app: FastAPI, hub: settings_hub.SettingsService) -> None:
+    """Answer the public address an admin named, at a start and whenever it changes."""
+    door = part_of_app_or_none(app, FRONT_DOOR)
+    if door is None:
+        door = FrontDoor()
+        provide(app, FRONT_DOOR, door)
+    door.host = str(await hub.get_app(PUBLIC_ADDRESS_KEY))

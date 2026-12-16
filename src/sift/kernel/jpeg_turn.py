@@ -8,7 +8,8 @@ and the two agree. Where they do not, the file a person opens is drawn one way a
 Sift makes of it (the tile, the faces, the size the grid lays it out at) the other.
 
 Such a file is read through a copy of itself with every Exif block but the first taken out (see
-`kernel.media.resolve_decodable`): the same bytes otherwise, so ffmpeg draws what the browser draws.
+`kernel.media.resolve_decodable`): the same bytes otherwise, so ffmpeg draws what the browser draws,
+less any place, since the copy is also what a browser that cannot draw the original is sent.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sift.kernel import lanes
+from sift.kernel import lanes, places
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
@@ -202,6 +203,12 @@ async def _read_in_lane(path: Path, limit: int = -1) -> bytes:
 
 def _write(data: bytes, built: Path) -> int:
     copy = as_the_browser_reads(data)
+    # The copy is served as the file's rendition, so the place the first block holds goes too.
+    try:
+        copy = places.without_places(copy) or copy
+    except places.CannotRemovePlaces:
+        # Kept for the decoders; `serving.serve_file` refuses to send it.
+        log.info("jpeg_turn.place_kept", reason="unreadable")
     built.write_bytes(copy)
     return len(copy)
 

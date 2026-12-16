@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import deque
 from collections.abc import Collection, Iterable, Mapping
 from functools import partial
 from itertools import pairwise
@@ -84,6 +85,30 @@ POOL_HELD = [False]
 SETTLE_AFTER = 120.0
 #: When each pass with work first had a figure (`time.monotonic`).
 FIRST_PRICED: dict[Family, float] = {}
+
+
+#: The read's files left as each pricing saw them, oldest first, and when they last fell: a walk
+#: settling files with nothing in them to read (an archive found as it was) finishes no task, and
+#: the fall of what it has left is then its only pace.
+READ_LEFT: deque[tuple[float, float]] = deque()
+READ_FELL = [-math.inf]
+
+
+def _read_falling(files: float, now: float) -> float | None:
+    """The files a second the read's files left fell over its newest `RATE_OVER` seconds, or None
+    under a minute of it, with none fallen, or with none fallen for `STALLED_AFTER`. A count that
+    rose (a walk counted or a file arrived) starts it again."""
+    if files <= 0 or (READ_LEFT and files > READ_LEFT[-1][1]):
+        READ_LEFT.clear()
+    if READ_LEFT and files < READ_LEFT[-1][1]:
+        READ_FELL[0] = now
+    READ_LEFT.append((now, files))
+    while len(READ_LEFT) > 2 and now - READ_LEFT[1][0] >= time_left.RATE_OVER:
+        READ_LEFT.popleft()
+    began, first = READ_LEFT[0]
+    if now - began < 60 or first <= files or now - READ_FELL[0] >= time_left.STALLED_AFTER:
+        return None
+    return (first - files) / (now - began)
 
 
 def _at_its_cost(ledger: Ledger, family: Family, priced: Priced, tasks: float) -> float:
@@ -599,6 +624,20 @@ async def say(
         )
 
 
+def _said_stalled(row: FamilyOfWork) -> FamilyOfWork:
+    return row.model_copy(
+        update={"quick_seconds": None, "slow_seconds": None, "time_unknown": STALLED}
+    )
+
+
+def _settling(ledger: Ledger, left: float) -> float | None:
+    """Files a second the read settles while not one of its tasks finishes: files with nothing in
+    them to read. It has not stopped, and that fall is its pace. None where it is not so."""
+    falling = _read_falling(left, time.monotonic())
+    still = (ledger.stopped_for(Family.SCAN) or 0.0) >= time_left.STALLED_AFTER
+    return falling if still else None
+
+
 async def priced_together(
     answer: dict[str, FamilyOfWork],
     work: Mapping[str, KindOfWork],
@@ -616,16 +655,16 @@ async def priced_together(
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
     own, `standing` files wait for their task. While a walk is `counting`, each time is the least
     the files counted so far take. What each row was priced from goes in `figures`, for `say`.
-    `recount`, given while the count of what waits is older than a run's end: until it lands
-    again a row keeps the range it showed, or says what a row with no range says, unscored."""
+    `recount` is given while the count is older than a run's end: a row then keeps what it showed."""
     figures = {} if figures is None else figures
-    families = [one for one in LONG_PASSES if one.value in answer]
-    rows = {one: answer[one.value] for one in families}
+    rows = {one: answer[one.value] for one in LONG_PASSES if one.value in answer}
     stopped = _all_stopped(rows, ledger)
     prices = _carried_prices(ledger.prices(), rows, work, kinds)
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
     own, passes, queued = _own_work(rows, work, kinds, standing)
     read = _left([PROBE], work, kinds) if reading else {}
+    if (settling := _settling(ledger, sum(read.values()))) is not None:
+        stopped.discard(Family.SCAN)
     read_pace = _pace(ledger, Family.SCAN, time_left.work(read, prices))
     read_bytes, bytes_pace, files_pace = _read_in_bytes(ledger, unread, read_pace, read, prices)
     job = Import(
@@ -641,15 +680,17 @@ async def priced_together(
         files_pace=files_pace,
     )
     read_seconds = time_left.read_seconds(job) if reading and Family.SCAN not in stopped else None
-    # A kind nothing has priced yet is left out: what the rest takes is the least the pass can.
+    if read_seconds is None and settling is not None and not counting:
+        read_seconds = sum(read.values()) / settling
+    # A kind nothing has priced yet is left out: the rest is the least the pass takes.
     priced = {family: time_left.priced_part(mine, prices) for family, mine in own.items()}
     after = {**prices, **_carried_prices(ledger.prices(alone=True), rows, work, kinds)}
     by_itself = {family: time_left.priced_part(mine, after)[0] for family, mine in own.items()}
-    items = {family: sum(mine.values()) for family, mine in own.items()}
     spare = pool_bound and _spare(rows, workers)
     tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
-    price = partial(price, counting=counting, alone=by_itself, items=items, spare=spare)
+    price = partial(price, counting=counting, alone=by_itself, spare=spare)
+    price = partial(price, items={family: sum(mine.values()) for family, mine in own.items()})
     figs: dict[Family, Priced] = {}
     for family, row in rows.items():
         types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
@@ -662,9 +703,7 @@ async def priced_together(
         said = figs[family]
         if family in stopped:
             _STEADY.forget(family)
-            answer[family.value] = row.model_copy(
-                update={"quick_seconds": None, "slow_seconds": None, "time_unknown": STALLED}
-            )
+            answer[family.value] = _said_stalled(row)
             figures[family.value] = said
             continue
         unqueued = min(row.waiting, row.outstanding) <= 0

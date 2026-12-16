@@ -31,6 +31,8 @@ export const DOOR_WORDS = {
 	heading: 'Sign in',
 	username: 'Username',
 	password: 'Password',
+	code: 'Code',
+	codeHelp: 'From your authenticator app, or one of your backup codes.',
 	action: 'Sign in',
 	starting: `Starting Sift${ELLIPSIS}`,
 	refused: 'Incorrect username or password.',
@@ -41,8 +43,22 @@ export const DOOR_WORDS = {
 /** What a press waits in: the server starting, or the server checking it. */
 export type DoorState = 'starting' | 'checking';
 
-/** The answer to a press: nothing more to do, or the sentence to show under the fields. */
-export type DoorAnswer = { ok: true } | { ok: false; problem: string };
+/** The answer to a press: nothing more to do, or the sentence to show under the fields, with
+ *  `code` when the server asks for a code as well. */
+export type DoorAnswer = { ok: true } | { ok: false; problem: string; code?: true };
+
+/** What was typed: the pair, and the code once the server has asked for one. */
+export interface Typed {
+	username: string;
+	password: string;
+	code?: string;
+}
+
+/** The header a server's 401 carries when the pair was right and a code is needed too. */
+export const CODE_ASKED_HEADER = 'sift-code';
+
+/* Six digits, or a ten-character backup code, with room for spaces and dashes typed with them. */
+const MOST_CODE = 32;
 
 /* The longest either field may be: far past any real one, and short enough that a page cannot
  * hand the shell a megabyte. */
@@ -68,7 +84,8 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#a4acbc}
 input{font:inherit;color:#eef1f6;background:#0a0b10;border:1px solid #333a4b;border-radius:10px;padding:9px 12px;outline:none}
 input:focus{border-color:#4d87fe;box-shadow:0 0 0 1px #4d87fe}
 .problem{margin:0;color:#ff8a8a;font-size:14px}
-.problem:empty{display:none}
+.problem:empty,[hidden]{display:none}
+.help{font-size:12px}
 button{font:inherit;font-weight:600;color:#fff;background:#2563eb;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
 button:hover{background:#3b78f0}
 button[aria-busy="true"]{opacity:.75;cursor:progress}
@@ -84,6 +101,7 @@ function form(): string {
 		`<form class="card" id="door" method="post" autocomplete="on">${LOGO}<h1>${w.heading}</h1>` +
 		`<label>${w.username}<input id="door-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required maxlength="${MOST_TYPED}"></label>` +
 		`<label>${w.password}<input id="door-password" name="password" type="password" autocomplete="current-password" required maxlength="${MOST_TYPED}"></label>` +
+		`<label id="door-code-row" hidden>${w.code}<input id="door-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="${MOST_CODE}"><span class="help">${w.codeHelp}</span></label>` +
 		`<p class="problem" id="door-problem" role="alert"></p>` +
 		`<button id="door-action" type="submit" data-action="${w.action}" data-starting="${w.starting}">${w.action}</button>` +
 		`</form>`
@@ -205,7 +223,7 @@ export function cookieFrom(origin: string, line: string, now: number): CookiesSe
  *  window's pages read, as the page's own sign-in would have. */
 export async function postSignIn(
 	origin: string,
-	typed: { username: string; password: string },
+	typed: Typed,
 	jar: Jar,
 	send: typeof fetch = fetch,
 	now: () => number = Date.now
@@ -221,7 +239,11 @@ export async function postSignIn(
 				'sift-client': 'app',
 				...(device === undefined ? {} : { cookie: `sift_device=${device}` })
 			},
-			body: JSON.stringify({ username: typed.username, password: typed.password }),
+			body: JSON.stringify({
+				username: typed.username,
+				password: typed.password,
+				...(typed.code === undefined ? {} : { code: typed.code })
+			}),
 			signal: AbortSignal.timeout(30_000)
 		});
 	} catch {
@@ -234,13 +256,21 @@ export async function postSignIn(
 		}
 		return { ok: true };
 	}
-	if (response.status === 429) {
+	const detail = async (): Promise<string | null> => {
 		const said = (await response.json().catch(() => null)) as { detail?: unknown } | null;
-		return { ok: false, problem: typeof said?.detail === 'string' ? said.detail : DOOR_WORDS.busy };
+		return typeof said?.detail === 'string' ? said.detail : null;
+	};
+	if (response.status === 429) return { ok: false, problem: (await detail()) ?? DOOR_WORDS.busy };
+	/* The pair was right and a code is wanted: asked for first, and a wrong one says why. */
+	if (response.status === 401 && response.headers.get(CODE_ASKED_HEADER) === 'asked') {
+		const problem = typed.code === undefined ? '' : ((await detail()) ?? DOOR_WORDS.refused);
+		return { ok: false, problem, code: true };
 	}
 	if (response.status === 401 || response.status === 422) {
 		return { ok: false, problem: DOOR_WORDS.refused };
 	}
+	/* A sign-in refused from where it was made (403), with the server's own reason. */
+	if (response.status === 403) return { ok: false, problem: (await detail()) ?? DOOR_WORDS.refused };
 	return { ok: false, problem: DOOR_WORDS.unreached };
 }
 
@@ -279,12 +309,12 @@ export class Door {
 
 	/** The page's press. Held while the server starts, then checked; the answer is the page's. A
 	 *  second press while one is out is answered with the first one's answer. */
-	press(typed: { username: string; password: string }): Promise<DoorAnswer> {
+	press(typed: Typed): Promise<DoorAnswer> {
 		this.inflight ??= this.check(typed).finally(() => (this.inflight = null));
 		return this.inflight;
 	}
 
-	private async check(typed: { username: string; password: string }): Promise<DoorAnswer> {
+	private async check(typed: Typed): Promise<DoorAnswer> {
 		const origin = this.origin ?? (await this.untilReady());
 		this.tell('checking');
 		const answer = await postSignIn(origin, typed, this.jar, this.send);
@@ -314,11 +344,13 @@ export class Door {
 	}
 }
 
-/** A press as the page sent it: two strings of a sane length, or null. */
-export function typedFrom(username: unknown, password: unknown): { username: string; password: string } | null {
+/** A press as the page sent it: two strings of a sane length and maybe a code, or null. */
+export function typedFrom(username: unknown, password: unknown, code?: unknown): Typed | null {
 	if (typeof username !== 'string' || typeof password !== 'string') return null;
 	if (username.length > MOST_TYPED || password.length > MOST_TYPED) return null;
-	return { username, password };
+	if (code === undefined) return { username, password };
+	if (typeof code !== 'string' || code === '' || code.length > MOST_CODE) return null;
+	return { username, password, code };
 }
 
 /** Where this start's door would ask: whether a form could be answered there at all (this copy's own
@@ -350,11 +382,11 @@ export async function throughTheDoor(origin: string, gone: Promise<void>, dataDi
 
 /** Take presses from the door's own page and from nothing else. Called once, before any window. */
 export function registerDoor(door: () => Door | null = () => open): void {
-	ipcMain.handle(DOOR_SIGN_IN, async (event, username: unknown, password: unknown): Promise<DoorAnswer> => {
+	ipcMain.handle(DOOR_SIGN_IN, async (event, username: unknown, password: unknown, code?: unknown) => {
 		const open = door();
-		const typed = typedFrom(username, password);
+		const typed = typedFrom(username, password, code);
 		if (open === null || typed === null || event.sender !== open.page()) {
-			return { ok: false, problem: DOOR_WORDS.unreached };
+			return { ok: false, problem: DOOR_WORDS.unreached } satisfies DoorAnswer;
 		}
 		return open.press(typed);
 	});

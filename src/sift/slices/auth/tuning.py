@@ -35,6 +35,15 @@ LOGIN_TARPIT_MAX_KEYS = 4096
 MAX_RENAMES_PER_WINDOW = 3
 RENAME_WINDOW_SECONDS = 24 * 60 * 60
 
+#: About 480 tries a day, against a million codes of which three are good at any moment.
+MAX_CODE_ATTEMPTS = 5
+CODE_LOCKOUT_SECONDS = 900
+
+
+PROVED_SECONDS = 600
+
+INVITE_SECONDS = 7 * 24 * 60 * 60
+
 MAX_PIN_ATTEMPTS = 5
 PIN_LOCKOUT_SECONDS = 300
 

@@ -47,7 +47,7 @@ from sift.slices.library_roots.canceling import (
 from sift.slices.library_roots.catch_up import _differences, _folders_that_moved
 from sift.slices.library_roots.moved_folders import _reconcile_folders
 from sift.slices.library_roots.scan_plan import count_to_read, kind_by_name, size_said
-from sift.slices.library_roots.service import LibraryService
+from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import (
     _folder_for,
     _forget_gone_refusals,
@@ -277,6 +277,7 @@ class _ScanPass:
         self.found = walk.files
         self.taken_in: list[str] = []
         self.refusals: dict[str, tuple[int, int]] = {}
+        self.whole: dict[str, TakenWhole] = {}
         self.folders: dict[str, str] = {}
         self.decided: list[tuple[Walked, str, Verdict]] = []
         self.to_probe: list[str] = []
@@ -347,6 +348,7 @@ class _ScanPass:
         # will read.
         context = self.context
         self.refusals = await self.service.rejections_of_root(self.root_id)
+        self.whole = await self.service.archives_taken_whole(self.root_id)
         earlier = await self.earlier_plan()
         reading = 0
         for item in self.found:
@@ -378,6 +380,7 @@ class _ScanPass:
                     service=self.service,
                     context=context,
                     refused=self.refusals,
+                    whole=self.whole,
                 )
             if step is not None and step.verdict == Verdict.READ and not verdict.reads:
                 # Taken in by that claim after its last checkpoint, so owed its index entry, and
@@ -429,7 +432,7 @@ class _ScanPass:
         archives: set[str] = set()
         for rel_path, verdict in self.settled_before:
             self.opened += verdict.reads
-            if verdict is Verdict.ARCHIVE:
+            if verdict in (Verdict.ARCHIVE, Verdict.ARCHIVE_UNCHANGED):
                 archives.add(rel_path)
             else:
                 self.seen.add(rel_path)
@@ -546,6 +549,7 @@ class _ScanPass:
                         to_check=self.to_check,
                         folders=self.folders,
                         refused=self.refusals,
+                        whole=self.whole,
                     )
                     self.opened += verdict.reads
             except UnansweredFolder as quiet:

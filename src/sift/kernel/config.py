@@ -93,6 +93,18 @@ def _vendor_directories() -> list[Path]:
     return [parent / "vendor" / "bin" for parent in here.parents[:_VENDOR_SEARCH_DEPTH]]
 
 
+#: How far above this file a source checkout's root is: `src/sift/kernel/config.py`.
+_CHECKOUT_DEPTH = 3
+
+
+def checkout_dotenv(here: Path | None = None) -> Path | None:
+    """The `.env` file at the root of the source checkout Sift runs from, or None for an installed
+    application. Never the working directory: whoever chooses where Sift starts would otherwise
+    choose its settings, the programs it runs among them."""
+    root = (here or Path(__file__).resolve()).parents[_CHECKOUT_DEPTH]
+    return root / ".env" if (root / "pyproject.toml").is_file() else None
+
+
 def vendored_tool(name: str) -> str:
     """The tool the application ships when it is there; otherwise the machine's own by name."""
     if not _WINDOWS:
@@ -150,7 +162,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="SIFT_",
-        env_file=".env",
+        env_file=checkout_dotenv(),
         env_file_encoding="utf-8",
         extra="forbid",
     )

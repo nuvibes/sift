@@ -44,22 +44,29 @@ export function wireDoor(doc: Document, ipc: DoorIpc): void {
 			const username = field('door-username')?.value ?? '';
 			const password = field('door-password')?.value ?? '';
 			if (username === '' || password === '') return;
+			/* Sent only once the server has asked for it, which is when its row is shown. */
+			const row = doc.getElementById('door-code-row');
+			const asked = row !== null && !row.hidden;
+			const code = asked ? (field('door-code')?.value ?? '').trim() : '';
+			if (asked && code === '') return;
 			const problem = doc.getElementById('door-problem');
 			busy = true;
 			if (problem !== null) problem.textContent = '';
 			button('action', true);
-			const done = (said: string): void => {
+			const done = (said: string, codeAsked = false): void => {
 				busy = false;
 				button('action', false);
 				if (problem !== null) problem.textContent = said;
-				field('door-password')?.focus();
+				if (codeAsked && row !== null) row.hidden = false;
+				field(codeAsked ? 'door-code' : 'door-password')?.focus();
 			};
-			ipc.invoke(DOOR_SIGN_IN, username, password).then(
+			const sent = asked ? [username, password, code] : [username, password];
+			ipc.invoke(DOOR_SIGN_IN, ...sent).then(
 				(answer) => {
-					const told = answer as { ok?: unknown; problem?: unknown } | null;
+					const told = answer as { ok?: unknown; problem?: unknown; code?: unknown } | null;
 					/* Signed in: the library loads over this page, which stays busy until then. */
 					if (told?.ok === true) return;
-					done(typeof told?.problem === 'string' ? told.problem : '');
+					done(typeof told?.problem === 'string' ? told.problem : '', told?.code === true);
 				},
 				() => done('')
 			);

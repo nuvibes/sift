@@ -13,6 +13,7 @@ from sift.kernel.archives import ArchiveRefused
 from sift.kernel.archives import inspect as inspect_archive
 from sift.kernel.content import (
     ROOT_REL_PATH,
+    LocationStatus,
     Root,
     subtree_prefix,
 )
@@ -62,7 +63,8 @@ class ScanPlan:
     changed: int = 0
     #: Files marked missing whose bytes are back as they were: marked present, not read.
     returned: int = 0
-    #: Archives it would look inside, which it does on every pass.
+    #: Archives it would look inside: new, changed, or not settled since they were last taken in
+    #: whole. One as it was then is claimed from the rows and not opened.
     archives: int = 0
     #: Files it would mark missing.
     missing: int = 0
@@ -88,6 +90,7 @@ async def plan_scan(
     moves = NO_MOVES if folders is None else folders.moves
     recorded = {one.rel_path for one in await rows.library.folders_in_root(root.id)}
     refusals = await service.rejections_of_root(root.id)
+    whole = await service.archives_taken_whole(root.id)
 
     new = changed = returned = archives = 0
     reading: list[PlannedRead] = []
@@ -103,12 +106,21 @@ async def plan_scan(
             context=rows,
             refused=refusals,
             moves=moves,
+            whole=whole,
         )
         recorded_at = moves.before(item.rel_path)
         if verdict is Verdict.ARCHIVE:
             archives += 1
             if refusals.get(recorded_at) != (item.size, item.mtime_ns):
                 seen |= await asyncio.to_thread(_claimed_inside, item)
+        elif verdict is Verdict.ARCHIVE_UNCHANGED:
+            # What the take-in claims from the rows, at the path the walk saw the archive at.
+            under = len(recorded_at)
+            seen |= {
+                item.rel_path + one.rel_path[under:]
+                for one in await rows.content.known_in_archive(root.id, recorded_at)
+                if one.status == LocationStatus.PRESENT.value
+            }
         else:
             seen.add(item.rel_path)
         if verdict is Verdict.RETURNED:
@@ -199,6 +211,7 @@ async def count_to_read(
     )
     moves = NO_MOVES if folders is None else folders.moves
     refusals = await service.rejections_of_root(root.id)
+    whole = await service.archives_taken_whole(root.id)
     kinds: dict[str, int] = {}
     size = 0
     for item in walk.files:
@@ -210,6 +223,7 @@ async def count_to_read(
             context=rows,
             refused=refusals,
             moves=moves,
+            whole=whole,
         )
         if verdict.reads:
             kind = kind_by_name(item, verdict)

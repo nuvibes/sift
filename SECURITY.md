@@ -54,9 +54,9 @@ Anything that lets one person reach what their sign-in may not, or reach the com
 - An admin changing the library or its settings. That's what the admin role is for.
 - Denial of service by asking Sift for a lot of work it was built to do, such as a large scan or a
   long transcode.
-- An attack that needs an attacker already on the computer, or already holding a User's password.
-- A flood of sign-in attempts against a Sift exposed to the internet with no rate limit at the
-  proxy. The limit is part of running Sift that way (see below).
+- An attack that needs an attacker already on the computer, or already holding an admin's password
+  and sign-in code. What a guest can reach beyond what was shared with them is always in scope.
+- A flood large enough to fill the network or the proxy in front of Sift.
 - A scanner's finding with no working attack behind it.
 
 ## How Sift is meant to be run
@@ -65,25 +65,31 @@ Anything that lets one person reach what their sign-in may not, or reach the com
   turns on **Share this library on my network**, which serves plain HTTP to that network.
 - **Changing your files only when asked.** A scan only reads. Moving, renaming and deleting are
   presses a person confirms.
-- **Behind a reverse proxy when it faces the internet.** The proxy, on the same computer, does two
-  things Sift can't do from inside: it serves Sift over HTTPS, and it rate-limits sign-in by the
-  caller's real address.
+- **Behind a tunnel or a proxy when it faces the internet.** Sift answers nothing from outside its
+  network until an admin names its public address, and then only that address, over HTTPS.
 
-Checking a password runs a deliberately slow hash, so a flood of sign-ins slows everybody's. Sift
-already delays repeated wrong guesses on one name and runs only a few hashes at the same time. The proxy
-limit stops the flood itself. A minimal nginx example:
+From outside, Sift itself:
+
+- limits sign-ins by the caller's address and for all callers together, before a password is checked
+- refuses an admin who has no sign-in code from an authenticator app, and asks for it otherwise
+- asks an admin for the password again before anybody is let in, shown more, or files are deleted
+- refuses everything that reaches the computer: folders, backups, tunnels, keys, logs and settings
+  for the whole of Sift
+
+The proxy runs on the same computer. It has to pass on the caller's address, or every caller shares
+one limit. A minimal nginx example:
 
 ```nginx
-limit_req_zone $binary_remote_addr zone=sift_auth:10m rate=5r/s;
-
-location /api/auth/ {
-    limit_req zone=sift_auth burst=10 nodelay;
+location / {
     proxy_pass http://127.0.0.1:5171;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
 }
 ```
-
-The proxy sends `X-Forwarded-Proto: https`, so Sift marks the session cookie Secure.
 
 ## Saved Cookies and a forgotten password
 
