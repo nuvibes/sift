@@ -117,6 +117,12 @@ def test_a_guest_changes_the_password_the_admin_chose(client: TestClient) -> Non
     the guest's own decision, made with the password they already have."""
     _admin(client)
     _make_guest(client)
+    allowed = client.put(
+        "/api/settings",
+        json={"values": {"guests.can_change_sign_in": True}},
+        headers=_csrf(client),
+    )
+    assert allowed.is_success, allowed.text
     _sign_in(client, "sam", GUEST_PASSWORD)
 
     changed = client.post(

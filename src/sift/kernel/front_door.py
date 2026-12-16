@@ -212,6 +212,19 @@ def reach_of(method: str, path: str) -> Reach:
     return Reach.OPEN if _under(path, _OPEN_WRITES) else Reach.ASKS
 
 
+def address_outside(connection: HTTPConnection) -> str:
+    """Who is asking, where a proxy on another machine of this network carries the request: the
+    address the proxy itself added, last in the list, as anything before it is the caller's word.
+    The server reads a proxy on this computer by itself. Only ever tells callers apart: it opens
+    nothing."""
+    said = connection.client.host if connection.client is not None else ""
+    if reached_over_the_local_network(said, ()):
+        added = _header(connection.headers, "x-forwarded-for").rpartition(",")[2].strip()
+        if _is_an_address(added):
+            return added
+    return said
+
+
 # --- how fast --------------------------------------------------------------------------------
 
 
@@ -260,6 +273,9 @@ SIGN_IN_PER_SECOND, SIGN_IN_BURST = 0.2, 12
 SIGN_IN_ALL_PER_SECOND, SIGN_IN_ALL_BURST = 2.0, 60
 #: A wall of pictures is a few hundred requests in a second or two.
 CALLER_PER_SECOND, CALLER_BURST = 60.0, 1_200
+#: Writes: several players reporting where they are, and a person's own presses, with room. Each can
+#: keep a row for good, so nobody outside may write as fast as a wall reads.
+WRITES_PER_SECOND, WRITES_BURST = 5.0, 300
 #: Requests one caller may have open together: streams, walls and sockets of a few windows.
 CALLER_OPEN = 96
 
@@ -287,6 +303,9 @@ class FrontDoor:
     everything: Pace = field(
         default_factory=lambda: Pace(per_second=CALLER_PER_SECOND, burst=CALLER_BURST)
     )
+    writes: Pace = field(
+        default_factory=lambda: Pace(per_second=WRITES_PER_SECOND, burst=WRITES_BURST)
+    )
     open_now: dict[str, int] = field(default_factory=dict)
     #: For this run only, so what is kept about a caller cannot be turned back into an address.
     _salt: bytes = field(default_factory=lambda: secrets.token_bytes(16))
@@ -294,7 +313,7 @@ class FrontDoor:
     def caller(self, connection: HTTPConnection) -> str:
         """A caller as this run knows them: a digest, never the address. An IPv6 caller is their
         /64, which is what one home is given."""
-        said = connection.client.host if connection.client is not None else ""
+        said = address_outside(connection)
         if _is_an_address(said):
             ip = ipaddress.ip_address(said)
             if ip.version == 6 and ip.ipv4_mapped is None:
@@ -377,12 +396,7 @@ class Guard:
                 security_event("door.other_origin")
                 return _plain(403, NOT_OPEN)
         caller = door.caller(connection)
-        if _under(path, _SIGN_IN):
-            waits = max(door.sign_in.wait(caller), door.sign_in_all.wait("all"))
-        elif method not in SAFE_METHODS and _under(path, (_CHECKS,)):
-            waits = door.checks.wait(caller)
-        else:
-            waits = door.everything.wait(caller)
+        waits = _wait(door, caller, method, path)
         if waits > 0:
             security_event("door.too_fast", caller=caller, signing_in=_under(path, _SIGN_IN))
             return _plain(429, TOO_FAST, retry=max(1, round(waits)))
@@ -390,6 +404,19 @@ class Guard:
             security_event("door.home_only", caller=caller)
             return _plain(403, HOME_ONLY)
         return None
+
+
+def _wait(door: FrontDoor, caller: str, method: str, path: str) -> float:
+    """How long this caller must hold off before such a request; nothing when it may go on."""
+    if _under(path, _SIGN_IN):
+        # One caller's first: a request already refused must not spend what everybody shares, or
+        # one caller asking without pause would keep the rest from signing in.
+        return door.sign_in.wait(caller) or door.sign_in_all.wait("all")
+    if method in SAFE_METHODS:
+        return door.everything.wait(caller)
+    if _under(path, (_CHECKS,)):
+        return door.checks.wait(caller)
+    return door.everything.wait(caller) or door.writes.wait(caller)
 
 
 def _plain(status: int, words: str, *, retry: int | None = None) -> JSONResponse:

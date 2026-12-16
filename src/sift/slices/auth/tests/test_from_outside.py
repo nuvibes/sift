@@ -93,6 +93,7 @@ def admin(app: TestClient) -> Person:
 @pytest.fixture
 def guest_id(admin: Person) -> str:
     made = admin.ask("POST", "/auth/users", body={"username": "visitor", "password": GUEST})
+    admin.ask("PUT", "/settings", body={"values": {"guests.can_change_sign_in": True}})
     return str(made.json()["id"])
 
 
@@ -317,6 +318,18 @@ def test_a_guest_who_turns_codes_on_is_asked_and_their_other_devices_stay_home(
     assert (
         Person(app).sign_in("visitor", GUEST, away=True, code=code_for(secret)).status_code == 200
     )
+
+
+def test_until_an_admin_allows_it_a_guest_changes_nothing_of_their_sign_in(
+    app: TestClient, admin: Person
+) -> None:
+    """Several people may share one guest, so the careful answer is the one it starts with."""
+    admin.ask("POST", "/auth/users", body={"username": "visitor", "password": GUEST})
+    guest = Person(app)
+    guest.sign_in("visitor", GUEST)
+    assert guest.ask("GET", "/auth/me").json()["may_change_sign_in"] is False
+    body = {"old_password": GUEST, "new_password": CHOSEN}
+    assert guest.ask("POST", "/auth/password", body=body).status_code == 403
 
 
 def test_nobody_sharing_a_guest_can_shut_out_the_rest(

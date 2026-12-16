@@ -59,10 +59,10 @@ This isn't a lock. A file a guest plays is sent to them whole, so share only wha
 
 ### Guests can change their own sign-in
 
-A guest can change their username, password and PIN, and turn on sign-in codes. Turn it off if several people use one guest, so none can lock out the rest.
+When this is on, a guest can change their username, password and PIN, and turn on sign-in codes. Leave it off if several people use one guest, so none can lock out the rest.
 
 - **Path**: [Settings > Privacy and Security > Guests can change their own sign-in](/settings/privacy#guests.can_change_sign_in)
-- **Default**: On
+- **Default**: Off
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="network.public_address"></a>

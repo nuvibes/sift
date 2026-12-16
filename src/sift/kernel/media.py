@@ -179,7 +179,7 @@ async def run(
     time_limit: float,
     capture: bool = False,
     priority: subprocess.Priority = subprocess.Priority.NORMAL,
-    stdin: bytes | None = None,
+    stdin: subprocess.ToolInput | None = None,
     reads: Path | None = None,
 ) -> bytes:
     """Run ffmpeg or ffprobe to completion; `FFmpegError` on anything but success.

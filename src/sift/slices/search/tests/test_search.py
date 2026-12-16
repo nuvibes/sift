@@ -1297,3 +1297,34 @@ def test_a_phrase_that_names_something_is_looked_up_once(
     client.get("/api/search/suggest", params={"q": "beach"})
 
     assert asked == ["jane d", "nothingiscalledthis beach", "beach", "beach"]
+
+
+def test_a_guest_is_offered_a_shared_folder_by_its_name_and_never_its_path(
+    client: TestClient, world: World
+) -> None:
+    """A shared folder's path names the folders above it, which were never shared; typing one of
+    those names answers nothing either."""
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    shared = client.put(
+        "/api/sharing",
+        json={
+            "object_type": "folder",
+            "object_id": world.holiday,
+            "subject_user_id": guest,
+            "effect": "share",
+        },
+    )
+    assert shared.status_code == 200, shared.text
+    sign_in(client, "guest")
+
+    offered = client.get("/api/search/suggest", params={"q": "in:holi"}).json()
+    assert [row["value"] for row in offered["matches"]] == ["holiday"]
+    assert client.get("/api/search/suggest", params={"q": "in:clips"}).json()["matches"] == []
+    assert "clips/" not in client.get("/api/search/suggest", params={"q": "holi"}).text
+    assert found(client, q="in:holiday")[0] == [world.beach]
+    assert found(client, q="in:clips/holiday") == ([], 0)
+
+    listed = client.get("/api/library/folders").json()["folders"]
+    assert [(one["name"], one["rel_path"]) for one in listed] == [("holiday", "")]
+    assert client.get(f"/api/assets/{world.beach}").json()["where"] is None

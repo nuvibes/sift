@@ -37,12 +37,12 @@ register_setting(
 register_setting(
     key="guests.can_change_sign_in",
     scope="app",
-    default=True,
+    default=False,
     section="Privacy and Security",
     label="Guests can change their own sign-in",
     help=(
-        "A guest can change their username, password and PIN, and turn on sign-in codes. Turn it "
-        "off if several people use one guest, so none can lock out the rest."
+        "When this is on, a guest can change their username, password and PIN, and turn on sign-in "
+        "codes. Leave it off if several people use one guest, so none can lock out the rest."
     ),
 )
 

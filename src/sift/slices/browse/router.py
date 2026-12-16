@@ -58,6 +58,7 @@ from sift.kernel.content import (
 from sift.kernel.content.identity import MUSIC_SHARED, music_provenance
 from sift.kernel.content.user_state import resume_minimum_ms, resume_point
 from sift.kernel.db import Database
+from sift.kernel.ingress import media_name
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
@@ -691,9 +692,8 @@ async def _repair_state(
 async def _where_on_disk(
     request: Request, viewer: Viewer, locations: Sequence[Location]
 ) -> str | None:
-    """Where the file is, said the way this viewer may be told it (`kernel.where`): the full path
-    for an admin, the library folder's name and the folders they may see for anyone else."""
-    for location in locations:
+    """The file's full path, for an admin alone (`kernel.where`)."""
+    for location in locations if viewer.is_admin else ():
         if location.status is not LocationStatus.PRESENT:
             continue
         where = await wiring.whereabouts(
@@ -925,7 +925,7 @@ async def save_to_device(
     log.info("browse.saved_to_device", viewer_id=viewer.id, asset_id=asset_id)
     # The name the file was imported under, not the name it happens to have on disk.
     asset = await access.open_asset(viewer, asset_id)
-    filename = (asset.original_filename if asset else None) or path.name
+    filename = media_name((asset.original_filename if asset else None) or path.name, path)
     if unplaced is None:
         return FileResponse(path, filename=filename, media_type="application/octet-stream")
     return FileResponse(

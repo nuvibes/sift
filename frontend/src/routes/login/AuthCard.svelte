@@ -117,7 +117,7 @@
 <!-- The heading is DRAWN on the setup side only. "Sign in" over two fields and a button reading
      "Sign in" is the same word twice; "Create your Sift admin account" says what the button
      cannot. It is still the page's h1 either way. See `drawHeading`. -->
-<DoorCard {heading} drawHeading={mode === 'setup'} onsubmit={submit}>
+<DoorCard {heading} drawHeading={mode === 'setup'} centred onsubmit={submit}>
 	<Field label="Username">
 		{#snippet control({ id, describedBy })}
 			<TextInput

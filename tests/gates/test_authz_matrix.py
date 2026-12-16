@@ -318,6 +318,7 @@ def seed_the_library(db_path: Path, tmp_path: Path) -> None:
     # Left at its default the capability refuses every guest, and the route would look
     # role-restricted when it is not.
     set_app_setting(db_path, "guests.can_save_to_device", "true")
+    set_app_setting(db_path, "guests.can_change_sign_in", "true")
     # A gate whose result depends on the machine having a network is not a gate.
     set_app_setting(db_path, "updates.check_for_new_versions", "false")
 

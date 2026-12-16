@@ -23,7 +23,7 @@ from PIL import Image
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
-from sift.kernel.media import Encoder
+from sift.kernel.media import Encoder, FFmpegError
 from sift.kernel.wiring import provide
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.insights import (
@@ -92,7 +92,7 @@ async def test_the_frames_are_read_with_how_long_each_is_held() -> None:
     # Split anywhere: a frame's head and its picture may arrive in different pieces.
     frames = await video.frames_of(chunks(body[:3], body[3:40], body[40:]))
     assert [one.held for one in frames] == [3, 1]
-    assert len(video.piped(frames)) == 3 * len(frames[0].picture) + len(frames[1].picture)
+    assert video.piped(frames) == [frames[0].picture] * 3 + [frames[1].picture]
 
 
 @pytest.mark.parametrize(
@@ -131,7 +131,10 @@ def test_each_encoder_takes_the_pictures_on_its_input(
     argv = video.encode_args("ffmpeg", Path("out.mp4"), encoder, "/dev/dri/renderD128")
     joined = " ".join(argv)
     assert " ".join(expected) in joined
-    assert "-f image2pipe -framerate 30 -c:v mjpeg -i pipe:0" in joined
+    assert (
+        f"-f image2pipe -framerate 30 -c:v mjpeg -max_pixels {video.MOST_PIXELS} -i pipe:0"
+        in joined
+    )
     assert argv[-4:] == ["+faststart", "-an", "out.mp4"][-3:] or argv[-1] == "out.mp4"
     assert "-movflags +faststart" in joined
     assert ("-vaapi_device" in argv) == (encoder is Encoder.VAAPI)
@@ -422,3 +425,43 @@ def test_the_session_a_recap_is_about_is_read_from_its_session_card_alone() -> N
         )
         is None
     )
+
+
+async def test_a_small_upload_held_for_ever_is_never_copied_for_each_frame() -> None:
+    frames = await video.frames_of(chunks(film((jpeg(10), video.MOST_FRAMES))))
+    fed = video.piped(frames)
+    assert len(fed) == video.MOST_FRAMES
+    assert all(one is frames[0].picture for one in fed), "one picture, held once"
+
+
+async def test_a_picture_past_its_size_is_refused_before_it_arrives() -> None:
+    head = struct.pack(">IH", video.MOST_PICTURE_BYTES + 1, 1)
+    with pytest.raises(video.NotAFilm, match="too large"):
+        await video.frames_of(chunks(head))
+
+
+@pytest.mark.skipif(not shutil.which(Settings().ffmpeg_path), reason="no ffmpeg here")
+async def test_a_picture_of_too_many_pixels_is_refused_by_the_encoder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(video, "MOST_PIXELS", 100)
+    with pytest.raises(FFmpegError):
+        await video.encode(
+            [video.Frame(jpeg(10), 2)],
+            ffmpeg=Settings().ffmpeg_path,
+            accelerator=None,
+            device=None,
+        )
+
+
+async def test_one_video_is_encoded_at_a_time(
+    app: FastAPI, client: httpx.AsyncClient, world: World
+) -> None:
+    month = await store.write_recap(world.db, world.user, "month:2026-09", "[]")
+    as_(app, reader(world, unlocked=True))
+    async with video_router._ENCODING:
+        answer = await client.post(
+            f"/api/insights/recaps/{month.id}/video", files={"frames": ("film", b"junk")}
+        )
+    assert answer.status_code == 429
+    assert answer.json()["detail"] == video_router.ANOTHER_IS_ENCODING

@@ -8,16 +8,20 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 import pytest
+from fastapi import FastAPI
 
+from sift.kernel import wiring
 from sift.kernel.access import Role, Viewer, arrivals
 from sift.kernel.access.sentences import departures_kept, text_of
 from sift.kernel.client import Client
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id, timestamp_ms
 from sift.kernel.use_history import RECORD_KEY, clear_history_of
-from sift.slices.insights import capture, metrics, schema
-from sift.slices.insights.capture import SESSION_GAP_MS, Visit, record_visits
+from sift.slices.auth import csrf_protect, current_viewer
+from sift.slices.insights import capture, capture_router, metrics, schema
+from sift.slices.insights.capture import MOST_PER_BATCH, SESSION_GAP_MS, Visit, record_visits
 from sift.slices.insights.tests.conftest import END, START, World, at
 
 pytestmark = pytest.mark.integration
@@ -372,3 +376,31 @@ def test_the_history_switch_says_the_record_stays_where_sift_runs() -> None:
     assert switch is not None
     assert "the device Sift runs on" in switch.help
     assert "this device" not in switch.help
+
+
+async def test_one_person_can_write_only_so_many_visits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each visit is a row kept for good, so a client asking without pause fills nothing."""
+    written: list[int] = []
+
+    async def counted(*args: Any, now_ms: int) -> int:
+        written.append(len(args[5]))
+        return len(args[5])
+
+    monkeypatch.setattr(capture_router, "record_visits", counted)
+    made = FastAPI()
+    made.include_router(capture_router.router)
+    made.dependency_overrides[csrf_protect] = lambda: None
+    for part in (wiring.database, wiring.access, wiring.settings_hub):
+        made.dependency_overrides[part] = lambda: None
+    made.dependency_overrides[current_viewer] = lambda: Viewer(id="u1", role=Role.GUEST)
+    visit = {"place": "wall", "opened_ago_ms": 0, "last_ago_ms": 0, "front_ms": 0}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=made), base_url="http://sift"
+    ) as client:
+        for batch in range(5):
+            visits = [{**visit, "id": f"visit-{batch:04d}-{n:06d}"} for n in range(MOST_PER_BATCH)]
+            assert (await client.post("/insights/visits", json={"visits": visits})).is_success
+    assert written[:2] == [MOST_PER_BATCH, MOST_PER_BATCH]
+    assert sum(written[2:]) <= 10

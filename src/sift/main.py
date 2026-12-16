@@ -201,11 +201,14 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
         response = await call_next(request)
         for name, value in security_headers().items():
             response.headers[name] = value
-        if request.url.path.startswith("/api/"):
+        if request.url.path.startswith("/api/") or request.url.path == "/health":
             # An answer is one person's, so a cache between Sift and them keeps none of it.
             response.headers.setdefault("cache-control", "private, no-cache")
         if is_https(request.url.scheme, request.headers.get("x-forwarded-proto", "")):
             response.headers[HSTS_HEADER_NAME] = HSTS_HEADER_VALUE
+            # A page that opened Sift keeps no hold on its window, so cannot send it elsewhere
+            # later. Browsers read it only on a secure page, and complain of it on any other.
+            response.headers["cross-origin-opener-policy"] = "same-origin"
         return response
 
     # An allowlist, empty by default; the setting refuses "*", which with credentials hands out

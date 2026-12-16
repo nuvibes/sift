@@ -17,13 +17,28 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.client import client_of
 from sift.kernel.db import Database
+from sift.kernel.front_door import Pace
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.use_history import clear_history_of
+from sift.kernel.wiring import Part, part_or_none, provide
 from sift.slices.auth import csrf_protect, current_viewer
-from sift.slices.insights.capture import Visit, record_visits
+from sift.slices.insights.capture import MOST_PER_BATCH, Visit, record_visits
 from sift.slices.insights.capture_models import VisitsKept, VisitsReport
 
 router = APIRouter(tags=["insights"])
+
+#: How many visits one User may have written: a page every four seconds without pause, with a burst
+#: of two whole batches for a client that was away. Each is a row kept until they clear it.
+VISITS_PER_SECOND, VISITS_BURST = 0.25, 2 * MOST_PER_BATCH
+_PACE: Part[Pace] = Part("visits_pace")
+
+
+def _pace(request: Request) -> Pace:
+    pace = part_or_none(request, _PACE)
+    if pace is None:
+        pace = Pace(per_second=VISITS_PER_SECOND, burst=VISITS_BURST)
+        provide(request.app, _PACE, pace)
+    return pace
 
 
 @router.post("/insights/visits")
@@ -37,6 +52,7 @@ async def report_visits(
     _: Annotated[None, Depends(csrf_protect)] = None,
 ) -> VisitsKept:
     """Write down a batch of the pages this person had in front of them. See `capture`."""
+    pace = _pace(request)
     kept = await record_visits(
         database,
         access,
@@ -53,6 +69,7 @@ async def report_visits(
                 front_ms=one.front_ms,
             )
             for one in body.visits
+            if pace.wait(viewer.id) == 0
         ],
         now_ms=int(time.time() * 1000),
     )

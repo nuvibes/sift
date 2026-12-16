@@ -1074,7 +1074,7 @@ def test_where_a_file_is_the_full_path_for_an_admin_and_never_for_a_guest(
     client: TestClient, library: Library
 ) -> None:
     """An admin reads the path on this machine, one they can paste into a file manager; a guest
-    shown the same file reads the library folder's name and never the machine's path."""
+    shown the same file is told nothing of where it sits, not even the library folder's name."""
     from sift.kernel.ids import new_id
 
     # The library folder's own row, which every scanned library has.
@@ -1099,67 +1099,11 @@ def test_where_a_file_is_the_full_path_for_an_admin_and_never_for_a_guest(
     assert "abs_path" not in client.get(f"/api/assets/{library.shared}").text
 
     sign_in(client, "guest")
-    seen = client.get(f"/api/assets/{library.shared}").json()["where"]
+    answer = client.get(f"/api/assets/{library.shared}")
 
-    assert str(library.media) not in seen, "the absolute path leaked"
-    assert seen.endswith(".mp4")
-
-
-def test_where_a_file_is_drops_the_library_name_when_the_viewer_cannot_see_the_top(
-    client: TestClient, library: Library
-) -> None:
-    """A guest who cannot see the library's top folder gets the path inside the library alone,
-    never the root's real path."""
-    from sift.kernel.ids import new_id
-
-    inner, sibling, asset = new_id(), new_id(), new_id()
-    (library.media / "clips" / "deep").mkdir(parents=True, exist_ok=True)
-    (library.media / "clips" / "deep" / "inner.mp4").write_bytes(b"bytes of inner")
-    write(
-        db_path(client),
-        [
-            (
-                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
-                (inner, library.root, library.folder, "clips/deep", "deep"),
-            ),
-            (
-                "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
-                (sibling, library.root, library.folder, "clips/other", "other"),
-            ),
-            (
-                "INSERT INTO assets (id, identity, media_type, width, height, duration_ms, "
-                "size_bytes, original_filename, added_at) "
-                "VALUES (?, 'digest-inner', 'video', 1920, 1080, 4000, 14, 'inner.mp4', 0)",
-                (asset,),
-            ),
-            (
-                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, "
-                "filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
-                (new_id(), asset, library.root, inner, "clips/deep/inner.mp4", "inner.mp4"),
-            ),
-        ],
-    )
-
-    guest = sign_in(client, "guest")
-    sign_in(client, "admin")
-    _grant(client, asset, guest, "share")
-    # The top folder is shared with nobody; a second visible folder makes the search loop go round.
-    shared_sibling = client.put(
-        "/api/sharing",
-        json={
-            "object_type": "folder",
-            "object_id": sibling,
-            "subject_user_id": guest,
-            "effect": "share",
-        },
-    )
-    assert shared_sibling.status_code == 200, shared_sibling.text
-
-    sign_in(client, "guest")
-    where = client.get(f"/api/assets/{asset}").json()["where"]
-
-    # Neither the library folder nor the two folders on the way are the guest's to see.
-    assert where == os.sep.join(["...", "inner.mp4"])
+    assert answer.json()["where"] is None
+    assert str(library.media) not in answer.text, "the absolute path leaked"
+    assert answer.json()["filename"], "the file's own name is told"
 
 
 def test_where_a_file_inside_an_archive_is_names_the_archive(

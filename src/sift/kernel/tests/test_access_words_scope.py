@@ -275,3 +275,38 @@ async def test_a_page_read_from_a_list_reads_its_rows_without_it(
     (walk,) = [text for text in counted.texts if "paged_id" in text]
     assert walk.count("json_each(:word_ids)") == 1 and "paged_id" in walk
     assert "assets_fts_rows" not in walk
+
+
+@pytest.mark.parametrize("words", ["secretplace", "ce", "secretplace ce"])
+async def test_a_guest_cannot_confirm_a_folders_name_by_typing_it(
+    access: Repository, actors: Actors, library: set[str], temp_db: Database, words: str
+) -> None:
+    asset = sorted(library)[0]
+    await temp_db.execute(
+        "UPDATE asset_locations SET rel_path = 'Secretplace/' || rel_path WHERE asset_id = ?",
+        (asset,),
+    )
+    await index_assets(temp_db, rebuild=True)
+    assert asset in await _found(access, actors.admin, words)
+    assert asset not in await _found(access, actors.guest, words)
+
+
+async def test_a_short_word_beside_a_filter_confirms_no_folder_either(
+    access: Repository, actors: Actors, library: set[str], temp_db: Database
+) -> None:
+    """Beside another filter a word too short for the index is tested file by file."""
+    asset = sorted(library)[0]
+    await temp_db.execute(
+        "UPDATE asset_locations SET rel_path = 'Q7/' || rel_path WHERE asset_id = ?", (asset,)
+    )
+    await index_assets(temp_db, rebuild=True)
+    asked = AssetFilter(
+        where=AllOf((Where("media_type", ("video",)), Where("text_contains"))), text="q7"
+    )
+
+    async def found(viewer: Viewer) -> set[str]:
+        page = await access.visible_assets(viewer, limit=50, asset_filter=asked)
+        return {item.asset.id for item in page.items}
+
+    assert await found(actors.admin) == {asset}
+    assert await found(actors.guest) == set()

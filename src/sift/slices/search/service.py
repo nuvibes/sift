@@ -14,6 +14,7 @@ from starlette.datastructures import QueryParams
 from sift.kernel.access import (
     ENTITY_FACETS,
     AssetFilter,
+    Folder,
     Repository,
     Viewer,
     title_filter,
@@ -761,19 +762,17 @@ class SearchService:
     async def _folders_by_path(
         self, viewer: Viewer, prefix: str, *, limit: int
     ) -> list[Suggestion]:
-        """What could follow `in:`: the folders this viewer may see, by path or by name."""
-        # `in:`: the folders this viewer may see, offered by path so that two folders with the
-        # same name can be told apart.
+        """What could follow `in:`: the folders this viewer may see, by path so two of one name are
+        told apart; by name alone for anybody but an admin, as a path names the folders above."""
         folded = prefix.strip().casefold()
         offered: list[Suggestion] = []
         seen: set[str] = set()
         for folder in await self._access.visible_folders(viewer):
+            value = _folder_word(viewer, folder)
             if not (
-                folder.rel_path.casefold().startswith(folded)
-                or folder.name.casefold().startswith(folded)
+                value.casefold().startswith(folded) or folder.name.casefold().startswith(folded)
             ):
                 continue
-            value = folder.rel_path or folder.name
             if value in seen:
                 continue
             seen.add(value)
@@ -917,7 +916,7 @@ class SearchService:
             # would type: a library called "redgifs archive" would offer no folder at all for that
             # word. `in:` resolves a folder by its path OR its name, so the name is a value that
             # works, and it is the only thing a root can be called.
-            value = folder.rel_path or folder.name
+            value = _folder_word(viewer, folder)
             # Once per value, for the same reason the `in:` list is: a name shared by two roots.
             if any(one.field is Field.IN and one.value == value for one in found):
                 continue
@@ -934,6 +933,11 @@ class SearchService:
         # state, just a dropdown that never offered a file. A defensive default turns a wrong name
         # into silence, so there is none here.
         return [(one.asset.id, one.asset.title) for one in page.items if one.asset.title]
+
+
+def _folder_word(viewer: Viewer, folder: Folder) -> str:
+    """A folder as `in:` offers it: its path for an admin, its own name for anybody else."""
+    return folder.rel_path if viewer.is_admin and folder.rel_path else folder.name
 
 
 def _matches(name: str, folded: str, *, anywhere: bool) -> bool:

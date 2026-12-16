@@ -275,3 +275,50 @@ async def test_a_count_whose_page_is_an_admin_s_keeps_its_words_and_loses_its_wa
     for open_ in (False, True):
         admin = await _as(access, actors.admin, vault_open=open_)
         assert await unshown_said(temp_db, access, admin, [event]) == [event]
+
+
+async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_path(
+    temp_db: Database, access: Repository, actors: Actors, library: None
+) -> None:
+    """A path names the folders above, which were never shared."""
+    await temp_db.execute("DELETE FROM downloads")
+    deep = "01HX0000000000000000000955"
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+        " VALUES (?, ?, ?, 'Sandbar Runways/Bryn Calloway', 'Bryn Calloway')",
+        (deep, LIBRARY, FOLDER),
+    )
+    await temp_db.execute(
+        "UPDATE asset_locations SET rel_path = 'Sandbar Runways/Bryn Calloway/clip.mp4'"
+        " WHERE asset_id = ?",
+        (ASSET,),
+    )
+    await access.grant(ObjectType.FOLDER, deep, actors.guest.id, Effect.SHARE)
+
+    async def added(viewer: Viewer) -> str:
+        loaded = await _as(access, viewer)
+        events = await history_of_asset(temp_db, access, loaded, ASSET)
+        events = await unshown_said(temp_db, access, loaded, events)
+        return " ".join(one.what for one in events)
+
+    assert "Sandbar Runways" in await added(actors.admin)
+    said_ = await added(actors.guest)
+    assert "Sandbar" not in said_ and "/" not in said_
+
+    link = Detail(
+        kind="x", words="1 folder", links=(Link("folder", deep, "Sandbar Runways/Bryn Calloway"),)
+    )
+    line = Event(
+        at=1,
+        actor=Actor.SIFT,
+        actor_name="Sift",
+        kind="x",
+        pieces=said("in ", thing("folder", deep, "Sandbar Runways/Bryn Calloway")),
+        detail=(link,),
+    )
+    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line])
+    assert told.what == "in a folder", "a folder inside one that was not shared"
+    await access.grant(ObjectType.FOLDER, FOLDER, actors.guest.id, Effect.SHARE)
+    (told,) = await unshown_said(temp_db, access, await _as(access, actors.guest), [line])
+    assert told.what == "in Bryn Calloway"
+    assert [one.name for group in told.detail for one in group.links] == ["Bryn Calloway"]

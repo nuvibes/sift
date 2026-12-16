@@ -105,15 +105,21 @@ _WORD_COLUMNS = (
 _LIKE_TERM = "LIKE '%' || trm.value || '%' ESCAPE '\\'"
 
 
-def _no_column(test: str) -> str:
+#: The same for anybody but an admin, who is never told the folders a file sits in: words found
+#: there would confirm a folder's name to whoever guessed it.
+_TOLD_COLUMNS = tuple(column for column in _WORD_COLUMNS if column != "path")
+
+
+def _no_column(test: str, columns: Sequence[str] = _WORD_COLUMNS) -> str:
     """No column of `f` passes `test` for `trm`; NULL reads as empty, or it would pass."""
-    return " AND ".join(f"COALESCE(f.{column}, '') NOT {test}" for column in _WORD_COLUMNS)
+    return " AND ".join(f"COALESCE(f.{column}, '') NOT {test}" for column in columns)
 
 
 def _words_in(admin_arm: str, asked: str, *tests: tuple[str, str]) -> str:
     """Files holding every term, read from the viewer's own rows unless they see every file."""
     each = "".join(
-        f" AND NOT EXISTS (SELECT 1 FROM json_each({terms}) trm WHERE {_no_column(test)})"  # noqa: S608
+        f" AND NOT EXISTS (SELECT 1 FROM json_each({terms}) trm"  # noqa: S608
+        f" WHERE {_no_column(test, _TOLD_COLUMNS)})"
         for terms, test in tests
     )
     return (
@@ -474,8 +480,11 @@ PREDICATES: dict[str, str] = {
     # one pass over the index is cheaper (`_TEXT_SCANNED`).
     "text_contains": (
         "EXISTS (SELECT 1 FROM assets_fts_rows r CROSS JOIN assets_fts f"  # noqa: S608
-        " ON f.rowid = r.fts_rowid WHERE r.asset_id = a.id AND NOT EXISTS"
-        f" (SELECT 1 FROM json_each(:text_contains) trm WHERE {_no_column(_LIKE_TERM)}))"
+        " ON f.rowid = r.fts_rowid WHERE r.asset_id = a.id AND CASE"
+        f" WHEN EXISTS (SELECT 1 FROM users u WHERE {SEES_EVERY_FILE}) THEN NOT EXISTS"
+        f" (SELECT 1 FROM json_each(:text_contains) trm WHERE {_no_column(_LIKE_TERM)})"
+        " ELSE NOT EXISTS (SELECT 1 FROM json_each(:text_contains) trm"
+        f" WHERE {_no_column(_LIKE_TERM, _TOLD_COLUMNS)}) END)"
     ),
 }
 

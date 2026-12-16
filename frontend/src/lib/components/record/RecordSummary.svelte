@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { webHref } from '$lib/shell/web-href';
 	/*
 	 * The few facts under the name, unlabelled, that the server marks as on the record;
 	 * `RecordView` draws the rest. Facts needing a label stand in `RecordFacts`.
@@ -106,7 +107,7 @@
 									`noreferrer`, so this install's address is not sent to the site.
 									-->
 									<a
-										href={url}
+										href={webHref(url)}
 										target="_blank"
 										rel="noopener noreferrer external"
 										aria-label={siteOf(entry) ?? hostOf(url)}

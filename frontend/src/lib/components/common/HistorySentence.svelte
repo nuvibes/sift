@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { webHref } from '$lib/shell/web-href';
 	import type { DesignEntry } from '$lib/design/entry';
 
 	export const design = {
@@ -198,7 +199,7 @@
 {#if away && !quiet}
 	<!-- Somebody else's page, so a new tab: `noopener` so it cannot reach back into this one,
 	     `noreferrer` so the address of this library is not handed to the box. -->
-	<a class="away" href={away.href} target="_blank" rel="noopener noreferrer external"
+	<a class="away" href={webHref(away.href)} target="_blank" rel="noopener noreferrer external"
 		>{away.label}</a
 	>
 {/if}

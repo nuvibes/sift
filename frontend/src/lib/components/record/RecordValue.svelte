@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { webHref } from '$lib/shell/web-href';
 	/*
 	 * One value, drawn the way its declared type says. The arithmetic is `$lib/library/facts` and
 	 * `$lib/shell/measure`; the units preference is read here so no surface can forget it. A
@@ -169,7 +170,7 @@
 				words,
 				decorative and dropped when it fails (`linkMarks`).
 				-->
-				<a href={url} target="_blank" rel="noopener noreferrer external">
+				<a href={webHref(url)} target="_blank" rel="noopener noreferrer external">
 					{#if mark}<img
 							class="mark"
 							src={mark}
@@ -190,7 +191,7 @@
 	-->
 	<Tooltip label={String(value)} placement="top" shrinks>
 		<span class="one-link" aria-label={String(value)}>
-			<a href={String(value)} target="_blank" rel="noopener noreferrer external">
+			<a href={webHref(String(value))} target="_blank" rel="noopener noreferrer external">
 				{String(value).replace(/^https?:\/\//, '')}
 			</a>
 		</span>

@@ -299,3 +299,15 @@ def test_a_renderer_answer_that_is_not_an_rgba_png_is_refused() -> None:
         svg_raster._rgba_rows(b"GIF89a")
     with pytest.raises(SvgRefused, match="unexpected picture"):
         svg_raster._rgba_rows(_png(1, [(0, b"\x80")], colour=0))
+
+
+def test_a_document_nested_past_any_drawing_is_refused_in_words() -> None:
+    def nested(depth: int) -> bytes:
+        inside = "<g>" * depth + '<rect width="4" height="4"/>' + "</g>" * depth
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">{inside}</svg>'.encode()
+        )
+
+    with pytest.raises(svg_raster.SvgRefused, match="nested"):
+        svg_raster._made_safe(nested(5000))
+    svg_raster._made_safe(nested(20))

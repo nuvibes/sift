@@ -477,7 +477,9 @@ class FilterCompiler:
         by_key: dict[str, list[str]] = {}
         known: set[str] = set()
         for folder in visible:
-            by_key.setdefault(_folded(folder.rel_path), []).append(folder.id)
+            # A path names the folders above, so only an admin's is tried.
+            if viewer.is_admin:
+                by_key.setdefault(_folded(folder.rel_path), []).append(folder.id)
             by_key.setdefault(_folded(folder.name), []).append(folder.id)
             known.add(folder.id)
         found: dict[str, tuple[str, ...]] = {}

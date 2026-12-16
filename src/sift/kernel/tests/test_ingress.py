@@ -1146,3 +1146,19 @@ def test_a_descriptor_that_is_not_a_regular_file_is_refused_wherever_that_can_ha
 
     with pytest.raises(OSError, match="not a regular file"):
         ingress.read_ends(ordinary)
+
+
+@pytest.mark.parametrize(
+    ("name", "on_disk", "handed_out"),
+    [
+        ("beach.mp4", "x.mp4", "beach.mp4"),
+        ("beach.MOV", "x.mp4", "beach.MOV"),
+        ("beach.hta", "x.mp4", "beach.hta.mp4"),
+        ("beach", "x.jpg", "beach.jpg"),
+        ("beach.mp4.exe", "x.exe", "beach.mp4.exe.bin"),
+    ],
+)
+def test_a_file_handed_out_is_never_named_as_a_program(
+    name: str, on_disk: str, handed_out: str
+) -> None:
+    assert ingress.media_name(name, Path(on_disk)) == handed_out

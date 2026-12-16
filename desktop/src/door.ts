@@ -77,7 +77,7 @@ const CSS = (canvas: string): string => `
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:52px 16px 16px}
 .bar{position:fixed;inset:0 0 auto 0;height:36px;-webkit-app-region:drag}
-.card{display:flex;flex-direction:column;gap:16px;width:100%;max-width:380px;padding:16px 32px 32px;border-radius:20px;background:#101219;border:1px solid #232838;box-shadow:0 28px 64px -16px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06)}
+.card{text-align:center;display:flex;flex-direction:column;gap:16px;width:100%;max-width:380px;padding:16px 32px 32px;border-radius:20px;background:#101219;border:1px solid #232838;box-shadow:0 28px 64px -16px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06)}
 .logo{align-self:center;height:32px;width:auto}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#a4acbc}
@@ -89,7 +89,7 @@ input:focus{border-color:#4d87fe;box-shadow:0 0 0 1px #4d87fe}
 button{font:inherit;font-weight:600;color:#fff;background:#2563eb;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
 button:hover{background:#3b78f0}
 button[aria-busy="true"]{opacity:.75;cursor:progress}
-.starting{margin:0;text-align:center;color:#a4acbc}
+.starting{margin:0;color:#a4acbc}
 `;
 
 /* The lockup the app's own sign-in card draws, from the client's files the shell serves. */

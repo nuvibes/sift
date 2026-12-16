@@ -97,3 +97,16 @@ def test_an_ordinary_name_with_a_dot_in_it_is_still_fine() -> None:
     """A dot inside a name is fine: the rule is about the END."""
     assert check_filename("holiday.clip.mp4") == "holiday.clip.mp4"
     assert check_folder_name("2024.summer") == "2024.summer"
+
+
+@pytest.mark.parametrize(
+    "name", ["a.mp4:b", "a.mp4::$DATA", "a?.mp4", 'a".mp4', "a|b", "a*b", "a<b>"]
+)
+def test_what_windows_reads_as_something_else_is_refused(name: str) -> None:
+    with pytest.raises(InvalidFilename, match="cannot contain"):
+        check_filename(name)
+
+
+def test_a_control_character_is_refused() -> None:
+    with pytest.raises(InvalidFilename):
+        check_filename("a\x1bb.mp4")

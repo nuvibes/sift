@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { webHref } from '$lib/shell/web-href';
 	/*
 	 * WHICH ENTRY in each stash-box this is: the box, the id, and a link to the server's `page_url`
 	 * for it. Read by the page with the header's marks (`sourcesOf`) and handed in; Remove is an
@@ -88,8 +89,11 @@
 					{#if one.page_url}
 						<!-- The page it opens is on the hover label. -->
 						<Tooltip label={one.page_url} placement="top" shrinks>
-							<a class="id" href={one.page_url} target="_blank" rel="noopener noreferrer external"
-								>{one.remote_id}</a
+							<a
+								class="id"
+								href={webHref(one.page_url)}
+								target="_blank"
+								rel="noopener noreferrer external">{one.remote_id}</a
 							>
 						</Tooltip>
 					{:else}

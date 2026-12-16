@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file sits, said to one viewer: a full path for an admin, names or "..." for others."""
+"""Where a file sits, said to one viewer: the path for an admin, and no path for anyone else."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 #: A folder, or a run of folders, the viewer may not see.
 UNSEEN = "..."
+#: A folder somebody who is not an admin may not see, in a sentence.
+A_FOLDER = "a folder"
 #: The profile folder's name when hidden, replaced on the server so the name never leaves it;
 #: a whole segment, which is how the page finds it and draws it covered (`PathText.svelte`).
 REDACTED = "[redacted]"
@@ -77,6 +79,17 @@ def said(
 def folder_said(rel_folder: str, *, seen: Iterable[str]) -> str:
     """A folder's relative path as the viewer may be told it; unseen runs are one `UNSEEN`."""
     return "/".join(_folders_said(rel_folder.split("/"), set(seen)))
+
+
+def folder_told(rel_folder: str, *, seen: Iterable[str], viewer: Viewer) -> str:
+    """`folder_said` for an admin; for anyone else a folder they may see whole, or `A_FOLDER`."""
+    shown = folder_said(rel_folder, seen=seen)
+    return shown if viewer.is_admin or shown == rel_folder else A_FOLDER
+
+
+def folder_name(rel_folder: str) -> str:
+    """A folder's own name, without the folders it sits in."""
+    return rel_folder.rpartition("/")[2]
 
 
 def _inside(rel_path: str, archive: str) -> list[str]:
@@ -160,14 +173,15 @@ async def whereabouts(
     places: Sequence[tuple[str, str]] | None = None,
 ) -> Whereabouts:
     """What `viewer` may be told about where the files in one library sit, or in every library;
-    with `places` (root id, relative path), about those files alone, read from their folders."""
+    with `places` (root id, relative path), about those files alone, read from their folders.
+    Nobody but an admin is told any of it, so nothing is read for them."""
+    if not viewer.is_admin:
+        return Whereabouts()
     folders = (
         await access.visible_folders(viewer, root_id=root_id)
         if places is None
         else await access.visible_folders_on(viewer, places)
     )
-    root_paths: dict[str, str] = {}
-    if viewer.is_admin:
-        root_paths = {root.id: root.abs_path for root in await library.roots()}
+    root_paths = {root.id: root.abs_path for root in await library.roots()}
     profile = await profile_to_blur(viewer, settings)
     return whereabouts_from(viewer, folders, root_paths=root_paths, profile=profile)

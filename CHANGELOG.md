@@ -35,14 +35,17 @@ version's section, dated, when that version is published.
 - **Guests can be sent an invite link** that works once, for a week, and lets them choose a password.
 - **You can see where you're signed in** and sign a device out, and sign a guest out everywhere.
 - **Failed sign-ins are counted** in `Settings > Privacy and Security`.
-- **Guests see less.** Never where a file was made, never another guest's Loops or how busy others are.
-  A video stops when its guest is signed out; a deleted guest's Loops go with them.
+- **Guests see less.** Never where a file was made or the folders it sits in, in File info, History
+  or search, and never another guest's Loops. A video stops when its guest is signed out.
+- **Guests can't change their own sign-in unless you allow it** in `Settings > Privacy and Security`,
+  so nobody using a shared guest can lock out the rest.
 - **Maintenance no longer freezes Sift while it looks for leftovers.** 300,000 pictures: 12.5 s to
   1.4 s (89% faster), with other requests answered meanwhile.
 - **The tools that read your files can do less.** They can write only the file they're making, start
   no other program and follow no link in a file. An edit saved to a share keeps ordinary rights.
 - **The window trusts another computer less.** A Sift elsewhere can't read your clipboard or start a
-  drag without your click, and files saved from it carry Windows' "from the internet" mark.
+  drag without your click, or send the window to another site.
+- **The sign-in, setup and invite pages are centered** under the logo.
 - **The window waits for a long first start.** After an update Sift checks the library before it
   opens, about two minutes on a 12 GB database, and the window said "Sift has stopped" at 90 s.
 - **`Settings > Updates and Info` shows the Database engine.** Sift runs on SQLite 3.54.1, which
@@ -243,7 +246,6 @@ version's section, dated, when that version is published.
   now holds it every minute.
 - **Time left during an import holds for Identify and Meaning.** Minutes whose window held the
   finish: Identify 5% to 91%; Meaning 64% to 92%.
-- **Time left says a range or Calculating.** The "at least" form is gone.
 - **Every screen says the time Activity says.** `Settings > Tasks and Activity`, Faces and Smart
   Search read one estimate; a range that no longer holds its own figure is replaced.
 - **Identify and Fingerprint price videos and pictures apart.** On a recorded Identify run of
@@ -259,9 +261,7 @@ version's section, dated, when that version is published.
   task whose folders do not answer says so instead of "In progress".
 - **The sentence about a slow share sits on its own line,** only on a task that is running, and
   names at most two folders.
-- **A second Scan starting no longer clears a running task's Time left.**
 - **The log records what every Activity row says,** on each change and once a minute.
-- **The Folder filter lists every folder,** counted as choosing it counts.
 - **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 - **Scan leaves an unchanged ZIP file closed.** A rescan of 300 unchanged ZIPs: 3.43 s to 0.20 s (94%
   faster). Each ZIP is opened once more on the first Scan after this update.

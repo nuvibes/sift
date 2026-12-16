@@ -938,20 +938,20 @@ function createWindow(): BrowserWindow {
 		}
 	});
 
-	/* Presses here: a page from another computer reads the clipboard only just after one. */
 	watchGestures(window.webContents);
-
 	window.webContents.setWindowOpenHandler(({ url }) => {
 		openOutside(url);
 		return { action: 'deny' };
 	});
 
-	window.webContents.on('will-navigate', (event, url) => {
-		const allowed = isDevShell ? url.startsWith(DEV_ORIGIN) : isTrusted(settings, url);
-		if (allowed) return;
+	/* Never out of Sift, by a link or a server's redirect: the window shows no address. */
+	const stayInside = (event: { preventDefault: () => void }, url: string): void => {
+		if (isDevShell ? url.startsWith(DEV_ORIGIN) : isTrusted(settings, url)) return;
 		event.preventDefault();
 		openOutside(url);
-	});
+	};
+	window.webContents.on('will-navigate', stayInside);
+	window.webContents.on('will-redirect', (event, url, _inPage, main) => main && stayInside(event, url));
 
 	/* THE CLOSE BUTTON IS NOT THE QUIT BUTTON: a closed window may still be working. */
 	window.on('close', (event) => {

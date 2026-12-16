@@ -19,6 +19,7 @@ from sift.slices import auth
 from sift.slices.auth import AuthService, Hasher, managed_users
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.testing.auth import establish_session
+from sift.testing.settings import set_app_setting
 
 pytestmark = [pytest.mark.integration]
 
@@ -38,6 +39,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
             queue=c.app.state.queue,  # type: ignore[attr-defined]
             session_ttl_seconds=auth.DEFAULT_SESSION_DAYS * 24 * 60 * 60,
         )
+        # Off until an admin allows it; what a guest may then do is what is asked here.
+        set_app_setting(db_path(c), "guests.can_change_sign_in", "true")
         yield c
     get_settings.cache_clear()
 

@@ -260,6 +260,41 @@ def test_sign_ins_from_many_callers_are_limited_together(
     assert front_door.SIGN_IN_ALL_BURST <= answers.count(200) <= front_door.SIGN_IN_ALL_BURST + 4
 
 
+def test_one_caller_knocking_without_pause_keeps_nobody_else_out(
+    client: TestClient, door: FrontDoor
+) -> None:
+    """What every caller shares is spent by requests let in, never by the ones refused."""
+    for _ in range(front_door.SIGN_IN_ALL_BURST * 3):
+        client.post("/api/auth/login", headers=outside())
+    assert client.post("/api/auth/login", headers=outside("198.51.100.4")).status_code == 200
+
+
+def test_writes_from_outside_are_limited_below_reads(client: TestClient, door: FrontDoor) -> None:
+    answers = [
+        client.put("/api/assets/x/rating", headers=outside()).status_code
+        for _ in range(front_door.WRITES_BURST + 40)
+    ]
+    assert answers.count(200) < front_door.WRITES_BURST + 30
+    assert answers[-1] == 429
+    assert client.get("/api/assets", headers=outside()).status_code == 200
+
+
+def test_callers_through_a_proxy_on_another_machine_are_told_apart() -> None:
+    """The proxy's own last word, as anything before it is what the caller wrote."""
+
+    def asking(peer: str, said: str) -> str:
+        headers = [(b"x-forwarded-for", said.encode())]
+        return front_door.address_outside(
+            Request({"type": "http", "headers": headers, "client": (peer, 1)})
+        )
+
+    assert asking("192.168.1.20", "203.0.113.9") == "203.0.113.9"
+    assert asking("192.168.1.20", "198.51.100.7, 203.0.113.9") == "203.0.113.9"
+    assert asking("192.168.1.20", "junk") == "192.168.1.20"
+    # A caller with an address of their own is never taken at their word.
+    assert asking("203.0.113.9", "198.51.100.7") == "203.0.113.9"
+
+
 def test_password_checks_on_a_session_are_limited_apart_from_the_rest(
     client: TestClient, door: FrontDoor
 ) -> None:

@@ -50,6 +50,12 @@ describe('signing out', () => {
 		expect(mocks.post).toHaveBeenCalledWith('/auth/logout');
 	});
 
+	it('leaves nothing of where this window has been for the next person', async () => {
+		sessionStorage.setItem('sift.visit.open', '/browse?q=something');
+		await signOut();
+		expect(sessionStorage.length).toBe(0);
+	});
+
 	it('signs out immediately when nothing is on its way', async () => {
 		await signOut();
 		expect(mocks.post).toHaveBeenCalledWith('/auth/logout');

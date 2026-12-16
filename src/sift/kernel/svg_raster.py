@@ -107,10 +107,25 @@ def _made_safe(raw: bytes) -> ElementTree.Element:
         raise SvgRefused("it isn't well-formed") from failure
     if root.tag != f"{{{SVG_NS}}}svg":
         raise SvgRefused("it isn't an SVG")
+    if _deeper_than(root, MOST_DEPTH):
+        raise SvgRefused("it's nested too deeply")
     _strip(root)
     ElementTree.register_namespace("", SVG_NS)
     ElementTree.register_namespace("xlink", XLINK_NS)
     return root
+
+
+#: How deep a drawing may nest: far past any real one, and short of where reading it would fail.
+MOST_DEPTH = 100
+
+
+def _deeper_than(root: ElementTree.Element, most: int) -> bool:
+    level = [root]
+    for _ in range(most):
+        level = [child for one in level for child in one]
+        if not level:
+            return False
+    return True
 
 
 def _local(tag: object) -> str:

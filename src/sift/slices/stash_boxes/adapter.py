@@ -58,6 +58,8 @@ _PICTURE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"
 _VECTOR_TYPE = "image/svg+xml"
 
 MAX_PICTURE_BYTES = 12 * 1024 * 1024
+#: The most of one answer Sift reads: far past a full page of scenes.
+MAX_ANSWER_BYTES = 32 * 1024 * 1024
 
 
 #: An all-zero perceptual hash matches dozens of unrelated scenes, so it is never sent.
@@ -495,12 +497,19 @@ class StashBoxAdapter:
                     )
                 if answer.status >= 400:
                     raise StashBoxUnreachable(f"{box.name} answered {answer.status}.")
-                body = await answer.json(content_type=None)
+                raw = await read_capped(answer.content, MAX_ANSWER_BYTES + 1)
+                if len(raw) > MAX_ANSWER_BYTES:
+                    raise StashBoxUnreachable(f"{box.name} sent more than Sift will read.")
+                body = json.loads(raw)
         except aiohttp.ClientError as failure:
             # The message, not the exception: a client error can carry a URL holding a key.
             raise StashBoxUnreachable(f"Sift could not reach {box.name}.") from failure
         except TimeoutError as failure:
             raise StashBoxUnreachable(f"{box.name} did not answer in time.") from failure
+        except ValueError as failure:
+            raise StashBoxUnreachable(
+                f"{box.name} sent something that was not an answer."
+            ) from failure
 
         return _payload(box, body)
 

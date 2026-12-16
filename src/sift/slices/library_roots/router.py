@@ -132,6 +132,7 @@ def _root_view(
 
 def _folder_view(
     folder: Folder,
+    viewer: Viewer,
     mark: GrantMark | None = None,
     refused: tuple[bool, bool] = (False, False),
     writable: bool | None = None,
@@ -141,7 +142,8 @@ def _folder_view(
         root_id=folder.root_id,
         parent_id=folder.parent_id,
         name=folder.name,
-        rel_path=folder.rel_path,
+        # A path names the folders above, which may not be this viewer's to see.
+        rel_path=folder.rel_path if viewer.is_admin else "",
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
         shared_here=mark.shared_here if mark else False,
@@ -596,6 +598,7 @@ async def list_folders(
         folders=[
             _folder_view(
                 folder,
+                viewer,
                 marks.get(folder.id),
                 refused.get(folder.id, (False, False)),
                 may_write.get(folder.root_id, False) if writable else None,

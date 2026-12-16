@@ -101,7 +101,12 @@ _RECORD_ONLY_TRACKING = frozenset({"from"})
 
 
 def cleaned_for_record(url: str) -> str:
-    """The address as stored on a file's record: normalised, plus `from` taken off."""
+    """The address as stored on a file's record: normalised, plus `from` taken off. Empty for one
+    that is not a web address, as a page draws it as a link and another scheme opens a program."""
+    scheme = urlsplit(url.strip()).scheme.lower()
+    # A dot is a host typed with a port and no scheme (`example.com:8080`).
+    if scheme not in ("", "http", "https") and "." not in scheme:
+        return ""
     return _reduced(url, _RECORD_ONLY_TRACKING, drop_signature=False)
 
 

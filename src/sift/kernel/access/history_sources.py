@@ -26,7 +26,7 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.content import ROOT_REL_PATH
 from sift.kernel.db import Database, Row, in_clause, point_read
 from sift.kernel.sql_splice import splice
-from sift.kernel.where import folder_said, whereabouts_from
+from sift.kernel.where import folder_said, folder_told, whereabouts_from
 
 __all__ = [
     "LEDGER_SAID",
@@ -388,7 +388,7 @@ async def folders_on(
 
 
 def arrived_in(
-    moves: Sequence[Row], first: Row | None, seen: Mapping[str, frozenset[str]]
+    moves: Sequence[Row], first: Row | None, seen: Mapping[str, frozenset[str]], viewer: Viewer
 ) -> tuple[str, str | None] | None:
     """The folder a file was in when Sift took it in, and how the reader may be told it."""
     if moves:
@@ -401,15 +401,15 @@ def arrived_in(
     folder = say.moved_into(path)
     if folder == say.THE_TOP:
         return None
-    return path, folder_said(folder, seen=seen.get(root_id, frozenset()))
+    return path, folder_told(folder, seen=seen.get(root_id, frozenset()), viewer=viewer)
 
 
-def _landed(row: Row, seen: Mapping[str, frozenset[str]]) -> str | None:
+def _landed(row: Row, seen: Mapping[str, frozenset[str]], viewer: Viewer) -> str | None:
     """The folder a move landed in, as the reader may be told it, or None to name it as it is."""
     folder = say.moved_into(str(row["to_rel_path"]))
     if folder == say.THE_TOP:
         return None
-    return folder_said(folder, seen=seen.get(str(row["root_id"]), frozenset()))
+    return folder_told(folder, seen=seen.get(str(row["root_id"]), frozenset()), viewer=viewer)
 
 
 def landing_folders(moves: Sequence[Row], arrived: tuple[str, str] | None) -> list[tuple[str, str]]:
@@ -471,7 +471,7 @@ def _move_events(
                     else say.moved(
                         by_of(actor, name),
                         where,
-                        _landed(row, seen),
+                        _landed(row, seen, who.viewer),
                         (folders or {}).get((str(row["root_id"]), say.moved_into(where))),
                         (tops or {}).get(str(row["root_id"])),
                     )

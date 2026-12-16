@@ -80,12 +80,19 @@ def test_hsts_is_sent_when_the_request_arrived_over_https(client: TestClient) ->
     open_to_outside(client.app)
     response = client.get("/login", headers=from_outside())
     assert response.headers.get(HSTS_HEADER_NAME) == HSTS_HEADER_VALUE
+    # A page elsewhere that opened Sift keeps no hold on its window.
+    assert response.headers["cross-origin-opener-policy"] == "same-origin"
 
 
 def test_hsts_is_absent_over_plain_http(client: TestClient) -> None:
     """HSTS is not sent over plain http: a LAN install cannot keep that promise."""
     response = client.get("/health")
     assert HSTS_HEADER_NAME not in response.headers
+    assert "cross-origin-opener-policy" not in response.headers
+
+
+def test_nothing_between_sift_and_a_person_keeps_what_the_machine_is(client: TestClient) -> None:
+    assert client.get("/health").headers["cache-control"] == "private, no-cache"
 
 
 # --- CORS: locked by default, never a wildcard ----------------------------------------------

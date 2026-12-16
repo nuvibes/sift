@@ -94,16 +94,16 @@
 </script>
 
 {#if gone}
-	<DoorCard heading={INVITE.heading}>
+	<DoorCard centred heading={INVITE.heading}>
 		<Problem message={gone} />
 		<Button tone="ghost" full onclick={() => void goto('/login')}>Sign in</Button>
 	</DoorCard>
 {:else if username === null}
-	<DoorCard heading={INVITE.heading} explain={INVITE.looking}>
+	<DoorCard centred heading={INVITE.heading} explain={INVITE.looking}>
 		<Spinner />
 	</DoorCard>
 {:else}
-	<DoorCard heading={INVITE.heading} explain={INVITE.lede(username)} onsubmit={submit}>
+	<DoorCard centred heading={INVITE.heading} explain={INVITE.lede(username)} onsubmit={submit}>
 		{#if session.viewer}
 			<Note>
 				This browser is signed in as {session.viewer.username}. Choosing a password here signs it in

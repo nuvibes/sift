@@ -14,7 +14,7 @@ from urllib.parse import quote, urlparse
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.constraints import BOX_SOURCE, Filing
-from sift.kernel.access.history_line import Actor, Detail, Event, Link
+from sift.kernel.access.history_line import Actor, Detail, Event, Link, without_paths
 from sift.kernel.access.sentences import A_THING, SIFT, FilledField, Line
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause, point_read
@@ -286,9 +286,13 @@ def _nameless(line: Line, unshown: set[tuple[str, str]]) -> Line:
 async def unshown_said(
     database: Database, access: Repository | None, viewer: Viewer, events: list[Event]
 ) -> list[Event]:
-    """A thread's lines as they leave, each thing the viewer may not be shown said nameless."""
+    """A thread's lines as they leave, each thing the viewer may not be shown said nameless, and
+    each folder by its name alone for anyone but an admin."""
+    if viewer.is_admin:
+        return events
     wanted: dict[str, set[str]] = {}
-    for event in events if not viewer.is_admin else ():
+    events = [without_paths(event) for event in events]
+    for event in events:
         named = [(one.kind or "", one.id or "") for one in say.things_in(event.pieces)]
         named += [(link.kind, link.id) for group in event.detail for link in group.links]
         for kind, one in named:

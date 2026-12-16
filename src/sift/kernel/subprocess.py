@@ -370,13 +370,18 @@ OnLine = Callable[[str], None]
 _LINE_BREAK = re.compile(r"[\r\n]")
 
 
+#: What a tool is given on its input: the bytes, or pieces written one after another, so that one
+#: piece said many times is held once.
+ToolInput = bytes | Sequence[bytes]
+
+
 async def run(
     argv: list[str],
     *,
     time_limit: float,
     capture_stdout: bool = True,
     priority: Priority = Priority.NORMAL,
-    stdin: bytes | None = None,
+    stdin: ToolInput | None = None,
     on_line: OnLine | None = None,
     extra_env: Mapping[str, str] | None = None,
     confined: bool | None = None,
@@ -415,7 +420,7 @@ async def _collect_within(
     process: subprocess.Popen[bytes],
     argv: list[str],
     *,
-    stdin: bytes | None,
+    stdin: ToolInput | None,
     on_line: OnLine | None,
     time_limit: float,
     started: float,
@@ -742,7 +747,7 @@ async def capture(
 
 async def _collect(
     process: subprocess.Popen[bytes],
-    stdin: bytes | None = None,
+    stdin: ToolInput | None = None,
     on_line: OnLine | None = None,
 ) -> tuple[bytes, bytes]:
     """Read both streams to EOF, each bounded, while feeding the input, then reap.
@@ -761,7 +766,9 @@ async def _collect(
     return stdout, stderr
 
 
-async def _feed(process: subprocess.Popen[bytes], payload: bytes | None, threads: Executor) -> None:
+async def _feed(
+    process: subprocess.Popen[bytes], payload: ToolInput | None, threads: Executor
+) -> None:
     """Hand the tool its input and close it; a broken pipe is an ordinary end."""
     pipe = process.stdin
     if payload is None or pipe is None:
@@ -769,7 +776,8 @@ async def _feed(process: subprocess.Popen[bytes], payload: bytes | None, threads
 
     def write_and_close() -> None:
         with contextlib.suppress(BrokenPipeError, ConnectionResetError, OSError):
-            pipe.write(payload)
+            for part in (payload,) if isinstance(payload, bytes) else payload:
+                pipe.write(part)
             pipe.flush()
         with contextlib.suppress(BrokenPipeError, ConnectionResetError, OSError):
             pipe.close()

@@ -10,6 +10,7 @@ in recaps. A week's or a day's deck is pictures only.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -36,6 +37,10 @@ def film_name(period: str) -> str:
     """ "recap-year-2026.mp4": the recap's, as its pictures are named."""
     return "recap-" + "".join(c if c.isalnum() or c == "-" else "-" for c in period) + ".mp4"
 
+
+#: One at a time for the whole Sift: each holds its pictures in memory and the processor for minutes.
+_ENCODING = asyncio.Lock()
+ANOTHER_IS_ENCODING = "Sift is already encoding a video. Try again when it's done."
 
 #: How much of the upload is read at a time.
 _CHUNK = 1 << 20
@@ -65,22 +70,25 @@ async def recap_video(
     found = await store.recap(database, viewer.id, recap_id)
     if found is None or found.period.partition(":")[0] not in FILMED:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
-    try:
-        drawn = await video.frames_of(_chunks(frames))
-    except video.NotAFilm as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
-    try:
-        film = await video.encode(
-            drawn,
-            ffmpeg=settings.ffmpeg_path,
-            accelerator=wiring.part_or_none(request, wiring.ACCELERATOR),
-            device=render_node(),
-        )
-    except FFmpegError as failure:
-        log.warning("insights.recap_video_failed", detail=str(failure)[:400])
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't encode the video."
-        ) from failure
+    if _ENCODING.locked():
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, ANOTHER_IS_ENCODING)
+    async with _ENCODING:
+        try:
+            drawn = await video.frames_of(_chunks(frames))
+        except video.NotAFilm as refusal:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        try:
+            film = await video.encode(
+                drawn,
+                ffmpeg=settings.ffmpeg_path,
+                accelerator=wiring.part_or_none(request, wiring.ACCELERATOR),
+                device=render_node(),
+            )
+        except FFmpegError as failure:
+            log.warning("insights.recap_video_failed", detail=str(failure)[:400])
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, "Sift couldn't encode the video."
+            ) from failure
     name = film_name(found.period)
     return Response(
         content=film,

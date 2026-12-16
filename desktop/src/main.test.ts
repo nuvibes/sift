@@ -1416,6 +1416,28 @@ describe("the window", () => {
     ]);
   });
 
+  it("follows no redirect out of Sift, as the window shows no address", async () => {
+    const electron = await boot({ mode: "standalone", ...LIBRARY });
+    const redirected = windowOf(electron).pageListeners.get(
+      "will-redirect",
+    ) as unknown as (
+      event: { preventDefault: () => void },
+      url: string,
+      inPage: boolean,
+      isMainFrame: boolean,
+    ) => void;
+    let prevented = 0;
+    const event = { preventDefault: () => (prevented += 1) };
+
+    redirected(event, `${LOCAL}/browse`, false, true);
+    redirected(event, "https://example.com/frame", false, false);
+    expect(prevented).toBe(0);
+
+    redirected(event, "https://example.com/sign-in", false, true);
+    expect(prevented).toBe(1);
+    expect(electron.openedExternally).toEqual(["https://example.com/sign-in"]);
+  });
+
   it("hides on close while Sift keeps running, and closes once Sift is quitting", async () => {
     const electron = await boot({ mode: "standalone", ...LIBRARY });
     const window = windowOf(electron);

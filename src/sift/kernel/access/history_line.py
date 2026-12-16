@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.sentences import Line, Piece
+from sift.kernel.where import folder_name
 
 
 class Actor(StrEnum):
@@ -292,3 +293,35 @@ def ordered(events: Iterable[Event]) -> list[Event]:
 #: The cap keeps the newest: recent events are what somebody is looking for.
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
+
+
+def _unplaced(line: Line) -> Line:
+    """The line with each folder by its own name, never the path that names the ones above it."""
+    return say.said(
+        *(
+            replace(
+                one,
+                text=folder_name(one.text) if one.kind == "folder" else one.text,
+                rest=_unplaced(one.rest),
+            )
+            for one in line
+        )
+    )
+
+
+def without_paths(event: Event) -> Event:
+    """One event with no folder's path in its line or in what it lists."""
+    return replace(
+        event,
+        pieces=_unplaced(event.pieces),
+        detail=tuple(
+            replace(
+                group,
+                links=tuple(
+                    replace(one, name=folder_name(one.name)) if one.kind == "folder" else one
+                    for one in group.links
+                ),
+            )
+            for group in event.detail
+        ),
+    )

@@ -14,7 +14,7 @@ from sift.kernel import lifecycle, wiring
 from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
 from sift.kernel.config import Settings
-from sift.kernel.front_door import came_from_outside
+from sift.kernel.front_door import address_outside, came_from_outside
 from sift.kernel.http import SESSION_COOKIE_NAME, reached_over_the_local_network
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.auth.errors import (
@@ -136,7 +136,7 @@ async def login(
             body.username,
             body.password,
             ttl_seconds=seconds,
-            client=request.client.host if request.client is not None else None,
+            client=address_outside(request) or None,
             code=body.code,
             outside=came_from_outside(request),
         )

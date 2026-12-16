@@ -444,7 +444,7 @@ async def _pane_of(
     first_place = await database.fetch_one(_FIRST_PLACE, (asset_id,))
     places = _places_named(moves, first_place)
     folders_seen, tops = await folders_on(access, viewer, places) if places else ({}, {})
-    arrival_folder = arrived_in(moves, first_place, folders_seen)
+    arrival_folder = arrived_in(moves, first_place, folders_seen, viewer)
     named_folders, arrival_folder_id = await _folders_named(database, moves, first_place)
     produced = (
         list(await database.fetch_all(_PRODUCED, (asset_id,))) if "produced_files" in here else []

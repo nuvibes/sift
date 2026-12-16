@@ -17,6 +17,7 @@ from typing import Any, cast
 import pytest
 
 from sift.kernel.records import FoundRecord, Subject
+from sift.slices.stash_boxes import adapter as adapter_module
 from sift.slices.stash_boxes.adapter import (
     _BY_FINGERPRINT,
     EXACT,
@@ -43,10 +44,12 @@ class _Answer:
     def __init__(self, body: Any, status: int = 200, headers: dict[str, str] | None = None) -> None:
         self.status = status
         self.headers = headers or {}
-        self._body = body
+        self._raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.content = self
 
-    async def json(self, content_type: str | None = None) -> Any:
-        return self._body
+    async def iter_chunked(self, size: int) -> AsyncIterator[bytes]:
+        for at in range(0, len(self._raw), size):
+            yield self._raw[at : at + size]
 
     async def __aenter__(self) -> _Answer:
         return self
@@ -425,7 +428,6 @@ class _Bytes(_Answer):
         piece: int | None = None,
     ) -> None:
         super().__init__(None, status, {"Content-Type": kind})
-        self.content = self
         self._bytes = body
         # Overridable only so the cap test can hand over twelve megabytes without yielding it four
         # million times. Everything else takes the mean default.
@@ -1740,3 +1742,18 @@ def test_a_scenes_evidence_reads_only_the_fingerprints_it_can_compare() -> None:
         ]
     }
     assert _evidence(nearest, {"PHASH": "ffffffffffffffff"}) == (False, 4)
+
+
+async def test_an_answer_past_the_cap_is_refused_and_not_held(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(adapter_module, "MAX_ANSWER_BYTES", 64)
+    adapter, _ = _adapter(_Answer({"data": {"searchPerformers": {"performers": ["x" * 100]}}}))
+    with pytest.raises(StashBoxUnreachable, match="more than Sift will read"):
+        await adapter.search(A_BOX, "Neve")
+
+
+async def test_an_answer_that_is_not_json_is_said_to_be_no_answer() -> None:
+    adapter, _ = _adapter(_Answer(b"<html>"))
+    with pytest.raises(StashBoxUnreachable, match="not an answer"):
+        await adapter.search(A_BOX, "Neve")

@@ -32,7 +32,11 @@ Add a guest in [Settings > User Management](/settings/users). Then open the menu
 
 A guest needs a username and a password only. Sift keeps no email address, no real name and no record of their internet address.
 
-If several people use one guest, turn off **Guests can change their own sign-in** in [Settings > Privacy and Security](/settings/privacy). None of them can then lock out the rest. A guest for each person is better, because you can sign one out and leave the others alone.
+Make a guest for each person. People who share one guest share everything that guest has: what was watched and searched, favorites, ratings, Loops and Insights. You also can't sign one of them out alone.
+
+If several people do share one, keep **Guests can change their own sign-in** off in [Settings > Privacy and Security](/settings/privacy), which is how it starts. None of them can then lock out the rest.
+
+A guest sees the files you share and the names on them: people, tags, Sites, usernames and Collections. They're never told the folders a file sits in.
 
 ## See who tried
 

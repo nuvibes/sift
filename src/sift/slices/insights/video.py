@@ -30,6 +30,11 @@ MOST_FRAMES = 30 * 60 * FPS // 10
 #: The most bytes of pictures one request may carry.
 MOST_BYTES = 400 * 1024 * 1024
 
+#: The most bytes one picture may be, and the most pixels: a card on the sharpest screen, with room.
+#: A picture is encoded once for every frame it is held, so its own size is what the work follows.
+MOST_PICTURE_BYTES = 8 * 1024 * 1024
+MOST_PIXELS = 24_000_000
+
 #: How long the encode may take before it is given up on: somebody is waiting, so it runs at
 #: normal priority, and a slow machine is still given its minutes.
 TIME_LIMIT = 900.0
@@ -63,6 +68,8 @@ async def frames_of(chunks: AsyncIterator[bytes]) -> list[Frame]:
             raise NotAFilm("That film is too large to encode.")
         while len(buffer) >= _HEAD.size:
             size, held = _HEAD.unpack_from(buffer)
+            if size > MOST_PICTURE_BYTES:
+                raise NotAFilm("That film is too large to encode.")
             if len(buffer) < _HEAD.size + size:
                 break
             picture = bytes(buffer[_HEAD.size : _HEAD.size + size])
@@ -78,9 +85,9 @@ async def frames_of(chunks: AsyncIterator[bytes]) -> list[Frame]:
     return frames
 
 
-def piped(frames: list[Frame]) -> bytes:
-    """The frames end to end, each as many times as it is held."""
-    return b"".join(one.picture for one in frames for _ in range(one.held))
+def piped(frames: list[Frame]) -> list[bytes]:
+    """The frames in order, each as many times as it is held: the same bytes, never a copy."""
+    return [one.picture for one in frames for _ in range(one.held)]
 
 
 def encode_args(
@@ -113,6 +120,8 @@ def encode_args(
         str(FPS),
         "-c:v",
         "mjpeg",
+        "-max_pixels",
+        str(MOST_PIXELS),
         "-i",
         "pipe:0",
         *shaped,

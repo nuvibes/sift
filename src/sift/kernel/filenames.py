@@ -28,6 +28,11 @@ _RESERVED = frozenset(
 )
 
 
+#: What Windows refuses in a name, or reads as something else: `a.mp4:b` is a hidden part of
+#: `a.mp4`. Refused everywhere, as libraries move.
+_REFUSED_BY_WINDOWS = frozenset(':<>"|?*')
+
+
 def _check_segment(name: str, *, noun: str) -> str:
     """One part of a path and never a path: separators and `..` would leave the folder."""
     cleaned = name.strip()
@@ -41,13 +46,15 @@ def _check_segment(name: str, *, noun: str) -> str:
         raise InvalidFilename(
             f"A {noun} name cannot contain a slash. To put the {noun} somewhere else, move it."
         )
-    if "\x00" in cleaned or "\n" in cleaned:
+    if any(ord(char) < 32 for char in cleaned):
         raise InvalidFilename(f"A {noun} name cannot contain line breaks.")
     if cleaned in (".", ".."):
         raise InvalidFilename(f"That is not a {noun} name.")
     if PureWindowsPath(cleaned).drive:
         # `C:name` replaces the root on Windows; refused so a name accepted can be stored.
         raise InvalidFilename(f"That name is not a {noun} name Sift can store.")
+    if found := next((char for char in cleaned if char in _REFUSED_BY_WINDOWS), None):
+        raise InvalidFilename(f"A {noun} name cannot contain {found}")
     if cleaned.endswith((".", " ")):
         # Windows drops both silently, so the disk and the stored row would disagree.
         raise InvalidFilename(f"A {noun} name cannot end with a dot or a space.")

@@ -250,6 +250,7 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
     library says nothing, and a folder the reader may not see is said only as far as they may."""
     from sift.kernel.access.history_sources import arrived_in
 
+    reader = Viewer(id="01HX0000000000000000000ADM", role=Role.ADMIN)
     moved = cast(
         Row,
         {"root_id": "elsewhere", "from_root_id": LIBRARY, "from_rel_path": "inbox/new/beach.mp4"},
@@ -259,20 +260,27 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
     )
     seen = {LIBRARY: frozenset({"", "inbox", "inbox/new", "sorted"})}
 
-    found = arrived_in([moved], place, seen)
+    found = arrived_in([moved], place, seen, reader)
     assert found is not None
     assert say.text_of(say.added("beach.mp4", *found)) == (
         "Sift added this file to the library as beach.mp4 from inbox/new"
     )
-    assert arrived_in([], place, seen) == ("sorted/beach.mp4", "sorted")
+    assert arrived_in([], place, seen, reader) == ("sorted/beach.mp4", "sorted")
     top = cast(Row, {"root_id": LIBRARY, "rel_path": "beach.mp4", "archive_rel_path": None})
-    assert arrived_in([], top, seen) is None
-    assert arrived_in([], None, seen) is None
-    hidden = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})})
+    assert arrived_in([], top, seen, reader) is None
+    assert arrived_in([], None, seen, reader) is None
+    hidden = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})}, reader)
     assert hidden is not None
     line = say.added(None, *hidden)
     assert say.text_of(line) == "Sift added this file to the library from inbox/..."
     assert not any(isinstance(one, say.Piece) and one.kind == "folder" for one in line)
+    # Anybody but an admin is never told part of a path, as the part says where the rest sits.
+    guest = Viewer(id="01HX0000000000000000000GST", role=Role.GUEST)
+    unseen = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})}, guest)
+    assert unseen is not None
+    assert say.text_of(say.added(None, *unseen)) == (
+        "Sift added this file to the library from a folder"
+    )
 
 
 async def test_sifts_own_rename_on_a_file_s_history_says_why(

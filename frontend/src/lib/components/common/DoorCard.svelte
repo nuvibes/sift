@@ -30,7 +30,7 @@
 		drawHeading?: boolean;
 		/** A line under the heading, where the heading alone would leave a question. */
 		explain?: string | null;
-		/** Centre the whole stack, for a card asking one short thing (the lock screen). */
+		/** Centre the whole stack: signing in, setting up, an invite and the lock screen. */
 		centred?: boolean;
 		children: Snippet;
 		/** Wraps the contents. A form when the screen submits one; a plain box when it does not. */
@@ -127,6 +127,17 @@
 	.centred :global(.field .label) {
 		/* The label is a block in a grid cell, so its own text needs telling as well. */
 		text-align: center;
+	}
+
+	/* A checklist stays a column of ticks, the column itself centred. */
+	.centred :global(.rules) {
+		inline-size: fit-content;
+		margin-inline: auto;
+		text-align: start;
+	}
+
+	.centred :global(.note) {
+		justify-content: center;
 	}
 
 	/* Named for assistive technology and drawn nowhere. */

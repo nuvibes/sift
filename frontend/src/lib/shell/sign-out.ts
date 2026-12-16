@@ -41,5 +41,7 @@ export async function signOut(): Promise<void> {
 	// The corner panel's file would be drawn again at the next sign-in in this window.
 	mini.close();
 	theme.forget();
+	// Where this window has been, with what was searched for in the addresses.
+	sessionStorage.clear();
 	await goto('/');
 }

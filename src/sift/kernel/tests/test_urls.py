@@ -246,3 +246,22 @@ def test_a_scene_id_is_quoted_before_it_goes_into_an_address() -> None:
     assert (
         scene_page("https://stashdb.org/graphql", "a/b?c") == "https://stashdb.org/scenes/a%2Fb%3Fc"
     )
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "javascript:alert(1)",
+        "search-ms:query=x",
+        "file:///c:/a.exe",
+        " JavaScript:x",
+        "data:text/html,x",
+    ],
+)
+def test_only_a_web_address_is_kept_on_a_record(address: str) -> None:
+    assert cleaned_for_record(address) == ""
+
+
+def test_an_address_typed_without_its_scheme_is_still_kept() -> None:
+    assert cleaned_for_record("example.com/a") == "example.com/a"
+    assert cleaned_for_record("example.com:8080/a") != ""

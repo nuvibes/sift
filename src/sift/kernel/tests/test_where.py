@@ -240,32 +240,33 @@ async def test_an_admin_is_told_the_library_by_its_path_with_the_profile_blurred
     )
 
 
-async def test_a_guest_is_told_the_library_by_its_name_and_no_path_is_read_for_them() -> None:
-    """The absolute paths are not fetched at all for a viewer who may never be told one, so no
-    later change to how the answer is assembled can leak one."""
-    library = _Library()
+async def test_a_guest_is_told_no_folder_and_nothing_is_read_for_them() -> None:
+    """Neither the folders nor the absolute paths are fetched for a viewer who may never be told
+    one, so no later change to how the answer is assembled can leak one."""
+    access, library = _Access(EVERY_FOLDER), _Library()
 
     said_to = await where.whereabouts(
         GUEST,
-        access=cast(Any, _Access(EVERY_FOLDER)),
+        access=cast(Any, access),
         library=cast(Any, library),
         settings=cast(Any, _Settings(True)),
     )
 
     assert library.read is False
-    assert said_to.of(ROOT, "2024/Beach/clip.mp4") == _path("Library", "2024", "Beach", "clip.mp4")
+    assert access.asked == []
+    assert said_to.of(ROOT, "2024/Beach/clip.mp4") == _path("...", "clip.mp4")
 
 
 async def test_one_files_place_is_said_from_the_folders_on_its_path() -> None:
     access = _Access(EVERY_FOLDER)
 
     said_to = await where.whereabouts(
-        GUEST,
+        ADMIN,
         access=cast(Any, access),
         library=cast(Any, _Library()),
-        settings=cast(Any, _Settings(True)),
+        settings=cast(Any, _Settings(False)),
         places=[(ROOT, "2024/Beach/clip.mp4")],
     )
 
     assert access.asked == [f"places {[(ROOT, '2024/Beach/clip.mp4')]}"], "not the whole tree"
-    assert said_to.of(ROOT, "2024/Beach/clip.mp4") == _path("Library", "2024", "Beach", "clip.mp4")
+    assert said_to.of(ROOT, "2024/Beach/clip.mp4") == _path(LIBRARY, "2024", "Beach", "clip.mp4")

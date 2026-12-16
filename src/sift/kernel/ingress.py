@@ -18,7 +18,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 import filetype
@@ -93,6 +93,16 @@ _FAMILY_EXTENSIONS: dict[str, frozenset[str]] = {
     )
     for family in {media.family for media in ALLOWED_MEDIA}
 }
+
+
+def media_name(name: str, path: Path) -> str:
+    """`name` as a file handed out is called: one that does not end as a picture or a video does is
+    given the ending the library's own copy has, so a name can never make the file open as a
+    program."""
+    if PurePath(name).suffix.lower() in ALLOWED_EXTENSIONS:
+        return name
+    ending = path.suffix.lower()
+    return f"{name}{ending if ending in ALLOWED_EXTENSIONS else '.bin'}"
 
 
 class Origin(StrEnum):
