@@ -26,7 +26,7 @@
     "cross-env": "10.1.0",
     "electron": "43.9.2",
     "electron-builder": "26.18.1",
-    "node-gyp": "12.4.0",
+    "node-gyp": "13.2.0",
     "typescript": "5.9.3",
     "vitest": "^4.1.12"
   },
@@ -34,6 +34,7 @@
     "node-addon-api": "8.9.2"
   },
   "overrides": {
+    "node-gyp": "$node-gyp",
     "tar": "8.1.6",
     "semver@7": "7.8.6",
     "minimatch@10": "11.0.12",
