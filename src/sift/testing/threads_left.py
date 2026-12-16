@@ -45,9 +45,11 @@ def threads_holding_the_exit(let_go: float = LET_GO_SECONDS) -> list[threading.T
     unreachable connection is collected first: collecting it ends its thread."""
     deadline = time.monotonic() + let_go
     while True:
+        # Read before the look, so the last look is always a whole one after the deadline.
+        late = time.monotonic() >= deadline
         gc.collect()
         held = [one for one in threading.enumerate() if _holds_the_exit(one)]
-        if not held or time.monotonic() >= deadline:
+        if not held or late:
             return held
         time.sleep(_LOOK_EVERY_SECONDS)
 

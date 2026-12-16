@@ -444,7 +444,7 @@
 			{/if}
 
 			{#if invited}
-				<div class="generated">
+				<div class="generated apart">
 					<p class="username">Invite link for {invited.user.username}</p>
 					<p class="password">{invited.link.link}</p>
 					<p class="note">
@@ -573,6 +573,10 @@
 		border-radius: var(--radius-md);
 		border: 1px solid var(--sift-line);
 		background: var(--sift-surface-2);
+	}
+
+	.apart {
+		margin-top: var(--space-3);
 	}
 
 	/* The new guest's username: a value to read out, not a heading over the card: the group's

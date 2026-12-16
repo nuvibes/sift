@@ -135,6 +135,7 @@ describe('a sign-in that asks for a code', () => {
 			expect(where.querySelector('input[name="code"]')).not.toBeNull();
 		});
 		const box = where.querySelector<HTMLInputElement>('input[name="code"]')!;
+		await vi.waitFor(() => expect(document.activeElement).toBe(box));
 		expect(box.getAttribute('autocomplete')).toBe('one-time-code');
 		expect(box.getAttribute('inputmode')).toBe('numeric');
 		expect(box.type).toBe('text');

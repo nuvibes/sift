@@ -22,6 +22,7 @@ from sift.main import (
     create_app,
     security_headers,
 )
+from sift.testing.outside import from_outside, open_to_outside
 
 pytestmark = pytest.mark.integration
 
@@ -76,7 +77,8 @@ def test_a_worker_runs_only_from_sifts_own_files() -> None:
 
 def test_hsts_is_sent_when_the_request_arrived_over_https(client: TestClient) -> None:
     """HSTS is sent when X-Forwarded-Proto says https, the signal that marks the cookie Secure."""
-    response = client.get("/health", headers={"x-forwarded-proto": "https"})
+    open_to_outside(client.app)
+    response = client.get("/login", headers=from_outside())
     assert response.headers.get(HSTS_HEADER_NAME) == HSTS_HEADER_VALUE
 
 

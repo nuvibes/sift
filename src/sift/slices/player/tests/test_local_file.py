@@ -25,6 +25,7 @@ from PIL import Image
 from sift.kernel.ids import new_id
 from sift.slices.player.router import _machine_independent
 from sift.slices.player.tests.conftest import Library, db_path, share, sign_in, write
+from sift.testing.outside import from_outside, open_to_outside
 
 pytestmark = [pytest.mark.integration]
 
@@ -58,7 +59,7 @@ def test_a_caller_on_this_machine_is_told_where_the_file_is(
     assert body["size_bytes"] == Path(body["path"]).stat().st_size
 
 
-@pytest.mark.parametrize("client", ["198.51.100.7"], indirect=True)
+@pytest.mark.parametrize("client", ["192.168.1.20"], indirect=True)
 def test_a_caller_on_another_machine_is_told_the_name_and_not_the_path(
     client: TestClient, library: Library
 ) -> None:
@@ -80,10 +81,9 @@ def test_a_proxy_in_front_makes_even_a_loopback_caller_remote(
     """With a proxy in front, the connection Sift sees is the proxy's own, so the loopback
     address belongs to the proxy and proves nothing about who is really calling."""
     sign_in(client)
-    answer = client.get(
-        f"/api/assets/{library.id_of('h264')}/local-file",
-        headers={"x-forwarded-for": "198.51.100.7"},
-    )
+    open_to_outside(client.app)
+    write(db_path(client), [("UPDATE sessions SET home_only = 0", ())])
+    answer = client.get(f"/api/assets/{library.id_of('h264')}/local-file", headers=from_outside())
 
     assert answer.status_code == 200
     assert answer.json()["path"] is None
@@ -181,7 +181,7 @@ def test_the_two_prefixes_that_start_the_same_way_and_mean_the_opposite() -> Non
     assert _machine_independent(Path(r"\\.\PhysicalDrive0")) is None
 
 
-@pytest.mark.parametrize("client", ["198.51.100.7"], indirect=True)
+@pytest.mark.parametrize("client", ["192.168.1.20"], indirect=True)
 def test_a_library_on_a_local_disk_offers_no_share_to_another_machine(
     client: TestClient, library: Library
 ) -> None:

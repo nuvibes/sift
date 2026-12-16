@@ -646,8 +646,12 @@ def test_a_face_plays_from_the_moment_of_its_picture_not_its_first_appearance(
     sign_in(client, "admin")
     clear = f"detected/{scene.track[:2]}/{scene.track}-clear.jpg"
     soft = f"detected/{scene.track[:2]}/{scene.track}-soft.jpg"
-    (data_dir(client) / "faces" / clear).write_bytes(b"\xff\xd8\xff\xdb the clearest view")
-    (data_dir(client) / "faces" / soft).write_bytes(b"\xff\xd8\xff\xdb a softer view")
+    (data_dir(client) / "faces" / clear).write_bytes(
+        b"\xff\xd8\xff\xfe\x00\x14 the clearest view\xff\xd9"
+    )
+    (data_dir(client) / "faces" / soft).write_bytes(
+        b"\xff\xd8\xff\xfe\x00\x10 a softer view\xff\xd9"
+    )
     write(
         db_path(client),
         [
@@ -668,7 +672,9 @@ def test_a_face_plays_from_the_moment_of_its_picture_not_its_first_appearance(
 
     assert face["started_ms"] == 1000, "where the face was first seen is still said"
     assert face["picture_ms"] == 6000, "the press would play from the first sighting, not the chip"
-    assert client.get(f"/api/faces/{scene.track}/crop").content.endswith(b"the clearest view")
+    assert client.get(f"/api/faces/{scene.track}/crop").content.endswith(
+        b"the clearest view\xff\xd9"
+    )
 
 
 def test_with_the_feature_off_a_file_simply_has_no_faces(client: TestClient, scene: Scene) -> None:
@@ -1357,7 +1363,7 @@ def test_a_cover_already_cut_is_served_without_decoding_anything_again(
     sign_in(client)
     cut = data_dir(client) / "faces" / "covers" / scene.track[:2] / f"{scene.track}.jpg"
     cut.parent.mkdir(parents=True, exist_ok=True)
-    cut.write_bytes(b"\xff\xd8\xff\xdb an already-cut cover")
+    cut.write_bytes(b"\xff\xd8\xff\xfe\x00\x17 an already-cut cover\xff\xd9")
 
     answer = client.get(f"/api/faces/{scene.track}/cover")
 

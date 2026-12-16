@@ -131,7 +131,7 @@ def test_each_encoder_takes_the_pictures_on_its_input(
     argv = video.encode_args("ffmpeg", Path("out.mp4"), encoder, "/dev/dri/renderD128")
     joined = " ".join(argv)
     assert " ".join(expected) in joined
-    assert "-f image2pipe -framerate 30 -c:v mjpeg -i -" in joined
+    assert "-f image2pipe -framerate 30 -c:v mjpeg -i pipe:0" in joined
     assert argv[-4:] == ["+faststart", "-an", "out.mp4"][-3:] or argv[-1] == "out.mp4"
     assert "-movflags +faststart" in joined
     assert ("-vaapi_device" in argv) == (encoder is Encoder.VAAPI)

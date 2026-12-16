@@ -114,7 +114,7 @@ def encode_args(
         "-c:v",
         "mjpeg",
         "-i",
-        "-",
+        "pipe:0",
         *shaped,
         *video,
         "-r",

@@ -237,10 +237,15 @@ def test_a_listing_that_fails_outright_stops_the_walk_and_its_threads(
     for n in range(4):
         (tmp_path / f"d{n}").mkdir()
     real = os.scandir
+    listing = threading.Event()
 
     def broken(path: Any) -> Any:
         if Path(path).name == "d2":
+            assert listing.wait(5), "another folder is being listed when this one fails"
             raise RuntimeError("not an OSError")
+        if Path(path).name == "d1":
+            listing.set()
+            time.sleep(0.5)
         return real(path)
 
     monkeypatch.setattr(os, "scandir", broken)

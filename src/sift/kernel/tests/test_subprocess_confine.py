@@ -4,6 +4,7 @@ Windows runs confined: low integrity, writing only the files it was asked to wri
 
 from __future__ import annotations
 
+import re
 import socket
 import subprocess as std
 import sys
@@ -49,6 +50,17 @@ def test_every_ffmpeg_input_is_told_its_protocols() -> None:
         "pipe:0",
         "out.jpg",
     ]
+
+
+def test_no_source_hands_ffmpeg_its_input_as_a_dash() -> None:
+    """This ffmpeg opens `-` through `fd`, which the list leaves out; `pipe:0` is the same bytes."""
+    root = Path(policy.__file__).parents[1]
+    dashes = [
+        one.relative_to(root).as_posix()
+        for one in root.rglob("*.py")
+        if "tests" not in one.parts and re.search(r'"-i",\s*"-"', one.read_text(encoding="utf-8"))
+    ]
+    assert dashes == []
 
 
 def test_ffprobe_is_told_once_and_a_second_pass_changes_nothing() -> None:

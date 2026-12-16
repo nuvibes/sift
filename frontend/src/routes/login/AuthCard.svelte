@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* The signed-out screen: one card, centred, on an empty page. */
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto, preloadCode } from '$app/navigation';
 	import {
 		BackButton,
@@ -104,6 +104,11 @@
 			}
 		} finally {
 			busy = false;
+		}
+		if (codeAsked) {
+			/* `autofocus` gives way to the field the form was sent from. */
+			await tick();
+			document.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
 		}
 		/* WHAT WAS TYPED IS KEPT WHEN THE ATTEMPT FAILED. */
 	}
