@@ -14,11 +14,11 @@ import pytest
 
 from sift.kernel.archives import inspect as inspect_archive
 from sift.kernel.config import Settings
-from sift.kernel.content import LibraryStore, Root
+from sift.kernel.content import LibraryStore, Root, still_there
 from sift.kernel.db import Database
 from sift.kernel.ingress import IngressRejected, IngressResult, Reason, verify_ingress
 from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
-from sift.slices.library_roots import jobs, sweeping, taking_in, walking
+from sift.slices.library_roots import jobs, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import WINDOWS_ONLY, RecordingReindexer
 from sift.testing.library import a_png
@@ -319,12 +319,9 @@ async def test_an_archive_on_a_share_that_went_silent_is_not_missing(
         async def container_path_of(self, _location: object) -> Path:
             return tmp_path / "shoot.zip"
 
-    class _Rows:
-        content = _Content()
-
     monkeypatch.setattr(zipfile, "ZipFile", _Silent)
     location = type("Location", (), {"member_path": "1.png"})()
-    assert await sweeping._member_still_there(_Rows(), location, tmp_path)  # type: ignore[arg-type]
+    assert await still_there.member_still_there(_Content(), location, tmp_path)  # type: ignore[arg-type]
 
 
 async def _claimed(

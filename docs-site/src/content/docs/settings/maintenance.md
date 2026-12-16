@@ -28,6 +28,7 @@ The first rows have no heading. Then the pane draws two groups:
 The **Cleanup** rows, one for each kind of leftover, each with **Delete**:
 
 - Records of files whose folders were all removed from your library.
+- **Files gone from disk**: entries for files a scan found gone from your library folders, with how many were in each. A task looks for each file again before it deletes the entry, and skips a folder that doesn't answer.
 - Work that ran out of attempts and stopped being retried.
 - **Leftover thumbnails and previews**: pictures made from files Sift doesn't have now.
 - **Repackaged copies of videos**: second copies kept so videos skip smoothly, offered while repair is off.

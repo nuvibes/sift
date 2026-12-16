@@ -23,15 +23,19 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.tidy import (
+    CLEAR_GONE,
     REPAIR_PLAYBACK_KEY,
     STRANDED_KEEP_DAYS,
+    GoneFiles,
     LeftoverDerivatives,
+    LeftoverPlace,
     Leftovers,
     RepackagedCopies,
     Resources,
     SettledFailures,
     StrandedAssets,
     build_all,
+    job_of,
     register_tidying,
     registered_tidyings,
     remember_survey,
@@ -604,3 +608,19 @@ async def test_a_database_already_at_this_version_has_its_survey_table_left_alon
 
     row = await resources.database.fetch_one("SELECT count FROM tidy_surveys WHERE name = 'kept'")
     assert row is not None and row["count"] == 1
+
+
+async def test_files_gone_from_disk_are_counted_and_left_to_their_task(
+    resources: Resources,
+) -> None:
+    """The count reads rows alone; removing them needs the disk, so it is a task's."""
+    assert (await GoneFiles(resources).survey()).count == 0
+    one = await _asset(resources, placed=True)
+    await resources.database.execute(
+        "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (one,)
+    )
+    found = await GoneFiles(resources).survey()
+    assert (found.count, found.places) == (1, (LeftoverPlace("Pictures", 1),))
+    assert job_of(GoneFiles.name) == CLEAR_GONE
+    assert await GoneFiles(resources).run() == 0
+    assert (await GoneFiles(resources).survey()).count == 1

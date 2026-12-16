@@ -14,7 +14,7 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 39
+CONTENT_VERSION = 40
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -324,6 +324,12 @@ _INDEX_PRESENT_COPIES = (
     " WHERE status = 'present'"
 )
 
+#: Content version 40: the copies a scan found gone, so counting them reads them alone.
+_INDEX_MISSING_COPIES = (
+    "CREATE INDEX IF NOT EXISTS ix_loc_missing ON asset_locations(asset_id, root_id)"
+    " WHERE status = 'missing'"
+)
+
 #: Content version 34: each kind's files, which a count or a column under a kind reads alone.
 _INDEX_MEDIA = "CREATE INDEX IF NOT EXISTS ix_assets_media ON assets(media_type)"
 
@@ -397,6 +403,7 @@ _CONTENT_INDEXES = (
     # A folder's contents: the file browser.
     "CREATE INDEX IF NOT EXISTS ix_loc_folder ON asset_locations(folder_id)",
     _INDEX_PRESENT_COPIES,
+    _INDEX_MISSING_COPIES,
     # No index on `derivatives(asset_id)`: the UNIQUE index already leads with it.
 )
 
@@ -601,6 +608,7 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
             _MARK_VERDICTS[2],
         ),
     ),
+    (40, (_INDEX_MISSING_COPIES,)),
 )
 
 

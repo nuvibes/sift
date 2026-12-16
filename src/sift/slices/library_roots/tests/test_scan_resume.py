@@ -14,7 +14,7 @@ import pytest
 
 from sift.kernel import lanes
 from sift.kernel.config import Settings
-from sift.kernel.content import Root
+from sift.kernel.content import Root, still_there
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import (
@@ -29,7 +29,7 @@ from sift.kernel.jobs import (
     queue_plans,
     recover,
 )
-from sift.slices.library_roots import canceling, jobs, sweeping, taking_in, walking
+from sift.slices.library_roots import canceling, jobs, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.slices.library_roots.tests.test_archive_scan import gallery
@@ -429,13 +429,14 @@ async def test_a_settled_archive_keeps_its_pictures_and_a_changed_file_is_decide
     taken = taking(monkeypatch)
     # Asked of the archive one picture at a time: on a share, an index read over the network each.
     asked: list[str] = []
-    real = sweeping._member_still_there
+    real = still_there.member_still_there
 
-    async def looked(context: Any, location: Any, root_abs: Path) -> bool:
+    async def looked(content: Any, location: Any, root_abs: Path) -> bool:
         asked.append(location.rel_path)
-        return await real(context, location, root_abs)
+        there: bool = await real(content, location, root_abs)
+        return there
 
-    monkeypatch.setattr(sweeping, "_member_still_there", looked)
+    monkeypatch.setattr(still_there, "member_still_there", looked)
     await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
 
     assert taken == names[2:]

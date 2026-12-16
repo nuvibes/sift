@@ -11635,6 +11635,26 @@
         "title": "LeftOutFiles",
         "type": "object"
       },
+      "LeftoverPlaceView": {
+        "description": "How many of one kind of leftover a library folder held.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The library folder's name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "LeftoverPlaceView",
+        "type": "object"
+      },
       "LeftoversView": {
         "description": "One kind of leftover, counted.",
         "properties": {
@@ -11682,6 +11702,20 @@
             "title": "Nouns",
             "type": "string"
           },
+          "places": {
+            "description": "The library folders these were in, most first, or empty where that is unknown.",
+            "items": {
+              "$ref": "#/components/schemas/LeftoverPlaceView"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "running": {
+            "default": false,
+            "description": "Whether a task removing these is waiting or under way.",
+            "title": "Running",
+            "type": "boolean"
+          },
           "surveyed_at": {
             "anyOf": [
               {
@@ -11707,7 +11741,9 @@
           "nouns",
           "count",
           "frees_bytes",
-          "surveyed_at"
+          "surveyed_at",
+          "places",
+          "running"
         ],
         "title": "LeftoversView",
         "type": "object"
@@ -27042,6 +27078,12 @@
             "title": "Leftovers",
             "type": "array"
           },
+          "queued": {
+            "default": false,
+            "description": "Whether the removing was handed to a task, so nothing is removed yet.",
+            "title": "Queued",
+            "type": "boolean"
+          },
           "removed": {
             "title": "Removed",
             "type": "integer"
@@ -27053,6 +27095,7 @@
         },
         "required": [
           "removed",
+          "queued",
           "leftovers",
           "surveying"
         ],

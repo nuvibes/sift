@@ -27,6 +27,7 @@ from sift.kernel.content import (
     FolderRow,
     LibraryStore,
     Location,
+    LocationStatus,
 )
 from sift.kernel.db import Database
 from sift.kernel.forgetting import RemovedFile
@@ -323,9 +324,14 @@ class Deleter:
                 actor, [(asset_id, name)], was_on, removed_from=mode, archived=archived
             )
 
-    async def remove_many(self, asset_ids: Sequence[str], *, mode: Mode, actor: Viewer) -> Removal:
+    async def remove_many(
+        self, asset_ids: Sequence[str], *, mode: Mode, actor: Viewer, gone: bool = False
+    ) -> Removal:
         """Remove a selection as one operation: the same checks as `remove`, with the bookkeeping in
         one write. Not a transaction over the disk: what went has gone, and the counts say so.
+
+        `gone` is for files the disk no longer has: one with a copy back since is left, and nothing
+        is remembered against a later scan, so a file that returns is imported again.
         """
         if not actor.is_admin:
             raise NotAllowed("Only an admin can remove a file from Sift.")
@@ -345,6 +351,8 @@ class Deleter:
         tally = _Tally(removed, skipped, reason, many, locked)
         for asset_id in standing.allowed:
             found = places.get(asset_id, [])
+            if gone and any(one.status == LocationStatus.PRESENT for one in found):
+                continue
             if mode == "disk":
                 await self._off_the_disk(found, tally)
             else:
@@ -357,7 +365,7 @@ class Deleter:
             tally.many,
             tally.in_use,
         )
-        ended = await self._forget_selection(tally.to_forget, remember=mode == "sift")
+        ended = await self._forget_selection(tally.to_forget, remember=mode == "sift" and not gone)
         if ended:
             await self._access.forget_items(ended)
             for asset_id in ended:

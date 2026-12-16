@@ -147,7 +147,9 @@ _SCHEDULE_KEYWORD = "job_type"
 _REGISTRARS = frozenset({"register_handler"})
 
 #: Job types with a handler that nothing enqueues, each with why it is asked for from outside.
-NOT_ENQUEUED_BY_SIFT: dict[str, str] = {}
+NOT_ENQUEUED_BY_SIFT: dict[str, str] = {
+    "CLEAR_GONE": "Maintenance's Delete enqueues it by the name its tidying gives (`tidy.job_of`)",
+}
 
 #: Job types deliberately not claimed at boot, and it should stay EMPTY: a registration that runs
 #: only sometimes raises the first time somebody uses it where the condition was false.

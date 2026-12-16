@@ -8,6 +8,13 @@ from pydantic import Field
 from sift.kernel.wire import Wire
 
 
+class LeftoverPlaceView(Wire):
+    """How many of one kind of leftover a library folder held."""
+
+    name: str = Field(description="The library folder's name.")
+    count: int
+
+
 class LeftoversView(Wire):
     """One kind of leftover, counted."""
 
@@ -35,6 +42,14 @@ class LeftoversView(Wire):
             "When a kept count was taken, as a unix time, or null for one taken just now. Only a "
             "count that reads the disk is kept."
         ),
+    )
+    places: list[LeftoverPlaceView] = Field(
+        default_factory=list,
+        description="The library folders these were in, most first, or empty where that is unknown.",
+    )
+    running: bool = Field(
+        default=False,
+        description="Whether a task removing these is waiting or under way.",
     )
 
 
@@ -64,6 +79,10 @@ class TidyResult(Wire):
     """
 
     removed: int
+    queued: bool = Field(
+        default=False,
+        description="Whether the removing was handed to a task, so nothing is removed yet.",
+    )
     leftovers: list[LeftoversView]
     surveying: bool
 

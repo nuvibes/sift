@@ -13,11 +13,19 @@ from sift.kernel.access import Viewer
 from sift.kernel.db import Connection, Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
-from sift.kernel.tidy import Leftovers, Resources, build_all, remember_survey, survey_all
+from sift.kernel.tidy import (
+    Leftovers,
+    Resources,
+    build_all,
+    job_of,
+    remember_survey,
+    survey_all,
+)
 from sift.kernel.wiring import DATABASE, SETTINGS, SETTINGS_HUB, part_of
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.tidy.jobs import TIDY_SURVEY
 from sift.slices.tidy.models import (
+    LeftoverPlaceView,
     LeftoversView,
     OptimizeResult,
     SurveyStarted,
@@ -38,7 +46,16 @@ def _resources(request: Request) -> Resources:
     )
 
 
-def _view(leftovers: Leftovers) -> LeftoversView:
+async def _views(resources: Resources, queue: JobQueue) -> list[LeftoversView]:
+    found = []
+    for one in await survey_all(resources):
+        job = job_of(one.name)
+        running = job is not None and await queue.is_live(job, {})
+        found.append(_view(one, running=running))
+    return found
+
+
+def _view(leftovers: Leftovers, *, running: bool) -> LeftoversView:
     return LeftoversView(
         name=leftovers.name,
         title=leftovers.title,
@@ -48,6 +65,8 @@ def _view(leftovers: Leftovers) -> LeftoversView:
         count=leftovers.count,
         frees_bytes=leftovers.frees_bytes,
         surveyed_at=leftovers.surveyed_at,
+        places=[LeftoverPlaceView(name=one.name, count=one.count) for one in leftovers.places],
+        running=running,
     )
 
 
@@ -62,8 +81,9 @@ async def survey(
     _admin: Annotated[Viewer, Depends(require_admin)],
 ) -> TidyView:
     """What has built up, the disk counts from the last survey. Removes nothing, and must not."""
-    found = await survey_all(_resources(request))
-    return TidyView(leftovers=[_view(one) for one in found], surveying=await _surveying(queue))
+    return TidyView(
+        leftovers=await _views(_resources(request), queue), surveying=await _surveying(queue)
+    )
 
 
 @router.post("/tidy/survey", response_model=SurveyStarted, dependencies=[Depends(csrf_protect)])
@@ -83,7 +103,7 @@ async def run(
     name: str,
     request: Request,
     queue: Annotated[JobQueue, Depends(wiring.queue)],
-    _admin: Annotated[Viewer, Depends(require_admin)],
+    admin: Annotated[Viewer, Depends(require_admin)],
     _csrf: Annotated[None, Depends(csrf_protect)],
 ) -> TidyResult:
     """Run one tidying by name: each is permanent, so one press is never several decisions."""
@@ -91,13 +111,18 @@ async def run(
     chosen = next((tidying for tidying in build_all(resources) if tidying.name == name), None)
     if chosen is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's nothing of that name to tidy.")
-    removed = await chosen.run()
-    if chosen.costly:
-        await remember_survey(resources, chosen)
-    found = await survey_all(resources)
+    job = job_of(name)
+    removed = 0
+    if job is not None:
+        await queue.enqueue(job, {}, dedupe=True, requested_by=admin.id)
+    else:
+        removed = await chosen.run()
+        if chosen.costly:
+            await remember_survey(resources, chosen)
     return TidyResult(
         removed=removed,
-        leftovers=[_view(one) for one in found],
+        queued=job is not None,
+        leftovers=await _views(resources, queue),
         surveying=await _surveying(queue),
     )
 

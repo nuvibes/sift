@@ -180,12 +180,10 @@ export class Tidy {
 			const answer = await api.post<components['schemas']['TidyResult']>(`/tidy/${one.name}`);
 			this.leftovers = answer.leftovers;
 			this.surveying = answer.surveying;
-			this.lastRun = {
-				title: one.title,
-				removed: answer.removed,
-				noun: one.noun,
-				nouns: one.nouns
-			};
+			// Handed to a task, nothing has gone yet: the row says it is under way instead.
+			this.lastRun = answer.queued
+				? null
+				: { title: one.title, removed: answer.removed, noun: one.noun, nouns: one.nouns };
 		} catch (error) {
 			this.problem = refusal(error);
 		} finally {

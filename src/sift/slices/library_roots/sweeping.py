@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import zipfile
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
@@ -16,6 +15,7 @@ from sift.kernel.content import (
     FolderRow,
     Location,
     check_rel_path,
+    still_there,
     subtree_prefix,
 )
 from sift.kernel.jobs import (
@@ -134,31 +134,6 @@ async def _settle_folders(
             log.warning("library.folder_not_settled", root_id=root_id, folder_id=folder.id)
 
 
-async def _member_still_there(context: _Rows, location: Location, root_abs: Path) -> bool:
-    """Whether a picture is still inside the archive that holds it.
-
-    Two questions: the archive can be deleted, and the picture can be taken out of an archive that
-    is still there. Reading the index is the last few kilobytes, and only for locations the walk
-    did NOT claim. Anything short of a definite no counts as still there: an archive that cannot be
-    opened right now is a question about ACCESS, not absence."""
-    archive = await context.content.container_path_of(location)
-
-    def look() -> bool:
-        try:
-            with zipfile.ZipFile(archive) as opened:
-                opened.getinfo(location.member_path or "")
-        except FileNotFoundError as error:
-            return not is_absence(error, under=root_abs)
-        except KeyError:
-            # The archive opened and does not hold it: a definite no about this picture only.
-            return False
-        except (OSError, zipfile.BadZipFile):
-            return True
-        return True
-
-    return await asyncio.to_thread(look)
-
-
 async def _folder_for(
     context: JobContext, root_id: str, rel_path: str, folders: dict[str, str] | None = None
 ) -> str:
@@ -197,9 +172,9 @@ async def _sweep(
     """Mark what the walk did not find as missing. The asset survives.
 
     An asset whose every copy is missing comes back, with its tags, the moment its bytes turn up
-    anywhere Sift can read. `_still_there` is the correctness guard: a file the walk did not mention
+    anywhere Sift can read. `still_there` is the correctness guard: a file the walk did not mention
     is looked for, and only one really absent is marked. `under` is about cost, not safety: it
-    filters the rows read to the folder scanned. Do not remove `_still_there` because the scope
+    filters the rows read to the folder scanned. Do not remove `still_there` because the scope
     overlaps it. The rows are `_missing`'s answer, which a dry run counts; this marks them."""
     gone = 0
     found: list[str] = []
@@ -260,7 +235,7 @@ async def _missing(
             continue
         if where.rel_path in seen or where.rel_path.startswith(skipped):
             continue
-        if await _still_there(rows, where, root_abs):
+        if await still_there.still_there(rows.content, where, root_abs):
             # The walk did not see it, but it is there (a folder that became unreadable mid-pass):
             # marking it missing would take a file off the grid that sits on the disk.
             continue
@@ -323,31 +298,7 @@ def _was_examined(location: Location, examined: set[str]) -> bool:
 
     The paths a pass is handed are FILES ON THE DISK: a picture out of an archive is recorded at
     `gallery.zip/inside.jpg` and what was named is `gallery.zip`. Looking at the archive IS looking
-    at its pictures; `_member_still_there` then concludes about each one."""
+    at its pictures; `still_there.member_still_there` then concludes about each one."""
     if location.rel_path in examined:
         return True
     return location.archive_rel_path is not None and location.archive_rel_path in examined
-
-
-async def _still_there(context: _Rows, location: Location, root_abs: Path) -> bool:
-    """Whether the file is really at this path. Anything short of "no" counts as yes.
-
-    Not being allowed to look is not evidence of absence. **Never `Path.exists()`**: it answers
-    False for anything it could not resolve, a file under a folder whose permissions changed
-    included. `os.stat` tells "no such file" from an answer about ACCESS. A picture inside an
-    archive is asked of the archive (`_member_still_there`): `path_of` would PRODUCE a cached copy
-    of the member in order to look for it."""
-    if location.inside_an_archive:
-        return await _member_still_there(context, location, root_abs)
-    path = await context.content.path_of(location)
-
-    def look() -> bool:
-        try:
-            os.stat(path)
-        except OSError as error:
-            # Refused, or a share not answering, is not absent. On Windows a share that is off
-            # raises the class a gone file does, so the error's code decides (`is_absence`).
-            return not is_absence(error, under=root_abs)
-        return True
-
-    return await asyncio.to_thread(look)

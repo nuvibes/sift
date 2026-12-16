@@ -48,7 +48,8 @@
 	const tidyConsequence = $derived.by(() => {
 		if (!tidying) return '';
 		const frees = tidying.frees_bytes ? COPY.tidy.frees(formatBytes(tidying.frees_bytes)) : '';
-		return `${COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns)} ${tidying.detail}${frees}`;
+		const places = tidying.places?.length ? ` ${COPY.tidy.places(tidying.places)}.` : '';
+		return `${COPY.tidy.consequence(tidying.count ?? 0, tidying.noun, tidying.nouns)}${places} ${tidying.detail}${frees}`;
 	});
 
 	let problem = $state<string | undefined>(undefined);
@@ -213,9 +214,11 @@
 					action={COPY.delete}
 					actionLabel={COPY.deleteWhat(one.title)}
 					destructive
-					disabled={tidy.busy || !one.count}
+					disabled={tidy.busy || one.running || !one.count}
 					onclick={() => askToTidy(one)}
 				>
+					{#if one.running}<p>{COPY.tidy.working}</p>{/if}
+					{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
 					{#if said.more}<MoreAbout text={said.more} />{/if}
 				</ActionRow>
 			{/each}

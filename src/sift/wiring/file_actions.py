@@ -95,6 +95,9 @@ def build_file_actions(
         wiring.part_of_app(app, library_roots.SERVICE),
     )
     provide(app, delete.DELETER, deleter)
+    delete.register_handlers(
+        deleter=deleter, content=store.content, library=store.library, access=store.access
+    )
 
     # The one thing in Sift that renames or moves a file somebody else put there.
     organizer = organize.Organizer(store.database, store.content, store.library, store.access)

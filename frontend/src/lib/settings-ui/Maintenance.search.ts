@@ -3,6 +3,9 @@
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
+/* How many library folders a Cleanup row names before it counts the rest. */
+const MOST_PLACES = 5;
+
 export const COPY = {
 	/* Where the duplicate settings filed under this pane are drawn: Organize's Near duplicates card. */
 	duplicatesScreen: 'Near duplicates',
@@ -70,7 +73,20 @@ export const COPY = {
 		consequence: (n: number, noun: string, nouns: string) =>
 			`${counted(n)} ${n === 1 ? noun : nouns} ${n === 1 ? 'is' : 'are'} deleted permanently.`,
 		frees: (bytes: string) => ` This frees ${bytes}.`,
-		confirm: 'Delete permanently'
+		confirm: 'Delete permanently',
+		/** "69,768 in Pictures, 2 in Videos": the library folders these were in, most first, the
+		    largest few by name. */
+		places: (held: readonly { name: string; count: number }[]) => {
+			const named = held.length > MOST_PLACES + 1 ? held.slice(0, MOST_PLACES) : held;
+			const said = named.map((one) => `${counted(one.count)} in ${one.name}`);
+			const rest = held.slice(named.length);
+			if (rest.length) {
+				const more = rest.reduce((sum, one) => sum + one.count, 0);
+				said.push(`${counted(more)} in ${counted(rest.length)} other folders`);
+			}
+			return said.join(', ');
+		},
+		working: 'Deleting in the background. You can follow or cancel it in Activity.'
 	}
 } as const;
 
@@ -95,6 +111,14 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'maintenance',
 		help: COPY.cleanup.help,
 		keywords: 'tidy up clean disk space temporary orphans prune vacuum reclaim delete leftovers'
+	},
+	/* The server names each Cleanup row; this one is what somebody looks for by name. */
+	{
+		name: 'Files gone from disk',
+		key: 'maintenance.tidy',
+		section: 'maintenance',
+		help: 'Entries for files a scan found gone from your library folders.',
+		keywords: "missing deleted files clean gone can't reach this file dead entries remove stale"
 	},
 	{
 		name: COPY.quarantine.name,

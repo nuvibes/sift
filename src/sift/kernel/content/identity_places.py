@@ -114,6 +114,34 @@ FULL_OF_OWED_SECONDS = 60.0
 #: of it reads the same cache.
 _HANDED_OUT: dict[Path, float] = {}
 
+#: The files with a copy recorded and none of them on disk, by the library folder that held it.
+_GONE_BY_ROOT = """
+SELECT l.root_id, COUNT(DISTINCT l.asset_id) AS files
+  FROM asset_locations l INDEXED BY ix_loc_missing
+ WHERE l.status = 'missing'
+   AND NOT EXISTS (SELECT 1 FROM asset_locations p
+                    WHERE p.asset_id = l.asset_id AND p.status = 'present')
+ GROUP BY l.root_id
+"""
+
+_GONE_IN_ALL = """
+SELECT COUNT(DISTINCT l.asset_id) AS files
+  FROM asset_locations l INDEXED BY ix_loc_missing
+ WHERE l.status = 'missing'
+   AND NOT EXISTS (SELECT 1 FROM asset_locations p
+                    WHERE p.asset_id = l.asset_id AND p.status = 'present')
+"""
+
+_GONE_PAGE = """
+SELECT DISTINCT l.asset_id
+  FROM asset_locations l INDEXED BY ix_loc_missing
+ WHERE l.status = 'missing' AND l.asset_id > ?
+   AND NOT EXISTS (SELECT 1 FROM asset_locations p
+                    WHERE p.asset_id = l.asset_id AND p.status = 'present')
+ ORDER BY l.asset_id
+ LIMIT ?
+"""
+
 _DELETE_LOCATIONS = "DELETE FROM asset_locations WHERE id IN (?*) RETURNING asset_id"
 
 _LOCATIONS_OF_ASSETS = (
@@ -349,6 +377,22 @@ class Places(StoreCore):
         moment): a fresh strand is left alone while adding its folder back can still restore it."""
         rows = await self._db.fetch_all(STRANDED, (stranded_before,))
         return [str(row["id"]) for row in rows]
+
+    async def gone_by_root(self) -> dict[str, int]:
+        """How many files have every recorded copy gone, by library folder; one recorded in two
+        folders counts in both."""
+        rows = await self._db.sweep_all(_GONE_BY_ROOT, what="gone_by_root")
+        return {str(row["root_id"]): int(row["files"]) for row in rows}
+
+    async def gone_count(self) -> int:
+        """How many files have every recorded copy gone, each counted once."""
+        rows = await self._db.sweep_all(_GONE_IN_ALL, what="gone_count")
+        return int(rows[0]["files"])
+
+    async def gone_page(self, after: str, limit: int) -> list[str]:
+        """The next files with every recorded copy gone, by id, after this one."""
+        rows = await self._db.fetch_all(_GONE_PAGE, (after, limit))
+        return [str(row["asset_id"]) for row in rows]
 
     async def locations(self, asset_id: str) -> list[Location]:
         """Everywhere this asset sits, missing too: a visibility check seeing fewer fails open."""

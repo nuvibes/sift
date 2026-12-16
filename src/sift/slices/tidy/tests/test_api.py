@@ -168,6 +168,7 @@ def test_the_survey_names_everything_registered(client: TestClient) -> None:
         "orphaned-descriptions",
         "superseded-descriptions",
         "stranded-samples",
+        "gone-files",
     }
     # Every entry has to explain itself: this is the text in front of an irreversible button.
     for one in payload["leftovers"]:
@@ -459,3 +460,61 @@ def test_a_file_that_is_not_there_counts_as_nothing_rather_than_failing(tmp_path
         path = tmp_path / "never-made.sqlite3"
 
     assert _file_size(Nowhere) == 0  # type: ignore[arg-type]
+
+
+def seed_gone_file(client: TestClient, folder: Path) -> str:
+    """An entry whose one copy a scan found gone, in a library folder that is still there."""
+    asset_id, root_id, folder_id = new_id(), new_id(), new_id()
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'image', ?)",
+                (asset_id, f"digest-{asset_id}", _EPOCH),
+            ),
+            (
+                "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+                (root_id, "Pictures", str(folder), _EPOCH),
+            ),
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+                " VALUES (?, ?, NULL, '', 'Pictures')",
+                (folder_id, root_id),
+            ),
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+                " size_bytes, status, first_seen_at, last_seen_at)"
+                " VALUES (?, ?, ?, ?, 'a.jpg', 'a.jpg', 10, 'missing', ?, ?)",
+                (new_id(), asset_id, root_id, folder_id, _EPOCH, _EPOCH),
+            ),
+        ],
+    )
+    return asset_id
+
+
+def test_files_no_longer_on_disk_are_cleared_by_a_task(client: TestClient, tmp_path: Path) -> None:
+    """The press answers before anything is removed, and the task the press started removes it."""
+    folder = tmp_path / "pictures"
+    folder.mkdir()
+    (folder / "other.txt").write_text("the folder is there")
+    seed_gone_file(client, folder)
+    sign_in(client, "admin")
+
+    looked = client.get("/api/tidy").json()
+    row = next(one for one in looked["leftovers"] if one["name"] == "gone-files")
+    assert row["count"] == 1
+    assert row["places"] == [{"name": "Pictures", "count": 1}]
+    assert row["running"] is False
+
+    answer = client.post("/api/tidy/gone-files").json()
+    assert answer["queued"] is True
+    assert answer["removed"] == 0
+
+    deadline = time.monotonic() + 20
+    while True:
+        payload = client.get("/api/tidy").json()
+        row = next(one for one in payload["leftovers"] if one["name"] == "gone-files")
+        if row["count"] == 0 and not row["running"]:
+            break
+        assert time.monotonic() < deadline, "the task never cleared it"
+        time.sleep(0.05)

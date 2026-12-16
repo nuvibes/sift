@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Maintenance from './Maintenance.svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 
-const ran = vi.hoisted(() => ({ optimized: null as { freed: number; now: number } | null }));
+const ran = vi.hoisted(() => ({
+	optimized: null as { freed: number; now: number } | null,
+	extra: [] as object[]
+}));
 
 vi.mock('./tidy.svelte', () => ({
 	Tidy: class {
@@ -39,7 +42,8 @@ vi.mock('./tidy.svelte', () => ({
 				detail:
 					'Out of date. Nothing reads them. Sift made them for an older setting. Removing them changes nothing.',
 				count: 0
-			}
+			},
+			...ran.extra
 		];
 		load = async () => {};
 		survey = async () => {};
@@ -87,6 +91,7 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	ran.optimized = null;
+	ran.extra = [];
 	document.body.innerHTML = '';
 });
 
@@ -210,5 +215,45 @@ describe('the rows that delete', () => {
 		expect(row.textContent).toContain('kept in a folder of their own');
 		expect(lede).not.toContain('kept in a folder of their own');
 		expect(document.body.textContent).not.toContain('Every copy saved to a device');
+	});
+});
+
+describe('a row whose entries were in library folders', () => {
+	const gone = {
+		name: 'gone-files',
+		title: 'Files gone from disk',
+		detail: 'Gone. Deleting takes their tags.',
+		noun: 'entry',
+		nouns: 'entries',
+		count: 69_770,
+		places: [
+			{ name: 'Pictures', count: 69_768 },
+			{ name: 'Videos', count: 2 }
+		],
+		running: false
+	};
+	const row = () =>
+		[...document.querySelectorAll<HTMLElement>('.row')].find(
+			(one) => one.querySelector('.name')?.textContent === 'Files gone from disk'
+		);
+
+	it('says how many were in each, on the row and before the delete', async () => {
+		ran.extra = [gone];
+		await groups();
+		expect(row()?.querySelector('.foot')?.textContent).toContain('69,768 in Pictures, 2 in Videos');
+		row()?.querySelector<HTMLButtonElement>('button')?.click();
+		flushSync();
+		await vi.waitFor(() =>
+			expect(
+				document.querySelector('[role="alertdialog"], [role="dialog"]')?.textContent
+			).toContain('69,770 entries are deleted permanently. 69,768 in Pictures, 2 in Videos.')
+		);
+	});
+
+	it('offers no second press while the task is under way, and says where to follow it', async () => {
+		ran.extra = [{ ...gone, running: true }];
+		await groups();
+		expect(row()?.querySelector('button')?.disabled).toBe(true);
+		expect(row()?.querySelector('.foot')?.textContent).toContain('Deleting in the background');
 	});
 });

@@ -22,6 +22,7 @@ rule in the build refuses any code outside this package that unlinks, renames, o
 
 from __future__ import annotations
 
+from sift.slices.delete.gone import register_handlers
 from sift.slices.delete.router import router
 from sift.slices.delete.service import (
     DELETER,
@@ -39,5 +40,6 @@ __all__ = [
     "Mode",
     "NotAllowed",
     "NotFound",
+    "register_handlers",
     "router",
 ]

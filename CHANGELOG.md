@@ -21,6 +21,10 @@ version's section, dated, when that version is published.
 
 ### What changed for you
 
+- **Entries for files you deleted can be cleared.** `Settings > Maintenance` has a Cleanup row,
+  Files gone from disk: how many entries have no file left, by library folder, and a Delete that
+  runs as a task you can cancel. It looks for each file again first, keeps the entry if the file
+  is there, and skips a library folder that doesn't answer.
 - **`Settings > Updates and Info` shows the Database engine.** Sift runs on SQLite 3.54.1, which
   carries the fix for the write-ahead log reset fault.
 - **A backup no longer stops every save.** The longest save wait during a backup: 72,503 ms to

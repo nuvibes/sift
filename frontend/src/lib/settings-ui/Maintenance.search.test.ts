@@ -18,3 +18,12 @@ it('groups every count it says', () => {
 	expect(COPY.deleted(1, 'job', 'jobs')).toBe('1 job was deleted.');
 	expect(COPY.deletedFrom(2, 'thumbnail', 'thumbnails')).toBe('thumbnails deleted from');
 });
+
+it('names the five largest library folders and counts the rest', () => {
+	const held = (n: number) =>
+		Array.from({ length: n }, (_, at) => ({ name: `Folder ${at + 1}`, count: 1000 * (n - at) }));
+	expect(COPY.tidy.places(held(2))).toBe('2,000 in Folder 1, 1,000 in Folder 2');
+	// One more than five is named too: "1 other folders" says less than its name.
+	expect(COPY.tidy.places(held(6))).toContain('1,000 in Folder 6');
+	expect(COPY.tidy.places(held(8))).toMatch(/4,000 in Folder 5, 6,000 in 3 other folders$/);
+});

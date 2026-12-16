@@ -29,7 +29,9 @@ function leftovers(
 		nouns: 'files',
 		count,
 		frees_bytes: null,
-		surveyed_at
+		surveyed_at,
+		places: [],
+		running: false
 	};
 }
 
@@ -235,5 +237,25 @@ describe('the hover clips', () => {
 		// A screen left busy after a failure is one where every other button stays disabled for the
 		// rest of the visit, with nothing saying why.
 		expect(tidy.busy).toBe(false);
+	});
+});
+
+describe('a tidying a task carries out', () => {
+	it('says nothing was deleted yet, and reads as under way from what the server answers', async () => {
+		get.mockResolvedValue({ leftovers: [leftovers(3, 'gone-files')], surveying: false });
+		const view = new Tidy();
+		await view.load();
+		post.mockResolvedValue({
+			removed: 0,
+			queued: true,
+			leftovers: [{ ...leftovers(3, 'gone-files'), running: true }],
+			surveying: false
+		});
+
+		await view.run(view.leftovers[0]!);
+
+		expect(post).toHaveBeenCalledWith('/tidy/gone-files');
+		expect(view.lastRun).toBeNull();
+		expect(view.leftovers[0]?.running).toBe(true);
 	});
 });

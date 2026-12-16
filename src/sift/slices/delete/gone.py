@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Clearing the entries whose files are gone from disk, in folders Sift still reads.
+
+A scan marks such a file missing and keeps its entry, since a file that was moved or a drive that
+was unplugged comes back. This is the other answer, for files somebody deleted on purpose. The
+count is `kernel.tidy.GoneFiles`; the task looks at the disk again before it removes each entry.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from sift.kernel.access import Repository
+from sift.kernel.content import ContentStore, LibraryStore, Location, Root
+from sift.kernel.content.still_there import gone, still_there
+from sift.kernel.jobs import JobContext, register_handler
+from sift.kernel.jobs.families import Family
+from sift.kernel.log import get_logger
+from sift.kernel.paths import PathEscape
+from sift.kernel.tidy import CLEAR_GONE
+from sift.slices.delete.service import Deleter
+
+log = get_logger(__name__)
+
+#: How many files one step looks for on disk and removes: each step is one turn of the writer,
+#: about 5 ms an entry, and everything else that writes waits for it.
+PAGE = 50
+
+#: How many files are looked for at the same time: a share answers each in its own round trip.
+LOOKS = 8
+
+
+@dataclass
+class _Cleared:
+    """What the task has come to so far."""
+
+    removed: int = 0
+    #: Entries whose file is on the disk after all, or could not be proved gone.
+    kept: int = 0
+    #: Entries left because the library folder did not answer, by its name.
+    unanswered: Counter[str] = field(default_factory=Counter)
+    #: Entries this user may not remove.
+    refused: int = 0
+
+
+class _Disk:
+    """What the disk says about the copies, each archive asked about once."""
+
+    def __init__(self, content: ContentStore, roots: Sequence[Root]) -> None:
+        self._content = content
+        self._roots = {root.id: root for root in roots}
+        self._archives: dict[tuple[str, str], bool] = {}
+        self._looks = asyncio.Semaphore(LOOKS)
+
+    async def silent(self, locations: Sequence[Location]) -> set[str]:
+        """The library folders among these copies that do not answer now, or hold nothing."""
+        found = set()
+        for root_id in {one.root_id for one in locations}:
+            root = self._roots.get(root_id)
+            if root is None or not await asyncio.to_thread(_answers, Path(root.abs_path)):
+                found.add(root_id)
+        return found
+
+    def name(self, root_id: str) -> str:
+        root = self._roots.get(root_id)
+        return root_id if root is None else root.name
+
+    async def all_gone(self, locations: Sequence[Location]) -> bool:
+        """Whether every one of these copies is proved gone. Anything short of that is a no."""
+        async with self._looks:
+            for one in locations:
+                try:
+                    if not await self._gone(one):
+                        return False
+                except (PathEscape, LookupError, OSError):
+                    return False
+        return bool(locations)
+
+    async def _gone(self, location: Location) -> bool:
+        root_abs = Path(self._roots[location.root_id].abs_path)
+        if location.archive_rel_path is None:
+            return not await still_there(self._content, location, root_abs)
+        key = (location.root_id, location.archive_rel_path)
+        if key not in self._archives:
+            archive = await self._content.container_path_of(location)
+            self._archives[key] = await asyncio.to_thread(gone, archive, root_abs)
+        return self._archives[key] or not await still_there(self._content, location, root_abs)
+
+
+def _answers(root_abs: Path) -> bool:
+    """Whether a library folder is there and holds anything. Blocking.
+
+    An empty one is how an unmounted drive looks from its mount point."""
+    try:
+        with os.scandir(root_abs) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
+
+
+async def clear_gone(
+    context: JobContext,
+    *,
+    deleter: Deleter,
+    content: ContentStore,
+    library: LibraryStore,
+    access: Repository,
+) -> None:
+    """Remove every entry whose files are proved gone. Run again, it starts from what is left."""
+    # The vault open, as the count includes what is in it.
+    actor = (
+        None
+        if context.job.requested_by is None
+        else await access.load_viewer(context.job.requested_by, show_hidden=True)
+    )
+    if actor is None:
+        await context.set_note("Whoever asked for this no longer exists.")
+        return
+    total = await content.gone_count()
+    await context.set_units(total)
+    disk = _Disk(content, await library.roots())
+    cleared = _Cleared()
+    after, looked = "", 0
+    while page := await content.gone_page(after, PAGE):
+        await context.raise_if_canceled()
+        after = page[-1]
+        looked += len(page)
+        places = await content.locations_of(page)
+        silent = await disk.silent([one for found in places.values() for one in found])
+        asked = []
+        for asset_id in page:
+            away = {one.root_id for one in places.get(asset_id, [])} & silent
+            if away:
+                cleared.unanswered.update(disk.name(root_id) for root_id in away)
+            else:
+                asked.append(asset_id)
+        answers = await asyncio.gather(*(disk.all_gone(places.get(one, [])) for one in asked))
+        ending = [one for one, answer in zip(asked, answers, strict=True) if answer]
+        cleared.kept += len(asked) - len(ending)
+        if ending:
+            done = await deleter.remove_many(ending, mode="sift", actor=actor, gone=True)
+            cleared.removed += done.removed
+            cleared.refused += done.skipped
+        await context.report_progress(min(1.0, looked / max(total, looked)))
+    await context.set_note(_note(cleared))
+    log.info(
+        "delete.gone_cleared",
+        removed=cleared.removed,
+        kept=cleared.kept,
+        unanswered=sum(cleared.unanswered.values()),
+        refused=cleared.refused,
+    )
+
+
+def _entries(count: int) -> str:
+    return f"{count:,} {'entry' if count == 1 else 'entries'}"
+
+
+def _note(cleared: _Cleared) -> str:
+    """What it did, and why anything stayed."""
+    said = [f"Deleted {_entries(cleared.removed)}." if cleared.removed else "Nothing to delete."]
+    if cleared.kept:
+        said.append(f"Kept {_entries(cleared.kept)} whose files may still be on disk.")
+    said.extend(
+        f"Skipped {_entries(count)} in {name}, which didn't answer."
+        for name, count in cleared.unanswered.most_common()
+    )
+    if cleared.refused:
+        said.append(f"Kept {_entries(cleared.refused)} you can't delete.")
+    return " ".join(said)
+
+
+def register_handlers(
+    *, deleter: Deleter, content: ContentStore, library: LibraryStore, access: Repository
+) -> None:
+    """Claim the task that clears these. Called once, at boot, by whoever built the deleter."""
+
+    async def handle(context: JobContext) -> None:
+        await clear_gone(context, deleter=deleter, content=content, library=library, access=access)
+
+    register_handler(
+        CLEAR_GONE, handle, name="Deleting entries for files gone from disk", family=Family.OTHER
+    )

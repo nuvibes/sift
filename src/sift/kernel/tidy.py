@@ -15,7 +15,7 @@ from typing import Protocol
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, DerivativeKind
+from sift.kernel.content import ContentStore, DerivativeKind, LibraryStore
 from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.seams import SettingsSeam
@@ -52,6 +52,14 @@ register_schema_initializer(COMPONENT, VERSION, _initialize, baseline=1)
 
 
 @dataclass(frozen=True, slots=True)
+class LeftoverPlace:
+    """How many of a tidying's leftovers one library folder held."""
+
+    name: str
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
 class Leftovers:
     """What one tidying would remove; `frees_bytes` None for rows, `count` None before a survey."""
 
@@ -64,6 +72,8 @@ class Leftovers:
     count: int | None
     frees_bytes: int | None = None
     surveyed_at: int | None = None
+    #: The library folders they were in, most first, for a tidying that knows.
+    places: tuple[LeftoverPlace, ...] = ()
 
 
 class Tidying(Protocol):
@@ -129,12 +139,24 @@ async def existing_job_ids(resources: Resources, job_ids: Sequence[str]) -> set[
 # Registered at import by the areas that own the leftovers.
 _BUILDERS: dict[str, Builder] = {}
 
+#: The job that carries out a tidying too long for a press, by the tidying's name.
+_JOBS: dict[str, str] = {}
 
-def register_tidying(name: str, builder: Builder) -> None:
-    """Claim a name. Registering the same one twice is a bug, not an override."""
+
+def register_tidying(name: str, builder: Builder, *, job: str | None = None) -> None:
+    """Claim a name. Registering the same one twice is a bug, not an override.
+
+    `job` is the job type that removes these in the background; without one, `run` does."""
     if name in _BUILDERS:
         raise ValueError(f"a tidying named {name!r} is already registered")
     _BUILDERS[name] = builder
+    if job is not None:
+        _JOBS[name] = job
+
+
+def job_of(name: str) -> str | None:
+    """The job that carries out this tidying, or None for one its own `run` does."""
+    return _JOBS.get(name)
 
 
 def registered_tidyings() -> dict[str, Builder]:
@@ -289,6 +311,50 @@ class StrandedAssets:
         return removed
 
 
+#: The job that clears `GoneFiles`; the delete slice owns its handler.
+CLEAR_GONE = "clear_gone_files"
+
+
+class GoneFiles:
+    """Entries whose every copy a scan found gone, in library folders that are still there."""
+
+    name = "gone-files"
+    costly = False
+    title = "Files gone from disk"
+    noun = "entry"
+    nouns = "entries"
+    detail = (
+        "Sift still lists these, but a scan found their files gone from your library folders. "
+        "Deleting an entry takes its tags, ratings, people and favorites with it. "
+        "Sift looks for each file again first and keeps the entry if the file is there. A library "
+        "folder that doesn't answer, or holds nothing, is skipped. If you moved files to a folder "
+        "Sift doesn't have, add that folder and scan it first \u2014 the entries find their files "
+        "by themselves. A file that comes back after this is imported as new."
+    )
+
+    def __init__(self, resources: Resources) -> None:
+        self._content = ContentStore(resources.database, resources.settings)
+        self._library = LibraryStore(resources.database, resources.settings)
+
+    async def survey(self) -> Leftovers:
+        held = await self._content.gone_by_root()
+        names = {root.id: root.name for root in await self._library.roots()} if held else {}
+        places = [LeftoverPlace(names.get(one, one), count) for one, count in held.items()]
+        return Leftovers(
+            name=self.name,
+            title=self.title,
+            detail=self.detail,
+            noun=self.noun,
+            nouns=self.nouns,
+            count=await self._content.gone_count() if held else 0,
+            places=tuple(sorted(places, key=lambda one: (-one.count, one.name))),
+        )
+
+    async def run(self) -> int:
+        """Nothing here: `CLEAR_GONE` does it, as it reads the disk for every entry."""
+        return 0
+
+
 class LeftoverDerivatives:
     """Thumbnails, previews and sprite sheets nothing points at; all rebuildable from originals."""
 
@@ -440,6 +506,7 @@ class RepackagedCopies:
 
 # Registered in run order: rows first, then the files they held (see `build_all`).
 register_tidying(StrandedAssets.name, StrandedAssets)
+register_tidying(GoneFiles.name, GoneFiles, job=CLEAR_GONE)
 register_tidying(SettledFailures.name, SettledFailures)
 register_tidying(LeftoverDerivatives.name, LeftoverDerivatives)
 register_tidying(RepackagedCopies.name, RepackagedCopies)

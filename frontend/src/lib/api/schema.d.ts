@@ -15552,6 +15552,19 @@ export interface components {
             words: string;
         };
         /**
+         * LeftoverPlaceView
+         * @description How many of one kind of leftover a library folder held.
+         */
+        LeftoverPlaceView: {
+            /** Count */
+            count: number;
+            /**
+             * Name
+             * @description The library folder's name.
+             */
+            name: string;
+        };
+        /**
          * LeftoversView
          * @description One kind of leftover, counted.
          */
@@ -15586,6 +15599,17 @@ export interface components {
              * @description What more than one is called ("jobs"), for the count's noun.
              */
             nouns: string;
+            /**
+             * Places
+             * @description The library folders these were in, most first, or empty where that is unknown.
+             */
+            places: components["schemas"]["LeftoverPlaceView"][];
+            /**
+             * Running
+             * @description Whether a task removing these is waiting or under way.
+             * @default false
+             */
+            running: boolean;
             /**
              * Surveyed At
              * @description When a kept count was taken, as a unix time, or null for one taken just now. Only a count that reads the disk is kept.
@@ -22274,6 +22298,12 @@ export interface components {
         TidyResult: {
             /** Leftovers */
             leftovers: components["schemas"]["LeftoversView"][];
+            /**
+             * Queued
+             * @description Whether the removing was handed to a task, so nothing is removed yet.
+             * @default false
+             */
+            queued: boolean;
             /** Removed */
             removed: number;
             /** Surveying */
