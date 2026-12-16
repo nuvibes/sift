@@ -9,7 +9,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.migrations import column_exists
 
 SESSIONS_COMPONENT = "sessions"
-SESSIONS_VERSION = 4
+SESSIONS_VERSION = 5
 
 
 # `locked_at` makes the lock the server's; `unlock_failures` caps PIN guesses per session.
@@ -68,6 +68,18 @@ CREATE TABLE IF NOT EXISTS invites (
 
 _DOOR_TABLES = (_CREATE_SIGN_IN_CODES, _CREATE_BACKUP_CODES, _CREATE_INVITES)
 
+# Four rows an hour at most, however many tries there are.
+_CREATE_FAILED = """
+CREATE TABLE IF NOT EXISTS failed_sign_ins (
+  hour           INTEGER NOT NULL,
+  outside        INTEGER NOT NULL,
+  password_right INTEGER NOT NULL,
+  tries          INTEGER NOT NULL,
+  last_at        INTEGER NOT NULL,
+  PRIMARY KEY (hour, outside, password_right)
+) WITHOUT ROWID
+"""
+
 # An admin signed in before there was a code to give: such a session stays at home.
 _KEEP_ADMINS_HOME = """
 UPDATE sessions SET home_only = 1
@@ -106,6 +118,8 @@ async def initialize_sessions(connection: Connection, on_disk: int) -> None:
     if 0 < on_disk < 4:
         await _add_missing(connection, _ADD_DOOR)
         await connection.execute(_KEEP_ADMINS_HOME)
+    if on_disk < 5:
+        await connection.execute(_CREATE_FAILED)
 
 
 register_schema_initializer(

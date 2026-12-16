@@ -14,6 +14,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/auth/codes`: Turn Codes On
 - `POST /api/auth/codes/off`: Turn Codes Off
 - `POST /api/auth/codes/offer`: Offer Codes
+- `GET /api/auth/failed`: Read Failed
 - `POST /api/auth/invite`: Accept Invite
 - `POST /api/auth/invite/look`: Look At Invite
 - `POST /api/auth/lock`: Lock App

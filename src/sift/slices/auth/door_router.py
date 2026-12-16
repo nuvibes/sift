@@ -28,6 +28,7 @@ from sift.slices.auth.models import (
     CodeOfferResponse,
     CodesResponse,
     CodesTurnOnRequest,
+    FailedSignInsResponse,
     InviteAcceptRequest,
     InviteLookRequest,
     InviteLookResponse,
@@ -217,6 +218,21 @@ async def sign_out_user(
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
         ) from exc
+
+
+@router.get("/failed")
+async def read_failed(
+    admin: Annotated[Viewer, Depends(require_admin)], service: Service
+) -> FailedSignInsResponse:
+    """How many sign-ins were refused in the last week, and how near they came."""
+    del admin
+    found = await service.failed_lately()
+    return FailedSignInsResponse(
+        tries=found.tries,
+        outside=found.outside,
+        password_right=found.password_right,
+        last_at=found.last_at,
+    )
 
 
 # --- invites ---------------------------------------------------------------------------------

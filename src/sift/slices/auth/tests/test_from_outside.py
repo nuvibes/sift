@@ -23,6 +23,8 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.auth import AuthService, codes
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.auth.errors import CodeAlreadyOn, InvalidCredentials, NoSuchInvite
+from sift.slices.auth.misses import failed_lately, note_failed
+from sift.slices.auth.schema import initialize_sessions
 from sift.testing.authz import booted
 from sift.testing.outside import from_outside, open_to_outside
 
@@ -173,6 +175,37 @@ def test_wrong_codes_shut_the_code_for_a_while_even_to_the_right_one(
     assert thief.sign_in("kate", ADMIN, away=True, code=code_for(secret)).status_code == 429
     # At home nothing is asked, so a thief cannot keep the admin out.
     assert Person(app).sign_in("kate", ADMIN).status_code == 200
+
+
+def test_an_admin_is_told_of_refused_sign_ins_and_which_had_the_password(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    none = {"tries": 0, "outside": 0, "password_right": 0, "last_at": None}
+    assert admin.ask("GET", "/auth/failed").json() == none
+    thief = Person(app)
+    thief.sign_in("kate", "Wr0ng-entirely!pass")
+    thief.sign_in("nobody-at-all", "Wr0ng-entirely!pass", away=True)
+    thief.sign_in("kate", ADMIN, away=True)  # right, with no code set up to give
+    turn_on(admin, ADMIN)
+    thief.sign_in("kate", ADMIN, away=True)  # asked for the code, which is no refusal
+    thief.sign_in("kate", ADMIN, away=True, code="000000")
+    told = admin.ask("GET", "/auth/failed").json()
+    assert told == {"tries": 4, "outside": 3, "password_right": 2, "last_at": NOW}
+    guest = Person(app)
+    guest.sign_in("visitor", GUEST)
+    assert guest.ask("GET", "/auth/failed").status_code == 403
+
+
+async def test_failed_sign_ins_are_a_week_shown_and_a_month_kept(temp_db: Database) -> None:
+    async with temp_db.write() as connection:
+        await initialize_sessions(connection, on_disk=4)
+    day = 24 * 3600
+    for at in (NOW - 40 * day, NOW - 8 * day, NOW - day, NOW - day + 1):
+        await note_failed(temp_db, outside=True, password_right=False, now=at)
+    told = await failed_lately(temp_db, now=NOW)
+    assert (told.tries, told.last_at) == (2, NOW - day + 1)
+    kept = await temp_db.fetch_all("SELECT tries FROM failed_sign_ins ORDER BY hour", ())
+    assert [row["tries"] for row in kept] == [1, 2], "one row an hour, and none past a month"
 
 
 def test_a_session_begun_at_home_opens_nothing_outside(app: TestClient, admin: Person) -> None:

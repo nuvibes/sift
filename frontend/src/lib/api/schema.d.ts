@@ -1206,6 +1206,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Failed
+         * @description How many sign-ins were refused in the last week, and how near they came.
+         */
+        get: operations["read_failed_api_auth_failed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/invite": {
         parameters: {
             query?: never;
@@ -13546,6 +13566,20 @@ export interface components {
             value: string;
         };
         /**
+         * FailedSignInsResponse
+         * @description Sign-ins refused in the last week, whoever they were for.
+         */
+        FailedSignInsResponse: {
+            /** Last At */
+            last_at: number | null;
+            /** Outside */
+            outside: number;
+            /** Password Right */
+            password_right: number;
+            /** Tries */
+            tries: number;
+        };
+        /**
          * FailureLine
          * @description Why a family failed, in one line: the newest failed row's name, reason, file and tries.
          */
@@ -25655,6 +25689,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_failed_api_auth_failed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedSignInsResponse"];
                 };
             };
         };

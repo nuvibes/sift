@@ -65,6 +65,16 @@ class SignedInResponse(Wire):
     current: bool
 
 
+class FailedSignInsResponse(Wire):
+    """Sign-ins refused in the last week, whoever they were for."""
+
+    tries: int
+    outside: int
+    #: Refused at the code, the password being right.
+    password_right: int
+    last_at: int | None
+
+
 class InviteResponse(Wire):
     """The only clear copy of a link's token."""
 

@@ -39,7 +39,29 @@ export const COPY = {
 	}
 } as const;
 
+export const FAILED = {
+	name: 'Failed sign-ins',
+	help: 'Sign-ins refused in the last 7 days, for any username.',
+	count: (tries: number, outside: number) =>
+		tries === 0
+			? 'None'
+			: outside === 0
+				? `${tries}`
+				: `${tries}, ${outside} from outside your network`,
+	last: (ago: string) =>
+		`Sign-ins refused in the last 7 days, for any username. The last was ${ago}.`,
+	passwordKnown: (tries: number) =>
+		`${tries} of these had the right password but not the code. If that wasn't you or a guest, change the password.`,
+	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."
+};
+
 export const SEARCHABLE: Searchable[] = [
+	{
+		name: FAILED.name,
+		help: FAILED.help,
+		section: 'privacy',
+		keywords: 'failed sign in login attempts wrong password refused attack brute force'
+	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: 'Sign-in',

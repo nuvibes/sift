@@ -9,6 +9,7 @@ export type CodeOffer = Schemas['CodeOfferResponse'];
 export type BackupCodes = Schemas['BackupCodesResponse'];
 /** `kind` is the server's word for the window it was opened in (`kernel/client.py`). */
 export type SignedIn = Schemas['SignedInResponse'];
+export type FailedSignIns = Schemas['FailedSignInsResponse'];
 export type Invite = Schemas['InviteResponse'];
 export type InviteLook = Schemas['InviteLookResponse'];
 

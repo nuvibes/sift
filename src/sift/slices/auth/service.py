@@ -38,12 +38,15 @@ from sift.slices.auth.crypto import (
 )
 from sift.slices.auth.devices import SignedIn, end_session, live_sessions, sessions_per_user
 from sift.slices.auth.errors import (
+    AuthError,
     InvalidCredentials,
     LockedOut,
     MasterKeyCorrupted,
     NoSuchInvite,
+    OnlyFromHome,
     SetupAlreadyDone,
     SignInBusy,
+    WrongCode,
 )
 from sift.slices.auth.invites import (
     forget_invite,
@@ -56,6 +59,7 @@ from sift.slices.auth.managed_users import (
     USER_BY_USERNAME,
     ManagedUsers,
 )
+from sift.slices.auth.misses import FailedSignIns, failed_lately, note_failed
 from sift.slices.auth.passwords import (
     validate_password,
     validate_pin,
@@ -352,8 +356,19 @@ class AuthService(ManagedUsers):
                 await self.codes.check(row["id"], password, code, admin=admin)
             home_only = not outside and await self.codes.owes(row["id"], admin=admin)
             return await self._admit(row, password, ttl_seconds, home_only=home_only)
+        except (InvalidCredentials, WrongCode, LockedOut, OnlyFromHome) as refused:
+            await self._note_failed(refused, outside=outside)
+            raise
         finally:
             self._signing_in.release(held)
+
+    async def _note_failed(self, refused: AuthError, *, outside: bool) -> None:
+        if self._writing():
+            right = not isinstance(refused, InvalidCredentials)
+            await note_failed(self._db, outside=outside, password_right=right, now=self._now())
+
+    async def failed_lately(self) -> FailedSignIns:
+        return await failed_lately(self._db, now=self._now())
 
     async def _judge_login(self, key: str, username: str, password: str, client: str | None) -> Row:
         """The user whose password this is, after the wait this name and address have earned."""

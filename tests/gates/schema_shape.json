@@ -1382,6 +1382,19 @@
       "constraints": [],
       "options": ""
     },
+    "failed_sign_ins": {
+      "columns": {
+        "hour": "integer not null",
+        "last_at": "integer not null",
+        "outside": "integer not null",
+        "password_right": "integer not null",
+        "tries": "integer not null"
+      },
+      "constraints": [
+        "primary key ( hour , outside , password_right )"
+      ],
+      "options": "without rowid"
+    },
     "file_departure_viewers": {
       "columns": {
         "asset_id": "text not null references file_departures ( asset_id ) on delete cascade",
@@ -3913,7 +3926,7 @@
     "scan_memory": 4,
     "search_history": 11,
     "semantic": 7,
-    "sessions": 4,
+    "sessions": 5,
     "settings": 19,
     "shoots": 1,
     "stash_boxes": 21,

@@ -10,6 +10,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import { SettingsPanel } from './panel.svelte';
+	import FailedSignIns from './FailedSignIns.svelte';
 	import { COPY } from './Privacy.search';
 	import { PUBLIC_ADDRESS_KEY } from './invite-link';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -153,6 +154,7 @@
 						/>
 					{/if}
 				{/each}
+				<FailedSignIns />
 			</SettingGroup>
 		{/if}
 

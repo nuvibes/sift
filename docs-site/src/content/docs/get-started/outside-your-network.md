@@ -34,6 +34,10 @@ A guest needs a username and a password only. Sift keeps no email address, no re
 
 If several people use one guest, turn off **Guests can change their own sign-in** in [Settings > Privacy and Security](/settings/privacy). None of them can then lock out the rest. A guest for each person is better, because you can sign one out and leave the others alone.
 
+## See who tried
+
+[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many were refused in the last 7 days, and how many came from outside your network. It warns you when one had the right password but not the code. Change that password if it wasn't you or a guest.
+
 ## What changes when you're away
 
 - An admin gives a code from the authenticator app as well as the password.

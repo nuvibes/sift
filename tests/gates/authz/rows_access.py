@@ -39,6 +39,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes/offer"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes/off"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/auth/failed"): Case(Policy.ADMIN),
     ("GET", "/api/auth/sessions"): Case(Policy.AUTHENTICATED),
     # Only the caller's own: an id that is somebody else's is answered as one that is nobody's.
     ("DELETE", "/api/auth/sessions/{session_id}"): Case(

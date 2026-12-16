@@ -6649,6 +6649,42 @@
         "title": "FacetValue",
         "type": "object"
       },
+      "FailedSignInsResponse": {
+        "description": "Sign-ins refused in the last week, whoever they were for.",
+        "properties": {
+          "last_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "outside": {
+            "title": "Outside",
+            "type": "integer"
+          },
+          "password_right": {
+            "title": "Password Right",
+            "type": "integer"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tries",
+          "outside",
+          "password_right",
+          "last_at"
+        ],
+        "title": "FailedSignInsResponse",
+        "type": "object"
+      },
       "FailureLine": {
         "description": "Why a family failed, in one line: the newest failed row's name, reason, file and tries.",
         "properties": {
@@ -33087,6 +33123,28 @@
           }
         },
         "summary": "Offer Codes",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/failed": {
+      "get": {
+        "description": "How many sign-ins were refused in the last week, and how near they came.",
+        "operationId": "read_failed_api_auth_failed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedSignInsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Failed",
         "tags": [
           "auth"
         ]

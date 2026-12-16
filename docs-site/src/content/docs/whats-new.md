@@ -36,6 +36,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
   or delete files, and refuses anything that reaches the computer itself.
 - **Guests can be sent an invite link** that works once, for a week, and lets them choose a password.
 - **You can see where you're signed in** and sign a device out, and sign a guest out everywhere.
+- **Failed sign-ins are counted** in [Settings > Privacy and Security](/settings/privacy).
 - **Guests see less.** Never where a file was made, never another guest's Loops or how busy others are.
   A video stops when its guest is signed out; a deleted guest's Loops go with them.
 - **Maintenance no longer freezes Sift while it looks for leftovers.** 300,000 pictures: 12.5 s to

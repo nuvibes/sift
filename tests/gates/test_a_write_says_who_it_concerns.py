@@ -128,6 +128,7 @@ SILENT: dict[str, str] = {
     "auth.admin_cli.reset_password": (
         "a new password and master key from the host console, where no screen is open to tell"
     ),
+    "auth.misses.note_failed": "a count the admin's pane reads as it opens",
     "auth.service.create_first_admin": "the first admin, before anything is on screen to tell",
     "auth.service._admit": "a session row, which only its own user's Profile reads, on opening",
     "auth.service.accept_invite": "a guest's own password and session, before they have a screen",
