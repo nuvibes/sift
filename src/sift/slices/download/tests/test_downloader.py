@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel import log as log_module
 from sift.kernel.log import redact
 from sift.slices.download.sources import cookie_health, subproc
 from sift.slices.download.sources import downloader as downloader_mod
@@ -57,10 +58,14 @@ def test_the_last_lines_of_a_tools_output_are_where_its_reason_is() -> None:
     assert last_lines("", 20) == ""
 
 
-def test_logged_tool_output_keeps_the_url_and_removes_what_is_sensitive() -> None:
+def test_logged_tool_output_keeps_the_url_and_removes_what_is_sensitive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A tool's output reaches the log through the ordinary redaction: the address stays (this is
     an admin's own log, and which URL failed is the point of it), while the account name in a
     home-directory path and any echoed cookie go."""
+    # The setting is one switch for the whole process, and an earlier test may have left it off.
+    monkeypatch.setattr(log_module, "_redact_personal", True)
     long_token = "x" * 40  # a token-shaped run; the redactor removes anything 32+ chars long
     blob = (
         "ERROR: https://instagram.com/user/p/abc123 could not be fetched; "
