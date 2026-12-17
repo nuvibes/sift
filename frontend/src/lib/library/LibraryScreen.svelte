@@ -47,6 +47,8 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { barShape, menuGroups, type Verb } from '$lib/components/common/verbs';
 	import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
+	import { keepTextStill, pickKeys } from '$lib/library/pick-keys';
+	import { on } from 'svelte/events';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { Library, type Root } from '$lib/library/library.svelte';
@@ -250,14 +252,10 @@
 	const barOn = $derived(selection.ordered(drawn()));
 	const shape = $derived(barShape(pickedVerbs(barOn)));
 
+	/* On the document, ahead of the window Settings listens on: see `pickKeys`. */
+	const pickKeyed = pickKeys(gesture, () => folderList);
 	function letGo(event: KeyboardEvent) {
-		if (gesture.undoKeys(event)) {
-			event.preventDefault();
-			event.stopPropagation();
-			return;
-		}
-		if (event.key !== 'Escape') return;
-		if (gesture.escaped(event)) event.stopPropagation();
+		pickKeyed(event);
 	}
 
 	/* Anything that leaves the tree leaves the selection with it, or the bar goes on counting
@@ -489,7 +487,14 @@
 	<Skeleton lines={3} />
 {:else}
 	{#if library.canManage}
-		<section aria-label="Your folders" bind:this={folderList}>
+		<!-- While something is picked a press picks, so the rows' words are not selected under
+		     it; with nothing picked they select by a drag as ever. -->
+		<section
+			aria-label="Your folders"
+			bind:this={folderList}
+			class:picking={selection.count > 0}
+			{@attach (node) => on(node, 'mousedown', keepTextStill)}
+		>
 			<!-- ONE LIST. -->
 			<!-- A button, not a form. -->
 			<div class="add-folder">
@@ -685,8 +690,8 @@
 	{/each}
 {/snippet}
 
-<!-- Escape lets go, and Ctrl+Z takes back the last folder that was picked. -->
-<svelte:window onkeydown={letGo} />
+<!-- Escape lets go before Settings hears it, and Ctrl+Z takes back the last folder picked. -->
+<svelte:document onkeydown={letGo} />
 
 <!-- The bar every other wall has, over the folders that are picked: the rows a folder menu draws
      (`pickedFolderVerbs`), so the bar and a picked row's menu never disagree. -->
@@ -721,6 +726,10 @@
 <style>
 	section {
 		margin-block-end: var(--space-8);
+	}
+
+	section.picking {
+		user-select: none;
 	}
 
 	.subject {

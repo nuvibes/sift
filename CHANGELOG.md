@@ -6,254 +6,259 @@ version's section, dated, when that version is published.
 
 ## Unreleased
 
-### In short
+### ✨ Changes & Performance Improvements
 
-- **Sift is faster across the board.** The median measured wait is 94% shorter, across 73
-  measurements; the largest is over 99%: exact duplicates' totals, 1,144 ms to 0.06 ms.
-- **Presses answer within a second** on a library of 300,000 files; the exceptions are under
-  Known limits.
-- **A backup no longer freezes saves.** The longest wait for a save during a backup went from
-  72,503 ms to 20.8 ms (over 99% faster).
-- **Time left is true, or says Calculating.** Scan's window held the finish in 91% of minutes,
-  against 37%.
-- **Faults fixed**: folders that looked empty, Random's shuffle, a Username's filter panel,
-  Checking cookies, Undo of a move and Theater files that would not play.
+**Speed**
 
-### What changed for you
+- `several commits` **The typical measured wait is 94% shorter than in 0.2.4.** That's the median of
+  59 before-and-after measurements, and 15 of them are over 99% shorter. Each is a wait that was
+  worked on, so it isn't an average for the whole app.
+- `9a6a3b365` **Walls, sorts and filters open almost immediately.** The filter panel for a whole
+  library went from 852 ms to 1.5 ms, and a page of Random from 150 ms to 1.8 ms.
+- `3fb5059a6` **Photos open faster for Faces and Smart Search.** On a local drive, Smart Search
+  reads 324 photos a second, up from 172. Faces reads 92, up from 62.
+- `8a43c4e9c` **Files on a network share open faster.** The wait fell from about 320 ms to 110 ms.
+- `9a6a3b365` **Settings screens open without waiting for totals.** A number that isn't ready yet
+  says so.
+- `9a6a3b365` **Organize fills in card by card.** Faces to confirm went from 784 ms to 48 ms.
+- `9a6a3b365` **The app takes typing as soon as its window opens.** It used to ignore the keyboard
+  for 5 to 6 seconds.
+- `9a6a3b365` **Sift starts and stops sooner.** The first start after an update went from 21 to 15
+  seconds, and stopping during tasks from 31 to under 3.
+- `9a6a3b365` **Pictures load as they come into view.** A folder's cover went from 970 ms to 6 ms.
 
-- **Deleting many files is quick and says how far it is.** Several go together, with a count while it
-  runs. Files stay on screen until they are gone, and the ones that stayed say why.
-- **A file that moved is never deleted at its new place.** Sift says it moved. A folder that moved or a
-  drive that doesn't answer is no longer called read-only.
-- **Cleanup shows its progress**, with the entries looked at and the time left.
-- **Scan no longer waits for files that have no copy left.**
-- **Play** runs the files you picked one after another. **Add to filter** narrows Browse to the people,
-  Sites, tags or collections you picked: any of them, or all of them.
-- **Rename a tag from its page, and undo a change to a Photo Set** from its History.
-- **Guests never see an admin's notes,** on anything.
-- **Signing in again on the same browser replaces its old sign-in,** and each device has a name.
-- **One press downloads every model,** offered after the first sign-in on a new install.
-- **Sift uses your graphics card by itself,** AMD and Intel cards through DirectML included. Each can
-  still be set to the CPU.
-- **Better Smart Search models.** They find the picture you mean first 91.4% of the time, against
-  83.6%. A library on the old ones keeps searching while it is described again, then switches.
-- **Move your library to another drive or NAS without importing it again.** Copy the files with any
-  tool, then press Change location in `Settings > Library`. Several folders change together, after
-  Sift has checked that the files are there, and the change can be undone.
-- **Photos open faster.** On photos of 90 sizes from a local drive, Smart Search reads 324 a second
-  against 172, and Faces 92 against 62.
-- **The benchmark never takes more than 10 minutes,** on any device, and runs before a new library's
-  first folder is imported. It has Cancel and a countdown, it measures each drive, and work on a fast
-  drive no longer waits behind a slow one.
-- **Thumbnails work wherever Sift's data folder is,** including a folder Sift may only change files in.
-- **The selection bar says how much space the selected files take.**
-- **Open in Explorer,** in a file's menu in the Sift app, opens its folder with the file selected.
-- **The filter lists stay still** while you pick several values.
-- **Pick several folders** in `Settings > Folders`, subfolders too, and scan, enrich, hide or share
-  them together.
-- **`Settings > Performance` can turn off Windows' signing requirement** for network shares, which can
-  make a slower NAS faster. It asks for your password, warns you, and reminds you to turn it back on.
-- **The benchmark finds how many pictures each model takes together on your card,** in short steps it
-  keeps, and says when it isn't sure.
-- **A swap can't be listened in on.** Both devices prove who they are before anything is offered, and
-  nothing shows until you both say the code matches. Both need this version.
-- **Swaps remember who you swapped with,** check for free space, name a file's song, and can be one
-  way to the side that starts.
-- **A swap is finished only when every file has been accepted,** and ending one keeps every file
-  already received whole. Files that only look like yours can be ticked to take them anyway.
-- **`Settings > Swaps` lists past swaps,** each with its receipt and Undo. Undo works in one press, and
-  keeps any file changed since it came. **Swap again** starts a swap only that device can join.
-- **Entries for files you deleted can be cleared.** `Settings > Maintenance` has a Cleanup row,
-  Files gone from disk: how many entries have no file left, by library folder, and a Delete that
-  runs as a task you can cancel. It looks for each file again first, keeps the entry if the file
-  is there, and skips a library folder that doesn't answer.
-- **Sift can be put on a web address safely.** It answers nobody outside your network until you
-  name one in `Settings > Privacy and Security > Public address`. If you reach Sift through a proxy,
-  a tunnel or a forwarded port today, fill this in first: until then it's refused.
-- **Admin sign-in from outside needs a code** from an authenticator app, turned on in
-  `Settings > Profile`. At home your password is enough. Guests can turn codes on too.
-- **Away from home, Sift asks for your password again** before you add a User, change what's shared,
-  or rename or delete files or folders, and refuses anything that reaches the computer itself.
-- **Giving your password again starts a fresh session,** so a copied sign-in stops working.
-- **If somebody got in, sign everyone else out** in `Settings > Privacy and Security`: every session
-  but yours ends, and unused invite links stop working. Restoring a backup does the same.
-- **Hidden locks on time even if the browser was closed,** and 000000 or 123456 can't be a new PIN.
-- **Guests can be sent an invite link** that works once, for a week, and lets them choose a password.
-- **You can see where you're signed in,** which sign-ins came from outside, and sign a device out.
-  Signing a guest out everywhere cancels their unused link too.
-- **Failed sign-ins are counted** in `Settings > Privacy and Security`.
-- **Guests see less.** Never where a file was made or the folders it sits in, in File info, History,
-  search or the filter panel, nor a name that is only on files they weren't given, nor another
-  guest's Loops. Other people's changes reach a guest's screen within two minutes, not immediately.
-- **Guests who may not save to their device can't drag files out either.**
-- **A proxy such as Cloudflare is told to store nothing Sift sends.**
-- **Nothing sent to Sift can fill its memory.** A request is read to 1 MB, an upload only from a User
-  who may make it, straight to disk. Changes sent from another website are refused.
-- **Pages and files from the internet can't freeze Sift,** and a saved login never follows a download
-  to another Site.
-- **Guests can't change their own sign-in unless you allow it** in `Settings > Privacy and Security`,
-  so nobody using a shared guest can lock out the rest.
-- **Maintenance no longer freezes Sift while it looks for leftovers.** 300,000 pictures: 12.5 s to
-  1.4 s (89% faster), with other requests answered meanwhile.
-- **The tools that read your files can do less.** They can write only the file they're making, start
-  no other program and follow no link in a file. An edit saved to a share keeps ordinary rights.
-- **The window trusts another computer less.** A Sift elsewhere can't read your clipboard or start a
-  drag without your click, or send the window to another site.
-- **The window waits for a long first start.** After an update Sift checks the library before it
-  opens, about two minutes on a 12 GB database, and the window said "Sift has stopped" at 90 s.
-- **`Settings > Updates and Info` shows the Database engine.** Sift runs on SQLite 3.54.1, which
-  carries the fix for the write-ahead log reset fault.
-- **Save a backup shows a percent.** The press: 4,528 ms to 3 ms (over 99% faster); the pane says
-  "Backing up... N%".
-- **The desktop window takes typing immediately.** Time to type: 5 to 6 s to 7 to 44 ms (at least
-  99% faster), where the form was dead for the whole start.
-- **Sift starts, updates and stops sooner.**
-- **The first start after an update**: 20.9 s to 14.9 s (29% faster)
-- **Stopping while tasks run**: 31.2 s to 2.7 s (91% faster)
-- **Organize answers immediately.** Each card fills in from its own request.
-- **Faces to confirm**: 784 ms to 48 ms (94% faster)
-- **Disagreements and Faces to confirm show true numbers.** They no longer stop at 5,000.
-- **`Settings > Get to know Sift` reads kept counts.** 794 ms to 91 ms (89% faster).
-- **Walls, sorts and filters answer immediately.**
-- **The filter panel on the whole library**: 852 ms to 1.5 ms (over 99% faster)
-- **A Photo Set's page**: 268 ms to 51 ms (81% faster)
-- **Random reads one page, not the whole library.**
-- **A page of Random**: 149.7 ms to 1.8 ms (99% faster)
-- **Random is shuffled properly.** Neighbouring files no longer stay together, and two shuffles no
-  longer share much the same order.
-- **A Username's filter panel counts that Username's files.** It counted the whole library; its
-  fifth page, which failed with a database error, works.
-- **History opens in a fraction of the time.**
-- **A Photo Set's History**: 7,469 ms to 21 ms (over 99% faster)
-- **A person's History**: 843 ms to 411 ms (51% faster)
-- **Search for the words answers in 207 ms.** Sorted by relevance: 6,708 ms to 207 ms (97%
-  faster); a short word beside a longer one: 2,483 ms to 170 ms (93% faster).
-- **Search by what things look like answers fast.** Over 200 files: 1,931 ms to 78 ms (96%
-  faster), the same matches in the same order; the first search's wait: 982 ms to 94 ms (90%
-  faster).
-- **Similar to this answers in 117 ms.** At the slowest: 2,590 ms to 117 ms (95% faster).
-- **Faces stay quick on a large library.**
-- **`Settings > Faces`, a page of People**: 295 ms to 39 ms (87% faster)
-- **Regrouping faces, the server's longest hold**: 61.9 s to 79 ms (over 99% faster)
-- **Pictures load as they come into view.** A folder's cover reads one file: 970 ms to 6.4 ms (99%
-  faster).
-- **Duplicates compares only what changed.**
-- **The whole library, the same pairs**: 472 s to 8.2 s (98% faster)
-- **Exact duplicates' totals**: 1,144 ms to 0.06 ms (over 99% faster)
-- **Imports and Identify no longer slow the app.**
-- **The fingerprint pass**: 15 to 19 files a second to 49 to 55 (at least 157% more)
-- **Theater plays at most four videos.** The preview strip and Stage View layouts are gone; a
-  saved wall keeps its first four cells as a Grid layout.
-- **Settings screens answer immediately.** A figure not read yet says "(measuring)" or "Calculating:
-  counting the library".
-- **Backup and restore**: 13,249 ms to 490 ms (96% faster)
-- **The Duplicate form's press**: 3,954 ms to 39.6 ms (99% faster)
-- **Hiding and sharing answer at the press.** Counts refill behind, reading low for a few
-  seconds, never high.
-- **Hiding a Site of 38,809 files**: 16 to 23 s to under 0.4 s (at least 97% faster)
-- **Showing it again**: 25 to 42 s to 2 ms (over 99% faster)
-- **Sharing the whole library with a guest**: 16.7 s to 3 ms (over 99% faster)
-- **Hiding a person no longer costs the square of their files.**
-- **Merging two People or Sites keeps search answering.** Only their files are re-indexed:
-  34,166 ms to 38 ms (over 99% faster); a whole rebuild's writer hold: 2,964 ms to 151 ms (95%
-  faster).
-- **A rename batch stopped by a restart carries on.** It renames only the files left, as one Tasks
-  row; its Undo returns every name.
-- **Undo returns a moved file to its folder.** It refuses, with the reason, before anything moves;
-  after a rename the button says "Undo rename".
-- **Deleting files costs with the files deleted.** On an 80,000-file library: 10,981,800 to 66,200
-  database steps (99% fewer).
-- **A file whose picture never comes opens sooner.** At the median: 1,108 ms to 125 ms (89%
-  faster).
-- **A small machine falls back, never runs short.** A search copy that does not fit in an eighth of
-  memory is refused; the database answers, more slowly.
-- **A file on a network share opens faster.** One round trip instead of five: about 320 ms to about
-  110 ms (66% faster).
-- **Identify no longer stalls at its first file.** One worker builds the face gallery for all:
-  256 ms to 35 ms (86% faster).
-- **Screens re-read at a walking pace during imports.** Requests a second:
-- **The file page**: 17 to 1.5 (91% fewer)
-- **Downloads**: 4.6 to 0.5 (89% fewer)
-- **Tasks**: 3.9 to 0.6 (85% fewer)
-- **One kind's Tasks page answers immediately.** On a library of 1.3 million jobs: 475 ms to 0.25 ms
-  (over 99% faster).
-- **Pause all tasks survives a restart.** A pause, whole or of one pass, holds through an update
-  or a crash until Resume.
-- **A stream on a share goes first.** While it plays, and ten seconds after, the import takes half
-  that share's places.
-- **Moves on a walked share show within a minute.** 300 files moved within a shared root: 8 min
-  54 s to within a minute (at least 88% faster).
-- **The top bar is one row, any width.** Filter, Sort by and the tile size never leave it; a long
-  trail ends in an ellipsis.
-- **One mark on a face crop.** The question when it waits for an answer, Sift's face in a ring when
+**Search**
+
+- `3bca89553` **Smart Search finds the right picture more often.** It comes first 91.4% of the time,
+  up from 83.6%. Your library keeps searching the old way until the new descriptions are ready.
+- `9a6a3b365` **Word searches are much faster.** A search sorted by relevance went from 6.7 seconds
+  to 0.2.
+- `9a6a3b365` **Searching by what things look like is faster.** The same 200 results now take 78 ms,
+  down from 1,931 ms.
+- `9a6a3b365` **Similar to this is faster.** The slowest case went from 2.6 seconds to 0.1.
+
+**Hiding, sharing and History**
+
+- `9a6a3b365` **Hiding and sharing respond as soon as you press.** Showing a Site of 38,809 files
+  again went from at least 25 seconds to 2 ms. Counts may read low for a few seconds.
+- `9a6a3b365` **History opens much faster.** A Photo Set's History went from 7.5 seconds to 0.02.
+- `1174ac340` **History shows one line for a change to many files.** Show each lists the files, 100
+  at a time.
+
+**Scanning and tasks**
+
+- `1174ac340` **Scan skips what hasn't changed.** Scanning 20,000 known files again went from 15.8
+  seconds to 1.4. ZIP files that haven't changed stay closed.
+- `1174ac340` **Tasks go straight to the files that need work.** On 313,000 files with 7 left to do,
+  finding them went from 6.3 seconds to 0.07.
+- `1174ac340` **Run starts immediately.** It no longer counts your whole library first.
+- `9a6a3b365` **Duplicates compares only what changed.** A check of the whole library went from 472
+  seconds to 8.
+- `9a6a3b365` **Fingerprinting is about three times faster.** It handles about 50 files a second, up
+  from 15 to 19.
+- `3fb5059a6` **Work on a fast drive no longer waits for a slow one.** Each drive gets its own share
+  of the work.
+- `40a13d27d` **Playing a video takes priority over importing.** This applies when both use the same
+  network share.
+- `40a13d27d` **Files moved inside a network library show up within a minute.** It could take almost
+  9 minutes.
+- `9a6a3b365` **Time left is far more accurate.** Scan's estimate held the real finish in 91% of
+  minutes, up from 37%. When Sift can't tell yet, it says Calculating.
+- `ec3966659` **A waiting task says what it's waiting for.** It also says so when a folder doesn't
+  answer.
+
+**Saving, deleting and backups**
+
+- `9a6a3b365` **Backups no longer hold up saves.** The longest wait went from 72.5 seconds to 0.02,
+  and the backup shows its percentage.
+- `1174ac340` **Large changes no longer hold up everything else.** Adding 5,000 files to a
+  Collection blocked other saves for 9.9 seconds, and now for 0.3.
+- `3bca89553` **Deleting many files is quicker and shows its progress.** Files stay on screen until
+  they're gone, and any that stayed say why.
+- `9a6a3b365` **Merging People or Sites no longer stalls search.** Updating search went from 34
+  seconds to 0.04.
+- `920a557d8` **Maintenance no longer freezes Sift while it looks for leftovers.** On 300,000
+  pictures the check went from 12.5 seconds to 1.4.
+
+**Swaps**
+
+- `3fb5059a6` **A swap finishes only when every file has been accepted.** Ending one early keeps
+  every file you already received whole.
+- `5856932f8` **Every step of a swap shows one list.** You choose what to take by group or by file.
+- `3bca89553` **Swaps check for free space and name each file's song.**
+
+**Faces, files and Theater**
+
+- `40a13d27d` **A face shows one mark.** It's a question when it needs your answer, or a ring when
   Sift named it.
-- **A file in several places changes one copy.** Modify, compress, rename and move each ask which
-  copy, and preselect the first.
-- **Every swap step is one list.** What moves is grouped as Sift files it; a guest ticks per group
-  and per file.
-- **Starting a swap waits for an idle tunnel.** The provider ignored the first few seconds of asking,
-  and Sift said it gave no port.
-- **A swap ends with a receipt.** It opens from its History line; its Undo takes back only what the
-  swap landed.
-- **A change you press stays on screen.** A slower list read no longer draws over a delete, rename
-  or heart.
-- **Theater converts a file it cannot play.** The cell plays the converted stream from where it
-  was and says why.
-- **Checking cookies says only what Sift can prove.** With no signed-in page recorded for a Site,
-  it says it cannot tell and changes nothing.
-- **A hidden file leaves the wall immediately.** 889 to 1,007 ms to 189 to 301 ms (at least 66%
-  faster); a failed hide puts the tile back.
-- **Folders that looked empty show their files.** A file could lose its link to its folder when a
-  scan could not list a directory on a share; Sift links every such file again behind its start and
-  keeps the link from then on.
-- **A scan no longer drops folders it could not list.** One directory that would not list removed
-  every folder under it.
-- **A folder's count matches its wall.** Each file counts once however many copies the folder holds.
-- **The Folder filter finds any folder.** Typing searches every folder and counts the folders under
-  it: "vix" 453 ms to 0.5 ms (over 99% faster).
-- **Filter columns search every value.** Typing in People, Photo Sets, Tags, Sites, Collections,
-  Music or Network reaches past the first 200, on every wall.
-- **A file inside an archive shows its whole path.** The archive is named where "..." stood, in a
-  file's Location, Organize and Duplicates.
-- **A pressed Identify takes in files that arrive while it runs.** It looks again when it ends, up
-  to three times.
-- **A face with a person offers Show this person** where Show the face group stood disabled.
-- **A scan marking files missing costs less.** 1,000 files: 1,212 ms to 95 ms (92% faster).
+- `40a13d27d` **When a file is in several places, Sift asks which copy to change.** This covers
+  Modify, compress, rename and move.
+- `2bc16c2ae` **Files in an archive show their full path.** You see which archive they're in.
+- `9a6a3b365` **Theater plays up to four videos.** A saved wall keeps its first four, as a Grid.
+- `40a13d27d` **The top bar stays on one row.** Filter, Sort by and tile size are always there.
 
-- **A pressed task goes straight to the files that lack its work.** On 313,000 files with 7
-  lacking: 6.3 s to 0.07 s (99% faster); with 4,237 lacking: 23.1 s to 2.9 s (87% faster).
-- **The Run press answers immediately.** It no longer counts the library first: 2,267 ms to 2 ms
-  (over 99% faster); straight after every file changed: 6,120 ms to 8 ms (over 99% faster).
-- **A scan with nothing new costs less.** 20,000 known files: 15.8 s to 1.4 s (91% faster).
-- **Long saves no longer make every press wait.** The longest hold: a Collection given 5,000 files
-  9,867 ms to 255 ms (97% shorter); a tag on 5,000 files 2,583 ms to 286 ms (89% shorter).
-- **A suggestion scan and a scan's Photo Sets file in pages.** The longest hold: 8,000 files under a
-  person 17,034 ms to 42 ms (over 99% shorter); 5,000 pictures into a Photo Set 9,575 ms to 35 ms
-  (over 99% shorter).
-- **History shows one line for a press on many files.** Show each lists every file, 100 at a time.
-  A tag on 500 files: 328 ms to 157 ms (52% faster); a Collection given 500: 395 ms to 166 ms
-  (58% faster); History's first page: 42.9 ms to 10.5 ms (76% faster).
-- **Remove from Sift keeps a file out of later scans,** moved or renamed too. `Organize > Skipped`
-  lists it as "Removed from Sift"; Try again brings back one, some or all.
-- **A video with a reserved colour tag is read.** It failed after three tries. A clip of half a
-  minute: 62 s to 4.5 s (93% faster).
-- **A busy network share is read once per file.** The file is decoded from a local copy; files a
-  second rose by about a quarter on a share serving 23 MB a second.
-- **A video's moments are fetched in one pass.** A 30 s clip: 5.7 s to 3.5 s (39% faster).
-- **Time left for a pressed Identify or Generate covers the whole backlog.** It was priced from
-  a few cheap files. With 200,000 files left its window never held the finish; in the test it
-  now holds it every minute.
-- **Time left accounts for tasks sharing the workers.** A range runs from "this task gets every
-  worker" to "this task finishes last". On a recorded run of Generate and Identify together,
-  Generate's stated ranges that held the real finish went from 6 of 17 to 15 of 15.
-- **A task says Calculating for its first two minutes of work,** then a range. The countdown beside
-  Calculating is gone, and a range no longer alternates with another.
-- **A waiting task says what it waits for,** "Waiting for Generate and Identify", with no time. A
-  task whose folders do not answer says so instead of "In progress".
-- **Scan leaves an unchanged ZIP file closed.** A rescan of 300 unchanged ZIPs: 3.43 s to 0.20 s (94%
-  faster). Each ZIP is opened once more on the first Scan after this update.
-- **Listing a library's folders reads several at a time.** A folder that lists slowly: 6.20 s to 3.28 s
-  (47% faster); a network share: 39.4 s to 35.0 s (11% faster).
+### 🆕 Additions and New Features
+
+**Library and folders**
+
+- `3fb5059a6` **Move your library to another drive or NAS without importing it again.** Copy the
+  files with any tool, then use Change location in `Settings > Library`. Sift checks the new place
+  first, and you can undo it.
+- `3fb5059a6` **Pick several folders and act on them together.** In `Settings > Folders`, you can
+  scan, enrich, hide or share them, subfolders included.
+- `c6685fbde` **Clear entries for files that are gone from disk.** It's under Cleanup in `Settings >
+  Maintenance`. Sift looks for each file again before it removes the entry.
+- `1174ac340` **Remove from Sift keeps a file out of later scans.** It stays out even if it's moved
+  or renamed. Bring it back from `Organize > Skipped`.
+
+**Browse and files**
+
+- `3fb5059a6` **See how much space your selected files take.** The total is beside the number
+  selected.
+- `3fb5059a6` **Open in Explorer shows a file in its folder.** It's in the file's menu in the Sift
+  app.
+- `3bca89553` **Play runs the files you picked, one after another.**
+- `3bca89553` **Add to filter narrows Browse to what you picked.** It works with people, Sites, tags
+  and Collections, and matches any or all of them.
+- `3bca89553` **Rename a tag from its own page.**
+- `3bca89553` **Undo a change to a Photo Set from its History.**
+
+**Swaps**
+
+- `3fb5059a6` **`Settings > Swaps` lists your past swaps.** Each has its receipt and an Undo, which
+  keeps any file you've changed since.
+- `3fb5059a6` **Swap again starts a swap with someone you've swapped with before.** Only their
+  device can join.
+- `3bca89553` **A swap can go one way, to the side that starts it.** They receive files without
+  offering any.
+- `3fb5059a6` **Take a file that only looks like one you have.** It starts unticked, and you choose.
+- `3bca89553` **Both devices prove who they are before a swap.** Nothing is shown until you both
+  confirm the code matches. Both sides need this version.
+
+**Performance**
+
+- `3fb5059a6` **The benchmark takes 10 minutes at most.** It tests each drive and your graphics
+  card, with a countdown and Cancel. On a new library it runs before the first import.
+- `3bca89553` **Download every model in one press.** Sift offers it after the first sign-in on a new
+  install.
+- `3fb5059a6` **Turn off Windows' signing requirement, which can speed up a slower NAS.** It's in
+  `Settings > Performance` in the Sift app. You give your password first, and Sift reminds you to
+  turn it back on.
+
+**Graphics cards**
+
+- `3bca89553` **AMD graphics cards are now supported.** Sift runs its models on an AMD card, as it
+  does on an NVIDIA one.
+- `3bca89553` **Sift picks the graphics card by itself.** You can still choose the CPU. Intel cards
+  use the same method as AMD but haven't been tested.
+
+**Security and sign-in**
+
+- `920a557d8` **Sift can be put on a web address safely.** It refuses anyone outside your network
+  until you set a Public address in `Settings > Privacy and Security`. If you already use a proxy or
+  tunnel, set this first.
+- `920a557d8` **Admins need a code to sign in from outside.** Set it up with an authenticator app in
+  `Settings > Profile`. Guests can use codes too.
+- `920a557d8` **Away from home, Sift asks for your password before sensitive changes.** Examples are
+  adding a User, sharing, and renaming or deleting files.
+- `920a557d8` **See where you're signed in, and sign out any device.** Failed sign-ins are counted
+  too.
+- `35de643cf` **Sign everyone else out in one press.** It also cancels unused invite links.
+  Restoring a backup does the same.
+- `920a557d8` **Invite a guest with a link.** It works once, for a week, and they choose their own
+  password.
+
+### 🪲 Fixes
+
+**Library and scanning**
+
+- `2bc16c2ae` **Folders that looked empty show their files again.** A scan that couldn't read a
+  folder on a network share could lose track of its files.
+- `2bc16c2ae` **A scan no longer drops folders it couldn't read.**
+- `2bc16c2ae` **A folder's count matches what you see in it.** Each file counts once, however many
+  copies there are.
+- `3bca89553` **Scan no longer gets stuck on files that have no copy left.**
+- `1174ac340` **Videos with an unusual color tag can be read.** They used to fail after three tries.
+- `3fb5059a6` **Thumbnails work wherever Sift's data folder is.**
+
+**Browse, filters and search**
+
+- `3fb5059a6` **Filter lists no longer flicker when you pick several values.**
+- `2bc16c2ae` **Filters search every value.** They used to stop at the first 200.
+- `2bc16c2ae` **The Folder filter finds any folder, however deep.**
+- `9a6a3b365` **Random is shuffled properly.** Neighboring files no longer stay together.
+- `9a6a3b365` **A Username's filter panel counts only that Username's files.** Its fifth page opens
+  again too.
+- `5856932f8` **A change you make stays on screen.** A slow refresh could briefly bring the old one
+  back.
+
+**Moving, deleting and Undo**
+
+- `9a6a3b365` **Undo puts a moved file back in its folder.** If it can't, it says why before it
+  moves anything.
+- `3bca89553` **A file that moved is never deleted at its new place.** Sift tells you it moved
+  instead.
+- `9a6a3b365` **A rename interrupted by a restart carries on.** Undo still brings back every name.
+
+**Tasks and the Sift app**
+
+- `40a13d27d` **Pause all tasks survives a restart.** It lasts until you press Resume.
+- `2bc16c2ae` **Identify picks up files that arrive while it runs.**
+- `920a557d8` **The app waits for a long first start.** It used to say "Sift has stopped" while it
+  was still checking a large library.
+- `9a6a3b365` **Organize shows the real number waiting.** Two of its cards stopped at 5,000.
+
+**Theater, swaps and cookies**
+
+- `9d43b3a8b` **Theater converts files it can't play.** They carry on from where they were.
+- `35de643cf` **Starting a swap waits for the tunnel to be ready.** It could say the provider gave
+  no port.
+- `9a6a3b365` **Checking cookies no longer guesses.** If it can't tell, it says so and changes
+  nothing.
+
+**Security and guests**
+
+- `a2b1c36cb` **Guests no longer see private details.** Folder locations, admin notes, and names
+  from files you didn't share stay hidden.
+- `35de643cf` **Guests who can't save files can't drag them out either.**
+- `35de643cf` **Hidden locks on time even if the browser was closed.** Simple PINs such as 123456
+  are refused.
+- `35de643cf` **Very large requests can't fill Sift's memory.** Changes sent from another website
+  are refused.
+- `920a557d8` **The tools that read your files can do less.** They can write only the file they're
+  creating and can't start other programs.
+- `920a557d8` **A window showing another computer's Sift can do less on yours.** It can't read your
+  clipboard or start a drag unless you click.
+- `35de643cf` **A saved login never follows a download to another Site.**
+- `35de643cf` **Proxies such as Cloudflare are told not to store anything Sift sends.**
+- `9a6a3b365` **The database engine is updated to SQLite 3.54.1.** It fixes a fault in how SQLite
+  resets its log.
+
+### 🗑️ Removals
+
+**Theater**
+
+- `9a6a3b365` **The preview strip and the Stage View layouts are gone.**
+
+**Tasks**
+
+- `ec3966659` **The countdown beside Calculating is gone.** A task shows a range of time left
+  instead.
+
+**Search**
+
+- `2bc16c2ae` **Suggestions no longer appear for one or two letters.** They start at the third, and
+  Enter still searches for fewer.
+
+**Guests**
+
+- `a2b1c36cb` **Guests can't change their own sign-in unless you allow it.** The choice is in
+  `Settings > Privacy and Security`.
+
+**Sign-in**
+
+- `3bca89553` **Signing in again on the same browser replaces the old sign-in.** You no longer
+  collect duplicates of the same device.
 
 ### Known limits
 
@@ -267,20 +272,6 @@ Still slower than a second:
 - Generate's Time left says Calculating while previews or sprites have no pace of their own.
 - Merging two people with 10,000 files each holds saves for about 1.5 s.
 - The Folder filter's counts under another filter are the files directly in each folder.
-
-### For people who build Sift
-
-- **Python 3.13.18 with SQLite 3.54.1.** `.python-version` names the one Python; a gate fails on an
-  SQLite without the reset fix.
-- **One connection checkpoints.** A gate holds `wal_checkpoint` to the writer; every other
-  connection is read-only.
-- **A release is the commit that was checked.** The wheel is built with locked, hashed tools, a signed
-  build installs from the lockfiles, and the tag and the installer must name the same commit.
-- **The client is on SvelteKit 3,** and every package was moved up. A weekly run checks the locked
-  packages against published advisories.
-- **A test run fails when a worker thread outlives it,** and names the thread.
-- **Picture preparation runs in worker processes** (half the cores, one to six); a gate keeps the
-  moved functions out of the server.
 
 ## 0.2.4 - 2026-10-10
 

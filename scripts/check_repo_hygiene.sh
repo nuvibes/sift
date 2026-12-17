@@ -134,8 +134,10 @@ else
 fi
 
 # Source is ASCII, so it renders the same in every terminal, editor and diff; the en and em dash
-# are the one exception. -I skips binaries such as fonts and images.
-non_ascii=$(git ls-files -z -- . ':!src/sift/kernel/tests/fixtures' \
+# are the one exception. -I skips binaries such as fonts and images. The changelog's four section
+# headings carry a symbol each, and so do the two files generated from it.
+non_ascii=$(git ls-files -z -- . ':!src/sift/kernel/tests/fixtures' ':!CHANGELOG.md' \
+  ':!docs-site/src/content/docs/whats-new.md' ':!frontend/src/lib/generated/docs/pages.ts' \
   | xargs -0 grep -lIP '[^\x00-\x7F\x{2013}\x{2014}]' 2>/dev/null || true)
 
 if [ -n "$non_ascii" ]; then
