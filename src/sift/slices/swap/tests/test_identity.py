@@ -12,6 +12,7 @@ import json
 import re
 import struct
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -94,10 +95,20 @@ def test_a_token_carries_its_endpoint_or_says_it_does_not_know() -> None:
 
 
 @pytest.mark.unit
-def test_a_version_one_token_still_reads_with_its_endpoint_unknown() -> None:
-    """A token from the version before the server was carried joins as it did."""
-    read = token.parse(_packed(), _NOW)
-    assert (read.address, read.port, read.server) == ("8.8.4.4", 41234, None)
+def test_a_token_of_another_version_says_which_side_to_update() -> None:
+    """Never read as one of this version: an older Sift's (version 1 without the server, version 2
+    with it) asks for the other person to update, a newer one's for this side to."""
+    for older in (_packed_v1(), _packed(version=2)):
+        with pytest.raises(token.TokenRefused) as refused:
+            token.parse(older, _NOW)
+        assert str(refused.value) == (
+            "This token was made by an older Sift. Ask them to update Sift, then start a new swap."
+        )
+    with pytest.raises(token.TokenRefused) as refused:
+        token.parse(_packed(version=4), _NOW)
+    assert (
+        str(refused.value) == "This token was made by a newer Sift. Update Sift, then join again."
+    )
 
 
 @pytest.mark.unit
@@ -107,9 +118,16 @@ def test_the_sentence_is_the_one_the_screen_shows() -> None:
     )
 
 
-def _packed(**fields: object) -> str:
+def _packed_v1(**fields: Any) -> str:
+    """A version 1 token, as Sift wrote it before the server was carried: 63 bytes."""
+    text = _packed(version=1, **fields)
+    raw = base64.b32decode(text + "=" * (-len(text) % 8))
+    return base64.b32encode(raw[:63]).decode().rstrip("=")
+
+
+def _packed(server: bytes = bytes(4), **fields: object) -> str:
     values = {
-        "version": 1,
+        "version": 3,
         "ip": bytes([8, 8, 4, 4]),
         "port": 41234,
         "secret": b"\x05" * 32,
@@ -118,33 +136,28 @@ def _packed(**fields: object) -> str:
     }
     values.update(fields)
     raw = struct.pack(
-        ">B4sH32sI20s",
+        ">B4sH32sI20s4s",
         values["version"],
         values["ip"],
         values["port"],
         values["secret"],
         values["expires"],
         values["device"],
+        server,
     )
     return base64.b32encode(raw).decode().rstrip("=")
-
-
-def _packed_v2(server: bytes, **fields: object) -> str:
-    """A version 2 token: the version 1 fields and the server after them."""
-    raw = base64.b32decode(_packed(**fields) + "=" * (-len(_packed(**fields)) % 8))
-    return base64.b32encode(raw + server).decode().rstrip("=")
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("text", "words"),
     [
-        (_packed(version=3), "different version"),
-        (_packed_v2(bytes([9, 9, 9, 9]), version=3), "different version"),
-        (_packed(version=2), "isn't a swap token"),
-        (_packed_v2(bytes([9, 9, 9, 9])), "isn't a swap token"),
-        (_packed_v2(bytes([192, 168, 1, 1]), version=2), "isn't a swap token"),
-        (_packed_v2(bytes([224, 0, 0, 1]), version=2), "isn't a swap token"),
+        (_packed(version=4), "newer Sift"),
+        (_packed(bytes([9, 9, 9, 9]), version=2), "older Sift"),
+        (_packed_v1(), "older Sift"),
+        (_packed(version=0), "isn't a swap token"),
+        (_packed(bytes([192, 168, 1, 1])), "isn't a swap token"),
+        (_packed(bytes([224, 0, 0, 1])), "isn't a swap token"),
         (_packed(expires=_NOW - 1), "run out"),
         (_packed(expires=_NOW), "run out"),
         (_packed(expires=_NOW + 3 * 86400), "isn't a swap token"),
@@ -167,8 +180,8 @@ def test_a_bad_token_is_refused_with_words(text: str, words: str) -> None:
 def test_a_good_packed_token_parses() -> None:
     """The refusals above are refusals of THESE fields: the same packing with nothing wrong reads."""
     assert token.parse(_packed(), _NOW).port == 41234
-    assert token.parse(_packed_v2(bytes(4), version=2), _NOW).server is None
-    assert token.parse(_packed_v2(bytes([9, 9, 9, 9]), version=2), _NOW).server == "9.9.9.9"
+    assert token.parse(_packed(), _NOW).server is None
+    assert token.parse(_packed(bytes([9, 9, 9, 9])), _NOW).server == "9.9.9.9"
 
 
 @pytest.mark.unit

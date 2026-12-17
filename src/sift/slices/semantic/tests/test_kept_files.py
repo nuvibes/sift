@@ -292,7 +292,8 @@ async def test_a_write_while_the_files_copy_is_read_is_applied_once_it_is_whole(
 async def test_a_file_described_by_another_model_leaves_this_models_copy(
     store: VectorStore,
 ) -> None:
-    """The store takes every model's numbers for a file away when it writes new ones."""
+    """A file described by a second set keeps this set's numbers, in the copy as in the store:
+    a switch-over writes beside the set searches read, and they read on undisturbed."""
     vectors = await described(store, 30)
     await whole_after_one_ask(store, vectors["file0000"])
     other = unit(random.Random(11))
@@ -305,7 +306,7 @@ async def test_a_file_described_by_another_model_leaves_this_models_copy(
         {"vector": store_module._pack(other), "k": 10, "revision": REVISION},
     )
     assert [one for one, _ in kept] == [str(row["asset_id"]) for row in rows]
-    assert "file0001" not in dict(kept)
+    assert len(await store.describes("file0001", revision=REVISION)) == len(other)
 
 
 def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> None:

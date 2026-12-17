@@ -79,6 +79,27 @@ class Weight:
     here is a model in one format. But not everything is a model: reading a typed sentence needs
     the vocabulary the text model was trained against, which is a data file that travels with it
     and is obtained, verified and stored exactly the same way."""
+    declared: str = ""
+    """Where the publisher's file declares a size wrongly, the bytes of that declaration (hex),
+    which must occur exactly once; `corrected` is what it should say. The file on disk stays as
+    published and is verified as such; DirectML, which plans its work from the declared sizes,
+    is handed a corrected copy in memory."""
+    corrected: str = ""
+    fixed_sizes: tuple[str, ...] = ()
+    """Sizes the model leaves open but Sift always feeds the same, `name=value`, fixed before a
+    DirectML session is made: it then compiles its work once instead of on every run. The first
+    is the rows, fixed at 1, and at `group_rows` in the session a group is read through."""
+    group_rows: int = 0
+    """Not the catalog's: this machine's measured figures (`ml.tuned`), set on the weight a model
+    process loads. On DirectML the rows a group is read at, and the fewest rows padded up to
+    them (`pad_from`, 0 never). 0 rows: not measured, `runtime.DML_GROUP` and `DML_PAD_FROM`."""
+    pad_from: int = 0
+    file_of: str = ""
+    """Not the catalog's: the id whose file this is, for a second session on one model's file."""
+
+    def __post_init__(self) -> None:
+        # Rebuilt from plain values (a step, the model process), the sizes come back a list.
+        object.__setattr__(self, "fixed_sizes", tuple(self.fixed_sizes))
 
 
 #: Re-exported through `__all__`, as `Progress = Progress` is no re-export to a type checker.
@@ -124,7 +145,7 @@ class WeightStore:
         return self._settings.models_dir / self._namespace
 
     def path_of(self, weight: Weight) -> Path:
-        return self.directory() / f"{weight.id}{weight.suffix}"
+        return self.directory() / f"{weight.file_of or weight.id}{weight.suffix}"
 
     def installed(self, weight: Weight) -> bool:
         """Whether the file is there; `verify` reads the whole file to say if it is right."""

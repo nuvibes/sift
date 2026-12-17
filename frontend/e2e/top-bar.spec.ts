@@ -296,7 +296,7 @@ test('the hover lift is not clipped by the top of the scrolling body', async ({ 
 test('a press on the orders a pause opened keeps them open', async ({ page }) => {
 	// The list toggles on a press, so resting first and then pressing used to shut it again.
 	await open(page, '/tags');
-	const sort = page.getByRole('button', { name: /Sort by/ });
+	const sort = page.getByRole('combobox', { name: /Sort by/ });
 	await expect(sort).toBeEnabled();
 	await sort.hover();
 	await expect(page.getByRole('option', { name: 'Newest first' })).toHaveCount(1);
@@ -353,7 +353,7 @@ test('every wall offers the same four orders the file grid does', async ({ page 
 	for (const screen of walls) {
 		await open(page, screen);
 
-		const sort = page.getByRole('button', { name: /Sort by/ });
+		const sort = page.getByRole('combobox', { name: /Sort by/ });
 		await expect(sort).toBeEnabled();
 		await sort.click();
 

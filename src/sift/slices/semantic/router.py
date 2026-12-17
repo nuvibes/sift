@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -15,17 +16,22 @@ from sift.kernel.access import (
     Viewer,
     Where,
 )
-from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, family_of
+from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue, family_of, time_left
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.semantic import weights
 from sift.slices.semantic.jobs import (
+    SEMANTIC_CLEAR,
     SEMANTIC_DESCRIBE,
+    SEMANTIC_DESCRIBE_BESIDE,
     SEMANTIC_FETCH_MODELS,
     SEMANTIC_FORGET,
+    SEMANTIC_SWITCH,
+    SEMANTIC_SWITCH_CHECK,
 )
 from sift.slices.semantic.models import (
     IndexRemoved,
@@ -33,8 +39,10 @@ from sift.slices.semantic.models import (
     SemanticAvailable,
     SemanticCoverage,
     SemanticStatus,
+    SemanticSwitch,
     SimilarItem,
     SimilarPage,
+    SwitchStarted,
 )
 from sift.slices.semantic.service import SERVICE, SemanticService
 from sift.slices.semantic.similar import Tier
@@ -67,6 +75,8 @@ async def _building(queue: JobQueue) -> int:
 async def read_status(
     service: Annotated[SemanticService, Depends(_service)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
+    ledger: Annotated[Ledger, Depends(wiring.ledger)],
+    request: Request,
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SemanticStatus:
     """What this install can do, and why not when it cannot; answers on every install."""
@@ -96,7 +106,105 @@ async def read_status(
                 for weight_id, weight in weights.CATALOG.items()
                 if store.installed(weight)
             ),
+            switch=await _switch(service, queue, ledger, request, viewer)
+            if readiness.supported
+            else None,
         )
+
+
+async def _switch(
+    service: SemanticService,
+    queue: JobQueue,
+    ledger: Ledger,
+    request: Request,
+    viewer: Viewer,
+) -> SemanticSwitch | None:
+    """The switch-over's figures, its time from this device's own pace with the new models."""
+    state = await service.switch_state(viewer)
+    if state is None:
+        return None
+    low = high = None
+    lack = await service.switch_lack()
+    left = await service.content.count_lacking_by_kind([lack], kept_only=True)
+    prices = ledger.prices()
+    work = time_left.work(
+        {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()}, prices
+    )
+    if work is not None and state.waiting:
+        pool = wiring.part_or_none(request, wiring.POOL)
+        workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
+        rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)
+        low, high = time_left.measured(work, rate, workers)
+    return SemanticSwitch(
+        reading=state.reading,
+        target=state.target,
+        under_way=state.under_way,
+        found_first_now=weights.FOUND_FIRST[weights.COMPACT],
+        found_first_after=weights.FOUND_FIRST[weights.STANDARD],
+        described=state.described,
+        waiting=state.waiting,
+        download_bytes=state.download_bytes,
+        disk_bytes=state.disk_bytes,
+        seconds_low=low,
+        seconds_high=high,
+        running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH),
+        clearing=state.clearing,
+        held_back=state.held_back,
+    )
+
+
+def _no_switch() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="There's nothing to switch — this library reads the new models already.",
+    )
+
+
+@router.post("/semantic/switch", dependencies=[Depends(csrf_protect)])
+async def start_switch(
+    service: Annotated[SemanticService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SwitchStarted:
+    """Begin describing the library with the new models beside the ones it reads; never by itself."""
+    if not await service.enabled():
+        raise _off()
+    chosen = await service.library_set()
+    if chosen.beside is None and not await service.begin_switch():
+        raise _no_switch()
+    if await asyncio.to_thread(weights.download_bytes, weights.STANDARD, service.settings):
+        await queue.enqueue(SEMANTIC_FETCH_MODELS, {}, dedupe=True, requested_by=viewer.id)
+    job_id = await queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True, requested_by=viewer.id)
+    log.info("semantic.switch.requested", job_id=job_id)
+    return SwitchStarted(job_id=job_id)
+
+
+@router.post("/semantic/switch/now", dependencies=[Depends(csrf_protect)])
+async def switch_now(
+    service: Annotated[SemanticService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SwitchStarted:
+    """Read the new models from now on; files they have not described yet wait for describing."""
+    if not await service.switch_now():
+        raise _no_switch()
+    await queue.cancel_types([SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH_CHECK])
+    job_id = await queue.enqueue(SEMANTIC_CLEAR, {}, dedupe=True, requested_by=viewer.id)
+    return SwitchStarted(job_id=job_id)
+
+
+@router.delete("/semantic/switch", dependencies=[Depends(csrf_protect)])
+async def stop_switch(
+    service: Annotated[SemanticService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SwitchStarted:
+    """Stop describing with the new models and remove what they made; the library reads on."""
+    if not await service.stop_switch():
+        raise _no_switch()
+    await queue.cancel_types([SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH_CHECK])
+    job_id = await queue.enqueue(SEMANTIC_CLEAR, {}, dedupe=True, requested_by=viewer.id)
+    return SwitchStarted(job_id=job_id)
 
 
 @router.get("/semantic/available")

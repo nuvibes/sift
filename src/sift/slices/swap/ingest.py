@@ -9,6 +9,7 @@ import binascii
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 import unicodedata
@@ -465,7 +466,9 @@ async def _file_it(
             )
         await _put_song_on(connection, session, asset_id, received.song)
         if received.identity:
-            await connection.execute(_LANDED_AS, (received.identity, asset_id, int(time.time())))
+            await connection.execute(
+                _LANDED_AS, (session.peer_device, received.identity, asset_id, int(time.time()))
+            )
 
         await record_event(
             connection,
@@ -481,10 +484,12 @@ async def _file_it(
 
 SONG_SOURCE: Final = VIA_SWAP
 
-#: The identity the file was offered under, against what it landed as; the latest landing wins.
+#: The identity the file was offered under by the device that sent it, against what it landed
+#: as; that device's latest landing wins. Another device's word about the same identity is its
+#: own row, never this one.
 _LANDED_AS: Final = (
-    "INSERT INTO swap_landed_as (identity, asset_id, landed_at) VALUES (?, ?, ?)"
-    " ON CONFLICT (identity) DO UPDATE SET asset_id = excluded.asset_id,"
+    "INSERT INTO swap_landed_as (device, identity, asset_id, landed_at) VALUES (?, ?, ?, ?)"
+    " ON CONFLICT (device, identity) DO UPDATE SET asset_id = excluded.asset_id,"
     " landed_at = excluded.landed_at"
 )
 
@@ -781,8 +786,8 @@ def _named(source: Path, target: Path) -> Path:
 
 
 def _copied(source: Path, target: Path) -> Path:
-    """The staged bytes, copied unchanged under the landing name. Blocking."""
-    target.write_bytes(source.read_bytes())
+    """The staged bytes, copied unchanged under the landing name, a block at a time. Blocking."""
+    shutil.copyfile(source, target)
     return target
 
 

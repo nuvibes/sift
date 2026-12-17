@@ -10,7 +10,6 @@ connection closes under a session that never pressed End.
 from __future__ import annotations
 
 import asyncio
-import base64
 import os
 from contextlib import suppress
 from pathlib import Path
@@ -20,11 +19,12 @@ import pytest
 
 from sift.kernel.jobs.families import HOUSEKEEPING, OwnEstimate, own_estimate
 from sift.slices import swap as swap_slice
+from sift.slices.swap import lock
 from sift.slices.swap import session as swap
 from sift.slices.swap import token as token_module
 from sift.slices.swap.frames import ProtocolError
 from sift.slices.swap.handshake import CUT_SILENT
-from sift.slices.swap.session import Chunk, Conn, SwapRefused, hello, read_hello
+from sift.slices.swap.session import Chunk, Conn, SwapRefused
 from sift.slices.swap.store import SessionStore
 from sift.slices.swap.tests.test_session import (
     _HOST_SESSION,
@@ -62,16 +62,7 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
     the file resumes from what the guest already verified."""
     data = os.urandom(CHUNK_SIZE + 10)
     async with _host_rig(tmp_path, {"a": data}, retry_seconds=0.1) as rig:
-        me = _device()
-        secret = rig.started.token.secret
-        control = await rig.dial()
-        await control.send(hello(me, "guest", secret, os.urandom(32)))
-        answer = await control.read(WITHIN)
-        assert isinstance(answer, dict)
-        rig.session = read_hello(answer, "host", secret).session
-        rig.control = control
-        rig.pinger = asyncio.create_task(_keep_pinging(control))
-        await _until(rig.code)
+        control = await rig.join()
         code = rig.code()
         await rig.transferring("a")
 
@@ -93,15 +84,13 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
         facts = rig.sessions.facts(rig.id)
         assert facts is not None and facts.token, "the token is shown again, to be sent again"
 
-        other = await rig.dial()
-        await other.send(hello(_device(), "guest", secret, os.urandom(32)))
-        assert await other.read(WITHIN) == {"refused": "used"}
+        # The token's secret opens nothing now: the copy of it is no way in.
+        with pytest.raises(lock.LockFailed):
+            await rig.dial_joining()
 
         again = await rig.dial()
-        await again.send(hello(me, "guest", secret, os.urandom(32)))
-        answer = await again.read(WITHIN)
-        assert isinstance(answer, dict)
-        assert read_hello(answer, "host", secret).session == rig.id
+        await again.send({"control": rig.session, "matched": 1})
+        assert await again.read(WITHIN) == {"joined": rig.id}
         rig.control = again
         rig.pinger = asyncio.create_task(_keep_pinging(again))
         await _until(lambda: rig.live.cut_at is None)
@@ -127,21 +116,16 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
 async def test_rejoin_before_the_offer_was_answered_sends_the_offer_again(tmp_path: Path) -> None:
     """The offer went out and the connection went with it: joined again, it is sent again."""
     async with _host_rig(tmp_path, retry_seconds=0.1) as rig:
-        me = _device()
-        secret = rig.started.token.secret
-        control = await rig.dial()
-        await control.send(hello(me, "guest", secret, os.urandom(32)))
-        await control.read(WITHIN)
-        rig.control = control
-        await _until(rig.code)
-        await rig.sessions.answer_code(rig.id, True)
-        await _read_until(control, "offer")
+        control = await rig.join()
+        await rig.offer()
+        assert rig.pinger is not None
+        rig.pinger.cancel()
         control.close()
         await _until(lambda: rig.live.cut_at)
 
         again = await rig.dial()
-        await again.send(hello(me, "guest", secret, os.urandom(32)))
-        await again.read(WITHIN)
+        await again.send({"control": rig.session, "matched": 1})
+        assert await again.read(WITHIN) == {"joined": rig.id}
         resent = await _read_until(again, "offer")
         assert [one["key"] for one in resent["offer"]["files"]] == ["a"]
 
@@ -153,6 +137,8 @@ async def test_they_match_while_cut_off_holds_the_offer_for_the_join_and_an_end_
 ) -> None:
     async with _host_rig(tmp_path, retry_seconds=0.1) as rig:
         control = await rig.join()
+        await control.send({"matched": 1})
+        await _until(lambda: rig.live.peer_matched.done())
         assert rig.pinger is not None
         rig.pinger.cancel()
         control.close()
@@ -214,11 +200,11 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
             conn = await rig.conn()
             with suppress(Exception):
                 first = await conn.read(WITHIN)
-                if isinstance(first, dict) and "device" in first:
+                if isinstance(first, dict) and "control" in first:
                     break
-        assert live.device is not None
-        assert read_hello(first, "guest", rig.secret).device == live.device.id, "the same device"
-        await conn.send(hello(rig.host, "host", rig.secret, os.urandom(32), session=_HOST_SESSION))
+        # Locked by the session's key: only the device that joined holds it.
+        assert first == {"control": _HOST_SESSION, "matched": 1}
+        await conn.send({"joined": _HOST_SESSION})
         resent = await _read_until(conn, "diff")
         assert resent["diff"]["wanted"] == ["a"], "the answer is said again"
         await _until(lambda: live.cut_at is None)
@@ -286,7 +272,7 @@ async def _cut_and_redialled(rig: Any, control: Conn) -> Conn:
     await _until(lambda: rig.live.cut_at)
     conn: Conn = await rig.conn()
     first = await conn.read(WITHIN)
-    assert isinstance(first, dict) and "device" in first
+    assert isinstance(first, dict) and first.get("control") == _HOST_SESSION
     return conn
 
 
@@ -305,27 +291,11 @@ async def test_rejoin_answered_with_a_chunk_is_dialled_again_and_joined_before_t
         assert live.cut_at is not None and live.reason is None, "still cut off, and still on"
 
         again = await rig.conn()
-        await again.read(WITHIN)
-        await again.send(hello(rig.host, "host", rig.secret, os.urandom(32), session=_HOST_SESSION))
+        await rig.control_from(again)
         rig.pinger = asyncio.create_task(_keep_pinging(again))
         await _until(lambda: live.cut_at is None)
         assert live.streams == {}, "nothing to receive before the offer is answered"
         assert rig.accepted.empty()
-
-
-@pytest.mark.integration
-@_needs_psk
-async def test_rejoin_answered_by_another_device_ends_the_guest_as_the_wrong_device(
-    tmp_path: Path,
-) -> None:
-    async with _guest_rig(tmp_path, retry_seconds=0.1) as rig:
-        control = await rig.connected()
-        conn = await _cut_and_redialled(rig, control)
-
-        await conn.send(hello(_device(), "host", rig.secret, os.urandom(32), session=_HOST_SESSION))
-
-        row = await rig.ended()
-        assert (row.state, row.end_reason) == ("ended", swap.WRONG_DEVICE)
 
 
 @pytest.mark.integration
@@ -345,7 +315,7 @@ async def test_rejoin_that_drops_while_saying_its_answer_again_leaves_the_next_c
 
         monkeypatch.setattr(live, "say_again", dropped)
         conn = await _cut_and_redialled(rig, control)
-        await conn.send(hello(rig.host, "host", rig.secret, os.urandom(32), session=_HOST_SESSION))
+        await conn.send({"joined": _HOST_SESSION})
         rig.pinger = asyncio.create_task(_keep_pinging(conn))
         await _until(lambda: live.cut_at is None)
 
@@ -498,7 +468,7 @@ async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the
     """Two configurations for one VPN server leave from different exits, and a dial between them is
     answered by the server all the same. So a token naming the server this side's tunnel connects
     to is refused whatever the exits say, before the exit is read. Another server joins; so does a
-    version 1 token, which carries no server, when the exits differ."""
+    token whose host could not read its server, when the exits differ."""
     servers = {"tunnel-same": "9.9.9.9", "tunnel-other": "8.8.8.8", "tunnel-unread": None}
     asked: list[str] = []
 
@@ -522,7 +492,7 @@ async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the
     )
     try:
 
-        async def join(tunnel_id: str, *, server: str | None = "9.9.9.9", v1: bool = False) -> str:
+        async def join(tunnel_id: str, *, server: str | None = "9.9.9.9") -> str:
             token = token_module.mint(
                 "8.8.4.4",
                 40000,
@@ -531,13 +501,9 @@ async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the
                 secret=os.urandom(32),
                 server=server,
             )
-            text = token.text
-            if v1:
-                raw = base64.b32decode(text.replace("-", "") + "====")
-                text = base64.b32encode(bytes([1]) + raw[1:63]).decode().rstrip("=")
             return await sessions.join(
                 viewer_id=VIEWER,
-                token_text=text,
+                token_text=token.text,
                 dest_folder_id="folder",
                 master_key=_MASTER,
                 tunnel_id=tunnel_id,
@@ -560,8 +526,8 @@ async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the
         ]
 
         asked.clear()
-        assert sessions.live(await join("tunnel-same", v1=True)) is not None
-        assert asked == ["exit tunnel-same"], "a version 1 token has no server to compare"
+        assert sessions.live(await join("tunnel-same", server=None)) is not None
+        assert asked == ["exit tunnel-same"], "a token with no server has none to compare"
     finally:
         for session_id in list(sessions._live):
             await sessions.end(session_id)

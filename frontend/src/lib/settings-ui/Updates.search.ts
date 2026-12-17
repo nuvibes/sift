@@ -96,6 +96,26 @@ export const COPY = {
 		cannotLoad: "Your device id couldn't be loaded. Reload the page to try again.",
 		cannotReset: "The device id couldn't be reset."
 	},
+	/* The devices a swap has met, by the name given them here; never anything they say. */
+	partners: {
+		heading: "Devices you've swapped with",
+		help: 'A device is kept once you both said the code matches. A name helps you know it next time; every swap still needs a new token and the code compared.',
+		none: "You haven't swapped with another device yet.",
+		more: 'More for this device',
+		rename: 'Rename',
+		name: 'Name',
+		save: 'Save',
+		cancel: 'Cancel',
+		forget: {
+			press: 'Forget',
+			title: 'Forget this device?',
+			consequence: 'Its name goes. What its swaps did stays in History.'
+		},
+		renamed: 'Device renamed',
+		forgotten: 'Device forgotten',
+		cannotLoad: "The devices couldn't be loaded. Reload the page to try again.",
+		cannotSave: "That couldn't be saved. Try again in a moment."
+	},
 	license: {
 		heading: 'License and source code',
 		help: 'Sift is free software. You are free to run it, study it, change it and share it, and anyone you run it for gets the same freedoms.',
@@ -130,6 +150,13 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'updates',
 		help: COPY.deviceId.help,
 		keywords: 'swap swaps another sift device id exchange'
+	},
+	{
+		name: COPY.partners.heading,
+		key: 'updates.swap_partners',
+		section: 'updates',
+		help: 'The devices you have swapped with, named and forgotten here.',
+		keywords: 'swap swaps device devices partner name rename forget another sift'
 	},
 	{
 		name: COPY.license.heading,

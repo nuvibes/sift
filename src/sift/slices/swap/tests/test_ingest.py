@@ -406,9 +406,9 @@ async def test_a_landed_file_is_read_first_and_kept_against_the_identity_it_was_
     reads = [job for job in await context.queue.children(context.job.id) if job.type == PROBE]
     assert [job.priority for job in reads] == [ingest.LANDED_PRIORITY]
     assert ingest.LANDED_PRIORITY < WAITED_ON_PRIORITY
-    kept = await temp_db.fetch_all("SELECT identity, asset_id FROM swap_landed_as", ())
-    assert [(row["identity"], row["asset_id"]) for row in kept] == [
-        ("sender-copy", landed.asset_id)
+    kept = await temp_db.fetch_all("SELECT device, identity, asset_id FROM swap_landed_as", ())
+    assert [(row["device"], row["identity"], row["asset_id"]) for row in kept] == [
+        (PEER, "sender-copy", landed.asset_id)
     ]
     own = await temp_db.fetch_one("SELECT identity FROM assets WHERE id = ?", (landed.asset_id,))
     assert own is not None and own["identity"] != "sender-copy"
@@ -424,6 +424,33 @@ async def test_a_library_from_before_gains_the_identities_landed_as(temp_db: Dat
     )
     assert index is not None
     assert await temp_db.fetch_all("SELECT * FROM swap_landed_as", ()) == []
+
+
+async def test_identities_landed_before_they_were_kept_per_device_are_let_go(
+    temp_db: Database,
+) -> None:
+    """A version 7 row says nothing of which device's swap wrote it: it cannot be kept as one
+    device's word, so the upgrade lets it go, and the table is keyed by device from then on."""
+    await temp_db.initialize_schema()
+    await temp_db.execute(
+        "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a', 'own', 'video', 1)"
+    )
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE swap_landed_as")
+        await connection.execute(sift.slices.swap.schema._CREATE_LANDED_AS)
+        await connection.execute(
+            "INSERT INTO swap_landed_as (identity, asset_id, landed_at) VALUES ('said', 'a', 1)"
+        )
+        await sift.slices.swap.schema.initialize(connection, on_disk=7)
+    assert await temp_db.fetch_all("SELECT * FROM swap_landed_as", ()) == []
+    for device in ("one", "two"):
+        await temp_db.execute(
+            "INSERT INTO swap_landed_as (device, identity, asset_id, landed_at)"
+            " VALUES (?, 'said', 'a', 1)",
+            (device,),
+        )
+    rows = await temp_db.fetch_all("SELECT device FROM swap_landed_as ORDER BY device", ())
+    assert [row["device"] for row in rows] == ["one", "two"], "one row per device's word"
 
 
 async def test_a_file_nobody_asked_for_is_refused_before_anything_reads_it(
@@ -1236,3 +1263,29 @@ async def test_a_song_arriving_by_swap_credits_its_artists_where_it_credits_none
         assert not await songs.credit_where_none(
             connection, str(row["song_id"]), ["Marla Quist"], source=songs.CREDIT_FROM_SWAP
         )
+
+
+async def test_a_library_from_before_gains_the_devices_met(temp_db: Database) -> None:
+    """Version 9 on a library of version 8: the table comes, empty, and a second run changes
+    nothing."""
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        await connection.execute("DROP TABLE swap_partners")
+        for _ in range(2):
+            await sift.slices.swap.schema.initialize(connection, on_disk=8)
+    assert await temp_db.fetch_all("SELECT * FROM swap_partners", ()) == []
+
+
+async def test_a_library_from_before_gains_which_way_a_swap_one_way_went(temp_db: Database) -> None:
+    """Version 10 on a library of version 9: the column comes, NULL on every row, and a second
+    run changes nothing."""
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        await connection.execute("ALTER TABLE swap_sessions DROP COLUMN only")
+        await connection.execute(
+            "INSERT INTO swap_sessions (id, role, state, started_at) VALUES ('s', 'host', 'done', 1)"
+        )
+        for _ in range(2):
+            await sift.slices.swap.schema.initialize(connection, on_disk=9)
+    rows = await temp_db.fetch_all("SELECT only FROM swap_sessions", ())
+    assert [row["only"] for row in rows] == [None]

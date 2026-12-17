@@ -4,10 +4,18 @@ file."""
 
 from __future__ import annotations
 
-from sift.kernel.ml.runtime import DEVICE_DISCLOSURE, DEVICE_LABELS, DEVICES, device_refusal
+from sift.kernel.ml.offers import Offer, register_offer
+from sift.kernel.ml.runtime import (
+    DEFAULT_DEVICE,
+    DEFAULT_DEVICE_SINCE,
+    DEVICE_DISCLOSURE,
+    DEVICE_LABELS,
+    DEVICES,
+    device_refusal,
+)
 from sift.kernel.settings_registry import register_setting
 from sift.slices.watermarks.reader import FEATURE
-from sift.slices.watermarks.weights import download_bytes
+from sift.slices.watermarks.weights import NAMESPACE, download_bytes, working_set
 
 ENABLED_KEY = "watermarks.enabled"
 
@@ -40,7 +48,8 @@ def register() -> None:
     register_setting(
         key=DEVICE_KEY,
         scope="app",
-        default="cpu",
+        default=DEFAULT_DEVICE,
+        default_since=DEFAULT_DEVICE_SINCE,
         section="Watermarks",
         label="Run watermark scans on",
         choices=DEVICES,
@@ -49,7 +58,18 @@ def register() -> None:
         refuse=device_refusal(FEATURE),
         help=(
             "A GPU makes a scan about a fifth faster at most, because most of the time goes to "
-            "opening files."
+            "opening files. Automatic uses the GPU where Sift can use one, and the CPU otherwise."
         ),
         disclosure=DEVICE_DISCLOSURE,
+    )
+    register_offer(
+        Offer(
+            key="watermarks",
+            feature="Watermarks",
+            purpose="Finds a Site's watermark printed on a file and adds that Site to the file.",
+            namespace=NAMESPACE,
+            weights=working_set(),
+            switch=ENABLED_KEY,
+            device_key=DEVICE_KEY,
+        )
     )

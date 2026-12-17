@@ -180,11 +180,11 @@ def test_an_exception_s_text_is_never_said_as_written() -> None:
 
 def test_how_a_failure_is_stored_tells_a_handler_s_sentence_from_an_exception() -> None:
     from sift.kernel.jobs import JobFailedPermanently
-    from sift.kernel.jobs.worker_pool import _stored
+    from sift.kernel.jobs.job_line import stored
 
     said = "The codes didn't match, so nothing was sent."
-    assert in_plain_words(_stored(JobFailedPermanently(said))) == said
-    assert in_plain_words(_stored(RuntimeError("the handler broke"))) == OTHERWISE
+    assert in_plain_words(stored(JobFailedPermanently(said))) == said
+    assert in_plain_words(stored(RuntimeError("the handler broke"))) == OTHERWISE
 
 
 def test_no_plain_words_carry_a_tool_name_an_address_or_a_bracket() -> None:

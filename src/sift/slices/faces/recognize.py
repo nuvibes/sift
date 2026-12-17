@@ -9,7 +9,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from sift.kernel.ml import steps
+from sift.kernel.ml import gather, steps
 from sift.kernel.ml.steps import Step
 from sift.slices.faces.models import Description, Vector
 from sift.slices.faces.runner import Loaded, RunnerLike
@@ -34,6 +34,8 @@ class Recognizer:
             self._centre = _CENTRED[loaded.weight.family]
         except KeyError:
             raise ValueError(f"no recognizer reader for {loaded.weight.family!r}") from None
+        #: Faces from every file being scanned on a card, read together (`ml.gather`).
+        self._gathered = gather.Gatherer(self.embed_many, lambda: runner.group_size(loaded.weight))
 
     @property
     def revision(self) -> str:
@@ -47,8 +49,13 @@ class Recognizer:
         """The numbers describing one aligned face, and how firmly the model answered."""
         return self.embed_many([chip])[0]
 
+    async def describe(self, chips: Sequence[np.ndarray]) -> list[Description]:
+        """Faces on a card, read in runs shared with every other file's faces queued when the
+        model is free, so one file's single face does not take a run of its own."""
+        return await self._gathered.ask(list(chips))
+
     def embed_many(self, chips: Sequence[np.ndarray]) -> list[Description]:
-        """Every aligned face of one file, described in one batched run of the model."""
+        """Aligned faces, from one file or several, described in one run of the model."""
         if not chips:
             return []
         try:
@@ -90,6 +97,22 @@ def normalise(vector: np.ndarray) -> np.ndarray:
     """Scale to unit length; all zeros is handed back unchanged, matching nothing."""
     length = float(np.linalg.norm(vector))
     return vector / length if length > 0 else vector
+
+
+#: How far from unit length a description may be and still be taken as it is.
+_NEAR_UNIT = 1e-3
+
+
+def from_outside(raw: bytes) -> Vector | None:
+    """A description another install made, at unit length, or None where it describes nothing. One
+    value that isn't a number would make its person the best match for every face."""
+    vector = np.frombuffer(raw, dtype="<f4")
+    length = float(np.linalg.norm(vector.astype(np.float64)))
+    if not np.isfinite(length) or length <= 0:
+        return None
+    if abs(length - 1.0) > _NEAR_UNIT:
+        vector = (vector.astype(np.float64) / length).astype("<f4")
+    return tuple(vector.tolist())
 
 
 def similarity(first: Vector, second: Vector) -> float:

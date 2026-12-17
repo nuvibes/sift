@@ -73,6 +73,9 @@ async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurv
         clock[0] += 1.0 if index == 0 else (0.0 if index < cap else 1 / cap)
         return index not in given.get("failing", ())
 
+    async def wait(seconds: float) -> None:
+        clock[0] += seconds
+
     return await me.measure_card(
         source=tmp_path / "clip.mp4",
         workspace=tmp_path,
@@ -81,11 +84,11 @@ async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurv
         preview=a_command,
         worst_lag=lambda: 0.0,
         worst_wait=lambda: 0.0,
-        repeats=1,
         busy=given.get("busy", lambda: False),
         watch=Quiet,
         encode=encode,
         clock=lambda: clock[0],
+        sleep=wait,
         fell_behind=given.get("fell_behind", lambda: 0),
         deadline=given.get("deadline"),
     )
@@ -119,13 +122,14 @@ async def test_no_clip_is_not_measured(tmp_path: Path) -> None:
     assert curve.failed == NO_SOURCE and curve.decodes_on_card
 
 
-async def test_the_ladder_stops_where_it_stops_gaining_then_tries_the_midpoint(
+async def test_the_widths_are_read_in_turns_and_the_smallest_at_the_top_is_chosen(
     tmp_path: Path,
 ) -> None:
     curve = await _measure(tmp_path, cap=4)
-    assert [level.at_once for level in curve.levels] == [1, 2, 4, 6, 8]
-    assert [round(level.throughput, 2) for level in curve.levels] == [1, 2, 4, 4, 4]
-    assert curve.best is not None and curve.best.at_once == 4
+    assert [level.at_once for level in curve.levels] == list(me.CARD_LEVELS)
+    assert [round(level.throughput, 2) for level in curve.levels] == [1, 2, 3, 4, 4, 4]
+    assert curve.chosen == 4 and curve.sure and curve.best is not None
+    assert curve.best.at_once == 4
     assert curve.levels[0].card_memory_bytes == 7_000_000
     assert curve.said() == []
 
@@ -134,12 +138,12 @@ async def test_a_width_whose_encodes_fail_is_not_counted_and_nothing_wider_is_tr
     tmp_path: Path,
 ) -> None:
     curve = await _measure(tmp_path, cap=16, failing=frozenset({5}))
-    assert [level.at_once for level in curve.levels] == [1, 2, 3, 4, 8]
-    eight = curve.levels[-1]
-    assert eight.finished == 7 and not eight.counted
+    assert [level.at_once for level in curve.levels] == [1, 2, 3, 4, 6]
+    six = curve.levels[-1]
+    assert six.finished == 5 and not six.counted
     assert curve.best is not None and curve.best.at_once == 4
     assert curve.said() == [
-        "On the GPU, 1 of 8 previews built at the same time failed, so 8 wasn't counted and "
+        "On the GPU, 1 of 6 previews built at the same time failed, so 6 wasn't counted and "
         "nothing wider was tried."
     ]
     found = me.recommend_previews(curve, tasks=12, current={"k": 8}, key="k", label="Previews")
@@ -147,10 +151,13 @@ async def test_a_width_whose_encodes_fail_is_not_counted_and_nothing_wider_is_tr
     assert "wider failed, or Sift stopped keeping up" in found.reason
 
 
-async def test_a_busy_width_is_taken_once_and_marked(tmp_path: Path) -> None:
-    answers = iter([True] + [False] * 20)
+async def test_a_width_read_while_other_programs_were_busy_is_taken_again(
+    tmp_path: Path,
+) -> None:
+    answers = iter([False, True] + [False] * 200)
     curve = await _measure(tmp_path, cap=1, busy=lambda: next(answers))
-    assert [level.busy for level in curve.levels] == [True, False]
+    assert [level.busy for level in curve.levels] == [True] + [False] * 5
+    assert curve.chosen == 1
     assert curve.said() == [
         "The GPU at 1 at the same time was measured while other programs were busy."
     ]
@@ -160,13 +167,22 @@ async def test_previews_are_advised_from_the_gpu_and_never_above_the_tasks(tmp_p
     curve = await _measure(tmp_path, cap=16)
     found = me.recommend_previews(curve, tasks=5, current={}, key="k", label="Previews")
     assert found is not None and (found.current, found.suggested) == (0, 5)
-    assert "(h264_nvenc, decoding on the GPU): 16 at the same time" in found.reason
+    assert "(h264_nvenc, decoding on the GPU): 8 at the same time" in found.reason
     assert "nothing wider was tried" in found.reason and "The task count, 5" in found.reason
+    assert "Sift is sure of this" in found.reason
     flat = await _measure(tmp_path, cap=2)
     advised = me.recommend_previews(flat, tasks=8, current={}, key="k", label="Previews")
     assert advised is not None and advised.suggested == 2
     assert "added under 5%" in advised.reason
     assert me.recommend_previews(None, tasks=8, current={}, key="k", label="l") is None
+
+
+async def test_a_card_that_cannot_tell_keeps_the_careful_number_and_says_so(
+    tmp_path: Path,
+) -> None:
+    curve = await _measure(tmp_path, cap=4, busy=lambda: True)
+    assert (curve.chosen, curve.sure, curve.why) == (me.CAREFUL_PREVIEWS, False, "busy")
+    assert me.recommend_previews(curve, tasks=8, current={}, key="k", label="l") is None
 
 
 async def test_the_processor_compared_on_the_same_command_drops_the_gpus_decoder(
@@ -232,8 +248,14 @@ def test_the_wire_carries_the_gpus_ladder() -> None:
 
 
 async def test_a_width_where_the_server_fell_behind_is_not_counted(tmp_path: Path) -> None:
-    stalls = iter([0, 0, 0, 2])
-    curve = await _measure(tmp_path, fell_behind=lambda: next(stalls))
+    calls = [0]
+
+    def stalls() -> int:
+        # Asked before and after each reading: it rises by two during the first at 2.
+        calls[0] += 1
+        return 0 if calls[0] <= 3 else 2
+
+    curve = await _measure(tmp_path, fell_behind=stalls)
     assert [(one.at_once, one.fell_behind, one.counted) for one in curve.levels] == [
         (1, 0, True),
         (2, 2, False),

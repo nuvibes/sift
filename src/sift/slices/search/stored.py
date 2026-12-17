@@ -11,6 +11,7 @@ from starlette.datastructures import QueryParams
 
 from sift.kernel.access import ENTITY_FACETS, Viewer
 from sift.kernel.ids import is_id
+from sift.slices.search.filter_parse import _unquote
 from sift.slices.search.filters import (
     ALIASES,
     ENTITY_FIELDS,
@@ -74,13 +75,13 @@ def _split(raw: str) -> list[str]:
 
 
 def _plain(piece: str) -> str:
-    return piece.replace('"', "").strip()
+    return _unquote(piece).strip()
 
 
 def _spelled_value(value: str) -> str:
-    """A value as a parameter holds it: quoted where a separator or a minus would misread it."""
-    if value.startswith("-") or any(character in value for character in ",|"):
-        return '"' + value.replace('"', "") + '"'
+    """A value as a parameter holds it: quoted where a separator, quote or minus would misread it."""
+    if value.startswith("-") or any(character in value for character in ',|"'):
+        return '"' + value.replace('"', '""') + '"'
     return value
 
 

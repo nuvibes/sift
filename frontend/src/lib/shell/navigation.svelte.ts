@@ -121,6 +121,15 @@ function pathOf(url: string | null): string | null {
 
 export const cameFrom = new CameFrom();
 
+const FILES_WALL = '/browse';
+const FILES_LEFT = 'sift:files-left';
+
+/** The Files wall's query string as this tab last had it (`?tags=a`), or empty. */
+export function filesWallSearch(): string {
+	const left = read(FILES_LEFT);
+	return left !== null && left.origin === window.location.origin ? left.search : '';
+}
+
 /**
  * Note this page's address so the next one knows where it came from. Not `afterNavigate`, which
  * registered in the root layout turns every link into a full document load. `sessionStorage`, so a
@@ -129,6 +138,7 @@ export const cameFrom = new CameFrom();
 export function noteAddress(url: ReadonlyURL): void {
 	if (firstPath === null) firstPath = url.pathname;
 	else if (url.pathname !== firstPath) movedOn = true;
+	if (url.pathname === FILES_WALL) write(FILES_LEFT, url);
 	const here = read(HERE);
 	if (here && here.pathname === url.pathname) {
 		write(HERE, url);

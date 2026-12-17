@@ -1012,3 +1012,47 @@ describe('Copy image for somebody who may not save', () => {
 		expect(menu).toMatch(/canSave: session\.canSave,/);
 	});
 });
+
+describe('Play over picked files', () => {
+	const PLAYING: FileVerbHandlers = { ...HANDLERS, play: NOTHING };
+	const ids = (context: Partial<Parameters<typeof fileVerbs>[0]>) =>
+		fileVerbs(
+			{
+				isAdmin: false,
+				canSave: false,
+				showingHidden: false,
+				count: 2,
+				handlers: PLAYING,
+				...context
+			},
+			SAVING
+		).map((verb) => verb.id);
+	const ONE = { media_type: 'video', favorite: false, concealed: false };
+
+	it('is offered over several, for a guest as for an admin, first in the open group', () => {
+		expect(ids({})).toContain('play');
+		expect(ids({ isAdmin: true })).toContain('play');
+		const play = fileVerbs(
+			{ isAdmin: false, canSave: false, showingHidden: false, count: 2, handlers: PLAYING },
+			SAVING
+		).find((verb) => verb.id === 'play');
+		expect(play).toMatchObject({ label: 'Play', icon: 'play_arrow', group: 'open', primary: true });
+	});
+
+	it("is on the bar for one pick, never on one file's own menu, where a press opens it", () => {
+		expect(ids({ count: 1, subject: null })).toContain('play');
+		expect(ids({ count: 1, subject: ONE })).not.toContain('play');
+		expect(ids({ count: 2, subject: ONE })).toContain('play');
+	});
+
+	it('is not offered over locked tiles, nothing picked, or where nothing can play', () => {
+		expect(ids({ allLocked: true })).not.toContain('play');
+		expect(ids({ count: 0 })).not.toContain('play');
+		expect(
+			fileVerbs(
+				{ isAdmin: true, canSave: false, showingHidden: false, count: 2, handlers: HANDLERS },
+				SAVING
+			).map((verb) => verb.id)
+		).not.toContain('play');
+	});
+});

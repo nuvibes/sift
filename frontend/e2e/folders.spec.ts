@@ -150,7 +150,7 @@ test('opens in name order and asks nothing extra for it', async ({ page }) => {
 test('choosing an order by size fetches the facts once and reorders on them', async ({ page }) => {
 	const served = await openFolders(page);
 
-	await page.getByRole('button', { name: /Sort by/ }).click();
+	await page.getByRole('combobox', { name: /Sort by/ }).click();
 	/* An option in the app's chooser. "Most files": the same key orders folders by how many files
 	   are under each (`COUNTED_INSTEAD` in `sort-state.svelte.ts`). */
 	await page.getByRole('option', { name: 'Most files' }).click();

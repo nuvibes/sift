@@ -208,6 +208,8 @@ class _PoolConfig:
             if faces_on
             else performance.resolve_describe_share(concurrency),
             semantic.SEMANTIC_DESCRIBE: performance.resolve_describe_share(concurrency),
+            # The switch-over's describing, on the same share: never both sets' work at once.
+            semantic.SEMANTIC_DESCRIBE_BESIDE: performance.resolve_describe_share(concurrency),
             # Probing, inside the division so it cannot hold every worker (`PROBE_SHARE`).
             media_jobs.PROBE: performance.resolve_probe_share(concurrency),
             # The thumbnail, counted so the passes make room and never capped (`THUMBNAIL_SHARE`).

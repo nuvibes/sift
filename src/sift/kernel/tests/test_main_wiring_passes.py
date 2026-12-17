@@ -783,7 +783,6 @@ async def test_the_self_test_reads_the_machine_only_when_it_runs(
         **{
             face_settings.MODEL_KEY: "permissive",
             face_settings.DEVICE_KEY: "cuda",
-            search_settings.MODEL_KEY: "full",
             search_settings.DEVICE_KEY: "directml",
             mark_settings.DEVICE_KEY: "cpu",
         }
@@ -819,7 +818,7 @@ async def test_the_self_test_reads_the_machine_only_when_it_runs(
     devices = [cast(Any, one.runner()).device for one in (faces, search, marks)]
     assert devices == ["cuda", "directml", "cpu"]
     assert [ask.weight for ask in faces.asks] == list(face_weights.pairing("permissive"))
-    assert search.asks[0].weight == search_weights.working_set("full")[0]
+    assert search.asks[0].weight == search_weights.working_set(search_weights.STANDARD)[0]
     assert {ask.weight for ask in marks.asks} == set(mark_weights.working_set())
     detector = faces.asks[0].weight
     face_weights.path_of(settings, detector).parent.mkdir(parents=True)

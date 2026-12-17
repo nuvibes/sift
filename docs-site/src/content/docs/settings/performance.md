@@ -118,6 +118,16 @@ Every kind of task shares this amount. A task's own share, such as the one for r
 - **Range**: 10 to 100 %
 - **Who sets it**: an admin, for everyone on this Sift
 
+<a id="performance.suggest_models"></a>
+
+### Suggest downloading the models
+
+On a new install, Browse suggests downloading the face, Smart Search and watermark models with one button. Not now turns this off; the button stays here under Models.
+
+- **Path**: [Settings > Performance > Suggest downloading the models](/settings/performance#performance.suggest_models)
+- **Default**: On
+- **Who sets it**: an admin, for everyone on this Sift
+
 <a id="faces.machine_budget"></a>
 
 ### How much recognition uses

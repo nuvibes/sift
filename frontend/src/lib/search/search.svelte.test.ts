@@ -109,12 +109,10 @@ describe('splicing in the value that was picked', () => {
 		expect(applySuggestion('tags:be', 'beach, party', 'tags', 0)).toBe('tags:"beach, party" ');
 	});
 
-	it('leaves no stray quote inside the quoted value', () => {
-		// The parser reads an unbalanced quote as running to the end of the line, so emitting one
-		// would swallow everything typed after it. The quotes are dropped rather than escaped,
-		// because the language has no escape, which makes this a query for a name that does not
-		// exist. That finds nothing, which is the safe direction to be wrong in.
-		expect(applySuggestion('tags:x', 'a "b" c', 'tags', 0)).toBe('tags:"a b c" ');
+	it('doubles a quote inside the quoted value, so it neither ends the value nor is lost', () => {
+		// The parser reads an unbalanced quote as running to the end of the line, so a bare one
+		// would swallow everything typed after it; doubled, it is one quote in the name.
+		expect(applySuggestion('tags:x', 'a "b" c', 'tags', 0)).toBe('tags:"a ""b"" c" ');
 	});
 
 	it('refuses an offset that is outside the text rather than clamping it', () => {

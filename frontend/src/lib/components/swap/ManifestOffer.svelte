@@ -13,9 +13,16 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button, Panel } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
-	import { deviceWords, filesAndBytes, heldWords, joined, throughWords } from './manifest';
+	import {
+		deviceWords,
+		filesAndBytes,
+		HELD_SEEN,
+		heldWords,
+		joined,
+		throughWords
+	} from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
-	import { swapTunnels, weighAnswer } from './swap';
+	import { roomWords, swapTunnels, weighAnswer, type SwapWeight } from './swap';
 	import type { ManifestGroup, Session, Tunnel } from './wire';
 
 	interface Props {
@@ -50,15 +57,12 @@
 		files: session.offer?.files ?? groups.reduce((sum, one) => sum + one.to_take, 0),
 		bytes: session.offer?.bytes ?? 0
 	});
-	let weighed = $state<{ files: number; bytes: number } | null>(null);
+	let weighed = $state<SwapWeight | null>(null);
 	let asked = 0;
+	/* Weighed always, the whole offer too: the answer's room is only the server's to read. */
 	$effect(() => {
 		const said = answer();
 		const mine = ++asked;
-		if (said.skipped.length + said.unticked.length + said.groups.length === 0) {
-			weighed = null;
-			return;
-		}
 		weighAnswer(session.id, said.skipped, said.unticked, said.groups).then(
 			(weight) => {
 				if (mine === asked) weighed = weight;
@@ -69,6 +73,8 @@
 		);
 	});
 	const bringing = $derived(weighed ?? lacking);
+	const room = $derived(weighed?.room ?? null);
+	const short = $derived(room !== null && !room.fits);
 
 	/* The rate the guest's tunnel last measured, for how long the ticked files take. */
 	let tunnels = $state<Tunnel[]>([]);
@@ -114,21 +120,22 @@
 <Panel label={from ? `What they offered, from ${from}` : 'What they offered'}>
 	<p class="lede">{lede}</p>
 	<SwapManifest {groups} label="What they offered" sessionId={session.id} {choose} />
-	{#if held}<p class="note">{held}</p>{/if}
+	{#if held}<p class="note">{held} {HELD_SEEN}</p>{/if}
 	<p class="bringing">
 		{bringing.files > 0
 			? `You would receive ${joined(filesAndBytes(bringing.files, bringing.bytes), throughWords(bringing.bytes, rate, null))}.`
 			: 'You would receive nothing.'}
 	</p>
+	{#if room && bringing.files > 0}<p class="note" class:short>{roomWords(room)}</p>{/if}
 	<div class="finish">
 		<Button tone="quiet" disabled={busy} onclick={skipAll}>Skip all</Button>
-		<Button tone="primary" {busy} disabled={bringing.files === 0} onclick={take}
-			>{bringing.files === 0
+		<Button tone="primary" {busy} disabled={bringing.files === 0 || short} onclick={take}>
+			{bringing.files === 0
 				? 'Take these'
 				: bringing.files === 1
 					? 'Take 1 file'
-					: `Take ${counted(bringing.files)} files`}</Button
-		>
+					: `Take ${counted(bringing.files)} files`}
+		</Button>
 	</div>
 </Panel>
 
@@ -147,6 +154,10 @@
 	.note {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
+	}
+
+	.note.short {
+		color: var(--sift-bad-text);
 	}
 
 	.finish {

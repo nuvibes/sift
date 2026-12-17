@@ -19,6 +19,8 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Lack, VerdictProduct
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.jobs import JobHeld
+from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.memo import PacedAnswer
@@ -31,9 +33,15 @@ from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic import weights
 from sift.slices.semantic.embed import FEATURE, Embedder
 from sift.slices.semantic.frames import Reader
-from sift.slices.semantic.records import Records
+from sift.slices.semantic.records import LibrarySet, Records
 from sift.slices.semantic.similar import CANDIDATES, Similar, SimilarFinder, Tier
-from sift.slices.semantic.store import Neighbour, VectorStore, VectorStoreUnavailable
+from sift.slices.semantic.store import (
+    Neighbour,
+    VectorStore,
+    VectorStoreUnavailable,
+    Written,
+)
+from sift.slices.semantic.tidy import clear_other_sets
 
 log = get_logger(__name__)
 
@@ -44,6 +52,36 @@ def now_ms() -> int:
 
 #: A term true of every counted file, so the same statement gives the denominator (`coverage`).
 EVERY_READ_FILE = Lack("1")
+
+#: What a file of a switch-over waiting for the new set's download says, and how often it asks.
+BESIDE_MODELS_MISSING = "Waiting for the new Smart Search models to download."
+BESIDE_MODELS_RETRY_SECONDS = 60.0
+
+#: What a second set's descriptions take on disk while both are held, in bytes: a frame's numbers
+#: twice (the index and the plain copy) and a file's twice (its pooled row and the files' index),
+#: each with its keys, record and the index's own room. From 2,000 files of one and of four
+#: frames each (`test_the_space_a_second_set_takes_is_what_the_pane_says`).
+FRAME_BYTES = 7_400
+FILE_BYTES = 7_450
+
+
+@dataclass(frozen=True, slots=True)
+class SwitchState:
+    """Moving a library from the set it reads to the set every device runs, as numbers."""
+
+    reading: str
+    target: str
+    under_way: bool
+    described: int
+    #: Files the new set has still to describe; None while the library's counts are kept.
+    waiting: int | None
+    download_bytes: int
+    disk_bytes: int
+    #: Files an older set described that are still to be cleared, once switched.
+    clearing: int
+    #: Files the set read described that the new one has not, present or not: what holds the
+    #: switch back once the pass has walked its last.
+    held_back: int = 0
 
 
 class SettingsReader(Protocol):
@@ -112,7 +150,14 @@ class SemanticService:
         # The cheap tier; optional so a test of the model half needs no fingerprints.
         self._similar = similar
         self._embedder: Embedder | None = None
+        #: The set a switch-over describes the library with, beside the one searches read.
+        self._beside: Embedder | None = None
         self._preparing: asyncio.Task[None] | None = None
+        #: The set the library reads and the one written beside it, read once and changed only
+        #: here (`Records.library_set`).
+        self._library_set: LibrarySet | None = None
+        #: How many walks a switch-over has made in this process (`jobs.SWITCH_WALKS`).
+        self.walks = 0
         #: The embedder whose word model a prepare has already asked for, loaded or not.
         self._prepared_for: Embedder | None = None
 
@@ -130,9 +175,42 @@ class SemanticService:
         get = self._preferences.get_app
         return Configured(
             enabled=bool(await get(semantic_settings.ENABLED_KEY)),
-            family=str(await get(semantic_settings.MODEL_KEY)),
+            family=await self._set_in_use(),
             device=str(await get(semantic_settings.DEVICE_KEY)),
         )
+
+    async def _set_in_use(self) -> str:
+        return (await self.library_set()).reading
+
+    async def library_set(self) -> LibrarySet:
+        """Which set the library reads, and which a switch-over is describing it with."""
+        if self._library_set is None:
+            self._library_set = await self._records.library_set()
+        return self._library_set
+
+    async def beside_embedder(self) -> Embedder | None:
+        """The models a switch-over describes with, or None with none under way; on the device
+        the reading set runs on, made once and given back when the switch-over ends."""
+        chosen = await self.library_set()
+        existing = self._beside
+        if chosen.beside is None:
+            self._drop_beside()
+            return None
+        configured = await self.configured()
+        if existing is not None and (
+            existing.family != chosen.beside or existing.device_name != configured.device
+        ):
+            self._drop_beside()
+        if self._beside is None:
+            self._beside = Embedder(
+                self._settings, self._hardware, family=chosen.beside, device=configured.device
+            )
+        return self._beside
+
+    def _drop_beside(self) -> None:
+        if self._beside is not None:
+            self._beside.unload()
+            self._beside = None
 
     async def embedder(self) -> Embedder:
         """The loaded models, made once and rebuilt whenever the settings behind them change."""
@@ -157,6 +235,7 @@ class SemanticService:
         if self._embedder is not None:
             self._embedder.unload()
             self._embedder = None
+        self._drop_beside()
 
     # --- whether it can do anything, and why not ----------------------------------------------
 
@@ -178,7 +257,9 @@ class SemanticService:
             problem = None
         else:
             embedder = await self.embedder()
-            by_another_model = await self._records.any_described_by_others(embedder.revision)
+            by_another_model = await self._records.any_described_by_others(
+                (await self.library_set()).kept
+            )
             if not embedder.installed():
                 problem = (
                     "The models have not been obtained yet. Sift does not include them; they are "
@@ -272,8 +353,7 @@ class SemanticService:
 
     async def _frames_of(self, asset_id: str, revision: str) -> list[float]:
         """One file's pooled description, asking the record first, as a vec0 read is a scan."""
-        described = await self._records.described(asset_id)
-        if described is None or described.revision != revision:
+        if await self._records.described(asset_id, revision) is None:
             return []
         return await self._store.describes(asset_id, revision=revision)
 
@@ -326,13 +406,20 @@ class SemanticService:
             return []
         return await self._store.nearest(vector, revision=revision, limit=limit, asker=asker)
 
-    async def describe_frames(self, asset_id: str, frames: list[tuple[int, np.ndarray]]) -> int:
-        """Describe one file's sampled frames and keep them; nothing while off. Returns how many."""
+    async def describe_frames(
+        self,
+        asset_id: str,
+        frames: list[tuple[int, np.ndarray]],
+        *,
+        embedder: Embedder | None = None,
+    ) -> int:
+        """Describe one file's sampled frames and keep them under the set read, or `embedder`'s;
+        nothing while off. Returns how many."""
         if not frames:
             return 0
         if not await self.enabled():
             return 0
-        embedder = await self.embedder()
+        embedder = embedder or await self.embedder()
         described = await embedder.describe_pictures([frame for _, frame in frames])
         await self._store.put(
             asset_id,
@@ -358,14 +445,13 @@ class SemanticService:
         force: bool = False,
         on_file: Callable[[int, int, str], None] | None = None,
     ) -> list[str]:
-        """Fetch the chosen set's missing files; `force` refetches, `on_file` names each one."""
-        configured = await self.configured()
+        """Fetch the missing files of the set read and of the set a switch-over writes beside it;
+        `force` refetches, `on_file` names each one."""
+        chosen = await self.library_set()
         store = weights.store(self._settings)
-        wanted = [
-            weight
-            for weight in weights.working_set(configured.family)
-            if force or not store.installed(weight)
-        ]
+        families = [chosen.reading] if chosen.beside is None else [chosen.reading, chosen.beside]
+        every = {weight.id: weight for family in families for weight in weights.working_set(family)}
+        wanted = [weight for weight in every.values() if force or not store.installed(weight)]
         installed: list[str] = []
         for index, weight in enumerate(wanted):
             # Announced before the transfer, so a screen can say which of three files this is.
@@ -442,8 +528,7 @@ class SemanticService:
 
     async def described_by_others(self) -> int:
         """How many files a previous model described: counted among what is still to do."""
-        embedder = await self.embedder()
-        return await self._records.described_by_others(embedder.revision)
+        return await self._records.described_by_others((await self.library_set()).kept)
 
     async def prune_index(self) -> int:
         """Drop the vectors of files gone from the library, as the kernel says. Returns how many."""
@@ -462,18 +547,27 @@ class SemanticService:
         readiness = await self.readiness()
         if not readiness.ready:
             return 0
+        return await self._describe_with(asset_id, await self.embedder())
 
-        embedder = await self.embedder()
+    async def describe_beside(self, asset_id: str) -> int:
+        """Describe one file with the set a switch-over writes, beside the set searches read;
+        nothing with none under way. The same reading, rules and verdicts as `describe_asset`."""
+        if not (await self.readiness()).ready:
+            return 0
+        embedder = await self.beside_embedder()
+        if embedder is None:
+            return 0
+        if not embedder.installed():
+            raise JobHeld(BESIDE_MODELS_MISSING, retry_in=BESIDE_MODELS_RETRY_SECONDS)
+        return await self._describe_with(asset_id, embedder)
+
+    async def _describe_with(self, asset_id: str, embedder: Embedder) -> int:
         # Not described again if this revision described it since the last read (`probed_at`): an
         # edit rewrites the bytes, and the re-probe is what refreshes the description.
-        on_record = await self._records.described(asset_id)
+        on_record = await self._records.described(asset_id, embedder.revision)
         asset = await self._content.get(asset_id)
         read_at_ms = (asset.probed_at * 1000) if asset is not None and asset.probed_at else 0
-        if (
-            on_record is not None
-            and on_record.revision == embedder.revision
-            and on_record.at_ms >= read_at_ms
-        ):
+        if on_record is not None and on_record.at_ms >= read_at_ms:
             log.info("semantic.describe.already", asset_id=asset_id, frames=on_record.frames)
             return on_record.frames
         try:
@@ -513,12 +607,193 @@ class SemanticService:
             )
             return 0
         described = await self.describe_frames(
-            asset_id, [(moment.at_ms, moment.pixels) for moment in moments]
+            asset_id, [(moment.at_ms, moment.pixels) for moment in moments], embedder=embedder
         )
         await self._records.mark(
             asset_id, revision=embedder.revision, frames=described, at_ms=now_ms()
         )
         return described
+
+    # --- moving a library to the set every device runs ----------------------------------------
+
+    @property
+    def content(self) -> ContentStore:
+        """The library's files, for the routes that count what the switch-over has left."""
+        return self._content
+
+    async def switch_lack(self) -> Lack:
+        """What a switch-over describes: files the set read has described and the set every
+        device runs has not. A file neither could describe waits as it did and holds nothing up."""
+        chosen = await self.library_set()
+        target = self._records.lack(weights.revision_of(chosen.beside or weights.STANDARD))
+        read = self._records.lack(weights.revision_of(chosen.reading))
+        return Lack(
+            f"({target.condition}) AND NOT ({read.condition})",
+            (*target.params, *read.params),
+            product=VerdictProduct.MEANING,
+        )
+
+    async def held_back(self) -> int:
+        """Files the set read has described and the set written beside has not, present or not:
+        what a switch nobody pressed waits for. Nought with no switch-over under way."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
+            return 0
+        return await self._records.held_back(
+            weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
+        )
+
+    async def beside_lack(self) -> Lack | None:
+        """Not described by the set a switch-over writes, as a term of the content store's walk
+        and counts; None with none under way."""
+        if (await self.library_set()).beside is None:
+            return None
+        return await self.switch_lack()
+
+    def walked(self) -> int:
+        """Count one more walk of the switch-over; returns which one this is, from nought."""
+        self.walks += 1
+        return self.walks - 1
+
+    async def beside_page(self, *, after: str, limit: int) -> tuple[list[str], str, bool]:
+        """A page of the files the set written beside has still to describe, by id after `after`:
+        the files, the key of the next page, and whether this was the last. Hidden files are
+        among them: the library is described whole."""
+        lack = await self.beside_lack()
+        if lack is None:
+            return [], after, True
+        page = await self._content.lacking_page([lack], after=after or None, limit=limit)
+        return page.ids, page.last, page.done
+
+    async def beside_left(self, live: Sequence[str]) -> Split:
+        """What the switch-over has still to describe, for the Activity row: the files, and of
+        them those a live job is about, by media kind. Nothing with none under way."""
+        lack = await self.beside_lack()
+        if lack is None:
+            return Split(waiting=0)
+        waiting = (await self._content.count_lacking([lack])).files
+        under_way = await self._content.count_lacking_by_kind([lack], among=live) if live else {}
+        arriving = {kind: one.files for kind, one in under_way.items()}
+        return Split(waiting, max(0, waiting - sum(arriving.values())), arriving)
+
+    async def beside_left_by_kind(self) -> dict[str, int]:
+        """`beside_left` by media kind, the mix the time is priced by."""
+        lack = await self.beside_lack()
+        if lack is None:
+            return {}
+        counted = await self._content.count_lacking_by_kind([lack])
+        return {kind: one.files for kind, one in counted.items()}
+
+    async def beside_wanted(self) -> int:
+        """Every file the switch-over describes, done or not: the bar's denominator."""
+        if (await self.library_set()).beside is None:
+            return 0
+        return await self._content.wanting_count(VerdictProduct.MEANING.value)
+
+    async def switch_state(self, viewer: Viewer) -> SwitchState | None:
+        """What moving this library to the set every device runs would take, or how far it has
+        got; None for a library that reads that set already and has nothing to clear."""
+        chosen = await self.library_set()
+        target = chosen.beside or weights.STANDARD
+        old = await self._records.described_by_others((weights.revision_of(target),))
+        if chosen.reading == target and not old:
+            return None
+        revision = weights.revision_of(target)
+        reading = weights.revision_of(chosen.reading)
+        lack = await self.switch_lack()
+        if viewer.is_admin:
+            kept = await self._content.count_lacking_visible_kept(viewer.id, [lack])
+            waiting = None if kept is None else kept.files
+        else:
+            waiting = (await self._content.count_lacking_visible(viewer.id, [lack])).files
+        frames, files = await self._store.counted(reading)
+        return SwitchState(
+            reading=chosen.reading,
+            target=target,
+            under_way=chosen.beside is not None,
+            described=await self._records.described_count(revision),
+            waiting=waiting,
+            download_bytes=await asyncio.to_thread(weights.download_bytes, target, self._settings),
+            disk_bytes=frames * FRAME_BYTES + files * FILE_BYTES,
+            clearing=old if chosen.reading == target else 0,
+            held_back=await self.held_back(),
+        )
+
+    async def begin_switch(self) -> bool:
+        """Begin describing the library with the set every device runs, beside the one it reads.
+        False when it reads that set already or has begun."""
+        chosen = await self.library_set()
+        if chosen.beside is not None or chosen.reading == weights.STANDARD:
+            return False
+        began = await self._records.begin_beside(weights.STANDARD)
+        self._library_set = None
+        self.walks = 0
+        await self.note_needs()
+        log.info("semantic.switch.begun", began=began)
+        return began
+
+    async def switch_now(self) -> bool:
+        """Read the set written beside from now on: one short write. Files it has not described
+        yet wait for describing like any new file; searches never mix the two sets."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
+            return False
+        switched = await self._records.switch(chosen.beside)
+        self._library_set = None
+        # The old set's models leave the card now; the new set's word model loads on the next ask.
+        self.release()
+        self._prepared_for = None
+        await self.note_needs()
+        await self.start_copies()
+        log.info("semantic.switch.switched", to=chosen.beside)
+        return switched
+
+    async def stop_switch(self) -> bool:
+        """Stop describing with the set beside; what it wrote is cleared (`clear_unkept`)."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
+            return False
+        stopped = await self._records.drop_beside(chosen.beside)
+        self._library_set = None
+        self._drop_beside()
+        await self.note_needs()
+        log.info("semantic.switch.stopped", family=chosen.beside)
+        return stopped
+
+    async def clearing_owed(self) -> bool:
+        """Whether any set's numbers are held that neither the set read nor the one written beside
+        is: what a switch, a stopped switch-over or an older model leaves."""
+        kept = (await self.library_set()).kept
+        return any(one not in kept for one in await self._records.revisions_held())
+
+    async def clear_unkept(self, *, written: Written | None = None) -> int:
+        """Clear every set's numbers and records but the kept ones', a batch a write, then the
+        model files no library on this device reads. Returns how many frames went."""
+        kept = (await self.library_set()).kept
+        frames = await clear_other_sets(self._store, self._records, kept, written)
+        await self.remove_unneeded_models()
+        return frames
+
+    async def note_needs(self) -> None:
+        """Write which sets this library reads, for the device's other libraries to see."""
+        chosen = await self.library_set()
+        sets = [chosen.reading] if chosen.beside is None else [chosen.reading, chosen.beside]
+        from sift.slices.semantic import needed  # only a switch-over reads the note
+
+        await asyncio.to_thread(needed.note_needs, self._settings, sets)
+
+    async def remove_unneeded_models(self) -> int:
+        """Remove the files of every set no library on this device reads. Returns bytes freed."""
+        chosen = await self.library_set()
+        if chosen.beside is not None:
+            return 0
+        freed = 0
+        for family in (weights.COMPACT,):
+            if family != chosen.reading:
+                from sift.slices.semantic import needed
+
+                freed += await asyncio.to_thread(needed.remove_files, self._settings, family)
+        return freed
 
     async def _give_up(self, asset_id: str, *, code: str, reason: str, transient: bool) -> None:
         """Write down that this file could not be described, and why. See `file_verdicts`."""

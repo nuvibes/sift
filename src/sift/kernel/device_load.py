@@ -124,15 +124,18 @@ def others_engines(
 
 # --- Sift's own processes besides the server and its tools ------------------------------------
 
-#: The model processes, weakly, so one dropped without `child_ended` is never kept alive.
-_CHILDREN: weakref.WeakSet[subprocess.Popen[bytes]] = weakref.WeakSet()
+#: The model processes and the id each does its work under, weakly, so one dropped without
+#: `child_ended` is never kept alive.
+_CHILDREN: weakref.WeakKeyDictionary[subprocess.Popen[bytes], int] = weakref.WeakKeyDictionary()
 #: Processor time of model processes that have ended, in 100 ns units.
 _children_ended = 0
 
 
-def own_child(process: subprocess.Popen[bytes]) -> None:
-    """Count a long-running child of Sift's (the model process) as Sift's own work."""
-    _CHILDREN.add(process)
+def own_child(process: subprocess.Popen[bytes], pid: int | None = None) -> None:
+    """Count a long-running child of Sift's (the model process) as Sift's own work. `pid` is the id
+    it says it works under: a virtual environment's Python on Windows is a launcher, and the
+    interpreter it starts has an id of its own."""
+    _CHILDREN[process] = pid or int(getattr(process, "pid", 0))
 
 
 def child_ended(process: subprocess.Popen[bytes]) -> None:
@@ -140,7 +143,7 @@ def child_ended(process: subprocess.Popen[bytes]) -> None:
     global _children_ended
     if process not in _CHILDREN:
         return
-    _CHILDREN.discard(process)
+    _CHILDREN.pop(process, None)
     api = _windows()
     if api is not None:
         _children_ended += api.process_time(_handle(process))
@@ -378,7 +381,13 @@ class DeviceLoad:
         )
         busy, total = api.system_times()
         engines = self._read_engines(
-            api, {os.getpid(), *tool_ids, *(getattr(c, "pid", 0) for c in children)}
+            api,
+            {
+                os.getpid(),
+                *tool_ids,
+                *(getattr(c, "pid", 0) for c in children),
+                *(_CHILDREN.get(c, 0) for c in children),
+            },
         )
         memory = api.memory_free()
         last, self._last = self._last, (busy, total, own)

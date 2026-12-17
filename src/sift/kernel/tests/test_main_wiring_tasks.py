@@ -563,7 +563,7 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     for access in (_SwapAccess(admin=None), _SwapAccess(admin="admin-1")):
         seams = await _swap_seams(monkeypatch, tmp_path, access)
         with pytest.raises(swap.SwapRefused, match="no admin to receive a swap"):
-            await seams["assess"]("an offer")
+            await seams["assess"]("an offer", "their-device")
 
     admin = Viewer(id="admin-1", role=Role.ADMIN)
     access = _SwapAccess(viewers={"admin-1": admin})
@@ -581,8 +581,8 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
 
     assessed: list[tuple[Any, ...]] = []
 
-    async def assess(*args: Any, held: Any, rule: Any) -> str:
-        assessed.append((*args, held, rule))
+    async def assess(*args: Any, held: Any, rule: Any, device: str) -> str:
+        assessed.append((*args, held, rule, device))
         return "the reading"
 
     monkeypatch.setattr(swapping, "DuplicateReads", _Reads)
@@ -591,9 +591,17 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     monkeypatch.setattr(swap_diff.NearRule, "from_bound", staticmethod(lambda b: ("rule", b)))
     monkeypatch.setattr(swap_diff, "assess", assess)
 
-    assert await seams["assess"]("an offer") == "the reading"
+    assert await seams["assess"]("an offer", "their-device") == "the reading"
     assert assessed == [
-        ("database", access, admin, "an offer", ("held", ("print",)), ("rule", "bound"))
+        (
+            "database",
+            access,
+            admin,
+            "an offer",
+            ("held", ("print",)),
+            ("rule", "bound"),
+            "their-device",
+        )
     ]
 
 

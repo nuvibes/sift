@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,9 +26,16 @@ SMALL_FLOOR_BYTES = 64 << 10
 #: The readers-at-once levels, doubling up to the most the lanes allow one storage.
 STORAGE_LEVELS = tuple(1 << step for step in range(MAX_READS_AT_ONCE.bit_length()))
 
-#: One salt per level per repeat, the midpoint and a busy level's second take included, so no run
-#: re-reads a place another left in the system's cache.
+#: How finely the first salts spread: the old grid, kept so salt 0 reads the places it always did.
 _SALTS = 2 * (len(STORAGE_LEVELS) + 1) * REPEATS
+
+#: Whether a share can be read past this system's cache too, so a place read earlier is never
+#: served from memory. Windows opens a file on a share unbuffered as it does on a disk.
+UNCACHED_ON_SHARES = sys.platform == "win32"
+
+#: Each salt moves a file's places by this share of the gap between them, never landing where
+#: another salt did: a share's own cache then never holds a place a later reading asks for.
+_STEP = 0.6180339887498949
 
 #: Why a local disk is not measured where the system cannot read past its cache: a read from
 #: memory is not a read from the disk.
@@ -75,7 +83,7 @@ def _sort_entry(
 def _places(size: int, salt: int) -> list[int]:
     """Where in a file of `size` bytes one reader seeks, moved by `salt` so runs never overlap."""
     span = max(1, size - BYTES_PER_SEEK)
-    within = (salt % _SALTS + 0.5) / _SALTS
+    within = (salt * _STEP + 0.5 / _SALTS) % 1
     places = (
         int(((at + within) % SEEKS_PER_FILE) / SEEKS_PER_FILE * span)
         for at in range(SEEKS_PER_FILE)

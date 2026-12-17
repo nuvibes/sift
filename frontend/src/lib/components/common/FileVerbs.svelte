@@ -20,6 +20,7 @@
 	 * sheets and handlers are here, and children get the finished verbs. */
 	import { goto } from '$app/navigation';
 	import { likeWall } from '$lib/search/like';
+	import { openAsset } from '$lib/player/asset-view';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { vaultPrompt } from '$lib/shell/vault.svelte';
 	import { enrichFiles, lookUpSongs } from '$lib/entity/enrich-many.svelte';
@@ -93,6 +94,9 @@
 		showingHidden?: boolean;
 		/** Whether files can be pinned here: only on a curated wall. */
 		pinnable?: boolean;
+		/** The media type of a picked file this surface holds but does not draw (a whole-query
+		 * pick), so Play knows which ones run. */
+		mediaOf?: (id: string) => string | undefined;
 		/** Drawn with the verbs: `bar` and `menu` (which words the heart for the file it was opened on),
 		 * and `named` for a surface drawing one verb as its own control. */
 		children: Snippet<
@@ -112,8 +116,23 @@
 		around,
 		showingHidden = false,
 		pinnable = false,
+		mediaOf,
 		children
 	}: Props<Actionable> = $props();
+
+	/* Play: the files in the order given, opened on the first in the player over this screen; the
+	 * pick stays, so closing returns to it. Held in memory, never in the address, which a pick of
+	 * a whole query would not fit. A locked tile is left out: it plays nothing. */
+	function playInTurn(ids: string[]): void {
+		const among = ids.flatMap((id) => {
+			const held = lookup(id);
+			if (held?.concealed) return [];
+			const media = held?.media_type ?? mediaOf?.(id);
+			// A still has no end, so a run steps over it, as on every wall (`asNeighbour`).
+			return [{ id, runs: media === 'video' || media === 'gif' }];
+		});
+		if (among.length > 0) openAsset(among[0].id, among);
+	}
 
 	const lookup = (id: string) => around.lookup?.(id) ?? items.find((one) => one.id === id);
 	/* Built once, every member read through a function so it follows the surface. */
@@ -536,6 +555,7 @@
 		gif: (ids: string[]) => void askToEdit(ids, 'gif'),
 		/* The similar-files wall (`likeWall`). */
 		similar: (ids: string[]) => void goto(likeWall(ids[0])),
+		play: (ids: string[]) => playInTurn(ids),
 		share: (ids: string[]) => askToShare(ids),
 		visibility: (ids: string[]) => askAboutReach(ids),
 		hide: (ids: string[]) => void actions.hide(ids, !unhides(ids)),

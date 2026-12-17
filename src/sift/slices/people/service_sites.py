@@ -283,15 +283,15 @@ class SiteRecordMixin(PeopleBase):
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             rows = list(await connection.execute_fetchall(_UPDATE_SITE_DETAILS, (notes, site_id)))
             if rows:
-                # The payload says what the site ended up with, under the record's own key (the
-                # notes are its details), so the History line can name the field rather than say
-                # "Edited" alone. The links say themselves: `set_site_links`.
+                # The payload names the field, under the record's own key (the notes are its
+                # details), so the History line says which rather than "Edited" alone; never the
+                # text, which is an admin's alone. The links say themselves: `set_site_links`.
                 await record_event(
                     connection,
                     actor=actor,
                     verb="edited",
                     subject=Subject(kind="site", id=site_id, name=str(rows[0]["name"])),
-                    payload=json.dumps({"details": notes}),
+                    payload=json.dumps({"field": "details"}),
                 )
         return bool(rows)
 

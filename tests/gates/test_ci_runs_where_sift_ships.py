@@ -291,6 +291,7 @@ def test_every_declared_input_is_used(action: Path) -> None:
 #: Checks with no place in a build, and the place they do have. Named rather than detected: a check
 #: nothing runs is indistinguishable from a check that passes.
 RUN_OUT_OF_BAND = {
+    "check_gpu.py": "needs a graphics card and the downloaded models; run by hand on each kind",
     "check_loop_under_load.py": "a timing measurement under real load; a shared runner cannot host it",
     "check_tunnel_egress.py": "needs a real tunnel and the downloader tools; run out of band",
     # It cannot fail on Windows (no fork handlers), so a runner here would be a green light over
@@ -503,6 +504,7 @@ GATES = REPO / "tests" / "gates"
 #: `suite.yml`) rather than running on every push, each with what makes it slow. Listed rather than
 #: detected, so a new gate is placed on purpose: marked `unit`, or named here.
 WHOLE_RUN_ONLY: dict[str, str] = {
+    "test_a_guest_never_reads_an_admins_notes.py": "builds a library and asks every route",
     "test_a_cover_write_answers_with_the_row.py": "builds the application",
     "test_a_guest_is_told_no_name_off_what_was_not_shared.py": "asks every read of a built library",
     "test_live_writes.py": "builds a library and its services for every write kind",

@@ -144,7 +144,9 @@ export class FileHistory {
 		if (this.undoing) return;
 		this.undoing = door.id;
 		try {
-			await undoAt(door);
+			const short = await undoAt(door);
+			// Part of it could not come back (a file deleted since): said, not left to be noticed.
+			if (short) toasts.show(short);
 			// One re-read: the reload asks for the thread again itself while its pane is showing.
 			await reload();
 		} catch {

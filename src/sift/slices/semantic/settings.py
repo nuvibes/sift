@@ -3,15 +3,25 @@
 
 from __future__ import annotations
 
-from sift.kernel.ml.runtime import DEVICE_DISCLOSURE, DEVICE_LABELS, DEVICES, device_refusal
-from sift.kernel.settings_registry import register_setting
+from sift.kernel.ml.offers import Offer, register_offer
+from sift.kernel.ml.runtime import (
+    DEFAULT_DEVICE,
+    DEFAULT_DEVICE_SINCE,
+    DEVICE_DISCLOSURE,
+    DEVICE_HELP,
+    DEVICE_LABELS,
+    DEVICES,
+    device_refusal,
+)
+from sift.kernel.settings_registry import register_setting, remove_setting
 from sift.slices.semantic.embed import FEATURE
-from sift.slices.semantic.weights import SETS
+from sift.slices.semantic.weights import NAMESPACE, STANDARD, working_set
 
 ENABLED_KEY = "semantic.enabled"
 
 #: Retired into the task's When; without the check every import would queue a no-op job.
 DESCRIBE_ON_IMPORT_KEY = "semantic.describe_on_import"
+#: Removed: there is one set of models now, and a library's descriptions say which set it is on.
 MODEL_KEY = "semantic.model"
 DEVICE_KEY = "semantic.device"
 
@@ -36,42 +46,42 @@ def register() -> None:
         ),
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
-            "Sift ships no search models. When you choose Download the models, Sift downloads the "
-            "default set, SigLIP 2 (base, patch16-224), from the onnx-community repository on "
-            "Hugging Face. The download is about 382 MB."
+            "Sift ships no search models. When you choose Download the models, Sift downloads "
+            "SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. "
+            "The download is about 755 MB."
         ),
         # Off until somebody says yes on the Smart Search pane; there is no first-run question.
     )
-    # Retired into `tasks.smart-search.when`; the key stays as the name the import gate reads.
-    register_setting(
-        key=MODEL_KEY,
-        scope="app",
-        default="compact",
-        section="Smart Search",
+    remove_setting(
+        MODEL_KEY,
         label="Description models",
-        choices=SETS,
-        choice_labels=("Compact", "Full"),
-        help=(
-            "Compact is quicker and smaller. Full is more precise on a large library of "
-            "similar-looking files."
-        ),
-        disclosure=(
-            "Compact is a 380 MB download and describes a picture in about a tenth of a second. "
-            "Full is 1.5 GB and about half again as slow. Both found the right answer in every "
-            "test; Full ranks it further ahead, which matters on a large library. Changing models "
-            "describes every file again, because the two models' results can't be compared."
+        why=(
+            "One set of models runs on every device now. Compact found the right answer less "
+            "often, and Full gives the same answers as the one set."
         ),
     )
     register_setting(
         key=DEVICE_KEY,
         scope="app",
-        default="cpu",
+        default=DEFAULT_DEVICE,
+        default_since=DEFAULT_DEVICE_SINCE,
         section="Smart Search",
         label="Run descriptions on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         # Refused here, not hours later in the job: a validator would rewrite the stored value.
         refuse=device_refusal(FEATURE),
-        help="Sift uses the CPU unless you choose a GPU. You can't choose a GPU Sift can't reach.",
+        help=DEVICE_HELP,
         disclosure=DEVICE_DISCLOSURE,
+    )
+    register_offer(
+        Offer(
+            key="semantic",
+            feature="Smart Search",
+            purpose="Search by describing what you want, and see files that look alike.",
+            namespace=NAMESPACE,
+            weights=working_set(STANDARD),
+            switch=ENABLED_KEY,
+            device_key=DEVICE_KEY,
+        )
     )

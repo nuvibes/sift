@@ -26,7 +26,6 @@
 		secondsTo,
 		swappedBeforeWords
 	} from '$lib/components/swap/manifest';
-	import type { Session } from '$lib/components/swap/wire';
 	import { counted } from '$lib/entity/entity-counts';
 	import { takeExchangePicks, type ExchangePick } from '$lib/swap/exchange';
 	import {
@@ -35,13 +34,15 @@
 		gaveUp,
 		endSwap,
 		hostJoined,
+		isExchange,
 		isLive,
 		landingWords,
 		readSession,
 		retrySwap,
 		stageOf,
 		takeOffer,
-		type Chosen
+		type Chosen,
+		type SwapSession
 	} from '$lib/components/swap/swap';
 
 	/** How often a running session is read between bells. */
@@ -52,7 +53,7 @@
 	/* Joined from the Exchange door: what the person meant, which the server cannot know. */
 	const meantExchange = $derived(page.url.searchParams.get('exchange') === '1');
 
-	let session = $state<Session | null>(null);
+	let session = $state<SwapSession | null>(null);
 	let problem = $state<string | null>(null);
 	let compared = $state(false);
 	let took = $state(false);
@@ -63,8 +64,9 @@
 	const picksHere = $derived(session?.two_way === true && session.role === 'guest');
 	/* What the guest picked in swap mode before it pasted the token, waiting for this session. */
 	let pickedBefore = $state<ExchangePick[]>([]);
-	/* A swap that goes both ways is an exchange, and its screens say so. */
-	const noun = $derived(session?.two_way ? 'exchange' : 'swap');
+	/* A swap that goes both ways is an exchange, and its screens say so; one that goes only from
+	   the guest to the host is a swap. */
+	const noun = $derived(session && isExchange(session) ? 'exchange' : 'swap');
 
 	const stage = $derived(session ? stageOf(session, compared, took) : null);
 
@@ -203,7 +205,7 @@
 	}
 </script>
 
-{#snippet waiting(words: string, groups: Session['manifest'] = null)}
+{#snippet waiting(words: string, groups: SwapSession['manifest'] = null)}
 	<Panel label="The {noun}">
 		<Empty busy scope="block">{words}</Empty>
 		{#if groups?.length}
@@ -247,6 +249,7 @@
 					{#if picksHere}
 						<StartSwap
 							pickOnly
+							sendsOnly={session.only === 'send'}
 							initial={pickedBefore}
 							bind:chosen={offering}
 							bind:shareBoxes={offeringBoxes}
@@ -322,9 +325,11 @@
 								<Button {busy} onclick={() => void retry()}>Try again now</Button>
 								<Button
 									tone="primary"
-									onclick={() => open({ door: session?.two_way ? 'both-join' : 'join' })}
-									>Paste a new token</Button
+									onclick={() =>
+										open({ door: session && isExchange(session) ? 'both-join' : 'join' })}
 								>
+									Paste a new token
+								</Button>
 							{/if}
 							<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
 						</div>
@@ -350,8 +355,8 @@
 			<div class="doors">
 				<Panel label="Start a swap">
 					<p class="door">
-						Choose People, Sites, tags, Collections or Photo Sets to offer, and send the token Sift
-						gives you.
+						Send what you choose, receive what they choose, or both, and send the token Sift gives
+						you.
 					</p>
 					<div class="finish">
 						<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a swap</Button>

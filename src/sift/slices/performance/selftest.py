@@ -5,21 +5,22 @@ curve judged by `near_best`. Nothing here writes a setting: an admin applies the
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import time
-from collections.abc import Awaitable, Callable, Sequence
+import zlib
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import Protocol
 
-from sift.kernel import device_load, media
+from sift.kernel import media
 from sift.kernel.config import Settings
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.kernel.log import get_logger
 from sift.kernel.subprocess import Priority
 from sift.kernel.wiring import Part
-from sift.slices.performance import uncached
+from sift.slices.performance import choosing, uncached
 from sift.slices.performance.budget import (
     DECODER,
     ENCODING,
@@ -27,6 +28,7 @@ from sift.slices.performance.budget import (
     STORAGE,
     Budget,
     Deadline,
+    seconds_for,
 )
 
 # Re-exported: the ladders below and their callers read these here.
@@ -57,6 +59,24 @@ from sift.slices.performance.clip import (
 from sift.slices.performance.clip import (
     middle as middle,
 )
+from sift.slices.performance.clip import (
+    others_busy as others_busy,
+)
+from sift.slices.performance.selftest_figures import BUSY as BUSY
+from sift.slices.performance.selftest_figures import CANT_TELL
+from sift.slices.performance.selftest_figures import NEAR_BEST as NEAR_BEST
+from sift.slices.performance.selftest_figures import TOO_BUSY_SECONDS as TOO_BUSY_SECONDS
+from sift.slices.performance.selftest_figures import Level as Level
+from sift.slices.performance.selftest_figures import Measurement as Measurement
+from sift.slices.performance.selftest_figures import StorageCurve as StorageCurve
+from sift.slices.performance.selftest_figures import StorageLevel as StorageLevel
+from sift.slices.performance.selftest_figures import how_sure as how_sure
+from sift.slices.performance.selftest_figures import middle_by as middle_by
+from sift.slices.performance.selftest_figures import midpoint as midpoint
+from sift.slices.performance.selftest_figures import near_best as near_best
+from sift.slices.performance.selftest_figures import steady as steady
+from sift.slices.performance.selftest_figures import storage_name as storage_name
+from sift.slices.performance.selftest_figures import sureness as sureness
 from sift.slices.performance.selftest_reads import _SALTS as _SALTS
 from sift.slices.performance.selftest_reads import BYTES_PER_SEEK as BYTES_PER_SEEK
 from sift.slices.performance.selftest_reads import NO_UNCACHED as NO_UNCACHED
@@ -64,6 +84,7 @@ from sift.slices.performance.selftest_reads import SAMPLE_FLOOR_BYTES as SAMPLE_
 from sift.slices.performance.selftest_reads import SEEKS_PER_FILE as SEEKS_PER_FILE
 from sift.slices.performance.selftest_reads import SMALL_FLOOR_BYTES as SMALL_FLOOR_BYTES
 from sift.slices.performance.selftest_reads import STORAGE_LEVELS as STORAGE_LEVELS
+from sift.slices.performance.selftest_reads import UNCACHED_ON_SHARES as UNCACHED_ON_SHARES
 from sift.slices.performance.selftest_reads import StorageToMeasure as StorageToMeasure
 from sift.slices.performance.selftest_reads import Walked as Walked
 from sift.slices.performance.selftest_reads import _places as _places
@@ -75,300 +96,30 @@ from sift.slices.performance.selftest_reads import _whole_uncached as _whole_unc
 
 log = get_logger(__name__)
 
-#: The encodes-at-once levels, in order. A small machine stops before the wide ones.
-LEVELS = (1, 2, 4, 8, 16)
+#: The encodes-at-once candidates, in order: the doublings and a step between the wide ones. A
+#: small machine leaves out the ones it cannot reach.
+LEVELS = (1, 2, 4, 6, 8, 12, 16)
 
-#: The answer is the smallest level within this share of the best: wider buys only noise.
-NEAR_BEST = 0.95
+#: A first folder's quick part: fewer candidates, so each is read often enough in its time.
+FIRST_LEVELS = (1, 2, 4, 8)
 
-#: Above this the application was not keeping up: the quarter second the server warns at.
-TOO_BUSY_SECONDS = 0.25
+#: Where a quick part can't tell, it starts from this many encodes: careful on any device.
+CAREFUL_ENCODES = 2
 
-BUSY = "measured while other programs were busy"
+#: The least one reading of an encode width lasts: long enough that a batch's start and end are a
+#: small part of it. On 24 threads a reading this long spreads about 2%.
+ENCODE_READING_SECONDS = 8.0
+#: With more widths than this, the first round climbs and stops where a width gains under
+#: `ENCODE_CLIMB`; the rounds after it compare only the best of it and its neighbours. Seven
+#: widths read three times at 8 s did not fit the encoding stage's 220 s on a 24-thread machine.
+ENCODE_NEAR = 3
+ENCODE_CLIMB = 0.05
+FIRST_ENCODE_READING_SECONDS = 3.0
+
 
 #: Why a stage measured less than it would have: its part of the run's time was used.
 OUT_OF_TIME = "its time ran out"
 OUT_OF_TIME_UNTRIED = f"nothing wider was tried: {OUT_OF_TIME}."
-
-
-def others_busy() -> bool:
-    """Whether the last reading of the device found other programs busy."""
-    latest = device_load.READER.latest
-    return latest is not None and bool(latest.busy())
-
-
-async def steady[T](
-    take: Callable[[], Awaitable[T]], mark: Callable[[T], T], busy: Callable[[], bool]
-) -> T:
-    """A level, marked where other programs were busy: once, as the run's time is kept to."""
-    level = await take()
-    return mark(level) if busy() else level
-
-
-def _marked[T: (Level, StorageLevel)](level: T) -> T:
-    return replace(level, busy=True)
-
-
-def middle_by[T](runs: Sequence[T], *, key: Callable[[T], float]) -> T:
-    """The whole run in the middle by `key`, so its other readings stay with the number."""
-    ordered = sorted(runs, key=key)
-    return ordered[(len(ordered) - 1) // 2]
-
-
-class _Rung(Protocol):
-    @property
-    def at_once(self) -> int: ...
-
-
-def near_best[T: _Rung](levels: Sequence[T], *, key: Callable[[T], float]) -> T | None:
-    """The smallest level within `NEAR_BEST` of the best one; `levels` are in order of width."""
-    if not levels:
-        return None
-    top = max(key(one) for one in levels)
-    return next(one for one in levels if key(one) >= top * NEAR_BEST)
-
-
-def midpoint[T: _Rung](levels: Sequence[T], *, key: Callable[[T], float]) -> int | None:
-    """The whole width halfway between the best level and its better neighbour, if not yet tried."""
-    if len(levels) < 2:
-        return None
-    best = max(range(len(levels)), key=lambda at: key(levels[at]))
-    other = max((levels[at] for at in (best - 1, best + 1) if 0 <= at < len(levels)), key=key)
-    total = levels[best].at_once + other.at_once
-    if total % 2 or total // 2 in {one.at_once for one in levels}:
-        return None
-    return total // 2
-
-
-def sureness(low: float | None, high: float | None, figure: float, unit: str) -> str:
-    """How far apart a level's runs were, as how sure its number is; empty for one take."""
-    if low is None or high is None or figure <= 0 or low == high:
-        return ""
-    apart = round((high - low) / figure * 100)
-    margin = round((1 - NEAR_BEST) * 100)
-    said = f" Its runs ranged from {low:.3g} to {high:.3g} {unit}, {apart}% apart"
-    if apart > margin:
-        return f"{said}: wider than the {margin}% the choice rests on, so another run may differ."
-    return f"{said}, inside the {margin}% the choice rests on."
-
-
-@dataclass(frozen=True)
-class Level:
-    """One run: how many encodes at the same time, and what came of it."""
-
-    at_once: int
-    seconds: float
-    """Wall clock for the whole run."""
-    finished: int
-    """Encodes that actually completed. A failure here is not counted as work done."""
-    worst_lag_seconds: float
-    """The worst the event loop was held while this level ran."""
-    worst_wait_seconds: float
-    """The longest anything waited for a free thread while this level ran."""
-    low: float | None = None
-    high: float | None = None
-    """The slowest and quickest of the level's runs, in encodes a second; None on an older reading."""
-    busy: bool = False
-    fell_behind: int = 0
-
-    @property
-    def throughput(self) -> float:
-        """Encodes per second: what levels are compared on."""
-        if self.seconds <= 0:
-            return 0.0
-        return self.finished / self.seconds
-
-    @property
-    def responsive(self) -> bool:
-        """Whether the application stayed usable at this level."""
-        worst = max(self.worst_lag_seconds, self.worst_wait_seconds)
-        return worst < TOO_BUSY_SECONDS and not self.fell_behind
-
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "at_once": self.at_once,
-            "seconds": round(self.seconds, 2),
-            "finished": self.finished,
-            "per_second": round(self.throughput, 3),
-            "low": self.low,
-            "high": self.high,
-            "responsive": self.responsive,
-            "fell_behind": self.fell_behind,
-            "busy": self.busy,
-        }
-
-
-#: A level where one reader waits this long a seek is not advised: every other reader waits as long.
-SEEK_BOUND_SECONDS = TOO_BUSY_SECONDS
-
-
-@dataclass(frozen=True)
-class StorageLevel:
-    """One run against one storage: how many files were read at the same time, and what came back."""
-
-    at_once: int
-    seconds: float
-    bytes_read: int
-    seeks: int = 0
-    """How many seeks the readers made between them, so the cost of one can be read off."""
-    low: float | None = None
-    high: float | None = None
-    """The slowest and quickest of the level's runs, in MB/s; None on an older reading."""
-    busy: bool = False
-
-    @property
-    def megabytes_per_second(self) -> float:
-        if self.seconds <= 0:
-            return 0.0
-        return self.bytes_read / self.seconds / 1_000_000
-
-    @property
-    def files_per_second(self) -> float:
-        """Files a second where each was read whole (a seek each)."""
-        return self.seeks / self.seconds if self.seconds > 0 else 0.0
-
-    @property
-    def seconds_per_seek(self) -> float:
-        """What one reader paid per seek: the readers ran side by side, each with a share."""
-        if self.seeks <= 0 or self.at_once <= 0:
-            return 0.0
-        return self.seconds * self.at_once / self.seeks
-
-    @property
-    def quick_enough(self) -> bool:
-        return self.seconds_per_seek < SEEK_BOUND_SECONDS
-
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "at_once": self.at_once,
-            "seconds": round(self.seconds, 2),
-            "megabytes": round(self.bytes_read / 1_000_000, 1),
-            "megabytes_per_second": round(self.megabytes_per_second, 1),
-            "low": self.low,
-            "high": self.high,
-            "seconds_per_seek": round(self.seconds_per_seek, 4),
-            "busy": self.busy,
-        }
-
-
-def _mbps(level: StorageLevel) -> float:
-    return level.megabytes_per_second
-
-
-def storage_name(storage: str) -> str:
-    """A storage named once and shortly: a share by its path, a drive by its letter."""
-    bare = storage.rstrip("\\/")
-    if len(bare) == 2 and bare[1] == ":":
-        return f"drive {bare}"
-    return bare or "the system disk"
-
-
-@dataclass(frozen=True)
-class StorageCurve:
-    """How one storage behaved as more files were read from it together."""
-
-    storage: str
-    """The storage as the operating system names it: `\\\\server\\share\\` or `C:\\`."""
-    label: str
-    """The library folders on it, listed where a person asks which they are."""
-    remote: bool
-    levels: tuple[StorageLevel, ...] = ()
-    failed: str | None = None
-    """Why nothing was measured here, so a storage that could not be measured is not a slow one."""
-    unmeasured: str | None = None
-    """What the ladder did not try and why, where it stopped short of the widest level."""
-    small: StorageLevel | None = None
-    """Small files read whole at the answer's width, as a scan reads pictures; None where none."""
-    listed_per_second: float | None = None
-    """Entries the sample's walk listed a second, as a scan's walk lists them."""
-
-    @property
-    def name(self) -> str:
-        return storage_name(self.storage)
-
-    @property
-    def eligible(self) -> tuple[StorageLevel, ...]:
-        """The levels that may be the answer: the first, and each whose seeks stayed quick."""
-        return tuple(one for at, one in enumerate(self.levels) if at == 0 or one.quick_enough)
-
-    @property
-    def best(self) -> StorageLevel | None:
-        return near_best(self.eligible, key=_mbps)
-
-    @property
-    def ceiling(self) -> float | None:
-        """The most MB/s any level gave: what the storage can give, against what Sift achieves."""
-        return max((_mbps(one) for one in self.levels), default=None)
-
-    @property
-    def too_slow(self) -> StorageLevel | None:
-        """The first level wider than the answer whose seeks passed the bound, if one did."""
-        best = self.best
-        return next(
-            (
-                one
-                for one in self.levels
-                if best and one.at_once > best.at_once and not one.quick_enough
-            ),
-            None,
-        )
-
-    @property
-    def collapsed(self) -> bool:
-        """Whether the level after the answer delivered less, rather than merely not enough more."""
-        best = self.best
-        if best is None:
-            return False
-        after = [one for one in self.levels if one.at_once > best.at_once]
-        return bool(after) and after[0].megabytes_per_second < best.megabytes_per_second
-
-
-@dataclass(frozen=True)
-class Measurement:
-    """Everything the test found out. Passed to `recommend`, which decides what it means."""
-
-    cores: int
-    levels: tuple[Level, ...] = ()
-    failed: str | None = None
-    """Why nothing was measured, so a test that could not run does not read as a slow machine."""
-    storages: tuple[StorageCurve, ...] = ()
-    """Every storage the library sits on, local disks too, each read for how many it serves."""
-    decode: Decode | None = None
-    """How fast this machine decodes and seeks, or None where the decoder could not be run."""
-
-    @property
-    def best(self) -> Level | None:
-        """The smallest responsive level within `NEAR_BEST` of the most work done."""
-        usable = [level for level in self.levels if level.responsive and level.finished]
-        return near_best(usable, key=lambda level: level.throughput)
-
-    @property
-    def at_ceiling(self) -> bool:
-        """Whether the level chosen is the widest one tried, so nothing above it was measured."""
-        best = self.best
-        return best is not None and bool(self.levels) and best.at_once == self.levels[-1].at_once
-
-    def not_measured(self) -> list[str]:
-        """What each curve did not try and why, in sentences for under the result."""
-        said = []
-        last = self.levels[-1] if self.levels else None
-        if last is not None and not last.responsive:
-            said.append(
-                f"Encoding more than {last.at_once} at the same time was not tried: at {last.at_once} "
-                f"Sift stopped keeping up."
-            )
-        said += [f"On {one.name}, {one.unmeasured}" for one in self.storages if one.unmeasured]
-        said += _busy("Encoding", self.levels)
-        for one in self.storages:
-            said += _busy(f"On {one.name}, reading", one.levels)
-        return said
-
-
-def _busy(what: str, levels: Sequence[Level] | Sequence[StorageLevel]) -> list[str]:
-    widths = [str(one.at_once) for one in levels if one.busy]
-    if not widths:
-        return []
-    return [f"{what} {', '.join(widths)} at the same time was {BUSY}."]
 
 
 @dataclass(frozen=True)
@@ -410,7 +161,9 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
     # A cap above the task count could never take effect while still reading as a measurement.
     generation = min(measured, jobs)
 
-    if measurement.at_ceiling:
+    if measurement.why is not None:
+        found = _found_said(measurement, best)
+    elif measurement.at_ceiling:
         found = (
             f"Measured: this device was still finishing more work at {measured} encodes at the same time, "
             f"which is as wide as the test goes \u2014 nothing wider was tried, so {measured} is "
@@ -422,6 +175,14 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
             f"behind{_why_not_wider(measurement.levels, best)}."
         )
     found += sureness(best.low, best.high, best.throughput, "encodes a second")
+    found += how_sure(
+        measurement.why,
+        sure=measurement.sure,
+        rounds=measurement.rounds,
+        low=best.low,
+        high=best.high,
+        unit="encodes a second",
+    )
 
     margin = _tasks_said(jobs, measured, threads)
 
@@ -457,6 +218,21 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
     if share is not None:
         recommendations.append(share)
     return recommendations
+
+
+def _found_said(measurement: Measurement, best: Level) -> str:
+    """What the encodes measured in turns found: each width's middle, and what stopped wider."""
+    readings = ", ".join(
+        f"{one.at_once} at {one.throughput:.3g} a second"
+        for one in measurement.levels
+        if one.responsive and one.finished
+    )
+    stalled = next((one for one in measurement.levels if not one.responsive), None)
+    behind = f" At {stalled.at_once} Sift fell behind." if stalled is not None else ""
+    return (
+        f"Measured: this device encoded {best.at_once} clips at the same time without falling "
+        f"behind ({readings}).{behind}"
+    )
 
 
 def _why_not_wider(levels: Sequence[Level], best: Level) -> str:
@@ -513,6 +289,21 @@ def _share_said(curve: StorageCurve, best: StorageLevel) -> str:
         why = f"reading more at the same time delivered under {round((1 - NEAR_BEST) * 100)}% more"
     files = "file" if best.at_once == 1 else "files"
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
+    if curve.why is not None:
+        why = "nothing wider read more by past the spread of the readings"
+        if slow is not None:
+            why = (
+                f"at {slow.at_once} one reader waited {slow.seconds_per_seek:.2f} s for each seek, "
+                f"past the quarter second a person notices"
+            )
+        sure = how_sure(
+            curve.why,
+            sure=curve.sure,
+            rounds=curve.rounds,
+            low=best.low,
+            high=best.high,
+            unit="MB/s",
+        )
     return f"Measured on {curve.name}: {best.at_once} {files} at the same time ({readings}); {why}.{sure}"
 
 
@@ -735,33 +526,22 @@ async def _read_level(
     )
 
 
-def _kept[T: (Level, StorageLevel)](runs: Sequence[T], *, key: Callable[[T], float]) -> T:
-    """The middle run, carrying the slowest and quickest of all of them."""
-    figures = [key(run) for run in runs]
-    return replace(middle_by(runs, key=key), low=min(figures), high=max(figures))
+#: The least one reading of a storage lasts, and in a first folder's quick part.
+STORAGE_READING_SECONDS = 4.0
+FIRST_STORAGE_READING_SECONDS = 2.0
+
+#: Readers measured in turns first; where the widest of them wins, the wider ones are measured next.
+STORAGE_FIRST_WIDTHS = 5
+
+#: Where a storage can't tell, it is read with this many until measured again: careful anywhere.
+CAREFUL_READS = 2
+
+SEEKS_TOO_SLOW = "one reader waited past the quarter second a person notices for each seek"
 
 
-def _stops(done: Sequence[StorageLevel], sample: int, wider: int | None) -> tuple[bool, str | None]:
-    """Whether the storage ladder goes no wider, and what that leaves untried, if anything."""
-    last = done[-1]
-    if not last.quick_enough:
-        return True, (
-            f"nothing wider than {last.at_once} at the same time was tried: one reader waited "
-            f"{last.seconds_per_seek:.2f} s for each seek, past the quarter second a person notices."
-        )
-    if len(done) > 1 and max(map(_mbps, done[:-1])) >= _mbps(last) * NEAR_BEST:
-        return True, None
-    if wider is None:
-        return True, (
-            f"nothing wider than {last.at_once} at the same time was tried, the most Sift reads from one "
-            f"storage, and it was still getting quicker."
-        )
-    if wider * 2 > sample:
-        return True, (
-            f"nothing wider than {last.at_once} at the same time was tried: only {sample} files large "
-            f"enough to seek into were found."
-        )
-    return False, None
+def _mixed(files: Sequence[Path]) -> list[Path]:
+    """The sample in a fixed mixed order, so each width reads large and smaller files alike."""
+    return sorted(files, key=lambda path: zlib.crc32(path.name.encode()))
 
 
 async def measure_storage(
@@ -773,56 +553,145 @@ async def measure_storage(
     repeats: int = REPEATS,
     busy: Callable[[], bool] = others_busy,
     deadline: Deadline | None = None,
+    kept: int | None = None,
+    least_seconds: float = STORAGE_READING_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StorageCurve:
-    """How many files this storage serves at the same time, never raising: doubling until a level gains
-    nothing, a seek passes `SEEK_BOUND_SECONDS`, the sample or `deadline` runs out, then the midpoint."""
-    deadline = deadline or Deadline(STORAGE)
+    """How many files this storage serves at the same time, never raising: the widths read in
+    turns (`choosing`), the narrow ones first and the wider ones next where the widest won. A width
+    whose seeks pass `SEEK_BOUND_SECONDS` is not counted, nor any wider."""
+    deadline = deadline or Deadline(STORAGE, clock=clock)
     curve = StorageCurve(storage=one.storage, label=one.label, remote=one.remote)
     if not one.remote and not uncached.AVAILABLE:
         return replace(curve, failed=NO_UNCACHED)
     walked = Walked(list(files or ()), [], 0, 0.0)
     if files is None:
         walked = await asyncio.to_thread(walk_sample, list(one.roots))
-    sample = walked.large
-    run_level = read_level or partial(_read_level, uncached=not one.remote)
+    sample = _mixed(walked.large)
+    # Past the system's cache on a share too where the system can, so no width reads another's.
+    run_level = read_level or partial(_read_level, uncached=not one.remote or UNCACHED_ON_SHARES)
     curve = replace(curve, listed_per_second=walked.listed_per_second)
     if len(sample) < 2:
         small = await _small(walked.small, 1, run_level, one, deadline)
         return replace(curve, failed="too few large files to seek into", small=small)
-    offset = 0
-    turn = 0
+    widths = [width for width in levels if width <= len(sample)]
+    turn = {"offset": 0, "salt": 0}
+    totals: dict[int, list[float]] = {}
+    slow: dict[int, StorageLevel] = {}
 
-    async def take(at_once: int) -> StorageLevel:
-        nonlocal offset, turn
-        runs = []
-        for attempt in range(repeats):
-            chosen = [sample[(offset + i) % len(sample)] for i in range(at_once * 2)]
-            offset += at_once * 2
-            runs.append(await run_level(chosen, at_once=at_once, salt=turn * repeats + attempt))
-        turn += 1
-        level = _kept(runs, key=_mbps)
-        log.info("performance.selftest.storage_level", storage=one.storage, **level.as_dict())
-        return level
+    async def work(at_once: int) -> tuple[float, float]:
+        chosen = [sample[(turn["offset"] + i) % len(sample)] for i in range(at_once)]
+        turn["offset"] += at_once
+        turn["salt"] += 1
+        level = await run_level(chosen, at_once=at_once, salt=turn["salt"])
+        if at_once > 1 and level.seeks and not level.quick_enough:
+            slow[at_once] = level
+            raise choosing.Unfit(SEEKS_TOO_SLOW)
+        kept_totals = totals.setdefault(at_once, [0.0, 0.0, 0.0])
+        kept_totals[0] += level.seconds
+        kept_totals[1] += level.bytes_read
+        kept_totals[2] += level.seeks
+        return level.bytes_read / 1_000_000, level.seconds
 
-    done: list[StorageLevel] = []
-    untried: str | None = None
-    stop = False
-    while not stop:
-        level = await deadline.within(steady(partial(take, levels[len(done)]), _marked, busy))
-        if level is None:
-            untried = OUT_OF_TIME_UNTRIED
-            break
-        done.append(level)
-        wider = levels[len(done)] if len(done) < len(levels) else None
-        stop, untried = _stops(done, len(sample), wider)
-    curve = replace(curve, levels=tuple(done), unmeasured=untried)
-    between = midpoint(curve.eligible, key=_mbps)
-    if between is not None and between * 2 <= len(sample):
-        level = await deadline.within(steady(partial(take, between), _marked, busy))
-        done.extend([level] if level is not None else [])
-        curve = replace(curve, levels=tuple(sorted(done, key=lambda level: level.at_once)))
-    width = curve.best.at_once if curve.best is not None else 1
+    async def chosen_of(candidates: Sequence[int], held: int | None) -> choosing.Choice:
+        left = seconds_for(deadline, clock)
+        found = await deadline.within(
+            choosing.choose(
+                candidates,
+                work,
+                least_seconds=least_seconds,
+                seconds=left,
+                kept=held,
+                min_rounds=repeats,
+                busy=busy,
+                clock=clock,
+                sleep=sleep,
+            ),
+            grace=GRACE_SECONDS,
+        )
+        return found or choosing.Choice(None, choosing.OUT_OF_TIME)
+
+    choice, figures, rounds = await _first_then_wider(chosen_of, widths, kept)
+    curve, chosen = _settled_curve(curve, choice, figures, rounds, kept, totals, slow)
+    log.info("performance.selftest.storage_choice", storage=one.storage, **choice.as_dict())
+    width = chosen if any(level.at_once == chosen for level in curve.levels) else 1
     return replace(curve, small=await _small(walked.small, width, run_level, one, deadline))
+
+
+async def _first_then_wider(
+    chosen_of: Callable[[Sequence[int], int | None], Awaitable[choosing.Choice]],
+    widths: Sequence[int],
+    kept: int | None,
+) -> tuple[choosing.Choice, dict[int, choosing.Figure], int]:
+    """The narrow widths read in turns, and the wider ones next where the widest of them won: the
+    choice that stands, every width's figure, and the most rounds either read."""
+    first = widths[:STORAGE_FIRST_WIDTHS]
+    choice = await chosen_of(first, kept if kept in first else None)
+    figures = {fig.candidate: fig for fig in choice.figures}
+    rounds = choice.rounds
+    wider = widths[STORAGE_FIRST_WIDTHS - 1 :]
+    if choice.chosen == first[-1] and len(wider) > 1:
+        more = await chosen_of(wider, first[-1])
+        figures.update({fig.candidate: fig for fig in more.figures if fig.candidate != first[-1]})
+        if more.chosen is not None or more.standing:
+            choice = more
+        rounds = max(rounds, more.rounds)
+    return choice, figures, rounds
+
+
+def _settled_curve(
+    curve: StorageCurve,
+    choice: choosing.Choice,
+    figures: Mapping[int, choosing.Figure],
+    rounds: int,
+    kept: int | None,
+    totals: Mapping[int, list[float]],
+    slow: Mapping[int, StorageLevel],
+) -> tuple[StorageCurve, int]:
+    """The curve with its measured levels and the number chosen, or kept where it couldn't tell;
+    that number beside it."""
+    held = kept if kept is not None else CAREFUL_READS
+    chosen, sure = choice.settled(held, kept=kept is not None)
+    measured = tuple(
+        _storage_level(fig, totals.get(fig.candidate), slow.get(fig.candidate))
+        for _, fig in sorted(figures.items())
+        if fig.readings or fig.candidate in slow
+    )
+    untried = None
+    if choice.chosen is None:
+        untried = f"Sift couldn't tell for sure: {CANT_TELL.get(choice.why, choice.why)}."
+    settled = replace(
+        curve,
+        levels=measured,
+        chosen=chosen,
+        why=choice.why,
+        sure=sure,
+        rounds=rounds,
+        unmeasured=untried,
+    )
+    return settled, chosen
+
+
+def _storage_level(
+    figure: choosing.Figure, totals: list[float] | None, slow: StorageLevel | None
+) -> StorageLevel:
+    """A width read in turns as one level: its middle and spread, and its seconds, bytes and seeks
+    added up, from which a seek's cost is read."""
+    if slow is not None and not figure.readings:
+        return replace(slow, rate=slow.megabytes_per_second)
+    seconds, nbytes, seeks = totals or [0.0, 0.0, 0.0]
+    finite = math.isfinite(figure.half)
+    return StorageLevel(
+        at_once=figure.candidate,
+        seconds=seconds,
+        bytes_read=int(nbytes),
+        seeks=int(seeks),
+        low=figure.low if finite else None,
+        high=figure.high if finite else None,
+        busy=figure.discarded > 0,
+        rate=figure.middle,
+    )
 
 
 async def _small(
@@ -841,44 +710,6 @@ async def _small(
     return level
 
 
-async def _encode_level(
-    at_once: int,
-    *,
-    encode: Callable[..., Awaitable[bool]],
-    source: Path,
-    workspace: Path,
-    settings: Settings,
-    readings: _Readings,
-    repeats: int,
-) -> Level:
-    """Run `at_once` encodes together `repeats` times; the middle run, with the spread."""
-    runs: list[Level] = []
-    for _ in range(repeats):
-        readings.start()
-        started = time.monotonic()
-        finished = await asyncio.gather(
-            *(
-                encode(source, workspace, index, settings, THREADS_PER_ENCODE)
-                for index in range(at_once)
-            )
-        )
-        elapsed = time.monotonic() - started
-        lag, wait, behind = readings.since()
-        runs.append(
-            Level(
-                at_once=at_once,
-                seconds=elapsed,
-                finished=sum(1 for ok in finished if ok),
-                worst_lag_seconds=lag,
-                worst_wait_seconds=wait,
-                fell_behind=behind,
-            )
-        )
-    level = _kept(runs, key=lambda run: run.throughput)
-    log.info("performance.selftest.level", runs=len(runs), **level.as_dict())
-    return level
-
-
 def _unheard(_measurement: Measurement) -> None:
     return None
 
@@ -889,19 +720,43 @@ async def _read_storages(
     repeats: int,
     budget: Budget,
     say: Callable[[tuple[StorageCurve, ...]], None],
+    kept: Mapping[str, int] | None = None,
 ) -> tuple[StorageCurve, ...]:
     """Each storage in an equal part of the stage's time left; one it had no time for says so."""
     curves: list[StorageCurve] = []
     reading = budget.stage(STORAGE)
     for index, one in enumerate(storages):
         part = reading.part(len(storages) - index)
+        held = (kept or {}).get(one.storage)
         curve = await part.within(
-            measure_one(one, repeats=repeats, deadline=part), grace=GRACE_SECONDS
+            measure_one(one, repeats=repeats, deadline=part, kept=held), grace=GRACE_SECONDS
         )
         reading.cut = reading.cut or part.cut
         curves.append(curve or StorageCurve(one.storage, one.label, one.remote, failed=OUT_OF_TIME))
         say(tuple(curves))
     return tuple(curves)
+
+
+def _encode_level(figure: choosing.Figure, totals: list[float] | None) -> Level:
+    """An encode width read in turns as one level: its middle and spread, and what it ran."""
+    seconds, finished, lag, wait, behind = totals or [0.0, 0.0, 0.0, 0.0, 0.0]
+    finite = math.isfinite(figure.half)
+    return Level(
+        at_once=figure.candidate,
+        seconds=seconds,
+        finished=int(finished),
+        worst_lag_seconds=lag,
+        worst_wait_seconds=wait,
+        low=figure.low if finite else None,
+        high=figure.high if finite else None,
+        busy=figure.discarded > 0,
+        fell_behind=int(behind) + (1 if figure.unfit == FELL_BEHIND else 0),
+        per_second=figure.middle if figure.readings else None,
+    )
+
+
+FELL_BEHIND = "Sift fell behind"
+ENCODES_FAILED = "an encode failed"
 
 
 async def measure(
@@ -920,12 +775,20 @@ async def measure(
     measure_decoder: Callable[..., Awaitable[Decode | None]] | None = None,
     busy: Callable[[], bool] = others_busy,
     fell_behind: Callable[[], int] = lambda: 0,
-    with_midpoint: bool = True,
     budget: Budget | None = None,
+    kept: Measurement | None = None,
+    done: Measurement | None = None,
+    least_seconds: float = ENCODE_READING_SECONDS,
+    careful: int = CAREFUL_ENCODES,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> Measurement:
-    """Run the test and hand back what happened; never raises. `report` is handed each level as it
-    lands. The doublings, the midpoint, the decoder, each storage: each stage within `budget`."""
-    budget = budget or Budget()
+    """Run the test and hand back what happened; never raises. The encode widths read in turns
+    (`choosing`), the decoder, each storage: each stage within `budget`. A kept measurement's
+    sure choices change only on the same proof; where Sift can't tell, the kept or `careful`
+    number stays, not sure. `report` is handed what is known as each reading lands. `done` is
+    what a stopped run finished, carried on rather than measured again."""
+    budget = budget or Budget(clock=clock)
     say = report or _unheard
     encoding = budget.stage(ENCODING)
     try:
@@ -937,44 +800,167 @@ async def measure(
     if source is None:
         return Measurement(cores=cores, failed=OUT_OF_TIME)
 
-    take = partial(
-        _encode_level,
-        encode=encode or _encode_once,
-        source=source,
-        workspace=workspace,
-        settings=settings,
-        readings=_Readings(worst_lag, worst_wait, fell_behind),
-        repeats=repeats,
+    run = _EncodeRun(
+        encode or _encode_once,
+        source,
+        workspace,
+        settings,
+        _Readings(worst_lag, worst_wait, fell_behind),
+        clock,
+        cores,
+        say,
     )
-    done: list[Level] = []
-    for at_once in levels:
-        if cores_in_use(at_once) > cores * 2 and done:
-            break
-        level = await encoding.within(steady(partial(take, at_once), _marked, busy))
-        if level is None:
-            break
-        done.append(level)
-        say(Measurement(cores=cores, levels=tuple(done)))
-        if not done[-1].responsive:
-            break
-    between = midpoint([one for one in done if one.responsive and one.finished], key=_per_second)
-    if with_midpoint and between is not None and cores_in_use(between) <= cores * 2:
-        level = await encoding.within(steady(partial(take, between), _marked, busy))
-        done = sorted([*done, *([level] if level else [])], key=lambda one: one.at_once)
-    decode = await budget.stage(DECODER).within(
-        (measure_decoder or measure_decode)(source, settings, repeats=repeats)
+
+    if done is not None and done.why is not None and done.failed is None:
+        found = replace(done, storages=())
+        log.info("performance.selftest.carried_on", encodes=done.chosen)
+    else:
+        found = await _encodes(
+            run, levels, kept, careful, least_seconds, repeats, busy, sleep, encoding
+        )
+        if found.failed is not None:
+            return found
+    decode = found.decode
+    if decode is None:
+        decode = await budget.stage(DECODER).within(
+            (measure_decoder or measure_decode)(source, settings, repeats=repeats)
+        )
+    found = replace(found, decode=decode)
+    say(found)
+    return await _storage_stage(
+        found, storages, measure_one_storage, repeats, budget, say, kept, done
     )
-    say(Measurement(cores=cores, levels=tuple(done), decode=decode))
+
+
+async def _storage_stage(
+    found: Measurement,
+    storages: Sequence[StorageToMeasure],
+    measure_one_storage: Callable[..., Awaitable[StorageCurve]] | None,
+    repeats: int,
+    budget: Budget,
+    say: Callable[[Measurement], None],
+    kept: Measurement | None,
+    done: Measurement | None,
+) -> Measurement:
+    """The measurement with each storage read: a stopped run's finished curves carried on, a kept
+    one's chosen readers held."""
+    kept_reads = {
+        curve.storage: curve.chosen
+        for curve in (kept.storages if kept is not None else ())
+        if curve.why is not None and curve.chosen is not None
+    }
+    finished = {
+        curve.storage: curve
+        for curve in (done.storages if done is not None else ())
+        if curve.why is not None
+    }
     curves = await _read_storages(
-        storages,
+        [one for one in storages if one.storage not in finished],
         measure_one_storage or measure_storage,
         repeats,
         budget,
-        lambda read: say(
-            Measurement(cores=cores, levels=tuple(done), storages=read, decode=decode)
-        ),
+        lambda read: say(replace(found, storages=(*finished.values(), *read))),
+        kept_reads,
     )
-    return Measurement(cores=cores, levels=tuple(done), storages=curves, decode=decode)
+    return replace(found, storages=(*finished.values(), *curves))
+
+
+@dataclass
+class _EncodeRun:
+    """One encode width run as `choosing` asks for it, its totals kept and each reading said."""
+
+    run_one: Callable[..., Awaitable[bool]]
+    source: Path
+    workspace: Path
+    settings: Settings
+    readings: _Readings
+    clock: Callable[[], float]
+    cores: int
+    say: Callable[[Measurement], None]
+    totals: dict[int, list[float]] = field(default_factory=dict)
+    heard: dict[int, list[float]] = field(default_factory=dict)
+
+    async def work(self, at_once: int) -> tuple[float, float]:
+        self.readings.start()
+        started = self.clock()
+        finished = await asyncio.gather(
+            *(
+                self.run_one(self.source, self.workspace, index, self.settings, THREADS_PER_ENCODE)
+                for index in range(at_once)
+            )
+        )
+        lag, wait, behind = self.readings.since()
+        took = self.clock() - started
+        kept_totals = self.totals.setdefault(at_once, [0.0, 0.0, 0.0, 0.0, 0.0])
+        kept_totals[0] += took
+        kept_totals[1] += sum(1 for ok in finished if ok)
+        kept_totals[2] = max(kept_totals[2], lag)
+        kept_totals[3] = max(kept_totals[3], wait)
+        kept_totals[4] += behind
+        if not all(finished):
+            raise choosing.Unfit(ENCODES_FAILED)
+        if max(lag, wait) >= TOO_BUSY_SECONDS or behind:
+            raise choosing.Unfit(FELL_BEHIND)
+        return float(at_once), took
+
+    def landed(self, at_once: int, value: float) -> None:
+        self.heard.setdefault(at_once, []).append(value)
+        self.say(
+            Measurement(
+                cores=self.cores,
+                levels=tuple(
+                    _encode_level(choosing.Figure(width, tuple(values)), self.totals.get(width))
+                    for width, values in sorted(self.heard.items())
+                ),
+            )
+        )
+
+
+async def _encodes(
+    run: _EncodeRun,
+    levels: Sequence[int],
+    kept: Measurement | None,
+    careful: int,
+    least_seconds: float,
+    repeats: int,
+    busy: Callable[[], bool],
+    sleep: Callable[[float], Awaitable[None]],
+    encoding: Deadline,
+) -> Measurement:
+    """The encode widths read in turns, and the number chosen or kept."""
+    cores, clock, totals = run.cores, run.clock, run.totals
+    candidates = planned_levels(cores, levels)
+    held = kept.chosen if kept is not None and kept.why is not None else None
+    left = seconds_for(encoding, clock)
+    choice = await encoding.within(
+        choosing.choose(
+            candidates,
+            run.work,
+            least_seconds=least_seconds,
+            seconds=max(0.0, left),
+            kept=held,
+            min_rounds=repeats,
+            busy=busy,
+            clock=clock,
+            sleep=sleep,
+            heard=run.landed,
+            climb=ENCODE_CLIMB if len(candidates) > ENCODE_NEAR else None,
+            near=ENCODE_NEAR,
+        ),
+        grace=GRACE_SECONDS,
+    ) or choosing.Choice(None, choosing.OUT_OF_TIME)
+    log.info("performance.selftest.encode_choice", **choice.as_dict())
+    done = tuple(
+        _encode_level(fig, totals.get(fig.candidate))
+        for fig in choice.figures
+        if fig.readings or fig.unfit
+    )
+    if choice.why == choosing.NONE_FIT and not any(one.finished for one in done):
+        return Measurement(cores=cores, levels=done, failed="the video encoder couldn't be run")
+    chosen, sure = choice.settled(held if held is not None else careful, kept=held is not None)
+    return Measurement(
+        cores=cores, levels=done, chosen=chosen, why=choice.why, sure=sure, rounds=choice.rounds
+    )
 
 
 def _per_second(level: Level) -> float:

@@ -8,14 +8,14 @@ import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.media import Encoder
-from sift.slices.performance import measure_encoder, measure_models, selftest
+from sift.slices.performance import measure_encoder, measure_models, mixes, resources, selftest
 from sift.slices.performance import measure_together as mt
 from sift.slices.performance.measure_encoder import CardCurve, CardLevel
 from sift.slices.performance.measure_models import ModelCurve, ModelLevel
@@ -403,3 +403,71 @@ async def test_a_canceled_combined_run_ends_every_slot_at_once() -> None:
     with pytest.raises(asyncio.CancelledError):
         await measuring
     assert work.going == 0, "no encode outlives the run"
+
+
+# --- whole mixes ---------------------------------------------------------------------------------
+
+
+class Watched:
+    def start(self) -> None:
+        pass
+
+    def stop(self) -> resources.Use:
+        return resources.Use(processor=95.0)
+
+
+async def test_a_mix_counts_each_kind_and_what_was_full() -> None:
+    work = Counted()
+    clock = [0.0]
+
+    async def sleep(seconds: float) -> None:
+        clock[0] += seconds
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    mix = mixes.Mix(tasks=3, previews=1, reads=(("s", 2),))
+    quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)
+    counts, took, behind, use = await mt.run_mix(
+        cast(Any, work),
+        quiet,
+        mix,
+        5.0,
+        clock=lambda: clock[0],
+        sleep=sleep,
+        watch=cast(Any, Watched),
+    )
+    assert took == 5.0 and not behind and use.full() == (resources.PROCESSOR,)
+    assert counts["previews"] >= 1 and counts["encodes"] >= 1 and counts["read:s"] >= 2.0
+    assert "model:Faces" not in counts
+
+    lags = iter([0.0, 9.0])
+    late = mt.Readings(worst_lag=lambda: next(lags), worst_wait=lambda: 0.0)
+    _, _, behind, _ = await mt.run_mix(
+        cast(Any, Counted()),
+        late,
+        mix,
+        5.0,
+        clock=lambda: clock[0],
+        sleep=sleep,
+        watch=cast(Any, Watched),
+    )
+    assert behind, "the loop's lag rose past the bound during it"
+
+
+def test_the_plan_settles_on_the_mix_the_search_ended_on() -> None:
+    held = mt.Plan(tasks=8, previews=2, on_card=True, reads=(mt.Reads("s", "Films", 4),))
+    window = mt.Window(plan=held, seconds=60.0, done=10)
+    search = mixes.Search(
+        advised=mt.as_mix(held),
+        settled=mixes.Mix(tasks=10, previews=3, reads=(("s", 8),)),
+        tried=(
+            mixes.Tried(mt.as_mix(held), "", 1.0, full=(resources.PROCESSOR,), kept=True),
+            mixes.Tried(mixes.Mix(10, 2, reads=(("s", 4),)), "tasks 8 to 10", 1.1, kept=True),
+        ),
+    )
+    together = mt.Together(windows=(window,), search=search)
+    settled = together.settled
+    assert settled is not None and (settled.tasks, settled.previews) == (10, 3)
+    assert settled.reads[0].at_once == 8
+    said = " ".join(together.said())
+    assert "the CPU was full" in said and "Changing tasks 8 to 10 got more done" in said

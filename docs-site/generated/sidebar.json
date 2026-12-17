@@ -14,7 +14,8 @@
     "library/downloads",
     "library/hidden",
     "library/insights",
-    "library/recently-viewed"
+    "library/recently-viewed",
+    "library/swaps"
   ],
   "settings": [
     {

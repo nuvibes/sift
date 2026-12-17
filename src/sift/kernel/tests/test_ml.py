@@ -21,8 +21,9 @@ deleting its models can never reach another's.
 from __future__ import annotations
 
 import zipfile
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import patch
 
 import numpy as np
@@ -30,7 +31,7 @@ import pytest
 from blake3 import blake3
 
 from sift.kernel.config import Settings
-from sift.kernel.hardware import HardwareReport
+from sift.kernel.hardware import Card, HardwareReport
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session
 from sift.kernel.ml.child import DeviceQuestion
@@ -38,7 +39,9 @@ from sift.kernel.ml.runtime import (
     DEVICE_LABELS,
     DEVICES,
     MOST_DEVICE_THREADS,
+    DeviceLost,
     DeviceUnavailable,
+    OutOfMemory,
     Runner,
     device_refusal,
     resolve_provider,
@@ -181,9 +184,9 @@ def test_the_device_menu_and_the_table_of_what_drives_them_agree() -> None:
     makes it visible as a rule rather than as a line nobody reads.
     """
     assert len(DEVICES) == len(DEVICE_LABELS)
-    assert DEVICES[0] == "cpu"
+    assert DEVICES[:2] == ("auto", "cpu")
     for device in DEVICES:
-        assert device == "cpu" or why_unusable(device, [CUDA, CPU]) is None
+        assert why_unusable(device, [CUDA, "DmlExecutionProvider", CPU]) is None
 
 
 def test_choosing_a_device_this_installation_cannot_drive_is_REFUSED_AT_THE_SETTING() -> None:
@@ -569,10 +572,10 @@ class StubSession:
         return self.providers
 
     def get_inputs(self) -> list[Any]:
-        return [type("Input", (), {"name": "input"})()]
+        return [type("Input", (), {"name": "input", "shape": ["batch", 3]})()]
 
     def get_outputs(self) -> list[Any]:
-        return [type("Output", (), {"name": "output"})()]
+        return [type("Output", (), {"name": "output", "shape": ["batch", 2]})()]
 
     def run(self, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
         return [np.zeros((1, 2), dtype=np.float32)]
@@ -1142,3 +1145,502 @@ async def test_a_damaged_still_is_refused_to_every_pass_and_any_other_refusal_re
     said[0] = "the share stopped answering"
     async with reader.prepared("a", [_Pass(8), _Pass(16)]):
         assert pictures.held(target, filters="scale=8:8", pixel_format="rgb24") is None
+
+
+# --- Automatic, and AMD cards ----------------------------------------------------------------------
+
+DML = "DmlExecutionProvider"
+
+
+def amd_machine(*, cuda: bool = False, card: int | None = 1) -> HardwareReport:
+    """A machine whose probe found an AMD card of its own at DirectML device `card`."""
+    return HardwareReport(
+        cpu_count=8,
+        total_ram_bytes=8 << 30,
+        worker_concurrency=3,
+        cuda=cuda,
+        rocm=False,
+        transcode_encoders=(),
+        warnings=(),
+        dml_device=card,
+        dml_card="AMD test card" if card is not None else None,
+    )
+
+
+def test_automatic_takes_a_card_only_where_it_is_here_and_its_runtime_is() -> None:
+    """Automatic never asks for a download: a card with no runtime is the processor's work."""
+    assert runtime.settle("auto", machine(cuda=True), [CUDA, CPU]) == "nvidia"
+    assert runtime.settle("auto", machine(cuda=True), [CPU]) == "cpu"
+    assert runtime.settle("auto", machine(), [CUDA, CPU]) == "cpu"
+    assert runtime.settle("auto", amd_machine(), [DML, CPU]) == "amd"
+    assert runtime.settle("auto", amd_machine(), [CPU]) == "cpu"
+
+
+def test_a_built_in_chip_is_never_chosen_by_itself() -> None:
+    """The probe gives no DirectML device for a chip built into the processor, so Automatic has
+    nothing AMD to take even with the runtime installed."""
+    assert runtime.settle("auto", amd_machine(card=None), [DML, CPU]) == "cpu"
+
+
+def test_a_real_nvidia_card_comes_before_anything_else() -> None:
+    assert runtime.settle("auto", amd_machine(cuda=True), [DML, CUDA, CPU]) == "nvidia"
+
+
+def test_a_device_chosen_by_hand_is_kept_whatever_this_machine_has() -> None:
+    for chosen in ("cpu", "nvidia", "amd"):
+        assert runtime.settle(chosen, amd_machine(cuda=True), [DML, CUDA, CPU]) == chosen
+
+
+def test_automatic_is_never_refused_and_never_imports_the_runtime() -> None:
+    assert why_unusable("auto", []) is None
+    with patch.object(ml_child, "DEVICES", DeviceQuestion(lambda _s: pytest.fail("asked"))):
+        assert device_refusal("Recognition")("auto") is None
+    assert resolve_provider("auto", machine(), [CUDA, CPU]) == [CPU]
+    assert resolve_provider("auto", amd_machine(), [DML, CPU]) == [DML, CPU]
+
+
+def test_an_amd_card_missing_from_the_machine_fails_loudly() -> None:
+    with pytest.raises(DeviceUnavailable, match="an AMD GPU, and none is visible"):
+        resolve_provider("amd", amd_machine(card=None), [DML, CPU])
+
+
+def test_a_screen_says_gpu_with_the_cards_own_name() -> None:
+    nvidia = HardwareReport(
+        cpu_count=4,
+        total_ram_bytes=None,
+        worker_concurrency=3,
+        cuda=True,
+        rocm=False,
+        transcode_encoders=(),
+        warnings=(),
+        gpu_cards=(Card(name="NVIDIA Test Card", can_compute=True),),
+    )
+    assert runtime.runs_on_words("nvidia", nvidia) == "GPU: NVIDIA Test Card"
+    assert runtime.runs_on_words("amd", amd_machine()) == "GPU: AMD test card"
+    assert runtime.runs_on_words("amd", amd_machine(card=None)) == "GPU"
+    assert runtime.runs_on_words("cpu", nvidia) == "CPU"
+    assert runtime.card_name("cpu", nvidia) is None
+
+
+class DmlSession(StubSession):
+    """A session as DirectML opens one: given a provider with options, it reports the name."""
+
+    def get_providers(self) -> list[str]:
+        first: Any = self.providers[0]
+        return [first[0] if isinstance(first, tuple) else first, CPU]
+
+
+async def test_directml_is_given_its_adapter_and_the_options_it_needs(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Device 0 may be the chip built into the processor, so the card is named by number; and
+    DirectML takes neither a memory pattern nor parallel execution."""
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", DmlSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    weight = await _installed(tmp_path, store)
+
+    loaded = Runner(store, amd_machine(card=2), device="auto").load(weight)
+
+    assert loaded.device == "amd"
+    assert loaded.session.providers[0] == (DML, {"device_id": "2"})
+    assert loaded.session.options.enable_mem_pattern is False
+    assert loaded.session.options.execution_mode == onnxruntime.ExecutionMode.ORT_SEQUENTIAL
+
+
+async def test_automatic_with_nothing_to_drive_a_card_loads_on_the_processor(
+    tmp_path: Path, store: WeightStore, stub_runtime: None
+) -> None:
+    weight = await _installed(tmp_path, store)
+    loaded = Runner(store, machine(cuda=True), device="auto").load(weight)
+    assert loaded.device == "cpu"
+    assert loaded.session.options.intra_op_num_threads == 1
+
+
+def test_each_device_imports_its_own_build(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One process imports one build: an AMD card the DirectML one and nothing else does."""
+    from sift.kernel.ml import accel, dml
+
+    took: list[str] = []
+
+    def taking(build: str) -> Any:
+        def enable(_settings: Settings) -> bool:
+            took.append(build)
+            return False
+
+        return enable
+
+    monkeypatch.setattr(accel, "enable", taking("nvidia"))
+    monkeypatch.setattr(dml, "enable", taking("amd"))
+    for device in ("cpu", "nvidia", "amd", "auto"):
+        session.load_runtime(settings, device)
+    assert took == ["nvidia", "nvidia", "amd", "amd"]
+
+    took.clear()
+    monkeypatch.setattr(accel, "installed", lambda _s: True)
+    session.load_runtime(settings, "auto")
+    assert took == ["nvidia"]
+
+
+def test_the_directml_build_is_offered_once_it_is_installed(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.ml import dml
+
+    assert DML not in session.providers(settings)
+    monkeypatch.setattr(dml, "installed", lambda _s: True)
+    assert session.providers(settings)[0] == DML
+
+
+def test_a_device_names_a_card_only_where_the_probe_found_one() -> None:
+    assert runtime.present("cpu", machine())
+    assert not runtime.present("nvidia", machine())
+    assert runtime.present("amd", amd_machine())
+    assert not runtime.present("auto", amd_machine(cuda=True))
+
+
+async def test_a_features_part_of_the_press_counts_what_comes_down_and_what_is_here(
+    settings: Settings,
+) -> None:
+    from sift.kernel.ml import offers
+
+    packed = replace(make_weight(b"inside"), archive_member="m.onnx", archive_bytes=900)
+    plain = replace(make_weight(b"plain"), id="plain")
+    offer = offers.Offer(
+        key="probe", feature="Probe", purpose="", namespace="probe", weights=(packed, plain),
+        switch="probe.on", device_key="probe.device",
+    )  # fmt: skip
+    assert offer.download_bytes == 900 + plain.size_bytes
+    assert offer.missing(settings) == [packed, plain]
+    assert not offer.any_installed(settings)
+    folder = offer.store(settings).directory()
+    folder.mkdir(parents=True)
+    (folder / "another.onnx").write_bytes(b"x")
+    assert offer.any_installed(settings)
+
+    before = dict(offers._OFFERS)
+    try:
+        offers.register_offer(offer)
+        offers.register_offer(offer)
+        assert offers.offers().count(offer) == 1
+    finally:
+        offers._OFFERS.clear()
+        offers._OFFERS.update(before)
+
+
+class OneRowSession(DmlSession):
+    """A model that takes any number of rows and declares its answer as one."""
+
+    def get_outputs(self) -> list[Any]:
+        return [type("Output", (), {"name": "output", "shape": [1, 2]})()]
+
+
+async def _installed_bytes(
+    tmp_path: Path, store: WeightStore, payload: bytes, **declared: Any
+) -> Any:
+    source = tmp_path / "declared.onnx"
+    source.write_bytes(payload)
+    weight = replace(make_weight(payload), **declared)
+    await store.install_from_file(weight, source)
+    return weight
+
+
+async def test_a_declaration_published_wrongly_is_put_right_in_memory_for_directml_only(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file stays as published and verifies as such; DirectML is handed the corrected bytes,
+    and every other device the file itself."""
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", DmlSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    payload = b"head " + b"WRONG-SIZE" + b" tail" * 50
+    weight = await _installed_bytes(
+        tmp_path, store, payload, declared=b"WRONG-SIZE".hex(), corrected=b"RIGHT-SIZE".hex()
+    )
+
+    on_card = Runner(store, amd_machine(), device="amd").load(weight)
+    assert on_card.session.path == payload.replace(b"WRONG-SIZE", b"RIGHT-SIZE")
+    store.verify(weight)
+    assert store.path_of(weight).read_bytes() == payload
+
+    on_processor = Runner(store, amd_machine(), device="cpu").load(weight)
+    assert on_processor.session.path == str(store.path_of(weight))
+
+
+@pytest.mark.parametrize("payload", [b"nothing to correct here", b"WRONG-SIZE and WRONG-SIZE"])
+async def test_a_file_where_the_correction_is_not_there_exactly_once_is_refused_on_the_card(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch, payload: bytes
+) -> None:
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", DmlSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    weight = await _installed_bytes(
+        tmp_path, store, payload, declared=b"WRONG-SIZE".hex(), corrected=b"RIGHT-SIZE".hex()
+    )
+    with pytest.raises(DeviceUnavailable, match="not once"):
+        Runner(store, amd_machine(), device="amd").load(weight)
+
+
+async def test_a_model_that_says_it_answers_one_row_is_refused_on_directml_alone(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The general check, so a model Sift has no correction for (another recognizer) fails in
+    words on an AMD GPU, which Automatic turns into the CPU, instead of on its second face."""
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", OneRowSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    weight = await _installed(tmp_path, store)
+
+    with pytest.raises(DeviceUnavailable, match="says it answers one"):
+        Runner(store, amd_machine(), device="amd").load(weight)
+    assert Runner(store, amd_machine(), device="cpu").load(weight).device == "cpu"
+
+
+async def test_the_sizes_sift_always_feeds_are_fixed_before_a_directml_session_is_made(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import onnxruntime
+
+    fixed: list[tuple[str, int]] = []
+
+    class Options(onnxruntime.SessionOptions):  # type: ignore[misc]
+        def add_free_dimension_override_by_name(self, name: str, value: int) -> None:
+            fixed.append((name, value))
+
+    monkeypatch.setattr(onnxruntime, "SessionOptions", Options)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", DmlSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    payload = b"a model" * 100
+    weight = await _installed_bytes(
+        tmp_path, store, payload, fixed_sizes=("batch_size=1", "width=224")
+    )
+
+    Runner(store, amd_machine(), device="cpu").load(weight)
+    assert fixed == []
+    Runner(store, amd_machine(), device="amd").load(weight)
+    assert fixed == [("batch_size", 1), ("width", 224)]
+
+
+class NoRoomSession(StubSession):
+    """A card that has room for `room` rows and refuses more in the words a runtime uses."""
+
+    room = 2
+    said = "Failed to allocate memory for requested buffer of size 123"
+
+    def run(self, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
+        blob = np.asarray(feed["input"])
+        if len(blob) > NoRoomSession.room:
+            raise RuntimeError(NoRoomSession.said)
+        return [np.zeros((len(blob), 2), dtype=np.float32)]
+
+
+@pytest.mark.parametrize(
+    ("said", "rows", "lost"),
+    [
+        ("Failed to allocate memory for requested buffer of size 123", 4, False),
+        ("CUDA failure 2: out of memory", 4, False),
+        ("DML: E_OUTOFMEMORY 0x8007000E", 4, False),
+        ("Failed to allocate memory for requested buffer of size 123", 1, True),
+        ("out of memory: 0x887A0005 the device was removed", 4, True),
+        ("CUDA failure 999: unknown error", 4, True),
+    ],
+)
+async def test_a_group_refused_for_memory_is_not_a_lost_card_and_one_row_refused_is(
+    tmp_path: Path,
+    store: WeightStore,
+    monkeypatch: pytest.MonkeyPatch,
+    said: str,
+    rows: int,
+    lost: bool,
+) -> None:
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", NoRoomSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [CUDA, CPU])
+    monkeypatch.setattr(NoRoomSession, "said", said)
+    monkeypatch.setattr(NoRoomSession, "room", 0)
+    weight = await _installed(tmp_path, store)
+    runner = Runner(store, machine(cuda=True), device="nvidia")
+
+    with pytest.raises(DeviceLost if lost else OutOfMemory):
+        runner.run(runner.load(weight), np.zeros((rows, 3), np.float32))
+    assert (runner.broken is not None) is lost
+
+
+async def test_a_directml_group_the_card_cannot_run_for_memory_is_read_a_row_at_a_time(
+    tmp_path: Path,
+    store: WeightStore,
+    rows_session: type[RowsSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused(self: RowsSession, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
+        blob = np.asarray(feed["input"])
+        if self.rows == 8:
+            tried.append(len(blob))
+            raise RuntimeError("DML: E_OUTOFMEMORY 0x8007000E")
+        RowsSession.runs.append((self.rows, len(blob)))
+        return [blob[:, :2].astype(np.float32)]
+
+    tried: list[int] = []
+    monkeypatch.setattr(RowsSession, "run", refused)
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    runner = Runner(store, amd_machine(), device="amd")
+    loaded = runner.load(weight)
+    blob = np.arange(15, dtype=np.float32).reshape(5, 3)
+
+    answer = runner.run(loaded, blob)
+    runner.run(loaded, blob)
+
+    np.testing.assert_array_equal(answer[0], blob[:, :2])
+    assert rows_session.runs == [(1, 1)] * 10
+    assert rows_session.opened == [1, 8], "the group's session is not opened again"
+    assert tried == [8], "nor run again once it had no room"
+    assert runner.broken is None
+
+
+@pytest.mark.parametrize(
+    ("rows", "pad_from", "runs"),
+    [
+        (4, 2, [(4, 4), (4, 4), (4, 4)]),  # 11 rows: 4, 4, then 3 padded to 4
+        (4, 0, [(4, 4), (4, 4), (1, 1), (1, 1), (1, 1)]),  # never padded
+        (16, 12, [(1, 1)] * 11),  # 11 under the 12 it pads from
+        (1, 1, [(1, 1)] * 11),  # one at a time was measured best
+    ],
+)
+async def test_directml_reads_a_group_at_the_size_measured_on_this_machine(
+    tmp_path: Path,
+    store: WeightStore,
+    rows_session: type[RowsSession],
+    rows: int,
+    pad_from: int,
+    runs: list[tuple[int, int]],
+) -> None:
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    measured = replace(weight, group_rows=rows, pad_from=pad_from)
+    runner = Runner(store, amd_machine(), device="amd")
+    blob = np.arange(33, dtype=np.float32).reshape(11, 3)
+
+    answer = runner.run(runner.load(measured), blob)
+
+    np.testing.assert_array_equal(answer[0], blob[:, :2])
+    assert rows_session.runs == runs
+
+
+class RowsSession(DmlSession):
+    """A DirectML session that answers each row with its own numbers and notes every run as
+    (the rows its sizes were fixed at, the rows fed). Opening one fixed at 8 can be refused."""
+
+    runs: ClassVar[list[tuple[int, int]]] = []
+    opened: ClassVar[list[int]] = []
+    refuse_groups: ClassVar[bool] = False
+
+    def __init__(self, path: Any, options: Any, providers: list[Any], **kwargs: Any) -> None:
+        super().__init__(path, options, providers, **kwargs)
+        self.rows = int(getattr(options, "fixed", {}).get("batch_size", 0))
+        if self.rows == 8 and RowsSession.refuse_groups:
+            raise RuntimeError("not enough memory on the card")
+        RowsSession.opened.append(self.rows)
+
+    def run(self, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
+        blob = np.asarray(feed["input"])
+        assert self.rows in (0, len(blob)), "a fixed size was fed another number of rows"
+        RowsSession.runs.append((self.rows, len(blob)))
+        return [blob[:, :2].astype(np.float32)]
+
+
+@pytest.fixture
+def rows_session(monkeypatch: pytest.MonkeyPatch) -> type[RowsSession]:
+    import onnxruntime
+
+    class Options(onnxruntime.SessionOptions):  # type: ignore[misc]
+        def add_free_dimension_override_by_name(self, name: str, value: int) -> None:
+            self.fixed = {**getattr(self, "fixed", {}), name: value}
+
+    monkeypatch.setattr(onnxruntime, "SessionOptions", Options)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", RowsSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    monkeypatch.setattr(RowsSession, "runs", [])
+    monkeypatch.setattr(RowsSession, "opened", [])
+    monkeypatch.setattr(RowsSession, "refuse_groups", False)
+    return RowsSession
+
+
+@pytest.mark.parametrize(
+    ("rows", "runs"),
+    [
+        (2, [(1, 1)] * 2),
+        (3, [(1, 1)] * 3),
+        (4, [(8, 8)]),
+        (7, [(8, 8)]),
+        (8, [(8, 8)]),
+        (11, [(8, 8), (1, 1), (1, 1), (1, 1)]),
+        (13, [(8, 8), (8, 8)]),
+    ],
+)
+async def test_a_group_on_directml_is_padded_to_eight_from_four_rows_and_read_alone_below(
+    tmp_path: Path,
+    store: WeightStore,
+    rows_session: type[RowsSession],
+    rows: int,
+    runs: list[tuple[int, int]],
+) -> None:
+    """Eight rows cost 18.4 ms on a 7800 XT and one costs 5.0, so a group of 4 to 7 is padded and
+    3 or fewer go one at a time; the padding's answers never come back."""
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    runner = Runner(store, amd_machine(), device="amd")
+    blob = np.arange(rows * 3, dtype=np.float32).reshape(rows, 3)
+
+    answer = runner.run(runner.load(weight), blob)
+
+    assert rows_session.runs == runs
+    np.testing.assert_array_equal(answer[0], blob[:, :2])
+
+
+async def test_the_group_session_opens_once_on_the_first_group_and_only_on_directml(
+    tmp_path: Path, store: WeightStore, rows_session: type[RowsSession]
+) -> None:
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    runner = Runner(store, amd_machine(), device="amd")
+    loaded = runner.load(weight)
+    runner.run(loaded, np.zeros((1, 3), np.float32))
+    assert rows_session.opened == [1], "nothing more is opened before a group comes"
+
+    runner.run(loaded, np.zeros((5, 3), np.float32))
+    runner.run(loaded, np.zeros((6, 3), np.float32))
+    assert rows_session.opened == [1, 8]
+
+    elsewhere = Runner(store, amd_machine(), device="cpu")
+    elsewhere.run(elsewhere.load(weight), np.zeros((5, 3), np.float32))
+    assert rows_session.runs[-1] == (0, 5), "the processor reads the group as it comes"
+
+
+async def test_a_group_session_the_card_has_no_memory_for_leaves_the_pass_one_row_at_a_time(
+    tmp_path: Path, store: WeightStore, rows_session: type[RowsSession]
+) -> None:
+    rows_session.refuse_groups = True
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    runner = Runner(store, amd_machine(), device="amd")
+    loaded = runner.load(weight)
+
+    first = runner.run(loaded, np.ones((5, 3), np.float32))
+    runner.run(loaded, np.ones((6, 3), np.float32))
+
+    assert first[0].shape == (5, 2)
+    assert rows_session.runs == [(1, 1)] * 11
+    assert runner.broken is None

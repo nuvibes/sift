@@ -4,6 +4,8 @@ arrangement is part of its description, as the wrong one quietly matches nothing
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
@@ -24,6 +26,9 @@ pytestmark = pytest.mark.unit
 
 class InProcess:
     """Runs the describing step here, its model call answered by the test's own `run`."""
+
+    def group_size(self, weight: Weight) -> int:
+        return 8
 
     def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
         raise NotImplementedError
@@ -242,3 +247,39 @@ def test_a_description_survives_being_stored_and_read_back() -> None:
 
 def test_a_stored_description_is_four_bytes_a_number() -> None:
     assert len(recognize.pack((0.1, 0.2, 0.3))) == 12
+
+
+class ByShade(InProcess):
+    """A model whose answer for each face is its own shade, so a face given another's is seen;
+    the first run is held until released, so the faces asked meanwhile queue."""
+
+    def __init__(self) -> None:
+        self.blobs: list[np.ndarray] = []
+        self.release = threading.Event()
+        self.started = threading.Event()
+
+    def run(self, loaded: Loaded | None, blob: np.ndarray) -> list[np.ndarray]:
+        self.started.set()
+        self.release.wait(10)
+        self.blobs.append(blob)
+        shades = blob.reshape(len(blob), -1)[:, 0].astype(np.float32)
+        return [np.stack([shades + 2.0, np.ones(len(blob), np.float32)], axis=1)]
+
+
+async def test_faces_of_several_files_on_a_card_share_a_run_and_keep_their_own_answers() -> None:
+    runner = ByShade()
+    recognizer = Recognizer(runner, loaded_for("permissive"))  # type: ignore[arg-type]
+    first = asyncio.create_task(recognizer.describe([a_chip(1)]))
+    await asyncio.to_thread(runner.started.wait, 10)
+
+    files = [[a_chip(2), a_chip(3)], [a_chip(4)], [a_chip(5), a_chip(6), a_chip(7)]]
+    tasks = [asyncio.create_task(recognizer.describe(one)) for one in files]
+    await asyncio.sleep(0.05)
+    runner.release.set()
+    await first
+
+    def shade(one: Any) -> float:
+        return float(round(one.vector[0] / one.vector[1] - 2.0))
+
+    assert [[shade(one) for one in await task] for task in tasks] == [[2, 3], [4], [5, 6, 7]]
+    assert [len(blob) for blob in runner.blobs] == [1, 6]

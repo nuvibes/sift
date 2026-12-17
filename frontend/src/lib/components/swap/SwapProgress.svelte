@@ -38,11 +38,17 @@
 	import { elapsedWords, joined, rateWords, refusedWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
 	import { size, sizeOf } from '$lib/library/facts';
-	import { receivedWords, timeLeft, timeLeftBothWays, type SwapDirection } from './swap';
-	import type { Session } from './wire';
+	import {
+		isExchange,
+		receivedWords,
+		timeLeft,
+		timeLeftBothWays,
+		type SwapDirection,
+		type SwapSession
+	} from './swap';
 
 	interface Props {
-		session: Session;
+		session: SwapSession;
 		busy?: boolean;
 		onend: () => void;
 	}
@@ -71,7 +77,7 @@
 	);
 
 	/* An exchange is a swap that sends and receives, and says so. */
-	const noun = $derived(session.two_way ? 'exchange' : 'swap');
+	const noun = $derived(isExchange(session) ? 'exchange' : 'swap');
 	const files = $derived(
 		session.role === 'host'
 			? `${session.sent_files.toLocaleString()} of ${session.wanted_files.toLocaleString()} files sent`
@@ -139,7 +145,8 @@
 
 <Panel label="The {noun}">
 	{#if session.two_way}
-		{#each ways as way (way.heading)}
+		<!-- A swap one way from the guest to the host has its one direction only. -->
+		{#each ways.filter((way) => !session.only || way.direction) as way (way.heading)}
 			<section class="way">
 				<SectionHeading>{way.heading}</SectionHeading>
 				{#if way.direction?.moving}

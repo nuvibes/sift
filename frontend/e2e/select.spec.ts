@@ -29,7 +29,7 @@ async function openWall(page: Page) {
 	await expect(page.locator('.tile').first()).toBeVisible();
 }
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Sort by', exact: true });
+const trigger = (page: Page) => page.getByRole('combobox', { name: 'Sort by', exact: true });
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);

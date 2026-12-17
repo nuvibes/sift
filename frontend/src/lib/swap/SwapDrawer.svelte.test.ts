@@ -136,3 +136,23 @@ it('weighs one pick once and reads the tunnels once when it opens', async () => 
 		vi.useRealTimers();
 	}
 });
+
+it('can start a swap this side only receives in, which offers nothing picked', async () => {
+	vi.mocked(api.post).mockClear();
+	draw();
+	const press = (words: string) => {
+		const found = [...document.querySelectorAll<HTMLElement>('button, [role="tab"]')].find(
+			(one) => one.textContent?.trim() === words
+		);
+		expect(found, `no ${words}`).toBeDefined();
+		found?.click();
+		flushSync();
+	};
+	press('Receive');
+	press('Start the swap instead');
+	expect(document.body.textContent).toContain('Nothing of yours is offered.');
+	expect(document.querySelector('#swap-receive-folder'), 'no folder asked for').not.toBeNull();
+	expect(document.body.textContent).not.toContain('Share stash-box ids');
+	press('Join their swap instead');
+	expect(document.body.textContent).toContain('Paste the token');
+});

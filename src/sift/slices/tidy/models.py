@@ -51,6 +51,10 @@ class LeftoversView(Wire):
         default=False,
         description="Whether a task removing these is waiting or under way.",
     )
+    job: str | None = Field(
+        default=None,
+        description="The kind of task that removes these, to follow its progress; null for none.",
+    )
 
 
 class TidyView(Wire):

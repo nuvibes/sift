@@ -38,6 +38,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `DELETE /api/auth/users/{user_id}`: Delete User
 - `PUT /api/auth/users/{user_id}/disabled`: Set User Disabled
 - `POST /api/auth/users/{user_id}/invite`: Make Invite
+- `DELETE /api/auth/users/{user_id}/invite`: Cancel Invite
 - `POST /api/auth/users/{user_id}/password`: Reset User Password
 - `POST /api/auth/users/{user_id}/sign-out`: Sign Out User
 - `POST /api/auth/users/{user_id}/username`: Rename User
@@ -126,6 +127,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `POST /api/assets/delete`: Delete Several
 - `POST /api/assets/delete/check`: Check Delete
+- `POST /api/assets/delete/progress`: Delete Progress
 - `DELETE /api/assets/{asset_id}`: Delete Asset
 - `DELETE /api/folders/{folder_id}`: Delete Folder
 
@@ -434,6 +436,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/performance/accelerator/test`: Test Accelerator
 - `GET /api/performance/benchmark`: First Benchmark
 - `GET /api/performance/hardware`: Hardware
+- `GET /api/performance/models`: Read Models Offer
+- `POST /api/performance/models`: Fetch Every Model
 - `POST /api/performance/restart`: Restart Server
 - `GET /api/performance/runs/{run_id}/report`: Run Report
 - `GET /api/performance/self-test`: Result
@@ -443,6 +447,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/photo-sets`: List Photo Sets
 - `POST /api/photo-sets`: Create Photo Set
+- `POST /api/photo-sets/changes/{event_id}/undo`: Undo Photo Set Change
 - `GET /api/photo-sets/facets`: Photo Set Facets
 - `GET /api/photo-sets/{photo_set_id}`: Get Photo Set
 - `PUT /api/photo-sets/{photo_set_id}`: Rename Photo Set
@@ -517,6 +522,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/semantic/models/fetch`: Fetch Models
 - `POST /api/semantic/prepare`: Prepare
 - `GET /api/semantic/status`: Read Status
+- `POST /api/semantic/switch`: Start Switch
+- `DELETE /api/semantic/switch`: Stop Switch
+- `POST /api/semantic/switch/now`: Switch Now
 
 ## Settings
 
@@ -631,6 +639,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/swap/join`: Join Swap
 - `GET /api/swap/keep-out/{subject}/{local_id}`: Kept From Swaps
 - `PUT /api/swap/keep-out/{subject}/{local_id}`: Keep From Swaps
+- `GET /api/swap/partners`: Swap Partners
+- `PUT /api/swap/partners/{device}`: Name Swap Partner
+- `DELETE /api/swap/partners/{device}`: Forget Swap Partner
 - `GET /api/swap/people/{person_id}/held-faces`: Held Faces
 - `POST /api/swap/people/{person_id}/held-faces`: Add Held Faces
 - `GET /api/swap/receipts/{session_id}`: Swap Receipt
@@ -665,6 +676,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/tags`: List Tags
 - `POST /api/tags`: Create Tag
 - `GET /api/tags/facets`: Tag Facets
+- `POST /api/tags/renames/{event_id}/undo`: Undo Tag Rename
 - `GET /api/tags/{tag_id}`: Read Tag
 - `PUT /api/tags/{tag_id}`: Update Tag
 - `DELETE /api/tags/{tag_id}`: Delete Tag

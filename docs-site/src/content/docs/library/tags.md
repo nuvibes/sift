@@ -35,6 +35,7 @@ Each card shows the tag's cover, or its first letter on a color, with how many f
 
 Right-click a card, or select several, to open the menu. A tag can't carry a tag, so its menu has no Tag row:
 
+- **Add to filter**: opens Browse on the tag's files, keeping any filter you already have there. With several tags picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
 - **Add to favorites**: adds the tag to your Favorites, or **Remove from favorites** takes it off.
 - **Pin** or **Unpin**: keeps the tag at the top of the wall, or takes it off.
 - **Rating**: gives the tag stars.

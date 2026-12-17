@@ -49,6 +49,9 @@ BUSY_STEP_BACK_KEY = "performance.step_back_while_busy"
 #: Bounds workers and tool threads together (`kernel.budget`).
 STEP_BACK_SHARE_KEY = "performance.step_back_share"
 
+#: Whether Browse suggests the one press that downloads every model (`models_offer`).
+SUGGEST_MODELS_KEY = "performance.suggest_models"
+
 #: Below a tenth the pool is one worker, which the step back never goes under anyway.
 MIN_STEP_BACK_SHARE = 10
 
@@ -63,6 +66,17 @@ def register() -> None:
     _register_counts()
     _register_import_work()
     _register_step_back()
+    register_setting(
+        key=SUGGEST_MODELS_KEY,
+        scope="app",
+        default=True,
+        section="Performance",
+        label="Suggest downloading the models",
+        help=(
+            "On a new install, Browse suggests downloading the face, Smart Search and watermark "
+            "models with one button. Not now turns this off; the button stays here under Models."
+        ),
+    )
     # Retired into `tasks.faces.when`; the key stays as the name the import gate reads.
 
 

@@ -89,13 +89,16 @@ test('a People row ticked on a wall of files writes the id, and its chip still r
 	page
 }) => {
 	const id = '01HX00000000000000000000PB';
-	await page.route('**/api/assets/facets*', (route) => {
-		const facet = new URL(route.request().url()).searchParams.get('facet') ?? '';
-		const values = facet === 'people' ? [{ value: id, label: 'Bryn Calloway', count: 1 }] : [];
+	await page.route('**/api/assets/facets/columns*', (route) => {
+		const asked = new URL(route.request().url()).searchParams.getAll('facet');
+		const columns = asked.map((facet) => ({
+			facet,
+			values: facet === 'people' ? [{ value: id, label: 'Bryn Calloway', count: 1 }] : []
+		}));
 		return route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ facet, values })
+			body: JSON.stringify({ columns })
 		});
 	});
 	await page.route(`**/api/people/${id}`, (route) =>

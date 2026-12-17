@@ -1,7 +1,9 @@
 <script lang="ts">
 	/* Search by meaning: the switch, what it runs on, and the two jobs it can be asked to do. */
+	import { runsOn } from './runs-on.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import { ConfirmDialog, Problem, ProgressBar, SettingLink } from '$lib/components/common';
+	import { Button, ConfirmDialog, Problem, ProgressBar, SettingLink } from '$lib/components/common';
+	import { ApiError } from '$lib/api/client';
 	import {
 		fetchSettings,
 		refusalOf,
@@ -18,6 +20,9 @@
 		fetchSemanticModels,
 		removeSemanticIndex,
 		semanticStatus,
+		startSemanticSwitch,
+		stopSemanticSwitch,
+		switchSemanticNow,
 		type SemanticStatus
 	} from '$lib/search/semantic.svelte';
 	// The two runs are followed OUTSIDE this component.
@@ -35,18 +40,28 @@
 		type SubPage
 	} from './RecognitionPane.svelte';
 	import { filedUnder } from './drilldown.svelte';
-	import { COPY, DELETE_INDEX, SEARCHABLE, semanticStatusLine } from './Semantic.search';
-
-	const MODEL_KEY = 'semantic.model';
+	import {
+		COPY,
+		DELETE_INDEX,
+		SEARCHABLE,
+		semanticStatusLine,
+		switchClearing,
+		switchHeldBack,
+		switchOffer,
+		switchProgress
+	} from './Semantic.search';
 
 	/* Which settings belong on the More settings page, and the order they read in. */
-	const FIELDS = [MODEL_KEY, DEVICE_KEY];
+	const FIELDS = [DEVICE_KEY];
 
 	let entries = $state<Map<string, SettingEntry>>(new Map());
 	let enabled = $state(false);
 	let status = $state<SemanticStatus | null>(null);
 	let loadFailed = $state(false);
 	let removing = $state(false);
+	let switchingNow = $state(false);
+	let stoppingSwitch = $state(false);
+	let switchBusy = $state(false);
 	/* Describing the library is no button of this pane's. */
 	let generation = 0;
 
@@ -123,12 +138,31 @@
 		}
 	}
 
+	/* Moving the library to the new models: each press, then the status read again. Nothing here
+	 * starts by itself, and a library that leaves the offer alone is never asked again. */
+	async function pressSwitch(press: () => Promise<unknown>, failed: string) {
+		switchBusy = true;
+		try {
+			await press();
+			status = await semanticStatus();
+		} catch (error) {
+			// The server's own sentence where it gave one: "nothing to switch" says why.
+			toasts.show(error instanceof ApiError && error.detail ? error.detail : failed, {
+				tone: 'error'
+			});
+		} finally {
+			switchBusy = false;
+		}
+	}
+	const switchOver = $derived(enabled && status?.supported ? (status.switch ?? null) : null);
+	const switchGoing = $derived(switchOver?.under_way ? switchProgress(switchOver) : null);
+
 	/* Where Smart Search stands, in one line under the switch. */
 	const line = $derived(
 		semanticStatusLine(
 			status,
 			enabled,
-			status ? deviceWords(entries.get(DEVICE_KEY), status.device) : '',
+			status ? deviceWords(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.semantic) : '',
 			describing.status ? { done: describing.done, left: describing.left } : undefined
 		)
 	);
@@ -147,15 +181,20 @@
 		explainAbsentRows((key) =>
 			key === 'semantic.forget' && status !== null && status.indexed_frames === 0
 				? { because: NOTHING_TO_DELETE, near: 'semantic.status' }
-				: null
+				: key === 'semantic.switch' && status !== null && !status.switch
+					? { because: 'This library already uses the newest models.', near: 'semantic.status' }
+					: null
 		)
 	);
 
 	/* What is drawn only while it is on, for a link landing on it while it is off. */
 	const offRows = $derived(namesOf([...morePage.keys, 'semantic.more'], entries, SEARCHABLE));
+
+	/* What Automatic settled on, for the status line. */
+	void runsOn.read();
 </script>
 
-<!-- More settings: which models, what they run on, and downloading them again. -->
+<!-- More settings: what the models run on, and downloading them again. -->
 {#snippet moreSettings()}
 	<SettingGroup>
 		{#each FIELDS as key (key)}
@@ -260,9 +299,9 @@
 						<p>
 							{COPY.stopped(describing.left)}
 							{COPY.stoppedHow}
-							<SettingLink section="tasks" setting="tasks.smart-search.when"
-								>{COPY.stoppedWhere}</SettingLink
-							>.
+							<SettingLink section="tasks" setting="tasks.smart-search.when">
+								{COPY.stoppedWhere}
+							</SettingLink>.
 						</p>
 					{:else if describing.outcome}
 						<p>{describing.outcome}</p>
@@ -271,6 +310,37 @@
 			{/if}
 		{/snippet}
 		{#snippet rows()}
+			{#if switchOver && switchOver.reading !== switchOver.target}
+				<!-- The offer, or the pass under way: one row, the same place either way. -->
+				<ActionRow
+					id="semantic.switch"
+					label={COPY.switchOver.label}
+					help={switchOffer(switchOver)}
+					action={switchOver.under_way ? COPY.switchOver.now : COPY.switchOver.start}
+					busy={switchBusy}
+					onclick={() =>
+						switchOver?.under_way
+							? (switchingNow = true)
+							: void pressSwitch(startSemanticSwitch, COPY.switchOver.couldNotStart)}
+				>
+					{#if switchGoing}
+						{#if switchGoing.fraction !== null}
+							<ProgressBar value={switchGoing.fraction * 100} label={COPY.switchOver.bar} />
+						{/if}
+						<p class="status">{switchGoing.line}</p>
+						{#if switchOver.running_jobs === 0 && switchOver.held_back > 0}
+							<p>{switchHeldBack(switchOver.held_back)}</p>
+						{:else}
+							<p>{COPY.leave}</p>
+						{/if}
+						<Button size="small" tone="secondary" onclick={() => (stoppingSwitch = true)}>
+							{COPY.switchOver.stop}
+						</Button>
+					{/if}
+				</ActionRow>
+			{:else if switchOver && switchOver.clearing > 0}
+				<p>{switchClearing(switchOver.clearing)}</p>
+			{/if}
 			{#if enabled && status?.supported}
 				<ActionRow
 					id="semantic.more"
@@ -298,6 +368,22 @@
 		{/snippet}
 	</RecognitionPane>
 {/if}
+
+<ConfirmDialog
+	bind:open={switchingNow}
+	title="Switch to the new models now?"
+	consequence={`${COPY.switchOver.nowHelp} The old descriptions are deleted, so there's no going back.`}
+	confirmLabel={COPY.switchOver.now}
+	onconfirm={() => void pressSwitch(switchSemanticNow, COPY.switchOver.couldNotSwitch)}
+/>
+
+<ConfirmDialog
+	bind:open={stoppingSwitch}
+	title="Stop describing with the new models?"
+	consequence={COPY.switchOver.stopHelp}
+	confirmLabel={COPY.switchOver.stop}
+	onconfirm={() => void pressSwitch(stopSemanticSwitch, COPY.switchOver.couldNotStop)}
+/>
 
 <ConfirmDialog
 	bind:open={removing}

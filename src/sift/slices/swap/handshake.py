@@ -1,21 +1,53 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The hello and the code: who is on the other end of a swap, proved over the session's secret."""
+"""Who is on the other end of a swap, and the key every connection after the first is locked with.
+
+## Joining
+
+The first connection, locked by the token's secret, carries four frames and nothing else:
+
+1. the guest's commitment to everything it will put in the exchange: its device key, a nonce,
+   a one-time X25519 key and what it says about itself (`_commit`);
+2. the host's device key, nonce, one-time key and what it says about itself;
+3. the guest's three values, checked against the commitment, what it says, and its signature;
+4. the host's signature and the session's id.
+
+Each signature covers its side's role and the whole exchange (`_transcript`): the secret's digest,
+the commitment, both sides' keys, nonces, one-time keys and what each said. The code both screens
+show is read from that exchange, so a relay holding the token that sits between the two devices,
+with keys of its own on each side, shows each person a different code. Neither side can choose
+anything the code reads after it has seen the other's values: the guest is bound by its
+commitment, and the host gives all of its values before it sees the guest's. The session's id is
+in the host's signature only, never in the code.
+
+What a relay can do is try again: each joining that reaches the host's values is one more guess
+at a matching code. So each counts as a use of the token from the moment the host's values are
+sent, one at a time, and after `JOININGS_MOST` the session ends (`TRIED`). The session's key is
+the two one-time keys' shared value, salted with the secret and bound to the exchange
+(HKDF-SHA256): a relay that passed the frames through has no way to it, so it opens no stream.
+"""
 
 from __future__ import annotations
 
 import base64
+import json
+import os
+import struct
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from blake3 import blake3
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from sift.kernel.text import clean_stored_text
 from sift.slices.swap.device import (
     Device,
     device_id_of,
-    id_bytes,
 )
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
@@ -27,6 +59,17 @@ SWAP_SESSION = "swap_session"
 #: Silence from the other side for this long cuts the session off. See `session.py`.
 WATCHDOG_SECONDS = 10.0
 
+#: How long a session waits on the other side when all it hears is pings: a Sift that keeps the
+#: line open and does nothing else holds this side's listener and tunnel, and is let go. Time
+#: this side's own person takes (comparing the code, choosing what to take) is never counted.
+IDLE_SECONDS = 60 * 60
+
+#: How long past the last frame that moved something a side still landing what it received keeps
+#: the session alive: it says `busy` in place of a ping while it lands, and this side counts that,
+#: and only that, as the other side at work. A side that only ever says busy is let go once this
+#: is spent and the idle limit after it.
+BUSY_MOST = 24 * 60 * 60
+
 #: How often each side says it is still there, on the control connection.
 PING_SECONDS = 2.0
 
@@ -34,6 +77,11 @@ PING_SECONDS = 2.0
 STREAMS_START = 8
 STREAMS_CAP = 32
 RATE_WINDOW_SECONDS = 10.0
+
+#: The most connections the host holds that have not locked yet. Past it the one that has waited
+#: longest is dropped: a guest's connection locks in one round trip, so one held open without a key
+#: is the oldest. Room for every stream of both directions dialled in the same instant.
+UNLOCKED_CAP = 64
 
 #: How the climb is judged (`Ladder`): the trend (the middle rate of the last three windows) holds
 #: under nine tenths of the best, rises a twentieth over it and starts again a tenth over it; four
@@ -101,12 +149,22 @@ WRONG_DEVICE = "wrong device"
 EXPIRED = "expired"
 #: The guest's token had been used already: the host takes one hello, and this was a second.
 USED = "used"
+#: The token was tried by more joinings than `JOININGS_MOST`: each is a guess at the code.
+TRIED = "tried"
+#: The joinings one session takes, one at a time, each counted once the host's values are sent:
+#: room for a connection that drops half way, and few guesses for a relay.
+JOININGS_MOST = 8
 #: The host started a swap both ways and the guest's Sift cannot send back: an older one, whose
 #: hello does not say `both` (see "Both ways"). Nothing was offered either way.
 OLDER = "older"
 #: The disk the received files are written to is full: dialling again would fail the same way.
 DISK_FULL = "disk full"
+#: The other side speaks an older swap than this one, or a newer one: nothing was offered.
+THEIRS_OLDER = "theirs older"
+MINE_OLDER = "mine older"
 REASONS = (
+    THEIRS_OLDER,
+    MINE_OLDER,
     REASON_DONE,
     ENDED_BY_YOU,
     ENDED_BY_THEM,
@@ -115,6 +173,7 @@ REASONS = (
     WRONG_DEVICE,
     EXPIRED,
     USED,
+    TRIED,
     OLDER,
     DISK_FULL,
 )
@@ -128,7 +187,10 @@ _STATE_OF = {
     WRONG_DEVICE: "ended",
     EXPIRED: "ended",
     USED: "ended",
+    TRIED: "ended",
     OLDER: "ended",
+    THEIRS_OLDER: "ended",
+    MINE_OLDER: "ended",
     LOST: "failed",
     DISK_FULL: "failed",
 }
@@ -141,7 +203,15 @@ FAILED_WORDS = {
     REFUSED: "The codes didn't match, so nothing was sent.",
     WRONG_DEVICE: "A different device answered the token, so nothing was sent.",
     USED: "That token has been used already, so nothing was sent.",
+    TRIED: "The token was tried too often, so nothing was sent. Start a new swap.",
     OLDER: "Their Sift can't send files back, so nothing was sent.",
+    THEIRS_OLDER: (
+        "Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then "
+        "swap again."
+    ),
+    MINE_OLDER: (
+        "Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again."
+    ),
     DISK_FULL: (
         "This device ran out of disk space, so the swap stopped. Free some space, then swap again."
     ),
@@ -151,9 +221,15 @@ FAILED_WORDS = {
 _TELL = {ENDED_BY_YOU: "ended", REFUSED: "refused", DISK_FULL: "ended"}
 _HEARD = {"ended": ENDED_BY_THEM, "refused": REFUSED}
 
-_HELLO_CONTEXT = b"sift-swap-hello-1"
-_CODE_CONTEXT = b"sift-swap-code"
-_ROLES = ("host", "guest")
+#: The swap this Sift speaks: the joining exchange below and every frame after it. A first frame of
+#: another version is answered with this one, and each side ends saying which needs updating.
+PROTOCOL = 2
+
+_COMMIT_CONTEXT = b"sift-swap-commit-3"
+_TRANSCRIPT_CONTEXT = b"sift-swap-transcript-2"
+_SIGN_CONTEXT = b"sift-swap-sign-2"
+_CODE_CONTEXT = b"sift-swap-code-2"
+_KEY_CONTEXT = b"sift-swap-key-2"
 
 #: What the screens say when a swap cannot start. Each is shown as it is.
 NO_TUNNEL = (
@@ -178,6 +254,20 @@ PAUSED = (
 NO_FOLDER = "Choose a folder to put received files in."
 CHOOSE_FIRST = "Choose what to send them first."
 
+
+def no_room_words(folder: str | None) -> str:
+    """Take these refused for want of free space, naming the drive short of it."""
+    where = (
+        f'the disk the folder "{folder}" is on'
+        if folder
+        else "the disk Sift keeps received files on until they land"
+    )
+    return (
+        f"There isn't enough free space on {where} for these files. Take fewer, or free some "
+        "space, then try again."
+    )
+
+
 #: How long a Join or a Start waits to read its tunnel's addresses, its start included. Past it the
 #: join goes ahead unchecked, and the token says the server is unknown.
 EXIT_WAIT_SECONDS = 30.0
@@ -200,56 +290,108 @@ class SwapRefused(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Peer:
-    """The other side, as its hello proved it."""
+    """The other side, as the joining exchange proved it. Every field but `session` is covered by
+    both signatures (`_transcript`)."""
 
     device: str
     nonce: bytes
     session: str | None = None
-    #: The face model the other side uses, or None. Not signed: another model than the sender's has
-    #: the face pictures sent beside the facial fingerprints (`offer.FaceDescriptions`).
+    #: The face model the other side uses, or None: another model than the sender's has the face
+    #: pictures sent beside the facial fingerprints (`offer.FaceDescriptions`).
     model: str | None = None
-    #: Whether the guest takes a file in shares over several streams. Not signed: see `sending.py`.
+    #: Whether the guest takes a file in shares over several streams (`sending.py`).
     striped: bool = False
-    #: From a guest, that it can send back; from a host, that this session goes both ways. Not
-    #: signed: it decides only whether the guest is asked for an offer too (`host.py`).
+    #: From a guest, that it can send back; from a host, that this session goes both ways.
     both: bool = False
-    #: That this side takes a file's song in an offer. Not signed: see `Offer.as_sent`.
+    #: That this side takes a file's song in an offer (`Offer.as_sent`).
     songs: bool = False
-    #: That this side checks a file whole after its last piece (`pieces`). Not signed.
+    #: That this side checks a file whole after its last piece (`pieces`).
     once: bool = False
-    #: That this side takes how many confirmed faces an offered person has (`OfferedFaces`). Not
-    #: signed: see `Offer.as_sent`.
+    #: That this side takes how many confirmed faces an offered person has (`OfferedFaces`).
     counts: bool = False
+    #: From a host, that it only receives: it offers nothing, and the guest only sends.
+    receive: bool = False
 
 
-#: The longest face model name a hello may carry.
+@dataclass(frozen=True, slots=True)
+class Joined:
+    """Two devices joined: the other side, the code both screens show, and the session's key that
+    locks every connection after the joining one."""
+
+    peer: Peer
+    code: str
+    key: bytes = field(repr=False)
+
+
+class OtherVersion(ProtocolError):
+    """The other side speaks another version of the swap. `theirs` is the one it said."""
+
+    def __init__(self, theirs: int) -> None:
+        super().__init__("a swap of another version")
+        self.theirs = theirs
+
+    @property
+    def reason(self) -> str:
+        """Which side needs updating, as the row records it."""
+        return MINE_OLDER if self.theirs > PROTOCOL else THEIRS_OLDER
+
+
+def version_said(frame: Mapping[str, Any]) -> None:
+    """Refuse a first frame of another version, or this side's answer to one (`refused_version`)."""
+    if frame.get("refused") == "version":
+        theirs = frame.get("v")
+        raise OtherVersion(
+            theirs if isinstance(theirs, int) and not isinstance(theirs, bool) else 0
+        )
+    said = frame.get("v")
+    if not isinstance(said, int) or isinstance(said, bool):
+        raise ProtocolError("a first frame of no version")
+    if said != PROTOCOL:
+        raise OtherVersion(said)
+
+
+def refused_version() -> dict[str, Any]:
+    """What a host answers a first frame of another version with: the version it speaks."""
+    return {"refused": "version", "v": PROTOCOL}
+
+
+#: The longest face model name a side may say it uses.
 _MODEL_NAME = 128
 
+#: What a side may say about itself, beside its keys: each flag as 1, and the face model's name.
+_FLAGS = ("striped", "both", "songs", "once", "counts", "receive")
 
-def _hello_message(role: str, secret: bytes, nonce: bytes) -> bytes:
-    """What a hello's signature covers: the side, the session's secret (by digest) and the nonce.
-
-    The secret is what makes it this session's: a hello copied out of an earlier session, by a peer
-    who saw it there, carries a signature over a different secret and is refused here.
-    """
-    return _HELLO_CONTEXT + role.encode("ascii") + blake3(secret).digest() + nonce
+#: The longest session id the host may name.
+_SESSION_ID = 64
 
 
-def hello(
-    device: Device, role: str, secret: bytes, nonce: bytes, **extra: str | int
-) -> dict[str, Any]:
-    """This side's first frame: `{"v": 1, "device", "nonce", "key", "sig"}` and any extra fields."""
-    if role not in _ROLES or len(nonce) != 32:
-        raise ValueError("a hello is from the host or the guest, with a 32-byte nonce")
-    signature = device.signer.sign(_hello_message(role, secret, nonce))
-    return {
-        "v": 1,
-        "device": device.id,
-        "nonce": nonce.hex(),
-        "key": device.public.hex(),
-        "sig": signature.hex(),
-        **extra,
-    }
+def _says_bytes(says: Mapping[str, Any]) -> bytes:
+    """What a side says about itself, checked and written one way only, for the transcript."""
+    if not isinstance(says, Mapping) or len(says) > len(_FLAGS) + 1:
+        raise ProtocolError("a claim no Sift makes")
+    for name, value in says.items():
+        if name in _FLAGS:
+            if value != 1 or isinstance(value, bool):
+                raise ProtocolError("a flag other than 1")
+        elif name == "model":
+            if not isinstance(value, str) or not 0 < len(value) <= _MODEL_NAME:
+                raise ProtocolError("a face model of no name")
+        else:
+            raise ProtocolError("a claim no Sift makes")
+    return json.dumps(dict(says), sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+@dataclass(frozen=True, slots=True)
+class _Side:
+    public: bytes
+    nonce: bytes
+    exchange: bytes
+    says: bytes
+
+    def framed(self) -> bytes:
+        return (
+            self.public + self.nonce + self.exchange + struct.pack(">I", len(self.says)) + self.says
+        )
 
 
 def _hex(value: object, length: int) -> bytes:
@@ -261,49 +403,167 @@ def _hex(value: object, length: int) -> bytes:
         raise ProtocolError("a field that isn't hex") from error
 
 
-def read_hello(frame: Mapping[str, Any], role: str, secret: bytes) -> Peer:
-    """The other side's hello, checked: the version, that its id is its key's, that it signed THIS
-    session. `role` is the side it claims to be. Raises `ProtocolError`."""
-    if frame.get("v") != 1:
-        raise ProtocolError("a hello of another version")
+def _side_of(frame: Mapping[str, Any]) -> tuple[str, _Side, dict[str, Any]]:
+    """A side's device, keys and what it says, from its frame; its id must be its key's."""
     public = _hex(frame.get("key"), 32)
-    nonce = _hex(frame.get("nonce"), 32)
-    signature = _hex(frame.get("sig"), 64)
+    side = _Side(
+        public,
+        _hex(frame.get("nonce"), 32),
+        _hex(frame.get("x"), 32),
+        _says_bytes(frame.get("says", {})),
+    )
     device = frame.get("device")
     if not isinstance(device, str) or device != device_id_of(public):
-        raise ProtocolError("a hello whose device id isn't its key's")
+        raise ProtocolError("a side whose device id isn't its key's")
+    return device, side, dict(frame.get("says", {}))
+
+
+def _frame_of(device: Device, side: _Side, says: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "device": device.id,
+        "key": side.public.hex(),
+        "nonce": side.nonce.hex(),
+        "x": side.exchange.hex(),
+        "says": dict(says),
+    }
+
+
+def _commit(side: _Side) -> bytes:
+    """Everything the guest puts in the exchange (`_Side.framed`, the very bytes the transcript
+    reads), bound before it sees the host's: nothing of it, its face model included, can be chosen
+    afterwards to steer the code. A field added to a side later is covered without a change here."""
+    return blake3(_COMMIT_CONTEXT + side.framed()).digest()
+
+
+def _transcript(secret: bytes, commit: bytes, guest: _Side, host: _Side) -> bytes:
+    """Everything the exchange said, both sides', under the token's secret. Every part is of a
+    fixed length or carries its length, so it reads one way only."""
+    return blake3(
+        _TRANSCRIPT_CONTEXT + blake3(secret).digest() + commit + guest.framed() + host.framed()
+    ).digest()
+
+
+def _signed(role: str, digest: bytes, session: str = "") -> bytes:
+    named = session.encode("ascii")
+    return _SIGN_CONTEXT + role.encode("ascii") + digest + struct.pack(">H", len(named)) + named
+
+
+def _verify(public: bytes, signature: object, message: bytes) -> None:
     try:
-        Ed25519PublicKey.from_public_bytes(public).verify(
-            signature, _hello_message(role, secret, nonce)
-        )
+        Ed25519PublicKey.from_public_bytes(public).verify(_hex(signature, 64), message)
     except (InvalidSignature, ValueError) as error:
-        raise ProtocolError("a hello not signed for this session") from error
-    session = frame.get("session")
-    model = frame.get("model")
+        raise ProtocolError("a side not signed for this exchange") from error
+
+
+def _code(digest: bytes) -> str:
+    """The six characters both screens show, from the whole exchange."""
+    return base64.b32encode(blake3(_CODE_CONTEXT + digest).digest()).decode("ascii")[:CODE_LENGTH]
+
+
+def _session_key(mine: X25519PrivateKey, theirs: bytes, secret: bytes, digest: bytes) -> bytes:
+    try:
+        shared = mine.exchange(X25519PublicKey.from_public_bytes(theirs))
+    except ValueError as error:
+        raise ProtocolError("an exchange key of no use") from error
+    if shared == bytes(len(shared)):
+        raise ProtocolError("an exchange key of no use")
+    return HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=secret, info=_KEY_CONTEXT + digest
+    ).derive(shared)
+
+
+def _peer(device: str, side: _Side, says: Mapping[str, Any], session: str | None) -> Peer:
+    model = says.get("model")
     return Peer(
         device,
-        nonce,
-        session if isinstance(session, str) else None,
-        model if isinstance(model, str) and 0 < len(model) <= _MODEL_NAME else None,
-        frame.get("striped") == 1,
-        frame.get("both") == 1,
-        frame.get("songs") == 1,
-        frame.get("once") == 1,
-        frame.get("counts") == 1,
+        side.nonce,
+        session,
+        clean_stored_text(model)[:_MODEL_NAME] or None if isinstance(model, str) else None,
+        *(says.get(name) == 1 for name in _FLAGS),
     )
 
 
-def code_of(
-    secret: bytes, host_device: str, guest_device: str, host_nonce: bytes, guest_nonce: bytes
-) -> str:
-    """The six characters both screens show. Every input is fixed-length, so the concatenation
-    cannot be read two ways: the 32-byte secret, the two 20-byte ids, the two 32-byte nonces."""
-    material = (
-        _CODE_CONTEXT
-        + secret
-        + id_bytes(host_device)
-        + id_bytes(guest_device)
-        + host_nonce
-        + guest_nonce
-    )
-    return base64.b32encode(blake3(material).digest()).decode("ascii")[:CODE_LENGTH]
+def _mine(device: Device, says: Mapping[str, Any]) -> tuple[X25519PrivateKey, _Side]:
+    exchange = X25519PrivateKey.generate()
+    raw = exchange.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    return exchange, _Side(device.public, os.urandom(32), raw, _says_bytes(says))
+
+
+class GuestJoining:
+    """The guest's half of the joining exchange: its commitment, then, the host's values heard,
+    its own and its signature, then the host's signature checked."""
+
+    def __init__(self, device: Device, secret: bytes, says: Mapping[str, Any]) -> None:
+        self.device = device
+        self.secret = secret
+        self.says = dict(says)
+        self._exchange, self.side = _mine(device, self.says)
+        self.commit = _commit(self.side)
+        self.host_device: str | None = None
+        self._host: _Side | None = None
+        self._host_says: dict[str, Any] = {}
+        self._digest = b""
+
+    def opening(self) -> dict[str, Any]:
+        return {"v": PROTOCOL, "commit": self.commit.hex()}
+
+    def reveal(self, answer: Mapping[str, Any]) -> dict[str, Any]:
+        """The host's values read, and this side's, signed. Raises `ProtocolError`."""
+        version_said(answer)
+        self.host_device, self._host, self._host_says = _side_of(answer)
+        self._digest = _transcript(self.secret, self.commit, self.side, self._host)
+        signature = self.device.signer.sign(_signed("guest", self._digest))
+        return {**_frame_of(self.device, self.side, self.says), "sig": signature.hex()}
+
+    def finish(self, final: Mapping[str, Any]) -> Joined:
+        """The host's signature over the same exchange and the session it names."""
+        host = self._host
+        if host is None or self.host_device is None:
+            raise ProtocolError("an end before the exchange")
+        session = final.get("session")
+        if (
+            not isinstance(session, str)
+            or not 0 < len(session) <= _SESSION_ID
+            or not session.isascii()
+        ):
+            raise ProtocolError("a session of no name")
+        _verify(host.public, final.get("sig"), _signed("host", self._digest, session))
+        key = _session_key(self._exchange, host.exchange, self.secret, self._digest)
+        peer = _peer(self.host_device, host, self._host_says, session)
+        return Joined(peer, _code(self._digest), key)
+
+
+class HostJoining:
+    """The host's half: the guest's commitment taken, this side's values given, the guest's
+    checked against its commitment and its signature, and this side's signature with the
+    session's id."""
+
+    def __init__(
+        self, device: Device, secret: bytes, says: Mapping[str, Any], session_id: str
+    ) -> None:
+        self.device = device
+        self.secret = secret
+        self.says = dict(says)
+        self.session_id = session_id
+        self._exchange, self.side = _mine(device, self.says)
+        self._commit = b""
+
+    def answer(self, opening: Mapping[str, Any]) -> dict[str, Any]:
+        """Raises `OtherVersion` for another version, `ProtocolError` for anything else wrong."""
+        version_said(opening)
+        self._commit = _hex(opening.get("commit"), 32)
+        return {"v": PROTOCOL, **_frame_of(self.device, self.side, self.says)}
+
+    def check(self, reveal: Mapping[str, Any]) -> tuple[dict[str, Any], Joined]:
+        """The guest's values against its commitment, and its signature over the exchange."""
+        if not self._commit:
+            raise ProtocolError("values before a commitment")
+        device, guest, says = _side_of(reveal)
+        if _commit(guest) != self._commit:
+            raise ProtocolError("values other than the ones committed to")
+        digest = _transcript(self.secret, self._commit, guest, self.side)
+        _verify(guest.public, reveal.get("sig"), _signed("guest", digest))
+        key = _session_key(self._exchange, guest.exchange, self.secret, digest)
+        signature = self.device.signer.sign(_signed("host", digest, self.session_id))
+        final = {"sig": signature.hex(), "session": self.session_id}
+        return final, Joined(_peer(device, guest, says, None), _code(digest), key)

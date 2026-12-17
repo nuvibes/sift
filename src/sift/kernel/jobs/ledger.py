@@ -29,6 +29,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, Family
+from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_report import report_text as report_text
 from sift.kernel.jobs.ledger_store import (
     _CLOSE_INTERRUPTED,
@@ -104,19 +105,6 @@ RUN_GAP_SECONDS = time_left.BATCH_GAP_SECONDS
 #: The family of the job the current task is running, for the timing hook's stages. Set by the
 #: worker pool around the handler and read by `Ledger.stage`. None outside a job.
 CURRENT_FAMILY: ContextVar[Family | None] = ContextVar("sift_job_family", default=None)
-
-
-@dataclass
-class FileCount:
-    n: int = 0
-    bytes: int = 0
-    ms: float = 0.0
-
-
-@dataclass
-class StageCount:
-    n: int = 0
-    ms: float = 0.0
 
 
 @dataclass
@@ -268,6 +256,8 @@ class Ledger(RunReads, RowsSaid):
         # The same of the items finished with no read going beside them, across runs: what a
         # pass's items cost once the read ends. `_reading` is whether one was, at the last tick.
         self._priced_alone: dict[Key, deque[float]] = {}
+        #: How the items priced under each key were made (`time_left.made_with`).
+        self._made: dict[Key, frozenset[str]] = {}
         self._reading = False
         # When the numbers that decide the pace last moved, so an older pace is not quoted. None
         # (nothing seen to change in this process) leaves the whole kept history eligible.
@@ -364,6 +354,7 @@ class Ledger(RunReads, RowsSaid):
         arrived: int = 0,
         failed_with: str | None = None,
         noted: str | None = None,
+        made: frozenset[str] = frozenset(),
     ) -> None:
         """A job ended, about a file of the kind the handler said, or unknown.
 
@@ -397,6 +388,13 @@ class Ledger(RunReads, RowsSaid):
             )
             alone = run.family is not Family.SCAN and not self._reading
             for key in ((job_type, kind), (job_type, ANY_KIND)):
+                if made and self._made.get(key) != made:
+                    # Made another way than the items priced so far (another device or group
+                    # size): those prices no longer say what the next item costs.
+                    if key in self._made:
+                        self._priced.pop(key, None)
+                        self._priced_alone.pop(key, None)
+                    self._made[key] = made
                 for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
                     timed = kept.setdefault(key, deque(maxlen=PRICED_OVER))
                     timed.append(duration_ms / 1000 / units)
@@ -487,6 +485,7 @@ class Ledger(RunReads, RowsSaid):
             self._settings_changed_at = now
             self._priced.clear()
             self._priced_alone.clear()
+            self._made.clear()
             for one in self._throughput.values():
                 one.clear()
             log.info("ledger.settings_changed", at=now)

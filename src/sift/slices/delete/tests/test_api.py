@@ -229,6 +229,9 @@ def test_a_selection_is_ONE_request_and_the_answer_counts_what_went(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "moved": 0,
+        "in_use": 0,
+        "job_id": None,
     }
     # `sift` is still the default here as well as on the single route: a caller who forgets the
     # mode forgets a file, they do not delete one.
@@ -249,6 +252,9 @@ def test_the_same_id_twice_is_one_file_and_not_one_refusal(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "moved": 0,
+        "in_use": 0,
+        "job_id": None,
     }
 
 
@@ -572,3 +578,63 @@ def test_the_sheet_is_told_nothing_is_refused_for_an_ordinary_file(client: TestC
     asked = client.post("/api/assets/delete/check", json={"asset_ids": [AN_ASSET]})
 
     assert asked.json() == {"inside_archives": 0, "why": None}
+
+
+# --- a large selection, handed to a task ----------------------------------------------------------
+
+
+def _many_ids() -> list[str]:
+    return [AN_ASSET, *(f"01HX00000000000000000009{nth:02d}" for nth in range(20))]
+
+
+def test_a_large_selection_is_handed_to_a_task_and_followed_until_it_ends(
+    client: TestClient, library: Path
+) -> None:
+    """Past twenty files the press answers at once with the task; the follow says which went."""
+    sign_in(client, "admin")
+
+    answer = client.post("/api/assets/delete", json={"asset_ids": _many_ids(), "mode": "sift"})
+
+    assert answer.status_code == 200, answer.text
+    job_id = answer.json()["job_id"]
+    assert job_id and answer.json()["changed"] == 0
+    followed: dict[str, object] = {}
+    for _ in range(200):
+        followed = client.post(
+            "/api/assets/delete/progress", json={"job_id": job_id, "asset_ids": [AN_ASSET]}
+        ).json()
+        if followed["state"] in ("done", "failed", "canceled"):
+            break
+        asyncio.run(asyncio.sleep(0.05))
+    assert followed["state"] == "done"
+    assert followed["gone"] == [AN_ASSET]
+    assert followed["note"] == "Removed 1 file from Sift. They stay on disk."
+    assert (library / "clip.mp4").exists()
+
+
+def test_a_small_selection_is_carried_out_while_the_request_waits(
+    client: TestClient, library: Path
+) -> None:
+    sign_in(client, "admin")
+
+    answer = client.post("/api/assets/delete", json={"asset_ids": _many_ids()[:20], "mode": "sift"})
+
+    assert answer.json()["job_id"] is None
+    assert answer.json()["changed"] == 1
+
+
+def test_another_admins_delete_cannot_be_followed(client: TestClient, library: Path) -> None:
+    sign_in(client, "admin")
+    job_id = client.post(
+        "/api/assets/delete", json={"asset_ids": _many_ids(), "mode": "sift"}
+    ).json()["job_id"]
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    _, token, csrf = establish_session(
+        db_path, role="admin", username="another-admin", password="Trash-Test-Passw0rd!"
+    )
+    client.cookies.set(SESSION_COOKIE_NAME, token)
+    client.headers[CSRF_HEADER_NAME] = csrf
+
+    answer = client.post("/api/assets/delete/progress", json={"job_id": job_id})
+
+    assert answer.status_code == 404

@@ -13,13 +13,12 @@ import pytest
 import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.tunnels import TunnelError
+from sift.slices.swap import handshake as swap_handshake
 from sift.slices.swap import lock, transfer
 from sift.slices.swap import session as swap
-from sift.slices.swap.session import (
-    Chunk,
-    hello,
-    read_hello,
-)
+from sift.slices.swap.frames import Conn
+from sift.slices.swap.handshake import GuestJoining
+from sift.slices.swap.session import Chunk
 from sift.slices.swap.tests.test_session import (
     _ADDRESS,
     _PORT,
@@ -48,11 +47,11 @@ async def test_a_connection_that_cannot_lock_or_opens_with_no_hello_is_dropped_a
 ) -> None:
     async with _host_rig(tmp_path) as rig:
         with pytest.raises(lock.LockFailed):
-            await rig.dial(os.urandom(32))
-        chunk_first = await rig.dial()
+            await rig.dial_joining(os.urandom(32))
+        chunk_first = await rig.dial_joining()
         await chunk_first.send_chunk(0, 0, b"bytes before any hello")
         await _dropped(chunk_first)
-        neither = await rig.dial()
+        neither = await rig.dial_joining()
         await neither.send({"hi": 1})
         await _dropped(neither)
         row = await rig.sessions.row(rig.id)
@@ -68,8 +67,12 @@ async def test_a_connection_that_cannot_lock_or_opens_with_no_hello_is_dropped_a
 @_needs_psk
 async def test_a_hello_the_task_never_picks_up_ends_the_session_as_lost(tmp_path: Path) -> None:
     async with _host_rig(tmp_path, run=False, hello_wait=0.3) as rig:
-        conn = await rig.dial()
-        await conn.send(hello(_device(), "guest", rig.started.token.secret, os.urandom(32)))
+        assert rig.hoster.target is not None
+        secret = rig.started.token.secret
+        conn = Conn(
+            *await lock.dial("127.0.0.1", rig.hoster.target, None, lock.client_context(secret))
+        )
+        await conn.send(GuestJoining(_device(), secret, {}).opening())
 
         await _dropped(conn)
 
@@ -615,16 +618,13 @@ async def test_the_same_guest_joining_again_on_a_new_connection_closes_the_old_a
     """The guest dialled again before this side noticed the first connection go: the new one is
     the session's, the old one is closed, and the guest's end said on the new one ends it."""
     async with _host_rig(tmp_path) as rig:
-        me, secret = _device(), rig.started.token.secret
-        first = await rig.dial()
-        await first.send(hello(me, "guest", secret, os.urandom(32)))
-        assert isinstance(await first.read(WITHIN), dict)
-        await _until(rig.code)
+        first = await rig.join()
+        await first.send({"matched": 1})
+        await rig.sessions.answer_code(rig.id, True)
 
         again = await rig.dial()
-        await again.send(hello(me, "guest", secret, os.urandom(32)))
-        answer = await again.read(WITHIN)
-        assert isinstance(answer, dict) and read_hello(answer, "host", secret).session == rig.id
+        await again.send({"control": rig.session, "matched": 1})
+        assert await again.read(WITHIN) == {"joined": rig.id}
         with pytest.raises((asyncio.IncompleteReadError, OSError)):
             while True:
                 await first.read(WITHIN)
@@ -632,6 +632,47 @@ async def test_the_same_guest_joining_again_on_a_new_connection_closes_the_old_a
         await again.send({"end": "ended"})
         row = await rig.ended()
         assert row.end_reason == swap.ENDED_BY_THEM
+
+
+async def _hold_unlocked(
+    port: int, count: int
+) -> list[tuple[asyncio.StreamReader, asyncio.StreamWriter]]:
+    """Connections that never begin the lock, held open as one without the key would hold them."""
+    return [await asyncio.open_connection("127.0.0.1", port) for _ in range(count)]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_connections_held_open_without_the_key_are_capped_and_the_guest_still_gets_in(
+    tmp_path: Path,
+) -> None:
+    """The listener holds at most `UNLOCKED_CAP` connections that have not locked, dropping the
+    one that waited longest: a flood is bounded, and the guest's hello, 32 streams dialled
+    together and its hello again after a cut all lock with the cap full."""
+    async with _host_rig(tmp_path) as rig:
+        assert rig.hoster.target is not None
+        port, cap = rig.hoster.target, swap_handshake.UNLOCKED_CAP
+        held = await _hold_unlocked(port, cap + 8)
+        await _until(lambda: len(rig.live.unlocked) == cap)
+
+        first = await rig.join()
+        # Long before the lock's own time runs out: they went to make room.
+        for reader, _writer in held[:9]:
+            assert await asyncio.wait_for(reader.read(), 2.0) == b"", "the longest waiting go"
+
+        held += await _hold_unlocked(port, cap)
+        streams = await asyncio.gather(*(rig.dial() for _ in range(swap_handshake.STREAMS_CAP)))
+        assert len(streams) == swap_handshake.STREAMS_CAP
+
+        await first.send({"matched": 1})
+        await rig.sessions.answer_code(rig.id, True)
+        held += await _hold_unlocked(port, cap)
+        again = await rig.dial()
+        await again.send({"control": rig.session, "matched": 1})
+        assert await again.read(WITHIN) == {"joined": rig.id}
+        assert len(rig.live.unlocked) <= cap
+        for _reader, writer in held:
+            writer.close()
 
 
 @pytest.mark.integration
@@ -733,3 +774,145 @@ async def test_a_full_disk_on_a_stream_carrying_the_guests_files_ends_the_swap()
     await host._stream_in(cast(Any, object()), {"session": "session-1"}, task)
 
     assert ended == [swap.DISK_FULL]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_again(
+    tmp_path: Path,
+) -> None:
+    """Once the two have joined, the token's secret locks nothing, under either name; and the
+    session's own key joins again only once both people have said the code matches."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        control = await rig.join()
+        secret = rig.started.token.secret
+        with pytest.raises(lock.LockFailed):
+            await rig.dial_joining()
+        with pytest.raises(lock.LockFailed):
+            await rig.dial(secret)
+
+        # Joining again before both have compared the code is refused.
+        early = await rig.dial()
+        await early.send({"control": rig.session})
+        assert await early.read(WITHIN) == {"refused": "unmatched"}, "neither has said it"
+        await rig.sessions.answer_code(rig.id, True)
+        early = await rig.dial()
+        await early.send({"control": rig.session})
+        assert await early.read(WITHIN) == {"refused": "unmatched"}, "the guest has not said it"
+
+        # A stream before the offer is answered opens nothing either.
+        stream = await rig.dial()
+        await stream.send({"stream": 0, "session": rig.session})
+        await _dropped(stream)
+
+        await control.send({"matched": 1})
+        await _until(lambda: rig.live.peer_matched.done())
+        again = await rig.dial()
+        await again.send({"control": rig.session})
+        assert await again.read(WITHIN) == {"joined": rig.id}
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_the_offer_waits_for_both_people_to_say_the_code_matches(tmp_path: Path) -> None:
+    """Nothing about the library is named until both have compared the code: the host's They
+    match alone sends nothing, and the guest's word releases it."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        control = await rig.join()
+        await rig.sessions.answer_code(rig.id, True)
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(_read_until(control, "offer"), 0.5)
+        assert rig.live.offer is None
+        await control.send({"matched": 1})
+        offer = await _read_until(control, "offer")
+        assert [one["key"] for one in offer["offer"]["files"]] == ["a"]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_connection_holds_little_until_it_locks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limits: list[object] = []
+    real = swap.HostSession.on_connection
+
+    async def seen(self: Any, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        limits.append(getattr(reader, "_limit", None))
+        await real(self, reader, writer)
+
+    monkeypatch.setattr(swap.HostSession, "on_connection", seen)
+    async with _host_rig(tmp_path) as rig:
+        await rig.join()
+    assert limits and set(limits) == {lock.UNLOCKED_BUFFER}
+
+
+async def _guess(rig: Any) -> dict[str, Any]:
+    """A joining that stops once it has the host's values: enough for a guess at the code."""
+    conn = await rig.dial_joining()
+    guest = GuestJoining(_device(), rig.started.token.secret, {})
+    await conn.send(guest.opening())
+    said = await conn.read(WITHIN)
+    conn.close()
+    assert isinstance(said, dict)
+    return said
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_token_tried_by_too_many_joinings_ends_the_swap(tmp_path: Path) -> None:
+    """Each joining that reached the host's values is a guess at the code. The eighth is still
+    answered, for a connection that drops half way; the ninth ends the swap with words."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        for _ in range(swap_handshake.JOININGS_MOST):
+            assert "nonce" in await _guess(rig)
+        assert await _guess(rig) == {"refused": swap_handshake.TRIED}
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("ended", swap_handshake.TRIED)
+        assert "tried too often" in swap_handshake.FAILED_WORDS[swap_handshake.TRIED]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_joinings_are_taken_one_at_a_time(tmp_path: Path) -> None:
+    """A second joining while one is under way is refused: two side by side would be two guesses
+    in the time of one. The first, taken, goes on to join."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        secret = rig.started.token.secret
+        first = await rig.dial_joining()
+        guest = GuestJoining(_device(), secret, {})
+        await first.send(guest.opening())
+        answer = await first.read(WITHIN)
+        assert isinstance(answer, dict)
+        second = await rig.dial_joining()
+        await second.send(GuestJoining(_device(), secret, {}).opening())
+        assert await second.read(WITHIN) == {"refused": "busy"}
+        await first.send(guest.reveal(answer))
+        final = await first.read(WITHIN)
+        assert isinstance(final, dict)
+        joined = guest.finish(final)
+        assert joined.peer.session == rig.id
+        assert rig.live.joinings == 1
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_device_is_remembered_only_once_both_people_said_the_code_matches(
+    tmp_path: Path,
+) -> None:
+    """Joined is not met: the token alone keeps nothing. This side's They match alone keeps
+    nothing either; the other's word as well keeps the device, by its id and nothing else."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        control = await rig.join()
+        await rig.sessions.answer_code(rig.id, True)
+        await asyncio.sleep(0.2)
+        assert await rig.sessions.store.partners() == []
+        await control.send({"matched": 1})
+        await _until(lambda: rig.live.peer_matched.done())
+        for _ in range(50):
+            kept = await rig.sessions.store.partners()
+            if kept:
+                break
+            await asyncio.sleep(0.05)
+        assert [(row["device"], row["name"], row["swaps"]) for row in kept] == [
+            (rig.live.peer, None, 1)
+        ]

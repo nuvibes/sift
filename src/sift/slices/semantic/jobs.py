@@ -22,8 +22,104 @@ SEMANTIC_FORGET = "semantic_forget"
 #: The tile pass: HEIF stills described from one tile, described again from the whole picture.
 SEMANTIC_WHOLE_PICTURE = "semantic_whole_picture"
 
+#: The switch-over to the set every device runs: the walk that hands out one job a file, each
+#: file's job, the look once they stop landing that switches, and the clearing of a set no
+#: longer kept.
+SEMANTIC_SWITCH = "semantic_switch"
+SEMANTIC_DESCRIBE_BESIDE = "semantic_describe_beside"
+SEMANTIC_SWITCH_CHECK = "semantic_switch_check"
+SEMANTIC_CLEAR = "semantic_clear"
+
+#: Files handed out per write of the walk.
+SWITCH_PAGE = 500
+
+#: How many times the walk goes over the library again when files are still waiting once its
+#: jobs are done: each walk hands out what landed or was read during the one before. Past the
+#: last, what still waits (a file whose job failed) is said on the pane beside Switch now.
+SWITCH_WALKS = 3
+
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
 _PROGRESS_TICK = 1.0
+
+
+async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
+    """Hand out one job per file the set written beside has still to describe, a page a write."""
+    walk = service.walked()
+    after = ""
+    handed = 0
+    while True:
+        await context.raise_if_canceled()
+        page, after, done = await service.beside_page(after=after, limit=SWITCH_PAGE)
+        if page:
+            await context.enqueue_children(
+                SEMANTIC_DESCRIBE_BESIDE,
+                [{"asset_id": asset_id} for asset_id in page],
+                priority=context.job.priority,
+            )
+            handed += len(page)
+        if done:
+            break
+    await context.set_progress(1.0)
+    log.info("semantic.switch.walked", files=handed, walk=walk)
+    if not handed:
+        # Nothing to hand out: decided here, as no file's job will ask.
+        await _conclude(context, service=service)
+        return
+    await context.set_note(f"{handed:,} files handed out to describe with the new models.")
+    # Asked once the files stop landing; each file's job asks again as it finishes.
+    await context.queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK)
+
+
+async def describe_beside(context: JobContext, *, service: SemanticService) -> None:
+    """Describe one file with the set a switch-over writes; then ask whether it is done."""
+    asset_id = str(context.payload["asset_id"])
+    frames = await service.describe_beside(asset_id)
+    await context.queue.settle_into([SEMANTIC_SWITCH_CHECK])
+    await context.set_progress(1.0)
+    log.info("semantic.described_beside", asset_id=asset_id, frames=frames)
+
+
+async def switch_check(context: JobContext, *, service: SemanticService) -> None:
+    """Once the switch-over's files stop landing: switch when nothing is left to describe, walk
+    again when files arrived meanwhile, and leave it to Switch now past the last walk."""
+    await context.set_progress(1.0)
+    if await context.queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH):
+        # A job still to finish, or paused, asks again as it finishes.
+        return
+    await _conclude(context, service=service)
+
+
+async def _conclude(context: JobContext, *, service: SemanticService) -> None:
+    if (await service.library_set()).beside is None:
+        return
+    if not await service.held_back():
+        await service.switch_now()
+        await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
+        await context.set_note("Every file was described with the new models, so Sift switched.")
+        return
+    if service.walks < SWITCH_WALKS:
+        await context.queue.enqueue(SEMANTIC_SWITCH, {}, dedupe=True)
+        return
+    held = await service.held_back()
+    await context.set_note(
+        f"{held:,} {'file' if held == 1 else 'files'} Smart Search finds now couldn't be "
+        "described with the new models. They may be on a drive that isn't connected."
+    )
+
+
+async def clear(context: JobContext, *, service: SemanticService) -> None:
+    """Clear what no set kept holds, a batch a write, timing the longest hold."""
+    if not await service.clearing_owed():
+        await context.set_progress(1.0)
+        return
+    longest = [0.0]
+
+    def written(seconds: float) -> None:
+        longest[0] = max(longest[0], seconds)
+
+    frames = await service.clear_unkept(written=written)
+    await context.set_progress(1.0)
+    log.info("semantic.cleared", frames=frames, longest_write_ms=round(longest[0] * 1000, 1))
 
 
 async def describe(
@@ -155,6 +251,32 @@ def register_handlers(
         SEMANTIC_FORGET,
         lambda context: forget(context, service=service),
         name="Deleting the Smart Search index",
+        alone=True,
+    )
+    register_handler(
+        SEMANTIC_SWITCH,
+        lambda context: switch_walk(context, service=service),
+        name="Checking what to describe with the new Smart Search models",
+        family=Family.SEMANTIC,
+        alone=True,
+    )
+    register_handler(
+        SEMANTIC_DESCRIBE_BESIDE,
+        lambda context: describe_beside(context, service=service),
+        name="Describing with the new Smart Search models",
+        family=Family.SEMANTIC,
+        counts="files described with the new Smart Search models",
+    )
+    register_handler(
+        SEMANTIC_SWITCH_CHECK,
+        lambda context: switch_check(context, service=service),
+        name="Checking whether Smart Search can switch to the new models",
+        alone=True,
+    )
+    register_handler(
+        SEMANTIC_CLEAR,
+        lambda context: clear(context, service=service),
+        name="Clearing the old Smart Search descriptions",
         alone=True,
     )
 

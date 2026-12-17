@@ -368,7 +368,7 @@ class Pipeline:
         picked = [
             await asyncio.to_thread(self._pick, looks_of_run, tally) for looks_of_run in looks
         ]
-        described = await asyncio.to_thread(self._describe_all, picked)
+        described = await self._describe_all(picked)
         segments = [_segment(run, faces) for run, faces in zip(linker.runs, described, strict=True)]
         spent.describing += time.monotonic() - mark
         merged = tracking.merge([item for item in segments if item is not None])
@@ -478,15 +478,18 @@ class Pipeline:
         tally.turned_kept += len(turned)
         return turned
 
-    def _describe_all(self, picked: list[list[_Picked]]) -> list[list[Described]]:
-        """Every kept face of the file described: in one run of the model on a card, where a batch
-        costs a third of one run per face, and one face at a time on the processor, where it does
-        not. Runs in a thread; boxes come back in the reduced frame's pixels."""
+    async def _describe_all(self, picked: list[list[_Picked]]) -> list[list[Described]]:
+        """Every kept face of the file described: on a card in runs shared with other files'
+        faces (`Recognizer.describe`), where a batch costs a third of one run per face, and one
+        face at a time on the processor, where it does not. Boxes come back in the reduced
+        frame's pixels."""
         chips = [aligned.chip for faces in picked for _, _, aligned, _ in faces]
-        if self._batched and len(chips) > 1:
-            descriptions = iter(self._recognizer.embed_many(chips))
+        if self._batched:
+            descriptions = iter(await self._recognizer.describe(chips))
         else:
-            descriptions = iter([self._recognizer.embed(chip) for chip in chips])
+            descriptions = iter(
+                await asyncio.to_thread(lambda: [self._recognizer.embed(chip) for chip in chips])
+            )
         return [
             [
                 self._described(look, sharpened, aligned, refined, next(descriptions))

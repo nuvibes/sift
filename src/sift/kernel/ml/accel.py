@@ -211,18 +211,43 @@ async def install(
     session_factory: SessionFactory | None = None,
 ) -> bool:
     """Fetch and verify every package, then unpack; True when done, False when stopped."""
-    root = directory(settings)
+    return await install_set(
+        directory(settings),
+        WHEELS,
+        pin=PIN,
+        progress=progress,
+        session_factory=session_factory,
+    )
+
+
+async def install_set(
+    root: Path,
+    wheels: tuple[Wheel, ...],
+    *,
+    pin: str,
+    progress: Progress | None = None,
+    session_factory: SessionFactory | None = None,
+) -> bool:
+    """One pinned set into `root`: each package fetched and its digest checked, then all
+    unpacked and the marker written last; True when done, False when stopped."""
+    unpinned = [wheel.name for wheel in wheels if not _pinned(wheel)]
+    if unpinned:
+        raise AccelError(
+            f"The {', '.join(unpinned)} package has no checked digest in this version of Sift, "
+            "so it isn't downloaded. Nothing was installed."
+        )
+    total_bytes = sum(wheel.size_bytes for wheel in wheels)
     parts = root / _PARTS
     await asyncio.to_thread(parts.mkdir, parents=True, exist_ok=True)
 
     done = 0
     files: list[tuple[Wheel, Path]] = []
-    for wheel in WHEELS:
+    for wheel in wheels:
         target = parts / f"{wheel.name}-{wheel.version}.whl"
         already = done
 
         def onward(received: int, _total: int, *, base: int = already) -> bool:
-            return True if progress is None else progress(base + received, TOTAL_BYTES)
+            return True if progress is None else progress(base + received, total_bytes)
 
         if not await asyncio.to_thread(_matches, target, wheel.digest):
             try:
@@ -245,20 +270,29 @@ async def install(
                 )
         done += wheel.size_bytes
         files.append((wheel, target))
-        if progress is not None and not progress(done, TOTAL_BYTES):
+        if progress is not None and not progress(done, total_bytes):
             return False
 
     await asyncio.to_thread(_unpack_all, root, files)
     await asyncio.to_thread(shutil.rmtree, parts, True)
     await asyncio.to_thread(
         (root / _MARKER).write_text,
-        json.dumps({"pin": PIN, "packages": {w.name: w.version for w in WHEELS}}, indent=2),
+        json.dumps({"pin": pin, "packages": {w.name: w.version for w in wheels}}, indent=2),
         "utf-8",
     )
     # The kept answer about which devices work is now stale.
     forget_devices()
-    log.info("ml.accel.installed", pin=PIN, bytes=TOTAL_BYTES)
+    log.info("ml.accel.installed", pin=pin, bytes=total_bytes)
     return True
+
+
+#: A digest is 64 hexadecimal characters; anything else is a pin nobody has filled in.
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def _pinned(wheel: Wheel) -> bool:
+    """Whether a package's digest is written down, so what arrives can be checked against it."""
+    return bool(_DIGEST.fullmatch(wheel.digest)) and wheel.size_bytes > 0
 
 
 def remove(settings: Settings) -> None:
@@ -345,6 +379,11 @@ async def works(settings: Settings) -> str | None:
         return "The graphics-card runtime is not installed."
 
     argv = [sys.executable, "-I", "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
+    return await prove(argv, pin=PIN)
+
+
+async def prove(argv: list[str], *, pin: str) -> str | None:
+    """Run a proof in a process of its own; None when it ran a model, else the reason it gave."""
     try:
         # The limit covers starting the proof too.
         finished = await asyncio.wait_for(
@@ -358,7 +397,7 @@ async def works(settings: Settings) -> str | None:
             f"responding, and restarting the computer is what clears it. ({why})"
         )
     if finished.returncode == 0:
-        log.info("ml.accel.proved", pin=PIN)
+        log.info("ml.accel.proved", pin=pin)
         return None
     # A failing runtime writes pages first; the sentence a person needs is at the end.
     said = _readable(finished.stderr or finished.stdout)

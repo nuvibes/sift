@@ -268,6 +268,47 @@ def test_an_ended_model_process_keeps_its_time_once() -> None:
     assert device_load._children_ended == after, "counted twice"
 
 
+def test_a_model_process_is_known_by_the_id_it_works_under(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A virtual environment's Python on Windows is a launcher: the graphics counters name the
+    interpreter it started, which is Sift's own work and never another program's."""
+
+    class Child:
+        pid = 40
+
+    class Api:
+        def own_time(self) -> int:
+            return 0
+
+        def process_time(self, _handle: int) -> int:
+            return 0
+
+        def system_times(self) -> tuple[int, int]:
+            return 0, 1
+
+        def memory_free(self) -> float:
+            return 50.0
+
+    asked: list[set[int]] = []
+    reader = DeviceLoad()
+    monkeypatch.setattr(reader, "_api", lambda: Api())
+
+    def engines(_api: object, own: set[int]) -> dict[str, float]:
+        asked.append(set(own))
+        return {}
+
+    monkeypatch.setattr(reader, "_read_engines", engines)
+    child: Any = Child()
+    device_load.own_child(child, 41)
+    try:
+        reader.read()
+    finally:
+        device_load.child_ended(child)
+    assert {40, 41} <= asked[0]
+    assert child not in device_load._CHILDREN
+
+
 # --- the Windows calls refusing ------------------------------------------------------------------
 
 

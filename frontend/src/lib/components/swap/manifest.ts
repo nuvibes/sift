@@ -156,6 +156,14 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
 }
 
 /** The held row, its two reasons apart. */
+/**
+ * Beside what this library already has: a file it has is not asked for, so the other side can
+ * tell from the answer which of its files are here. A file held only in Hidden is asked for like
+ * one not held, and that is not said.
+ */
+export const HELD_SEEN =
+	"Their Sift can tell which of these you already have: those aren't asked for.";
+
 export function heldWords(same: number, look: number): string | null {
 	const total = same + look;
 	if (total === 0) return null;

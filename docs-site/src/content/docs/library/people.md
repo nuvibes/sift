@@ -34,6 +34,7 @@ Each card shows a person's cover, how many files they're on and how much room th
 
 Right-click a card, or select several, to open the menu:
 
+- **Add to filter**: opens Browse on the person's files, keeping any filter you already have there. With several people picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
 - **Add to**: holds **Tag**, which puts a tag on the person, and **Favorites**.
 - **Pin** or **Unpin**: keeps the person at the top of the wall, or takes them off.
 - **Rating**: gives the person stars.

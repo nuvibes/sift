@@ -4,6 +4,7 @@ per event, and snapshots of names rather than keys, so a row outlives what it is
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -421,3 +422,84 @@ async def _names_now(
                 if row["name"]:
                     found[(kind, str(row["id"]))] = str(row["name"])
     return found, there
+
+
+#: The kinds whose rename History can take back: the name is the row's own, nothing hangs on it.
+RENAMES_TAKEN_BACK: frozenset[str] = frozenset({"tag", "photo_set"})
+
+#: An edit's payload flag: what was there before is kept apart, admin-only, so Undo can put it
+#: back. The words themselves never go in the payload, which History lines are worded from.
+BEFORE_KEPT: Final = "before_kept"
+
+
+def taken_back_sort(
+    kind: str, verb: str | None, payload: str, object_kind: str | None
+) -> str | None:
+    """Which sort of act this is among those a History of `kind` can take back, or None.
+
+    Only the newest standing act of each sort is taken back, so an older act never undoes one made
+    since: a rename, a Photo Set's files put in or taken out, its cover, its details."""
+    if verb == "renamed":
+        return "renamed" if kind in RENAMES_TAKEN_BACK else None
+    if kind != "photo_set":
+        return None
+    if verb in ("linked", "unlinked"):
+        return "files" if object_kind == "photo_set" else None
+    if verb != "edited":
+        return None
+    try:
+        held = json.loads(payload) if payload else None
+    except ValueError:
+        return None
+    if not isinstance(held, dict) or not held.get(BEFORE_KEPT):
+        return None
+    return "notes" if held.get("field") == "notes" else "cover"
+
+
+# Not reversed already, and still the newest rename of that thing, so an older name never
+# replaces one given since.
+_RENAME_HELD = """
+SELECT d.payload AS payload, s.subject_id AS subject_id, s.name AS name
+  FROM workbench_decisions d
+  JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = ?
+ WHERE d.id = ? AND d.verb = 'renamed' AND d.queue = ? AND d.reversed_at IS NULL
+   AND NOT EXISTS (
+     SELECT 1 FROM workbench_decisions later
+       JOIN workbench_decision_subjects ls ON ls.decision_id = later.id
+      WHERE ls.kind = s.kind AND ls.subject_id = s.subject_id AND later.verb = 'renamed'
+        AND later.reversed_at IS NULL
+        AND (later.decided_at > d.decided_at OR (later.decided_at = d.decided_at AND later.id > d.id))
+   )
+"""
+
+_TAKE_BACK = "UPDATE workbench_decisions SET reversed_at = ? WHERE id = ? AND reversed_at IS NULL"
+
+
+@dataclass(frozen=True, slots=True)
+class Renamed:
+    """A rename History may take back: what it renamed, from what, to what."""
+
+    subject_id: str
+    before: str
+    after: str
+
+
+async def rename_to_take_back(connection: Connection, kind: str, event_id: str) -> Renamed | None:
+    """The rename `event_id` made, where it is this kind's, not taken back and the newest."""
+    if kind not in RENAMES_TAKEN_BACK:
+        return None
+    rows = list(await connection.execute_fetchall(_RENAME_HELD, (kind, event_id, LEDGER_QUEUE)))
+    if not rows:
+        return None
+    try:
+        before = json.loads(str(rows[0]["payload"])).get("before")
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(before, str) or not before:
+        return None
+    return Renamed(str(rows[0]["subject_id"]), before, str(rows[0]["name"] or ""))
+
+
+async def taken_back(connection: Connection, event_id: str) -> None:
+    """Mark an act taken back; its line stays, drawn as reversed."""
+    await connection.execute(_TAKE_BACK, (int(time.time()), event_id))

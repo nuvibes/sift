@@ -117,7 +117,15 @@ BOUNDED: dict[str, str] = {
         "50 aliases, the route's cap"
     ),
     "slices/search/service.py::forget_gone::rows": "one User's saved filters, at most 200",
-    "slices/semantic/store.py::purge_other_revisions::stale": "the stale revisions, one each",
+    "slices/semantic/store.py::clear_revision::executemany keyed": (
+        "one batch of a set's frames, `CLEAR_SET_BATCH`"
+    ),
+    "slices/semantic/store.py::clear_revision::executemany [(int(row[0]),) for row in files]": (
+        "one batch of a set's files, `CLEAR_SET_BATCH`"
+    ),
+    "slices/semantic/store.py::clear_revision::executemany [(str(row[1]), revision) for row in files]": (
+        "one batch of a set's files, `CLEAR_SET_BATCH`"
+    ),
     "slices/semantic/store.py::put::frames": "one file's frames",
     "slices/settings_hub/defaults.py::tell_changed_defaults::_changed_between(before, now)": (
         "the settings changed between releases"
@@ -220,7 +228,6 @@ OWED: dict[str, str] = {
     "kernel/content/identity_places.py::forget_locations::range(0, len(wanted), MAX_PAGE_SIZE)": (
         "a delete press of up to 500 files (route cap), about 1 s"
     ),
-    "slices/delete/service.py::_record_deletions::gone": "one removed folder's files, any size",
     "slices/faces/store_found.py::set_statuses::counted.items()": (
         "one person's files, 20,000 on a large library"
     ),

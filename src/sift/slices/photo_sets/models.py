@@ -8,7 +8,7 @@ from pydantic import Field, field_validator
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.text import clean_name
-from sift.kernel.wire import Wire
+from sift.kernel.wire import AdminNote, Wire
 
 MAX_PHOTO_SET_NAME = 120
 
@@ -33,7 +33,7 @@ class PhotoSetSummary(Wire):
     #: How this set came to exist: `manual`, `download` or `folder`, shown on the card.
     origin: str = "manual"
     origin_url: str | None = None
-    notes: str | None = None
+    notes: AdminNote = None
     created_at: int = 0
     favorite: bool = False
     rating: int | None = None
@@ -106,6 +106,14 @@ class PhotoSetStateView(Wire):
 
     favorite: bool
     rating: int | None = None
+
+
+class PhotoSetUndone(Wire):
+    """What one Undo from a set's History put back, and the words for any part it could not."""
+
+    put_back: int
+    of: int
+    said: str | None = None
 
 
 class TagOnPhotoSet(Wire):

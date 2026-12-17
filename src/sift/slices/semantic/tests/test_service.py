@@ -290,7 +290,7 @@ async def test_describing_a_file_records_which_model_did_it(
     kept = await service.describe_asset(asset_id)
 
     assert kept == 2
-    described = await service._records.described(asset_id)
+    described = await service._records.described(asset_id, REVISION)
     assert described is not None
     assert described.revision == REVISION
     assert described.frames == 2
@@ -367,7 +367,7 @@ async def test_a_later_read_that_yields_nothing_keeps_what_the_earlier_one_held(
     reader.moments = []
     assert await service.describe_asset(asset_id) == 0
 
-    described = await service._records.described(asset_id)
+    described = await service._records.described(asset_id, REVISION)
     assert described is not None and described.frames == 1, "what the earlier read held stays"
     assert await service.indexed_frames() == 1
 
@@ -587,7 +587,7 @@ async def test_files_already_here_are_not_fetched_again(wired: Any, monkeypatch:
     installed = await service.install_models()
 
     assert "vocabulary" not in asked
-    assert installed == ["compact.pictures", "compact.words"]
+    assert installed == ["standard.pictures", "standard.words"]
 
 
 async def _an_asset(store: ContentStore, settings: Settings, tmp_path: Path) -> str:
@@ -627,11 +627,11 @@ async def test_changing_the_models_rebuilds_what_is_loaded(
     )
 
     first = await service.embedder()
-    preferences.values[semantic_settings.MODEL_KEY] = "full"
+    preferences.values[semantic_settings.DEVICE_KEY] = "nvidia"
     second = await service.embedder()
 
     assert first is not second
-    assert second.family == "full"
+    assert second.device_name == "nvidia"
 
 
 async def test_asking_twice_with_nothing_changed_hands_back_the_same_models(

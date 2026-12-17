@@ -232,6 +232,13 @@ class Recognition:
         except FacesDisabled:
             return 0
 
+    async def held_packs(self, person_id: str, name: str) -> list[str]:
+        """The packs holding what `held_for` counts; none with recognition off."""
+        try:
+            return await self._service.held_packs(person_id, name)
+        except FacesDisabled:
+            return []
+
     async def released(self) -> None:
         """Somebody was deleted, so put whatever they were holding back into the open piles.
 

@@ -157,6 +157,10 @@ class WeightsMixin(FaceServiceBase):
         self._loaded_device = configured.device
         return detector, recognizer
 
+    def _on_a_card(self) -> bool:
+        """Whether the loaded pair runs on a GPU just now, whatever the setting asks for."""
+        return self._runner is not None and self._runner.runs_on not in (None, "cpu")
+
     def release(self) -> None:
         """Drop the loaded models, so switching the feature off gives the memory back."""
         if self._runner is not None:

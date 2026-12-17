@@ -34,6 +34,7 @@ The logos come from a pack that ships with Sift, with one for each of hundreds o
 
 Right-click a card, or select several, to open the menu:
 
+- **Add to filter**: opens Browse on the Site's files, keeping any filter you already have there. With several Sites picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
 - **Add to**: holds **Tag**, which puts a tag on the Site, and **Favorites**.
 - **Pin** or **Unpin**: keeps the Site at the top of the wall, or takes it off.
 - **Rating**: gives the Site stars.

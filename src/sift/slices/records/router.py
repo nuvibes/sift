@@ -19,9 +19,12 @@ router = APIRouter(tags=["records"])
 async def read_fields(
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> FieldRegistry:
-    """Every field, grouped by subject, in the registry's reading order; the same for everybody."""
+    """Every field, grouped by subject, in the registry's reading order. A guest is not told of the
+    fields only an admin reads, so no page draws an empty Details row it can never fill."""
     grouped: dict[str, list[FieldDescription]] = {}
     for one in every_field():
+        if one.admins_only and not viewer.is_admin:
+            continue
         grouped.setdefault(one.subject.value, []).append(
             FieldDescription(
                 key=one.key,

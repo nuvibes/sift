@@ -17,6 +17,7 @@ frame. Proved by watching the loop stay answerable while a description is in pro
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from collections.abc import Awaitable
 from typing import Any, ClassVar
@@ -27,6 +28,7 @@ from blake3 import blake3
 
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ml import tuned
 from sift.slices.semantic import weights as semantic_weights
 from sift.slices.semantic.embed import (
     FRAME_SIZE,
@@ -35,7 +37,7 @@ from sift.slices.semantic.embed import (
     canonical,
     to_unit_length,
 )
-from sift.slices.semantic.prepare import picture_input
+from sift.slices.semantic.prepare import describe, describe_many, picture_input, pictures_input
 
 pytestmark = pytest.mark.unit
 
@@ -78,6 +80,43 @@ def test_a_picture_of_the_wrong_size_is_refused_rather_than_reshaped() -> None:
     """Quietly resizing here would hide a decoder that stopped producing what it was asked for."""
     with pytest.raises(ValueError, match="224 by 224"):
         picture_input(np.zeros((10, 10, 3), dtype=np.uint8))
+    with pytest.raises(ValueError, match="224 by 224"):
+        pictures_input(np.zeros((2, 10, 10, 3), dtype=np.uint8))
+
+
+def test_a_batch_is_prepared_to_the_bit_as_each_picture_is_by_the_published_steps() -> None:
+    """Prepared in place over the whole batch, every number is the one the published steps give
+    each picture on its own: a last-bit difference would be a different description."""
+    frames = np.random.default_rng(5).integers(0, 256, (5, FRAME_SIZE, FRAME_SIZE, 3), np.uint8)
+
+    def published(frame: np.ndarray) -> np.ndarray:
+        pixels = (frame.astype(np.float32) / 255.0 - 0.5) / 0.5
+        return np.transpose(pixels, (2, 0, 1))[None, ...]
+
+    expected = np.concatenate([published(frame) for frame in frames])
+    batch = pictures_input(frames)
+
+    assert batch.dtype == np.float32 and batch.shape == expected.shape
+    assert batch.tobytes() == expected.tobytes()
+    assert picture_input(frames[3]).tobytes() == expected[3:4].tobytes()
+
+
+def test_a_batch_step_answers_each_picture_to_the_bit_as_the_single_step_does() -> None:
+    """The batch's rows are scaled in the model's own numbers rather than through a list each:
+    the numbers that reach the index are the single step's, exactly."""
+
+    def infer(weight: Any, blob: np.ndarray, outputs: Any = None) -> list[np.ndarray]:
+        return [blob.reshape(len(blob), -1)[:, :768].copy()]
+
+    frames = np.random.default_rng(6).integers(0, 256, (4, FRAME_SIZE, FRAME_SIZE, 3), np.uint8)
+    params = {"family": "standard"}
+    read = infer(None, pictures_input(frames))[0]
+
+    batched = describe_many(frames, params, infer)["vectors"]
+
+    published = [(row / float(np.linalg.norm(row))).tolist() for row in read]
+    assert [row.tolist() for row in batched] == published
+    assert [describe(frame, params, infer)["vector"].tolist() for frame in frames] == published
 
 
 def test_numbers_are_scaled_to_unit_length_so_two_can_be_compared() -> None:
@@ -151,7 +190,7 @@ class StubVocabulary:
 
 @pytest.fixture
 def installed(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every file of the compact set, on disk, with the digests the catalog expects."""
+    """Every file of the standard set, on disk, with the digests the catalog expects."""
     StubVocabulary.handed = []
     import onnxruntime
 
@@ -164,7 +203,7 @@ def installed(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     store = semantic_weights.store(settings)
     store.directory().mkdir(parents=True, exist_ok=True)
     catalog = dict(semantic_weights.CATALOG)
-    for weight_id in ("compact.pictures", "compact.words", "vocabulary"):
+    for weight_id in ("standard.pictures", "standard.words", "vocabulary"):
         weight = catalog[weight_id]
         payload = f"stand-in for {weight_id}".encode()
         replaced = type(weight)(
@@ -241,7 +280,110 @@ async def test_each_picture_is_one_ask_of_the_step_and_nothing_is_prepared_here(
     assert described == [[0.6, 0.8], [0.6, 0.8]]
     assert [name for name, _, _ in asked] == ["sift.slices.semantic.prepare:describe"] * 2
     assert [int(one.array[0, 0, 0]) for _, one, _ in asked] == [1, 2]
-    assert {params["family"] for _, _, params in asked} == {"compact"}
+    assert {params["family"] for _, _, params in asked} == {"standard"}
+
+
+def test_a_batch_step_answers_each_picture_as_the_single_step_does() -> None:
+    """Row for row the same numbers, at unit length, in the order the pictures were stacked."""
+
+    def infer(weight: Any, blob: np.ndarray, outputs: Any = None) -> list[np.ndarray]:
+        assert weight.id == "standard.pictures"
+        return [np.stack([[float(row.mean()) + 1.0, 2.0] for row in blob])]
+
+    frames = [picture(value) for value in (0, 90, 255)]
+    params = {"family": "standard"}
+
+    batched = describe_many(np.stack(frames), params, infer)["vectors"]
+    alone = [describe(frame, params, infer)["vector"] for frame in frames]
+
+    assert batched.shape == (3, 2)
+    for row, single in zip(batched, alone, strict=True):
+        assert row == pytest.approx(single)
+        assert float(np.linalg.norm(row)) == pytest.approx(1.0)
+
+
+class _Batching:
+    """A model process on `device` that records each ask and answers one row per picture."""
+
+    def __init__(self, device: str) -> None:
+        self.runs_on = device
+        self.asked: list[tuple[str, int, str]] = []
+
+    def load(self, weight: Any) -> None:
+        return None
+
+    def group_size(self, weight: Any) -> int:
+        """As before the benchmark has run."""
+        return tuned.default(self.runs_on).rows
+
+    def step(self, step: Any, picture: Any, params: dict[str, Any], **_: Any) -> dict[str, Any]:
+        rows = picture.array.shape[0] if picture.array.ndim == 4 else 1
+        self.asked.append((step.function, rows, params["family"]))
+        firsts = picture.array.reshape(rows, -1)[:, 0].astype(np.float64)
+        if step.function == "describe":
+            return {"vector": np.array([firsts[0], 0.0])}
+        return {"vectors": np.stack([firsts, np.zeros(rows)], axis=1)}
+
+
+@pytest.mark.parametrize(
+    ("device", "family", "asks"),
+    [
+        ("nvidia", "standard", [("describe_many", 8), ("describe_many", 3)]),
+        ("amd", "standard", [("describe_many", 8), ("describe_many", 3)]),
+        ("cpu", "standard", [("describe", 1)] * 11),
+        ("nvidia", "compact", [("describe", 1)] * 11),
+    ],
+)
+async def test_pictures_go_in_groups_of_eight_on_a_card_only(
+    settings: Settings, device: str, family: str, asks: list[tuple[str, int]]
+) -> None:
+    """A group gains on either card (1.5 ms a picture at 8 against 3.4 on an RTX 5060 Ti, 2.3
+    against 5.0 on a 7800 XT); on the processor it gains nothing, and the int8 set's scales would
+    change with the group. Every picture's answer comes back in its own place."""
+    embedder = Embedder(settings, machine(), family=family)
+    runner = _Batching(device)
+    embedder._runner = runner  # type: ignore[assignment]
+
+    described = await embedder.describe_pictures([picture(one) for one in range(11)])
+
+    assert [(function, rows) for function, rows, _ in runner.asked] == asks
+    assert {asked for _, _, asked in runner.asked} == {family}
+    assert [round(vector[0]) for vector in described] == list(range(11))
+
+
+async def test_pictures_of_several_files_described_together_go_in_one_run(
+    settings: Settings,
+) -> None:
+    """Files described side by side share the card's runs, and each gets its own numbers."""
+    embedder = Embedder(settings, machine())
+    runner = _Batching("nvidia")
+    embedder._runner = runner  # type: ignore[assignment]
+    await embedder.describe_pictures([picture(0)])
+    runner.asked.clear()
+    held = threading.Event()
+    started = threading.Event()
+    plain = runner.step
+
+    def step(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        started.set()
+        held.wait(10)
+        return plain(*args, **kwargs)
+
+    runner.step = step  # type: ignore[method-assign]
+    busy = asyncio.create_task(embedder.describe_pictures([picture(9)]))
+    await asyncio.to_thread(started.wait, 10)
+    files = [[picture(1)], [picture(2), picture(3)], [picture(4)]]
+    tasks = [asyncio.create_task(embedder.describe_pictures(one)) for one in files]
+    await asyncio.sleep(0.05)
+    held.set()
+    await busy
+    described = [await task for task in tasks]
+
+    assert [[round(vector[0]) for vector in one] for one in described] == [[1], [2, 3], [4]]
+    assert [(function, rows) for function, rows, _ in runner.asked] == [
+        ("describe", 1),
+        ("describe_many", 4),
+    ]
 
 
 async def test_describing_no_pictures_costs_nothing(settings: Settings) -> None:
@@ -265,8 +407,8 @@ async def test_loading_the_word_model_ahead_is_the_load_a_query_uses(
     loaded = dict(runner._loaded)
     await embedder.describe_words("a cat outdoors")
 
-    assert "compact.words" in loaded
-    assert runner._loaded["compact.words"] is loaded["compact.words"]
+    assert "standard.words" in loaded
+    assert runner._loaded["standard.words"] is loaded["standard.words"]
 
 
 def test_a_short_query_is_padded_to_the_length_the_model_reads(

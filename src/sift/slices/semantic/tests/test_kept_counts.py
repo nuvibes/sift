@@ -57,10 +57,11 @@ async def test_each_write_of_a_description_moves_the_kept_count_as_the_walk(
     assert await lacking() == 0
     await records.forget(ids[0])
     assert await lacking() == 1
+    # Described by a second set beside: the file is still described by "now".
     await records.mark(ids[1], revision="before", frames=1, at_ms=1000)
-    assert await lacking() == 2
-    assert await records.forget_others("now") == 1
-    assert await lacking() == 2
+    assert await lacking() == 1
+    assert await records.forget_revision("before") == 1
+    assert await lacking() == 1
     await records.forget_all()
     assert await lacking() == 3
     await temp_db.execute(

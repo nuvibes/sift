@@ -26,15 +26,50 @@ from sift.kernel.db_writer import (
     PagePacer,
 )
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import Actor, Object, record_event, record_press
+from sift.kernel.ledger import (
+    BEFORE_KEPT,
+    Actor,
+    Object,
+    record_event,
+    record_press,
+    rename_to_take_back,
+    taken_back,
+    taken_back_sort,
+)
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
-from sift.kernel.vocabulary import VIA_ARCHIVE, VIA_FOLDER, VIA_STASH_LIBRARY, Subject
+from sift.kernel.vocabulary import (
+    LEDGER_QUEUE,
+    VIA_ARCHIVE,
+    VIA_FOLDER,
+    VIA_STASH_LIBRARY,
+    Subject,
+)
 from sift.kernel.wiring import Part
 
 
 class UnknownItem(ValueError):
     """An asset id that names nothing, or nothing this viewer may put in a set."""
+
+
+class CannotTakeBack(ValueError):
+    """An act History offered to take back that the set as it is now refuses; the words say why."""
+
+
+@dataclass(frozen=True, slots=True)
+class TakenBack:
+    """What one Undo from a set's History put back: which sort of act, and how much of it.
+
+    `cover_was` is the cover the Undo replaced, so the route drops an upload nothing names now."""
+
+    photo_set_id: str
+    sort: str
+    put_back: int = 0
+    of: int = 0
+    cover_was: ChosenCover | None = None
+    still: tuple[str, int] | None = None
+    #: For files: "linked" where the act put them in, "unlinked" where it took them out.
+    verb: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +136,65 @@ _SET_COVER = (
     " cover_cleared_at = ?, cover_by_default = NULL WHERE id = ? RETURNING *"
 )
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
+
+# What Undo reads and writes (`schema`): the details or cover an edit replaced, the places of the
+# files a press took out.
+_NOTES_NOW = "SELECT notes FROM photo_sets WHERE id = ?"
+_COVER_NOW = (
+    "SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at,"
+    " cover_by_default FROM photo_sets WHERE id = ?"
+)
+_KEEP_BEFORE = (
+    "INSERT INTO photo_set_before (event_id, photo_set_id, field, held) VALUES (?, ?, ?, ?)"
+    " ON CONFLICT(event_id) DO NOTHING"
+)
+_BEFORE = "SELECT field, held FROM photo_set_before WHERE event_id = ?"
+_PUT_COVER_BACK = (
+    "UPDATE photo_sets SET cover_asset_id = ?, cover_at_ms = ?, cover_upload_id = NULL,"
+    " cover_frame = ?, cover_cleared_at = ?, cover_by_default = ? WHERE id = ? RETURNING *"
+)
+_TAKE_OUT = "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id = ? RETURNING position"
+_KEEP_PLACE = (
+    "INSERT INTO photo_set_places (event_id, photo_set_id, asset_id, position) VALUES (?, ?, ?, ?)"
+    " ON CONFLICT(event_id, asset_id) DO NOTHING"
+)
+_PLACES = "SELECT asset_id, position FROM photo_set_places WHERE event_id = ?"
+_IN_SET = "SELECT 1 FROM photo_set_items WHERE photo_set_id = ? AND asset_id = ?"
+_PRESS_FILES = (
+    "SELECT subject_id FROM workbench_decision_subjects WHERE decision_id = ? AND kind = 'asset'"
+)
+#: One act of the ledger not taken back, and the set it is about, as object or as subject.
+_ACT = """
+SELECT d.verb AS verb, d.payload AS payload, d.object_kind AS object_kind, d.decided_at AS at,
+       CASE WHEN d.object_kind = 'photo_set' THEN d.object_id
+            ELSE (SELECT s.subject_id FROM workbench_decision_subjects s
+                   WHERE s.decision_id = d.id AND s.kind = 'photo_set' LIMIT 1) END AS photo_set_id
+  FROM workbench_decisions d
+ WHERE d.id = ? AND d.queue = ? AND d.reversed_at IS NULL
+"""
+#: Every standing act on the set from that moment on, to find whether it is still its sort's newest.
+_SINCE = """
+SELECT d.id AS id, d.verb AS verb, d.payload AS payload, d.object_kind AS object_kind,
+       d.decided_at AS at
+  FROM workbench_decisions d
+ WHERE d.queue = :ledger AND d.reversed_at IS NULL AND d.decided_at >= :at
+   AND d.verb IN ('renamed', 'edited', 'linked', 'unlinked')
+   AND ((d.object_kind = 'photo_set' AND d.object_id = :set)
+        OR EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                    WHERE s.decision_id = d.id AND s.kind = 'photo_set' AND s.subject_id = :set))
+"""
+_CLAIM = "UPDATE workbench_decisions SET reversed_at = ? WHERE id = ? AND reversed_at IS NULL"
+#: Files an Undo puts back or takes out per write.
+_UNDO_PAGE = 500
+
+
+def _with_kept(payload: str | None) -> str:
+    """An edit's payload, flagged as having kept what it replaced."""
+    held = json.loads(payload) if payload else {}
+    held[BEFORE_KEPT] = 1
+    return json.dumps(held)
+
+
 # Correlated, not grouped: a set whose files have all gone has no row to group yet must answer.
 _UNDER_FLOOR = (
     "SELECT ps.id AS id FROM photo_sets ps WHERE ps.origin != 'manual'"
@@ -286,20 +380,183 @@ class PhotoSetService:
                 )
         return photo_set_from_row(rows[0]) if rows else None
 
+    async def rename_back(self, event_id: str) -> PhotoSet | None:
+        """Take a rename back from History; None where that rename cannot be taken back."""
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            renamed = await rename_to_take_back(connection, "photo_set", event_id)
+            if renamed is None:
+                return None
+            rows = list(
+                await connection.execute_fetchall(
+                    _RENAME, (renamed.before, sort_key(renamed.before), renamed.subject_id)
+                )
+            )
+            if not rows:
+                return None
+            await taken_back(connection, event_id)
+        return photo_set_from_row(rows[0])
+
+    async def take_back(self, event_id: str) -> TakenBack | None:
+        """Undo one act from the set's History, the newest standing one of its sort only.
+
+        None where there is no such act, it was taken back already, or one of its sort came since.
+        Raises `CannotTakeBack` where the set as it is now refuses it."""
+        act = await self._db.fetch_one(_ACT, (event_id, LEDGER_QUEUE))
+        if act is None or act["photo_set_id"] is None:
+            return None
+        photo_set_id = str(act["photo_set_id"])
+        sort = taken_back_sort(
+            "photo_set", act["verb"], str(act["payload"] or ""), act["object_kind"]
+        )
+        if sort is None or not await self._newest(event_id, sort, photo_set_id, int(act["at"])):
+            return None
+        if sort == "renamed":
+            renamed = await self.rename_back(event_id)
+            return None if renamed is None else TakenBack(photo_set_id, sort, 1, 1)
+        if sort == "files":
+            return await self._files_back(event_id, photo_set_id, str(act["verb"]))
+        return await self._edit_back(event_id, photo_set_id, sort)
+
+    async def _newest(self, event_id: str, sort: str, photo_set_id: str, at: int) -> bool:
+        since = await self._db.fetch_all(
+            _SINCE, {"ledger": LEDGER_QUEUE, "at": at, "set": photo_set_id}
+        )
+        mine = [
+            (int(row["at"]), str(row["id"]))
+            for row in since
+            if taken_back_sort(
+                "photo_set", row["verb"], str(row["payload"] or ""), row["object_kind"]
+            )
+            == sort
+        ]
+        return bool(mine) and max(mine)[1] == event_id
+
+    async def _files_back(self, event_id: str, photo_set_id: str, verb: str) -> TakenBack | None:
+        """Files put in come out where still there; files taken out go back to their places, where
+        still in the library. A page per write; the act is claimed in the first, so twice is once."""
+        files = [
+            str(row["subject_id"]) for row in await self._db.fetch_all(_PRESS_FILES, (event_id,))
+        ]
+        places = {
+            str(row["asset_id"]): row["position"]
+            for row in await self._db.fetch_all(_PLACES, (event_id,))
+        }
+        now = self._now()
+        done = 0
+        for start in range(0, max(len(files), 1), _UNDO_PAGE):
+            page = files[start : start + _UNDO_PAGE]
+            async with self._db.write() as connection:
+                if start == 0:
+                    claimed = await connection.execute(_CLAIM, (now, event_id))
+                    if not claimed.rowcount:
+                        return None
+                landed = (
+                    await self._out_again(connection, photo_set_id, page)
+                    if verb == "linked"
+                    else await self._in_again(connection, photo_set_id, page, places, now)
+                )
+                done += landed
+                if landed:
+                    announce(
+                        await bump_stamps_for_object(
+                            connection, ObjectType.PHOTO_SET, photo_set_id
+                        ),
+                        About.LIBRARY,
+                    )
+        return TakenBack(photo_set_id, "files", done, len(files), verb=verb)
+
+    @staticmethod
+    async def _out_again(connection: Connection, photo_set_id: str, page: Sequence[str]) -> int:
+        out = 0
+        for asset_id in page:
+            out += (await connection.execute(_REMOVE_ITEM, (photo_set_id, asset_id))).rowcount
+        return out
+
+    @staticmethod
+    async def _in_again(
+        connection: Connection,
+        photo_set_id: str,
+        page: Sequence[str],
+        places: dict[str, int | None],
+        now: int,
+    ) -> int:
+        # A file with no place kept (taken out before places were kept) goes at the end.
+        row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
+        end = int(row["next"]) if row else 0
+        back = 0
+        for asset_id in page:
+            at = places.get(asset_id)
+            if at is None:
+                at, end = end, end + 1
+            try:
+                back += (
+                    await connection.execute(_ADD_ITEM, (photo_set_id, asset_id, at, now))
+                ).rowcount
+            except IntegrityError:
+                # Deleted since: no file left for the row to name, so it stays out.
+                continue
+        return back
+
+    async def _edit_back(self, event_id: str, photo_set_id: str, sort: str) -> TakenBack | None:
+        """The details or the cover an edit replaced, put back from where they were kept."""
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            kept = list(await connection.execute_fetchall(_BEFORE, (event_id,)))
+            if not kept or kept[0]["field"] != sort:
+                return None
+            held = kept[0]["held"]
+            if sort == "notes":
+                await connection.execute_fetchall(_SET_NOTES, (held, photo_set_id))
+                await taken_back(connection, event_id)
+                return TakenBack(photo_set_id, sort, 1, 1)
+            cover = json.loads(str(held))
+            asset_id = cover.get("cover_asset_id")
+            if asset_id is not None and not list(
+                await connection.execute_fetchall(_IN_SET, (photo_set_id, asset_id))
+            ):
+                raise CannotTakeBack("That picture is no longer in the set.")
+            was = list(await connection.execute_fetchall(_CHOSEN_COVER, (photo_set_id,)))
+            await connection.execute_fetchall(
+                _PUT_COVER_BACK,
+                (
+                    asset_id,
+                    cover.get("cover_at_ms"),
+                    cover.get("cover_frame"),
+                    cover.get("cover_cleared_at"),
+                    cover.get("cover_by_default"),
+                    photo_set_id,
+                ),
+            )
+            await taken_back(connection, event_id)
+        at_ms = cover.get("cover_at_ms")
+        return TakenBack(
+            photo_set_id,
+            sort,
+            1,
+            1,
+            cover_was=chosen_from_row(was[0]) if was else None,
+            still=(asset_id, int(at_ms)) if asset_id is not None and at_ms is not None else None,
+        )
+
     async def set_notes(
         self, photo_set_id: str, notes: str | None, *, actor: Actor
     ) -> PhotoSet | None:
         """Write the note somebody typed on it. None when there is no such grouping."""
         named = await self._name_of(photo_set_id)
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            was = list(await connection.execute_fetchall(_NOTES_NOW, (photo_set_id,)))
             rows = list(await connection.execute_fetchall(_SET_NOTES, (notes, photo_set_id)))
             if rows:
-                await record_event(
+                event_id = await record_event(
                     connection,
                     actor=actor,
                     verb="edited",
                     subject=Subject(kind="photo_set", id=photo_set_id, name=named),
-                    payload=json.dumps({"field": "notes"}),
+                    payload=_with_kept(json.dumps({"field": "notes"})),
+                )
+                # Kept apart from the line, which a guest may read; Undo puts it back.
+                await connection.execute(
+                    _KEEP_BEFORE,
+                    (event_id, photo_set_id, "notes", was[0]["notes"] if was else None),
                 )
         return photo_set_from_row(rows[0]) if rows else None
 
@@ -328,6 +585,7 @@ class PhotoSetService:
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (photo_set_id,)))
+            columns = list(await connection.execute_fetchall(_COVER_NOW, (photo_set_id,)))
             change = cover_change(
                 chosen_from_row(was[0]) if was else ChosenCover(),
                 asset_id=asset_id,
@@ -343,15 +601,22 @@ class PhotoSetService:
                 )
             )
             if rows:
+                # An uploaded picture is dropped once replaced, so only a file or none comes back.
+                kept = bool(columns) and columns[0]["cover_upload_id"] is None
                 # The still is the object, so a chosen cover shows on the file's own pane too.
-                await record_event(
+                event_id = await record_event(
                     connection,
                     actor=actor,
                     verb="edited",
                     subject=Subject(kind="photo_set", id=photo_set_id, name=str(rows[0]["name"])),
                     object=change.object,
-                    payload=change.payload,
+                    payload=_with_kept(change.payload) if kept else change.payload,
                 )
+                if kept:
+                    await connection.execute(
+                        _KEEP_BEFORE,
+                        (event_id, photo_set_id, "cover", json.dumps(dict(columns[0]))),
+                    )
         return photo_set_from_row(rows[0]) if rows else None
 
     async def under_floor(self, floor: int) -> list[str]:
@@ -486,23 +751,26 @@ class PhotoSetService:
     ) -> tuple[int, Audience]:
         """One page of `remove`: the rows, the files that went added to the press's one act
         (`acts`), the stamps; how many went and who to tell."""
-        removed = 0
-        gone: list[str] = []
+        gone: dict[str, int | None] = {}
         for asset_id in asset_ids:
-            cursor = await connection.execute(_REMOVE_ITEM, (photo_set_id, asset_id))
-            if not cursor.rowcount:
-                continue
-            removed += cursor.rowcount
-            gone.append(asset_id)
+            took = list(await connection.execute_fetchall(_TAKE_OUT, (photo_set_id, asset_id)))
+            if took:
+                gone[asset_id] = took[0]["position"]
+        removed = len(gone)
         if not removed:
             return 0, NOBODY
         acts[photo_set_id] = await record_press(
             connection,
             actor=actor,
             verb="unlinked",
-            files=gone,
+            files=list(gone),
             object=Object(kind="photo_set", id=photo_set_id, name=named),
             into=acts.get(photo_set_id),
+        )
+        # Where each stood, so Undo puts it back in its place.
+        await connection.executemany(
+            _KEEP_PLACE,
+            [(acts[photo_set_id], photo_set_id, one, at) for one, at in gone.items()],
         )
         return removed, await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
 

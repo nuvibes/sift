@@ -11,7 +11,9 @@ from sift.slices.semantic import settings, tidy
 from sift.slices.semantic.embed import Embedder
 from sift.slices.semantic.frames import frame_requests
 from sift.slices.semantic.jobs import (
+    SEMANTIC_CLEAR,
     SEMANTIC_DESCRIBE,
+    SEMANTIC_DESCRIBE_BESIDE,
     SEMANTIC_WHOLE_PICTURE,
     register_handlers,
 )
@@ -50,7 +52,9 @@ __all__ = [
     "DIMENSION",
     "ENABLED_KEY",
     "EXTENSION",
+    "SEMANTIC_CLEAR",
     "SEMANTIC_DESCRIBE",
+    "SEMANTIC_DESCRIBE_BESIDE",
     "SEMANTIC_WHOLE_PICTURE",
     "SERVICE",
     "STORE",

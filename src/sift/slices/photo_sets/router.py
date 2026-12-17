@@ -69,12 +69,18 @@ from sift.slices.photo_sets.models import (
     PhotoSetStateView,
     PhotoSetSummary,
     PhotoSetTagWrite,
+    PhotoSetUndone,
     PhotoSetWrite,
     RatingWrite,
     TagOnPhotoSet,
     VaultWrite,
 )
-from sift.slices.photo_sets.service import SERVICE, PhotoSetService
+from sift.slices.photo_sets.service import (
+    SERVICE,
+    CannotTakeBack,
+    PhotoSetService,
+    TakenBack,
+)
 
 router = APIRouter(tags=["photo sets"])
 
@@ -348,6 +354,46 @@ async def rename_photo_set(
     if visible is None:
         raise _missing()  # pragma: no cover (a rename cannot conceal anything)
     return _view(visible, art=face_version(viewer.cache_stamp))
+
+
+@router.post("/photo-sets/changes/{event_id}/undo", dependencies=[Depends(csrf_protect)])
+async def undo_photo_set_change(
+    event_id: str,
+    service: Annotated[PhotoSetService, Depends(_service)],
+    stills: Annotated[StillSeam, Depends(wiring.stills)],
+    pictures: Annotated[CoverPictures, Depends(wiring.cover_pictures)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> PhotoSetUndone:
+    """Take back one change from a set's History: a rename, files put in or taken out, the cover,
+    the details. The newest of each only, so nothing made since is lost."""
+    del viewer
+    try:
+        undone = await service.take_back(event_id)
+    except CannotTakeBack as refused:
+        return PhotoSetUndone(put_back=0, of=1, said=str(refused))
+    if undone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That change can't be undone now.")
+    if undone.cover_was is not None:
+        await forget_displaced(pictures, undone.cover_was)
+    if undone.still is not None:
+        await stills.wants_still(*undone.still)
+    return PhotoSetUndone(put_back=undone.put_back, of=undone.of, said=_short_of(undone))
+
+
+def _short_of(undone: TakenBack) -> str | None:
+    """What an Undo of files could not put back, and why; None where it put back all of them."""
+    if undone.sort != "files" or undone.put_back >= undone.of:
+        return None
+    files = "file" if undone.of == 1 else "files"
+    if undone.verb == "linked":
+        return (
+            f"Took {undone.put_back:,} of the {undone.of:,} {files} back out. "
+            "The others had left the set already."
+        )
+    return (
+        f"Put {undone.put_back:,} of the {undone.of:,} {files} back. "
+        "The others were deleted since, or are in the set already."
+    )
 
 
 @router.delete("/photo-sets/{photo_set_id}", dependencies=[Depends(csrf_protect)])

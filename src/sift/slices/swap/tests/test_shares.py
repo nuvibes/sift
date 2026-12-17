@@ -20,7 +20,7 @@ import pytest
 from sift.slices.swap import session as swap
 from sift.slices.swap.handshake import WATCHDOG_SECONDS
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen
-from sift.slices.swap.session import Chunk, Conn, Taken, hello, read_hello
+from sift.slices.swap.session import Chunk, Conn, Taken
 from sift.slices.swap.tests.test_session import (
     WITHIN,
     _Context,
@@ -31,7 +31,6 @@ from sift.slices.swap.tests.test_session import (
     _header,
     _host_rig,
     _Hoster,
-    _keep_pinging,
     _needs_psk,
     _Proxy,
     _sessions,
@@ -60,7 +59,7 @@ async def _a_real_swap(
     async def path_of(viewer: object, key: str) -> Path:
         return library / "big.bin"
 
-    async def assess(arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         return OfferScreen(layout="rows"), lambda taken: Diff(wanted=["big"], people={})
 
     landed: dict[str, bytes] = {}
@@ -107,6 +106,7 @@ async def _a_real_swap(
         guest_task = asyncio.create_task(guest.run(_Context(joined, tmp_path / "gw")))  # type: ignore[arg-type]
         await _until(lambda: (facts := host.facts(started.session_id)) is not None and facts.code)
         await host.answer_code(started.session_id, True)
+        await guest.answer_code(joined, True)
         await _until(lambda: (facts := guest.facts(joined)) is not None and facts.screen)
         await guest.take(joined, Taken())
         await asyncio.wait_for(asyncio.gather(host_task, guest_task), 60)
@@ -189,14 +189,7 @@ async def test_a_guest_keeps_one_map_of_a_file_across_its_streams(tmp_path: Path
 
 
 async def _striped_hello(rig: Any, me: Any) -> Conn:
-    secret = rig.started.token.secret
-    conn: Conn = await rig.dial()
-    await conn.send(hello(me, "guest", secret, os.urandom(32), striped=1))
-    answer = await conn.read(WITHIN)
-    assert isinstance(answer, dict)
-    rig.session = read_hello(answer, "host", secret).session
-    rig.control = conn
-    rig.pinger = asyncio.create_task(_keep_pinging(conn))
+    conn: Conn = await rig.join(me, striped=1)
     return conn
 
 
@@ -232,7 +225,7 @@ async def test_a_cut_off_and_rejoin_resumes_the_shares_from_what_the_guest_has(
         for conn in (control, one, two):
             conn.close()
         await _until(lambda: rig.live.cut_at)
-        await _striped_hello(rig, me)
+        await rig.rejoin()
         await _until(lambda: rig.live.cut_at is None)
 
         three = await rig.stream()

@@ -55,6 +55,7 @@ const EXCUSED = {
 		'What the GPU reported': 'the answer to Test the GPU, found by that row',
 		'Last download': 'the answer to Download the GPU runtime, found by that row'
 	},
+	'SwapPartners.svelte': { Name: 'the box of the Rename form for one device, found by its group' },
 	'Ledger.svelte': {
 		Type: 'a filter on the history shown, not a setting',
 		Action: 'a filter on the history shown, not a setting'

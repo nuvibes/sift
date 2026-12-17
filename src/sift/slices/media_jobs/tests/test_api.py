@@ -259,15 +259,14 @@ def test_the_press_for_turbo_mode_is_an_admins(
     assert reader.pressed is False
 
 
-def test_the_update_check_and_the_backup_are_left_off_the_list_and_its_tallies(
+def test_the_update_check_is_left_off_the_list_and_its_tallies_and_a_backup_is_not(
     client: TestClient,
 ) -> None:
-    """Background upkeep: neither a row nor a number on Activity, in the flat list, the folded one
-    or a state's, and the total says the rows drawn. Named by type, it is still there to read."""
-    upkeep = {
-        "01HX0000000000000000000011": "update_check",
-        "01HX0000000000000000000012": "backup_run",
-    }
+    """The check is neither a row nor a number on Activity, in the flat list, the folded one or a
+    state's, and the total says the rows drawn. Named by type, it is still there to read. A backup
+    is drawn, so one that failed is seen."""
+    upkeep = {"01HX0000000000000000000011": "update_check"}
+    seed(client, "01HX0000000000000000000012", state="failed", job_type="backup_run")
     for job_id, job_type in upkeep.items():
         seed(client, job_id, state="failed", job_type=job_type)
     seed(client, "01HX0000000000000000000013", state="failed", job_type="thumbnail")
@@ -276,15 +275,15 @@ def test_the_update_check_and_the_backup_are_left_off_the_list_and_its_tallies(
     for params in ({"limit": 100}, {"limit": 100, "fold": True}, {"state": "failed"}):
         page = client.get("/api/jobs", params=params).json()
         listed = {job["id"] for job in page["jobs"]}
-        assert "01HX0000000000000000000013" in listed, params
+        assert {"01HX0000000000000000000012", "01HX0000000000000000000013"} <= listed, params
         assert not listed & set(upkeep), params
         assert page["total"] == len(page["jobs"]), params
         assert not set(page["by_type"]) & set(upkeep.values()), params
         assert not set(page["work"]) & set(upkeep.values()), params
-        assert page["counts"]["failed"] == 1, params
+        assert page["counts"]["failed"] == 2, params
 
-    named = client.get("/api/jobs", params={"type": "backup_run"}).json()
-    assert [job["id"] for job in named["jobs"]] == ["01HX0000000000000000000012"]
+    named = client.get("/api/jobs", params={"type": "update_check"}).json()
+    assert "01HX0000000000000000000011" in {job["id"] for job in named["jobs"]}
 
 
 def test_work_that_runs_by_itself_is_off_now_and_its_type_is_still_a_choice(

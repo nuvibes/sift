@@ -87,6 +87,8 @@ class HardwareReport:
             "cuda" if self.cuda else "",
             "rocm" if self.rocm else "",
             ",".join(sorted(self.transcode_encoders)),
+            # Only where there is one, so a machine without such a card keeps its profile.
+            *(() if self.dml_device is None else (f"dml{self.dml_device}",)),
         )
         return sha256("|".join(parts).encode()).hexdigest()[:12]
 
@@ -119,6 +121,13 @@ class HardwareReport:
     their machine, and is what the description of the machine shows. None where nothing will say."""
     answers_kept: bool = False
     """The encoders and cards came from the last start's probe; `reprobe` asks again after this one."""
+    dml_device: int | None = None
+    """The DirectML device number of the AMD card a model may run on, in DXGI's own order (which
+    is the order DirectML numbers them in), or None. Only a card known to be a card of its own:
+    a graphics chip built into the processor is never this, as nothing here has measured it to
+    be quicker than the processor beside it."""
+    dml_card: str | None = None
+    """What that card calls itself, for a screen."""
 
     @property
     def _working_card(self) -> Card | None:
@@ -129,7 +138,9 @@ class HardwareReport:
     def gpu_name(self) -> str | None:
         """What that card is called; None where nothing here can do the work."""
         card = self._working_card
-        return card.name if card else None
+        if card is None:
+            return self.dml_card
+        return card.name
 
     @property
     def gpu_vram_bytes(self) -> int | None:
@@ -428,6 +439,198 @@ def _as_bytes(field: str) -> int | None:
     return value if value > 0 else None
 
 
+#: The vendor number DXGI gives AMD's adapters.
+_AMD_VENDOR = 0x1002
+
+#: The adapter DXGI lists for drawing without a card (`DXGI_ADAPTER_FLAG_SOFTWARE`).
+_SOFTWARE_ADAPTER = 0x2
+
+
+@dataclass(frozen=True, slots=True)
+class Adapter:
+    """One adapter as DXGI lists it: its place in that list is its DirectML device number."""
+
+    index: int
+    name: str
+    vendor: int
+    dedicated_bytes: int
+    software: bool
+    integrated: bool | None
+    """Built into the processor, as DXCore says; None where DXCore did not answer, which is
+    never taken to mean it is a card of its own."""
+
+
+def dml_choice(adapters: Sequence[Adapter]) -> Adapter | None:
+    """The AMD card a model may be put on: a card of its own, the one with the most memory.
+
+    A chip built into the processor is never chosen, and neither is one DXCore could not place,
+    whatever its memory says: a built-in chip's share of the machine's memory can read large."""
+    cards = [
+        one
+        for one in adapters
+        if one.vendor == _AMD_VENDOR and not one.software and one.integrated is False
+    ]
+    return max(cards, key=lambda one: (one.dedicated_bytes, -one.index), default=None)
+
+
+def _guid(text: str) -> Any:
+    """A GUID structure from its usual written form."""
+    import ctypes
+    import uuid
+
+    class Guid(ctypes.Structure):
+        _fields_ = (("bytes", ctypes.c_ubyte * 16),)
+
+    made = Guid()
+    ctypes.memmove(made.bytes, uuid.UUID(text).bytes_le, 16)
+    return made
+
+
+def _method(pointer: Any, slot: int, *argtypes: Any) -> Any:
+    """Method `slot` of a COM object's table, callable with the object first."""
+    import ctypes
+
+    table = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    kind = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)
+    return kind(table[slot])
+
+
+def _release(pointer: Any) -> None:
+    import ctypes
+
+    if pointer:
+        ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(
+            ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents[2]
+        )(pointer)
+
+
+#: `IDXGIFactory1`, and the slots of its `EnumAdapters1` and an adapter's `GetDesc1`.
+_IID_DXGI_FACTORY1 = "770aae78-f26f-4dba-a829-253c83d1b387"
+_ENUM_ADAPTERS1 = 12
+_GET_DESC1 = 10
+_DXGI_NOT_FOUND = -2005270526  # 0x887A0002, the end of the list
+
+#: `IDXCoreAdapterFactory`, `IDXCoreAdapter`, the slots used, and the `IsIntegrated` property.
+_IID_DXCORE_FACTORY = "78ee5945-c36e-4b13-a669-005dd11c0f06"
+_IID_DXCORE_ADAPTER = "f0db4c7f-fe5a-42a2-bd62-f2a6cf6fc83e"
+_GET_ADAPTER_BY_LUID = 4
+_GET_PROPERTY = 6
+_IS_INTEGRATED = 12
+
+
+def windows_adapters() -> list[Adapter]:  # pragma: no cover (the other platform's branch)
+    """Every adapter DXGI lists, in its order, each placed as built in or not by DXCore.
+
+    In-process and quick: no program is started, so nothing here can hang a start."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Luid(ctypes.Structure):
+        _fields_ = (("low", wintypes.DWORD), ("high", wintypes.LONG))
+
+    class Desc1(ctypes.Structure):
+        _fields_ = (
+            ("description", ctypes.c_wchar * 128),
+            ("vendor", ctypes.c_uint),
+            ("device", ctypes.c_uint),
+            ("subsystem", ctypes.c_uint),
+            ("revision", ctypes.c_uint),
+            ("dedicated_video", ctypes.c_size_t),
+            ("dedicated_system", ctypes.c_size_t),
+            ("shared_system", ctypes.c_size_t),
+            ("luid", Luid),
+            ("flags", ctypes.c_uint),
+        )
+
+    try:
+        dxgi = ctypes.WinDLL("dxgi")
+    except OSError:
+        return []
+    factory = ctypes.c_void_p()
+    if dxgi.CreateDXGIFactory1(ctypes.byref(_guid(_IID_DXGI_FACTORY1)), ctypes.byref(factory)):
+        return []
+    found: list[tuple[int, Desc1]] = []
+    try:
+        enum = _method(factory, _ENUM_ADAPTERS1, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))
+        for index in range(64):
+            adapter = ctypes.c_void_p()
+            if enum(factory, index, ctypes.byref(adapter)) != 0:
+                break
+            try:
+                desc = Desc1()
+                get = _method(adapter, _GET_DESC1, ctypes.POINTER(Desc1))
+                if get(adapter, ctypes.byref(desc)) == 0:
+                    found.append((index, desc))
+            finally:
+                _release(adapter)
+    finally:
+        _release(factory)
+    integrated = _dxcore_integrated([desc.luid for _, desc in found])
+    return [
+        Adapter(
+            index=index,
+            name=desc.description.strip(),
+            vendor=int(desc.vendor),
+            dedicated_bytes=int(desc.dedicated_video),
+            software=bool(desc.flags & _SOFTWARE_ADAPTER),
+            integrated=integrated[place],
+        )
+        for place, (index, desc) in enumerate(found)
+    ]
+
+
+def _dxcore_integrated(luids: Sequence[Any]) -> list[bool | None]:  # pragma: no cover (Windows)
+    """For each adapter, whether DXCore calls it built in; None for any it would not say."""
+    import ctypes
+
+    answers: list[bool | None] = [None] * len(luids)
+    try:
+        dxcore = ctypes.WinDLL("dxcore")
+    except OSError:
+        return answers
+    factory = ctypes.c_void_p()
+    if dxcore.DXCoreCreateAdapterFactory(
+        ctypes.byref(_guid(_IID_DXCORE_FACTORY)), ctypes.byref(factory)
+    ):
+        return answers
+    try:
+        by_luid = _method(
+            factory, _GET_ADAPTER_BY_LUID, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
+        )
+        for place, luid in enumerate(luids):
+            adapter = ctypes.c_void_p()
+            if by_luid(
+                factory,
+                ctypes.byref(luid),
+                ctypes.byref(_guid(_IID_DXCORE_ADAPTER)),
+                ctypes.byref(adapter),
+            ):
+                continue
+            try:
+                flag = ctypes.c_ubyte(0)
+                get = _method(
+                    adapter, _GET_PROPERTY, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p
+                )
+                if get(adapter, _IS_INTEGRATED, 1, ctypes.byref(flag)) == 0:
+                    answers[place] = bool(flag.value)
+            finally:
+                _release(adapter)
+    finally:
+        _release(factory)
+    return answers
+
+
+def _adapters() -> list[Adapter]:
+    """The adapters on Windows; none elsewhere, where DirectML does not run."""
+    if not _WINDOWS:
+        return []
+    try:
+        return windows_adapters()
+    except (OSError, ValueError, AttributeError) as exc:  # pragma: no cover (a driver's own fault)
+        log.info("hardware.adapters_unread", detail=str(exc))
+        return []
+
+
 def _amd_compute_present() -> bool:
     # The AMD compute device, apart from the video-only render node.
     return os.path.exists("/dev/kfd")
@@ -545,6 +748,7 @@ async def probe(settings: Settings, *, kept: Path | None = None) -> HardwareRepo
     cuda = await asyncio.to_thread(_nvidia_present)
     rocm = await asyncio.to_thread(_amd_compute_present)
     render_node = await asyncio.to_thread(_render_node_present)
+    amd = dml_choice(await asyncio.to_thread(_adapters))
 
     key = None if kept is None else await asyncio.to_thread(_kept_key, settings, cuda=cuda)
     held = None if kept is None or key is None else await asyncio.to_thread(_read_kept, kept, key)
@@ -572,6 +776,8 @@ async def probe(settings: Settings, *, kept: Path | None = None) -> HardwareRepo
         transcode_encoders=transcode_encoders,
         warnings=warnings,
         answers_kept=held is not None,
+        dml_device=None if amd is None else amd.index,
+        dml_card=None if amd is None else amd.name,
     )
 
     # Loud, not fatal: logged and carried to /health while the app runs on the CPU.

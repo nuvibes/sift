@@ -481,6 +481,7 @@ Kept Best
 Pier Shoot
 Build Sift
 Their Sift
+Your Sift
 Backups Sift
 Review Folders
 Review Shoots
@@ -542,3 +543,5 @@ The Random
 Reset Bug
 Programs Sift
 Whether Hidden
+The Accurate
+With Automatic

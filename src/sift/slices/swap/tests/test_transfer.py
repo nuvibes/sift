@@ -145,7 +145,7 @@ def test_a_gif_keeps_its_loop_and_frames_and_loses_its_comments() -> None:
 @pytest.mark.unit
 def test_the_video_strip_is_the_stream_copy_with_data_and_attachments_left_out() -> None:
     settings: Any = SimpleNamespace(ffmpeg_path="ffmpeg")
-    argv = transfer.strip_argv(settings, Path("in.mp4"), Path("out.strip"), "mp4")
+    argv = transfer.strip_argv(settings, Path("in.mp4"), Path("out.strip"), "mp4", 4096)
     flags = " ".join(argv)
     for wanted in (
         "-map 0 -map -0:d -map -0:t",
@@ -154,7 +154,7 @@ def test_the_video_strip_is_the_stream_copy_with_data_and_attachments_left_out()
         "-map_metadata:s -1",
         "-map_chapters -1",
         "-fflags +bitexact",
-        "-f mp4",
+        "-fs 4096 -f mp4",
     ):
         assert wanted in flags, wanted
 

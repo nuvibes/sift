@@ -35,7 +35,7 @@ A search can name a field, so `tags:Beach media:image` finds the photos tagged B
 
 Click the sparkle beside the box to switch to Smart Search: **Search by what things look like**. Then `a red car at night` finds files that look like that, with or without those words in their names. Click it again for **Search for the words**.
 
-Smart Search needs its model, and Sift describes each file first. Turn it on in [Settings > Smart Search > Search using natural language and similarity](/settings/semantic#semantic.enabled), and choose the model in [Settings > Smart Search > Description models](/settings/semantic#semantic.model).
+Smart Search needs its models, and Sift describes each file first. Download them and turn it on in [Settings > Smart Search > Search using natural language and similarity](/settings/semantic#semantic.enabled).
 
 ## Filter the wall
 

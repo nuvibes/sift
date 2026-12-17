@@ -19,7 +19,6 @@ from typing import Any
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.kernel.media import FFmpegError
 from sift.slices.performance import rates, selftest, selftest_time, uncached
 from sift.slices.performance.budget import Budget
@@ -281,18 +280,6 @@ def test_the_advice_says_device_and_task_as_the_screen_around_it_does() -> None:
             assert " -- " not in said, said
 
 
-def test_the_planned_rounds_are_the_rungs_this_machine_can_reach() -> None:
-    """So a run in flight can say how far through it is. An upper bound rather than a total: a run
-    still stops early when a level stops helping, which is why the screen says "up to"."""
-    # A small machine is offered fewer rungs, which is the whole point: the run is shorter on the
-    # machine least able to spare the time.
-    assert selftest.planned_levels(24) == (1, 2, 4, 8, 16)
-    assert selftest.planned_levels(4) == (1, 2, 4)
-    # And never nothing: `measure` only breaks out once something has been done, so the first rung
-    # is always run however small the machine.
-    assert selftest.planned_levels(1) == (1,)
-
-
 #: Throughput by width, peaking at the top, in the middle, at the first and falling behind at 16.
 SHAPES: dict[str, Callable[[int], tuple[float, bool]]] = {
     "keeps scaling": lambda at: (float(at), True),
@@ -300,47 +287,6 @@ SHAPES: dict[str, Callable[[int], tuple[float, bool]]] = {
     "flat": lambda _at: (1.0, True),
     "falls behind at 16": lambda at: (float(at), at < 16),
 }
-
-
-@pytest.mark.parametrize("shape", SHAPES)
-@pytest.mark.parametrize("cores", [1, 2, 3, 4, 6, 8, 12, 16, 24, 32])
-async def test_a_run_never_publishes_more_rounds_than_the_screen_says_up_to(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch, cores: int, shape: str
-) -> None:
-    """The step back between the two quickest is a round too, so "6 of up to 5" cannot be said."""
-    published: list[int] = []
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def level(at_once: int, **_kwargs: object) -> Level:
-        rate, responsive = SHAPES[shape](at_once)
-        return a_level(at_once, rate, responsive=responsive)
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-    monkeypatch.setattr(selftest, "_encode_level", level)
-    for with_midpoint in (True, False):
-        measured = await selftest.measure(
-            workspace=tmp_path,
-            settings=settings,
-            cores=cores,
-            worst_lag=lambda: 0.0,
-            worst_wait=lambda: 0.0,
-            measure_decoder=skip_decode,
-            with_midpoint=with_midpoint,
-            report=lambda one: published.append(len(one.levels)),
-        )
-        bound = selftest_time.planned_rounds(cores, with_midpoint=with_midpoint)
-        assert max(published) <= bound and len(measured.levels) <= bound
-        published.clear()
-
-
-def test_the_round_bound_counts_the_step_back_where_there_can_be_one() -> None:
-    assert selftest_time.planned_rounds(24) == 6, "1, 2, 4, 8, 16 and a step back such as 12"
-    assert selftest_time.planned_rounds(24, with_midpoint=False) == 5
-    assert selftest_time.planned_rounds(4) == 4, "1, 2, 4 and 3"
-    assert selftest_time.planned_rounds(2) == 2, "1 and 2 never halve to a whole width between them"
-    assert selftest_time.planned_rounds(1) == 1
 
 
 class Clock:
@@ -447,138 +393,6 @@ async def test_a_machine_with_no_working_encoder_says_so_rather_than_looking_slo
 
     assert measured.failed is not None
     assert measured.levels == ()
-
-
-async def test_the_levels_are_walked_and_recorded(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seen: list[int] = []
-    monkeypatch.setattr(selftest, "midpoint", lambda *_args, **_kwargs: None)
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(
-        _source: Path, _into: Path, index: int, _settings: Settings, _threads: int
-    ) -> bool:
-        seen.append(index)
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=64,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2, 4),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-    )
-
-    assert [level.at_once for level in measured.levels] == [1, 2, 4]
-    assert len(seen) == 1 + 2 + 4
-
-
-async def test_each_rung_is_published_as_it_finishes(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A ladder takes minutes and the screen has to be able to say where it has got to.
-
-    Published one rung at a time, and each time as a whole `Measurement` rather than as a rung on
-    its own, so the screen reads the same shape whether the run is half done or finished, and
-    there is no second progress type for it to get wrong.
-    """
-    reported: list[list[int]] = []
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(*_args: object) -> bool:
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-    monkeypatch.setattr(selftest, "midpoint", lambda *_args, **_kwargs: None)
-
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=64,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2, 4),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-        report=lambda so_far: reported.append([level.at_once for level in so_far.levels]),
-    )
-
-    assert reported == [[1], [1, 2], [1, 2, 4], [1, 2, 4]], (
-        "one report per rung, each carrying all of them, then one more when the decoder is done"
-    )
-    assert [level.at_once for level in measured.levels] == [1, 2, 4]
-
-
-async def test_a_level_wider_than_the_machine_is_not_run(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Encoding more at the same time than there are cores has never been the right answer, and running the
-    wide levels anyway makes the test longest on the machines least able to afford it."""
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(*_args: object) -> bool:
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=2,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2, 4, 8),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-    )
-
-    assert [level.at_once for level in measured.levels] == [1, 2]
-
-
-async def test_the_walk_stops_once_the_machine_stops_keeping_up(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Wider levels would only struggle more, and would keep somebody waiting to be told something
-    already known."""
-    lag = [0.0]
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(*_args: object) -> bool:
-        lag[0] += 1.0  # the machine falls behind as soon as the first level runs
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=64,
-        worst_lag=lambda: lag[0],
-        worst_wait=lambda: 0.0,
-        levels=(1, 2, 4, 8),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-    )
-
-    assert [level.at_once for level in measured.levels] == [1]
 
 
 async def test_each_level_is_judged_on_what_it_did_rather_than_on_the_history(
@@ -863,25 +677,6 @@ def test_the_share_recommendation_rides_with_the_encoding_ones() -> None:
     ]
 
 
-async def test_a_storage_is_read_wider_until_it_delivers_less() -> None:
-    """The walk over a share: its own files at each level, and stopped at the first collapse."""
-    asked: list[tuple[int, int]] = []
-
-    async def read_level(files: list[Path], *, at_once: int, salt: int) -> selftest.StorageLevel:
-        asked.append((at_once, len(files)))
-        rate = {1: 40, 2: 75, 4: 30, 8: 10}[at_once]
-        return a_storage_level(at_once, rate)
-
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=(Path("."),))
-    curve = await selftest.measure_storage(
-        one, read_level=read_level, files=[Path(f"f{i}") for i in range(20)], repeats=1
-    )
-
-    assert [level.at_once for level in curve.levels] == [1, 2, 4]
-    assert asked == [(1, 2), (2, 4), (4, 8)]
-    assert curve.best is not None and curve.best.at_once == 2
-
-
 async def test_a_storage_with_too_few_large_files_says_so() -> None:
     one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=(Path("."),))
     curve = await selftest.measure_storage(one, files=[Path("only-one")])
@@ -1001,7 +796,7 @@ async def test_each_storage_measured_is_reported_as_it_lands(
     seen: list[Measurement] = []
 
     async def one_storage(
-        one: selftest.StorageToMeasure, *, repeats: int, deadline: object
+        one: selftest.StorageToMeasure, *, repeats: int, deadline: object, kept: object
     ) -> selftest.StorageCurve:
         return selftest.StorageCurve(storage=one.storage, label=one.label, remote=one.remote)
 
@@ -1035,7 +830,7 @@ async def test_every_storage_is_measured_a_local_disk_too(
     measured: list[str] = []
 
     async def one_storage(
-        one: selftest.StorageToMeasure, *, repeats: int, deadline: object
+        one: selftest.StorageToMeasure, *, repeats: int, deadline: object, kept: object
     ) -> selftest.StorageCurve:
         measured.append(one.storage)
         return selftest.StorageCurve(storage=one.storage, label=one.label, remote=one.remote)
@@ -1065,65 +860,10 @@ async def test_every_storage_is_measured_a_local_disk_too(
 # --- three runs, the middle one kept ------------------------------------------------------------
 
 
-async def test_each_level_is_run_three_times_and_the_middle_run_is_kept(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """One noisy minute must not set the machine's numbers. The middle run of three is kept whole
-    (its seconds and its readings together), rather than an average one bad run can pull."""
-    import asyncio
-
-    pauses = iter((0.0, 0.4, 0.15))
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(*_args: object) -> bool:
-        await asyncio.sleep(next(pauses))
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=8,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1,),
-        encode=encode,
-        measure_decoder=skip_decode,
-    )
-
-    assert selftest.REPEATS == 3
-    (level,) = measured.levels
-    assert 0.08 < level.seconds < 0.3, "the middle run, not the quickest or the slowest"
-
-
 def test_the_middle_of_a_few_readings_is_the_median() -> None:
     assert selftest.middle([3.0, 1.0, 2.0]) == 2.0
     assert selftest.middle([5.0, 1.0]) == 1.0, "the lower of two, never a made-up mean"
     assert selftest.middle([7.0]) == 7.0
-
-
-async def test_a_storage_level_is_the_middle_of_three_runs_on_distinct_places() -> None:
-    """Each run reads its own places (a distinct salt), so no run measures the cache the run
-    before it filled, and the level records the middle run by what it delivered."""
-    salts: list[int] = []
-    rates = iter((40.0, 100.0, 60.0))
-
-    async def read_level(files: list[Path], *, at_once: int, salt: int) -> selftest.StorageLevel:
-        salts.append(salt)
-        return a_storage_level(at_once, next(rates))
-
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=(Path("."),))
-    curve = await selftest.measure_storage(
-        one, levels=(2,), read_level=read_level, files=[Path(f"f{i}") for i in range(20)]
-    )
-
-    assert salts == [0, 1, 2]
-    (level,) = curve.levels
-    assert level.megabytes_per_second == 60.0
-    assert (level.low, level.high) == (40.0, 100.0), "the spread rides with the middle run"
 
 
 def test_a_storage_level_prices_one_seek_for_one_reader() -> None:
@@ -1135,28 +875,6 @@ def test_a_storage_level_prices_one_seek_for_one_reader() -> None:
 
 
 # --- the decoder ---------------------------------------------------------------------------------
-
-
-async def test_the_decoder_is_measured_as_the_middle_of_three(
-    tmp_path: Path, settings: Settings
-) -> None:
-    decodes = iter((2.0, 1.0, 4.0))
-    runs = iter((1.0, 3.0, 2.0))
-
-    async def decode(_source: Path, _settings: Settings) -> float:
-        return next(decodes)
-
-    async def seek(_source: Path, ats: Sequence[float], _settings: Settings) -> float:
-        assert len(ats) == len(selftest.SEEK_MOMENTS)
-        return next(runs)
-
-    found = await selftest.measure_decode(tmp_path / "clip.mp4", settings, decode=decode, seek=seek)
-
-    assert found is not None
-    assert found.frames_per_second == pytest.approx(selftest.CLIP_SECONDS * selftest.CLIP_RATE / 2)
-    assert found.seek_seconds == pytest.approx(2.0 / len(selftest.SEEK_MOMENTS)), (
-        "the middle run, per moment"
-    )
 
 
 async def test_a_decoder_that_cannot_run_is_no_rate_rather_than_a_slow_one(
@@ -1296,41 +1014,6 @@ def test_the_spread_says_how_sure_the_number_is() -> None:
     assert all("ranged from 0.9 to 1.1" in one.reason for one in recommend(measurement, current={}))
 
 
-@pytest.mark.parametrize("with_midpoint", [True, False], ids=["whole", "first part"])
-async def test_the_encoding_ladder_tries_the_midpoint_and_keeps_the_levels_in_order(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch, with_midpoint: bool
-) -> None:
-    rates = {1: 1.0, 2: 1.9, 4: 3.0, 8: 3.2, 6: 3.25}
-    asked: list[int] = []
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def level(at_once: int, **_kwargs: object) -> Level:
-        asked.append(at_once)
-        return a_level(at_once, rates[at_once])
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-    monkeypatch.setattr(selftest, "_encode_level", level)
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=16,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2, 4, 8),
-        measure_decoder=skip_decode,
-        with_midpoint=with_midpoint,
-    )
-
-    if not with_midpoint:
-        assert asked == [1, 2, 4, 8], "a first part takes the doublings alone"
-        return
-    assert asked == [1, 2, 4, 8, 6]
-    assert [one.at_once for one in measured.levels] == [1, 2, 4, 6, 8]
-    assert measured.best is not None and measured.best.at_once == 6
-
-
 def a_reader(
     rates: dict[int, float], per_seek: dict[int, float] | None = None
 ) -> Callable[..., Any]:
@@ -1340,68 +1023,12 @@ def a_reader(
     return read_level
 
 
-async def test_the_storage_ladder_doubles_while_it_gains_then_tries_the_midpoint() -> None:
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=())
-    rates = {1: 10.0, 2: 19.0, 4: 30.0, 8: 31.0, 16: 50.0, 6: 30.5}
-    curve = await selftest.measure_storage(
-        one, read_level=a_reader(rates), files=[Path(f"f{i}") for i in range(40)], repeats=1
-    )
-    assert [level.at_once for level in curve.levels] == [1, 2, 4, 6, 8]
-    assert curve.unmeasured is None, "it stopped because it stopped gaining"
-    assert curve.best is not None and curve.best.at_once == 4
-
-
-async def test_the_storage_ladder_says_what_it_did_not_try_and_why() -> None:
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=())
-    rising = {n: float(n) for n in range(1, MAX_READS_AT_ONCE + 1)}
-    files = [Path(f"f{i}") for i in range(selftest.SAMPLE_FILES)]
-
-    slow = await selftest.measure_storage(
-        one, read_level=a_reader(rising, {4: 0.3}), files=files, repeats=1
-    )
-    short = await selftest.measure_storage(
-        one, read_level=a_reader(rising), files=files[:10], repeats=1
-    )
-    widest = await selftest.measure_storage(
-        one, read_level=a_reader(rising), files=files, repeats=1
-    )
-
-    assert [level.at_once for level in slow.levels] == [1, 2, 4]
-    assert slow.unmeasured is not None and "waited 0.30 s for each seek" in slow.unmeasured
-    assert [level.at_once for level in short.levels] == [1, 2, 3, 4]
-    assert short.unmeasured is not None and "only 10 files" in short.unmeasured
-    assert [level.at_once for level in widest.levels][-3:] == [32, 48, 64]
-    assert widest.unmeasured is not None and "still getting quicker" in widest.unmeasured
-    said = Measurement(cores=8, storages=(replace(slow, storage="M:\\"),)).not_measured()
-    assert said == [f"On drive M:, {slow.unmeasured}"]
-
-
 def test_a_run_says_where_encoding_stopped_keeping_up() -> None:
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 3.0, responsive=False)))
     assert measurement.not_measured() == [
         "Encoding more than 2 at the same time was not tried: at 2 Sift stopped keeping up."
     ]
     assert Measurement(cores=16, levels=(a_level(1, 1.0),)).not_measured() == []
-
-
-async def test_a_local_disk_is_read_past_the_cache_and_a_share_is_not(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked: list[bool] = []
-
-    async def read_level(
-        files: list[Path], *, at_once: int, salt: int, uncached: bool
-    ) -> selftest.StorageLevel:
-        asked.append(uncached)
-        return a_storage_level(at_once, 10.0)
-
-    monkeypatch.setattr(selftest, "_read_level", read_level)
-    files = [Path(f"f{i}") for i in range(4)]
-    for remote in (False, True):
-        one = selftest.StorageToMeasure(storage="s", label="x", remote=remote, roots=())
-        await selftest.measure_storage(one, levels=(1,), files=files, repeats=1)
-
-    assert asked == [True, False]
 
 
 async def test_a_local_disk_is_not_measured_where_the_cache_cannot_be_passed(
@@ -1477,62 +1104,6 @@ async def test_a_kept_share_number_is_judged_again_by_todays_rule(tmp_path: Path
     assert loaded is not None and loaded.reads_at_once() == {curve.storage: 2}
 
 
-async def test_a_level_taken_while_other_programs_were_busy_is_taken_once_and_marked(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seen: list[int] = []
-
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(_s: Path, _i: Path, index: int, _settings: Settings, _threads: int) -> bool:
-        seen.append(index)
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-    busy = iter([True, False])
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=64,
-        worst_lag=lambda: 0.0,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-        busy=lambda: next(busy, False),
-    )
-    assert [(one.at_once, one.busy) for one in measured.levels] == [(1, True), (2, False)]
-    assert len(seen) == 1 + 2, "each level once, busy or not"
-    assert measured.not_measured() == [
-        "Encoding 1 at the same time was measured while other programs were busy."
-    ]
-
-
-async def test_a_storage_level_taken_while_busy_is_taken_once_and_marked() -> None:
-    salts: list[int] = []
-
-    async def read_level(files: list[Path], *, at_once: int, salt: int) -> selftest.StorageLevel:
-        salts.append(salt)
-        return a_storage_level(at_once, 50.0)
-
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=(Path("."),))
-    curve = await selftest.measure_storage(
-        one,
-        levels=(2,),
-        read_level=read_level,
-        files=[Path(f"f{i}") for i in range(20)],
-        busy=lambda: True,
-    )
-    assert salts == [0, 1, 2]
-    assert curve.levels[0].busy
-    measurement = Measurement(cores=8, storages=(curve,))
-    assert measurement.not_measured()[-1] == (
-        "On s, reading 2 at the same time was measured while other programs were busy."
-    )
-
-
 def test_a_storage_is_named_once_and_shortly_in_every_sentence_about_it() -> None:
     folders = ", ".join(f"Folder {n}" for n in range(17))
     level = replace(a_storage_level(1, 50.0), busy=True)
@@ -1548,52 +1119,6 @@ def test_a_storage_is_named_once_and_shortly_in_every_sentence_about_it() -> Non
     assert reason is not None and reason.reason.startswith("Measured on \\\\nas\\Media: ")
     assert "Clips" not in reason.reason
     assert selftest.storage_name("/") == "the system disk"
-
-
-async def test_a_stall_under_the_worst_since_the_start_still_stops_the_ladder(
-    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async def build(into: Path, _settings: Settings) -> Path:
-        return into / "source.mp4"
-
-    async def encode(_s: Path, _i: Path, _index: int, _settings: Settings, _threads: int) -> bool:
-        return True
-
-    monkeypatch.setattr(selftest, "build_clip", build)
-    stalls = iter([0, 1])
-    measured = await selftest.measure(
-        workspace=tmp_path,
-        settings=settings,
-        cores=64,
-        worst_lag=lambda: 0.5,
-        worst_wait=lambda: 0.0,
-        levels=(1, 2),
-        encode=encode,
-        repeats=1,
-        measure_decoder=skip_decode,
-        busy=lambda: False,
-        fell_behind=lambda: next(stalls),
-    )
-    (only,) = measured.levels
-    assert only.fell_behind == 1 and not only.responsive and measured.best is None
-
-
-async def test_each_storage_level_reads_places_no_level_before_it_read() -> None:
-    salts: list[int] = []
-
-    async def read_level(files: list[Path], *, at_once: int, salt: int) -> selftest.StorageLevel:
-        salts.append(salt)
-        return a_storage_level(at_once, 10.0 * at_once)
-
-    one = selftest.StorageToMeasure(storage="s", label="Photos", remote=True, roots=(Path("."),))
-    await selftest.measure_storage(
-        one,
-        levels=(1, 2),
-        read_level=read_level,
-        files=[Path(f"f{i}") for i in range(20)],
-        repeats=1,
-    )
-    assert salts == [0, 1], "not the places the system cache still holds"
 
 
 def test_a_number_every_share_measured_is_not_advised_back_to_automatic() -> None:
@@ -1651,33 +1176,6 @@ async def test_a_share_of_pictures_alone_still_gives_its_small_files_and_its_lis
     assert curve.listed_per_second is not None
 
 
-async def test_small_files_are_read_whole_at_the_width_the_ladder_chose(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked: list[tuple[int, bool, int]] = []
-
-    async def read_level(
-        files: list[Path], *, at_once: int, salt: int, whole: bool = False
-    ) -> selftest.StorageLevel:
-        asked.append((at_once, whole, len(files)))
-        return a_storage_level(at_once, {1: 40, 2: 75, 4: 30}.get(at_once, 20))
-
-    large = [Path(f"f{i}") for i in range(20)]
-    small = [Path(f"p{i}") for i in range(5)]
-    monkeypatch.setattr(
-        selftest, "walk_sample", lambda roots: selftest.Walked(large, small, 25, 0.5)
-    )
-    one = selftest.StorageToMeasure(storage="s", label="x", remote=True, roots=(Path("."),))
-
-    curve = await selftest.measure_storage(one, read_level=read_level, repeats=1)
-
-    assert curve.best is not None and curve.best.at_once == 2
-    assert asked[-1] == (2, True, 5)
-    assert curve.small is not None and curve.small.at_once == 2
-    assert curve.listed_per_second == 50.0
-    assert curve.ceiling == 75.0
-
-
 async def test_small_files_with_no_time_left_are_not_read() -> None:
     from sift.slices.performance.budget import Deadline
 
@@ -1719,3 +1217,349 @@ def test_the_small_files_and_the_listing_are_kept_with_the_rates() -> None:
     assert kept is not None and kept.storages[0].small == curve.small
     assert kept.storages[0].listed_per_second == 1650.0
     assert kept.storages[0].small is not None and kept.storages[0].small.files_per_second == 5.0
+
+
+# --- the widths read in turns ---------------------------------------------------------------------
+
+
+class Shaped:
+    """Encodes on a simulated device: a batch of `w` side by side takes `w / rate(w)` seconds on
+    `clock`, and Sift falls behind under the widths `behind` names."""
+
+    def __init__(
+        self,
+        rate: Callable[[int], float],
+        behind: Callable[[int], bool] = lambda _w: False,
+        busy_from: Sequence[bool] = (),
+    ) -> None:
+        self.clock = Clock()
+        self.rate = rate
+        self.behind = behind
+        self.batch: list[int] = []
+        self.widths: list[int] = []
+        self.lag = 0.0
+        self.busy = iter(busy_from)
+
+    async def encode(self, _s: Path, _i: Path, index: int, _st: Settings, _t: int) -> bool:
+        import asyncio
+
+        self.batch.append(index)
+        if index != 0:
+            return True
+        await asyncio.sleep(0)
+        width = len(self.batch)
+        self.batch.clear()
+        self.widths.append(width)
+        self.clock.now += width / self.rate(width)
+        if self.behind(width):
+            self.lag += 1.0
+        return True
+
+    def is_busy(self) -> bool:
+        return next(self.busy, False)
+
+
+async def measured_by(
+    shaped: Shaped,
+    tmp_path: Path,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    **knobs: Any,
+) -> Measurement:
+    async def build(into: Path, _settings: Settings) -> Path:
+        return into / "source.mp4"
+
+    async def wait(seconds: float) -> None:
+        shaped.clock.now += seconds
+
+    monkeypatch.setattr(selftest, "build_clip", build)
+    return await selftest.measure(
+        **{
+            "workspace": tmp_path,
+            "settings": settings,
+            "cores": 64,
+            "worst_lag": lambda: shaped.lag,
+            "worst_wait": lambda: 0.0,
+            "encode": shaped.encode,
+            "measure_decoder": skip_decode,
+            "clock": shaped.clock,
+            "busy": shaped.is_busy,
+            "sleep": wait,
+            **knobs,
+        }
+    )
+
+
+def test_the_planned_widths_are_the_ones_this_machine_can_reach() -> None:
+    assert selftest.planned_levels(24) == (1, 2, 4, 6, 8, 12, 16)
+    assert selftest.planned_levels(4) == (1, 2, 4)
+    assert selftest.planned_levels(1) == (1,)
+    assert selftest_time.planned_rounds(24) == 7
+    assert selftest_time.planned_rounds(24, with_midpoint=False) == 4, "a first part's widths"
+    assert selftest_time.planned_rounds(2) == 2
+
+
+@pytest.mark.parametrize(
+    ("shape", "chosen"),
+    [
+        ("keeps scaling", 16),
+        ("peaks at 4", 4),
+        ("flat", 1),
+        ("falls behind at 16", 12),
+    ],
+)
+async def test_the_widths_are_read_in_turns_and_the_rule_chooses(
+    tmp_path: Path,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    shape: str,
+    chosen: int,
+) -> None:
+    rate = lambda width: SHAPES[shape](width)[0]  # noqa: E731
+    shaped = Shaped(rate, behind=lambda width: not SHAPES[shape](width)[1])
+    published: list[int] = []
+    measured = await measured_by(
+        shaped,
+        tmp_path,
+        settings,
+        monkeypatch,
+        report=lambda one: published.append(len(one.levels)),
+    )
+    assert measured.chosen == chosen and measured.sure, measured.why
+    assert measured.best is not None and measured.best.at_once == chosen
+    assert max(published) <= selftest_time.planned_rounds(64)
+    if shape == "falls behind at 16":
+        (behind,) = [one for one in measured.levels if not one.responsive]
+        assert behind.at_once == 16
+        assert shaped.widths.count(16) == 1, "not read again once Sift fell behind under it"
+
+
+async def test_rounds_go_forward_then_back_so_drift_falls_on_every_width(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shaped = Shaped(float)
+    await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4), cores=64)
+    assert shaped.widths[:6] == [1, 2, 4, 4, 2, 1]
+
+
+async def test_a_width_beyond_the_machine_is_not_run(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shaped = Shaped(float)
+    measured = await measured_by(
+        shaped, tmp_path, settings, monkeypatch, cores=2, levels=(1, 2, 4, 8)
+    )
+    assert set(shaped.widths) == {1, 2}
+    assert [one.at_once for one in measured.levels] == [1, 2]
+
+
+async def test_a_width_where_sift_fell_behind_is_not_counted_nor_any_wider(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shaped = Shaped(float, behind=lambda width: width >= 4)
+    measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4, 8))
+    assert measured.chosen == 2
+    assert [(one.at_once, one.responsive) for one in measured.levels][-1] == (4, False)
+    assert 8 not in shaped.widths
+    assert all(one.responsive for one in measured.levels if one.at_once <= 2)
+
+
+async def test_a_reading_while_other_programs_were_busy_is_thrown_away_and_taken_again(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Before the first reading, quiet; after it, busy: that reading is not counted.
+    shaped = Shaped(float, busy_from=[False, True])
+    measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2))
+    assert measured.chosen == 2
+    assert any(one.busy for one in measured.levels)
+    assert measured.not_measured()[-1].endswith(f"was {selftest.BUSY}.")
+
+
+async def test_busy_all_the_time_keeps_the_careful_number_and_says_it_could_not_tell(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shaped = Shaped(float, busy_from=[True] * 10_000)
+    measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4, 8))
+    assert (measured.chosen, measured.sure, measured.why) == (
+        selftest.CAREFUL_ENCODES,
+        False,
+        "busy",
+    )
+    assert shaped.widths == [], "nothing read while other programs were busy"
+    assert recommend(measured, current={}) == [], "nothing measured, nothing advised"
+
+
+async def test_a_kept_choice_stays_where_the_readings_cannot_tell(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = Measurement(cores=64, chosen=4, why="clear")
+    shaped = Shaped(float, busy_from=[True] * 10_000)
+    measured = await measured_by(
+        shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4, 8), kept=kept
+    )
+    assert (measured.chosen, measured.sure) == (4, False)
+
+
+async def test_a_stopped_run_carries_on_without_measuring_the_encodes_again(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = Measurement(cores=64, levels=(a_level(1, 1.0),), chosen=1, why="clear")
+    shaped = Shaped(float)
+    measured = await measured_by(shaped, tmp_path, settings, monkeypatch, done=done)
+    assert shaped.widths == [] and measured.chosen == 1
+
+
+async def test_what_is_known_is_published_as_each_reading_lands(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[list[int]] = []
+    shaped = Shaped(float)
+    await measured_by(
+        shaped,
+        tmp_path,
+        settings,
+        monkeypatch,
+        levels=(1, 2, 4),
+        report=lambda so_far: reported.append([one.at_once for one in so_far.levels]),
+    )
+    assert reported[0] == [1]
+    assert reported[-1] == [1, 2, 4]
+
+
+async def test_the_decoder_is_the_middle_of_its_readings(
+    tmp_path: Path, settings: Settings
+) -> None:
+    decodes = iter((2.0, 2.0, 1.0, 4.0, 2.0, 2.0, 2.0))
+    runs = iter((1.0, 3.0, 2.0, 2.0, 2.0, 2.0, 2.0))
+
+    async def decode(_source: Path, _settings: Settings) -> float:
+        return next(decodes)
+
+    async def seek(_source: Path, ats: Sequence[float], _settings: Settings) -> float:
+        assert len(ats) == len(selftest.SEEK_MOMENTS)
+        return next(runs)
+
+    found = await selftest.measure_decode(
+        tmp_path / "clip.mp4", settings, decode=decode, seek=seek, busy=lambda: False
+    )
+    assert found is not None
+    assert found.frames_per_second == pytest.approx(selftest.CLIP_SECONDS * selftest.CLIP_RATE / 2)
+    assert found.seek_seconds == pytest.approx(2.0 / len(selftest.SEEK_MOMENTS))
+
+
+# --- storages read in turns ----------------------------------------------------------------------
+
+
+class Reader:
+    """A storage's readings: `rates[w]` MB/s at `w` readers, `per_seek[w]` seconds a seek."""
+
+    def __init__(self, rates: dict[int, float], per_seek: dict[int, float] | None = None) -> None:
+        self.rates = rates
+        self.per_seek = per_seek or {}
+        self.asked: list[tuple[int, int, int]] = []
+        self.whole: list[tuple[int, int]] = []
+
+    async def __call__(
+        self, files: list[Path], *, at_once: int, salt: int, whole: bool = False
+    ) -> selftest.StorageLevel:
+        if whole:
+            self.whole.append((at_once, len(files)))
+        else:
+            self.asked.append((at_once, len(files), salt))
+        return his_storage_level(at_once, self.rates[at_once], self.per_seek.get(at_once, 0.01))
+
+
+def a_store(remote: bool = True) -> selftest.StorageToMeasure:
+    return selftest.StorageToMeasure(storage="s", label="Photos", remote=remote, roots=(Path("."),))
+
+
+async def test_a_storage_is_read_in_turns_and_its_readers_chosen_by_the_rule() -> None:
+    reader = Reader({1: 40.0, 2: 75.0, 4: 30.0, 8: 10.0, 16: 5.0})
+    curve = await selftest.measure_storage(
+        a_store(), read_level=reader, files=[Path(f"f{i}") for i in range(40)]
+    )
+    assert curve.chosen == 2 and curve.sure and curve.best is not None
+    assert curve.best.megabytes_per_second == 75.0
+    assert {width for width, _, _ in reader.asked} == {1, 2, 4, 8, 16}
+    assert all(count == width for width, count, _ in reader.asked), "a file for each reader"
+    salts = [salt for _, _, salt in reader.asked]
+    assert len(set(salts)) == len(salts), "no reading reads the places another read"
+
+
+async def test_wider_readers_are_tried_where_the_widest_of_the_first_won() -> None:
+    reader = Reader({n: float(n) for n in selftest.STORAGE_LEVELS})
+    curve = await selftest.measure_storage(
+        a_store(), read_level=reader, files=[Path(f"f{i}") for i in range(selftest.SAMPLE_FILES)]
+    )
+    assert curve.chosen == max(selftest.STORAGE_LEVELS)
+    assert curve.levels[-1].at_once == max(selftest.STORAGE_LEVELS)
+
+
+async def test_a_width_whose_seeks_pass_the_bound_is_not_counted_nor_any_wider() -> None:
+    reader = Reader({n: float(n) for n in (1, 2, 4, 8, 16)}, {4: 0.3})
+    curve = await selftest.measure_storage(
+        a_store(), read_level=reader, files=[Path(f"f{i}") for i in range(40)]
+    )
+    assert curve.chosen == 2
+    assert {width for width, _, _ in reader.asked} <= {1, 2, 4, 16}
+    slow = curve.too_slow
+    assert slow is not None and slow.at_once == 4
+    reason = selftest.recommend_share_reads((curve,), current={})
+    assert reason is not None and "waited 0.30 s for each seek" in reason.reason
+
+
+async def test_a_storage_reading_while_busy_is_thrown_away_and_taken_again() -> None:
+    reader = Reader({1: 10.0, 2: 20.0})
+    answers = iter([False, True])
+    curve = await selftest.measure_storage(
+        a_store(),
+        levels=(1, 2),
+        read_level=reader,
+        files=[Path(f"f{i}") for i in range(20)],
+        busy=lambda: next(answers, False),
+    )
+    assert curve.chosen == 2
+    assert any(one.busy for one in curve.levels)
+
+
+async def test_a_disk_and_on_windows_a_share_are_read_past_the_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[bool] = []
+
+    async def read_level(
+        files: list[Path], *, at_once: int, salt: int, uncached: bool, whole: bool = False
+    ) -> selftest.StorageLevel:
+        asked.append(uncached)
+        return a_storage_level(at_once, 10.0)
+
+    monkeypatch.setattr(selftest, "_read_level", read_level)
+    files = [Path(f"f{i}") for i in range(4)]
+    for remote in (False, True):
+        one = selftest.StorageToMeasure(storage="s", label="x", remote=remote, roots=())
+        await selftest.measure_storage(one, levels=(1,), files=files)
+        assert set(asked) == {True if not remote else selftest.UNCACHED_ON_SHARES}
+        asked.clear()
+
+
+async def test_small_files_are_read_whole_at_the_readers_chosen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reader = Reader({1: 40.0, 2: 75.0, 4: 30.0, 8: 20.0, 16: 20.0})
+    large = [Path(f"f{i}") for i in range(20)]
+    small = [Path(f"p{i}") for i in range(5)]
+    monkeypatch.setattr(
+        selftest, "walk_sample", lambda roots: selftest.Walked(large, small, 25, 0.5)
+    )
+    curve = await selftest.measure_storage(a_store(), read_level=reader)
+    assert curve.chosen == 2
+    assert reader.whole == [(2, 5)]
+    assert curve.small is not None and curve.small.at_once == 2
+    assert curve.listed_per_second == 50.0
+    assert curve.ceiling == 75.0
+
+
+def test_the_places_of_one_file_never_repeat_from_one_salt_to_the_next() -> None:
+    size = 200 << 20
+    seen = [tuple(selftest._places(size, salt)) for salt in range(500)]
+    assert len(set(seen)) == len(seen)

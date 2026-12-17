@@ -8,7 +8,8 @@ const post = vi.fn();
 
 vi.mock('$lib/api/client', () => ({
 	api: {
-		get: (path: string) => get(path),
+		get: (path: string, options?: unknown) =>
+			options === undefined ? get(path) : get(path, options),
 		post: (path: string) => post(path)
 	},
 	ApiError: class extends Error {
@@ -31,7 +32,8 @@ function leftovers(
 		frees_bytes: null,
 		surveyed_at,
 		places: [],
-		running: false
+		running: false,
+		job: null
 	};
 }
 
@@ -257,5 +259,67 @@ describe('a tidying a task carries out', () => {
 		expect(post).toHaveBeenCalledWith('/tidy/gone-files');
 		expect(view.lastRun).toBeNull();
 		expect(view.leftovers[0]?.running).toBe(true);
+	});
+});
+
+describe('a Cleanup task under way, and once it ends', () => {
+	const SECOND = 1000;
+	function job(state: string, progress: number, note: string | null, updated_at = 1) {
+		return { id: 'j1', state, progress, note, updated_at };
+	}
+	async function following(...pages: unknown[]) {
+		get.mockImplementation(async (path: string) => {
+			if (path === '/tidy') {
+				return {
+					leftovers: [{ ...leftovers(3, 'gone-files'), job: 'clear_gone_files' }],
+					surveying: false
+				};
+			}
+			return { jobs: pages.length > 1 ? pages.shift() : pages[0] };
+		});
+		const view = new Tidy();
+		await view.load();
+		// Opening the pane asks after the task by itself.
+		await vi.waitFor(() => expect(view.runs['gone-files']).toBeDefined());
+		return view;
+	}
+
+	it('draws the task found under way when the pane opens, with its count', async () => {
+		const view = await following([job('running', 0.25, 'Looked at 250 of 1,000 entries.')]);
+		await view.follow();
+		expect(get).toHaveBeenCalledWith('/jobs', { query: { type: 'clear_gone_files', limit: 50 } });
+		expect(view.runs['gone-files']).toMatchObject({
+			fraction: 0.25,
+			note: 'Looked at 250 of 1,000 entries.',
+			timeLeft: 'Calculating'
+		});
+		expect(view.following).toBe(true);
+	});
+
+	it("says Time left only once it has watched a pace, then in Activity's words", async () => {
+		const view = await following(
+			[job('running', 0.1, null)],
+			[job('running', 0.11, null)],
+			[job('running', 0.3, null)]
+		);
+		// The pane opening saw it first, at 0.1 of the way.
+		const start = Date.now();
+		let now = start + 5 * SECOND;
+		await view.follow(() => now);
+		// A second of work is a guess, not a pace.
+		expect(view.runs['gone-files']?.timeLeft).toBe('Calculating');
+		now = start + 40 * SECOND;
+		await view.follow(() => now);
+		// 0.2 of the work in 40 seconds leaves 0.7 of it: about 140 seconds, said as a range.
+		expect(view.runs['gone-files']?.timeLeft).toMatch(/left$/);
+		expect(view.runs['gone-files']?.timeLeft).not.toBe('Calculating');
+	});
+
+	it('says what the last run deleted and kept once it ends, and stops asking', async () => {
+		const note = 'Deleted 3 entries. Kept 1: its folder did not answer.';
+		const view = await following([job('done', 1, note)]);
+		await view.follow();
+		expect(view.runs['gone-files']).toMatchObject({ note, timeLeft: null });
+		expect(view.following).toBe(false);
 	});
 });

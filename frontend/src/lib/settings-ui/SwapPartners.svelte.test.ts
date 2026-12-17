@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+import SwapPartners from './SwapPartners.svelte';
+
+/*
+ * The devices a swap met, by the name given them here: listed with how often and when, renamed,
+ * and forgotten.
+ */
+
+vi.mock('$lib/components/swap/swap', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	swapPartners: vi.fn(),
+	namePartner: vi.fn(),
+	forgetPartner: vi.fn()
+}));
+
+const { swapPartners, namePartner, forgetPartner } = await import('$lib/components/swap/swap');
+const list = vi.mocked(swapPartners);
+const name = vi.mocked(namePartner);
+const forget = vi.mocked(forgetPartner);
+
+let host: HTMLElement;
+let drawn: ReturnType<typeof mount> | undefined;
+const NOW = Math.floor(Date.now() / 1000);
+
+beforeEach(() => vi.clearAllMocks());
+
+afterEach(() => {
+	if (drawn) unmount(drawn);
+	drawn = undefined;
+	host?.remove();
+});
+
+async function draw(): Promise<void> {
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(SwapPartners, { target: host });
+	for (let turn = 0; turn < 5; turn += 1) {
+		flushSync();
+		await Promise.resolve();
+	}
+	flushSync();
+}
+
+describe("devices you've swapped with", () => {
+	it('lists each by the name given it, with how often and when', async () => {
+		list.mockResolvedValue([
+			{ device: 'abcd1234', name: 'Hollis Danforth', first_at: 1, last_at: NOW - 30, swaps: 3 },
+			{ device: 'efgh5678', name: null, first_at: 1, last_at: NOW - 30, swaps: 1 }
+		]);
+		await draw();
+		const text = host.textContent ?? '';
+		expect(text).toContain('Hollis Danforth (ABCD-1234)');
+		expect(text).toContain('3 swaps, the last just now');
+		expect(text).toContain('EFGH-5678');
+		expect(text).toContain('1 swap, just now');
+	});
+
+	it('says when there is nobody yet', async () => {
+		list.mockResolvedValue([]);
+		await draw();
+		expect(host.textContent).toContain("You haven't swapped with another device yet.");
+		expect(name).not.toHaveBeenCalled();
+		expect(forget).not.toHaveBeenCalled();
+	});
+});

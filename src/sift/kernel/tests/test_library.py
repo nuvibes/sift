@@ -888,6 +888,24 @@ def test_a_folder_on_a_read_only_DISK_is_refused_before_the_permission_is_even_a
         library_module.check_folder_writable(folder)
 
 
+def test_a_folder_that_is_gone_is_refused_as_gone_and_not_as_read_only(tmp_path: Path) -> None:
+    """Still a refusal, and of the same kind every caller already catches; only the sentence
+    changes, so nobody is sent to look for a read-only disk that is not there."""
+    with pytest.raises(library_module.FolderMissing, match="moved or is gone"):
+        library_module.check_folder_writable(tmp_path / "never-made")
+    with pytest.raises(NotWritable):
+        library_module.check_folder_writable(tmp_path / "never-made")
+
+
+def test_a_folder_on_a_drive_that_does_not_answer_is_refused_as_not_answering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
+    monkeypatch.setattr(library_module, "writability", lambda _path: "silent")
+    with pytest.raises(library_module.FolderSilent, match="isn't answering"):
+        library_module.check_folder_writable(tmp_path)
+
+
 # --- the refusals the folder verbs are made of ------------------------------------------------
 #
 # Each of these is a way the store says no. They are separated from the verbs' own tests because

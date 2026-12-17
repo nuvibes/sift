@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { csrfOf } from './seed';
 
 /* A guest is never offered a control the server will refuse them, menus included. The walls
  * are filled by intercepting the lists: an empty wall offers nothing and would pass unchecked. */
@@ -187,6 +188,15 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 	browser
 }) => {
 	await ensureGuest(page);
+	// A guest's sign-in is the admin's to look after, its PIN included, until the admin lets go.
+	const guestsMayChange = async (value: boolean) => {
+		const answer = await page.request.put('/api/settings', {
+			headers: { 'x-csrf-token': await csrfOf(page) },
+			data: { values: { 'guests.can_change_sign_in': value } }
+		});
+		expect(answer.ok(), await answer.text()).toBeTruthy();
+	};
+	await guestsMayChange(true);
 
 	const theirs = await browser.newContext();
 	const guest = await theirs.newPage();
@@ -218,6 +228,7 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 		await expect(guest.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
 		await expect(guest.getByLabel('Your password')).toBeVisible();
 	} finally {
+		await guestsMayChange(false);
 		await theirs.close();
 	}
 });

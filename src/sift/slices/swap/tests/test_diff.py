@@ -9,11 +9,12 @@ number the Duplicates queue itself is reading, and a change there moves these wi
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 
 import pytest
 
 import sift.slices.stash_boxes.schema  # noqa: F401 (registers the stash-box link tables)
-from sift.kernel.access import Repository, Role
+from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.content.perceptual import distance
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -27,6 +28,7 @@ from sift.slices.swap.diff import (
     answer,
     assess,
     choose,
+    held_exactly,
     held_from,
     match_people,
     screen,
@@ -471,7 +473,8 @@ async def test_an_offered_identity_is_held_by_its_own_bytes_or_by_what_a_swap_la
             (asset_id, identity, _EPOCH),
         )
     await temp_db.execute(
-        "INSERT INTO swap_landed_as (identity, asset_id, landed_at) VALUES ('offered-b', 'landed', ?)",
+        "INSERT INTO swap_landed_as (device, identity, asset_id, landed_at)"
+        " VALUES ('their-device', 'offered-b', 'landed', ?)",
         (_EPOCH,),
     )
     await temp_db.execute("UPDATE assets SET keep_from_swaps = 1 WHERE id = 'marked'")
@@ -534,3 +537,57 @@ async def test_do_not_swap_here_shapes_nothing_the_other_side_reads(
     assert sent.people == {}
     wire = sent.model_dump_json()
     assert ids["marked"] not in wire and ids["plain"] not in wire
+
+
+async def test_what_another_device_said_it_landed_never_keeps_a_file_from_this_one(
+    temp_db: Database, access: Repository
+) -> None:
+    """One device's swap wrote that an identity landed here. Asked about the same identity by
+    another device, only that device's own rows count: a partner cannot make a later partner's
+    file read as already here."""
+    await temp_db.execute(
+        "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('x', 'own', 'video', ?)",
+        (_EPOCH,),
+    )
+    await temp_db.execute(
+        "INSERT INTO swap_landed_as (device, identity, asset_id, landed_at)"
+        " VALUES ('first', 'offered', 'x', ?)",
+        (_EPOCH,),
+    )
+    assert await held_exactly(temp_db, ["offered"], "first") == {"offered": "x"}
+    assert await held_exactly(temp_db, ["offered"], "second") == {}
+    assert await held_exactly(temp_db, ["own"], "second") == {"own": "x"}, "its own bytes count"
+
+
+async def test_a_file_matched_only_in_hidden_is_asked_for_and_let_go_on_landing(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The answer the other side reads says nothing of Hidden: a file whose every match is one
+    the vault-shut read does not show is asked for, and named to be let go when it comes. A file
+    with a shown match as well is held by that one, even when a Hidden one is nearer."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    a, b, c, d = 0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x0F0F0F0F0F0F0F0F, 0xF0F0F0F0F0F0F0F0
+    held = [
+        _held(asset_id="shown-a", identity="ha", video_phash=_hex(a)),
+        _held(asset_id="hidden-b", identity="hb", video_phash=_hex(b)),
+        _held(asset_id="hidden-c", identity="host-c", video_phash=_hex(0x00FF00FF00FF00FF)),
+        _held(asset_id="hidden-d", identity="hd", video_phash=_hex(d)),
+        _held(asset_id="shown-d", identity="sd", video_phash=_hex(_flip(d, 1))),
+    ]
+
+    async def visible_of(viewer: Viewer, ids: Sequence[str]) -> set[str]:
+        return {one for one in ids if viewer.show_hidden or one.startswith("shown")}
+
+    monkeypatch.setattr(access, "visible_of", visible_of)
+    offer = _offer(
+        _file("a", video_phash=_hex(a)),
+        _file("b", video_phash=_hex(b)),
+        _file("c", video_phash=_hex(c)),
+        _file("d", video_phash=_hex(d)),
+    )
+
+    drawn, reply = await assess(temp_db, access, admin, offer, held=held, rule=RULE)
+
+    assert reply(_Choices()).wanted == ["b", "c"]
+    assert reply.let_go == {"b", "c"}
+    assert [(one.key, one.reason) for one in drawn.held] == [("a", "near"), ("d", "near")]

@@ -159,7 +159,7 @@ async def test_a_clear_and_another_model_leave_the_tables_in_step(store: VectorS
     await store.nearest(files["file0001"][0], revision=REVISION, limit=3)
     kept = await whole(store)
 
-    assert await store.purge_other_revisions(REVISION) == 1
+    assert await store.clear_revision("another-model") == 1
     await assert_in_step(store._database)
     await store.clear()
     await assert_in_step(store._database)
@@ -238,7 +238,7 @@ async def test_a_file_described_by_another_model_leaves_this_models_frames(
 
     found = await store.nearest(other, revision=REVISION, limit=10)
     assert tied(found) == tied(await by_table(store, other, 10))
-    assert "file0001" not in {one.asset_id for one in found}
+    assert len(await store.describes("file0001", revision=REVISION)) == len(other)
 
 
 # --- the allowance, shared with the files' copy --------------------------------------------------

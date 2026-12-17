@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.access import Role, Viewer
-from sift.kernel.client import Client
+from sift.kernel.client import DEVICE_COOKIE_NAME, Client
 from sift.kernel.db import Database
 from sift.kernel.front_door import HOME_ONLY
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
@@ -45,12 +45,17 @@ class Person:
 
     browser: TestClient
     token: str = ""
+    #: The device cookie this browser sends, if any.
+    device: str = ""
 
     def ask(self, method: str, path: str, *, away: bool = False, body: Any = None) -> Any:
         headers = from_outside() if away else {}
+        held = [f"{DEVICE_COOKIE_NAME}={self.device}"] if self.device else []
         if self.token:
-            headers["cookie"] = f"{SESSION_COOKIE_NAME}={self.token}"
+            held.append(f"{SESSION_COOKIE_NAME}={self.token}")
             headers[CSRF_HEADER_NAME] = derive_csrf_token(self.token)
+        if held:
+            headers["cookie"] = "; ".join(held)
         # One client, so one event loop; nothing is kept between two people but what they hold.
         self.browser.cookies.clear()
         answer = self.browser.request(method, f"/api{path}", headers=headers, json=body)
@@ -403,6 +408,41 @@ def test_an_invite_ends_when_replaced_when_the_guest_is_off_and_after_a_week(
     service = app.app.state.auth  # type: ignore[attr-defined]
     service._clock = lambda: NOW + 7 * 24 * 3600
     assert not works(fourth)
+
+
+def test_a_waiting_invite_is_on_the_guests_row_until_it_is_cancelled(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    def ends() -> object:
+        rows = admin.ask("GET", "/auth/users").json()
+        return next(row["invite_ends_at"] for row in rows if row["id"] == guest_id)
+
+    assert ends() is None
+    link = str(admin.ask("POST", f"/auth/users/{guest_id}/invite").json()["token"])
+    assert ends() == NOW + 7 * 24 * 3600
+    assert admin.ask("DELETE", f"/auth/users/{guest_id}/invite").status_code == 204
+    assert ends() is None
+    look = Person(app).ask("POST", "/auth/invite/look", body={"token": link})
+    assert look.status_code == 404
+    own = admin.ask("GET", "/auth/me").json()["id"]
+    assert admin.ask("DELETE", f"/auth/users/{own}/invite").status_code == 403
+    assert admin.ask("DELETE", "/auth/users/nobody/invite").status_code == 404
+
+
+def test_a_sign_in_short_of_its_code_ends_no_sign_in_on_its_device(app: TestClient) -> None:
+    admin = Person(app, device="d" * 22)
+    made = admin.ask("POST", "/auth/setup", body={"username": "kate", "password": ADMIN})
+    assert made.status_code == 201, made.text
+    secret, _backup = turn_on(admin, ADMIN)
+    away = Person(app, device="d" * 22)
+    assert away.sign_in("kate", ADMIN, away=True, code=code_for(secret)).status_code == 200
+    assert admin.ask("GET", "/auth/me").status_code == 401
+
+    # The password right and the code missing, or wrong: the device's sign-in stands.
+    other = Person(app, device="d" * 22)
+    assert other.sign_in("kate", ADMIN, away=True).status_code == 401
+    assert other.sign_in("kate", ADMIN, away=True, code="000000").status_code == 401
+    assert away.ask("GET", "/auth/me", away=True).status_code == 200
 
 
 def test_no_invite_is_made_for_an_admin(admin: Person) -> None:

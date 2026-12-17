@@ -325,7 +325,8 @@ test('a toast says the folder was taken, and then takes itself away', async ({ p
 	await page.goto('/settings/library');
 	await addFolder(page, directory);
 
-	const toast = page.getByText('Sift is reading Announced');
+	// The first folder on a device never benchmarked says what it waits for instead.
+	const toast = page.locator('.toast', { hasText: /Sift is reading Announced|benchmark/ }).first();
 	await expect(toast).toBeVisible();
 	await expect(toast).toBeHidden({ timeout: 20000 });
 });

@@ -46,7 +46,7 @@ from sift.kernel.ml.child import (
     worker_command,
     worker_environment,
 )
-from sift.kernel.ml.runtime import DeviceUnavailable, StepFailed
+from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, StepFailed
 from sift.kernel.ml.shared import SharedArray, SharedBlock, place, release_all, share
 from sift.kernel.ml.weights import Weight, WeightError
 from sift.kernel.subprocess import (
@@ -329,7 +329,7 @@ def run_here(
         sent.seek(0)
         asked = receive(sent) or {}
         reply = io.BytesIO()
-        send(reply, perform(asked, infer, passes=(WeightError, DeviceUnavailable)))
+        send(reply, perform(asked, infer, passes=(WeightError, DeviceUnavailable, OutOfMemory)))
     reply.seek(0)
     return claim(answered(receive(reply) or {}), let_go)
 

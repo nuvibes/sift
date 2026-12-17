@@ -33,7 +33,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import refused_here
 from sift.kernel.content import LibraryStore
-from sift.kernel.db import Database
+from sift.kernel.db import Database, Row
 from sift.kernel.seams import RecognitionSeam
 from sift.kernel.tunnels import TUNNELS, TunnelStore
 from sift.kernel.wiring import RECOGNITION, part_of
@@ -44,9 +44,11 @@ from sift.slices.swap.models import (
     CodeAnswer,
     GroupFiles,
     HeldFaces,
+    HeldFrom,
     JoinSwap,
     KeepFromSwaps,
     LeftOut,
+    PartnerName,
     ReadToken,
     ReceiptFolder,
     RefusedBy,
@@ -55,6 +57,7 @@ from sift.slices.swap.models import (
     SwapDevice,
     SwapDirection,
     SwapJoined,
+    SwapPartner,
     SwapReceipt,
     SwapRefusal,
     SwapSession,
@@ -141,6 +144,10 @@ def _directions(
         # by the receiver as it checks it.
         crossed = one.files if one.received_files is None else one.received_files
         one.done = one.wanted_files > 0 and crossed >= one.wanted_files
+    if row.only == "receive":
+        return None, back
+    if row.only == "send":
+        return back, None
     return (first, back) if row.role == "host" else (back, first)
 
 
@@ -163,6 +170,14 @@ async def _tunnel_name(request: Request | None, tunnel_id: str | None) -> str | 
     return next(
         (view.name for view in await _tunnels(request).list() if view.id == tunnel_id), None
     )
+
+
+async def _name_of(sessions: SwapSessions, device: str | None) -> str | None:
+    """The name this side gave a met device. Read every time, never kept with the session: a
+    rename shows on the next read."""
+    if device is None:
+        return None
+    return (await sessions.store.partner_names([device])).get(device)
 
 
 async def _said_of_peer(
@@ -191,6 +206,7 @@ async def _session_view(
     facts = sessions.facts(session_id)
     extras = sessions.extras(session_id)
     before, tunnel_name = await _said_of_peer(request, sessions, row)
+    peer_name = await _name_of(sessions, row.peer_device)
     sending, receiving = _directions(row, facts)
     return SwapSession(
         id=row.id,
@@ -219,6 +235,7 @@ async def _session_view(
         offer=None if facts is None else facts.screen,
         rejoin_until=row.token_expires if row.live and row.cut_off_at is not None else None,
         two_way=row.two_way,
+        only="send" if row.only == "send" else "receive" if row.only == "receive" else None,
         answered=facts is not None and facts.answered,
         sending=sending,
         receiving=receiving,
@@ -228,6 +245,7 @@ async def _session_view(
         moving_since=None if extras is None else extras.moving_since,
         token_expires=None if extras is None else extras.token_expires,
         swapped_before=before,
+        peer_name=peer_name,
         tunnel_name=tunnel_name,
         refused=[] if extras is None else list(extras.refused),
         refused_count=0 if extras is None else extras.refused_count,
@@ -251,7 +269,7 @@ async def start_swap(
         chosen = chosen_list([one.model_dump() for one in body.chosen])
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-    if body.two_way and (
+    if body.takes and (
         body.dest_folder_id is None or await library.get_folder(body.dest_folder_id) is None
     ):
         raise HTTPException(
@@ -266,8 +284,9 @@ async def start_swap(
             tunnel_id=body.tunnel_id,
             share_boxes=body.share_boxes,
             master_key=key,
-            two_way=body.two_way,
-            dest_folder_id=body.dest_folder_id if body.two_way else None,
+            two_way=body.takes,
+            receive=body.receive,
+            dest_folder_id=body.dest_folder_id if body.takes else None,
         )
     except SwapRefused as error:
         raise _refused(error) from None
@@ -516,10 +535,12 @@ async def weigh_answer(
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such swap.")
     try:
-        files, size = sessions.weigh_answer(session_id, _taken(sessions, session_id, body))
+        files, size, room = await sessions.weigh_answer(
+            session_id, _taken(sessions, session_id, body)
+        )
     except SwapRefused as error:
         raise _refused(error) from None
-    return SwapWeight(files=files, bytes=size)
+    return SwapWeight(files=files, bytes=size, room=room)
 
 
 @router.post("/swap/weigh", dependencies=[Depends(csrf_protect)])
@@ -585,11 +606,65 @@ async def _person_named(access: Repository, viewer: Viewer, person_id: str) -> s
     return person.name
 
 
+@router.get("/swap/partners")
+async def swap_partners(
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> list[SwapPartner]:
+    """The devices met in a swap whose code both people said matches, the last met first."""
+    return [_partner(row) for row in await sessions.store.partners()]
+
+
+@router.put("/swap/partners/{device}", dependencies=[Depends(csrf_protect)])
+async def name_swap_partner(
+    device: str,
+    body: PartnerName,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SwapPartner:
+    """Give a met device a name, or take its name away."""
+    if not await sessions.store.name_partner(device, body.name):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
+    row = await sessions.store.partner(device)
+    if row is None:  # pragma: no cover (forgotten between the two reads)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
+    return _partner(row)
+
+
+@router.delete(
+    "/swap/partners/{device}",
+    dependencies=[Depends(csrf_protect)],
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def forget_swap_partner(
+    device: str,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> None:
+    """Forget a met device: its name and dates go. Its swaps stay in History."""
+    if not await sessions.store.forget_partner(device):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
+
+
+_NO_PARTNER = "There's no such device."
+
+
+def _partner(row: Row) -> SwapPartner:
+    return SwapPartner(
+        device=str(row["device"]),
+        name=None if row["name"] is None else str(row["name"]),
+        first_at=int(row["first_at"]),
+        last_at=int(row["last_at"]),
+        swaps=int(row["swaps"]),
+    )
+
+
 @router.get("/swap/people/{person_id}/held-faces")
 async def held_faces(
     person_id: str,
     access: Annotated[Repository, Depends(wiring.access)],
     recognition: Annotated[RecognitionSeam, Depends(_recognition)],
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> HeldFaces:
     """How many face descriptions swaps brought for this person that are waiting to be added.
@@ -597,7 +672,11 @@ async def held_faces(
     Read-only: the page offers them, and nothing is added until the offer is taken. Zero with
     recognition off, which is also the ordinary answer."""
     name = await _person_named(access, viewer, person_id)
-    return HeldFaces(waiting=await recognition.held_for(person_id, name))
+    waiting = await recognition.held_for(person_id, name)
+    return HeldFaces(
+        waiting=waiting,
+        devices=await _held_from(sessions, recognition, person_id, name) if waiting else [],
+    )
 
 
 @router.post("/swap/people/{person_id}/held-faces", dependencies=[Depends(csrf_protect)])
@@ -605,13 +684,36 @@ async def add_held_faces(
     person_id: str,
     access: Annotated[Repository, Depends(wiring.access)],
     recognition: Annotated[RecognitionSeam, Depends(_recognition)],
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> HeldFaces:
     """Add them: what was held becomes this person's references, and the library's faces are
     matched against them. Pressing it again adds nothing, because a claimed description is spent."""
     name = await _person_named(access, viewer, person_id)
     added = await recognition.claim_for(person_id, name)
-    return HeldFaces(waiting=await recognition.held_for(person_id, name), added=added)
+    waiting = await recognition.held_for(person_id, name)
+    return HeldFaces(
+        waiting=waiting,
+        added=added,
+        devices=await _held_from(sessions, recognition, person_id, name) if waiting else [],
+    )
+
+
+async def _held_from(
+    sessions: SwapSessions, recognition: RecognitionSeam, person_id: str, name: str
+) -> list[HeldFrom]:
+    """The devices held faces came from: each swap holds them under a pack named for its session
+    (`ingest._hold_faces`), and the session names the device. A swap History no longer has
+    names none."""
+    swaps = [
+        parts[1]
+        for pack in await recognition.held_packs(person_id, name)
+        if len(parts := pack.split(" ")) == 3 and parts[0] == "swap"
+    ]
+    peers = await sessions.store.peers_of(swaps)
+    devices = sorted(set(peers.values()))
+    names = await sessions.store.partner_names(devices)
+    return [HeldFrom(device=one, name=names.get(one)) for one in devices]
 
 
 # ================================================================================================
@@ -658,6 +760,7 @@ async def read_token(
         raise _refused(SwapRefused(str(error), field=PASTED_FIELD)) from None
     return TokenRead(
         device_id=token.host_device,
+        device_name=await _name_of(sessions, token.host_device),
         expires=token.expires,
         swapped_before=await sessions.store.swapped_before(token.host_device, ""),
     )
@@ -695,6 +798,7 @@ async def _receipt_view(
         if folder is None
         else ReceiptFolder(id=folder.id, path=folder.rel_path or folder.name),
         tunnel=await _tunnel_name(request, row.tunnel_id),
+        device_name=await _name_of(sessions, row.peer_device),
     )
 
 

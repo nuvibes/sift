@@ -594,3 +594,37 @@ describe('the tag picker in the menu', () => {
 		expect(await verbs.tagPick?.pick(['r1', 'r2'], { id: 't1', name: 'Beach' })).toBe('partly');
 	});
 });
+
+describe('Add to filter', () => {
+	it.each([
+		['person', 'people'],
+		['tag', 'tags'],
+		['site', 'sites'],
+		['collection', 'collections']
+	] as const)(
+		'adds picked %s rows by name to the filter Browse was left with, and goes there',
+		async (kind, field) => {
+			const { noteAddress } = await import('$lib/shell/navigation.svelte');
+			noteAddress(new URL('/browse?media=video&from=01X', window.location.href));
+			const rows = [
+				{ id: 'r1', name: 'Marla Quist' },
+				{ id: 'r2', name: 'say "hi"' }
+			];
+			const filter = wall(kind, rows).verbs.handlers.filter;
+			expect(filter?.several).toBe(true);
+			filter?.add(['r1', 'r2'], true);
+			await Promise.resolve();
+			const address = String(vi.mocked(goto).mock.calls.at(-1)?.[0]);
+			const params = new URLSearchParams(address.slice('/browse'.length));
+			expect(address.startsWith('/browse?')).toBe(true);
+			expect(params.get('media')).toBe('video');
+			expect(params.has('from')).toBe(false);
+			expect(params.get(field)).toBe('Marla Quist,"say ""hi"""');
+		}
+	);
+
+	it('is not offered on a Photo Set or a song', () => {
+		expect(wall('photo_set').verbs.handlers.filter).toBeUndefined();
+		expect(wall('song').verbs.handlers.filter).toBeUndefined();
+	});
+});

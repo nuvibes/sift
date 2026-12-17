@@ -401,3 +401,27 @@ async def test_the_handler_claimed_at_start_is_this_task(
     left = await job_queue.get(job.id)
     assert left is not None
     assert left.note == "Nothing to delete."
+
+
+async def test_the_count_it_has_looked_at_is_said_while_it_runs(
+    managed: Library,
+    add_file: Add,
+    content_store: ContentStore,
+    clear: Run,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Maintenance draws the count beside its bar from the task's note until the last note
+    replaces it with what was done."""
+    going = await add_file(managed, "a.mp4")
+    await add_file(managed, "b.jpg", "accepted.jpg")
+    await _deleted(content_store, managed, "a.mp4", going.asset.id)
+    said: list[str] = []
+    real = JobContext.set_note
+
+    async def noting(self: JobContext, note: str) -> None:
+        said.append(note)
+        await real(self, note)
+
+    monkeypatch.setattr(JobContext, "set_note", noting)
+    assert await clear() == "Deleted 1 entry."
+    assert said[0] == "Looked at 1 of 1 entry."

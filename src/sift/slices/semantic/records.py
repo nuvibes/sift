@@ -7,20 +7,23 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, telling
 from sift.kernel.content import Lack
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
+from sift.slices.semantic import weights
 from sift.slices.semantic.settings import ENABLED_KEY
 
 #: Bounds the rows one job writes, not the work.
 PAGE = 500
 
+#: One record per file and set: a switch-over writes the new set's beside the old one's.
 _MARK = """
 INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)
 VALUES (?, ?, ?, ?)
-ON CONFLICT(asset_id) DO UPDATE SET
-  revision = excluded.revision,
+ON CONFLICT(asset_id, revision) DO UPDATE SET
   frames = excluded.frames,
   indexed_at = excluded.indexed_at
 """
@@ -31,25 +34,44 @@ _FORGET = "DELETE FROM semantic_indexed WHERE asset_id = ?"
 _FORGET_SOME = (
     "DELETE FROM semantic_indexed WHERE rowid IN (SELECT rowid FROM semantic_indexed LIMIT ?)"
 )
+_FORGET_SOME_OF = (
+    "DELETE FROM semantic_indexed WHERE rowid IN"
+    " (SELECT rowid FROM semantic_indexed WHERE revision = ? LIMIT ?)"
+)
 _FORGET_BATCH = 500
 
 _COUNT_DESCRIBED = "SELECT files AS total FROM semantic_counts WHERE revision = ?"
 
 _ANY_DESCRIBED = "SELECT 1 AS found FROM semantic_indexed WHERE revision = ? LIMIT 1"
 
-#: Files from another model: out of every search until described again.
+#: Files from another model than the two kept, the one read and the one a switch-over writes:
+#: out of every search until described again.
 _COUNT_BY_OTHERS = (
-    "SELECT COALESCE(SUM(files), 0) AS total FROM semantic_counts WHERE revision <> ?"
+    "SELECT COALESCE(SUM(files), 0) AS total FROM semantic_counts"
+    " WHERE revision <> ? AND revision <> ?"
 )
 
 _ANY_BY_OTHERS = (
-    "SELECT EXISTS (SELECT 1 FROM semantic_counts WHERE revision <> ? AND files > 0) AS found"
+    "SELECT EXISTS (SELECT 1 FROM semantic_counts"
+    " WHERE revision <> ? AND revision <> ? AND files > 0) AS found"
 )
 
-#: Taken with their frames (`VectorStore.purge_other_revisions`), or the count would lie.
-_FORGET_OTHERS = "DELETE FROM semantic_indexed WHERE revision != ?"
+#: Every revision that holds anything, for the clearing of the ones no longer kept.
+_REVISIONS = "SELECT revision FROM semantic_counts WHERE files > 0 OR frames > 0"
 
 _SETTLED = "SELECT asset_id FROM semantic_indexed WHERE revision = ?"
+
+#: Which set the library reads and which a switch-over writes beside it (`schema._CREATE_SET`).
+_SET = "SELECT reading, beside FROM semantic_set WHERE id = 1"
+_BEGIN = "UPDATE semantic_set SET beside = ? WHERE id = 1 AND beside IS NULL AND reading <> ?"
+#: The switch itself: one row, one write, whatever the size of the library.
+_SWITCH = "UPDATE semantic_set SET reading = beside, beside = NULL WHERE id = 1 AND beside = ?"
+_DROP_BESIDE = "UPDATE semantic_set SET beside = NULL WHERE id = 1 AND beside = ?"
+_HELD_BACK = (
+    "SELECT COUNT(*) AS total FROM semantic_indexed r WHERE r.revision = ?"
+    " AND NOT EXISTS (SELECT 1 FROM semantic_indexed t WHERE t.asset_id = r.asset_id"
+    " AND t.revision = ?)"
+)
 
 #: Not described by this model since the file was last read: `describe_asset`'s own rule,
 #: so a file read again after its description is owed one, and met by the Build.
@@ -59,9 +81,29 @@ _LACKS_DESCRIPTION = (
 )
 
 #: When as well as which model: "already done" holds only for a file not read again since.
-_DESCRIBED = "SELECT revision, frames, indexed_at FROM semantic_indexed WHERE asset_id = ?"
+_DESCRIBED = (
+    "SELECT revision, frames, indexed_at FROM semantic_indexed WHERE asset_id = ? AND revision = ?"
+)
 
-_DESCRIBED_AT = "SELECT asset_id, indexed_at FROM semantic_indexed WHERE asset_id IN (?*)"
+#: The earliest description of each file under any set: a tile read by either is read again.
+_DESCRIBED_AT = (
+    "SELECT asset_id, MIN(indexed_at) AS indexed_at FROM semantic_indexed"
+    " WHERE asset_id IN (?*) GROUP BY asset_id"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LibrarySet:
+    """The set of models a library reads, and the set a switch-over is describing it with."""
+
+    reading: str
+    beside: str | None = None
+
+    @property
+    def kept(self) -> tuple[str, ...]:
+        """The revisions whose descriptions are kept: every other one is cleared."""
+        sets = (self.reading,) if self.beside is None else (self.reading, self.beside)
+        return tuple(dict.fromkeys(weights.revision_of(one) for one in sets))
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +150,20 @@ class Records:
                 subject=Subject(kind="setting", id=ENABLED_KEY, name="Smart Search"),
             )
 
-    async def described(self, asset_id: str) -> Described | None:
-        row = await self._database.fetch_one(_DESCRIBED, (asset_id,))
+    async def forget_revision(self, revision: str) -> int:
+        """Forget which files one set described, a batch a write. Returns how many."""
+        forgotten = 0
+        while True:
+            async with self._database.write() as connection:
+                cursor = await connection.execute(_FORGET_SOME_OF, (revision, _FORGET_BATCH))
+            if not cursor.rowcount:
+                return forgotten
+            forgotten += int(cursor.rowcount)
+            await asyncio.sleep(0)
+
+    async def described(self, asset_id: str, revision: str) -> Described | None:
+        """What is on record about one file under one set's revision."""
+        row = await self._database.fetch_one(_DESCRIBED, (asset_id, revision))
         if row is None:
             return None
         return Described(
@@ -135,21 +189,56 @@ class Records:
         row = await self._database.fetch_one(_COUNT_DESCRIBED, (revision,))
         return int(row["total"]) if row is not None else 0
 
-    async def described_by_others(self, revision: str) -> int:
-        """How many files another model described, held but out of every search."""
-        row = await self._database.fetch_one(_COUNT_BY_OTHERS, (revision,))
+    async def library_set(self) -> LibrarySet:
+        """The set of models this library reads, and the one a switch-over writes beside it."""
+        row = await self._database.fetch_one(_SET)
+        if row is None:
+            return LibrarySet(reading=weights.STANDARD)
+        beside = row["beside"]
+        return LibrarySet(
+            reading=str(row["reading"]), beside=None if beside is None else str(beside)
+        )
+
+    async def begin_beside(self, family: str) -> bool:
+        """Start describing the library with `family` beside the set it reads. False when a
+        switch-over is under way already, or the library reads `family`."""
+        # The Smart Search pane draws the switch-over: every admin's open pane reads it again.
+        async with telling(self._database, EVERY_ADMIN, About.SETTINGS) as connection:
+            cursor = await connection.execute(_BEGIN, (family, family))
+        return bool(cursor.rowcount)
+
+    async def switch(self, family: str) -> bool:
+        """Read `family` from now on, the set written beside: one row in one write."""
+        async with telling(self._database, EVERY_ADMIN, About.SETTINGS) as connection:
+            cursor = await connection.execute(_SWITCH, (family,))
+        return bool(cursor.rowcount)
+
+    async def drop_beside(self, family: str) -> bool:
+        """Stop writing `family` beside; what it wrote is then cleared like any other set's."""
+        async with telling(self._database, EVERY_ADMIN, About.SETTINGS) as connection:
+            cursor = await connection.execute(_DROP_BESIDE, (family,))
+        return bool(cursor.rowcount)
+
+    async def held_back(self, reading: str, target: str) -> int:
+        """How many files `reading` described and `target` has not: what a switch waits for.
+        Every one, whether its copy is there to read now or not, and whatever was said about it:
+        a file on a share that is away must not leave search by a switch nobody pressed."""
+        row = await self._database.fetch_one(_HELD_BACK, (reading, target))
         return int(row["total"]) if row is not None else 0
 
-    async def any_described_by_others(self, revision: str) -> bool:
+    async def described_by_others(self, kept: Sequence[str]) -> int:
+        """How many files another model than `kept`'s described, held but out of every search."""
+        row = await self._database.fetch_one(_COUNT_BY_OTHERS, _two(kept))
+        return int(row["total"]) if row is not None else 0
+
+    async def any_described_by_others(self, kept: Sequence[str]) -> bool:
         """Whether `described_by_others` is above nought, without counting them."""
-        row = await self._database.fetch_one(_ANY_BY_OTHERS, (revision,))
+        row = await self._database.fetch_one(_ANY_BY_OTHERS, _two(kept))
         return row is not None and bool(row["found"])
 
-    async def forget_others(self, revision: str) -> int:
-        """Forget which files another model described, beside the purge of its frames."""
-        async with self._database.write() as connection:
-            cursor = await connection.execute(_FORGET_OTHERS, (revision,))
-        return int(cursor.rowcount or 0)
+    async def revisions_held(self) -> list[str]:
+        """Every revision that holds a description or a frame."""
+        return [str(row["revision"]) for row in await self._database.fetch_all(_REVISIONS)]
 
     def lack(self, revision: str) -> Lack:
         """Not described by this model, as a condition for the content store's library count."""
@@ -159,3 +248,8 @@ class Records:
         """The files this model already described, compared in memory, never joined to assets."""
         rows = await self._database.fetch_all(_SETTLED, (revision,))
         return {str(row["asset_id"]) for row in rows}
+
+
+def _two(kept: Sequence[str]) -> tuple[str, str]:
+    """The one or two revisions kept, as the two values the statements bind."""
+    return (kept[0], kept[-1])

@@ -21,7 +21,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.media import Encoder
 from sift.kernel.ml.runtime import DeviceUnavailable
 from sift.kernel.ml.weights import WeightError
-from sift.slices.performance import measure_encoder, measure_models, selftest
+from sift.slices.performance import measure_encoder, measure_models, mixes, resources, selftest
 from sift.slices.performance.measure_encoder import CardCurve, PreviewCommand
 from sift.slices.performance.measure_models import (
     RECOGNITION_SHARE_KEY,
@@ -149,14 +149,33 @@ class Together:
     failed: str | None = None
     seconds: float = 0.0
     """From the first slot started to the last unit finished."""
+    search: mixes.Search | None = None
+    """The mixes tried around the plan it kept up at, where there was time for them."""
 
     @property
-    def settled(self) -> Plan | None:
-        """The plan the run ended on: the last window's, stepped down where it fell behind."""
+    def held(self) -> Plan | None:
+        """The plan the windows ended on: the last one's, stepped down where it fell behind."""
         if not self.windows:
             return None
         last = self.windows[-1]
         return last.plan if last.kept_up else last.plan.stepped() or last.plan
+
+    @property
+    def settled(self) -> Plan | None:
+        """The plan the run ended on: the mix the search settled on, or the windows'."""
+        held = self.held
+        if held is None or self.search is None:
+            return held
+        mix = self.search.settled
+        widths = dict(mix.reads)
+        return replace(
+            held,
+            tasks=mix.tasks,
+            previews=mix.previews,
+            reads=tuple(
+                replace(one, at_once=widths.get(one.storage, one.at_once)) for one in held.reads
+            ),
+        )
 
     def said(self) -> list[str]:
         if self.failed is not None:
@@ -182,20 +201,29 @@ class Together:
             )
         if any(one.busy for one in self.windows):
             said.append(f"Part of it was {BUSY}.")
+        if self.search is not None:
+            said.extend(self.search.said())
         return said
 
     def applied(self, found: Sequence[Recommendation]) -> list[Recommendation]:
         """The advice held to what kept up together, saying so where it moved."""
         settled = self.settled
-        if settled is None or all(one.kept_up for one in self.windows):
+        searched = self.search is not None and self.search.settled != self.search.advised
+        if settled is None or (all(one.kept_up for one in self.windows) and not searched):
             return list(found)
         caps = {WORKER_COUNT_KEY: settled.tasks, GENERATION_LIMIT_KEY: settled.previews}
         moved = []
         for one in found:
             cap = caps.get(one.key)
-            if cap is not None and cap < one.suggested:
+            if cap is not None and cap < one.suggested and not searched:
                 why = (
                     f" Run together with everything else recommended, Sift fell behind at "
+                    f"{one.suggested}, so this is {cap}."
+                )
+                one = replace(one, suggested=cap, reason=one.reason + why)
+            elif cap is not None and cap != one.suggested and searched:
+                why = (
+                    f" Run together with everything else recommended, {cap} got more done than "
                     f"{one.suggested}, so this is {cap}."
                 )
                 one = replace(one, suggested=cap, reason=one.reason + why)
@@ -464,7 +492,10 @@ class Machine:
         path = files[turn % len(files)]
         try:
             return await asyncio.to_thread(
-                selftest._seek_and_read, path, salt=turn // len(files), uncached=not remote
+                selftest._seek_and_read,
+                path,
+                salt=turn // len(files),
+                uncached=not remote or selftest.UNCACHED_ON_SHARES,
             )
         except OSError as error:
             log.info("performance.together.read_failed", detail=str(error))
@@ -490,6 +521,83 @@ class Machine:
         self.ready.clear()
 
 
+async def run_mix(
+    machine: Machine,
+    readings: Readings,
+    mix: mixes.Mix,
+    seconds: float,
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    watch: Callable[[], resources.UseWatch] = resources.UseWatch,
+) -> mixes.Ran:
+    """One mix kept going for `seconds`, then let finish: each kind's count (megabytes for a
+    storage), the seconds, whether Sift fell behind or a unit failed, and what was in use."""
+    counts: dict[str, float] = {}
+    stop = asyncio.Event()
+    failed = [0]
+
+    async def loop(kind: str, unit: Callable[[], Awaitable[bool | int]]) -> None:
+        while not stop.is_set():
+            got = await unit()
+            if got is False or (not isinstance(got, bool) and got <= 0):
+                failed[0] += 1
+                return
+            counts[kind] = counts.get(kind, 0.0) + (1.0 if got is True else got / 1_000_000)
+
+    units: list[tuple[str, Callable[[], Awaitable[bool | int]]]] = [
+        *(("previews", partial(machine.preview, i)) for i in range(mix.previews)),
+        *(("encodes", partial(machine.encode, i)) for i in range(mix.encodes)),
+        *(
+            (f"model:{name}", partial(machine.model, name, i))
+            for name, width in mix.models
+            for i in range(width)
+        ),
+        *(
+            (f"read:{storage}", partial(machine.read, storage))
+            for storage, width in mix.reads
+            for _ in range(width)
+        ),
+    ]
+    lag, wait, behind = readings.worst_lag(), readings.worst_wait(), readings.fell_behind()
+    use = watch()
+    use.start()
+    began = clock()
+    running = [asyncio.ensure_future(loop(kind, unit)) for kind, unit in units]
+    try:
+        await sleep(seconds)
+    except BaseException:
+        for one in running:
+            one.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+        use.stop()
+        raise
+    stop.set()
+    await asyncio.gather(*running)
+    took = clock() - began
+    used = use.stop()
+    fell = mixes.behind_in(
+        [
+            (
+                max(0.0, readings.worst_lag() - lag),
+                max(0.0, readings.worst_wait() - wait),
+                readings.fell_behind() - behind,
+            )
+        ]
+    )
+    log.info("performance.together.use", mix=mix.described(), **used.as_dict())
+    return counts, took, fell or bool(failed[0]), used
+
+
+def as_mix(plan: Plan) -> mixes.Mix:
+    return mixes.Mix(
+        tasks=plan.tasks,
+        previews=plan.previews,
+        models=plan.models,
+        reads=tuple((one.storage, one.at_once) for one in plan.reads),
+    )
+
+
 async def run(
     plan: Plan,
     machine: Machine,
@@ -497,8 +605,13 @@ async def run(
     passes: Sequence[ModelPass],
     to_read: Sequence[StorageToMeasure],
     readings: Readings,
+    room: mixes.Room | None = None,
+    ceilings: Mapping[str, float] | None = None,
+    search_seconds: float = 0.0,
+    busy: Callable[[], bool] = others_busy,
 ) -> Together:
-    """Load what the plan runs, run it together, and end every model process after."""
+    """Load what the plan runs, run it together, then try mixes around where it kept up within
+    `search_seconds`; end every model process after."""
     read = {one.storage for one in plan.reads}
     try:
         await machine.open(plan, passes, [one for one in to_read if one.storage in read])
@@ -514,6 +627,18 @@ async def run(
         reads=tuple(one for one in plan.reads if one.storage in machine.samples),
     )
     try:
-        return await measure(plan, machine, readings=readings)
+        together = await measure(plan, machine, readings=readings)
+        held = together.held
+        if room is None or held is None or search_seconds <= 0:
+            return together
+        searched = await mixes.search(
+            as_mix(held),
+            room,
+            partial(run_mix, machine, readings),
+            seconds=search_seconds,
+            ceilings=ceilings,
+            busy=busy,
+        )
+        return replace(together, search=searched)
     finally:
         await machine.close()

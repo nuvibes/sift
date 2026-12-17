@@ -47,10 +47,13 @@ def test_each_stage_gets_its_share_of_what_is_left_and_unused_time_passes_on() -
     total = sum(WHOLE_SHARES.values())
 
     encoding = budget.stage(ENCODING)
-    assert encoding.at == pytest.approx(clock.now + (end - clock.now) * 60 / total)
-    clock.now += 10  # done well inside its 60
+    share = WHOLE_SHARES[ENCODING]
+    assert encoding.at == pytest.approx(clock.now + (end - clock.now) * share / total)
+    clock.now += 10  # done well inside its share
     decoder = budget.stage(DECODER)
-    assert decoder.at - clock.now > (end - 1000.0) * 10 / total, "the 50 s it left are shared on"
+    assert decoder.at - clock.now > (end - 1000.0) * WHOLE_SHARES[DECODER] / total, (
+        "what encoding left is shared on"
+    )
 
     clock.now = end - 5
     together = budget.stage(TOGETHER)
@@ -142,7 +145,7 @@ async def test_a_ladder_past_its_deadline_keeps_what_it_has_and_says_why(
     curve = await selftest.measure_storage(
         one, files=[Path(f"f{i}") for i in range(8)], deadline=_past(STORAGE)
     )
-    assert curve.levels == () and curve.unmeasured == selftest.OUT_OF_TIME_UNTRIED
+    assert curve.levels == () and curve.why == "out_of_time" and not curve.sure
 
     card = await test_measure_encoder._measure(tmp_path, deadline=_past(PREVIEWS))
     assert card.levels == ()
@@ -178,3 +181,25 @@ def test_what_was_cut_short_is_said_in_plain_words() -> None:
     assert "the decoder, the installed models and everything run together early" in cut_said(
         [DECODER, MODELS, TOGETHER]
     )
+
+
+def test_a_whole_run_takes_the_choosing_stages_off_the_clock() -> None:
+    """Encoding, the decoder, storage, previews and the models get no deadline; what they take moves the run's
+    end, so the stages on the clock after them keep their own shares whatever they took."""
+    from sift.slices.performance.budget import OFF_CLOCK, STEP_SECONDS, seconds_for
+
+    clock = Clock()
+    budget = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock, off_clock=OFF_CLOCK)
+    encoding = budget.stage(ENCODING)
+    assert math.isinf(encoding.at) and seconds_for(encoding, clock) == STEP_SECONDS
+    clock.now += 2000  # a slow device, far past the whole run's 900 seconds
+    for name in (DECODER, STORAGE, PREVIEWS, MODELS):
+        assert math.isinf(budget.stage(name).at)
+        clock.now += 100
+    together = budget.stage(TOGETHER)
+    clocked = sum(share for name, share in WHOLE_SHARES.items() if name not in OFF_CLOCK)
+    on_clock = (together.at - clock.now) / (clocked - GRACE_SECONDS)
+    assert on_clock == pytest.approx(WHOLE_SHARES[TOGETHER] / clocked, rel=0.01)
+    assert budget.cut() == []
+    timed = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock)
+    assert seconds_for(timed.stage(ENCODING), clock) < WHOLE_SECONDS, "a first part keeps its clock"

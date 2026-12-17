@@ -359,9 +359,9 @@ async def test_the_weight_of_an_answer_is_asked_of_its_own_session_and_refused_b
 
     asked: list[tuple[str, Any]] = []
 
-    def weigh(one: str, taken: Any) -> tuple[int, int]:
+    async def weigh(one: str, taken: Any) -> tuple[int, int, None]:
         asked.append((one, taken))
-        return 2, 3_000
+        return 2, 3_000, None
 
     monkeypatch.setattr(sessions, "weigh_answer", weigh)
     weighed = await client.post(f"/api/swap/sessions/{session_id}/weigh", json=answer)

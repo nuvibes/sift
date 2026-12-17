@@ -85,6 +85,14 @@ async def _recognition_owed(
         )
 
 
+async def _sets_owed(queue: JobQueue, meaning: semantic.SemanticService) -> None:
+    # Which Smart Search sets this library reads, for the model files the device keeps; and the
+    # descriptions of a set it no longer reads, cleared a batch a write.
+    await meaning.note_needs()
+    if await meaning.clearing_owed():
+        await queue.enqueue_when_settled(semantic.SEMANTIC_CLEAR, priority=BACKGROUND_PRIORITY)
+
+
 async def _rows_owed(
     content: ContentStore,
     queue: JobQueue,
@@ -127,8 +135,11 @@ async def catch_up(
     segments: player.SegmentCache,
     sets: photo_sets.PhotoSetService,
     tiles: semantic.WholePicture,
+    meaning: semantic.SemanticService | None = None,
 ) -> None:
     """Work a start owes the library that no scan can do, each queued only when owed."""
+    if meaning is not None:
+        await _sets_owed(queue, meaning)
     await _what_a_stop_left(fetches, data_dir)
     # The defaults this release's update changed, said once on History for whoever never chose.
     await hub.tell_changed_defaults(app_version())

@@ -10,7 +10,11 @@ UNPRINTABLE = frozenset({*range(0x20), 0x7F})
 #: A lone surrogate cannot be encoded as UTF-8, so binding one to SQLite raises.
 SURROGATES = frozenset(range(0xD800, 0xE000))
 
-INVISIBLE = frozenset({0x200B, 0x2060, 0xFEFF, 0x00AD})
+#: The direction overrides, embeddings and isolates are here because they reorder the text after
+#: them: a name could read as another one.
+INVISIBLE = frozenset(
+    {0x200B, 0x2060, 0xFEFF, 0x00AD, *range(0x202A, 0x202F), *range(0x2066, 0x206A)}
+)
 
 # The zero-width joiners stay out of `INVISIBLE`: they shape Persian, Indic scripts and emoji.
 

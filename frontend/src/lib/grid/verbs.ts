@@ -21,6 +21,7 @@ export type { Verb } from '$lib/components/common/verbs';
 
 /** Stable: what the drift test names them by. */
 export type VerbId =
+	| 'play'
 	| 'tag'
 	| 'add'
 	| 'collect'
@@ -115,6 +116,8 @@ export interface FileVerbHandlers {
 	gif?: (ids: string[]) => void;
 	/** OPTIONAL: the Files wall at `like:<id>`. */
 	similar?: (ids: string[]) => void;
+	/** OPTIONAL: these files one after another in the player, in the order given. */
+	play?: (ids: string[]) => void;
 	share: (ids: string[]) => void;
 	visibility: (ids: string[]) => void;
 	hide: (ids: string[]) => void;
@@ -211,6 +214,7 @@ type VerbFamily = (context: FileVerbsContext, saving: SaveWording) => Verb[];
 export function fileVerbs(context: FileVerbsContext, saving: SaveWording): Verb[] {
 	// No Open: clicking a tile does that.
 	const families: VerbFamily[] = [
+		playVerbs,
 		vocabularyVerbs,
 		keepVerbs,
 		diskVerbs,
@@ -222,6 +226,20 @@ export function fileVerbs(context: FileVerbsContext, saving: SaveWording): Verb[
 		removeVerbs
 	];
 	return families.flatMap((family) => family(context, saving));
+}
+
+/**
+ * Play: picked files one after another. On the bar for any pick; in a menu, which names the file it
+ * was opened on (`subject`), only over several, since a press on one file already opens it. Not
+ * where every one is a locked tile.
+ */
+function playVerbs(context: FileVerbsContext): Verb[] {
+	const { count, subject, allLocked = false, handlers } = context;
+	const playing = handlers.play;
+	if (!playing || allLocked || count === 0 || (count === 1 && subject)) return [];
+	return [
+		{ id: 'play', label: 'Play', icon: 'play_arrow', group: 'open', primary: true, run: playing }
+	];
 }
 
 function vocabularyVerbs(context: FileVerbsContext): Verb[] {

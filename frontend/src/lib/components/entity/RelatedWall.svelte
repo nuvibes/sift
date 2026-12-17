@@ -530,6 +530,7 @@
 						verbs={menuVerbs(
 							entityVerbs({
 								isAdmin: session.isAdmin,
+								count: targetIds(row.id).length,
 								showingHidden: verbs.allHidden(targetIds(row.id)),
 								pinned: verbs.allPinned(targetIds(row.id)),
 								favorite: verbs.allFavorite(targetIds(row.id)),

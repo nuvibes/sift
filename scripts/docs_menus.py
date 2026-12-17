@@ -31,6 +31,9 @@ _NEEDS = {
     "Merge": "mergeable",
 }
 
+#: The rows of a kind the Files wall can be filtered by, named in FILTERED_AS.
+_FILTERING = ("Add to filter", "Add any of them", "Add all of them")
+
 
 def _read(rel: str) -> str:
     return docs_client._bare((LIB / rel).read_text(encoding="utf-8"))
@@ -55,7 +58,9 @@ def _page(href: str) -> str:
 
 def _walls() -> dict[str, list[str]]:
     verbs = _labels(_read("components/entity/verbs.ts"))
-    facts = _between(_read("components/entity/wall-verbs.svelte.ts"), "KIND_FACTS", "\n};")
+    walls = _read("components/entity/wall-verbs.svelte.ts")
+    facts = _between(walls, "KIND_FACTS", "\n};")
+    filtered = _between(walls, "FILTERED_AS", "\n};")
     sorts = _read("grid/sort-state.svelte.ts")
     options = dict(_KEYED.findall(_between(sorts, "SORT_OPTIONS", "] as const")))
     instead = dict(re.findall(r"(\w+): '([^']+)'", _between(sorts, "COUNTED_INSTEAD", "};")))
@@ -70,6 +75,8 @@ def _walls() -> dict[str, list[str]]:
         if wall is None:
             continue
         offered = [verb for verb in verbs if f"{_NEEDS.get(verb, 'x')}: null" not in block]
+        if f"\n\t{_kind}:" not in filtered:
+            offered = [verb for verb in offered if verb not in _FILTERING]
         found[_page("/" + wall.group(1))] = offered + universal + totals + opinions
     return found
 

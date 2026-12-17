@@ -27,6 +27,7 @@ together, and the failure would look like poor matching rather than like a mista
 from __future__ import annotations
 
 import json
+import math
 import zipfile
 from dataclasses import dataclass
 from io import BytesIO
@@ -212,17 +213,21 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
         for entry in manifest.get("people") or []:
             faces: list[PackedFace] = []
             for face in entry.get("faces") or []:
+                vector = recognize.from_outside(block[offset : offset + stride])
+                offset += stride
+                if vector is None:
+                    continue
                 digest = str(face.get("digest") or "")
                 member = f"{PICTURES}/{digest}.jpg"
+                quality = float(face.get("quality") or 0.0)
                 faces.append(
                     PackedFace(
                         digest=digest,
-                        quality=float(face.get("quality") or 0.0),
-                        vector=recognize.unpack(block[offset : offset + stride]),
+                        quality=quality if math.isfinite(quality) else 0.0,
+                        vector=vector,
                         picture=unpacked.read(member) if member in held else None,
                     )
                 )
-                offset += stride
             people.append(
                 PackedPerson(
                     name=str(entry.get("name") or "").strip(),

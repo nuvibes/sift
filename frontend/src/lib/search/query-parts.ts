@@ -85,7 +85,9 @@ export async function asNamedFilters(query: string): Promise<string> {
 	const moved: [string, string][] = [];
 	for (const clause of parsed.clauses) {
 		const named = asParameter(clause);
-		if (named === null) left.push(clause.query);
+		// One value to a name: Browse's address holds no second, so a field named again stays typed.
+		const held = named !== null && (params.has(named[0]) || moved.some(([f]) => f === named[0]));
+		if (named === null || held) left.push(clause.query);
 		else moved.push(named);
 	}
 	if (moved.length === 0) return query;
@@ -94,8 +96,7 @@ export async function asNamedFilters(query: string): Promise<string> {
 	const rest = [...left, parsed.text].filter(Boolean).join(' ').trim();
 	if (rest) params.set('q', rest);
 	else params.delete('q');
-	// Appended: two values of one name are ANDed, as two clauses were.
-	for (const [field, value] of moved) params.append(field, value);
+	for (const [field, value] of moved) params.set(field, value);
 	return params.toString();
 }
 

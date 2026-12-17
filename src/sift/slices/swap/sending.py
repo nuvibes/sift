@@ -82,6 +82,9 @@ class _Sending(_Figures):
         share_boxes: bool,
     ) -> None:
         loop = asyncio.get_running_loop()
+        #: Each file's answer to `check`, worked out once and said again to any later ask: a
+        #: receiver asking over and over has the file read once, not each time.
+        self.checks: dict[tuple[object, ...], asyncio.Task[dict[str, Any]]] = {}
         #: Whose files are offered: read as this admin with the vault shut.
         self.viewer = viewer
         self.chosen = list(chosen)
@@ -475,6 +478,14 @@ class _Sending(_Figures):
             header["chunks"] = share
         return header
 
+    async def _check(self, out: _Outgoing) -> dict[str, Any]:
+        """The answer to a receiver's `check`: the file's pieces' digest, or that it changed."""
+        try:
+            return {"pieces": await pieces.pieces_of(out.ready, out.pieces)}
+        except transfer.Changed:
+            log.info("swap.file_changed", swap=self.live.short_id, file=out.index)
+            return {"cannot": True}
+
     async def _hear_the_end(self, conn: Conn, out: _Outgoing) -> bool:
         """Every chunk of the share acknowledged: the receiver says whether it was the file's last
         (and checks the whole file, asking for the pieces' digest first under `once`) or only this
@@ -494,12 +505,12 @@ class _Sending(_Figures):
             if self.peer_striped and frame.get("share_done") == index:
                 return True
             if self.peer_once and frame.get("check") == index:
-                answer: dict[str, Any]
-                try:
-                    answer = {"pieces": await pieces.pieces_of(out.ready, out.pieces)}
-                except transfer.Changed:
-                    log.info("swap.file_changed", swap=self.live.short_id, file=index)
-                    answer = {"cannot": True}
+                # Per file as it is ready to send: a file read again after a change is asked anew.
+                asked = (index, out.ready.path, out.ready.size, out.ready.stamp)
+                checking = self.checks.get(asked)
+                if checking is None:
+                    checking = self.checks[asked] = asyncio.ensure_future(self._check(out))
+                answer = await asyncio.shield(checking)
                 await conn.send({"file": index, **answer})
                 continue
             if "ack" in frame and frame.get("file") == index:

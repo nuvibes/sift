@@ -11,8 +11,10 @@ no machine is required to have a GPU.
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import os
 import socket
+import sys
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any, Literal
@@ -1253,3 +1255,63 @@ def test_a_kept_key_needs_ffmpeg_to_be_readable(
     gone = str(tmp_path / "ffmpeg.exe")
     monkeypatch.setattr("shutil.which", lambda _: gone)
     assert hardware._kept_key(Settings(ffmpeg_path=gone), cuda=False) is None
+
+
+# --- the AMD card DirectML may use ------------------------------------------------------------------
+
+
+def _adapter(index: int, name: str, vendor: int, gigabytes: int, *, integrated: bool | None,
+             software: bool = False) -> hardware.Adapter:  # fmt: skip
+    return hardware.Adapter(
+        index=index,
+        name=name,
+        vendor=vendor,
+        dedicated_bytes=gigabytes << 30,
+        software=software,
+        integrated=integrated,
+    )
+
+
+def test_a_chip_built_into_the_processor_is_never_the_amd_card() -> None:
+    """The shape of this computer: a real NVIDIA card and a built-in Radeon, whose share of the
+    machine's memory reads as two gigabytes "dedicated"; neither is an AMD card of its own."""
+    found = [
+        _adapter(0, "NVIDIA Test Card", 0x10DE, 16, integrated=False),
+        _adapter(1, "AMD Radeon(TM) Graphics", 0x1002, 2, integrated=True),
+        _adapter(2, "Software adapter", 0x1414, 0, integrated=False, software=True),
+    ]
+    assert hardware.dml_choice(found) is None
+
+
+def test_an_adapter_dxcore_could_not_place_is_not_taken_on_its_memory() -> None:
+    assert hardware.dml_choice([_adapter(0, "AMD", 0x1002, 16, integrated=None)]) is None
+
+
+def test_the_amd_card_of_its_own_is_picked_by_its_place_and_most_memory() -> None:
+    found = [
+        _adapter(0, "AMD Radeon(TM) Graphics", 0x1002, 2, integrated=True),
+        _adapter(1, "AMD Radeon RX Small", 0x1002, 8, integrated=False),
+        _adapter(2, "AMD Radeon RX Large", 0x1002, 16, integrated=False),
+    ]
+    chosen = hardware.dml_choice(found)
+    assert chosen is not None and (chosen.index, chosen.name) == (2, "AMD Radeon RX Large")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="DXGI is Windows' own")
+def test_this_machines_adapters_are_listed_in_dxgis_order() -> None:
+    """Read from the real driver: every adapter has a place, the software one is marked, and a
+    built-in chip is never picked whatever this machine holds."""
+    found = hardware.windows_adapters()
+    assert [one.index for one in found] == sorted(one.index for one in found)
+    chosen = hardware.dml_choice(found)
+    assert chosen is None or chosen.integrated is False
+
+
+def test_the_profile_of_a_machine_without_an_amd_card_does_not_move() -> None:
+    plain = HardwareReport(
+        cpu_count=4, total_ram_bytes=None, worker_concurrency=3, cuda=False, rocm=False,
+        transcode_encoders=(), warnings=(),
+    )  # fmt: skip
+    with_card = dataclasses.replace(plain, dml_device=1, dml_card="AMD Radeon RX Large")
+    assert plain.profile != with_card.profile
+    assert with_card.gpu_name == "AMD Radeon RX Large"

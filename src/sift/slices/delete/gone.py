@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -23,16 +24,24 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape
 from sift.kernel.tidy import CLEAR_GONE
+from sift.slices.delete import task
 from sift.slices.delete.service import Deleter
 
 log = get_logger(__name__)
 
-#: How many files one step looks for on disk and removes: each step is one turn of the writer,
-#: about 5 ms an entry, and everything else that writes waits for it.
+#: How many files one step looks for on disk and removes, between two looks at whether to stop.
 PAGE = 50
 
 #: How many files are looked for at the same time: a share answers each in its own round trip.
 LOOKS = 8
+
+#: How often the running count is written while it looks.
+SAY_EVERY_SECONDS = 2.0
+
+
+def looking(looked: int, total: int) -> str:
+    """The count while it runs."""
+    return f"Looked at {looked:,} of {_entries(total)}."
 
 
 @dataclass
@@ -126,6 +135,7 @@ async def clear_gone(
     disk = _Disk(content, await library.roots())
     cleared = _Cleared()
     after, looked = "", 0
+    said_at = 0.0
     while page := await content.gone_page(after, PAGE):
         await context.raise_if_canceled()
         after = page[-1]
@@ -147,6 +157,10 @@ async def clear_gone(
             cleared.removed += done.removed
             cleared.refused += done.skipped
         await context.report_progress(min(1.0, looked / max(total, looked)))
+        if time.monotonic() - said_at >= SAY_EVERY_SECONDS:
+            # The count beside the bar, on Maintenance and Activity, until the note says what it did.
+            await context.set_note(looking(looked, max(total, looked)))
+            said_at = time.monotonic()
     await context.set_note(_note(cleared))
     log.info(
         "delete.gone_cleared",
@@ -186,3 +200,5 @@ def register_handlers(
     register_handler(
         CLEAR_GONE, handle, name="Deleting entries for files gone from disk", family=Family.OTHER
     )
+    # The large delete, built from the same deleter.
+    task.register(deleter=deleter, access=access)

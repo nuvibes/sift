@@ -203,6 +203,9 @@ const SCREENS = [
 ];
 
 const NOT_CHECKED_HERE: Record<string, string> = {
+	invite:
+		"where a guest's one-time link lands, with no session and no rail: without a link it draws a" +
+		" sentence, and the form it draws with one is the sign-in page's own",
 	opening:
 		"the desktop window's own frame before sign-in, drawn by the shell and gone at the page's" +
 		' first paint: no rail, no session, nothing of the app to check',
@@ -432,7 +435,19 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 		[
 			'**/api/downloads*',
 			{
-				items: [{ id: 'd1', url: 'https://example.test/one', state: 'done', progress: 1 }],
+				downloads: [
+					{
+						id: 'd1',
+						url: 'https://example.test/one',
+						state: 'done',
+						progress: 1,
+						created_at: 1767225600000,
+						updated_at: 1767225600000,
+						finished_at: null,
+						notes: [],
+						files: []
+					}
+				],
 				total: 1
 			}
 		],
@@ -618,11 +633,27 @@ test('nor anything in a form that only appears when it is opened', async ({ page
 });
 
 test('nor the list the search box drops down while somebody is typing', async ({ page }) => {
-	/* The suggestions exist only once a key is pressed. */
+	/* The suggestions exist only once a key is pressed; answered here, whatever the library holds. */
+	await page.route('**/api/search/suggest*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				token: null,
+				filters: [
+					{ field: 'tags', label: 'Tags', hint: 'Anything you have tagged', example: 'tags:beach' }
+				],
+				matches: [],
+				recent: [],
+				replace_from: 0,
+				for_query: 'tag'
+			})
+		})
+	);
 	await page.goto('/browse');
 	const box = page.getByRole('combobox', { name: 'Search' });
 	await box.click();
-	await box.fill('ta');
+	await box.fill('tag');
 	await expect(page.getByRole('listbox')).toBeVisible();
 
 	const offences = await nativeChromeOn(page, '/browse (search suggestions)');

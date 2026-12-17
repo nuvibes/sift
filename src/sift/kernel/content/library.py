@@ -39,7 +39,7 @@ from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import is_id, new_id
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
-from sift.kernel.paths import is_writable, mount_is_readonly
+from sift.kernel.paths import Writability, is_writable, mount_is_readonly, writability
 from sift.kernel.sql_splice import splice
 from sift.kernel.text import clean_stored_text
 from sift.kernel.vocabulary import Subject
@@ -77,6 +77,14 @@ class NotAFolder(LibraryError):
 
 class NotWritable(LibraryError):
     """Sift was asked to manage the files in a folder it cannot write to."""
+
+
+class FolderMissing(NotWritable):
+    """The folder is not where Sift last saw it: moved or gone, not read-only."""
+
+
+class FolderSilent(NotWritable):
+    """The drive under the folder did not answer, so whether it may be written is unknown."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,17 +204,36 @@ def check_not_reserved(candidate: Path, settings: Settings) -> None:
 
 
 def check_folder_writable(candidate: Path) -> None:
-    """Refuse, in a sentence, a folder the filesystem will not let Sift write in now; blocking."""
+    """Refuse, in a sentence, a folder the filesystem will not let Sift write in now; blocking.
+
+    A folder that is not there and a drive that does not answer are told apart from a read-only
+    one, asked only once the answer is no; every one of them refuses."""
     if mount_is_readonly(candidate):
+        _refuse_absent(writability(candidate))
         raise NotWritable(
             "This folder is read-only, so nothing can change anything in it \u2014 not Sift, and "
             "not any other program. That is decided by the disk it is on, or by the way it was "
             "handed over, and it cannot be changed from inside Sift."
         )
     if not is_writable(candidate):
+        _refuse_absent(writability(candidate))
         raise NotWritable(
             "Sift is not allowed to write in this folder, so it cannot delete or organize "
             "anything in it. Check who owns the folder and that Sift's account may write to it."
+        )
+
+
+def _refuse_absent(found: Writability) -> None:
+    """Refuse a folder that is not there, or behind a drive that did not answer, as such."""
+    if found == "missing":
+        raise FolderMissing(
+            "This folder is no longer where Sift last saw it. It has moved or is gone, and the "
+            "next scan will find where it went."
+        )
+    if found == "silent":
+        raise FolderSilent(
+            "The drive this folder is on isn't answering, so nothing in it can be changed now. "
+            "Check that it is connected, then try again."
         )
 
 

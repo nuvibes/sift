@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
+from sift.kernel.text import clean_stored_text
 from sift.kernel.wire import Wire
 
 # The offer: a closed list of fields, each bounded since a peer can lie (see the offer gate test).
@@ -49,20 +50,45 @@ _VECTOR = 12_000
 MAX_PICTURE_TEXT = 200_000
 
 #: Past this the rest go as numbers alone, so the offer stays one message.
-MAX_OFFER_PICTURES = 64 * 1024 * 1024
+MAX_OFFER_PICTURES = 16 * 1024 * 1024
+
+#: The largest file a swap moves. A receiver keeps a map of a file's missing chunks in memory,
+#: so a peer's size is held to one a real video reaches, not one a number can.
+MAX_FILE_SIZE = 256 * 1024**3
+
+
+def _clean(value: str) -> str:
+    """A peer's text as a screen may show it: no control or direction characters."""
+    return clean_stored_text(value)
+
+
+def _clean_or_none(value: str | None) -> str | None:
+    return None if value is None else (_clean(value) or None)
+
+
+def _clean_named(value: str) -> str:
+    cleaned = _clean(value)
+    if not cleaned:
+        raise ValueError("a name in the offer with nothing to show")
+    return cleaned
+
+
+def _clean_all(values: list[str]) -> list[str]:
+    return [one for one in (_clean(value) for value in values) if one]
 
 
 class _Strict(Wire):
-    """A shape read from a peer: nothing undeclared, nothing unbounded."""
+    """A shape read from a peer: nothing undeclared, nothing unbounded, no number that is not
+    finite."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class Chosen(_Strict):
     """One thing the host offers: an entity by id, or one saved filter by its id."""
 
     # Frozen, so two picks of the same thing are one: `chosen_list` folds them by value.
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     kind: ChosenKind
     id: str = Field(min_length=1, max_length=64)
@@ -98,6 +124,11 @@ class OfferedFaces(_Strict):
     #: Sent only to a side whose hello said it takes it (`Offer.as_sent`).
     confirmed: int | None = Field(default=None, ge=0, le=100_000_000)
 
+    @field_validator("recognizer")
+    @classmethod
+    def _clean_recognizer(cls, value: str) -> str:
+        return _clean(value)
+
 
 class OfferedPerson(_Strict):
     """A person the host offered, as the guest needs them to match or to add them."""
@@ -106,6 +137,16 @@ class OfferedPerson(_Strict):
     aliases: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
     boxes: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
     faces: OfferedFaces | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        return _clean_named(value)
+
+    @field_validator("aliases", "boxes")
+    @classmethod
+    def _clean_names(cls, values: list[str]) -> list[str]:
+        return _clean_all(values)
 
     @model_validator(mode="after")
     def _bounded_names(self) -> OfferedPerson:
@@ -119,6 +160,11 @@ class OfferedSite(_Strict):
 
     name: str = Field(min_length=1, max_length=_TEXT)
 
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        return _clean_named(value)
+
 
 class OfferedSong(_Strict):
     """A file's song: its name, its artists, and the AcoustID recording it is."""
@@ -127,6 +173,16 @@ class OfferedSong(_Strict):
     artists: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
     #: Held to a ceiling rather than a pattern, so a recording written another way is still read.
     recording: str | None = Field(default=None, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        return _clean_named(value)
+
+    @field_validator("artists")
+    @classmethod
+    def _clean_artists(cls, values: list[str]) -> list[str]:
+        return _clean_all(values)
 
     @model_validator(mode="after")
     def _bounded_artists(self) -> OfferedSong:
@@ -141,7 +197,7 @@ class OfferedFile(_Strict):
     #: The host's own id for the file, opaque to the guest.
     key: str = Field(min_length=1, max_length=64)
     oshash: str | None = Field(default=None, max_length=64)
-    size: int = Field(ge=0)
+    size: int = Field(ge=0, le=MAX_FILE_SIZE)
     identity: str = Field(min_length=1, max_length=128)
     video_phash: str | None = Field(default=None, max_length=64)
     #: Picture only: without it no picture could be recognized as already held.
@@ -160,6 +216,16 @@ class OfferedFile(_Strict):
     people: list[int] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
     #: Sent only to a guest whose hello said it takes songs: an older install refuses the field.
     song: OfferedSong | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: str) -> str:
+        return _clean_named(value)
+
+    @field_validator("name", "site", "username")
+    @classmethod
+    def _clean_said(cls, value: str | None) -> str | None:
+        return _clean_or_none(value)
 
 
 class Offer(_Strict):
@@ -334,13 +400,29 @@ class OfferScreen(Wire):
 
 
 class StartSwap(Wire):
-    """Start a swap: what is offered, through which tunnel, and whether stash-box ids travel."""
+    """Start a swap: what is offered, through which tunnel, and whether stash-box ids travel.
+    Send offers `chosen`; Exchange (`two_way`) offers it and takes theirs into `dest_folder_id`;
+    Receive (`receive`) offers nothing and only takes theirs, into `dest_folder_id`."""
 
-    chosen: list[Chosen] = Field(min_length=1, max_length=MAX_CHOSEN)
+    chosen: list[Chosen] = Field(default=[], max_length=MAX_CHOSEN)
     tunnel_id: str = Field(min_length=1, max_length=64)
     share_boxes: bool = True
     two_way: bool = False
+    receive: bool = False
     dest_folder_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _offers_what_it_says(self) -> StartSwap:
+        if self.receive and (self.chosen or self.two_way):
+            raise ValueError("a swap that only receives offers nothing")
+        if not self.receive and not self.chosen:
+            raise ValueError("choose something to offer")
+        return self
+
+    @property
+    def takes(self) -> bool:
+        """Whether this side takes files: an exchange, or a swap that only receives."""
+        return self.two_way or self.receive
 
 
 class SwapStarted(Wire):
@@ -442,6 +524,9 @@ class SwapSession(Wire):
     offer: OfferScreen | None = None
     rejoin_until: int | None = None
     two_way: bool = False
+    #: In a swap one way from the guest to the host, what this side does: the host only
+    #: receives, the guest only sends. Null for an exchange and the ordinary one way.
+    only: Literal["send", "receive"] | None = None
     answered: bool = False
     sending: SwapDirection | None = None
     receiving: SwapDirection | None = None
@@ -494,8 +579,20 @@ class Learns(Wire):
     faces: int = 0
 
 
+class SwapRoom(Wire):
+    """The free space an answer is weighed against: on the drive with the least to spare, what the
+    files need there and what it has. `folder` names the library folder whose drive it is, or is
+    None for the drive received files wait on before they land."""
+
+    fits: bool
+    needed: int
+    free: int
+    folder: str | None = None
+
+
 class SwapWeight(Wire):
-    """How many files and bytes the picks would offer, or an answer would bring, and what is out."""
+    """How many files and bytes the picks would offer, or an answer would bring, and what is out.
+    An answer's weight carries the room for it where this side can read it."""
 
     files: int = 0
     bytes: int = 0
@@ -503,6 +600,7 @@ class SwapWeight(Wire):
     left_out_other: int = 0
     groups: list[ManifestGroup] = Field(default=[])
     learns: Learns | None = None
+    room: SwapRoom | None = None
 
 
 class ReadToken(Wire):
@@ -631,11 +729,46 @@ class SwapRefusal(Wire):
     by: list[RefusedBy] = Field(default=[])
 
 
+class HeldFrom(Wire):
+    """A device held faces came from, and the name this side gave it, if any."""
+
+    device: str
+    name: str | None = None
+
+
 class HeldFaces(Wire):
-    """Face descriptions swaps brought for somebody this library already had, held until added."""
+    """Face descriptions swaps brought for somebody this library already had, held until added,
+    and the devices they came from where that is known (none for a swap History no longer has)."""
 
     waiting: int
     added: int = 0
+    devices: list[HeldFrom] = Field(default=[])
+
+
+#: The longest name a met device may be given.
+PARTNER_NAME_MOST = 60
+
+
+class SwapPartner(Wire):
+    """A device met in a swap whose code both people said matches: never an address or a token.
+    `name` is the one this side's admin gave it; what the device calls itself is never one."""
+
+    device: str
+    name: str | None = None
+    first_at: int
+    last_at: int
+    swaps: int
+
+
+class PartnerName(Wire):
+    """A name for a met device, or null (or nothing but spaces) to take its name away."""
+
+    name: str | None = Field(default=None, max_length=PARTNER_NAME_MOST)
+
+    @field_validator("name")
+    @classmethod
+    def _clean_given(cls, value: str | None) -> str | None:
+        return _clean_or_none(None if value is None else value.strip())
 
 
 # The receipt: one per side, written when a swap ends, read back from History.

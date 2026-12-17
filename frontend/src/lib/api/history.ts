@@ -109,11 +109,27 @@ export async function undoHistoryEvent(event: HistoryEvent): Promise<void> {
 	if (event.undo) await undoAt(event.undo);
 }
 
-/** Take one act back through its door. */
-export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<void> {
+/** Take one act back through its door. Answers the server's words for any part it could not put
+ *  back, which only a Photo Set's change has; null otherwise. */
+export async function undoAt(door: NonNullable<HistoryEvent['undo']>): Promise<string | null> {
+	const id = encodeURIComponent(door.id);
 	if (door.kind === 'move') {
-		await api.post(`/moves/${encodeURIComponent(door.id)}/undo`, {});
-		return;
+		await api.post(`/moves/${id}/undo`, {});
+		return null;
+	}
+	/* A rename, given back its old name by the thing's own slice. */
+	if (door.kind === 'tag_rename') {
+		await api.post(`/tags/renames/${id}/undo`, {});
+		return null;
+	}
+	/* A Photo Set's rename, files, cover or details, each back through the set's own slice. */
+	if (door.kind === 'photo_set_change') {
+		const done = await api.post<components['schemas']['PhotoSetUndone']>(
+			`/photo-sets/changes/${id}/undo`,
+			{}
+		);
+		return done?.said ?? null;
 	}
 	await undoDecision(door.id);
+	return null;
 }

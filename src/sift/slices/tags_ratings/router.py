@@ -373,6 +373,30 @@ async def create_tag(
     return _view(tag)
 
 
+@router.post(
+    "/tags/renames/{event_id}/undo",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def undo_tag_rename(
+    event_id: str,
+    service: Annotated[TagService, Depends(_service)],
+    reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> Response:
+    """Give a tag back the name a rename took from it, from its History: the newest rename only,
+    so a name given since is never lost; 409 where that name is another tag's now."""
+    del viewer
+    try:
+        tag_id = await service.rename_back(event_id)
+    except DuplicateTag as taken:
+        raise _taken(str(taken)) from None
+    if tag_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rename can't be undone now.")
+    await reindexer.queue_many(await service.assets_with(tag_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 def _text(record: Mapping[str, object], key: str) -> str | None:
     """One value out of a record, as text. The record is a mapping of `object` by design."""
     held = record.get(key)

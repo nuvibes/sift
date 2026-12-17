@@ -14,7 +14,8 @@
 	 * admin: the routes are an admin's, like every swap route.
 	 */
 	import { Button } from '$lib/components/common';
-	import { addHeldFaces, heldFaces } from '$lib/components/swap/swap';
+	import { addHeldFaces, heldFaces, type HeldFaces } from '$lib/components/swap/swap';
+	import { fromWords } from './held-from';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { session } from '$lib/shell/session.svelte';
@@ -34,14 +35,18 @@
 	let asked = $state(0);
 	let adding = $state(false);
 
-	const held = readingAbout<number>(
+	const NONE: HeldFaces = { waiting: 0, added: 0, devices: [] };
+	const held = readingAbout<HeldFaces>(
 		() => personId,
-		async (id) => (session.isAdmin ? (await primedOr('held', id, () => heldFaces(id))).waiting : 0),
-		0,
+		async (id) => (session.isAdmin ? await primedOr('held', id, () => heldFaces(id)) : NONE),
+		NONE,
 		() => asked
 	);
 
-	const waiting = $derived(held.value);
+	const waiting = $derived(held.value.waiting);
+	/* Which device they came from, by the name given it here: one device is named, more are
+	   counted, and faces from a swap History no longer has say what they always said. */
+	const whence = $derived(fromWords(held.value.devices ?? []));
 	const first = $derived(name.trim().split(/\s+/)[0] || 'them');
 	const said = $derived(
 		waiting === 1 ? '1 facial fingerprint' : `${counted(waiting)} facial fingerprints`
@@ -69,15 +74,17 @@
 {#if waiting > 0}
 	<div class="asks">
 		<div class="row">
-			<span class="number">{said} from a swap</span>
+			<span class="number">{said} {whence}</span>
 			<Button
 				size="small"
 				tone="secondary"
 				icon="add"
 				busy={adding}
 				aria-label="Add what a swap brought: {said}"
-				onclick={() => void add()}>Add</Button
+				onclick={() => void add()}
 			>
+				Add
+			</Button>
 		</div>
 		<p class="help">
 			Another Sift sent these with {first}'s files. Add these faces, and Sift uses them to recognize {first}.

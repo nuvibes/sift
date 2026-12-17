@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
+import ssl
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -33,11 +33,12 @@ from sift.slices.swap.handshake import (
     REDIAL_PAUSE_FIRST,
     REDIAL_PAUSE_MOST,
     REJOIN_DIALS,
+    TRIED,
     USED,
     WRONG_DEVICE,
-    code_of,
-    hello,
-    read_hello,
+    GuestJoining,
+    Joined,
+    OtherVersion,
 )
 from sift.slices.swap.live import Ladder, _Live
 from sift.slices.swap.models import Chosen
@@ -75,6 +76,8 @@ class GuestSession(_Receiving, _Live):
         self.port = token.port
         self.route = route
         self.proxy: str | None = None
+        #: The host only receives (`Peer.receive`): this side only sends, and takes no offer.
+        self.sends_only = False
         self.host_session: str | None = None
         self.ladder = Ladder()
         self.streams: dict[int, asyncio.Task[Any]] = {}
@@ -88,17 +91,21 @@ class GuestSession(_Receiving, _Live):
         #: whether the drive has started (it holds the tunnel, so it turns it off once let go).
         self.switched_on = False
         self._drove = False
+        #: The two TLS contexts this session dials with: the joining one, made once here, and
+        #: the session's, made once the joining exchange gives its key.
+        self._joining_tls = lock.client_context(token.secret, lock.JOIN)
+        self._session_tls: ssl.SSLContext | None = None
 
     def sending_half(self) -> _BackSending | None:
         return self.other_way if isinstance(self.other_way, _BackSending) else None
 
-    def receiving_half(self) -> _Receiving:
-        return self
+    def receiving_half(self) -> _Receiving | None:
+        return None if self.sends_only else self
 
     async def on_message(self, frame: Mapping[str, Any]) -> None:
         if "moved" in frame and isinstance(frame["moved"], dict):
-            # The host's provider moved its public port. Checked as a token's address is: a peer
-            # cannot use this to send the guest's dials anywhere a token could not.
+            # The host's provider moved its public port, on the address the token names: a
+            # peer cannot use this to send the guest's dials anywhere else.
             moved = frame["moved"]
             try:
                 checked = mint(
@@ -108,7 +115,10 @@ class GuestSession(_Receiving, _Live):
                     self.owner.now(),
                     secret=self.secret,
                 )
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
+                log.info("swap.lie", swap=self.short_id, what="moved")
+                return
+            if checked.address != self.token.address:
                 log.info("swap.lie", swap=self.short_id, what="moved")
                 return
             self.address, self.port = checked.address, checked.port
@@ -182,24 +192,12 @@ class GuestSession(_Receiving, _Live):
     async def _rejoin(self) -> None:
         """One dial back into the same session, returning once it is settled either way: joined
         again, or the host no longer has it. A dial that fails raises, to be tried again."""
-        device = self.device
-        if device is None:  # pragma: no cover (held until the session ends)
-            return
         conn = await self._dial()
         try:
-            await conn.send(
-                hello(
-                    device,
-                    "guest",
-                    self.secret,
-                    os.urandom(32),
-                    striped=1,
-                    both=1,
-                    songs=1,
-                    once=1,
-                    counts=1,
-                )
-            )
+            said: dict[str, str | int | None] = {"control": self.host_session}
+            if self.code_matched.done():
+                said["matched"] = 1
+            await conn.send(said)
             frame = await conn.read(self.owner.hello_wait)
         except BaseException:
             conn.close()
@@ -207,19 +205,13 @@ class GuestSession(_Receiving, _Live):
         if isinstance(frame, Chunk):
             conn.close()
             raise ProtocolError("a chunk for a hello")
-        if "refused" in frame:
-            # The host has let the session go (it ended there, or restarted): nothing to join.
+        if frame.get("joined") != self.host_session:
+            # The host has let the session go (it ended there, or restarted), or the code was not
+            # compared on both sides before the cut: nothing to join.
             conn.close()
             log.info("swap.rejoin_refused", swap=self.short_id)
             await self.end(LOST, tell=False)
             return
-        peer = read_hello(frame, "host", self.secret)
-        if peer.device != self.token.host_device:
-            conn.close()
-            log.info("swap.lie", swap=self.short_id, what="host device")
-            await self.end(WRONG_DEVICE)
-            return
-        self.host_session = peer.session
         await self.resume(conn)
         self.spawn(self.listen(conn), "listen")
         # The answer may never have reached the host; it takes the first it hears. So with this
@@ -262,61 +254,100 @@ class GuestSession(_Receiving, _Live):
         switched_on, self.switched_on = self.switched_on, False
         await self.owner.switch_off(self.route, switched_on)
 
-    async def _dial(self) -> Conn:
-        reader, writer = await lock.dial(self.address, self.port, self.proxy, self.secret)
-        return Conn(reader, writer)
+    async def _dial(self, *, joining: bool = False) -> Conn:
+        """A connection to the host: the joining one under the token's secret, any other under the
+        session's key. Small until this side has said the code matches."""
+        context = self._joining_tls if joining else self._session_tls
+        if context is None:  # pragma: no cover (made by the joining exchange before any other)
+            raise lock.LockFailed("the session has no key yet")
+        reader, writer = await lock.dial(self.address, self.port, self.proxy, context)
+        return Conn(reader, writer, small=joining or not self.code_matched.done())
 
-    async def _drive(self) -> None:
+    async def _says(self) -> dict[str, str | int]:
+        """What this side says of itself: everything this Sift can take, and its face model."""
+        model = await self.owner.face_model()
+        return {
+            "striped": 1,
+            "both": 1,
+            "songs": 1,
+            "once": 1,
+            "counts": 1,
+            **({"model": model} if model else {}),
+        }
+
+    async def _join(self) -> Joined | None:
+        """The joining exchange (`handshake.py`) on a connection of its own, then closed. None
+        once the session has ended for a reason it found."""
         device = self.device
         if device is None:  # pragma: no cover (attached before drive)
-            return
+            return None
         try:
-            conn = await self._dial()
+            conn = await self._dial(joining=True)
         except lock.LockFailed as error:
             # The reason is the whole of what a person can act on: a port nobody could reach, a
             # tunnel that would not carry the connection, or a lock that failed on the way in.
             log.info("swap.could_not_reach", swap=self.short_id, why=str(error))
             await self.end(LOST, tell=False)
-            return
-        self.control = conn
-        nonce = os.urandom(32)
+            return None
         try:
-            model = await self.owner.face_model()
-            # `both`: this side can send back, in a swap the host started both ways.
-            await conn.send(
-                hello(
-                    device,
-                    "guest",
-                    self.secret,
-                    nonce,
-                    striped=1,
-                    both=1,
-                    songs=1,
-                    once=1,
-                    counts=1,
-                    **({"model": model} if model else {}),
-                )
-            )
-            frame = await conn.read(self.owner.hello_wait)
-            if isinstance(frame, Chunk):
-                raise ProtocolError("a chunk for a hello")
-            if "refused" in frame:
-                log.info("swap.token_used", swap=self.short_id)
-                await self.end(USED, tell=False)
-                return
-            peer = read_hello(frame, "host", self.secret)
+            joining = GuestJoining(device, self.secret, await self._says())
+            await conn.send(joining.opening())
+            answer = await conn.read(self.owner.hello_wait)
+            if isinstance(answer, Chunk):
+                raise ProtocolError("a chunk in the joining exchange")
+            if answer.get("refused") in (USED, TRIED):
+                log.info("swap.token_used", swap=self.short_id, why=answer.get("refused"))
+                await self.end(str(answer["refused"]), tell=False)
+                return None
+            reveal = joining.reveal(answer)
+            if joining.host_device != self.token.host_device:
+                # The token named one device and another answered with its key. Nothing is said.
+                log.info("swap.lie", swap=self.short_id, what="host device")
+                await self.end(WRONG_DEVICE, tell=False)
+                return None
+            await conn.send(reveal)
+            final = await conn.read(self.owner.hello_wait)
+            if isinstance(final, Chunk):
+                raise ProtocolError("a chunk in the joining exchange")
+            return joining.finish(final)
+        except OtherVersion as other:
+            log.info("swap.other_version", swap=self.short_id, theirs=other.theirs)
+            await self.end(other.reason, tell=False)
+            return None
         except (asyncio.IncompleteReadError, ConnectionError, OSError, ProtocolError, TimeoutError):
             await self.end(LOST, tell=False)
+            return None
+        finally:
+            conn.close()
+
+    async def _drive(self) -> None:
+        joined = await self._join()
+        if joined is None:
             return
-        if peer.device != self.token.host_device:
-            # The token named one device and another answered with its key. Nothing is offered.
-            log.info("swap.lie", swap=self.short_id, what="host device")
-            await self.end(WRONG_DEVICE)
-            return
+        peer = joined.peer
         self.host_session = peer.session
-        if peer.both:
-            # The host started a swap that sends and receives: this side offers too, once its
-            # own They match says what (`SwapSessions.answer_code`).
+        self.session_key = joined.key
+        self._session_tls = lock.client_context(joined.key, lock.SESSION)
+        try:
+            conn = await self._dial()
+            await conn.send({"control": self.host_session})
+            frame = await conn.read(self.owner.hello_wait)
+            if isinstance(frame, Chunk) or frame.get("joined") != self.host_session:
+                raise ProtocolError("a control not taken")
+        except (
+            asyncio.IncompleteReadError,
+            ConnectionError,
+            OSError,
+            ProtocolError,
+            TimeoutError,
+            lock.LockFailed,
+        ):
+            await self.end(LOST, tell=False)
+            return
+        self.control = conn
+        if peer.both or peer.receive:
+            # The host started a swap that sends and receives, or one that only receives: this
+            # side offers, once its own They match says what (`SwapSessions.answer_code`).
             back = _BackSending(self)
             back.peer_striped = peer.striped
             back.peer_model = peer.model
@@ -324,10 +355,11 @@ class GuestSession(_Receiving, _Live):
             back.peer_once = peer.once
             back.peer_counts = peer.counts
             self.other_way = back
-            await self.owner.store.set_two_way(self.id)
+            self.sends_only = peer.receive
+            await self.owner.store.set_two_way(self.id, only="send" if peer.receive else None)
         self.spawn(self.listen(conn), "listen")
         await self.became_connected(peer.device, conn)
-        self.code = code_of(self.secret, peer.device, device.id, peer.nonce, nonce)
+        self.code = joined.code
         await self._carry_files()
 
     async def _carry_files(self) -> None:
@@ -335,6 +367,11 @@ class GuestSession(_Receiving, _Live):
         sending = self.sending_half()
         if sending is None:
             if await self.take_and_receive():
+                await self.end(REASON_DONE)
+            return
+        if self.sends_only:
+            # The host only receives: it offers nothing, so nothing is waited for from it.
+            if await sending.match_then_send():
                 await self.end(REASON_DONE)
             return
         if await self.both_ways(sending.match_then_send(), self.take_and_receive()):
@@ -495,8 +532,9 @@ class _BackSending(_Sending):
         self.live.settle(self.code_matched, None)
 
     async def match_then_send(self) -> bool:
-        """THIS SIDE'S CODE RELEASES ITS OFFER, as the host's does."""
-        if not await self.live.until(self.code_matched):
+        """THE CODE RELEASES THE OFFER, as the host's: this side's They match, and theirs."""
+        live = self.live
+        if not await live.until(self.code_matched) or not await live.until(live.peer_matched):
             return False
         return await self.offer_and_send()
 

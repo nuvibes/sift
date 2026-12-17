@@ -156,11 +156,21 @@ def processed_steps(count: int) -> str:
     return "1 step" if count == 1 else f"{many(count)} steps"
 
 
-def read_its_meaning(*, by: str | None = None) -> Line:
-    """The model that answers a search by meaning read this file. `by` is who pressed it."""
+def read_its_meaning(*, by: str | None = None, again: bool = False) -> Line:
+    """The model that answers a search by meaning read this file. `by` is who pressed it;
+    `again`, a second set of models read it beside the first, as a library moves to newer ones."""
+    act = (
+        "index this file again for Smart Search with its new models"
+        if again
+        else ("index this file for Smart Search")
+    )
     if by is not None:
-        return had_sift(by, "index this file for Smart Search")
-    return said("Sift indexed this file for Smart Search")
+        return had_sift(by, act)
+    return said(
+        "Sift indexed this file again for Smart Search with its new models"
+        if again
+        else ("Sift indexed this file for Smart Search")
+    )
 
 
 def music_fingerprinted(*, empty: bool, by: str | None = None) -> Line:

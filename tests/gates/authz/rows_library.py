@@ -114,6 +114,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/performance/accelerator"): Case(Policy.ADMIN),
     ("POST", "/api/performance/accelerator/test"): Case(Policy.ADMIN),
     ("DELETE", "/api/performance/accelerator"): Case(Policy.ADMIN),
+    ("GET", "/api/performance/models"): Case(Policy.ADMIN),
+    ("POST", "/api/performance/models"): Case(Policy.ADMIN),
     # Takes the library off the air for everybody. Not `destructive`: nothing supervises a test
     # process, so it answers 409 and stops nothing.
     ("POST", "/api/performance/restart"): Case(Policy.ADMIN),

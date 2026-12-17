@@ -89,6 +89,8 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
+    "kernel.ml.tuned.keep": "how many pictures a model takes together, measured by the benchmark; the run announces when it ends",
+    "kernel.ml.tuned.keep_automatic": "the device Automatic picked, measured by the benchmark; the run announces when it ends",
     "sharing.service.share": "the flag that lets a large widening defer its pairs; the grant announces, and the filing announces each page",
     "sharing.service.revoke": "the same flag around the revoke; the revoke announces",
     "faces.store_models.keep_folder_read": "the folders a facial fingerprints import has read whole, a record for the import itself: no screen lists them",
@@ -386,13 +388,17 @@ SILENT: dict[str, str] = {
     "semantic.records.forget_all": (
         "every record of what was described, dropped with the index; see `semantic.store.clear`"
     ),
-    "semantic.records.forget_others": "the records of another model's descriptions, dropped by the describing job",
+    "semantic.records.forget_revision": (
+        "the records of a set no longer read, cleared a batch a write by a job the queue reports"
+    ),
     "semantic.store.ensure_ready": "makes the index table before its first write; no screen lists it",
     "semantic.store.put": "one file's frames in the index, by the describing job",
     "semantic.store.forget": "one file's frames dropped from the index when it ends",
     "semantic.store.describes": "a pooled vector kept on the way past a lookalike question; stores nothing new",
     "semantic.store.prune": "the vectors of files that left the library, dropped by a job",
-    "semantic.store.purge_other_revisions": "another model's frames dropped by the describing job",
+    "semantic.store.clear_revision": (
+        "a set no longer read, cleared a batch a write by a job the queue reports"
+    ),
     # The stash-box. What a person sees change announces through `_say`; these are its caches.
     "stash_boxes.asking._one": "the cache of a box's answers, read only by its own next lookup; no screen draws it",
     "stash_boxes.configured.forget_answers": "the same cache emptied; the next lookup asks the box again",

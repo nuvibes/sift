@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Recognizing faces. The switch is a consent gate: nothing loads or is written until it is on. */
+	import { runsOn } from './runs-on.svelte';
 	import { onMount } from 'svelte';
 	import {
 		ChooseFile,
@@ -122,7 +123,7 @@
 		facesStatus(
 			feature,
 			enabled,
-			feature ? deviceWords(entries.get(DEVICE_KEY), feature.device) : ''
+			feature ? deviceWords(entries.get(DEVICE_KEY), feature.device, runsOn.byFeature.faces) : ''
 		)
 	);
 	/* Switched on and unable to run: no models, or a device it cannot use. */
@@ -440,6 +441,9 @@
 	const offRows = $derived(
 		namesOf([...morePage.keys, THOROUGH_KEY, 'faces.more', 'faces.starters'], entries, SEARCHABLE)
 	);
+
+	/* What Automatic settled on, for the status line. */
+	void runsOn.read();
 </script>
 
 <!-- More settings: for somebody tuning recognition. Every registered row is the setting's own. -->
@@ -570,9 +574,9 @@
 										<!-- Created from facial fingerprints: the file or folder, as their
 										     History line names it. -->
 										{#if person.from_fingerprints}
-											<span class="came-from"
-												>{COPY.fromFingerprints(person.from_fingerprints)}</span
-											>
+											<span class="came-from">
+												{COPY.fromFingerprints(person.from_fingerprints)}
+											</span>
 										{/if}
 									{/snippet}
 									{#snippet faces()}{@render tally(person.faces)}{/snippet}
@@ -640,9 +644,9 @@
 					{#if !imported.recognizing}
 						<!-- Taken in with recognition off: kept, and nothing recognized until it is on. -->
 						<p class="small">
-							{COPY.pack.waitsForSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}
-								>{consentEntry?.label ?? ENABLED_KEY}</SettingLink
-							>{COPY.pack.waitsForSwitch[1]}
+							{COPY.pack.waitsForSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}>
+								{consentEntry?.label ?? ENABLED_KEY}
+							</SettingLink>{COPY.pack.waitsForSwitch[1]}
 						</p>
 					{/if}
 				{/if}
@@ -688,9 +692,9 @@
 			<!-- Always one line: who the file carries, or why there is no file to save. -->
 			{#if !enabled}
 				<p class="status">
-					{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}
-						>{consentEntry?.label ?? ENABLED_KEY}</SettingLink
-					>{COPY.pack.exportNeedsSwitch[1]}
+					{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}>
+						{consentEntry?.label ?? ENABLED_KEY}
+					</SettingLink>{COPY.pack.exportNeedsSwitch[1]}
 				</p>
 			{:else if knownList.failed || waitingFailed}
 				<p class="status">{COPY.pack.couldNotRead}</p>

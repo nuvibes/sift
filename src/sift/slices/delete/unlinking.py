@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""How a delete takes files off the disk: several at a time, each one's outcome said back."""
+
+from __future__ import annotations
+
+import asyncio
+import errno
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Final, Literal
+
+from sift.kernel.content import Location
+from sift.kernel.lanes import storage_for
+from sift.kernel.log import get_logger
+
+log = get_logger(__name__)
+
+
+#: How many files are unlinked at the same time: a share answers each in its own round trip.
+DELETES_ON_A_SHARE: Final = 8
+DELETES_ON_A_LOCAL_DISK: Final = 4
+
+
+#: How many files a delete reads, unlinks and settles together: four rounds of a share's unlinks.
+PAGE_FILES: Final = 32
+
+#: Its writes are sized by what the last one held the writer for, from this many files and up to
+#: this many: each file's rows and what is kept about them cost milliseconds to remove.
+PAGE_FIRST: Final = 8
+PAGE_MOST: Final = 200
+
+#: What one of those writes aims to hold the writer for: well over what any commit costs, and well
+#: inside the quarter second a press queued behind it may wait.
+WRITE_TARGET_MS: Final = 100.0
+
+
+def deletes_at_once(path: Path) -> int:
+    """How many files of `path`'s storage are unlinked together."""
+    return DELETES_ON_A_SHARE if storage_for(path).remote else DELETES_ON_A_LOCAL_DISK
+
+
+#: What the disk said of one copy: it went, it was not there, or it stayed with this error.
+Unlinked = tuple[Location, Literal["went", "missing", "kept"], OSError | None]
+
+
+async def unlink_together(
+    resolved: Sequence[tuple[Location, Path]], at_once: int, unlink: Callable[[Path], None]
+) -> list[Unlinked]:
+    """Unlink these copies through `unlink`, `at_once` at a time; what the disk did with each."""
+    room = asyncio.Semaphore(max(1, at_once))
+
+    async def one(location: Location, path: Path) -> Unlinked:
+        async with room:
+            try:
+                await asyncio.to_thread(unlink, path)
+            except FileNotFoundError:
+                return location, "missing", None
+            except OSError as error:
+                log.warning("delete.kept_on_disk", asset_id=location.asset_id, errno=error.errno)
+                return location, "kept", error
+            return location, "went", None
+
+    return list(await asyncio.gather(*(one(location, path) for location, path in resolved)))
+
+
+#: Windows' sharing and lock violations: another process has the file open.
+_HELD_OPEN: Final = frozenset({32, 33})
+
+
+def held_open(error: OSError) -> bool:
+    """Whether the disk refused because another process has the file open."""
+    return getattr(error, "winerror", None) in _HELD_OPEN or error.errno in (
+        errno.EBUSY,
+        errno.ETXTBSY,
+    )

@@ -200,6 +200,11 @@ def build_work_ahead(
     )
     # The walk has no product behind it, so only its denominator can be counted.
     ahead.register_total(media_jobs.PROBE, store.content.asset_count)
+    # Moving a library to the new Smart Search models: its own count, priced as its own pass.
+    switching = understanding.semantic
+    ahead.register_split(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_left)
+    ahead.register_total(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_wanted)
+    ahead.register_kinds(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_left_by_kind)
     _declare_readiness(queue, products, understanding)
 
     provide(app, wiring.WORK_AHEAD, ahead)

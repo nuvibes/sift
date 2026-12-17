@@ -4354,7 +4354,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 500,
+            "maxItems": 20000,
             "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
@@ -4364,6 +4364,103 @@
           "asset_ids"
         ],
         "title": "DeleteCheck",
+        "type": "object"
+      },
+      "DeleteDone": {
+        "description": "What a delete over a selection did, or the task it was handed to.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "in_use": {
+            "default": 0,
+            "title": "In Use",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "moved": {
+            "default": 0,
+            "title": "Moved",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "moved",
+          "in_use",
+          "job_id"
+        ],
+        "title": "DeleteDone",
+        "type": "object"
+      },
+      "DeleteFollowed": {
+        "description": "A delete handed to a task, and the files of it the screen still shows.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "DeleteFollowed",
         "type": "object"
       },
       "DeleteLibrary": {
@@ -4397,7 +4494,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 500,
+            "maxItems": 20000,
             "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
@@ -4416,6 +4513,45 @@
           "asset_ids"
         ],
         "title": "DeleteMany",
+        "type": "object"
+      },
+      "DeleteProgress": {
+        "description": "How far a delete handed to a task has got, and which of the files asked about are gone.",
+        "properties": {
+          "gone": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gone",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "progress",
+          "note",
+          "gone"
+        ],
+        "title": "DeleteProgress",
         "type": "object"
       },
       "DeleteReach": {
@@ -8844,6 +8980,30 @@
         "title": "GpuCard",
         "type": "object"
       },
+      "GpuPieceView": {
+        "description": "The GPU support the press would take, where a card needs it.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "card": {
+            "title": "Card",
+            "type": "string"
+          },
+          "download_bytes": {
+            "title": "Download Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "card",
+          "download_bytes",
+          "available"
+        ],
+        "title": "GpuPieceView",
+        "type": "object"
+      },
       "GrantResponse": {
         "description": "One grant as the panel draws it.",
         "properties": {
@@ -9684,12 +9844,20 @@
         "type": "object"
       },
       "HeldFaces": {
-        "description": "Face descriptions swaps brought for somebody this library already had, held until added.",
+        "description": "Face descriptions swaps brought for somebody this library already had, held until added,\nand the devices they came from where that is known (none for a swap History no longer has).",
         "properties": {
           "added": {
             "default": 0,
             "title": "Added",
             "type": "integer"
+          },
+          "devices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeldFrom"
+            },
+            "title": "Devices",
+            "type": "array"
           },
           "waiting": {
             "title": "Waiting",
@@ -9698,7 +9866,8 @@
         },
         "required": [
           "waiting",
-          "added"
+          "added",
+          "devices"
         ],
         "title": "HeldFaces",
         "type": "object"
@@ -9729,6 +9898,32 @@
           "reason"
         ],
         "title": "HeldFile",
+        "type": "object"
+      },
+      "HeldFrom": {
+        "description": "A device held faces came from, and the name this side gave it, if any.",
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "device",
+          "name"
+        ],
+        "title": "HeldFrom",
         "type": "object"
       },
       "HistoryAway": {
@@ -11896,6 +12091,18 @@
             "description": "Disk this would free, or null when the answer is not about disk. Rows in a table take no space worth quoting.",
             "title": "Frees Bytes"
           },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of task that removes these, to follow its progress; null for none.",
+            "title": "Job"
+          },
           "name": {
             "description": "What to name in a request to run this one.",
             "title": "Name",
@@ -11952,7 +12159,8 @@
           "frees_bytes",
           "surveyed_at",
           "places",
-          "running"
+          "running",
+          "job"
         ],
         "title": "LeftoversView",
         "type": "object"
@@ -14181,6 +14389,50 @@
         "title": "ModelLevelView",
         "type": "object"
       },
+      "ModelPieceView": {
+        "description": "One feature's part of the press that downloads every model.",
+        "properties": {
+          "download_bytes": {
+            "title": "Download Bytes",
+            "type": "integer"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "runs_on": {
+            "title": "Runs On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "feature",
+          "purpose",
+          "download_bytes",
+          "installed",
+          "note",
+          "runs_on"
+        ],
+        "title": "ModelPieceView",
+        "type": "object"
+      },
       "ModelView": {
         "properties": {
           "best_at_once": {
@@ -14294,6 +14546,69 @@
           "job_id"
         ],
         "title": "ModelsFetching",
+        "type": "object"
+      },
+      "ModelsOfferView": {
+        "description": "The press that downloads every model, as Browse suggests it and Settings keeps it.",
+        "properties": {
+          "fell_back": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fell Back",
+            "type": "array"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GpuPieceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "missing_bytes": {
+            "title": "Missing Bytes",
+            "type": "integer"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/ModelPieceView"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suggested",
+          "pieces",
+          "gpu",
+          "missing_bytes",
+          "job_id",
+          "running",
+          "fell_back"
+        ],
+        "title": "ModelsOfferView",
         "type": "object"
       },
       "MoveFacesWrite": {
@@ -15570,6 +15885,25 @@
         "title": "PartView",
         "type": "object"
       },
+      "PartnerName": {
+        "description": "A name for a met device, or null (or nothing but spaces) to take its name away.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "PartnerName",
+        "type": "object"
+      },
       "PasswordChangeRequest": {
         "properties": {
           "new_password": {
@@ -16531,6 +16865,37 @@
           "tag_id"
         ],
         "title": "PhotoSetTagWrite",
+        "type": "object"
+      },
+      "PhotoSetUndone": {
+        "description": "What one Undo from a set's History put back, and the words for any part it could not.",
+        "properties": {
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "put_back": {
+            "title": "Put Back",
+            "type": "integer"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          }
+        },
+        "required": [
+          "put_back",
+          "of",
+          "said"
+        ],
+        "title": "PhotoSetUndone",
         "type": "object"
       },
       "PhotoSetWrite": {
@@ -22256,6 +22621,16 @@
             "title": "Supported",
             "type": "boolean"
           },
+          "switch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticSwitch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "unread_files": {
             "default": 0,
             "title": "Unread Files",
@@ -22281,9 +22656,117 @@
           "running_jobs",
           "problem",
           "described_by_another_model",
-          "installed"
+          "installed",
+          "switch"
         ],
         "title": "SemanticStatus",
+        "type": "object"
+      },
+      "SemanticSwitch": {
+        "description": "Moving a library to the set every device runs: offered, under way, or switched with the\nold descriptions still being cleared. Percentages are `weights.FOUND_FIRST`; the seconds come from this device's own pace, None with none yet.",
+        "properties": {
+          "clearing": {
+            "default": 0,
+            "title": "Clearing",
+            "type": "integer"
+          },
+          "described": {
+            "default": 0,
+            "title": "Described",
+            "type": "integer"
+          },
+          "disk_bytes": {
+            "default": 0,
+            "title": "Disk Bytes",
+            "type": "integer"
+          },
+          "download_bytes": {
+            "default": 0,
+            "title": "Download Bytes",
+            "type": "integer"
+          },
+          "found_first_after": {
+            "title": "Found First After",
+            "type": "number"
+          },
+          "found_first_now": {
+            "title": "Found First Now",
+            "type": "number"
+          },
+          "held_back": {
+            "default": 0,
+            "title": "Held Back",
+            "type": "integer"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "running_jobs": {
+            "default": 0,
+            "title": "Running Jobs",
+            "type": "integer"
+          },
+          "seconds_high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds High"
+          },
+          "seconds_low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Low"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "under_way": {
+            "default": false,
+            "title": "Under Way",
+            "type": "boolean"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
+          }
+        },
+        "required": [
+          "reading",
+          "target",
+          "under_way",
+          "found_first_now",
+          "found_first_after",
+          "described",
+          "waiting",
+          "download_bytes",
+          "disk_bytes",
+          "seconds_low",
+          "seconds_high",
+          "running_jobs",
+          "clearing",
+          "held_back"
+        ],
+        "title": "SemanticSwitch",
         "type": "object"
       },
       "SessionPath": {
@@ -23062,6 +23545,17 @@
             "title": "Last Seen",
             "type": "integer"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "outside": {
             "default": false,
             "title": "Outside",
@@ -23078,7 +23572,8 @@
           "since",
           "last_seen",
           "current",
-          "outside"
+          "outside",
+          "name"
         ],
         "title": "SignedInResponse",
         "type": "object"
@@ -24088,14 +24583,14 @@
         "type": "object"
       },
       "StartSwap": {
-        "description": "Start a swap: what is offered, through which tunnel, and whether stash-box ids travel.",
+        "description": "Start a swap: what is offered, through which tunnel, and whether stash-box ids travel.\nSend offers `chosen`; Exchange (`two_way`) offers it and takes theirs into `dest_folder_id`;\nReceive (`receive`) offers nothing and only takes theirs, into `dest_folder_id`.",
         "properties": {
           "chosen": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/Chosen"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Chosen",
             "type": "array"
           },
@@ -24111,6 +24606,11 @@
               }
             ],
             "title": "Dest Folder Id"
+          },
+          "receive": {
+            "default": false,
+            "title": "Receive",
+            "type": "boolean"
           },
           "share_boxes": {
             "default": true,
@@ -24130,7 +24630,6 @@
           }
         },
         "required": [
-          "chosen",
           "tunnel_id"
         ],
         "title": "StartSwap",
@@ -25638,6 +26137,47 @@
         "title": "SwapJoined",
         "type": "object"
       },
+      "SwapPartner": {
+        "description": "A device met in a swap whose code both people said matches: never an address or a token.\n`name` is the one this side's admin gave it; what the device calls itself is never one.",
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "first_at": {
+            "title": "First At",
+            "type": "integer"
+          },
+          "last_at": {
+            "title": "Last At",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "swaps": {
+            "title": "Swaps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device",
+          "name",
+          "first_at",
+          "last_at",
+          "swaps"
+        ],
+        "title": "SwapPartner",
+        "type": "object"
+      },
       "SwapReceipt": {
         "description": "A swap, signed: what landed or was sent per group, where, how long, how fast, and its Undo.",
         "properties": {
@@ -25954,6 +26494,42 @@
         "title": "SwapRefusal",
         "type": "object"
       },
+      "SwapRoom": {
+        "description": "The free space an answer is weighed against: on the drive with the least to spare, what the\nfiles need there and what it has. `folder` names the library folder whose drive it is, or is\nNone for the drive received files wait on before they land.",
+        "properties": {
+          "fits": {
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fits",
+          "needed",
+          "free",
+          "folder"
+        ],
+        "title": "SwapRoom",
+        "type": "object"
+      },
       "SwapSession": {
         "description": "One session as the swap screen draws it: its state, the code, the counts, the rate.",
         "properties": {
@@ -26058,6 +26634,21 @@
             "default": 0,
             "title": "Offered Files",
             "type": "integer"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "enum": [
+                  "send",
+                  "receive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only"
           },
           "peer_device": {
             "anyOf": [
@@ -26314,6 +26905,7 @@
           "offer",
           "rejoin_until",
           "two_way",
+          "only",
           "answered",
           "sending",
           "receiving",
@@ -26419,7 +27011,7 @@
         "type": "object"
       },
       "SwapWeight": {
-        "description": "How many files and bytes the picks would offer, or an answer would bring, and what is out.",
+        "description": "How many files and bytes the picks would offer, or an answer would bring, and what is out.\nAn answer's weight carries the room for it where this side can read it.",
         "properties": {
           "bytes": {
             "default": 0,
@@ -26461,6 +27053,16 @@
             "default": 0,
             "title": "Left Out Other",
             "type": "integer"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwapRoom"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -26469,9 +27071,31 @@
           "left_out",
           "left_out_other",
           "groups",
-          "learns"
+          "learns",
+          "room"
         ],
         "title": "SwapWeight",
+        "type": "object"
+      },
+      "SwitchStarted": {
+        "description": "A press on the switch-over: the jobs it queued, if any.",
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "SwitchStarted",
         "type": "object"
       },
       "SwitchView": {
@@ -28039,6 +28663,17 @@
             "title": "Id",
             "type": "string"
           },
+          "invite_ends_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Ends At"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -28059,7 +28694,8 @@
           "role",
           "disabled",
           "created_at",
-          "signed_in"
+          "signed_in",
+          "invite_ends_at"
         ],
         "title": "UserResponse",
         "type": "object"
@@ -30403,7 +31039,7 @@
     },
     "/api/assets/delete": {
       "post": {
-        "description": "Delete a selection in one request; refusals are counted, not fatal. Admin-only.",
+        "description": "Delete a selection; refusals are counted, not fatal. A large one is handed to a task and\nfollowed with `/assets/delete/progress`. Admin-only.",
         "operationId": "delete_several_api_assets_delete_post",
         "requestBody": {
           "content": {
@@ -30420,7 +31056,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/DeleteDone"
                 }
               }
             },
@@ -30480,6 +31116,48 @@
           }
         },
         "summary": "Check Delete",
+        "tags": [
+          "delete"
+        ]
+      }
+    },
+    "/api/assets/delete/progress": {
+      "post": {
+        "description": "Follow a delete this admin handed to a task. Writes nothing. Admin-only.",
+        "operationId": "delete_progress_api_assets_delete_progress_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteFollowed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Progress",
         "tags": [
           "delete"
         ]
@@ -33899,6 +34577,40 @@
       }
     },
     "/api/auth/users/{user_id}/invite": {
+      "delete": {
+        "description": "End a guest's unused invite link.",
+        "operationId": "cancel_invite_api_auth_users__user_id__invite_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Invite",
+        "tags": [
+          "auth"
+        ]
+      },
       "post": {
         "description": "A link for a guest to choose their own password from, once; it replaces the last one.",
         "operationId": "make_invite_api_auth_users__user_id__invite_post",
@@ -46004,7 +46716,7 @@
     },
     "/api/people/{person_id}/notes": {
       "get": {
-        "description": "What an admin wrote about somebody.\n\n**Readable by anybody signed in, and writable only by an admin.**",
+        "description": "What an admin wrote about somebody: an admin's only, so a guest is answered with none.\n\n**Readable and writable only by an admin.**",
         "operationId": "notes_of_person_api_people__person_id__notes_get",
         "parameters": [
           {
@@ -46468,6 +47180,48 @@
         ]
       }
     },
+    "/api/performance/models": {
+      "get": {
+        "description": "Every model a feature can use, what each is for, what is here, and the GPU support this\nmachine would take: what the one press would download, said before anybody presses.",
+        "operationId": "read_models_offer_api_performance_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOfferView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Models Offer",
+        "tags": [
+          "performance"
+        ]
+      },
+      "post": {
+        "description": "Download every missing model, then the GPU support where a card needs it; each feature is\nturned on once its files are in, as this admin. A press while one runs joins it.",
+        "operationId": "fetch_every_model_api_performance_models_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsOfferView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fetch Every Model",
+        "tags": [
+          "performance"
+        ]
+      }
+    },
     "/api/performance/restart": {
       "post": {
         "description": "Stop this backend cleanly so that whatever started it starts it again.\n\nIT RESTARTS THE COMPUTER RUNNING THE LIBRARY, whichever one the person asking is sitting at:\nthey may be in a browser on another machine, or in a second copy of Sift in client mode.\n\nADMIN-ONLY, and it takes nothing but the name of the window's own computer (`device`), for the\nline History keeps of it (`machine_acts.record_act`). There is no argument to get wrong: it is\nthe switch a person standing at the machine could throw by closing the window, offered to the\nperson who is allowed to administer the library and to nobody else.\n\nAnswered 202 rather than 200 and rather than nothing at all. The work has been ARRANGED, not\ndone: the server finishes what it is serving first, and this very response is part of that.\nA screen that got a 200 would be entitled to think the restart had already happened.",
@@ -46914,6 +47668,49 @@
           }
         },
         "summary": "Create Photo Set",
+        "tags": [
+          "photo sets"
+        ]
+      }
+    },
+    "/api/photo-sets/changes/{event_id}/undo": {
+      "post": {
+        "description": "Take back one change from a set's History: a rename, files put in or taken out, the cover,\nthe details. The newest of each only, so nothing made since is lost.",
+        "operationId": "undo_photo_set_change_api_photo_sets_changes__event_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoSetUndone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Photo Set Change",
         "tags": [
           "photo sets"
         ]
@@ -48205,7 +49002,7 @@
     },
     "/api/records/fields": {
       "get": {
-        "description": "Every field, grouped by subject, in the registry's reading order; the same for everybody.",
+        "description": "Every field, grouped by subject, in the registry's reading order. A guest is not told of the\nfields only an admin reads, so no page draws an empty Details row it can never fill.",
         "operationId": "read_fields_api_records_fields_get",
         "responses": {
           "200": {
@@ -49295,6 +50092,70 @@
           }
         },
         "summary": "Read Status",
+        "tags": [
+          "semantic"
+        ]
+      }
+    },
+    "/api/semantic/switch": {
+      "delete": {
+        "description": "Stop describing with the new models and remove what they made; the library reads on.",
+        "operationId": "stop_switch_api_semantic_switch_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop Switch",
+        "tags": [
+          "semantic"
+        ]
+      },
+      "post": {
+        "description": "Begin describing the library with the new models beside the ones it reads; never by itself.",
+        "operationId": "start_switch_api_semantic_switch_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Switch",
+        "tags": [
+          "semantic"
+        ]
+      }
+    },
+    "/api/semantic/switch/now": {
+      "post": {
+        "description": "Read the new models from now on; files they have not described yet wait for describing.",
+        "operationId": "switch_now_api_semantic_switch_now_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Switch Now",
         "tags": [
           "semantic"
         ]
@@ -56234,6 +57095,119 @@
         ]
       }
     },
+    "/api/swap/partners": {
+      "get": {
+        "description": "The devices met in a swap whose code both people said matches, the last met first.",
+        "operationId": "swap_partners_api_swap_partners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SwapPartner"
+                  },
+                  "title": "Response Swap Partners Api Swap Partners Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Swap Partners",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/partners/{device}": {
+      "delete": {
+        "description": "Forget a met device: its name and dates go. Its swaps stay in History.",
+        "operationId": "forget_swap_partner_api_swap_partners__device__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "title": "Device",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Swap Partner",
+        "tags": [
+          "swap"
+        ]
+      },
+      "put": {
+        "description": "Give a met device a name, or take its name away.",
+        "operationId": "name_swap_partner_api_swap_partners__device__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "title": "Device",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapPartner"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Name Swap Partner",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
     "/api/swap/people/{person_id}/held-faces": {
       "get": {
         "description": "How many face descriptions swaps brought for this person that are waiting to be added.\n\nRead-only: the page offers them, and nothing is added until the offer is taken. Zero with\nrecognition off, which is also the ordinary answer.",
@@ -57829,6 +58803,42 @@
           }
         },
         "summary": "Tag Facets",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/tags/renames/{event_id}/undo": {
+      "post": {
+        "description": "Give a tag back the name a rename took from it, from its History: the newest rename only,\nso a name given since is never lost; 409 where that name is another tag's now.",
+        "operationId": "undo_tag_rename_api_tags_renames__event_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Tag Rename",
         "tags": [
           "tags"
         ]

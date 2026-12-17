@@ -119,6 +119,9 @@ async def test_a_scheduled_backup_due_while_busy_waits_instead_of_failing(
 
         report_progress = set_progress
 
+        async def set_note(self, note: str) -> None:
+            assert note
+
         def called_off(self) -> bool:
             return False
 

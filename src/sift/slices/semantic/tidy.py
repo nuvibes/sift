@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sift.kernel.log import get_logger
 from sift.kernel.ml.weights import WeightError
 from sift.kernel.tidy import Leftovers, Resources, existing_asset_ids, register_tidying
-from sift.slices.semantic import weights
 from sift.slices.semantic.records import Records
-from sift.slices.semantic.settings import MODEL_KEY
-from sift.slices.semantic.store import VectorStore
+from sift.slices.semantic.store import VectorStore, Written
 
 log = get_logger(__name__)
 
@@ -78,38 +78,51 @@ class SupersededDescriptions:
         self._records = Records(resources.database)
         self._preferences = resources.preferences
 
-    async def _in_use(self) -> str | None:
-        """The revision the chosen model writes, or None, which removes nothing."""
+    async def _kept(self) -> tuple[str, ...] | None:
+        """The revisions the library reads and writes beside it, or None, which removes nothing."""
         if self._preferences is None:
             return None
-        family = str(await self._preferences.get_app(MODEL_KEY))
         try:
-            return weights.working_set(family)[0].revision
-        except WeightError:
-            log.warning("semantic.tidy.unknown_model", family=family)
+            return (await self._records.library_set()).kept
+        except WeightError:  # pragma: no cover - the row names only sets in the catalog
+            log.warning("semantic.tidy.unknown_model")
             return None
 
     async def survey(self) -> Leftovers:
-        revision = await self._in_use()
+        kept = await self._kept()
         return Leftovers(
             name=self.name,
             title=self.title,
             detail=self.detail,
             noun=self.noun,
             nouns=self.nouns,
-            count=None if revision is None else await self._records.described_by_others(revision),
+            count=None if kept is None else await self._records.described_by_others(kept),
             # Rows in a table, not files on disk. See `OrphanedDescriptions`.
             frees_bytes=None,
         )
 
     async def run(self) -> int:
-        revision = await self._in_use()
-        if revision is None:
+        kept = await self._kept()
+        if kept is None:
             return 0
-        frames = await self._store.purge_other_revisions(revision)
-        files = await self._records.forget_others(revision)
+        files = await self._records.described_by_others(kept)
+        frames = await clear_other_sets(self._store, self._records, kept)
         log.info("semantic.tidy.superseded_descriptions", files=files, frames=frames)
         return files
+
+
+async def clear_other_sets(
+    store: VectorStore, records: Records, kept: Sequence[str], written: Written | None = None
+) -> int:
+    """Clear every set's numbers and records but `kept`'s, a batch a write; returns the frames.
+    The numbers first: a record outliving its numbers would count a file as described."""
+    frames = 0
+    for revision in await records.revisions_held():
+        if revision in kept:
+            continue
+        frames += await store.clear_revision(revision, written=written)
+        await records.forget_revision(revision)
+    return frames
 
 
 def register() -> None:

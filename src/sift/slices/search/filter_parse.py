@@ -96,7 +96,36 @@ def _scan(text: str) -> list[tuple[int, str]]:
 
 def _unquote(piece: str) -> str:
     """A piece with its quoting removed, which is what everything downstream reads."""
-    return piece.replace('"', "")
+    return "".join(_unquoted(piece, split=None))
+
+
+def _unquoted(raw: str, *, split: str | None) -> list[str]:
+    """The pieces of `raw` between unquoted `split` characters, quotes removed.
+
+    Inside quotes a doubled quote is one literal quote, the escape `quoted` writes. Between the two
+    quotes of a pair there is nothing, so every splitter that only toggles on quotes still splits
+    exactly where this does.
+    """
+    pieces: list[str] = []
+    current: list[str] = []
+    inside = False
+    index = 0
+    while index < len(raw):
+        character = raw[index]
+        if character == '"' and inside and raw[index + 1 : index + 2] == '"':
+            current.append('"')
+            index += 2
+            continue
+        if character == '"':
+            inside = not inside
+        elif character == split and not inside:
+            pieces.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+        index += 1
+    pieces.append("".join(current))
+    return pieces
 
 
 def _as_field(name: str) -> Field | None:
@@ -288,7 +317,7 @@ def quoted(value: str) -> str:
     if value.startswith("-") or any(
         character.isspace() or character in ',"|' for character in value
     ):
-        return '"' + value.replace('"', "") + '"'
+        return '"' + value.replace('"', '""') + '"'
     return value
 
 
@@ -384,22 +413,7 @@ def _describe(node: Node) -> Clause:
 
 def _values(raw: str) -> list[str]:
     """One value string, split on commas, respecting quotes."""
-    pieces: list[str] = []
-    current: list[str] = []
-    quoted = False
-
-    for character in raw:
-        if character == '"':
-            quoted = not quoted
-            continue
-        if character == "," and not quoted:
-            pieces.append("".join(current).strip())
-            current = []
-            continue
-        current.append(character)
-
-    pieces.append("".join(current).strip())
-    return [piece for piece in pieces if piece]
+    return [piece for piece in (one.strip() for one in _unquoted(raw, split=",")) if piece]
 
 
 def _given(raw: Mapping[str, str], name: str) -> list[str]:

@@ -392,3 +392,58 @@ def test_a_quoted_minus_is_part_of_the_value_and_a_bare_one_refuses(field: Field
     assert plain is not None and minus is not None
     assert (plain.field, plain.prefix, plain.at) == (field, "-ra", 0)
     assert (minus.field, minus.prefix, minus.at) == (field, "-ra", 1)
+
+
+#: Names a person may give a tag, a person, a Site or a collection, each a separator somewhere.
+AWKWARD_NAMES = (
+    'say "hi"',
+    '"quoted"',
+    "a:b",
+    "two words",
+    'x, "y" | z',
+    'ends with "',
+    "-leading",
+)
+
+
+@pytest.mark.parametrize("name", AWKWARD_NAMES)
+@pytest.mark.parametrize("field", [Field.TAGS, Field.PEOPLE, Field.SITES, Field.COLLECTIONS])
+def test_a_name_with_quotes_colons_or_spaces_reads_back_as_itself(field: Field, name: str) -> None:
+    """A doubled quote inside quotes is one quote, in both front-ends, alone and in a list."""
+    from starlette.datastructures import QueryParams
+
+    from sift.slices.search.filter_parse import quoted, write
+
+    spelled = quoted(name)
+    kept = Term(field, name)
+    assert parse_tokens(f"{field.value}:{spelled}").where == kept
+    assert parse(QueryParams({field.value: spelled})).where == kept
+    assert parse_tokens(write(kept)).where == kept
+    other = Term(field, "other")
+    either = group(Op.ANY, (kept, other))
+    both = group(Op.ALL, (kept, other))
+    assert parse_tokens(f"{field.value}:{spelled}|other").where == either
+    assert parse(QueryParams({field.value: f"{spelled}|other"})).where == either
+    assert parse_tokens(f"{field.value}:{spelled},other").where == both
+    assert parse(QueryParams({field.value: f"{spelled},other"})).where == both
+
+
+def test_a_doubled_quote_outside_quotes_still_opens_and_closes() -> None:
+    """Outside quotes a pair is an empty quoted run, as it always read."""
+    assert parse_tokens('tags:a""b').where == Term(Field.TAGS, "ab")
+    assert parse_tokens('tags:""').where == Term(Field.TAGS, "")
+    assert parse_tokens('"say ""hi"""').text == 'say "hi"'
+
+
+@pytest.mark.parametrize("name", AWKWARD_NAMES)
+def test_a_kept_filter_swaps_a_quoted_name_for_its_id_and_back(name: str) -> None:
+    """A kept filter's parameter reads the escape and writes it back when a name is swapped."""
+    from urllib.parse import urlencode
+
+    from sift.slices.search.filter_parse import quoted
+    from sift.slices.search.stored import entity_values, swapped
+
+    query = urlencode({"tags": f"{quoted(name)}|other"})
+    assert set(entity_values(query)[Field.TAGS]) == {name, "other"}
+    back = swapped(swapped(query, {Field.TAGS: {name: "01ID"}}), {Field.TAGS: {"01ID": name}})
+    assert set(entity_values(back)[Field.TAGS]) == {name, "other"}

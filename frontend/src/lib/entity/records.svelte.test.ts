@@ -139,3 +139,20 @@ it('a server that refuses leaves an empty registry and does not ask again every 
 	expect(fields.of('person')).toEqual([]);
 	expect(mocked.get).toHaveBeenCalledTimes(1);
 });
+
+it('asks again when somebody else signs in, as a guest is not told of every field', async () => {
+	const { session } = await import('$lib/shell/session.svelte');
+	mocked.get.mockResolvedValue(ANSWER);
+	session.viewer = { id: 'guest-1', role: 'guest' } as NonNullable<typeof session.viewer>;
+	await fields.load();
+	fields.of('person');
+	await Promise.resolve();
+	expect(mocked.get).toHaveBeenCalledTimes(1);
+
+	session.viewer = { id: 'admin-1', role: 'admin' } as NonNullable<typeof session.viewer>;
+	fields.of('person');
+	await Promise.resolve();
+
+	expect(mocked.get).toHaveBeenCalledTimes(2);
+	session.viewer = undefined;
+});

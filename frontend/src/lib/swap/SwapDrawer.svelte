@@ -118,6 +118,8 @@
 	const picked = $derived(swapMode.chosen());
 	/* Under Exchange: pasting the token they got, rather than getting one. */
 	let pasting = $state(false);
+	/* Under Receive: getting a token for them to join with, rather than pasting theirs. */
+	let asking = $state(false);
 
 	/* The doors are drawn once the mode has been entered, and kept after, so the drawer closes
 	   with them still in it. Mounted with the drawer shut, on every page of every account, they
@@ -178,8 +180,10 @@
 											icon={group.icon}
 											href={pick.kind === 'asset' ? `/asset/${pick.id}` : undefined}
 											onremove={() => swapMode.drop(pick.kind, pick.id)}
-											removeLabel="Remove {pick.name}">{pick.name}</Chip
+											removeLabel="Remove {pick.name}"
 										>
+											{pick.name}
+										</Chip>
 									</span>
 								{:else}
 									{@const called = calledNow(kind, pick)}
@@ -191,8 +195,10 @@
 													href={pageOf(kind, pick.id)}
 													picture={entityPicture(kind, pick.id, called)}
 													onremove={() => swapMode.drop(kind, pick.id)}
-													removeLabel="Remove {called}">{called}</Chip
+													removeLabel="Remove {called}"
 												>
+													{called}
+												</Chip>
 											</span>
 										{/snippet}
 									</EntityPreview>
@@ -205,9 +211,9 @@
 
 			{#if entered}
 				<section>
-					<SectionHeading
-						>{direction === 'both' ? 'Start the exchange' : 'Start the swap'}</SectionHeading
-					>
+					<SectionHeading>
+						{direction === 'both' ? 'Start the exchange' : 'Start the swap'}
+					</SectionHeading>
 					<Tabs
 						look="segmented"
 						size="panel"
@@ -221,8 +227,24 @@
 							     Send and the Exchange panes both, and the tunnels read once per pane. -->
 							{#if which !== direction}
 								<!-- Not on show: nothing asked for. -->
+							{:else if which === 'receive' && asking}
+								<p class="lede">
+									They offer, and you take what you want. Nothing of yours is offered. Send them the
+									token Sift gives you.
+								</p>
+								<SwapLaunch chosen={[]} onstarted={started} way="receive" />
+								<div class="instead">
+									<Button size="small" tone="quiet" onclick={() => (asking = false)}>
+										Join their swap instead
+									</Button>
+								</div>
 							{:else if which === 'receive'}
 								<JoinSwap framed={false} onjoined={joined} />
+								<div class="instead">
+									<Button size="small" tone="quiet" onclick={() => (asking = true)}>
+										Start the swap instead
+									</Button>
+								</div>
 							{:else if which === 'both' && pasting}
 								<p class="lede">
 									Paste the token they sent you. What you picked is what you send them, once you've
@@ -230,17 +252,21 @@
 								</p>
 								<JoinSwap framed={false} exchange onjoined={joinedExchange} />
 								<div class="instead">
-									<Button size="small" tone="quiet" onclick={() => (pasting = false)}
-										>Start the exchange instead</Button
-									>
+									<Button size="small" tone="quiet" onclick={() => (pasting = false)}>
+										Start the exchange instead
+									</Button>
 								</div>
 							{:else}
-								<SwapLaunch chosen={picked} onstarted={started} both={which === 'both'} />
+								<SwapLaunch
+									chosen={picked}
+									onstarted={started}
+									way={which === 'both' ? 'exchange' : 'send'}
+								/>
 								{#if which === 'both'}
 									<div class="instead">
-										<Button size="small" tone="quiet" onclick={() => (pasting = true)}
-											>Join their exchange instead</Button
-										>
+										<Button size="small" tone="quiet" onclick={() => (pasting = true)}>
+											Join their exchange instead
+										</Button>
 									</div>
 								{/if}
 							{/if}
@@ -252,8 +278,9 @@
 
 		{#snippet footer()}
 			<!-- Says both things it does: the picks go with the mode. -->
-			<Button tone="quiet" onclick={() => swapMode.leave()}>Deselect all and leave swap mode</Button
-			>
+			<Button tone="quiet" onclick={() => swapMode.leave()}>
+				Deselect all and leave swap mode
+			</Button>
 		{/snippet}
 	</Drawer>
 </div>

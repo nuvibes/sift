@@ -14,12 +14,13 @@ from collections.abc import Sequence
 from sift.kernel.content.backlog import marks
 from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
 from sift.kernel.log import get_logger
+from sift.slices.semantic import weights
 from sift.slices.semantic.store import index_files
 
 log = get_logger(__name__)
 
 COMPONENT = "semantic"
-VERSION = 7
+VERSION = 8
 
 _CREATE_INDEXED = """
 CREATE TABLE IF NOT EXISTS semantic_indexed (
@@ -290,6 +291,144 @@ async def keep_the_print_triggers(connection: Connection) -> None:
         await connection.execute(statement)
 
 
+#: Version 8: a file may be described by two sets at once, the one the library reads and the one
+#: a switch-over writes beside it, so the record and the files' keys are keyed by both. Each table
+#: is made again and copied, its triggers with it, then the counts taken again.
+_REKEY = (
+    # Each names the other table, which a rename checks, so they go first and are made again.
+    "DROP TRIGGER IF EXISTS semantic_unrecorded_keyed",
+    "DROP TRIGGER IF EXISTS semantic_unrecorded_unkeyed",
+    "DROP TRIGGER IF EXISTS semantic_counts_file_removed",
+    """
+CREATE TABLE semantic_indexed_by_set (
+  asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  revision   TEXT NOT NULL,
+  frames     INTEGER NOT NULL,
+  indexed_at INTEGER NOT NULL,
+  PRIMARY KEY (asset_id, revision)
+)
+""",
+    "INSERT INTO semantic_indexed_by_set (asset_id, revision, frames, indexed_at)"
+    " SELECT asset_id, revision, frames, indexed_at FROM semantic_indexed",
+    "DROP TABLE semantic_indexed",
+    "ALTER TABLE semantic_indexed_by_set RENAME TO semantic_indexed",
+    *_INDEXES,
+    """
+CREATE TABLE semantic_file_keys_by_set (
+  file     INTEGER PRIMARY KEY,
+  asset_id TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  UNIQUE (asset_id, revision)
+)
+""",
+    "INSERT INTO semantic_file_keys_by_set (file, asset_id, revision)"
+    " SELECT file, asset_id, revision FROM semantic_file_keys",
+    "DROP TABLE semantic_file_keys",
+    "ALTER TABLE semantic_file_keys_by_set RENAME TO semantic_file_keys",
+    # One revision's rows are cleared a batch at a time, found by these.
+    "CREATE INDEX IF NOT EXISTS ix_semantic_file_keys_revision"
+    " ON semantic_file_keys(revision, file)",
+    "CREATE INDEX IF NOT EXISTS ix_semantic_frame_keys_revision"
+    " ON semantic_frame_keys(revision, frame)",
+)
+
+
+def _trigger_named(name: str) -> str:
+    (found,) = (one for one in _TRIGGERS if one.split()[5] == name)
+    return found
+
+
+#: The counts' triggers on the two tables made again, as version 5 made them, but for the
+#: unrecorded files, counted now by file rather than by record: a file is unrecorded while it
+#: holds numbers under any set and is on record under none.
+_TRIGGERS_BY_SET = (
+    _trigger_named("semantic_counts_file_added"),
+    _trigger_named("semantic_counts_file_moved"),
+    """
+CREATE TRIGGER semantic_counts_file_removed AFTER DELETE ON semantic_indexed BEGIN
+  UPDATE semantic_counts SET files = files - 1 WHERE revision = OLD.revision;
+  INSERT INTO semantic_unrecorded (asset_id) SELECT OLD.asset_id
+   WHERE EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = OLD.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = OLD.asset_id);
+END
+""",
+    """
+CREATE TRIGGER semantic_unrecorded_keyed AFTER INSERT ON semantic_file_keys BEGIN
+  INSERT INTO semantic_unrecorded (asset_id) SELECT NEW.asset_id
+   WHERE NOT EXISTS (SELECT 1 FROM semantic_indexed WHERE asset_id = NEW.asset_id)
+     AND NOT EXISTS (SELECT 1 FROM semantic_unrecorded WHERE asset_id = NEW.asset_id);
+END
+""",
+    """
+CREATE TRIGGER semantic_unrecorded_unkeyed AFTER DELETE ON semantic_file_keys BEGIN
+  DELETE FROM semantic_unrecorded WHERE asset_id = OLD.asset_id
+   AND NOT EXISTS (SELECT 1 FROM semantic_file_keys WHERE asset_id = OLD.asset_id);
+END
+""",
+)
+
+#: Which set the library reads, and which a switch-over is writing beside it (NULL: none). One
+#: row. Filled from what is held: a library with any file described by `compact` reads it, and
+#: one that also holds `standard` descriptions has a switch-over under way.
+_CREATE_SET = """
+CREATE TABLE IF NOT EXISTS semantic_set (
+  id      INTEGER PRIMARY KEY CHECK (id = 1),
+  reading TEXT NOT NULL,
+  beside  TEXT
+)
+"""
+_FILL_SET = "INSERT OR IGNORE INTO semantic_set (id, reading, beside) VALUES (1, ?, ?)"
+_FILES_OF = "SELECT COALESCE(SUM(files), 0) AS files FROM semantic_counts WHERE revision = ?"
+#: The set chosen before there was one set: the removed setting's row, read only where the
+#: settings table is there already, as it is in every library this step brings forward.
+_CHOSEN = "SELECT value FROM app_settings WHERE key = 'semantic.model'"
+_SETTINGS_KEPT = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'"
+
+
+async def _chosen_before(connection: Connection) -> str | None:
+    """The set a person had chosen, as one of today's two, or None where nobody chose."""
+    if not await connection.execute_fetchall(_SETTINGS_KEPT):
+        return None
+    rows = list(await connection.execute_fetchall(_CHOSEN))
+    try:
+        chosen = json.loads(str(rows[0][0])) if rows else None
+    except ValueError:
+        return None
+    # `full` writes under the standard set's revision: the same descriptions.
+    return {
+        weights.COMPACT: weights.COMPACT,
+        weights.STANDARD: weights.STANDARD,
+        "full": weights.STANDARD,
+    }.get(chosen if isinstance(chosen, str) else "")
+
+
+async def _set_read(connection: Connection) -> tuple[str, str | None]:
+    """Which set a library described before the step reads, and which is written beside it.
+
+    The set the person chose, unless it described nothing and the other did; where nobody
+    chose, the set that described more. The new set is beside a library reading compact only
+    where it has described something; any other set held is cleared after the start."""
+    held = {}
+    for family in (weights.COMPACT, weights.STANDARD):
+        rows = list(await connection.execute_fetchall(_FILES_OF, (weights.revision_of(family),)))
+        held[family] = int(rows[0][0])
+    other = {weights.COMPACT: weights.STANDARD, weights.STANDARD: weights.COMPACT}
+    chosen = await _chosen_before(connection)
+    if chosen is None or (held[chosen] == 0 and held[other[chosen]] > 0):
+        chosen = (
+            weights.COMPACT if held[weights.COMPACT] > held[weights.STANDARD] else weights.STANDARD
+        )
+    beside = weights.STANDARD if chosen == weights.COMPACT and held[weights.STANDARD] else None
+    return chosen, beside
+
+
+async def _by_set(connection: Connection) -> None:
+    await _each(connection, (*_REKEY, *_TRIGGERS_BY_SET, *_MARKS, *_FILL))
+    await connection.execute(_CREATE_SET)
+    await connection.execute(_FILL_SET, await _set_read(connection))
+
+
 async def _each(connection: Connection, statements: Sequence[str]) -> None:
     for statement in statements:
         await connection.execute(statement)
@@ -318,6 +457,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     # held are owed to it and filled behind the start.
     if on_disk < 7:
         await _each(connection, (*_CREATE_PRINTS, *_PRINT_TRIGGERS, *OWE_EVERY_PRINT))
+    # Version 8: two sets of descriptions beside each other, and which one the library reads.
+    if on_disk < 8:
+        await _by_set(connection)
 
 
 # On the content component for the tables its marks write into.

@@ -21,6 +21,7 @@ from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Holding, Pause
+from sift.kernel.jobs.job_line import queued_s, stored
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger
 from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
@@ -80,6 +81,7 @@ from sift.kernel.jobs.rollup import FAILED, NOTHING, PAUSED, Minute
 from sift.kernel.jobs.rollup import Pace as _Pace
 from sift.kernel.jobs.rollup import settled_as as _settled_as
 from sift.kernel.jobs.rollup import where_raised as _where
+from sift.kernel.jobs.time_left import MADE_WITH
 from sift.kernel.jobs.tuning import (
     HEARTBEAT_SECONDS,
     PROGRESS_INTERVAL_SECONDS,
@@ -204,6 +206,8 @@ class JobContext:
     _arrived: int = field(default=0, repr=False)
     #: The last note this job wrote, for the ledger.
     noted: str | None = field(default=None, repr=False)
+    #: Each model this job ran and on what (`time_left.made_with`), for the ledger's prices.
+    made: set[str] = field(default_factory=set, repr=False)
     #: What the last heartbeat heard somebody asking of this job. See `stopping`.
     _stop: str | None = field(default=None, repr=False)
     #: Whether this handler asked for its workspace, so one that never did costs no sweep.
@@ -753,6 +757,7 @@ class WorkerPool:
                 arrived=context.files_arrived,
                 pressed=pressed_job(job.type, job.payload, context.pressed_by, job.started_at),
                 noted=context.noted,
+                made=frozenset(context.made),
             )
         error = runner.exception()
         await self._said(job, cost, _summarize(job, cost, outcome, worker_id, error, pace=pace))
@@ -797,6 +802,7 @@ class WorkerPool:
         arrived: int = 0,
         pressed: Pressed | None = None,
         noted: str | None = None,
+        made: frozenset[str] = frozenset(),
     ) -> str:
         """Settle the job's row; what became of it, in the summary line's word."""
         if isinstance(error, JobCanceled):
@@ -826,8 +832,9 @@ class WorkerPool:
                 ok=error is None,
                 units=units,
                 arrived=arrived,
-                failed_with=_stored(error) if state is JobState.FAILED and error else None,
+                failed_with=stored(error) if state is JobState.FAILED and error else None,
                 noted=noted,
+                made=made,
             )
         return outcome
 
@@ -855,7 +862,7 @@ class WorkerPool:
             landed = held
             outcome = "held"
         elif isinstance(error, JobFailedPermanently) or cannot_change(error):
-            state = await self._queue.fail(job.id, worker_id, _stored(error), permanent=True)
+            state = await self._queue.fail(job.id, worker_id, stored(error), permanent=True)
             landed = state is not None
         else:
             # A pause asked since the last heartbeat makes `fail` answer `paused`.
@@ -877,6 +884,7 @@ class WorkerPool:
         arrived: int = 0,
         failed_with: str | None = None,
         noted: str | None = None,
+        made: frozenset[str] = frozenset(),
     ) -> None:
         """Tell the ledger what this job was about; never the reason a job fails."""
         media_type: str | None = None
@@ -901,12 +909,14 @@ class WorkerPool:
             arrived=arrived,
             failed_with=failed_with,
             noted=noted,
+            made=made,
         )
 
     async def _invoke(self, handler: Handler, context: JobContext) -> None:
         # So the timing hook files each stage against its run, unknown to the handler.
         token = CURRENT_FAMILY.set(family_of(context.job.type))
         asked_at = ASKED_AT.set(context.job.priority)
+        made = MADE_WITH.set(context.made)
         try:
             # Every record the handler writes names its job, so a stage joins to it.
             with (
@@ -920,6 +930,7 @@ class WorkerPool:
         finally:
             CURRENT_FAMILY.reset(token)
             ASKED_AT.reset(asked_at)
+            MADE_WITH.reset(made)
 
     async def _beat(self, context: JobContext, wake: asyncio.Event | None = None) -> None:
         """Keep saying the job is alive, and return the moment it is no longer ours.
@@ -941,22 +952,6 @@ class WorkerPool:
                 context.told_to_stop(STOP_TO_CANCEL)
                 return
             context.told_to_stop(beat.stop)
-
-
-def _stored(error: BaseException) -> str:
-    """How a failure is written down: a handler's own sentence as written, anything else under its
-    kind's name, so a screen can tell the two apart (`failure_words.in_plain_words`)."""
-    if isinstance(error, JobFailedPermanently):
-        return str(error)
-    return f"{type(error).__name__}: {error}"
-
-
-def _queued_s(job: Job) -> int | None:
-    """Seconds from when the job could first be claimed to its claim."""
-    if job.started_at is None:
-        return None
-    ready = max(job.created_at, job.run_after or 0)
-    return max(0, job.started_at - ready)
 
 
 def _summarize(
@@ -983,7 +978,7 @@ def _summarize(
         "attempt": job.attempts,
         "outcome": outcome,
         "claimed_at": job.started_at,
-        "queued_s": _queued_s(job),
+        "queued_s": queued_s(job),
         "workers": pace.workers,
         "cap": pace.cap,
         **raised,

@@ -39,10 +39,15 @@ SWAP_ENDED: Mapping[str, str] = {
     # The host's token ran out, or the guest's was used: nothing connected, so nothing was lost.
     "expired": "{swap} ended with nothing sent: nobody joined in time",
     "used": "{swap} ended with nothing sent: that swap had been joined already",
+    # Each joining is a guess at the code, so a token tried too often ends the swap.
+    "tried": "{swap} ended with nothing sent: too many tries to join it",
     # A write on the receiving side found no room: the swap ends rather than dialling again.
     "disk full": "{swap} stopped: this device ran out of disk space",
     # A swap that sends and receives, and the other device's Sift cannot send back.
     "older": "{swap} ended with nothing sent: their Sift can't send files back",
+    # The two Sifts speak different versions of a swap: which side needs updating.
+    "theirs older": "{swap} ended with nothing sent: their Sift needs updating",
+    "mine older": "{swap} ended with nothing sent: this device's Sift needs updating",
 }
 
 
@@ -93,6 +98,9 @@ def swap_ended(payload: Mapping[str, object]) -> Line:
     count = _files_moved(payload)
     guest = payload.get("role") == "guest"
     direction = "received" if guest else "sent"
+    if payload.get("only") in ("send", "receive"):
+        # A swap one way from the guest to the host: this side said which way its files went.
+        direction = "sent" if payload.get("only") == "send" else "received"
     moved = f"{files(count)} {direction}" if count else f"nothing {direction}"
     after = f"after {files(count)}" if count else f"with nothing {direction}"
     # A swap that sends and receives says both: `files` crossed from the host to the guest and

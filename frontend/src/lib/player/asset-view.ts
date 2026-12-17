@@ -3,7 +3,7 @@ import { page } from '$app/state';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 import type { OpenedFrom, SittingPlace } from '$lib/player/sitting.svelte';
 import { run, Walk, type WalkSource } from '$lib/player/run.svelte';
-import { api } from '$lib/api/client';
+import { api, isMissing } from '$lib/api/client';
 import { planFor, type PlaybackPlan } from '$lib/player/playback';
 import type { components } from '$lib/api/schema';
 import { noteSearchOpen } from '$lib/shell/visits';
@@ -438,7 +438,12 @@ export function stepBack(id: string): string | null {
 /** The SAME walk Next moves; `wraps: false` is Stop at the end under Shuffle. */
 export async function playOn(id: string, rule: EndRule = {}): Promise<string | null> {
 	const held = ahead;
-	if (held !== null && held.key === aheadKey(id, rule) && !run.shuffle) return held.to;
+	if (held === null || held.key !== aheadKey(id, rule) || run.shuffle) return findNext(id, rule);
+	const to = await held.to;
+	if (to === null || held.next !== to || held.passOver === null) return to;
+	// Found gone or locked while this one played: a run cannot play it, so it goes on past it.
+	if (held.passOver === 'locked') return findNext(to, rule);
+	forgetAsset(to);
 	return findNext(id, rule);
 }
 
@@ -466,6 +471,9 @@ interface Ahead {
 	record: AssetDetail | null;
 	bells: number;
 	plan: PlaybackPlan | null;
+	/** Why a run cannot play `next`: deleted or out of reach since the list was read, or hidden with
+	 * the vault shut. Null while it can, or while nobody knows yet. */
+	passOver: 'gone' | 'locked' | null;
 }
 
 /** A record asked for before the latest library or jobs bell may be stale. */
@@ -490,7 +498,15 @@ export function lookAhead(id: string, rule: EndRule = {}): void {
 	const walk = walkFrom(id);
 	const { pictures = false, wraps = true } = rule;
 	const where = walk ? walk.peek(id, { pictures, wraps }) : findNext(id, rule);
-	const held: Ahead = { key, to: where, next: null, record: null, bells: 0, plan: null };
+	const held: Ahead = {
+		key,
+		to: where,
+		next: null,
+		record: null,
+		bells: 0,
+		plan: null,
+		passOver: null
+	};
 	ahead = held;
 	void held.to
 		.then(async (to) => {
@@ -500,10 +516,12 @@ export function lookAhead(id: string, rule: EndRule = {}): void {
 			const record = await api.get<AssetDetail>(`/assets/${to}`);
 			if (ahead !== held) return;
 			held.record = record;
+			if (record.concealed) held.passOver = 'locked';
 			if (record.media_type === 'video' && !record.concealed) held.plan = await planFor(to);
 		})
-		.catch(() => {
-			// The end asks for itself; a failed early look changes nothing.
+		.catch((error: unknown) => {
+			// The end asks for itself; a failed early look changes nothing, unless the file is gone.
+			if (ahead === held && held.next !== null && isMissing(error)) held.passOver = 'gone';
 		});
 }
 

@@ -203,7 +203,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             bar=configured.bar,
             density=configured.density,
             budget_seconds=configured.budget_seconds,
-            batched=configured.device != "cpu",
+            batched=self._on_a_card(),
         )
         # Named for the log a lost device leaves (`runner.IN_FLIGHT`).
         reading = IN_FLIGHT.set(f"file {asset_id}")

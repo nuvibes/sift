@@ -30,7 +30,7 @@ it('is half the screen from the foot, so the wall above it can still be picked f
 it('stands each group apart from the one above it', () => {
 	// The heading says the exchange under Exchange, the swap otherwise; either way it heads a section.
 	expect(code).toMatch(
-		/<div class="groups">[\s\S]*<section>\s*<SectionHeading\s*>\{direction === 'both' \? 'Start the exchange' : 'Start the swap'\}/
+		/<div class="groups">[\s\S]*<section>\s*<SectionHeading\s*>\s*\{direction === 'both'\s*\? 'Start the exchange'\s*: 'Start the swap'\}/
 	);
 	expect(code).toMatch(/\{#each groups as group \(group\.kind\)\}\s*<section>/);
 	expect(code).toMatch(

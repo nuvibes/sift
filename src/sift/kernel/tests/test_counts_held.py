@@ -27,10 +27,20 @@ def bus() -> Iterator[ChangeBus]:
 
 
 async def _unread(database: Database) -> None:
+    """A file not read yet, with a copy on disk: one with none is no scan's to read."""
     await database.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES (?, ?, 1, 'image', 1)",
         (asset_id := new_id(), f"digest-{asset_id}"),
+    )
+    await database.execute(
+        "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
+        " VALUES ('root', 'library', '/library', 1)"
+    )
+    await database.execute(
+        "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, status,"
+        " first_seen_at, last_seen_at) VALUES (?, ?, 'root', ?, ?, 'present', 1, 1)",
+        (new_id(), asset_id, f"{asset_id}.jpg", f"{asset_id}.jpg"),
     )
 
 

@@ -19,11 +19,17 @@ from types import SimpleNamespace
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, JobState, registered_handlers
+from sift.kernel.jobs import JobQueue, JobState, registered_handlers, unlisted_job_types
 from sift.kernel.jobs.clock import TaskClock
 from sift.kernel.jobs.quiet_hours import next_clock_time
 from sift.kernel.jobs.schedules import when_key
-from sift.slices.backup.jobs import BACKUP_RUN, register_handlers, run_backup
+from sift.slices.backup.jobs import (
+    BACKUP_RUN,
+    BY_HAND,
+    ON_SCHEDULE,
+    register_handlers,
+    run_backup,
+)
 from sift.slices.backup.naming import SAVED_MARK, is_backup_filename
 from sift.slices.backup.service import (
     AT_KEY,
@@ -122,7 +128,7 @@ async def test_a_run_writes_a_backup_and_leaves_its_next_run_to_the_scheduler(
     (saved,) = list(elsewhere.iterdir())
     assert (await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)).total == 0
     # The run's own sentence names the file it saved, never its path.
-    assert ran.notes == [f"Saved {saved.name}."]
+    assert ran.notes == [ON_SCHEDULE, f"Saved {saved.name} on its schedule."]
 
 
 async def test_a_run_nobody_pressed_while_only_a_press_runs_it_backs_nothing_up(
@@ -152,9 +158,13 @@ async def test_a_pressed_run_backs_up_whatever_the_schedule_says(
     await preferences.apply(actors.admin, {WHEN: "press", FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
 
-    await run_backup(Ran(pressed=True), service=backup, queue=queue)  # type: ignore[arg-type]
+    ran = Ran(pressed=True)
+    await run_backup(ran, service=backup, queue=queue)  # type: ignore[arg-type]
 
-    assert len(list(elsewhere.iterdir())) == 1
+    (saved,) = list(elsewhere.iterdir())
+    # Told apart on Activity from a run on its schedule, while it runs and after.
+    assert ran.notes == [BY_HAND, f"Saved {saved.name} by hand."]
+    assert BACKUP_RUN not in unlisted_job_types()
 
 
 async def test_a_pressed_run_is_kept_as_a_backup_saved_by_hand_and_deletes_nothing(

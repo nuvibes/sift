@@ -131,6 +131,7 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: downloaded by you", "You", say.downloaded(SITE, "harlowquin", by="You")),
     ("file: pictures generated", "Sift", say.made_ready(["thumb", "preview", "sprite"])),
     ("file: indexed", "Sift", say.read_its_meaning()),
+    ("file: indexed again with new models", "Sift", say.read_its_meaning(again=True)),
     # The passes whose rows said nothing on a file's History before: each pass's answer, the empty
     # ones as plainly as the full.
     ("file: a music fingerprint", "Sift", say.music_fingerprinted(empty=False)),

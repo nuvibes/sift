@@ -34,6 +34,7 @@
 	/* The versions of the programs Sift downloads with, and the yt-dlp check. */
 	import DownloadTools from './DownloadTools.svelte';
 	import DeviceId from './DeviceId.svelte';
+	import SwapPartners from './SwapPartners.svelte';
 	import Copyable from '$lib/components/record/Copyable.svelte';
 	import { pressTask } from '$lib/jobs/tasks.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -288,9 +289,9 @@
 				help={checksOnItsOwn ? COPY.checking.on : COPY.checking.off}
 				besideField
 			>
-				<Button tone="secondary" icon="sync" disabled={checking} onclick={() => void checkNow()}
-					>{COPY.checking.now}</Button
-				>
+				<Button tone="secondary" icon="sync" disabled={checking} onclick={() => void checkNow()}>
+					{COPY.checking.now}
+				</Button>
 				<Switch
 					checked={checksOnItsOwn}
 					label={COPY.checking.label}
@@ -374,9 +375,9 @@
 			{/if}
 			{#if current.release_page}
 				<p class="small">
-					<a href={current.release_page} target="_blank" rel="noopener noreferrer"
-						>{COPY.releasePage}</a
-					>
+					<a href={current.release_page} target="_blank" rel="noopener noreferrer">
+						{COPY.releasePage}
+					</a>
 				</p>
 			{/if}
 			{#if !current.dismissed}
@@ -414,6 +415,7 @@
 	<DownloadTools />
 	<!-- What a swap tells another Sift about this install. Admin only, as every swap route is. -->
 	<DeviceId />
+	<SwapPartners />
 {/if}
 
 <!-- THE FOOT: the licence and the source, for everybody. -->

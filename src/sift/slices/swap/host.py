@@ -24,26 +24,22 @@ them: `offer` is what the sender offers, `diff` is the answer to the other side'
 says everything wanted from the other side has landed. A side ends as done once it has said done
 and heard it; a side that only sends, once it has heard it.
 
-Both devices must know the shape. A guest's hello says it can send back (`both`); the host's hello
-says the session goes both ways only when it does. A host that started a swap both ways turns away
-a hello that does not say `both`, an older Sift's, with `refused`, and ends as `older`, which its
-screen says in words: the older guest reads that refusal as a token already used and ends too, so
-nothing is half swapped. An older host never says `both`, so a newer guest swaps one way with it, as
-before. A swap that only sends is unchanged on the wire but for the guest's hello, which says `both`
-as it says `striped`, and which an older host passes over as it passes over any field it does not
-read.
+Both devices know the shape from the joining exchange (`handshake.py`): the guest says it can send
+back (`both`), and the host says the session goes both ways only when it does. A side that speaks
+another version of the swap is answered with this one's, and both end saying which needs updating.
 
-A file's song travels the same way. Each side's hello says it takes one (`songs`: a guest's always,
-a host's in a swap both ways, where it receives too), and a sender leaves every song off the offer
-for a side that did not say so (`Offer.as_sent`): an older Sift refuses an offer holding a
-field it does not declare, so it is sent the offer it always was, and swaps as before.
+## The code, both ways
+
+Each side's They match is said to the other (`{"matched": 1}`), and a side sends its offer only
+once both have said it: nothing about either library is named before both people have compared
+the code. Until this side's own They match, its connections take one small message at a time.
+A connection that has not locked is dropped once `UNLOCKED_CAP` newer ones are waiting.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
@@ -58,13 +54,16 @@ from sift.slices.swap.handshake import (
     CUT_HOSTING_LOST,
     DISK_FULL,
     EXPIRED,
+    JOININGS_MOST,
     LOST,
-    OLDER,
     REASON_DONE,
     REJOIN_DIALS,
-    code_of,
-    hello,
-    read_hello,
+    TRIED,
+    UNLOCKED_CAP,
+    HostJoining,
+    Joined,
+    OtherVersion,
+    refused_version,
 )
 from sift.slices.swap.live import Hosting, _Live
 from sift.slices.swap.models import Chosen
@@ -98,10 +97,12 @@ class HostSession(_Sending, _Live):
         chosen: Sequence[Chosen],
         share_boxes: bool,
         two_way: bool = False,
+        receive: bool = False,
         dest_folder_id: str | None = None,
     ) -> None:
         super().__init__(owner, session_id, secret)
-        loop = asyncio.get_running_loop()
+        #: A swap that only receives: nothing is offered and nothing sent from this side.
+        self.receive_only = receive
         self._start_sending(viewer=viewer, chosen=chosen, share_boxes=share_boxes)
         self.tunnel_id = tunnel_id
         self.token: Token | None = None
@@ -111,11 +112,20 @@ class HostSession(_Sending, _Live):
         self.hosting = False
         #: The cut the host last hosted again for, so one cut hosts again once.
         self._rehosted_for: int | None = None
+        #: Whether the joining exchange is done: the token's secret opens nothing after it.
         self.hello_used = False
-        #: Settled by They match. They don't match ends the session there and then.
-        self.code_matched: asyncio.Future[None] = loop.create_future()
+        #: Joinings that reached this side's values (`handshake.JOININGS_MOST`), and whether one
+        #: is under way: they are taken one at a time.
+        self.joinings = 0
+        self.joining_now = False
+        #: The joining exchange's outcome, kept for the control connection that follows it.
+        self.joined: Joined | None = None
+        #: The session's one TLS context, its keys read as they stand at each handshake.
+        self.tls = lock.server_context(self._key_for)
         #: The streams carrying the guest's files to this side, in a swap that sends and receives.
         self.streams_in: set[asyncio.Task[Any]] = set()
+        #: Connections taken and not locked yet, the longest waiting first (`UNLOCKED_CAP`).
+        self.unlocked: dict[asyncio.StreamWriter, None] = {}
         if two_way:
             self.other_way = _BackReceiving(self, dest_folder_id)
 
@@ -123,18 +133,28 @@ class HostSession(_Sending, _Live):
     def two_way(self) -> bool:
         return self.other_way is not None
 
-    def sending_half(self) -> _Sending:
-        return self
+    def sending_half(self) -> _Sending | None:
+        return None if self.receive_only else self
 
     def receiving_half(self) -> _Receiving | None:
         return self.other_way if isinstance(self.other_way, _BackReceiving) else None
 
     # --- connections ---------------------------------------------------------------------------
 
+    def _key_for(self, identity: str | None) -> bytes | None:
+        """The token's secret for the joining exchange, until it is done; the session's key for
+        every connection after it. Only one of the two opens anything at any moment."""
+        if identity == lock.JOIN and not self.hello_used:
+            return self.secret
+        if identity == lock.SESSION and self.session_key is not None:
+            return self.session_key
+        return None
+
     async def on_connection(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
-        """Every connection the listener takes: locked, then a hello or a stream, or dropped."""
+        """Every connection the listener takes: locked, then the joining exchange, the control, or
+        a stream, or dropped."""
         # `asyncio.start_server` runs each connection as a task of its own, so there is one here.
         task = cast("asyncio.Task[Any]", asyncio.current_task())
         self.tasks.add(task)
@@ -143,23 +163,22 @@ class HostSession(_Sending, _Live):
             if self.ended.is_set():
                 writer.close()
                 return
+            self._hold_unlocked(writer)
+            # Which key this connection can lock with is fixed now: the secret until the joining
+            # exchange is done, the session's key after it, never both (`_key_for`).
+            joining = self.session_key is None
             try:
-                locked = await lock.accept(reader, writer, self.secret)
+                locked = await lock.accept(reader, writer, self.tls)
             except lock.LockFailed:
                 log.info("swap.connection_refused", swap=self.short_id)
                 return
-            conn = Conn(*locked)
+            finally:
+                self.unlocked.pop(writer, None)
+            conn = Conn(*locked, small=not self.code_matched.done())
             self.conns.add(conn)
             first = await conn.read(lock.HANDSHAKE_SECONDS)
-            if isinstance(first, Chunk):
-                return
-            if "device" in first:
-                await self._hello(conn, first)
-            elif "stream" in first and first.get("send") == 1:
-                await self._stream_in(conn, first, task)
-            elif "stream" in first:
-                self.stream_tasks.add(task)
-                await self._stream(conn, first)
+            if not isinstance(first, Chunk):
+                await self._route(conn, first, task, joining=joining)
         except (asyncio.IncompleteReadError, ConnectionError, OSError, ProtocolError, TimeoutError):
             pass
         finally:
@@ -169,6 +188,28 @@ class HostSession(_Sending, _Live):
             self.tasks.discard(task)
             self.stream_tasks.discard(task)
             self.streams_in.discard(task)
+
+    def _hold_unlocked(self, writer: asyncio.StreamWriter) -> None:
+        """Count a connection not locked yet; past the cap the oldest such is let go."""
+        self.unlocked[writer] = None
+        if len(self.unlocked) > UNLOCKED_CAP:
+            oldest = next(iter(self.unlocked))
+            del self.unlocked[oldest]
+            oldest.transport.abort()
+
+    async def _route(
+        self, conn: Conn, first: dict[str, Any], task: asyncio.Task[Any], *, joining: bool
+    ) -> None:
+        """A locked connection's first frame, to the joining exchange, the control or a stream."""
+        if joining:
+            await self._join(conn, first)
+        elif "control" in first:
+            await self._control(conn, first)
+        elif "stream" in first and first.get("send") == 1:
+            await self._stream_in(conn, first, task)
+        elif "stream" in first:
+            self.stream_tasks.add(task)
+            await self._stream(conn, first)
 
     @property
     def expires(self) -> int:
@@ -182,7 +223,8 @@ class HostSession(_Sending, _Live):
             return {}
         model = await self.owner.face_model()
         return {
-            "both": 1,
+            # A swap that only receives says so, and never `both`: the guest then only sends.
+            **({"receive": 1} if self.receive_only else {"both": 1}),
             "striped": 1,
             "songs": 1,
             "once": 1,
@@ -190,36 +232,30 @@ class HostSession(_Sending, _Live):
             **({"model": model} if model else {}),
         }
 
-    async def _hello(self, conn: Conn, first: Mapping[str, Any]) -> None:
-        """The one hello this token is good for, and the same guest's again after a cut."""
-        if self.hello_used and self.peer is not None:
-            again = read_hello(first, "guest", self.secret)
-            if again.device == self.peer:
-                await self._rejoin(conn)
-                return
+    async def _join(self, conn: Conn, first: Mapping[str, Any]) -> None:
+        """The joining exchange, the one this token is good for (`handshake.py`). Its connection
+        carries nothing else: the guest dials again under the session's key for the control."""
         if self.hello_used:
-            # ONE USE. A second hello is refused whoever sends it: the same guest trying again
-            # included: a session does not restart on its token.
+            # ONE USE. A second joining is refused whoever asks: the same guest included, since a
+            # session does not restart on its token.
             with contextlib.suppress(Exception):
                 await conn.send({"refused": "used"})
             log.info("swap.hello_refused", swap=self.short_id, why="used")
             return
-        peer = read_hello(first, "guest", self.secret)
-        self.hello_used = True
-        if self.two_way and not peer.both:
-            # AN OLDER SIFT cannot send back, and a swap both ways with it would be half a swap.
-            # It reads the refusal as a token already used and ends; this side ends as `older`,
-            # which the screen says in words. Nothing about either library has been named.
+        if self.joining_now:
+            # ONE AT A TIME: two joinings side by side would be two guesses at the code in the
+            # time of one.
             with contextlib.suppress(Exception):
-                await conn.send({"refused": OLDER})
-            log.info("swap.hello_refused", swap=self.short_id, why=OLDER)
-            await self.end(OLDER, tell=False)
+                await conn.send({"refused": "busy"})
+            log.info("swap.hello_refused", swap=self.short_id, why="busy")
             return
-        self.peer_model = peer.model
-        self.peer_striped = peer.striped
-        self.peer_songs = peer.songs
-        self.peer_once = peer.once
-        self.peer_counts = peer.counts
+        self.joining_now = True
+        try:
+            await self._join_one(conn, first)
+        finally:
+            self.joining_now = False
+
+    async def _join_one(self, conn: Conn, first: Mapping[str, Any]) -> None:
         try:
             await asyncio.wait_for(self.attached.wait(), self.owner.hello_wait)
         except TimeoutError:
@@ -230,26 +266,77 @@ class HostSession(_Sending, _Live):
         # connection taken after the end is closed unread above.
         if device is None:  # pragma: no cover (attached above)
             return
-        nonce = os.urandom(32)
-        both = await self._says_both()
-        await conn.send(hello(device, "host", self.secret, nonce, session=self.id, **both))
-        self.control = conn
-        self.conns.discard(conn)
-        await self.became_connected(peer.device, conn)
-        # The code is shown once the row says connected, so a screen never draws a code beside a
-        # session that still reads as waiting.
-        self.code = code_of(self.secret, device.id, peer.device, nonce, peer.nonce)
-        await self.listen(conn)
+        joining = HostJoining(device, self.secret, await self._says_both(), self.id)
+        try:
+            answer = joining.answer(first)
+        except OtherVersion as other:
+            with contextlib.suppress(Exception):
+                await conn.send(refused_version())
+            log.info("swap.hello_refused", swap=self.short_id, why=other.reason)
+            await self.end(other.reason, tell=False)
+            return
+        if self.joinings >= JOININGS_MOST:
+            with contextlib.suppress(Exception):
+                await conn.send({"refused": TRIED})
+            log.info("swap.hello_refused", swap=self.short_id, why=TRIED)
+            await self.end(TRIED, tell=False)
+            return
+        # Counted before it is sent: from here the other side holds what it needs for a guess.
+        self.joinings += 1
+        await conn.send(answer)
+        reveal = await conn.read(lock.HANDSHAKE_SECONDS)
+        if isinstance(reveal, Chunk):
+            raise ProtocolError("a chunk in the joining exchange")
+        final, joined = joining.check(reveal)
+        if self.joined is not None:  # pragma: no cover (two joinings at once, the other first)
+            return
+        self.hello_used = True
+        self.joined = joined
+        self.session_key = joined.key
+        peer = joined.peer
+        self.peer_model = peer.model
+        self.peer_striped = peer.striped
+        self.peer_songs = peer.songs
+        self.peer_once = peer.once
+        self.peer_counts = peer.counts
+        await conn.send(final)
+        # The guest dials the control at once; one that never comes is a session lost.
+        try:
+            await asyncio.wait_for(self.until(self.connected), self.owner.hello_wait)
+        except TimeoutError:
+            await self.end(LOST, tell=False)
+
+    async def _control(self, conn: Conn, first: Mapping[str, Any]) -> None:
+        """The guest's control connection, under the session's key: the first after the joining
+        exchange, or the same guest joining again after a cut, once both people have said the
+        code matches."""
+        joined = self.joined
+        if joined is None or first.get("control") != self.id:
+            return
+        if first.get("matched") == 1:
+            self.settle(self.peer_matched, None)
+        if not self.connected.done():
+            await conn.send({"joined": self.id})
+            self.control = conn
+            self.conns.discard(conn)
+            await self.became_connected(joined.peer.device, conn)
+            # The code is shown once the row says connected, so a screen never draws a code
+            # beside a session that still reads as waiting.
+            self.code = joined.code
+            await self.listen(conn)
+            return
+        if not (self.code_matched.done() and self.peer_matched.done()):
+            with contextlib.suppress(Exception):
+                await conn.send({"refused": "unmatched"})
+            log.info("swap.rejoin_refused", swap=self.short_id, why="unmatched")
+            return
+        await self._rejoin(conn)
 
     async def _rejoin(self, conn: Conn) -> None:
-        """The guest this session is with, joining again: the same device, proven by its key over
-        this session's secret. The code it compared stands; what the guest may not have heard is
+        """The guest this session is with, joining again: proven by the session's key, which only
+        the two devices hold. The code it compared stands; what the guest may not have heard is
         said again (`say_again`)."""
-        device = self.device
-        if device is None:  # pragma: no cover (held until the session ends)
-            return
-        both = await self._says_both()
-        await conn.send(hello(device, "host", self.secret, os.urandom(32), session=self.id, **both))
+        await conn.send({"joined": self.id})
         old = self.control
         # Closed only once the new one is the session's: its reader, waking to the close while
         # it was still the control, would take it for a cut and close the new one with it.
@@ -272,13 +359,17 @@ class HostSession(_Sending, _Live):
             return
         if self.ended.is_set():
             return
-        # THE CODE RELEASES THE OFFER. Nothing about the library is named until the person who
-        # pressed Start says the two codes are the same.
-        if not await self.until(self.code_matched):
+        # THE CODE RELEASES THE OFFER. Nothing about the library is named until both people have
+        # said the two codes are the same.
+        if not await self.until(self.code_matched) or not await self.until(self.peer_matched):
             return
         receiving = self.receiving_half()
         if receiving is None:
             if await self.offer_and_send():
+                await self.end(REASON_DONE)
+            return
+        if self.receive_only:
+            if await receiving.take_and_receive():
                 await self.end(REASON_DONE)
             return
         if await self.both_ways(self.offer_and_send(), receiving.take_and_receive()):

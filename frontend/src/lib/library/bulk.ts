@@ -37,6 +37,46 @@ export function announceSkipped(done: BulkWriteDone, noun = 'file'): void {
 	});
 }
 
+/** A delete's answer: the server's `DeleteDone`, which counts its refusals by kind and names the
+ * task a large selection was handed to. */
+export type DeleteDone = components['schemas']['DeleteDone'];
+
+/** What a delete kept, by kind, in one toast: moved files, files another program has open, and
+ * any other refusal in the server's words. */
+export function announceKept(done: DeleteDone): void {
+	if (done.skipped <= 0) return;
+	const moved = done.moved ?? 0;
+	const inUse = done.in_use ?? 0;
+	const other = done.skipped - moved - inUse;
+	if (moved === 0 && inUse === 0) {
+		announceSkipped(done);
+		return;
+	}
+	const said: string[] = [];
+	if (moved > 0) {
+		said.push(
+			moved === 1
+				? 'One file has moved or is gone. The next scan will find it.'
+				: `${counted(moved)} files have moved or are gone. The next scan will find them.`
+		);
+	}
+	if (inUse > 0) {
+		said.push(
+			inUse === 1
+				? 'One file is open in another program and stayed.'
+				: `${counted(inUse)} files are open in another program and stayed.`
+		);
+	}
+	if (other > 0) {
+		said.push(
+			other === 1
+				? "One file couldn't be included."
+				: `${counted(other)} files couldn't be included.`
+		);
+	}
+	toasts.show(said.join(' '), { tone: done.changed > 0 ? 'info' : 'error' });
+}
+
 /** One answer out of several, for a screen that sends one request per destination. */
 export function mergeBulk(results: BulkWriteDone[]): BulkWriteDone {
 	const stopped = results.find((done) => done.skipped > 0);

@@ -23,7 +23,15 @@ const DEVICES_NOW = [
 		current: false,
 		outside: true
 	},
-	{ id: 's3', kind: 'something new', since: NOW - 60, last_seen: NOW - 60, current: false }
+	{ id: 's3', kind: 'something new', since: NOW - 60, last_seen: NOW - 60, current: false },
+	{
+		id: 's4',
+		kind: 'computer',
+		name: 'Firefox on Linux',
+		since: NOW - 60,
+		last_seen: NOW - 60,
+		current: false
+	}
 ];
 
 let host: HTMLElement;
@@ -53,7 +61,14 @@ describe('where you are signed in', () => {
 		expect(host.textContent).toContain(DEVICES.here);
 		expect(host.textContent).toContain('Computer');
 		expect(host.textContent).toContain(DEVICES.kinds.unknown);
-		expect(host.querySelectorAll('button')).toHaveLength(2);
+		expect(host.querySelectorAll('button')).toHaveLength(3);
+	});
+
+	it('names a device by what its browser said, where it said', async () => {
+		await draw();
+		expect(host.textContent).toContain('Firefox on Linux');
+		const labels = [...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+		expect(labels).toContain('Sign out Firefox on Linux');
 	});
 
 	it('says which devices signed in from outside your network, and only those', async () => {

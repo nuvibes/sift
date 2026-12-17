@@ -40,7 +40,15 @@ from sift.kernel.db_writer import (
     PagePacer,
 )
 from sift.kernel.ids import new_id
-from sift.kernel.ledger import ACTOR_USER, Actor, Object, record_event, record_press
+from sift.kernel.ledger import (
+    ACTOR_USER,
+    Actor,
+    Object,
+    record_event,
+    record_press,
+    rename_to_take_back,
+    taken_back,
+)
 from sift.kernel.log import get_logger
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
@@ -324,6 +332,23 @@ class TagService:
             return None
         raise DuplicateTag(name)
 
+    async def rename_back(self, event_id: str) -> str | None:
+        """Take a rename back from History: the tag's id, None where that rename cannot be taken
+        back, `DuplicateTag` where its old name is another tag's now."""
+        async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
+            renamed = await rename_to_take_back(connection, "tag", event_id)
+            if renamed is None:
+                return None
+            rows = list(
+                await connection.execute_fetchall(
+                    _UPDATE_TAG, (renamed.before, sort_key(renamed.before), renamed.subject_id)
+                )
+            )
+            if not rows:
+                raise DuplicateTag(renamed.before)
+            await taken_back(connection, event_id)
+        return renamed.subject_id
+
     async def record_of(self, tag_id: str, viewer: Viewer | None = None) -> dict[str, object]:
         """A tag's record fields, by field key; an empty field is left out, not sent as null."""
         row = await self._db.fetch_one(_TAG_RECORD, (tag_id,))
@@ -385,6 +410,9 @@ class TagService:
             "parent": parent_id != before.get("parent_id"),
         }
         changed = {key: value for key, value in after.items() if moved[key]}
+        # The line names the field; the description is an admin's words and is never kept here.
+        if "description" in changed:
+            changed["description"] = 1
         async with telling(self._db, who_may_see_a_file, About.LIBRARY) as connection:
             await self._write_record(
                 connection, tag_id, description, category, aliases, held=held, now=self._now()

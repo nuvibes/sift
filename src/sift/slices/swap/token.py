@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The token a host pastes to a guest: where to dial, the one-time key, and whose it is.
 
-Version 2 is 67 bytes, `version | IPv4 | port | secret | expires | host device | server IPv4`, in
-base32 groups of four; version 1 lacks the server. The address is the host's VPN exit, and the
-server is only compared: two tunnels on one server cannot reach each other. Every field is
-checked, a private address refused, and the token is never logged or stored.
+Version 3 is 67 bytes, `version | IPv4 | port | secret | expires | host device | server IPv4`, in
+base32 groups of four. A token of an earlier version is from a Sift that speaks an earlier swap,
+and one of a later version from a later Sift: each is refused with words saying which to update.
+The address is the host's VPN exit, and the server is only compared: two tunnels on one server
+cannot reach each other. Every field is checked, a private address refused, and the token is never
+logged or stored.
 """
 
 from __future__ import annotations
@@ -19,15 +21,14 @@ from dataclasses import dataclass, field
 
 from sift.slices.swap.device import ID_BYTES, group, id_bytes, id_from_bytes
 
-#: The version this device writes.
-VERSION = 2
+#: The version this device writes, and the only one it reads.
+VERSION = 3
 
 #: 1 + 4 + 2 + 32 + 4 + 20 + 4.
 LENGTH = 67
 
-#: The version before the server was carried, still read: 1 + 4 + 2 + 32 + 4 + 20.
-_V1 = 1
-_V1_LENGTH = 63
+#: The shortest token any version wrote: 1 + 4 + 2 + 32 + 4 + 20.
+_SHORTEST = 63
 
 #: How long a token can be used: a day from the press.
 LIFETIME_SECONDS = 24 * 60 * 60
@@ -41,8 +42,7 @@ SECRET_BYTES = 32
 SENTENCE = "This token holds your VPN's address, not your home's, and it works once."
 
 _LAYOUT = struct.Struct(">B4sH32sI20s4s")
-_V1_LAYOUT = struct.Struct(">B4sH32sI20s")
-if _LAYOUT.size != LENGTH or _V1_LAYOUT.size != _V1_LENGTH:  # pragma: no cover (an edit)
+if _LAYOUT.size != LENGTH:  # pragma: no cover (an edit)
     raise RuntimeError("the token layout and its length disagree")
 
 #: The server field of a host that could not read its own.
@@ -156,28 +156,29 @@ def parse(text: str, now: int) -> Token:
     )
 
 
+#: What a token of another version is told, by which side has the older Sift.
+FROM_OLDER = "This token was made by an older Sift. Ask them to update Sift, then start a new swap."
+FROM_NEWER = "This token was made by a newer Sift. Update Sift, then join again."
+
+
 def _unpacked(cleaned: str) -> tuple[bytes, int, bytes, int, bytes, bytes]:
-    """A cleaned token's fields by its version's layout; refused when it has none."""
+    """A cleaned token's fields; refused when it is not one of this version."""
     try:
         packed = base64.b32decode(cleaned + "=" * (-len(cleaned) % 8))
     except (binascii.Error, ValueError) as error:
         raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.") from (
             error
         )
-    # Shorter than any version's token is a part of one; as long as one, the version decides.
-    if len(packed) < _V1_LENGTH:
+    # Every version so far opens with its number and is at least as long as the first was.
+    if len(packed) < _SHORTEST:
         raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
-    if packed[0] not in (VERSION, _V1):
-        raise TokenRefused(
-            "This token was made by a different version of Sift. Ask them for a new one."
-        )
-    server_packed = _NO_SERVER
-    if packed[0] == VERSION and len(packed) == LENGTH:
-        _version, ip, port, secret, expires, device, server_packed = _LAYOUT.unpack(packed)
-    elif packed[0] == _V1 and len(packed) == _V1_LENGTH:
-        _version, ip, port, secret, expires, device = _V1_LAYOUT.unpack(packed)
-    else:
+    if 0 < packed[0] < VERSION:
+        raise TokenRefused(FROM_OLDER)
+    if packed[0] > VERSION:
+        raise TokenRefused(FROM_NEWER)
+    if packed[0] != VERSION or len(packed) != LENGTH:
         raise TokenRefused("This isn't a swap token. Paste the whole token you were sent.")
+    _version, ip, port, secret, expires, device, server_packed = _LAYOUT.unpack(packed)
     return ip, port, secret, expires, device, server_packed
 
 

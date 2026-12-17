@@ -25,7 +25,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
-from sift.kernel.ml.runtime import DeviceUnavailable, Runner
+from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, Runner
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
 
 pytestmark = pytest.mark.integration
@@ -402,10 +402,18 @@ def test_a_child_that_cannot_start_or_answer_says_so(
         match=r"stopped while Probe was using it \(it stopped with code 1\)\. It is",
     ):
         runner.load(weight)
-    starts({"ok": True}, {"error": "ValueError: bad shape", "kind": "other"})
+    starts(
+        {"ok": True},
+        {"error": "ValueError: bad shape", "kind": "other"},
+        {"error": "no memory for 8 rows", "kind": "memory"},
+    )
     with pytest.raises(RuntimeError, match="bad shape"):
         runner.load(weight)
     assert runner._child is not None, "a fault of the model's is not the end of the child"
+    assert runner.broken is None
+    with pytest.raises(OutOfMemory, match="8 rows"):
+        runner.load(weight)
+    assert runner._child is not None, "a group the card had no room for leaves the child"
     assert runner.broken is None
 
 
@@ -482,6 +490,22 @@ async def test_the_worker_serves_frames_in_this_process(
     stdout.seek(0)
     receive(stdout), receive(stdout)
     assert receive(stdout) == {"error": "CUDA failure 999", "kind": "device"}
+
+    # A group refused for memory is said so, and the worker goes on.
+    def no_room(self: Runner, *a: Any, **k: Any) -> Any:
+        raise OutOfMemory("no memory for 3 rows")
+
+    monkeypatch.setattr(Runner, "run", no_room)
+    stdin = io.BytesIO()
+    send(stdin, hello())
+    send(stdin, {"op": "load", "weight": weight})
+    send(stdin, {"op": "run", "weight_id": weight.id, "blob": np.ones((3, 2), dtype=np.float32)})
+    stdin.seek(0)
+    stdout = io.BytesIO()
+    assert worker.serve(stdin, stdout, configure=configured.append) == 0
+    stdout.seek(0)
+    receive(stdout), receive(stdout)
+    assert receive(stdout) == {"error": "no memory for 3 rows", "kind": "memory"}
 
 
 def test_the_worker_keeps_its_pipe_for_frames(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -859,3 +883,102 @@ def test_a_model_process_is_given_sifts_settings_but_no_secret_and_starts_isolat
 
     assert given == {"PATH": r"C:\runtime", "SIFT_FFMPEG_PATH": r"C:\tools\ffmpeg.exe"}
     assert ml_child.worker_command("--x")[1:3] == ["-I", "-m"]
+
+
+def test_a_card_that_fails_under_automatic_leaves_the_work_to_the_processor(
+    store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A card that stops answering under Automatic (or runs out of memory, which the worker
+    reports the same way) costs one child: the ask is made again on the processor, which is then
+    used until Sift restarts, and `FELL_BACK` says so for the screen. A card chosen by hand is
+    held against and retried instead, as before."""
+    import io
+
+    from sift.kernel.ml import child as module
+
+    class ScriptedChild:
+        pid = 1
+
+        def __init__(self, *frames: dict[str, Any]) -> None:
+            self.stdin = io.BytesIO()
+            self.stdout = io.BytesIO()
+            send(self.stdout, {"ok": True})
+            for frame in frames:
+                send(self.stdout, frame)
+            self.stdout.seek(0)
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+        def kill(self) -> None:
+            pass
+
+        def poll(self) -> int:
+            return 0
+
+    loaded = {"inputs": ["input"], "outputs": ["output"], "device": "x"}
+    children = [
+        ScriptedChild(loaded, {"error": "out of memory", "kind": "device"}),
+        ScriptedChild(loaded, {"answered": "on the processor"}),
+    ]
+
+    def popen(*_a: Any, **_k: Any) -> ScriptedChild:
+        return children.pop(0)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(module, "FELL_BACK", {})
+    card = HardwareReport(
+        cpu_count=4, total_ram_bytes=None, worker_concurrency=3, cuda=True, rocm=False,
+        transcode_encoders=(), warnings=(),
+    )  # fmt: skip
+    hello: list[str] = []
+    original = module.send
+
+    def heard(pipe: Any, frame: dict[str, Any]) -> None:
+        if frame.get("op") == "hello":
+            hello.append(str(frame["device"]))
+        original(pipe, frame)
+
+    monkeypatch.setattr(module, "send", heard)
+    monkeypatch.setattr(
+        module,
+        "DEVICES",
+        DeviceQuestion(lambda _s: ("CUDAExecutionProvider", "CPUExecutionProvider")),
+    )
+    runner = ChildRunner(store, card, device="auto", feature="Probe")
+    weight = Weight(
+        id="x", role="reader", family="probe", revision="1", url="", digest="", size_bytes=0,
+        archive_member=None, licence="MIT",
+    )  # fmt: skip
+
+    runner.load(weight)
+    assert runner.runs_on == "nvidia"
+    # A later ask fails on the card: the model already loaded is loaded again on the processor.
+    assert runner._ask({"op": "ping"}) == {"answered": "on the processor"}
+
+    assert hello == ["nvidia", "cpu"]
+    assert runner.device == "auto"
+    assert runner.runs_on == "cpu"
+    assert runner.broken is None
+    assert "runs on the CPU until Sift restarts" in module.FELL_BACK["Probe"]
+
+
+def test_automatic_where_the_runtime_cannot_say_what_it_offers_is_the_processor(
+    store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.ml import child as module
+
+    def cannot(_settings: Settings) -> tuple[str, ...]:
+        raise DeviceUnavailable("the runtime would not start")
+
+    question = DeviceQuestion(cannot)
+    monkeypatch.setattr(module, "DEVICES", question)
+    monkeypatch.setattr(module, "FELL_BACK", {})
+    card = HardwareReport(
+        cpu_count=4, total_ram_bytes=None, worker_concurrency=3, cuda=True, rocm=False,
+        transcode_encoders=(), warnings=(),
+    )  # fmt: skip
+    assert ChildRunner(store, card, device="auto", feature="Probe")._settled() == "cpu"
+    # Nothing was kept, so a screen asking what is known starts nothing and learns nothing.
+    assert question.known() is None
+    assert ChildRunner(store, card, device="nvidia", feature="Probe")._settled() == "nvidia"

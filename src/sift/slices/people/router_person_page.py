@@ -183,12 +183,12 @@ async def notes_of_person(
     service: Annotated[PeopleService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> PersonNotes:
-    """What an admin wrote about somebody.
+    """What an admin wrote about somebody: an admin's only, so a guest is answered with none.
 
-    **Readable by anybody signed in, and writable only by an admin.**
+    **Readable and writable only by an admin.**
     """
     person = await _require_person(service, viewer, person_id)
-    return PersonNotes(notes=person.notes)
+    return PersonNotes(notes=person.notes if viewer.is_admin else None)
 
 
 # --- history -------------------------------------------------------------------------------

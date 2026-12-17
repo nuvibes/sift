@@ -4,13 +4,16 @@
 	import { onMount } from 'svelte';
 	import { Problem } from '$lib/components/common';
 	import { api } from '$lib/api/client';
-	import type { SignedIn } from '$lib/api/door';
+	import type { SignedIn as Said } from '$lib/api/door';
 	import { sayAgo } from '$lib/shell/when';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { DEVICES } from './Profile.search';
+
+	/* `name` as the server sends it, until the generated types carry it. */
+	type SignedIn = Said & { name?: string | null };
 
 	let devices = $state<SignedIn[]>([]);
 	let loadFailed = $state(false);
@@ -27,8 +30,15 @@
 		}
 	}
 
+	/* What the browser said it is ("Chrome on Windows"), or else its kind of window. */
 	function kindOf(device: SignedIn): string {
-		return DEVICES.kinds[device.kind] ?? DEVICES.kinds.unknown;
+		return device.name ?? DEVICES.kinds[device.kind] ?? DEVICES.kinds.unknown;
+	}
+
+	function signOutLabel(device: SignedIn): string {
+		return device.name
+			? `Sign out ${device.name}`
+			: `Sign out this ${kindOf(device).toLowerCase()}`;
 	}
 
 	function when(device: SignedIn): string {
@@ -64,7 +74,7 @@
 					label={kindOf(device)}
 					help={when(device)}
 					action="Sign out"
-					actionLabel="Sign out this {kindOf(device).toLowerCase()}"
+					actionLabel={signOutLabel(device)}
 					busy={ending === device.id}
 					onclick={() => void end(device)}
 				/>

@@ -5,19 +5,17 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from itertools import combinations
 
 from sift.slices.performance.budget import GRACE_SECONDS, Budget
-from sift.slices.performance.selftest import LEVELS, planned_levels
+from sift.slices.performance.selftest import FIRST_LEVELS, LEVELS, planned_levels
 
 
 def planned_rounds(
     cores: int, levels: Sequence[int] = LEVELS, *, with_midpoint: bool = True
 ) -> int:
-    """Every round a run here can publish: the doublings, and the one step back between two."""
-    planned = planned_levels(cores, levels)
-    halves = {(low + high) // 2 for low, high in combinations(planned, 2) if (low + high) % 2 == 0}
-    return len(planned) + (1 if with_midpoint and halves - set(planned) else 0)
+    """How many encode widths a run here reads in turns; without the steps between the doublings,
+    a first part's."""
+    return len(planned_levels(cores, levels if with_midpoint else FIRST_LEVELS))
 
 
 def stage_lengths(budget: Budget, *, kind: str) -> dict[str, float]:
@@ -33,18 +31,22 @@ def stage_lengths(budget: Budget, *, kind: str) -> dict[str, float]:
 
 def seconds_left(budget: Budget, typical: Mapping[str, float], *, kind: str) -> float | None:
     """The run's time left: the stage going and every stage to come at its `typical` length here,
-    never past the run's end. Without a kept length, the end itself; None for a run with no end."""
+    never past the run's end, which a stage off the clock moves by its own. Without a kept length,
+    the end itself; None for a run with no end."""
     now = budget.clock()
-    start = now if budget.started is None else budget.started
-    bound = max(0.0, start + budget.seconds - GRACE_SECONDS - now)
+    bound = max(0.0, budget.end() - GRACE_SECONDS - now)
     prefix = f"{kind}."
     known = {name[len(prefix) :]: at for name, at in typical.items() if name.startswith(prefix)}
     if not any(name in known for name in budget.shares):
         return None if math.isinf(bound) else bound
     begun = {one.name for one in budget.stages}
     going = budget.stages[-1] if budget.stages else None
-    left = sum(known.get(name, 0.0) for name in budget.shares if name not in begun)
+    to_come = [name for name in budget.shares if name not in begun]
+    left = sum(known.get(name, 0.0) for name in to_come)
+    bound += sum(known.get(name, 0.0) for name in to_come if name in budget.off_clock)
     if going is not None:
         expected = going.began + known.get(going.name, going.at - going.began)
-        left += max(0.0, min(going.at, expected) - now)
+        rest = max(0.0, min(going.at, expected) - now)
+        left += rest
+        bound += rest if going.name in budget.off_clock and math.isfinite(rest) else 0.0
     return min(bound, left)

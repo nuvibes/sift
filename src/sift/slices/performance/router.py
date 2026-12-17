@@ -27,7 +27,8 @@ from sift.kernel.jobs import JobState
 from sift.kernel.jobs.ledger import report_text
 from sift.kernel.log import get_logger
 from sift.kernel.machine_acts import record_act
-from sift.kernel.ml import accel
+from sift.kernel.ml import accel, dml
+from sift.kernel.ml.offers import offers
 from sift.kernel.wiring import (
     DATABASE,
     HARDWARE,
@@ -39,7 +40,7 @@ from sift.kernel.wiring import (
 )
 from sift.slices import performance
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.performance import selftest, selftest_time
+from sift.slices.performance import models_offer, selftest, selftest_time
 from sift.slices.performance.benchmark import BENCHMARK, FIRST_BENCHMARK, HELD
 from sift.slices.performance.jobs import ACCEL_INSTALL
 from sift.slices.performance.measure_encoder import CardCurve
@@ -51,9 +52,12 @@ from sift.slices.performance.models import (
     DecodeView,
     FirstBenchmarkView,
     GpuCard,
+    GpuPieceView,
     HardwareView,
     LevelView,
     MeasurementView,
+    ModelPieceView,
+    ModelsOfferView,
     RecommendationView,
     RestartView,
     RunReportView,
@@ -64,6 +68,7 @@ from sift.slices.performance.models import (
     model_views,
 )
 from sift.slices.performance.runner import SELF_TEST_RUNNER, current_settings
+from sift.slices.performance.settings import SUGGEST_MODELS_KEY
 
 log = get_logger(__name__)
 
@@ -333,6 +338,18 @@ async def hardware(
 def _accelerator(request: Request, job_id: str | None = None) -> AcceleratorView:
     report = part_of(request, HARDWARE)
     settings = part_of(request, SETTINGS)
+    if not report.cuda and report.dml_device is not None:
+        # An AMD card of its own: the DirectML build, a far smaller download.
+        return AcceleratorView(
+            card=report.dml_card,
+            installed=dml.installed(settings),
+            already_capable=False,
+            supported=dml.pinned() or dml.installed(settings),
+            download_bytes=dml.ABOUT_BYTES,
+            peak_bytes=dml.PEAK_BYTES,
+            version=dml.PIN,
+            job_id=job_id,
+        )
     return AcceleratorView(
         card=report.gpu_name,
         installed=accel.installed(settings),
@@ -373,6 +390,8 @@ async def install_accelerator(
     that always worked would eventually produce.
     """
     report = part_of(request, HARDWARE)
+    if not report.cuda and report.dml_device is not None:
+        return await _install_dml(request)
     if not report.cuda:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -407,6 +426,22 @@ async def install_accelerator(
     return _accelerator(request, job_id=job_id)
 
 
+async def _install_dml(request: Request) -> AcceleratorView:
+    """The AMD card's support: refused while this version has no checked digest for it."""
+    settings = part_of(request, SETTINGS)
+    if dml.installed(settings):
+        return _accelerator(request)
+    if not dml.pinned():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "GPU support for this card isn't available in this version of Sift yet, so nothing "
+            "was downloaded. The features run on the CPU.",
+        )
+    job_id = await part_of(request, QUEUE).enqueue(ACCEL_INSTALL, {"kind": "amd"})
+    log.info("performance.accel.requested", job_id=job_id, kind="amd")
+    return _accelerator(request, job_id=job_id)
+
+
 @router.post("/performance/accelerator/test", dependencies=[Depends(csrf_protect)])
 async def test_accelerator(
     request: Request,
@@ -419,7 +454,12 @@ async def test_accelerator(
     that fails once is dead for the whole process afterwards, silently, so the question cannot
     safely be asked in the process that serves requests.
     """
-    problem = await accel.works(part_of(request, SETTINGS))
+    report = part_of(request, HARDWARE)
+    settings = part_of(request, SETTINGS)
+    if not report.cuda and report.dml_device is not None:
+        problem = await dml.works(settings, report.dml_device)
+    else:
+        problem = await accel.works(settings)
     return AcceleratorTestView(works=problem is None, problem=problem)
 
 
@@ -431,7 +471,88 @@ async def remove_accelerator(
     """Delete it. Over a gigabyte somebody may want back is a gigabyte they can see and remove."""
     settings = part_of(request, SETTINGS)
     await asyncio.to_thread(accel.remove, settings)
+    await asyncio.to_thread(dml.remove, settings)
     return _accelerator(request)
+
+
+# --- every model in one press -----------------------------------------------------------------
+
+
+async def _models_offer(request: Request) -> ModelsOfferView:
+    settings = part_of(request, SETTINGS)
+    report = part_of(request, HARDWARE)
+    hub = part_of(request, SETTINGS_HUB)
+    queue = part_of(request, QUEUE)
+    newest = await queue.newest_of(models_offer.MODELS_ALL, limit=1)
+    running = bool(await queue.unfinished_among([one.id for one in newest]))
+    # The press costs a model process to ask about an NVIDIA card; asked off the loop.
+    gpu = await asyncio.to_thread(models_offer.gpu_wanted, settings, report)
+    from sift.kernel.ml.child import FELL_BACK
+
+    pieces = []
+    for offer in sorted(offers(), key=lambda one: one.key):
+        device = str(await hub.get_app(offer.device_key))
+        pieces.append(
+            ModelPieceView(
+                key=offer.key,
+                feature=offer.feature,
+                purpose=offer.purpose,
+                download_bytes=offer.download_bytes,
+                installed=not offer.missing(settings),
+                note=offer.note,
+                runs_on=models_offer.runs_on(device, settings, report, offer.feature),
+            )
+        )
+    nothing = models_offer.nothing_installed(settings)
+    return ModelsOfferView(
+        suggested=bool(await hub.get_app(SUGGEST_MODELS_KEY)) and (nothing or running),
+        pieces=pieces,
+        gpu=None
+        if gpu is None
+        else GpuPieceView(card=gpu.card, download_bytes=gpu.download_bytes, available=gpu.pinned),
+        missing_bytes=models_offer.missing_bytes(settings, gpu),
+        job_id=newest[0].id if newest else None,
+        running=running,
+        fell_back=sorted(FELL_BACK.values()),
+    )
+
+
+@router.get("/performance/models", response_model=ModelsOfferView)
+async def read_models_offer(
+    request: Request,
+    _admin: Annotated[Viewer, Depends(require_admin)],
+) -> ModelsOfferView:
+    """Every model a feature can use, what each is for, what is here, and the GPU support this
+    machine would take: what the one press would download, said before anybody presses."""
+    return await _models_offer(request)
+
+
+@router.post("/performance/models", dependencies=[Depends(csrf_protect)])
+async def fetch_every_model(
+    request: Request,
+    admin: Annotated[Viewer, Depends(require_admin)],
+) -> ModelsOfferView:
+    """Download every missing model, then the GPU support where a card needs it; each feature is
+    turned on once its files are in, as this admin. A press while one runs joins it."""
+    queue = part_of(request, QUEUE)
+    newest = await queue.newest_of(models_offer.MODELS_ALL, limit=1)
+    if not await queue.unfinished_among([one.id for one in newest]):
+        settings = part_of(request, SETTINGS)
+        gpu = await asyncio.to_thread(models_offer.gpu_wanted, settings, part_of(request, HARDWARE))
+        need = models_offer.missing_bytes(settings, gpu) + (
+            accel.UNPACKED_BYTES if gpu is not None and gpu.kind == "nvidia" else 0
+        )
+        free = (await asyncio.to_thread(shutil.disk_usage, settings.data_dir)).free
+        if free < need:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"The models need about {need / 1_000_000_000:.1f} GB free on the drive Sift "
+                f"keeps its data on, and there's {free / 1_000_000_000:.1f} GB. Free some room "
+                "and try again.",
+            )
+        job_id = await queue.enqueue(models_offer.MODELS_ALL, {"by": admin.id}, dedupe=True)
+        log.info("performance.models.requested", job_id=job_id)
+    return await _models_offer(request)
 
 
 @router.post(

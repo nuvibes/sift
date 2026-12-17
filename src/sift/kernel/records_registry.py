@@ -122,6 +122,8 @@ class Field:
     entry: str | None = None
     #: Whether a list's ORDER is stored (a song's artists), so the form offers to move entries.
     ordered: bool = False
+    #: What an admin wrote about the thing: sent to an admin only, never to a guest (`wire`).
+    admins_only: bool = False
 
 
 #: The kinds edited as boxes with an adder; the client's `FieldEditor` holds the same pair.
@@ -149,6 +151,7 @@ def register_field(
     faceted: bool = False,
     entry: str | None = None,
     ordered: bool = False,
+    admins_only: bool = False,
 ) -> None:
     """Declare a field, once, at import time, by whoever owns the row it comes off.
 
@@ -189,8 +192,14 @@ def register_field(
         faceted=faceted,
         entry=entry,
         ordered=ordered,
+        admins_only=admins_only,
     )
     _ORDER.append(at)
+
+
+def admins_only_keys() -> frozenset[str]:
+    """The record keys an admin wrote, on any subject: what a guest's record never carries."""
+    return frozenset(one.key for one in _REGISTRY.values() if one.admins_only)
 
 
 def field(subject: Subject, key: str) -> Field | None:

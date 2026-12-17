@@ -40,12 +40,16 @@ from sift.kernel import device_load
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger, level_name, redacts_personal, timing_hook
+from sift.kernel.ml import tuned
 from sift.kernel.ml.runtime import (
     _ANONYMOUS,
     _DEVICES,
+    AUTO,
     DeviceLost,
     DeviceUnavailable,
     Loaded,
+    OutOfMemory,
+    settle,
 )
 from sift.kernel.ml.shared import SharedArray, SharedBlock
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore
@@ -283,10 +287,34 @@ class ChildRunner:
         self._aside = False
         #: The id the child reported for itself, which a launcher's would hide.
         self._pid = 0
+        #: What the child there is now runs on: `device` settled when it started.
+        self._runs_on: str | None = None
+        #: Every model loaded through this runner, so a child started on the processor after a
+        #: card failed under Automatic can load them again before it answers.
+        self._weights: dict[str, Weight] = {}
+        #: How many pictures each loaded model reads in one run, read from `ml.tuned` at its load.
+        self._rows: dict[str, int] = {}
+        #: The model being loaded, so Automatic's measured device for it is known at the start.
+        self._loading: Weight | None = None
 
     @property
     def device(self) -> str:
+        """The device as it was set, `auto` included; what it settled on is `runs_on`."""
         return self._device
+
+    @property
+    def runs_on(self) -> str | None:
+        """The device the child there is now runs on, or None before one has started."""
+        return self._runs_on
+
+    def group_size(self, weight: Weight) -> int:
+        """How many pictures `weight` reads in one run: as measured here when it was
+        loaded, never changed in the middle of a run; one on the processor."""
+        on = self._runs_on
+        if on is None or on == "cpu":
+            return 1
+        rows = self._rows.get(weight.id)
+        return rows if rows is not None else tuned.chosen(weight, on, self._hardware).rows
 
     @property
     def broken(self) -> str | None:
@@ -310,7 +338,17 @@ class ChildRunner:
             existing = self._loaded.get(weight.id)
             if existing is not None:
                 return existing
-            answer = self._ask({"op": "load", "weight": weight})
+            # With this machine's measured DirectML figures (`ml.tuned`), taken up at a load
+            # only; read by nothing but a DirectML session, so sent whatever the child runs on.
+            sent = tuned.for_load(weight, "amd", self._hardware)
+            self._loading = weight
+            try:
+                answer = self._ask({"op": "load", "weight": sent})
+            finally:
+                self._loading = None
+            self._weights[weight.id] = sent
+            on = self._runs_on or "cpu"
+            self._rows[weight.id] = tuned.chosen(weight, on, self._hardware).rows
             loaded = Loaded(
                 weight=weight,
                 # There is no session on this side of the pipe. What a feature does with one
@@ -356,8 +394,10 @@ class ChildRunner:
         *,
         share: bool,
     ) -> list[Any]:
+        from sift.kernel.jobs.time_left import made_with
         from sift.kernel.ml import steps
 
+        made_with(f"{loaded.weight.id}@{self._runs_on}x{self.group_size(loaded.weight)}")
         # Timed with the wait for the child, which one model process serves one ask at a time.
         with timing_hook("ml.run", level="debug", feature=self._feature) as timing, self._lock:
             timing.acquired()
@@ -420,12 +460,42 @@ class ChildRunner:
         """Drop every session and end the child, so the memory goes back to the machine."""
         with self._lock:
             self._loaded.clear()
+            self._weights.clear()
+            self._rows.clear()
             self._end()
 
     # --- the child ----------------------------------------------------------------------------
 
     def _ask(self, frame: dict[str, Any], *, timeout: float | None = None) -> dict[str, Any]:
-        """One request to the child, and its answer. Holds `_lock`; the caller took it."""
+        """One request to the child, and its answer. Holds `_lock`; the caller took it.
+
+        A card that fails under Automatic (it would not open a model, stopped answering, or ran
+        out of memory) is left for the processor until Sift restarts, and the ask is made again
+        there: work goes on, and the log and `FELL_BACK` say so."""
+        try:
+            return self._ask_once(frame, timeout=timeout)
+        except DeviceUnavailable as failed:
+            if self._device != AUTO or self._runs_on in (None, "cpu"):
+                raise
+            self._fall_back(str(failed))
+        for weight in self._weights.values():
+            if frame.get("op") != "load" or frame.get("weight") != weight:
+                self._ask_once({"op": "load", "weight": weight})
+        return self._ask_once(frame, timeout=timeout)
+
+    def _fall_back(self, why: str) -> None:
+        """Leave the card for the processor, for the life of this process. Holds `_lock`."""
+        self._end(patience=0)
+        self._lost_at = None
+        self._lost_why = None
+        FELL_BACK[self._feature] = (
+            f"The GPU stopped working for {self._feature} ({why}), so it runs on the CPU until "
+            "Sift restarts."
+        )
+        log.warning("ml.device.fell_back", feature=self._feature, detail=why)
+
+    def _ask_once(self, frame: dict[str, Any], *, timeout: float | None = None) -> dict[str, Any]:
+        """One request to the child as it is, and its answer. Holds `_lock`."""
         child = self._child if self._child is not None else self._start()
         stdin, stdout = _pipes(child)
         limit = ANSWER_TIMEOUT_SECONDS if timeout is None else timeout
@@ -465,23 +535,46 @@ class ChildRunner:
         why = str(answer["error"])
         if answer.get("kind") == "weight":
             raise WeightError(why)
+        if answer.get("kind") == "memory":
+            raise OutOfMemory(why)
         if answer.get("kind") == "device":
             # The child has already exited: a lost context is dead for that process, and the
             # process is the thing this design makes disposable. Held against for a while, then
             # tried again with a fresh one.
+            lost = self._runs_on or self._device
             self._end()
             self._lost_at = time.monotonic()
             self._lost_why = (
-                f"{_DEVICES.get(self._device, ('', self._device))[1]} stopped answering "
+                f"{_DEVICES.get(lost, ('', lost))[1]} stopped answering "
                 f"({why}). It is tried again in a minute; until then nothing runs on it."
             )
             log.error("ml.device.lost", device=self._device, feature=self._feature, detail=why)
             raise DeviceLost(self._lost_why)
         raise RuntimeError(why)
 
+    def _settled(self) -> str:
+        """What `device` means for the child about to start: Automatic settled on what this
+        machine has and the runtime offers, the processor once a card has failed under it."""
+        if self._device != AUTO:
+            return self._device
+        if self._feature in FELL_BACK:
+            return "cpu"
+        try:
+            available = devices_here(self._store.settings, self._feature)
+        except DeviceUnavailable:
+            # The child's own start will say why; the processor asks nothing of the runtime.
+            return "cpu"
+        card = settle(self._device, self._hardware, available)
+        if card == "cpu":
+            return card
+        # Where the benchmark found the processor quicker for these models, and that still holds.
+        named = [*self._weights.values(), *([self._loading] if self._loading else [])]
+        return tuned.automatic(named, card, self._hardware) or card
+
     def _start(self) -> subprocess.Popen[bytes]:
         """A fresh child, told what it is running for. Below normal priority, like every tool
         that works for nobody who is waiting."""
+        runs_on = self._settled()
         argv = [*launch_prefix(Priority.BACKGROUND), *worker_command()]
         try:
             child = subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
@@ -515,7 +608,7 @@ class ChildRunner:
                     "cache_dir": str(self._store.settings.cache_dir),
                     "namespace": self._store.namespace,
                     "hardware": self._hardware,
-                    "device": self._device,
+                    "device": runs_on,
                     "feature": self._feature,
                     # The child logs the way this process does: same level, same redaction.
                     "log_level": level_name(),
@@ -532,7 +625,9 @@ class ChildRunner:
             why = "it exited" if answer is None else str(answer["error"])
             raise DeviceUnavailable(f"The model process could not start ({why}).")
         self._pid = int(answer.get("pid") or child.pid)
-        log.info("ml.child.started", pid=child.pid, device=self._device, feature=self._feature)
+        device_load.own_child(child, self._pid)
+        self._runs_on = runs_on
+        log.info("ml.child.started", pid=child.pid, device=runs_on, feature=self._feature)
         return child
 
     def devices(self) -> tuple[str, ...] | None:
@@ -542,7 +637,7 @@ class ChildRunner:
         try:
             if self._child is None:
                 return None
-            return tuple(self._ask({"op": "devices"})["devices"])
+            return tuple(self._ask_once({"op": "devices"})["devices"])
         finally:
             self._lock.release()
 
@@ -612,6 +707,10 @@ def _pipes(child: subprocess.Popen[bytes]) -> tuple[IO[bytes], IO[bytes]]:
 
 #: Every runner with a child started, so the device question can go to a runtime already loaded.
 _RUNNING: weakref.WeakSet[ChildRunner] = weakref.WeakSet()
+
+#: Each feature whose card failed under Automatic, and the sentence saying so; for the life of
+#: the process, so its work is never split between the card and the processor back and forth.
+FELL_BACK: dict[str, str] = {}
 
 
 def runtime_wont_start(feature: str, why: str) -> str:
@@ -684,6 +783,10 @@ class DeviceQuestion:
             if self._answer is None:
                 raise DeviceUnavailable(runtime_wont_start(feature, str(self._failed)))
             return self._answer
+
+    def known(self) -> tuple[str, ...] | None:
+        """The answer already kept, or None: never starts a process, so a screen may ask."""
+        return self._answer
 
     def forget(self) -> None:
         """Ask again next time, of a fresh child: a runtime was installed or removed."""

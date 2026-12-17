@@ -82,7 +82,7 @@ async function openTheSheet(page: Page) {
 	await page.locator('.tile').first().click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 
-	const strip = page.locator('.faces [data-scroll-area-viewport]');
+	const strip = page.locator('.similar .strip [data-scroll-area-viewport]');
 	await expect(strip).toBeAttached();
 	await expect
 		.poll(() => strip.evaluate((el) => el.scrollWidth - el.clientWidth))

@@ -161,11 +161,11 @@ def test_the_two_ways_of_sharing_the_machine_are_all_offered() -> None:
     assert declared.default == "share"
 
 
-def test_the_processor_is_the_default_device() -> None:
+def test_automatic_is_the_default_device() -> None:
     declared = get_registered(face_settings.DEVICE_KEY)
 
     assert declared is not None
-    assert declared.default == "cpu"
+    assert declared.default == "auto"
 
 
 def test_the_more_accurate_models_are_the_ones_preselected() -> None:

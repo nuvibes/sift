@@ -9,7 +9,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.migrations import column_exists
 
 SESSIONS_COMPONENT = "sessions"
-SESSIONS_VERSION = 6
+SESSIONS_VERSION = 7
 
 
 # `locked_at` makes the lock the server's; `unlock_failures` caps PIN guesses per session.
@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   client_kind     TEXT,
   home_only       INTEGER NOT NULL DEFAULT 0,
   proved_at       INTEGER NOT NULL DEFAULT 0,
-  outside         INTEGER NOT NULL DEFAULT 0
+  outside         INTEGER NOT NULL DEFAULT 0,
+  device_name     TEXT
 )
 """
 
@@ -96,6 +97,9 @@ _ADD_DEVICE = (
 # `outside`: begun from outside the local network, for the list of devices.
 _ADD_OUTSIDE = (("outside", "ALTER TABLE sessions ADD COLUMN outside INTEGER NOT NULL DEFAULT 0"),)
 
+# `device_name`: what the browser said it is ("Chrome on Windows"), in words from a fixed list.
+_ADD_NAME = (("device_name", "ALTER TABLE sessions ADD COLUMN device_name TEXT"),)
+
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id)",
     "CREATE INDEX IF NOT EXISTS ix_sessions_expires ON sessions(expires_at)",
@@ -126,6 +130,8 @@ async def initialize_sessions(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_FAILED)
     if 0 < on_disk < 6:
         await _add_missing(connection, _ADD_OUTSIDE)
+    if 0 < on_disk < 7:
+        await _add_missing(connection, _ADD_NAME)
 
 
 register_schema_initializer(

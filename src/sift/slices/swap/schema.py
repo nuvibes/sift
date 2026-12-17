@@ -15,7 +15,7 @@ from sift.kernel.migrations import column_exists
 log = get_logger(__name__)
 
 COMPONENT = "swap"
-VERSION = 7
+VERSION = 10
 
 # `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
@@ -124,6 +124,40 @@ CREATE TABLE IF NOT EXISTS swap_landed_as (
 
 _INDEX_LANDED_AS = "CREATE INDEX IF NOT EXISTS ix_swap_landed_as_asset ON swap_landed_as(asset_id)"
 
+# Version 8: the identity is the sending device's word, kept per device. A row of version 7 says
+# nothing of which device's swap wrote it, so it cannot be kept as any one device's and goes: the
+# next offer of that file is judged by its fingerprints alone.
+_DROP_LANDED_AS = "DROP TABLE IF EXISTS swap_landed_as"
+_CREATE_LANDED_AS_8 = """
+CREATE TABLE IF NOT EXISTS swap_landed_as (
+  device     TEXT NOT NULL,
+  identity   TEXT NOT NULL,
+  asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  landed_at  INTEGER NOT NULL,
+  PRIMARY KEY (device, identity)
+) WITHOUT ROWID
+"""
+
+# Version 9: the devices met in a swap whose code both people said matches. Never an address,
+# a port or a token: only the device's id, the name this side's admin gave it (never what the
+# device calls itself), and when and how often. Forgetting one deletes its row; the sessions
+# stay, so History still says what each swap did.
+_CREATE_PARTNERS = """
+CREATE TABLE IF NOT EXISTS swap_partners (
+  device       TEXT PRIMARY KEY,
+  name         TEXT,
+  first_at     INTEGER NOT NULL,
+  last_at      INTEGER NOT NULL,
+  swaps        INTEGER NOT NULL DEFAULT 1,
+  last_session TEXT NOT NULL
+) WITHOUT ROWID
+"""
+
+# Version 10: a swap one way from the guest to the host. `only` is what THIS side does in a
+# session that is otherwise kept as one both ways (`two_way`): 'receive' on a host that offered
+# nothing, 'send' on the guest that joined it. NULL for an exchange and the ordinary one way.
+_ADD_ONLY = "ALTER TABLE swap_sessions ADD COLUMN only TEXT CHECK (only IS NULL OR only IN ('send', 'receive'))"
+
 _INDEXES = (
     # The boot step ends every session a restart interrupted, by state.
     "CREATE INDEX IF NOT EXISTS ix_swap_sessions_state ON swap_sessions(state)",
@@ -147,13 +181,33 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await _add_folder_id(connection, on_disk)
     if on_disk < 5 and not await column_exists(connection, "swap_manifests", "version"):
         await connection.execute(_ADD_VERSION)
+    await _receipts_and_landings(connection, on_disk)
+
+
+async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
+    """Versions 6 to 8: receipts, and the identities files landed as, kept per device."""
     if on_disk < 6:
         await connection.execute(_CREATE_RECEIPTS)
         for statement in _INDEXES_6:
             await connection.execute(statement)
     if on_disk < 7:
-        await connection.execute(_CREATE_LANDED_AS)
+        await connection.execute(_CREATE_LANDED_AS_8)
         await connection.execute(_INDEX_LANDED_AS)
+    if 0 < on_disk < 8:
+        await _key_landed_as_by_device(connection)
+    if on_disk < 9:
+        await connection.execute(_CREATE_PARTNERS)
+    if on_disk < 10 and not await column_exists(connection, "swap_sessions", "only"):
+        await connection.execute(_ADD_ONLY)
+
+
+async def _key_landed_as_by_device(connection: Connection) -> None:
+    found = list(await connection.execute_fetchall("SELECT COUNT(*) AS n FROM swap_landed_as"))
+    await connection.execute(_DROP_LANDED_AS)
+    await connection.execute(_CREATE_LANDED_AS_8)
+    await connection.execute(_INDEX_LANDED_AS)
+    if found and int(found[0]["n"]):
+        log.info("swap.landed_as_dropped", rows=int(found[0]["n"]))
 
 
 async def _add_two_way(connection: Connection) -> None:

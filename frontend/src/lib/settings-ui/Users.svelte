@@ -8,6 +8,7 @@
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { assess } from '$lib/shell/password-strength';
 	import { copyText } from '$lib/shell/clipboard';
+	import { sayWhen } from '$lib/shell/when';
 	import {
 		Button,
 		ConfirmDialog,
@@ -32,7 +33,8 @@
 	import { fetchSettingValues } from './settings';
 	import { inviteLink, PUBLIC_ADDRESS_KEY, type InviteLink } from './invite-link';
 
-	type User = components['schemas']['UserResponse'];
+	/* `invite_ends_at` as the server sends it, until the generated types carry it. */
+	type User = components['schemas']['UserResponse'] & { invite_ends_at?: number | null };
 
 	/* Who is being signed out everywhere, and whether the question is on screen. */
 	let signingOut = $state<User | null>(null);
@@ -63,6 +65,7 @@
 				user,
 				link: inviteLink(made.token, values.get(PUBLIC_ADDRESS_KEY), window.location.origin)
 			};
+			await load();
 		} catch {
 			toasts.show(`Couldn't make a link for ${user.username}`, { tone: 'error' });
 		} finally {
@@ -76,6 +79,27 @@
 		toasts.show(copied ? 'Link copied' : "Couldn't copy the link. Select it and copy it instead.", {
 			tone: copied ? 'success' : 'error'
 		});
+	}
+
+	/* A link made and not yet used, and when it stops working. */
+	function inviteWords(user: User): string {
+		const ends = user.invite_ends_at;
+		if (ends === null || ends === undefined) return '';
+		return `. An invite link is waiting and stops working ${sayWhen(ends, Date.now() / 1000)}`;
+	}
+
+	async function cancelInvite(user: User) {
+		busy = user.id;
+		try {
+			await api.del<void>(`/auth/users/${encodeURIComponent(user.id)}/invite`);
+			if (invited?.user.id === user.id) invited = null;
+			await load();
+			toasts.show(`The invite link for ${user.username} was canceled`, { tone: 'success' });
+		} catch {
+			toasts.show(`Couldn't cancel the link for ${user.username}`, { tone: 'error' });
+		} finally {
+			busy = null;
+		}
 	}
 
 	function signedInWords(user: User): string {
@@ -406,9 +430,9 @@
 						This password appears only now. If it's lost, reset their password below.
 					</p>
 					<span class="actions">
-						<Button tone="ghost" icon="content_copy" onclick={() => void copyPassword()}
-							>Copy password</Button
-						>
+						<Button tone="ghost" icon="content_copy" onclick={() => void copyPassword()}>
+							Copy password
+						</Button>
 						<Button tone="ghost" onclick={() => (generated = null)}>Done</Button>
 					</span>
 				</div>
@@ -428,12 +452,24 @@
 						<DataRow verbs={userVerbs(user)} ids={[user.id]} menuLabel="More for {user.username}">
 							<span class="who" class:off={user.disabled}>
 								<span class="name">{user.username}</span>
-								<span class="state"
-									>{user.disabled ? 'Sign-in turned off' : 'Can sign in'}. {signedInWords(
+								<span class="state">
+									{user.disabled ? 'Sign-in turned off' : 'Can sign in'}. {signedInWords(
 										user
-									)}</span
-								>
+									)}{inviteWords(user)}
+								</span>
 							</span>
+							{#snippet trailing()}
+								{#if user.invite_ends_at}
+									<Button
+										tone="ghost"
+										disabled={busy === user.id}
+										aria-label="Cancel the invite link for {user.username}"
+										onclick={() => void cancelInvite(user)}
+									>
+										Cancel
+									</Button>
+								{/if}
+							{/snippet}
 						</DataRow>
 					{/snippet}
 				</DataRows>
@@ -459,9 +495,9 @@
 						</Note>
 					{/if}
 					<span class="actions">
-						<Button tone="ghost" icon="content_copy" onclick={() => void copyLink()}
-							>Copy link</Button
-						>
+						<Button tone="ghost" icon="content_copy" onclick={() => void copyLink()}>
+							Copy link
+						</Button>
 						<Button tone="ghost" onclick={() => (invited = null)}>Done</Button>
 					</span>
 				</div>
@@ -487,9 +523,9 @@
 						{/snippet}
 						{#snippet press()}
 							<Button tone="ghost" onclick={() => (renaming = null)}>Cancel</Button>
-							<Button type="submit" tone="primary" icon="edit_square" disabled={!newName}
-								>Rename</Button
-							>
+							<Button type="submit" tone="primary" icon="edit_square" disabled={!newName}>
+								Rename
+							</Button>
 						{/snippet}
 					</FieldRow>
 				</FormCard>
@@ -521,8 +557,10 @@
 								onclick={() => {
 									resetting = null;
 									resetPasswordAgain = '';
-								}}>Cancel</Button
+								}}
 							>
+								Cancel
+							</Button>
 							<Button type="submit" tone="primary" disabled={!resetPassword || !resetPasswordAgain}>
 								Reset password
 							</Button>

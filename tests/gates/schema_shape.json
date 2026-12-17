@@ -251,7 +251,9 @@
     "ux_search_history_subject": "create unique index ux_search_history_subject on search_history ( user_id , kind , subject )",
     "ux_songs_recording": "create unique index ux_songs_recording on songs ( recording_id ) where recording_id is not null",
     "ux_tunnels_name": "create unique index ux_tunnels_name on tunnels ( name collate nocase )",
-    "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null"
+    "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null",
+    "ix_semantic_file_keys_revision": "create index ix_semantic_file_keys_revision on semantic_file_keys ( revision , file )",
+    "ix_semantic_frame_keys_revision": "create index ix_semantic_frame_keys_revision on semantic_frame_keys ( revision , frame )"
   },
   "rows": {
     "backlog_clock": [
@@ -262,8 +264,8 @@
     ],
     "dedup_fingerprint_marks": [
       {
-        "changes": 0,
-        "id": 1
+        "id": 1,
+        "changes": 0
       }
     ],
     "dedup_index": [
@@ -274,8 +276,8 @@
     ],
     "dedup_pair_floor": [
       {
-        "floor": 0,
-        "id": 1
+        "id": 1,
+        "floor": 0
       }
     ],
     "dedup_pending": [
@@ -287,8 +289,8 @@
     "face_near_state": [
       {
         "id": 1,
-        "kept": null,
         "moved": 1,
+        "kept": null,
         "recognizer": null
       }
     ],
@@ -305,8 +307,8 @@
     ],
     "stored_twice_totals": [
       {
-        "assets": 0,
         "id": 1,
+        "assets": 0,
         "reclaimable": 0
       }
     ],
@@ -318,29 +320,36 @@
     ],
     "visibility_by_file": [
       {
-        "done": 1,
         "id": 1,
-        "upto": ""
+        "upto": "",
+        "done": 1
       }
     ],
     "visibility_by_media": [
       {
-        "done": 1,
         "id": 1,
-        "upto": ""
+        "upto": "",
+        "done": 1
       }
     ],
     "visibility_by_thing": [
       {
-        "done": 1,
         "id": 1,
-        "upto": ""
+        "upto": "",
+        "done": 1
       }
     ],
     "visibility_triggers_made": [
       {
-        "digest": "478c27829d443072b8bc20fd24d6211de9c7fe84767572ff77c815fc4787126a",
-        "id": 1
+        "id": 1,
+        "digest": "478c27829d443072b8bc20fd24d6211de9c7fe84767572ff77c815fc4787126a"
+      }
+    ],
+    "semantic_set": [
+      {
+        "id": 1,
+        "reading": "standard",
+        "beside": null
       }
     ]
   },
@@ -2296,11 +2305,13 @@
     },
     "semantic_file_keys": {
       "columns": {
-        "asset_id": "text not null unique",
+        "asset_id": "text not null",
         "file": "integer primary key",
         "revision": "text not null"
       },
-      "constraints": [],
+      "constraints": [
+        "unique ( asset_id , revision )"
+      ],
       "options": ""
     },
     "semantic_frame_keys": {
@@ -2333,12 +2344,14 @@
     },
     "semantic_indexed": {
       "columns": {
-        "asset_id": "text primary key references assets ( id ) on delete cascade",
+        "asset_id": "text not null references assets ( id ) on delete cascade",
         "frames": "integer not null",
         "indexed_at": "integer not null",
         "revision": "text not null"
       },
-      "constraints": [],
+      "constraints": [
+        "primary key ( asset_id , revision )"
+      ],
       "options": ""
     },
     "semantic_pooled": {
@@ -2373,7 +2386,8 @@
         "proved_at": "integer not null default 0",
         "token_hash": "text not null unique",
         "unlock_failures": "integer not null default 0",
-        "user_id": "text not null references users ( id ) on delete cascade"
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "device_name": "text"
       },
       "constraints": [],
       "options": ""
@@ -2812,10 +2826,13 @@
     "swap_landed_as": {
       "columns": {
         "asset_id": "text not null references assets ( id ) on delete cascade",
-        "identity": "text primary key",
-        "landed_at": "integer not null"
+        "identity": "text not null",
+        "landed_at": "integer not null",
+        "device": "text not null"
       },
-      "constraints": [],
+      "constraints": [
+        "primary key ( device , identity )"
+      ],
       "options": "without rowid"
     },
     "swap_manifests": {
@@ -2870,7 +2887,8 @@
         "token_expires": "integer",
         "tunnel_id": "text",
         "two_way": "integer not null default 0",
-        "wanted_files": "integer not null default 0"
+        "wanted_files": "integer not null default 0",
+        "only": "text check ( only is null or only in ( 'send' , 'receive' ) )"
       },
       "constraints": [],
       "options": ""
@@ -3485,6 +3503,71 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "ml_automatic": {
+      "columns": {
+        "weight_id": "text primary key",
+        "holds": "text not null",
+        "device": "text not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "ml_tuned": {
+      "columns": {
+        "weight_id": "text not null",
+        "device": "text not null",
+        "holds": "text not null",
+        "rows": "integer not null",
+        "pad_from": "integer not null"
+      },
+      "constraints": [
+        "primary key ( weight_id , device )"
+      ],
+      "options": ""
+    },
+    "photo_set_before": {
+      "columns": {
+        "event_id": "text primary key references workbench_decisions ( id ) on delete cascade",
+        "photo_set_id": "text not null references photo_sets ( id ) on delete cascade",
+        "field": "text not null",
+        "held": "text"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "photo_set_places": {
+      "columns": {
+        "event_id": "text not null references workbench_decisions ( id ) on delete cascade",
+        "photo_set_id": "text not null references photo_sets ( id ) on delete cascade",
+        "asset_id": "text not null references assets ( id ) on delete cascade",
+        "position": "integer"
+      },
+      "constraints": [
+        "primary key ( event_id , asset_id )"
+      ],
+      "options": ""
+    },
+    "semantic_set": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "reading": "text not null",
+        "beside": "text"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "swap_partners": {
+      "columns": {
+        "device": "text primary key",
+        "name": "text",
+        "first_at": "integer not null",
+        "last_at": "integer not null",
+        "swaps": "integer not null default 1",
+        "last_session": "text not null"
+      },
+      "constraints": [],
+      "options": "without rowid"
     }
   },
   "triggers": {
@@ -3926,22 +4009,24 @@
     "save_log": 1,
     "scan_memory": 4,
     "search_history": 11,
-    "semantic": 7,
-    "sessions": 6,
+    "semantic": 8,
+    "sessions": 7,
     "settings": 19,
     "shoots": 1,
     "stash_boxes": 21,
     "stash_migration": 3,
     "stored_twice": 1,
     "suggestions": 11,
-    "swap": 7,
+    "swap": 10,
     "theater": 8,
     "tidy": 1,
     "tunnels": 1,
     "user_state": 9,
     "visibility": 29,
     "watermarks": 8,
-    "workbench": 21
+    "workbench": 21,
+    "ml_tuned": 1,
+    "photo_set_undo": 1
   },
   "views": {
     "visibility_step_answers": "create view visibility_step_answers ( user_id ) as select null where 0",

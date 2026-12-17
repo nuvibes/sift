@@ -327,4 +327,9 @@ def build_imports(
     search.register_handlers(database=store.database, preferences=hub, queue=queue)
     tidy.register_handlers(database=store.database, settings=settings)
     # Queued: the graphics runtime is over a gigabyte, too long for one request.
-    performance.register_handlers(settings=settings)
+    performance.register_handlers(
+        settings=settings,
+        hardware=hardware,
+        switches=hub,
+        viewers=lambda user_id: wiring.part_of_app(app, wiring.ACCESS).load_viewer(user_id),
+    )

@@ -10,11 +10,18 @@ import type { SemanticStatus } from '$lib/search/semantic.svelte';
 import Semantic from './Semantic.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
+import { noServerAt } from '../../test-setup';
+
+/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
+noServerAt('/api/performance/models');
 import { settingChanges } from '$lib/library/changes.svelte';
 
 const fetchSettings = vi.fn<() => Promise<SettingSection[]>>();
 const saveSettings = vi.fn<(values: Record<string, unknown>) => Promise<void>>();
 const semanticStatus = vi.fn<() => Promise<SemanticStatus>>();
+const startSemanticSwitch = vi.fn(() => Promise.resolve({ job_id: 'walk' }));
+const switchSemanticNow = vi.fn(() => Promise.resolve({ job_id: 'clear' }));
+const stopSemanticSwitch = vi.fn(() => Promise.resolve({ job_id: 'clear' }));
 const fetchSemanticModels = vi.fn(async (_again?: boolean) => ({ job_id: 'job-1' }));
 const removeSemanticIndex = vi.fn(async () => ({ removed_frames: 12 }));
 const jobProgress =
@@ -63,6 +70,9 @@ vi.mock('$lib/search/semantic.svelte', () => ({
 	semanticStatus: () => semanticStatus(),
 	fetchSemanticModels: (again?: boolean) => fetchSemanticModels(again),
 	removeSemanticIndex: () => removeSemanticIndex(),
+	startSemanticSwitch: () => startSemanticSwitch(),
+	switchSemanticNow: () => switchSemanticNow(),
+	stopSemanticSwitch: () => stopSemanticSwitch(),
 	jobProgress: (type: string, jobId: string) => jobProgress(type, jobId)
 }));
 
@@ -172,13 +182,6 @@ const SETTINGS: SettingSection[] = [
 				scope: 'app'
 			},
 			{
-				key: 'semantic.model',
-				value: 'base',
-				label: 'Which models',
-				choices: ['base', 'large'],
-				scope: 'app'
-			},
-			{
 				key: 'semantic.device',
 				value: 'cpu',
 				label: 'What to run them on',
@@ -205,6 +208,7 @@ function status(over: Partial<SemanticStatus> = {}): SemanticStatus {
 		described_by_another_model: 0,
 		problem: null,
 		installed: [],
+		switch: null,
 		...over
 	};
 }
@@ -584,4 +588,128 @@ it('re-reads when a setting moves somewhere else', async () => {
 	flushSync();
 
 	expect(stateOf(pointer())).toBe('On');
+});
+
+/* --- moving a library to the new models ------------------------------------------------------ */
+
+function offer(over: Record<string, unknown> = {}) {
+	return {
+		reading: 'compact',
+		target: 'standard',
+		under_way: false,
+		found_first_now: 83.6,
+		found_first_after: 91.4,
+		described: 0,
+		waiting: 1200,
+		download_bytes: 380_000_000,
+		disk_bytes: 9_000_000,
+		seconds_low: null,
+		seconds_high: null,
+		running_jobs: 0,
+		clearing: 0,
+		held_back: 0,
+		...over
+	};
+}
+
+function switchRow(): HTMLElement | null {
+	return host.querySelector<HTMLElement>('[id="semantic.switch"]');
+}
+
+it('offers the new models with what they gain and cost, and starts nothing until pressed', async () => {
+	await render(
+		status({ enabled: true, ready: true, indexed_frames: 40, switch: offer() } as never),
+		true
+	);
+
+	const words = switchRow()?.textContent ?? '';
+	expect(words).toContain(
+		'first 91.4% of the time \u2014 83.6% with the ones this library uses now'
+	);
+	/* What the two sets put first was not measured as one figure: no sentence says it. */
+	expect(words).not.toContain('first ten');
+	expect(words).toContain(
+		'It downloads 380 MB of models and takes about 9.0 MB of extra space until the switch.'
+	);
+	/* No pace on this device yet: no time at all, never a guess. */
+	expect(words).not.toContain('on this device');
+	expect(startSemanticSwitch).not.toHaveBeenCalled();
+
+	button('Describe again')?.click();
+	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
+});
+
+it('shows how far the pass has got, and Switch now and Stop and remove each ask first', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({
+				under_way: true,
+				described: 300,
+				waiting: 900,
+				seconds_low: 3000,
+				seconds_high: 3600
+			})
+		} as never),
+		true
+	);
+
+	const words = switchRow()?.textContent ?? '';
+	expect(words).toContain(`300 of ${(1200).toLocaleString()} \u00b7 25%`);
+	expect(words).toContain('left');
+	expect(words).toContain('takes');
+
+	button('Switch now')?.click();
+	flushSync();
+	expect(switchSemanticNow).not.toHaveBeenCalled();
+	expect(document.body.textContent).toContain("there's no going back");
+
+	button('Stop and delete')?.click();
+	flushSync();
+	expect(stopSemanticSwitch).not.toHaveBeenCalled();
+	expect(document.body.textContent).toContain('Smart Search keeps the models it uses now');
+});
+
+it('says the old descriptions are being cleared after the switch, with no button to go back', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({ reading: 'standard', clearing: 2 })
+		} as never),
+		true
+	);
+
+	expect(host.textContent).toContain(
+		'Switched to the new models. Deleting the old descriptions \u2014 2 files left.'
+	);
+	expect(button('Stop and delete')).toBeUndefined();
+	expect(switchRow()).toBeNull();
+});
+
+it('draws nothing of the switch for a library on the new models', async () => {
+	await render(status({ enabled: true, ready: true, indexed_frames: 40 }), true);
+
+	expect(switchRow()).toBeNull();
+	expect(host.textContent).not.toContain('new models');
+});
+
+it('says which files hold the switch back once the pass has walked its last, and offers Switch now', async () => {
+	await render(
+		status({
+			enabled: true,
+			ready: true,
+			indexed_frames: 40,
+			switch: offer({ under_way: true, described: 1190, waiting: 0, held_back: 10 })
+		} as never),
+		true
+	);
+
+	expect(switchRow()?.textContent).toContain(
+		"10 files Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected."
+	);
+	expect(button('Switch now')).toBeDefined();
 });

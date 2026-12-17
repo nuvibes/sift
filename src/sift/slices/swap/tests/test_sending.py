@@ -33,18 +33,16 @@ from sift.slices.swap.models import (
     OfferedSong,
     OfferScreen,
 )
-from sift.slices.swap.session import Ladder, Taken, hello, read_hello
+from sift.slices.swap.session import Ladder, Taken
 from sift.slices.swap.tests.test_session import (
     _MASTER,
     WITHIN,
     _Context,
     _database,
-    _device,
     _Egress,
     _host_rig,
     _Hoster,
     _HostRig,
-    _keep_pinging,
     _needs_psk,
     _Proxy,
     _sessions,
@@ -286,7 +284,7 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
     async def path_of(_viewer: object, key: str) -> Path:
         return named[key]
 
-    async def assess(arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         def answer(taken: Taken) -> Diff:
             keys = [one.key for one in arrived.files if one.key not in taken.unticked]
             return Diff(wanted=keys, people={})
@@ -331,17 +329,19 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
 
             await _until(lambda: code(host, started.session_id) and code(guest, joined))
             await host.answer_code(started.session_id, True)
+            await guest.answer_code(joined, True)
             await _until(lambda: (guest.facts(joined) or SimpleNamespace(screen=None)).screen)
 
             # What the answer would bring, before Take these: every file, then one unticked.
             both = sum(path.stat().st_size for path in named.values())
-            assert guest.weigh_answer(joined, Taken()) == (2, both)
-            assert guest.weigh_answer(joined, Taken(unticked=frozenset({"key-plain"}))) == (
+            assert await guest.weigh_answer(joined, Taken()) == (2, both, None)
+            assert await guest.weigh_answer(joined, Taken(unticked=frozenset({"key-plain"}))) == (
                 1,
                 placed.stat().st_size,
+                None,
             )
             with pytest.raises(swap.SwapRefused):
-                host.weigh_answer(started.session_id, Taken())
+                await host.weigh_answer(started.session_id, Taken())
 
             await guest.take(joined, Taken())
             await asyncio.wait_for(asyncio.gather(host_task, guest_task), 30)
@@ -404,18 +404,10 @@ async def test_an_original_changed_part_way_fails_and_the_guest_is_told(tmp_path
 # --- the first pieces: every stream carries what is ready ----------------------------------------
 
 
-async def _join_in_shares(rig: _HostRig, **says: int) -> None:
-    """The rig's guest, saying in its hello that it takes a file in shares over several streams,
+async def _join_in_shares(rig: _HostRig, **says: Any) -> None:
+    """The rig's guest, saying as it joins that it takes a file in shares over several streams,
     and whatever else `says`."""
-    conn = await rig.dial()
-    secret = rig.started.token.secret
-    await conn.send(hello(_device(), "guest", secret, os.urandom(32), striped=1, **says))
-    answer = await conn.read(WITHIN)
-    assert isinstance(answer, dict)
-    rig.session = read_hello(answer, "host", secret).session
-    rig.control = conn
-    rig.pinger = asyncio.create_task(_keep_pinging(conn))
-    await _until(rig.code)
+    await rig.join(striped=1, **says)
 
 
 @_needs_psk

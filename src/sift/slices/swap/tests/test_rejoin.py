@@ -132,7 +132,7 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
             async def refused() -> Any:
                 raise LockFailed("the host could not be reached")
 
-            live._dial = refused  # type: ignore[method-assign]
+            live._dial = refused  # type: ignore[method-assign,assignment]
             await live.stream(0)
             assert _now(live, "cut_at") is not None
 
@@ -216,7 +216,7 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             )
             assert same == rig.id and live.port == _PORT + 1
             conn = await rig.conn()
-            await rig.answer_hello(conn)
+            await rig.control_from(conn)
             await _until(lambda: live.cut_at is None)
             rig.pinger = asyncio.create_task(_keep_pinging(conn))
     given_up = [one for one in written if one["event"] == "swap.rejoin_given_up"]

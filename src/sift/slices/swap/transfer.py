@@ -70,6 +70,7 @@ import asyncio
 import errno
 import math
 import os
+import shutil
 import struct
 import tempfile
 from collections.abc import Iterable
@@ -214,6 +215,54 @@ def sync_file(path: Path) -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+#: Left free on every drive a swap writes to, as the take-in leaves on a library's disk.
+ROOM_TO_SPARE = 256 * 1024**2
+
+
+@dataclass(frozen=True, slots=True)
+class Room:
+    """The drive with the least room to spare for a set of files: what they need on it, what it
+    has free, and whether it is the library's (`landed`) or the one files are staged on."""
+
+    needed: int
+    free: int
+    landed: bool
+
+    @property
+    def fits(self) -> bool:
+        return self.free >= self.needed
+
+
+def _drive(place: Path) -> tuple[Path, int]:
+    """The nearest folder of `place` that exists, and the device it is on."""
+    probe = place
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    return probe, os.stat(probe).st_dev
+
+
+def room_for(sizes: Iterable[int], *, staging: Path, landed: Path, at_once: int) -> Room:
+    """Weigh received files against the free space where they are written. Blocking.
+
+    A file is staged whole and landed while still staged: a stripped copy beside it (one more if a
+    place survives the strip), then the copy into the library. So staging holds them all plus two
+    copies of the files landing together, the library's drive holds them all, and one drive that
+    is both holds three copies more. Every drive keeps `ROOM_TO_SPARE`."""
+    sized = sorted((max(0, size) for size in sizes), reverse=True)
+    whole, together = sum(sized), sum(sized[: max(1, at_once)])
+    staged_at, staged_on = _drive(staging)
+    landed_at, landed_on = _drive(landed)
+    if staged_on == landed_on:
+        needs = [(landed_at, whole + 3 * together, True)]
+    else:
+        needs = [(staged_at, whole + 2 * together, False), (landed_at, whole, True)]
+    rooms = [
+        Room(need + ROOM_TO_SPARE, shutil.disk_usage(at).free, on_library)
+        for at, need, on_library in needs
+    ]
+    return min(rooms, key=lambda room: room.free - room.needed)
 
 
 def staged_path(root: Path, session_id: str, file_key: str) -> Path:
@@ -538,7 +587,19 @@ def _strip_picture(source: Path, destination: Path, name: str) -> None:
     destination.write_bytes(stripped)
 
 
-def strip_argv(settings: Settings, source: Path, destination: Path, muxer: str) -> list[str]:
+#: What a stream copy may be larger than its source by: the tables another muxer writes.
+_STRIP_GROWTH = 16 * 1024 * 1024
+
+
+def _strip_limit(size: int) -> int:
+    """The most a stream copy may write. A video's table can name one stored picture thousands of
+    times, and a copy writes it out each time, so the source's size alone bounds nothing."""
+    return size + size // 20 + _STRIP_GROWTH
+
+
+def strip_argv(
+    settings: Settings, source: Path, destination: Path, muxer: str, limit: int
+) -> list[str]:
     """The stream copy, as a command. Separate so the flags can be read by a test."""
     return [
         settings.ffmpeg_path,
@@ -550,6 +611,8 @@ def strip_argv(settings: Settings, source: Path, destination: Path, muxer: str) 
         "-i",
         str(source),
         *STRIP_FLAGS,
+        "-fs",
+        str(limit),
         "-f",
         muxer,
         str(destination),
@@ -611,16 +674,20 @@ async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
             async with lanes.whole_file(source), lanes.reading(source):
                 await asyncio.to_thread(_strip_picture, source, destination, kind.name)
         elif kind.name in _MUXERS:
+            limit = _strip_limit(size)
             try:
                 async with lanes.whole_file(source):
                     await media.run(
-                        strip_argv(settings, source, destination, _MUXERS[kind.name]),
+                        strip_argv(settings, source, destination, _MUXERS[kind.name], limit),
                         time_limit=120.0 + size / (10 * 1024 * 1024),
                         priority=Priority.BACKGROUND,
                         reads=source,
                     )
             except media.FFmpegError as error:
                 raise CannotStrip("the stream copy failed") from error
+            # ffmpeg ends cleanly at its limit, so a copy that reached it is cut short.
+            if await asyncio.to_thread(_measure, destination) >= limit:
+                raise CannotStrip("this video unpacks to far more than its size")
         else:
             raise CannotStrip("Sift cannot remove this file's details without changing it")
         # The kernel's word on what a place is, asked of the copy about to leave: the strip above
@@ -714,3 +781,8 @@ async def with_digest(ready: Prepared) -> Prepared:
     else:
         digest = await _digest_original(ready.path, ready.stamp)
     return replace(ready, digest=digest)
+
+
+def strip_limit(size: int) -> int:
+    """The most a file offered at `size` bytes may arrive as, stripped."""
+    return _strip_limit(size)

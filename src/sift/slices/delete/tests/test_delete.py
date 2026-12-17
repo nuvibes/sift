@@ -25,13 +25,15 @@ from sift.slices.delete import service
 from sift.slices.delete.service import (
     IN_USE,
     IN_USE_MANY,
+    MOVED_MANY,
     NOT_DELETED,
     Deleter,
     DeleteRefused,
+    Moved,
     NotAllowed,
     NotFound,
     VaultLocked,
-    _remove_directory,
+    remove_directory,
 )
 from sift.testing.fixtures import hide
 
@@ -364,25 +366,65 @@ async def test_a_delete_from_disk_leaves_nothing_anywhere_to_recover_from(
     assert survivors == [], "a delete from disk left a copy of the file somewhere"
 
 
-async def test_a_file_already_gone_from_the_disk_does_not_stop_the_delete(
+async def test_a_file_not_where_sift_saw_it_is_said_to_have_moved_and_keeps_its_entry(
     deleter: Deleter,
     content_store: ContentStore,
     managed: Library,
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Somebody removed it in a file manager between the scan and the delete.
-
-    Raising here would leave the index entry pointing at nothing, with no way to clear it: the
-    delete that would remove the row is the one that keeps failing. The file is gone, which is what
-    was asked for.
-    """
+    """Moved in a file manager between the scan and the delete: it is never looked for and
+    deleted at a new place. The entry stays for the next scan, which finds where it went, and
+    Cleanup clears it if it is gone."""
     added = await add_file(managed, "clip.mp4")
-    (managed.path / "clip.mp4").unlink()
+    moved_to = managed.path / "elsewhere.mp4"
+    (managed.path / "clip.mp4").rename(moved_to)
 
-    await deleter.remove(added.asset.id, mode="disk", actor=admin)
+    with pytest.raises(Moved, match="moved or is gone"):
+        await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
-    assert await content_store.get(added.asset.id) is None
+    assert await content_store.get(added.asset.id) is not None
+    assert moved_to.exists()
+
+
+async def test_a_file_whose_folder_went_is_said_to_have_moved_not_to_be_read_only(
+    deleter: Deleter,
+    content_store: ContentStore,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """A folder that is not there is not a read-only folder: the refusal says the file moved."""
+    added = await add_file(managed, "inner/clip.mp4")
+    (managed.path / "inner").rename(managed.path / "renamed")
+
+    with pytest.raises(Moved):
+        await deleter.remove(added.asset.id, mode="disk", actor=admin)
+
+    assert await content_store.get(added.asset.id) is not None
+    assert (managed.path / "renamed" / "clip.mp4").exists()
+
+
+async def test_in_a_selection_the_moved_files_stay_counted_and_the_rest_go(
+    deleter: Deleter,
+    content_store: ContentStore,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    """Only some files of a selection moved: the rest are deleted, and the count says which kind."""
+    here = await add_file(managed, "here.mp4")
+    folder_went = await add_file(managed, "inner/clip.mp4", source="accepted.webm")
+    (managed.path / "inner").rename(managed.path / "renamed")
+
+    done = await deleter.remove_many(
+        [here.asset.id, folder_went.asset.id], mode="disk", actor=admin
+    )
+
+    assert (done.removed, done.skipped, done.moved, done.reason_many) == (1, 1, 1, MOVED_MANY)
+    assert not (managed.path / "here.mp4").exists()
+    assert await content_store.get(folder_went.asset.id) is not None
+    assert (managed.path / "renamed" / "clip.mp4").exists()
 
 
 # --- the grants an ended asset takes with it ---------------------------------------------------
@@ -572,11 +614,11 @@ def test_a_directory_that_has_already_gone_counts_as_removed(tmp_path: Path) -> 
     Two passes over the same subtree, or somebody clearing up alongside Sift, both end here, and
     reporting a folder as left behind when it is not there would send a person looking for it.
     """
-    assert _remove_directory(tmp_path / "never-was") is True
+    assert remove_directory(tmp_path / "never-was") is True
     holds_something = tmp_path / "full"
     holds_something.mkdir()
     (holds_something / "notes.txt").write_text("not Sift's", encoding="utf-8")
-    assert _remove_directory(holds_something) is False, "a folder that still holds something stays"
+    assert remove_directory(holds_something) is False, "a folder that still holds something stays"
 
 
 async def test_a_folder_the_two_stores_disagree_about_is_not_there(
@@ -743,14 +785,14 @@ async def test_the_vault_keeps_its_sentence_over_a_folders_refusal(
 
 def _refusing(monkeypatch: pytest.MonkeyPatch, name: str, error: OSError) -> None:
     """The disk refuses to unlink the file called `name`, and only that one."""
-    real = service._delete_file
+    real = service._unlink
 
     def delete(target: Path) -> None:
         if target.name == name:
             raise error
         real(target)
 
-    monkeypatch.setattr(service, "_delete_file", delete)
+    monkeypatch.setattr(service, "_unlink", delete)
 
 
 def _held(code: int) -> OSError:
@@ -1016,3 +1058,51 @@ async def test_a_folder_whose_file_has_a_copy_elsewhere_ends_nothing_and_says_no
         "SELECT id FROM workbench_decisions WHERE verb = 'deleted'", ()
     )
     assert deleted == []
+
+
+@pytest.mark.parametrize("together", [True, False])
+@pytest.mark.parametrize("folder_gone", [True, False])
+async def test_a_copy_a_scan_found_missing_does_not_keep_a_file_whose_other_copy_was_deleted(
+    managed: Library,
+    deleter: Deleter,
+    add_file: Any,
+    content_store: ContentStore,
+    admin: Viewer,
+    together: bool,
+    folder_gone: bool,
+) -> None:
+    (managed.path / "old").mkdir()
+    one = await add_file(managed, "a.mp4")
+    await add_file(managed, "old/copy.mp4")
+    places = await content_store.locations(one.asset.id)
+    (managed.path / "old" / "copy.mp4").unlink()
+    if folder_gone:
+        (managed.path / "old").rmdir()
+    await content_store.mark_missing(next(p.id for p in places if p.rel_path != "a.mp4"))
+
+    if together:
+        done = await deleter.remove_many([one.asset.id], mode="disk", actor=admin)
+        assert (done.removed, done.moved) == (1, 0)
+    else:
+        await deleter.remove(one.asset.id, mode="disk", actor=admin)
+
+    assert not (managed.path / "a.mp4").exists()
+    assert await content_store.existing_ids([one.asset.id]) == set()
+
+
+async def test_a_file_whose_every_copy_is_missing_is_said_to_have_moved(
+    managed: Library,
+    deleter: Deleter,
+    add_file: Any,
+    content_store: ContentStore,
+    admin: Viewer,
+) -> None:
+    one = await add_file(managed, "a.mp4")
+    (managed.path / "a.mp4").rename(managed.path / "elsewhere.bin")
+    await content_store.mark_missing((await content_store.locations(one.asset.id))[0].id)
+
+    done = await deleter.remove_many([one.asset.id], mode="disk", actor=admin)
+
+    assert (done.removed, done.moved) == (0, 1)
+    assert await content_store.existing_ids([one.asset.id]) == {one.asset.id}
+    assert (managed.path / "elsewhere.bin").exists()

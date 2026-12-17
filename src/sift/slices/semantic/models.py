@@ -8,6 +8,32 @@ from pydantic import Field
 from sift.kernel.wire import Wire
 
 
+class SemanticSwitch(Wire):
+    """Moving a library to the set every device runs: offered, under way, or switched with the
+    old descriptions still being cleared. Percentages are `weights.FOUND_FIRST`; the seconds come from this device's own pace, None with none yet."""
+
+    reading: str
+    target: str
+    under_way: bool = False
+    found_first_now: float
+    found_first_after: float
+    described: int = 0
+    waiting: int | None = None
+    download_bytes: int = 0
+    disk_bytes: int = 0
+    seconds_low: int | None = None
+    seconds_high: int | None = None
+    running_jobs: int = 0
+    clearing: int = 0
+    held_back: int = 0
+
+
+class SwitchStarted(Wire):
+    """A press on the switch-over: the jobs it queued, if any."""
+
+    job_id: str | None = None
+
+
 class SemanticStatus(Wire):
     """What the settings screen draws, and what the feature can currently do."""
 
@@ -27,6 +53,8 @@ class SemanticStatus(Wire):
     #: Files from a previous model: out of every search until Build describes them again.
     described_by_another_model: int = 0
     installed: list[str] = Field(default=[])
+    #: Moving to the set every device runs; None where there is nothing to move or clear.
+    switch: SemanticSwitch | None = None
 
 
 class SemanticAvailable(Wire):

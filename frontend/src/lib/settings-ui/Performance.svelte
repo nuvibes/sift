@@ -4,7 +4,9 @@
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import GraphicsCard from './GraphicsCard.svelte';
+	import ModelsOffer from '$lib/library/ModelsOffer.svelte';
 	import GraphicsCardRemove from './GraphicsCardRemove.svelte';
+	import SuggestModels from './SuggestModels.svelte';
 	import { GraphicsCardState } from './graphics-card-state.svelte';
 	import { paneHeld } from './read-only';
 	import { fetchHealth, type ServerHealth } from '$lib/shell/health';
@@ -223,10 +225,12 @@
 		).filter((one): one is { what: string; where: string } => one.where !== null)
 	);
 
-	/* The device as a word, or null where nothing says: a missing key is never read as the CPU. */
+	/* The device as a word, or null where nothing says: a missing key is never read as the CPU.
+	   Automatic is said as such: what it settles on is on each feature's own pane. */
 	function deviceWord(value: unknown): string | null {
-		if (value === 'nvidia') return 'GPU';
+		if (value === 'nvidia' || value === 'amd') return 'GPU';
 		if (value === 'cpu') return 'CPU';
+		if (value === 'auto') return 'Automatic';
 		return null;
 	}
 </script>
@@ -365,6 +369,10 @@
 	<!-- Straight after the table that names the card: this says what to do when it isn't used. -->
 	<GraphicsCard card={gpu} />
 
+	<!-- Every model in one press: what Browse suggests on a new install, kept here for later. -->
+	<ModelsOffer placed="settings" />
+	<SuggestModels />
+
 	<!-- The benchmark, under the device it measures; its advice goes through the settings save. -->
 	{#if selfTest}
 		<div class="block" data-testid="self-test">
@@ -385,8 +393,9 @@
 										<!-- The arrow character, not "-&gt;": what is on screen is typeset. -->
 										<span class="numbers">
 											{one.current === 0 ? COPY.measure.automatic : one.current} &rarr;
-											<strong>{one.suggested === 0 ? COPY.measure.automatic : one.suggested}</strong
-											>
+											<strong>
+												{one.suggested === 0 ? COPY.measure.automatic : one.suggested}
+											</strong>
 										</span>
 										<p class="reason">{one.reason}</p>
 									</dd>

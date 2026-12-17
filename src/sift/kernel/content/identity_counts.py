@@ -99,22 +99,31 @@ def _term_params(lacks: Sequence[Lack]) -> list[Any]:
 
 
 # Files never read: the scan's own "still needs probing" condition, so the number and the button
-# agree. A file the probe gave up on was read, and is left out of both the count and the page.
-_COUNT_UNREAD = """
+# agree. A file the probe gave up on was read, and is left out of both the count and the page; so
+# is one with no copy there to read, which no scan can read and which would wait for ever.
+_COUNT_UNREAD = splice(
+    """
 SELECT COUNT(*) AS total FROM assets a
  WHERE a.probed_at IS NULL
+   AND {{PRESENT}}
    AND NOT EXISTS (SELECT 1 FROM file_verdicts v
                     WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
-"""
+""",
+    PRESENT=HAS_A_PRESENT_COPY,
+)
 
 #: Whether any file is so, for a start: a seek of the unread rows' own index.
-_ANY_UNREAD = """
+_ANY_UNREAD = splice(
+    """
 SELECT EXISTS (SELECT 1 FROM assets a
                 WHERE a.probed_at IS NULL
+                  AND {{PRESENT}}
                   AND NOT EXISTS (SELECT 1 FROM file_verdicts v
                                    WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0))
        AS found
-"""
+""",
+    PRESENT=HAS_A_PRESENT_COPY,
+)
 
 #: For the pass at start that hands out the probes a cut-off scan never did.
 _UNREAD_PAGE = splice(

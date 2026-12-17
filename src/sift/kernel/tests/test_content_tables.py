@@ -975,10 +975,18 @@ async def test_a_file_a_feature_gave_up_on_is_not_lacking_what_it_cannot_have(
     assert (await store.count_lacking([filed])).each == (2,), "with one, the given-up file is out"
     assert await store.count_lacking([filed], ticked=[True]) == Lacking(each=(2,), files=2)
 
-    # The read that comes before every product: a file the probe gave up on is not unread.
+    # The read that comes before every product: a file the probe gave up on is not unread, and
+    # nor is one with no copy on disk to read.
     video = next(media for media in ALLOWED_MEDIA if media.kind is Kind.VIDEO)
-    await store.upsert_asset(digest="unread", media=video, size_bytes=1)
+    unread, _ = await store.upsert_asset(digest="unread", media=video, size_bytes=1)
     unreadable, _ = await store.upsert_asset(digest="unreadable", media=video, size_bytes=1)
+    await store.upsert_asset(digest="placeless", media=video, size_bytes=1)
+    for one in (unread.id, unreadable.id):
+        await temp_db.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, status,"
+            " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'present', 1, 1)",
+            (new_id(), one, library_root.id, f"{one}.mp4", f"{one}.mp4"),
+        )
     await store.record_verdict(
         unreadable.id, VerdictProduct.PROBE, code="not_decodable", reason="z"
     )

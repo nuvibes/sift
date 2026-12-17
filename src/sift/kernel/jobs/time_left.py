@@ -7,6 +7,7 @@ import math
 import statistics
 from collections import deque
 from collections.abc import Hashable, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 #: Either side of the estimate: the range is the estimate over this to it times this.
@@ -29,6 +30,19 @@ TOLERANCE = 60.0
 ANY_KIND = ""
 
 Key = tuple[str, str]
+
+#: What made the job running now: each model it ran and on what (device and group size), so a
+#: price is never quoted over items made two ways. Set per job by the worker pool; a model run
+#: adds to it from any thread the job's context was copied to.
+MADE_WITH: ContextVar[set[str] | None] = ContextVar("made_with", default=None)
+
+
+def made_with(what: str) -> None:
+    """Note that the job running now ran `what` (a model, its device and its group size)."""
+    found = MADE_WITH.get()
+    if found is not None:
+        found.add(what)
+
 
 #: The words' steps (`frontend/src/lib/shell/when.ts`): up to how long, rounded out to how much.
 _STEPS = ((3600.0, 300), (21600.0, 3600), (172800.0, 10800), (math.inf, 86400))

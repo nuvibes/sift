@@ -27,6 +27,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.ml import child as ml_child
 from sift.kernel.ml import runtime, session
+from sift.kernel.ml.runtime import DEFAULT_DEVICE
 from sift.slices.faces import pipeline, prepare, service_weights, weights
 from sift.slices.faces import runner as faces_runner
 from sift.slices.faces import settings as face_settings
@@ -176,6 +177,10 @@ class FakeRecognizer:
 
     def embed(self, chip: np.ndarray) -> Description:
         return self._describe(chip)
+
+    async def describe(self, chips: Any) -> list[Description]:
+        """On a card: the file's faces in one ask, as the real one gives a file alone."""
+        return self.embed_many(chips) if len(chips) > 1 else [self._describe(c) for c in chips]
 
     def _describe(self, chip: np.ndarray) -> Description:
         self.calls += 1
@@ -330,7 +335,7 @@ async def service(
     built._detector = detector  # type: ignore[assignment]
     built._recognizer = recognizer  # type: ignore[assignment]
     built._loaded_family = "accurate"
-    built._loaded_device = "cpu"
+    built._loaded_device = DEFAULT_DEVICE
     return built
 
 

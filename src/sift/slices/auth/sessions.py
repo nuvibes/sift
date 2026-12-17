@@ -27,6 +27,7 @@ from sift.kernel.config import Settings
 from sift.kernel.front_door import Reach, came_from_outside, reach_of
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME, is_https
 from sift.kernel.log import security_event
+from sift.kernel.wire import reading_as_admin
 from sift.kernel.wiring import ACCESS, SETTINGS_HUB, part_of
 from sift.slices.auth.crypto import derive_csrf_token, hash_token, tokens_equal
 from sift.slices.auth.models import ViewerResponse
@@ -116,6 +117,8 @@ async def viewer_on(connection: HTTPConnection) -> SessionViewer:
     unlocked = await _hidden_open(connection, service, hash_token(token), viewer.id)
     # Which window and device made this request, for the writers that stamp it.
     enter_client(client_of(connection))
+    # Whether what an admin wrote about things goes out in this request's answers (`wire`).
+    reading_as_admin(viewer.is_admin)
     return SessionViewer(
         await _vault_view(connection, viewer, unlocked=unlocked), locked=resolved.locked
     )

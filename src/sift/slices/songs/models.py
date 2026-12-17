@@ -8,7 +8,7 @@ from pydantic import Field, field_validator
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.text import clean_name
-from sift.kernel.wire import Wire
+from sift.kernel.wire import AdminNote, Wire
 
 MAX_SONG_NAME = 200
 
@@ -43,7 +43,7 @@ class SongSummary(Wire):
     o_count: int = 0
     #: AcoustID's recording id, or None for a name from a Site's page or typed.
     recording_id: str | None = None
-    notes: str | None = None
+    notes: AdminNote = None
     created_at: int = 0
     favorite: bool = False
     rating: int | None = None

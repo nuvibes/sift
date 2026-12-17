@@ -86,7 +86,7 @@ _DERIVATIVES = point_read(
 #: When the model that answers a search by meaning read this file.
 _INDEXED = point_read(
     "history.indexed",
-    "SELECT indexed_at FROM semantic_indexed WHERE asset_id = ?",
+    "SELECT indexed_at, revision FROM semantic_indexed WHERE asset_id = ? ORDER BY indexed_at",
 )
 
 #: Appearances taken off the file altogether, and appearances set aside. Counted rather than listed,
@@ -406,8 +406,11 @@ async def _built_events(
             )
         )
     if "semantic_indexed" in here:
-        for row in await database.fetch_all(_INDEXED, (asset_id,)):
+        rows = await database.fetch_all(_INDEXED, (asset_id,))
+        for position, row in enumerate(rows):
             at = _seconds(row["indexed_at"]) or 0
+            # A second set of models beside the first: a library moving to newer ones.
+            again = position > 0 and row["revision"] != rows[0]["revision"]
             actor, actor_name, by = by_pressed(pressers.of(_INDEXED.name, at))
             events.append(
                 Event(
@@ -415,7 +418,7 @@ async def _built_events(
                     actor=actor,
                     actor_name=actor_name,
                     kind="ready",
-                    pieces=say.read_its_meaning(by=by),
+                    pieces=say.read_its_meaning(by=by, again=again),
                     routine=by is None,
                 )
             )

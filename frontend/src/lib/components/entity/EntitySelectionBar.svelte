@@ -49,7 +49,8 @@
 				pinned,
 				favorite,
 				handlers,
-				enrichBoxes
+				enrichBoxes,
+				count: selection.count
 			})
 		)
 	);

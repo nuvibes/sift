@@ -97,7 +97,7 @@ test('a tag can be hearted and rated, and it survives a reload', async ({ page }
 test('the two opinion orders are offered on a wall of tags', async ({ page }) => {
 	await page.goto('/tags');
 
-	const sort = page.getByRole('button', { name: /Sort by/ });
+	const sort = page.getByRole('combobox', { name: /Sort by/ });
 	await expect(sort).toBeEnabled();
 	await sort.click();
 

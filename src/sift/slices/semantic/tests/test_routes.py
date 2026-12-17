@@ -221,8 +221,8 @@ def test_status_names_which_models_and_device_are_chosen(client: TestClient) -> 
 
     body = client.get("/api/semantic/status").json()
 
-    assert body["family"] == "compact"
-    assert body["device"] == "cpu"
+    assert body["family"] == "standard"
+    assert body["device"] == "auto"
 
 
 # --- what it refuses to start ------------------------------------------------------------------
@@ -511,3 +511,78 @@ def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(
     assert withheld.status_code == invented.status_code == 200
     assert withheld.json() == invented.json()
     assert withheld.json() == {"tier": "matches", "items": []}
+
+
+# --- moving a library to the new models ------------------------------------------------------
+
+
+def on_compact(client: TestClient) -> None:
+    """A library made when `compact` was chosen: it reads that set until the switch."""
+    from sift.testing.library import write_rows
+
+    write_rows(
+        db_path(client), [("UPDATE semantic_set SET reading = 'compact', beside = NULL", ())]
+    )
+    from sift.kernel.wiring import part_of_app
+    from sift.slices.semantic.service import SERVICE
+
+    # Read once and kept by the running service, as only its own switch changes it.
+    part_of_app(client.app, SERVICE)._library_set = None  # type: ignore[arg-type]
+
+
+def test_a_guest_may_not_move_the_library_to_the_new_models(client: TestClient) -> None:
+    sign_in(client, "guest")
+
+    assert client.post("/api/semantic/switch").status_code == 403
+    assert client.post("/api/semantic/switch/now").status_code == 403
+    assert client.delete("/api/semantic/switch").status_code == 403
+
+
+def test_a_library_on_the_new_models_has_nothing_to_switch(client: TestClient) -> None:
+    sign_in(client, "admin")
+    switch_on(client)
+
+    assert client.get("/api/semantic/status").json()["switch"] is None
+    refused = client.post("/api/semantic/switch")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "There's nothing to switch \u2014 this library reads the new models already."
+    )
+    assert client.post("/api/semantic/switch/now").status_code == 409
+    assert client.delete("/api/semantic/switch").status_code == 409
+
+
+def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_press(
+    client: TestClient,
+) -> None:
+    from sift.slices.semantic.jobs import SEMANTIC_CLEAR, SEMANTIC_SWITCH
+
+    sign_in(client, "admin")
+    switch_on(client)
+    on_compact(client)
+
+    offered = client.get("/api/semantic/status").json()["switch"]
+    assert offered["reading"] == "compact" and offered["target"] == "standard"
+    assert offered["under_way"] is False
+    assert (offered["found_first_now"], offered["found_first_after"]) == (83.6, 91.4)
+    assert offered["download_bytes"] > 0
+    assert offered["running_jobs"] == 0
+    assert "same_top_ten" not in offered
+
+    begun = client.post("/api/semantic/switch")
+    assert begun.status_code == 200
+    again = client.post("/api/semantic/switch")
+    assert again.json()["job_id"] == begun.json()["job_id"]
+    going = client.get("/api/semantic/status").json()["switch"]
+    assert going["under_way"] is True and going["running_jobs"] > 0
+    assert SEMANTIC_SWITCH in registered_alone() and SEMANTIC_CLEAR in registered_alone()
+
+    stopped = client.delete("/api/semantic/switch")
+    assert stopped.status_code == 200
+    assert client.get("/api/semantic/status").json()["switch"]["under_way"] is False
+
+    client.post("/api/semantic/switch")
+    switched = client.post("/api/semantic/switch/now")
+    assert switched.status_code == 200
+    # No going back: a library on the new models has nothing beside to stop.
+    assert client.delete("/api/semantic/switch").status_code == 409

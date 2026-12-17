@@ -53,6 +53,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/users/{user_id}/invite"): Case(
         Policy.ADMIN, params={"user_id": A_GUEST_USER}
     ),
+    ("DELETE", "/api/auth/users/{user_id}/invite"): Case(
+        Policy.ADMIN, params={"user_id": A_GUEST_USER}
+    ),
     ("POST", "/api/auth/users/{user_id}/sign-out"): Case(
         Policy.ADMIN, params={"user_id": A_GUEST_USER}
     ),

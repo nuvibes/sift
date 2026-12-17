@@ -26,6 +26,7 @@ from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, priced, report_text
+from sift.testing.logs import uncached_log
 
 FAMILIES = {
     "scan": Family.SCAN,
@@ -41,6 +42,12 @@ FAMILIES = {
 def _a_run_ends_when_its_family_drains(monkeypatch: pytest.MonkeyPatch) -> None:
     """The run's own tests settle once; the batch's gap has tests of its own below."""
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _lines_reach_a_capture(monkeypatch: pytest.MonkeyPatch) -> None:
+    for module in (ledger_module,):
+        uncached_log(monkeypatch, module)
 
 
 @pytest.fixture
@@ -1673,3 +1680,42 @@ async def test_a_row_with_no_line_of_its_own_is_written_down_as_the_screen_says_
         ledger._rows[Family.SEMANTIC] = (ledger._rows[Family.SEMANTIC][0], at - 120)
         ledger.row(Family.SEMANTIC, reason=None, outstanding=0, running=0, **words, **counts)
     assert len(logs) == 1, "a row with no work is said once, when it changes"
+
+
+# --- prices made one way -----------------------------------------------------------------------
+
+
+def test_items_made_another_way_never_share_a_price_with_those_before(temp_db: Database) -> None:
+    """Faces on the GPU eight at a time, then on the processor one at a time, in the middle of a
+    pass: the price is the newest way's alone, quoted once enough of them were timed."""
+    # The prices are kept in memory: no table is read or written here.
+    ledger = Ledger(
+        temp_db, machine="a box", profile="abc123", version="0.1.0", families_of=FAMILIES
+    )
+    on_card = frozenset({"faces.recognizer@nvidiax8"})
+    on_cpu = frozenset({"faces.recognizer@cpux1"})
+    for _ in range(30):
+        ledger.finished("face_scan", duration_ms=100, ok=True, media_type="image", made=on_card)
+    assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.1)
+
+    for at in range(1, time_left.FEWEST_PRICED):
+        ledger.finished("face_scan", duration_ms=900, ok=True, media_type="image", made=on_cpu)
+        assert ("face_scan", "image") not in ledger.prices(), f"after {at} made the new way"
+    ledger.finished("face_scan", duration_ms=900, ok=True, media_type="image", made=on_cpu)
+    assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.9)
+    assert ledger.prices()[("face_scan", time_left.ANY_KIND)] == pytest.approx(0.9)
+
+    # Work that ran no model leaves the way it was priced as it was.
+    ledger.finished("face_scan", duration_ms=900, ok=True, media_type="image")
+    assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.9)
+
+
+def test_a_model_run_in_a_job_says_how_it_was_made() -> None:
+    made: set[str] = set()
+    token = time_left.MADE_WITH.set(made)
+    try:
+        time_left.made_with("faces.recognizer@nvidiax8")
+    finally:
+        time_left.MADE_WITH.reset(token)
+    time_left.made_with("outside any job")
+    assert made == {"faces.recognizer@nvidiax8"}

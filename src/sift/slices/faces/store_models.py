@@ -5,7 +5,7 @@ installed, and forgetting everything."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.db import Connection, Row, in_clause
@@ -194,6 +194,14 @@ class ModelsStore(PicturesStore):
         return await self._db.fetch_one(
             "SELECT * FROM face_packs WHERE name = ? COLLATE NOCASE", (name,)
         )
+
+    async def pack_names_of(self, pack_ids: Iterable[str]) -> list[str]:
+        """The names of these packs, in no particular order."""
+        wanted = sorted(set(pack_ids))
+        if not wanted:
+            return []
+        sql, params = in_clause("SELECT name FROM face_packs WHERE id IN (?*)", wanted)
+        return [str(row["name"]) for row in await self._db.fetch_all(sql, params)]
 
     async def record_pack(
         self,

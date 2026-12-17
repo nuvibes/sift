@@ -35,6 +35,7 @@ from sift.kernel.destination import resolve_destination
 from sift.kernel.ingress import NoDestination
 from sift.kernel.log import get_logger
 from sift.slices.swap import pieces, transfer
+from sift.slices.swap.diff import Reply
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
 from sift.slices.swap.frames import ProtocolError as ProtocolError
@@ -59,7 +60,7 @@ from sift.slices.swap.live import (
     _wanted_indexes,
 )
 from sift.slices.swap.manifest import Grouping, grouping
-from sift.slices.swap.models import Diff, Offer, OfferScreen, RefusedWhy
+from sift.slices.swap.models import Diff, Offer, OfferScreen, RefusedWhy, SwapRoom
 from sift.slices.swap.transfer import CHUNK_SIZE, MAX_RETRIES, RECORD_EVERY, RECORD_SECONDS
 
 log = get_logger(__name__)
@@ -83,6 +84,8 @@ class _Receiving(_Figures):
         #: The diff for an answer, held from the offer's arrival: what Take these sends, and what
         #: the offer screen weighs before it is pressed.
         self.answer: Answer | None = None
+        #: Offered keys asked for only so the other side cannot tell Hidden holds them.
+        self.let_go: frozenset[str] = frozenset()
         self.diff: Diff | None = None
         self.landing_session: LandingSession | None = None
         self.skipped: frozenset[int] = frozenset()
@@ -93,6 +96,8 @@ class _Receiving(_Figures):
         #: The files being received, by offer index, until each is verified or dropped; and the
         #: lock that lets one stream alone open a file's manifest.
         self.incoming: dict[int, _Incoming] = {}
+        #: What the files sent may add up to past their offered sizes, all told (`_charged`).
+        self.growth_left = 0
         self._opening: dict[int, asyncio.Lock] = {}
         #: Whether this side has said `done`: everything it wanted landed or failed.
         self.said_done = False
@@ -117,24 +122,13 @@ class _Receiving(_Figures):
         sent, and every wanted file received and landed; then `done` said. True once said;
         False when the session ended first."""
         live = self.live
-        # THE RECEIVER WAITS AT THE CODE until the offer arrives: the sender's They match
-        # releases it.
-        if not await live.until(self.offer_in):
+        # THE CODE FIRST, on this side too: an offer sent before both people have said it matches is
+        # neither read nor shown, or it would take the code's place on the screen.
+        if not await live.until(live.code_matched) or not await live.until(live.peer_matched):
             return False
-        try:
-            # THE OFFER IS A PEER'S, read through the offer's own strict shapes: a field nobody
-            # declared, a list past its cap or a person index pointing nowhere refuses it whole.
-            offer = Offer.model_validate(self.offer_in.result())
-        except ValidationError:
-            log.info("swap.lie", swap=live.short_id, what="offer")
-            await live.end(LOST)
+        if not await live.until(self.offer_in) or (read := await self._read_offer()) is None:
             return False
-        self.screen, answer = await live.owner.assess(offer)
-        self.answer = answer
-        self.offer = offer
-        self.groups = grouping(offer)
-        await live.owner.store.set_offered(live.id, len(offer.files), back=self.back)
-        await live.advance("offered")
+        offer, answer = read
         if not await live.until(self.taken):
             return False
         taken = self.taken.result()
@@ -149,6 +143,7 @@ class _Receiving(_Figures):
         self.skipped = taken.skipped
         self.wanted_set = set(self.wanted)
         self.wanted_bytes = sum(offer.files[n].size for n in self.wanted)
+        self.growth_left = swap_growth(self.wanted_bytes)
         self.landing_session = LandingSession(
             id=live.id,
             peer_device=str(live.peer),
@@ -189,6 +184,30 @@ class _Receiving(_Figures):
                 live.owner.watchdog_seconds,
             )
         return True
+
+    async def _read_offer(self) -> tuple[Offer, Answer] | None:
+        """The offer as it came, read and weighed for the offer screen; None, and the session
+        ended, when it is not an offer."""
+        live = self.live
+        try:
+            # THE OFFER IS A PEER'S, read through the offer's own strict shapes: a field nobody
+            # declared, a list past its cap or a person index pointing nowhere refuses it whole.
+            offer = Offer.model_validate(self.offer_in.result())
+        except ValidationError:
+            log.info("swap.lie", swap=live.short_id, what="offer")
+            await live.end(LOST)
+            return None
+        # Never None here: the peer is known from the moment the code was exchanged. "" holds
+        # nothing a swap landed, so an unknown peer only loses the landed-as matches.
+        self.screen, answer = await live.owner.assess(offer, live.peer or "")
+        self.answer = answer
+        # Asked for only so the other side cannot tell Hidden holds them (`diff.Reply`).
+        self.let_go = answer.let_go if isinstance(answer, Reply) else frozenset()
+        self.offer = offer
+        self.groups = grouping(offer)
+        await live.owner.store.set_offered(live.id, len(offer.files), back=self.back)
+        await live.advance("offered")
+        return offer, answer
 
     def check_resolved(self) -> None:
         if self.transferring and self.resolved:
@@ -293,15 +312,22 @@ class _Receiving(_Figures):
         await asyncio.to_thread(_remove, state.path)
         self.check_resolved()
 
-    async def _incoming_for(self, index: int, size: int, digest: str, once: bool) -> _Incoming:
+    async def _incoming_for(
+        self, index: int, size: int, digest: str, once: bool
+    ) -> _Incoming | None:
         """The file's one map of missing chunks, opened by the first stream to carry a share of
-        it: a resumed manifest, one adopted from an earlier swap, or a new one."""
+        it: a resumed manifest, one adopted from an earlier swap, or a new one. None for a file
+        checked or failed while this stream waited its turn: nothing is opened for it again."""
         async with self._opening.setdefault(index, asyncio.Lock()):
+            if index in self.verified or index in self.failed_files:
+                return None
             state = self.incoming.get(index)
             if state is not None:
                 if (state.size, state.digest, state.once) != (size, digest, once):
                     raise ProtocolError("a file header that disagrees with the one before")
                 return state
+            if self.offer is not None:
+                self._charged(size - self.offer.files[index].size)
             path, done = await self._manifest_for(self.key_of(index), size, digest, once)
             self.opened[index] = None
             count = transfer.chunk_count(size)
@@ -319,6 +345,15 @@ class _Receiving(_Figures):
             self.incoming[index] = state
             return state
 
+    def _charged(self, grown: int) -> None:
+        """A file larger than offered, charged to what the whole swap may grow by: each file may
+        grow by what a stream copy can need, but not every file of a large swap at once."""
+        if grown <= 0:
+            return
+        if grown > self.growth_left:
+            raise ProtocolError("files past what was offered, all told")
+        self.growth_left -= grown
+
     async def _receive_file(
         self, conn: Conn, index: int, header: Mapping[str, Any], worked: Callable[[], None]
     ) -> None:
@@ -332,6 +367,9 @@ class _Receiving(_Figures):
         named = header.get("chunks")
         share = None if named is None else set(_int_list(named, below=count))
         state = await self._incoming_for(index, size, digest, once)
+        if state is None:
+            await conn.send({"file_done": index} if index in self.verified else {"skip": index})
+            return
         key = self.key_of(index)
         # What this stream waits for and what it says it has come from one look at the map, so a
         # chunk another stream writes in between is acknowledged, never waited for twice.
@@ -356,20 +394,30 @@ class _Receiving(_Figures):
                 if await self._refused_again(conn, index, state, frame.index):
                     return
                 continue
-            await _on_disk(transfer.write_chunk, state.path, frame.index, frame.data)
-            if state.is_dropped():
-                # Failed on another stream while this chunk was written: nothing of it stays.
-                await asyncio.to_thread(_remove, state.path)
+            if not await self._put_chunk(state, frame):
                 await conn.send({"skip": index})
                 return
-            if frame.index in state.missing:
-                state.missing.discard(frame.index)
-                self.moved(len(frame.data))
             worked()
             remaining.discard(frame.index)
             await conn.send({"ack": frame.index, "file": index})
             self._record_beside(state, key)
         await self._conclude(conn, index, state)
+
+    async def _put_chunk(self, state: _Incoming, frame: Chunk) -> bool:
+        """Write a checked chunk, counted once, unless another stream wrote it meanwhile. False
+        when the file was dropped, on another stream, while it was written: nothing of it stays."""
+        async with state.writing:
+            wrote = frame.index in state.missing and not state.is_dropped()
+            if wrote:
+                await _on_disk(transfer.write_chunk, state.path, frame.index, frame.data)
+                if not state.is_dropped():
+                    state.missing.discard(frame.index)
+        if state.is_dropped():
+            await asyncio.to_thread(_remove, state.path)
+            return False
+        if wrote:
+            self.moved(len(frame.data))
+        return True
 
     def _record_beside(self, state: _Incoming, key: str) -> None:
         """The record, when due, beside the stream: a sync and a database write never sit ahead of
@@ -477,6 +525,34 @@ class _Receiving(_Figures):
             index, path, digest, _size = await self.landing.get()
             self.live.spawn(self._land_one(gate, index, path, digest), "land")
 
+    async def room_for(self, sizes: Sequence[int]) -> SwapRoom | None:
+        """The free space these files would need where they are staged and where they land, or
+        None with nothing to weigh or no folder to weigh it on (the landing refuses each file)."""
+        library = getattr(self.live.context, "library", None)
+        if not sizes or library is None:
+            return None
+        try:
+            destination = await resolve_destination(library, self.dest_folder_id)
+        except NoDestination:
+            return None
+        landed = Path(destination.root.abs_path)
+        if destination.rel_dir:
+            landed = landed / destination.rel_dir
+        at_once = max(1, await asyncio.to_thread(lanes.reads_at_once, landed))
+        room = await asyncio.to_thread(
+            transfer.room_for,
+            sizes,
+            staging=self.live.owner.staging,
+            landed=landed,
+            at_once=at_once,
+        )
+        return SwapRoom(
+            fits=room.fits,
+            needed=room.needed,
+            free=room.free,
+            folder=destination.root.name if room.landed else None,
+        )
+
     async def _landing_at_once(self) -> int:
         """The take-in's number for the destination's storage (`lanes.reads_at_once`); one where
         there is no destination to read it from, and the landing refuses each file anyway."""
@@ -524,6 +600,10 @@ class _Receiving(_Figures):
                 digest=digest,
                 checked=True,
             )
+            if offer.files[index].key in self.let_go:
+                # Already here, in Hidden: done, and the staged copy goes with the rest below.
+                self.done_files.add(index)
+                return
             async with self._first_of_each(offer.files[index].people):
                 # The landing counts the file on this row itself, in the transaction that files
                 # it (`store.count_landed_on`): a count written here as well would be a second.
@@ -571,6 +651,12 @@ async def _on_disk(write: Callable[..., None], *args: Any) -> None:
         raise
 
 
+def swap_growth(wanted_bytes: int) -> int:
+    """What the files of one swap may add up to past their offered sizes: one stream copy's
+    room, for the whole swap."""
+    return transfer.strip_limit(wanted_bytes) - wanted_bytes
+
+
 def _checked_header(header: Mapping[str, Any], offered: int) -> tuple[int, str, bool]:
     """A file header's size, digest and whether it is a `once` version, or a refusal."""
     size = header.get("size")
@@ -578,11 +664,11 @@ def _checked_header(header: Mapping[str, Any], offered: int) -> tuple[int, str, 
     once = "digest" not in header
     digest = header.get("version" if once else "digest")
     # A PEER SENDS NO MORE THAN IT OFFERED. The stripped file is the offered one less its
-    # metadata; a size past the offer's (with room for a container rewritten) is a lie.
+    # metadata; a size past what stripping it can make of it (a container rewritten) is a lie.
     if (
         not isinstance(size, int)
         or isinstance(size, bool)
-        or not 0 <= size <= offered + offered // 20 + (1 << 20)
+        or not 0 <= size <= transfer.strip_limit(offered)
         or header.get("chunk_size") != CHUNK_SIZE
         or not isinstance(digest, str)
         or len(digest) != 64

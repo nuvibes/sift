@@ -38,6 +38,14 @@ export interface EntityVerbHandlers {
 	/** One row folds into somebody picked next; several fold into one of themselves. */
 	merge?: (ids: string[]) => void;
 	remove?: (ids: string[]) => void;
+	/** Add to filter: onto the Files wall's filter, files with any of them or with `all` of them. */
+	filter?: EntityFilter;
+}
+
+interface EntityFilter {
+	add: (ids: string[], all: boolean) => void;
+	/** Whether a file can carry several of this kind, so "all of them" can find anything. */
+	several: boolean;
 }
 
 interface EntityVerbsContext {
@@ -63,6 +71,8 @@ interface EntityVerbsContext {
 	lastEnriched?: string;
 	/** The server's configured stash-boxes, for the Auto-enrich flyout; empty leaves a plain press. */
 	enrichBoxes?: readonly { word: string; name: string }[];
+	/** How many rows these verbs act on; "all of them" is offered from two. Absent is one. */
+	count?: number;
 	handlers: EntityVerbHandlers;
 }
 
@@ -76,6 +86,7 @@ type EntityVerbFamily = (context: EntityVerbsContext) => Verb[];
 export function entityVerbs(context: EntityVerbsContext): Verb[] {
 	// No Open: a card is a link, and a row could only repeat the click.
 	const families: EntityVerbFamily[] = [
+		filterVerbs,
 		renameVerbs,
 		placeVerbs,
 		ownVerbs,
@@ -86,6 +97,47 @@ export function entityVerbs(context: EntityVerbsContext): Verb[] {
 		deleteVerbs
 	];
 	return families.flatMap((family) => family(context));
+}
+
+/**
+ * Add to filter, everybody's: it only narrows what the asker sees. Files with any of them is the
+ * press; with all of them is the second row, from two picks, where a file can carry several.
+ */
+function filterVerbs({ count = 1, handlers }: EntityVerbsContext): Verb[] {
+	const filtering = handlers.filter;
+	if (!filtering) return [];
+	const anyOf = (ids: string[]) => filtering.add(ids, false);
+	if (!filtering.several || count < 2) {
+		return [
+			{
+				id: 'filter',
+				label: 'Add to filter',
+				icon: 'filter_alt',
+				group: 'open',
+				primary: true,
+				run: anyOf
+			}
+		];
+	}
+	return [
+		{
+			id: 'filter',
+			label: 'Add to filter',
+			icon: 'filter_alt',
+			group: 'open',
+			primary: true,
+			children: [
+				{ id: 'filter-any', label: 'Add any of them', icon: 'filter_alt', alone: true, run: anyOf },
+				{
+					id: 'filter-all',
+					label: 'Add all of them',
+					icon: 'filter_alt',
+					alone: true,
+					run: (ids) => filtering.add(ids, true)
+				}
+			]
+		}
+	];
 }
 
 /** Rename, an admin's: a name here is shared vocabulary. One at a time. */

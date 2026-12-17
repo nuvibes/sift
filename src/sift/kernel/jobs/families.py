@@ -112,6 +112,7 @@ BACKGROUND: frozenset[str] = frozenset(
         "face_floor",
         "face_whole_picture",
         "semantic_whole_picture",
+        "semantic_clear",
         "stash_arrived",
         "stash_box_creator_picture",
         "stash_box_link_invented",

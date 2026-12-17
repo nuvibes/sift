@@ -142,6 +142,7 @@
     "performance.step_back_share",
     "performance.step_back_while_busy",
     "performance.step_back_while_used",
+    "performance.suggest_models",
     "performance.worker_count"
   ],
   "playback": [
@@ -192,9 +193,9 @@
     "semantic.device",
     "semantic.enabled",
     "semantic.forget",
-    "semantic.model",
     "semantic.models",
-    "semantic.more"
+    "semantic.more",
+    "semantic.switch"
   ],
   "shortcuts": [
     "shortcuts.keys"
@@ -317,6 +318,7 @@
     "updates.download_tools.yt-dlp",
     "updates.license",
     "updates.notice",
+    "updates.swap_partners",
     "updates.swaps",
     "updates.version"
   ],

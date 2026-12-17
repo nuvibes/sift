@@ -305,6 +305,49 @@ class AcceleratorView(Wire):
     """The download in flight, when there is one, so the screen can follow it."""
 
 
+class ModelPieceView(Wire):
+    """One feature's part of the press that downloads every model."""
+
+    key: str
+    """The feature's settings section, for a link to it."""
+    feature: str
+    purpose: str
+    """What it is for, in a line."""
+    download_bytes: int
+    installed: bool
+    """Every file of the press is on this device."""
+    note: str
+    """What a person has to know before pressing, such as a licence that limits use; or empty."""
+    runs_on: str
+    """What the feature's device setting settles on here: `CPU`, or `GPU: <the card's name>`.
+    Where the GPU support is not here yet, that is the CPU, which is the truth until it is."""
+
+
+class GpuPieceView(Wire):
+    """The GPU support the press would take, where a card needs it."""
+
+    card: str
+    download_bytes: int
+    available: bool
+    """False where this version of Sift cannot fetch it yet; the press then leaves it out."""
+
+
+class ModelsOfferView(Wire):
+    """The press that downloads every model, as Browse suggests it and Settings keeps it."""
+
+    suggested: bool
+    """Whether Browse shows the suggestion: not put off, and no model on this device yet."""
+    pieces: list[ModelPieceView]
+    gpu: GpuPieceView | None
+    missing_bytes: int
+    """What a press would still download, the GPU support included where it is available."""
+    job_id: str | None
+    """The newest press, running or ended, so a screen can follow it or say how it ended."""
+    running: bool
+    fell_back: list[str]
+    """A sentence for each feature whose GPU stopped working, so it runs on the CPU now."""
+
+
 class AcceleratorTestView(Wire):
     """What happened when the card was actually asked to run a model."""
 

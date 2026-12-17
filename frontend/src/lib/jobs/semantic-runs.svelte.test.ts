@@ -55,6 +55,7 @@ function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 		described_by_another_model: 0,
 		problem: null,
 		installed: [],
+		switch: null,
 		...overrides
 	};
 }

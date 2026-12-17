@@ -10,6 +10,7 @@ import {
 	historyOfPhotoSet,
 	historyOfSite,
 	historyOfTag,
+	undoAt,
 	undoHistoryEvent
 } from '$lib/api/history';
 import type { HistoryEvent } from '$lib/components/common/history';
@@ -112,6 +113,22 @@ describe('taking an event back', () => {
 		await undoHistoryEvent(event({ kind: 'decided', undo: { kind: 'decision', id: 'd1' } }));
 
 		expect(mocked.post).toHaveBeenCalledWith('/workbench/decisions/d1/undo', {});
+	});
+
+	it('and a rename of a tag or a change to a Photo Set through its own slice', async () => {
+		await undoHistoryEvent(event({ undo: { kind: 'tag_rename', id: 'r1' } }));
+		await undoHistoryEvent(event({ undo: { kind: 'photo_set_change', id: 'r2' } }));
+
+		expect(mocked.post).toHaveBeenCalledWith('/tags/renames/r1/undo', {});
+		expect(mocked.post).toHaveBeenCalledWith('/photo-sets/changes/r2/undo', {});
+	});
+
+	it("hands on a Photo Set's words for what it could not put back", async () => {
+		const said =
+			'Put 1 of the 2 files back. The others were deleted since, or are in the set already.';
+		mocked.post.mockResolvedValueOnce({ put_back: 1, of: 2, said });
+
+		expect(await undoAt({ kind: 'photo_set_change', id: 'p1' })).toBe(said);
 	});
 
 	it('does nothing at all for an event with no door', async () => {

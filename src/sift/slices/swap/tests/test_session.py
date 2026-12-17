@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
+import sys
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Callable
@@ -34,6 +35,7 @@ from sift.slices.swap import session as swap
 from sift.slices.swap import token as token_module
 from sift.slices.swap.device import Device, device_id_of, public_bytes
 from sift.slices.swap.frames import encode_chunk, encode_json
+from sift.slices.swap.handshake import GuestJoining, HostJoining, Joined
 from sift.slices.swap.models import Chosen, Diff, Offer, OfferedFile, OfferScreen
 from sift.slices.swap.session import (
     Chunk,
@@ -43,9 +45,6 @@ from sift.slices.swap.session import (
     SwapSessions,
     Taken,
     Watchdog,
-    code_of,
-    hello,
-    read_hello,
 )
 from sift.slices.swap.store import SessionRow, SessionStore
 from sift.slices.swap.token import parse
@@ -58,6 +57,41 @@ _ADDRESS, _PORT = "8.8.4.4", 40000
 def _device() -> Device:
     key = Ed25519PrivateKey.generate()
     return Device(device_id_of(public_bytes(key.public_key())), key)
+
+
+async def _joined_by_hand(
+    port: int, secret: bytes, me: Device | None = None, **says: int
+) -> Joined:
+    """The joining exchange written by hand, a guest's side, on a connection of its own."""
+    joining = GuestJoining(me or _device(), secret, says)
+    conn = Conn(*await lock.dial("127.0.0.1", port, None, lock.client_context(secret)))
+    try:
+        await conn.send(joining.opening())
+        answer = await conn.read(WITHIN)
+        assert isinstance(answer, dict), answer
+        await conn.send(joining.reveal(answer))
+        final = await conn.read(WITHIN)
+        assert isinstance(final, dict), final
+        return joining.finish(final)
+    finally:
+        conn.close()
+
+
+async def _session_conn(port: int, joined: Joined) -> Conn:
+    """A connection locked by the session's key, as every one after the joining is."""
+    context = lock.client_context(joined.key, lock.SESSION)
+    return Conn(*await lock.dial("127.0.0.1", port, None, context))
+
+
+async def _join_host(
+    port: int, secret: bytes, me: Device | None = None, **says: int
+) -> tuple[Conn, Joined]:
+    """A guest written by hand joined to a real host: the joining exchange, then the control."""
+    joined = await _joined_by_hand(port, secret, me, **says)
+    control = await _session_conn(port, joined)
+    await control.send({"control": joined.peer.session})
+    assert await control.read(WITHIN) == {"joined": joined.peer.session}
+    return control, joined
 
 
 # --- frames, the hello, the code ---------------------------------------------------------------
@@ -101,47 +135,6 @@ async def test_a_frame_of_no_kind_or_past_the_cap_is_refused() -> None:
 
 
 @pytest.mark.unit
-def test_a_hello_proves_its_device_for_this_session_only() -> None:
-    me = _device()
-    secret, nonce = os.urandom(32), os.urandom(32)
-    frame = hello(me, "guest", secret, nonce)
-    peer = read_hello(frame, "guest", secret)
-    assert (peer.device, peer.nonce) == (me.id, nonce)
-    assert peer.model is None
-    # The face model a guest names is read when it is a name, and nothing else is.
-    assert read_hello({**frame, "model": "buffalo_l"}, "guest", secret).model == "buffalo_l"
-    for odd in ("", 7, "x" * 500):
-        assert read_hello({**frame, "model": odd}, "guest", secret).model is None
-    # That it takes a person's confirmed count, read only from the one word that says so.
-    assert read_hello({**frame, "counts": 1}, "guest", secret).counts is True
-    assert peer.counts is False
-    # Another session's secret, the other side's role, another device's id: all refused.
-    cases: list[tuple[dict[str, Any], str, bytes]] = [
-        (frame, "guest", os.urandom(32)),
-        (frame, "host", secret),
-        ({**frame, "device": _device().id}, "guest", secret),
-        ({**frame, "v": 2}, "guest", secret),
-    ]
-    for sent, role, key in cases:
-        with pytest.raises(ProtocolError):
-            read_hello(sent, role, key)
-
-
-@pytest.mark.unit
-def test_both_sides_compute_one_code_and_every_input_moves_it() -> None:
-    secret = os.urandom(32)
-    host, guest = _device().id, _device().id
-    host_nonce, guest_nonce = os.urandom(32), os.urandom(32)
-    code = code_of(secret, host, guest, host_nonce, guest_nonce)
-    assert len(code) == 6 and code.isalnum() and code.upper() == code
-    assert code == code_of(secret, host, guest, host_nonce, guest_nonce)
-    assert code != code_of(os.urandom(32), host, guest, host_nonce, guest_nonce)
-    assert code != code_of(secret, guest, host, host_nonce, guest_nonce)
-    assert code != code_of(secret, host, guest, os.urandom(32), guest_nonce)
-    assert code != code_of(secret, host, guest, host_nonce, os.urandom(32))
-
-
-@pytest.mark.unit
 def test_the_watchdog_bites_at_ten_seconds() -> None:
     now = [100.0]
     dog = Watchdog(clock=lambda: now[0])
@@ -153,6 +146,120 @@ def test_the_watchdog_bites_at_ten_seconds() -> None:
     assert not dog.silent()
     now[0] += 0.1
     assert dog.silent()
+
+
+@pytest.mark.unit
+def test_a_side_landing_keeps_the_session_alive_only_up_to_its_own_ceiling() -> None:
+    """Pings are no work; `busy` is, up to `busy_most` past the last frame that moved something;
+    a frame that moves something starts the count again. Busy says nothing of silence."""
+    now = [0.0]
+    dog = Watchdog(clock=lambda: now[0], busy_most=100.0)
+    now[0] = 50.0
+    dog.pinged()
+    assert dog.idle(50.0), "a ping is no work"
+    dog.busy()
+    assert not dog.idle(1.0)
+    now[0] = 50.5
+    assert dog.idle(0.5)
+    for at in (90.0, 140.0):
+        now[0] = at
+        dog.busy()
+    # Busy at 140 counts only up to 100 past the last that moved (0): idle since 100.
+    assert dog.idle(40.0) and not dog.idle(40.1)
+    assert dog.silent(), "busy alone is not heard"
+    dog.heard()
+    now[0] = 145.0
+    dog.busy()
+    assert not dog.idle(0.5) and not dog.silent()
+
+
+@pytest.mark.unit
+async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None:
+    """The ping says busy while this side has every file and is landing them; heard, a busy
+    is a ping that counts as work."""
+    from sift.slices.swap.live import _Live
+
+    receiving = SimpleNamespace(all_resolved=asyncio.get_running_loop().create_future())
+    receiving.said_done = False
+    fake = SimpleNamespace(receiving_half=lambda: receiving)
+    assert not _Live.landing_now(fake)  # type: ignore[arg-type]
+    receiving.all_resolved.set_result(None)
+    assert _Live.landing_now(fake)  # type: ignore[arg-type]
+    receiving.said_done = True
+    assert not _Live.landing_now(fake)  # type: ignore[arg-type]
+    assert not _Live.landing_now(SimpleNamespace(receiving_half=lambda: None))  # type: ignore[arg-type]
+
+    sent: list[dict[str, int]] = []
+    busy = [True]
+    two = asyncio.Event()
+
+    async def send(frame: dict[str, int]) -> None:
+        sent.append(frame)
+        busy[0] = False
+        if len(sent) >= 2:
+            two.set()
+
+    pinger = SimpleNamespace(owner=SimpleNamespace(ping_seconds=0.001), landing_now=lambda: busy[0])
+    task = asyncio.create_task(_Live.ping(pinger, SimpleNamespace(send=send)))  # type: ignore[arg-type]
+    await asyncio.wait_for(two.wait(), 5)
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+    assert sent[:2] == [{"busy": 1}, {"ping": 1}]
+
+    said = iter([{"busy": 1}, {"ping": 1}])
+    calls: list[str] = []
+    dog = SimpleNamespace(
+        pinged=lambda: calls.append("pinged"),
+        busy=lambda: calls.append("busy"),
+        heard=lambda: calls.append("heard"),
+    )
+
+    async def read() -> dict[str, int]:
+        try:
+            return next(said)
+        except StopIteration:
+            raise frames.ProtocolError("done") from None
+
+    async def end(*_args: object, **_kwargs: object) -> None:
+        calls.append("end")
+
+    listener = SimpleNamespace(watchdog=dog, end=end)
+    await _Live.listen(listener, SimpleNamespace(read=read))  # type: ignore[arg-type]
+    assert calls == ["pinged", "busy", "pinged", "end"]
+
+
+@pytest.mark.unit
+async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
+    """A side landing a large swap waits on nobody's frames: its own landing counts as work, so
+    its idle limit is not spent while it lands."""
+    from sift.slices.swap.live import _Live
+
+    now = [0.0]
+    ended: list[str] = []
+    landing = [True]
+
+    async def end(reason: str, **_kwargs: object) -> None:
+        ended.append(reason)
+
+    side = SimpleNamespace(
+        armed=False,
+        watchdog=Watchdog(seconds=0.4, clock=lambda: now[0]),
+        landing_now=lambda: landing[0],
+        waiting_on_them=lambda: True,
+        owner=SimpleNamespace(idle_seconds=5.0),
+        short_id="S",
+        end=end,
+    )
+    task = asyncio.create_task(_Live.watch(side))  # type: ignore[arg-type]
+    for _ in range(4):
+        now[0] += 3.0
+        await asyncio.sleep(0.12)
+    assert ended == [], "twelve seconds of landing, idle limit five"
+    landing[0] = False
+    now[0] += 6.0
+    await asyncio.wait_for(task, 2)
+    assert ended == [swap.LOST]
 
 
 @pytest.mark.unit
@@ -402,14 +509,10 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
         assert hoster.target is not None
         secret = started.token.secret
 
-        me, nonce = _device(), os.urandom(32)
-        conn = Conn(*await lock.dial("127.0.0.1", hoster.target, None, secret))
-        await conn.send(hello(me, "guest", secret, nonce))
-        answer = await conn.read(WITHIN)
-        assert isinstance(answer, dict)
-        peer = read_hello(answer, "host", secret)
-        assert peer.device == started.token.host_device
-        mine = code_of(secret, peer.device, me.id, peer.nonce, nonce)
+        me = _device()
+        conn, joined = await _join_host(hoster.target, secret, me)
+        assert joined.peer.device == started.token.host_device
+        mine = joined.code
         await _until(
             lambda: (
                 (
@@ -425,11 +528,9 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
         row = await host.row(started.session_id)
         assert row is not None and (row.state, row.peer_device) == ("connected", me.id)
 
-        # ONE USE: the same token again, from anybody, is refused.
-        again = Conn(*await lock.dial("127.0.0.1", hoster.target, None, secret))
-        await again.send(hello(_device(), "guest", secret, os.urandom(32)))
-        assert await again.read(WITHIN) == {"refused": "used"}
-        again.close()
+        # ONE USE: the token's secret opens nothing once the two have joined, for anybody.
+        with pytest.raises(lock.LockFailed):
+            await lock.dial("127.0.0.1", hoster.target, None, lock.client_context(secret))
 
         await host.answer_code(started.session_id, False)
         assert (await _read_until(conn, "end"))["end"] == "refused"
@@ -469,9 +570,7 @@ async def test_a_silent_guest_cuts_the_session_off_until_the_token_runs_out(
         task = asyncio.create_task(host.run(context))  # type: ignore[arg-type]
         assert hoster.target is not None
         secret = started.token.secret
-        conn = Conn(*await lock.dial("127.0.0.1", hoster.target, None, secret))
-        await conn.send(hello(_device(), "guest", secret, os.urandom(32)))
-        await conn.read(WITHIN)
+        conn, _joined = await _join_host(hoster.target, secret)
         loop = asyncio.get_running_loop()
         began = loop.time()
         # And now nothing: no ping, no answer, the connection left open.
@@ -560,7 +659,7 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
     async def path_of(viewer: object, key: str) -> Path:
         return sources / {"key-a": "a.bin", "key-b": "b.bin"}[key]
 
-    async def assess(arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         assert arrived == offer
         return OfferScreen(layout="rows"), lambda taken: Diff(
             wanted=[one.key for one in arrived.files], people={}
@@ -629,6 +728,7 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
         await _until(lambda: all(codes()))
         assert codes()[0] == codes()[1]
         await host.answer_code(started.session_id, True)
+        await guest.answer_code(joined, True)
         await _until(
             lambda: (guest.facts(joined) or swap.LiveFacts(None, None, 0, 0, None, None, 0)).screen
         )
@@ -715,35 +815,60 @@ def test_this_side_refuses_to_send_what_it_could_not_read_back(
         ((_json_frame({"part": 0, "of": 1, "text": "{}"}),), "with no count"),
         (
             (
-                _json_frame({"part": 0, "of": 2, "text": "{"}),
+                _json_frame({"part": 0, "of": 2, "text": "{ab "}),
                 _json_frame({"part": 2, "of": 2, "text": "}"}),
             ),
             "out of order",
         ),
         ((_json_frame({"part": 0, "of": 2, "text": 5}),), "with no text"),
         (
-            (_json_frame({"part": 0, "of": 2, "text": "{"}), encode_chunk(0, 0, b"x")),
+            (_json_frame({"part": 0, "of": 2, "text": "{ab "}), encode_chunk(0, 0, b"x")),
             "a chunk inside a message",
         ),
         (
             (
                 _json_frame({"part": 0, "of": 2, "text": "{not"}),
-                _json_frame({"part": 1, "of": 2, "text": " json"}),
+                _json_frame({"part": 1, "of": 2, "text": " js"}),
             ),
             "isn't JSON",
         ),
         (
             (
-                _json_frame({"part": 0, "of": 2, "text": "[1,"}),
+                _json_frame({"part": 0, "of": 2, "text": "[1, "}),
                 _json_frame({"part": 1, "of": 2, "text": "2]"}),
             ),
             "isn't an object",
         ),
+        # A part short of full but the last, or a last part longer than one, is refused: so a
+        # message comes in as few parts as it can, and many tiny parts cost nothing to refuse.
+        (
+            (
+                _json_frame({"part": 0, "of": 3, "text": "{a"}),
+                _json_frame({"part": 1, "of": 3, "text": "bcd "}),
+            ),
+            "part of the wrong length",
+        ),
+        (
+            (
+                _json_frame({"part": 0, "of": 2, "text": "{ab "}),
+                _json_frame({"part": 1, "of": 2, "text": "cd}  "}),
+            ),
+            "last part of the wrong length",
+        ),
+        # Nested past what Python reads is a lie, never a crash.
+        (
+            (
+                _json_frame({"part": 0, "of": 2, "text": "[[[["}),
+                _json_frame({"part": 1, "of": 2, "text": "[" * 4}),
+            ),
+            "isn't JSON",
+        ),
     ],
 )
 async def test_a_frame_a_peer_may_not_send_is_refused(
-    frames: tuple[bytes, ...], words: str
+    frames: tuple[bytes, ...], words: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(sys.modules["sift.slices.swap.frames"], "PART_TEXT", 4)
     conn = Conn(_Pipe(*frames).reader, None)  # type: ignore[arg-type]
     with pytest.raises(ProtocolError, match=words):
         await conn.read()
@@ -754,41 +879,54 @@ async def test_a_message_in_parts_past_the_cap_is_refused_before_it_is_joined(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(frames, "MESSAGE_CAP", 10_000)
-    part = "x" * 6_000
+    monkeypatch.setattr(frames, "PART_TEXT", 4_000)
+    part = "x" * 4_000
+    # Three full parts are more than the cap can hold: refused on the first, before any other
+    # is read.
     conn = Conn(
+        _Pipe(_json_frame({"part": 0, "of": 4, "text": part})).reader,
+        None,  # type: ignore[arg-type]
+    )
+    with pytest.raises(ProtocolError, match="past the cap"):
+        await conn.read()
+    joined = Conn(
         _Pipe(
-            _json_frame({"part": 0, "of": 3, "text": part}),
+            _json_frame({"part": 0, "of": 3, "text": '{"a":"' + "x" * 3_994}),
             _json_frame({"part": 1, "of": 3, "text": part}),
+            _json_frame({"part": 2, "of": 3, "text": '"}'}),
         ).reader,
         None,  # type: ignore[arg-type]
     )
+    assert await joined.read() == {"a": "x" * 7_994}
 
-    with pytest.raises(ProtocolError, match="past the cap"):
+
+@pytest.mark.unit
+async def test_many_small_parts_are_refused_on_the_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cost a peer can make: forty thousand tiny parts were sixteen seconds of joining once.
+    Every part but the last is full now, so the first short one ends it."""
+    pieces = [_json_frame({"part": n, "of": 40_000, "text": "x"}) for n in range(40_000)]
+    conn = Conn(_Pipe(*pieces).reader, None)  # type: ignore[arg-type]
+    began = time.monotonic()
+    with pytest.raises(ProtocolError):
         await conn.read()
+    assert time.monotonic() - began < 1.0
 
 
 @pytest.mark.unit
-def test_a_hello_is_made_only_as_a_side_with_a_whole_nonce() -> None:
-    me = _device()
-    secret = os.urandom(32)
-    with pytest.raises(ValueError, match="host or the guest"):
-        hello(me, "watcher", secret, os.urandom(32))
-    with pytest.raises(ValueError, match="host or the guest"):
-        hello(me, "guest", secret, os.urandom(31))
-
-
-@pytest.mark.unit
-def test_a_hello_whose_fields_are_not_hex_of_their_length_is_refused() -> None:
-    me = _device()
-    secret, nonce = os.urandom(32), os.urandom(32)
-    frame = hello(me, "guest", secret, nonce)
-    for broken, words in (
-        ({**frame, "nonce": "ab"}, "wrong length"),
-        ({**frame, "key": 5}, "wrong length"),
-        ({**frame, "sig": "zz" * 64}, "isn't hex"),
-    ):
+async def test_before_the_code_a_connection_takes_one_small_message_at_a_time() -> None:
+    small = frames.SMALL_CAP
+    cases = [
+        (_json_frame({"text": "x" * small}), "before the code"),
+        (encode_chunk(0, 0, b"x"), "a chunk before the code"),
+        (_json_frame({"part": 0, "of": 2, "text": "x"}), "in parts before the code"),
+    ]
+    for frame, words in cases:
+        conn = Conn(_Pipe(frame).reader, None, small=True)  # type: ignore[arg-type]
         with pytest.raises(ProtocolError, match=words):
-            read_hello(broken, "guest", secret)
+            await conn.read()
+    opened = Conn(_Pipe(_json_frame({"text": "x" * small})).reader, None, small=True)  # type: ignore[arg-type]
+    opened.open_up()
+    assert await opened.read() == {"text": "x" * small}
 
 
 # --- the presses and the task, with nobody on the other end -------------------------------------
@@ -1349,6 +1487,7 @@ class _HostRig:
     session: str | None = None
     pinger: asyncio.Task[None] | None = None
     opened: list[Conn] = field(default_factory=list)
+    joined: Joined | None = None
 
     @property
     def id(self) -> str:
@@ -1367,31 +1506,49 @@ class _HostRig:
     def stripped(self) -> list[Path]:
         return sorted(self.workspace.glob("*.strip")) if self.workspace.exists() else []
 
-    async def dial(self, secret: bytes | None = None) -> Conn:
-        assert self.hoster.target is not None
-        locked = await lock.dial(
-            "127.0.0.1", self.hoster.target, None, secret or self.started.token.secret
-        )
-        conn = Conn(*locked)
+    async def dial(self, key: bytes | None = None) -> Conn:
+        """A connection locked by the session's key (or `key`), as every one after joining is."""
+        assert self.hoster.target is not None and self.joined is not None
+        context = lock.client_context(key or self.joined.key, lock.SESSION)
+        conn = Conn(*await lock.dial("127.0.0.1", self.hoster.target, None, context))
         self.opened.append(conn)
         return conn
 
-    async def join(self) -> Conn:
-        """A guest's hello, the host's answer, and the code on the host's screen."""
-        conn = await self.dial()
-        secret = self.started.token.secret
-        await conn.send(hello(_device(), "guest", secret, os.urandom(32)))
-        answer = await conn.read(WITHIN)
-        assert isinstance(answer, dict)
-        self.session = read_hello(answer, "host", secret).session
+    async def dial_joining(self, secret: bytes | None = None) -> Conn:
+        """A connection locked by the token's secret (or `secret`): the joining one."""
+        assert self.hoster.target is not None
+        context = lock.client_context(secret or self.started.token.secret)
+        conn = Conn(*await lock.dial("127.0.0.1", self.hoster.target, None, context))
+        self.opened.append(conn)
+        return conn
+
+    async def join(self, me: Device | None = None, **says: int) -> Conn:
+        """The joining exchange, the control, and the code on the host's screen."""
+        assert self.hoster.target is not None
+        conn, self.joined = await _join_host(
+            self.hoster.target, self.started.token.secret, me, **says
+        )
+        self.session = self.joined.peer.session
+        self.opened.append(conn)
         self.control = conn
         self.pinger = asyncio.create_task(_keep_pinging(conn))
         await _until(self.code)
         return conn
 
+    async def rejoin(self) -> Conn:
+        """The same guest joining again after a cut, under the session's key, having said the
+        code matched."""
+        conn = await self.dial()
+        await conn.send({"control": self.session, "matched": 1})
+        assert await conn.read(WITHIN) == {"joined": self.id}
+        self.control = conn
+        self.pinger = asyncio.create_task(_keep_pinging(conn))
+        return conn
+
     async def offer(self) -> dict[str, Any]:
-        """They match, and the offer it releases."""
+        """They match on both sides, and the offer it releases."""
         assert self.control is not None
+        await self.control.send({"matched": 1})
         await self.sessions.answer_code(self.id, True)
         offer: dict[str, Any] = (await _read_until(self.control, "offer"))["offer"]
         return offer
@@ -1517,6 +1674,8 @@ class _GuestRig:
     context: _Context
     #: The secret the host's listener locks with. Changed, it refuses every dial after.
     lock_with: list[bytes]
+    #: The session's key, once the joining exchange gives it.
+    session_key: list[bytes]
     landed: dict[str, bytes] = field(default_factory=dict)
     task: asyncio.Task[None] | None = None
     pinger: asyncio.Task[None] | None = None
@@ -1534,31 +1693,47 @@ class _GuestRig:
     async def conn(self) -> Conn:
         return await asyncio.wait_for(self.accepted.get(), 5)
 
-    async def answer_hello(
-        self, conn: Conn, *, device: Device | None = None, secret: bytes | None = None
-    ) -> None:
-        first = await conn.read(WITHIN)
-        assert isinstance(first, dict)
-        read_hello(first, "guest", self.secret)
-        await conn.send(
-            hello(
-                device or self.host,
-                "host",
-                secret or self.secret,
-                os.urandom(32),
-                session=_HOST_SESSION,
-            )
-        )
+    async def answer_joining(
+        self, conn: Conn, *, device: Device | None = None, **says: int
+    ) -> Joined:
+        """The host's half of the joining exchange, on the connection it came on."""
+        joining = HostJoining(device or self.host, self.secret, says, _HOST_SESSION)
+        opening = await conn.read(WITHIN)
+        assert isinstance(opening, dict)
+        await conn.send(joining.answer(opening))
+        reveal = await conn.read(WITHIN)
+        assert isinstance(reveal, dict)
+        final, joined = joining.check(reveal)
+        self.session_key[:] = [joined.key]
+        await conn.send(final)
+        return joined
 
-    async def connected(self) -> Conn:
-        """The guest's hello answered, and the code on the guest's screen."""
+    async def control_from(self, conn: Conn) -> dict[str, Any]:
+        """A control connection's first frame, answered as joined."""
+        first = await conn.read(WITHIN)
+        assert isinstance(first, dict) and first.get("control") == _HOST_SESSION, first
+        await conn.send({"joined": _HOST_SESSION})
+        return first
+
+    async def connected(self, **says: Any) -> Conn:
+        """The joining exchange answered, the control taken, the host's They match said, and the
+        code on the guest's screen."""
+        await self.answer_joining(await self.conn(), **says)
         conn = await self.conn()
-        await self.answer_hello(conn)
+        await self.control_from(conn)
+        await conn.send({"matched": 1})
         self.pinger = asyncio.create_task(_keep_pinging(conn))
         await _until(lambda: (facts := self.sessions.facts(self.id)) is not None and facts.code)
         return conn
 
+    async def matched(self) -> None:
+        """The guest's own They match, in a swap only to it."""
+        live = self.sessions.live(self.id)
+        if live is not None and not live.code_matched.done():
+            await self.sessions.answer_code(self.id, True)
+
     async def offer_to(self, control: Conn) -> None:
+        await self.matched()
         await control.send({"offer": self.offer.model_dump(mode="json")})
         await _until(lambda: (facts := self.sessions.facts(self.id)) is not None and facts.screen)
 
@@ -1617,10 +1792,21 @@ async def _guest_rig(
     every: list[Conn] = []
     closing = asyncio.Event()
     lock_with = [secret]
+    session_key: list[bytes] = []
+
+    def key_for(identity: str | None) -> bytes | None:
+        if identity == lock.JOIN:
+            return lock_with[0]
+        if identity == lock.SESSION and session_key:
+            # A listener told to lock with another secret refuses the session's key too.
+            return session_key[0] if lock_with[0] == secret else lock_with[0]
+        return None
+
+    tls = lock.server_context(key_for)
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            locked = await lock.accept(reader, writer, lock_with[0])
+            locked = await lock.accept(reader, writer, tls)
         except lock.LockFailed:
             return
         conn = Conn(*locked)
@@ -1635,7 +1821,7 @@ async def _guest_rig(
     await proxy.start()
     rig: _GuestRig | None = None
 
-    async def assess(arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         def everything(taken: Taken) -> Diff:
             return Diff(wanted=[one.key for one in arrived.files], people={})
 
@@ -1669,9 +1855,17 @@ async def _guest_rig(
             accepted,
             _Context(joined, tmp_path / "gw"),
             lock_with,
+            session_key,
         )
         if run:
             rig.task = asyncio.create_task(sessions.run(rig.context))  # type: ignore[arg-type]
+        else:
+            # Never driven, so never joined: given a session's key as if it had, for any dial
+            # a test has it make.
+            key = os.urandom(32)
+            session_key[:] = [key]
+            rig.live.session_key = key
+            rig.live._session_tls = lock.client_context(key, lock.SESSION)
         yield rig
     finally:
         if rig is not None:

@@ -7,7 +7,7 @@ from pydantic import Field
 
 from sift.kernel.access import AssetView, GrantMark
 from sift.kernel.jobs.failure_words import why_left_out
-from sift.kernel.wire import FacetCounts, HistoryEvent, UndoPoint, Wire
+from sift.kernel.wire import AdminNote, FacetCounts, HistoryEvent, UndoPoint, Wire
 
 
 class FacetColumns(Wire):
@@ -104,7 +104,7 @@ class AssetDetail(AssetSummary):
     download_url: str | None = None
     #: Not `added_at`, since an old clip can be fetched last night.
     release_date: str | None = None
-    details: str | None = None
+    details: AdminNote = None
     production_date: str | None = None
     site_code: str | None = None
     music: str | None = None

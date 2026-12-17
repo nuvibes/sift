@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What a Photo Set's History needs to take an act back that the act's own line cannot carry.
+
+Admin-only by where it lives: no History line is worded from these rows, so the details typed on a
+set before an edit never reach a guest. A row goes with its act, its set, or its file."""
+
+from __future__ import annotations
+
+from sift.kernel.db import Connection, register_schema_initializer
+
+UNDO_COMPONENT = "photo_set_undo"
+UNDO_VERSION = 1
+
+#: Where each file taken out of a set stood, so Undo puts it back in its place.
+_CREATE_PLACES = """
+CREATE TABLE IF NOT EXISTS photo_set_places (
+  event_id     TEXT NOT NULL REFERENCES workbench_decisions(id) ON DELETE CASCADE,
+  photo_set_id TEXT NOT NULL REFERENCES photo_sets(id) ON DELETE CASCADE,
+  asset_id     TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  position     INTEGER,
+  PRIMARY KEY (event_id, asset_id)
+)
+"""
+
+#: What an edit replaced: the details text, or the cover's columns as JSON.
+_CREATE_BEFORE = """
+CREATE TABLE IF NOT EXISTS photo_set_before (
+  event_id     TEXT PRIMARY KEY REFERENCES workbench_decisions(id) ON DELETE CASCADE,
+  photo_set_id TEXT NOT NULL REFERENCES photo_sets(id) ON DELETE CASCADE,
+  field        TEXT NOT NULL,
+  held         TEXT
+)
+"""
+
+
+async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> None:
+    """Both tables, on a new library and on one from before Undo kept anything."""
+    del on_disk
+    await connection.execute(_CREATE_PLACES)
+    await connection.execute(_CREATE_BEFORE)
+
+
+register_schema_initializer(
+    UNDO_COMPONENT,
+    UNDO_VERSION,
+    initialize_photo_set_undo,
+    depends_on=["access", "content", "workbench"],
+    baseline=1,
+)

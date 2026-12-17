@@ -289,7 +289,8 @@ def sidebar(index: Index) -> dict[str, Any]:
     for pane in index.panes:
         groups.setdefault(pane.group, []).append(f"settings/{pane.id}")
     return {
-        "library": [f"library/{docs_client.slug(item.label)}" for item in rail],
+        # Swaps open from Add, not from the rail, and stand last.
+        "library": [f"library/{docs_client.slug(item.label)}" for item in rail] + ["library/swaps"],
         "settings": [{"label": name, "items": items} for name, items in groups.items()],
         "routes": {item.href: f"/library/{docs_client.slug(item.label)}/" for item in rail},
     }

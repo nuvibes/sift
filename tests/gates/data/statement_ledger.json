@@ -655,7 +655,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 915
+   "count": 952
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -663,7 +663,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 915
+   "count": 952
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -749,7 +749,7 @@
    "steps": {
     "80000": 717408
    },
-   "count": 8,
+   "count": 7,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "insert:work_prices#efee5a69": {
@@ -960,6 +960,15 @@
    },
    "count": 6
   },
+  "select:asset_locations#4bb546f6": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 7024,
+    "80000": 7024
+   },
+   "count": 41,
+   "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
+  },
   "select:asset_locations#4cef1b74": {
    "stage": "db.write",
    "steps": {
@@ -1004,7 +1013,7 @@
     "20000": 29328,
     "80000": 29280
    },
-   "count": 154,
+   "count": 161,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#95c698dc": {
@@ -1030,7 +1039,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 145
+   "count": 155
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1046,7 +1055,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 147,
+   "count": 157,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
@@ -1063,7 +1072,7 @@
     "20000": 26080,
     "80000": 26016
    },
-   "count": 157,
+   "count": 161,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#db4c60df": {
@@ -1081,7 +1090,7 @@
     "20000": 33520,
     "80000": 33520
    },
-   "count": 313,
+   "count": 322,
    "why": "one page of a kept count's build: the same plan costs about 14% more steps on this SQLite; flat with the library"
   },
   "select:asset_people#2030b6cc": {
@@ -1218,6 +1227,19 @@
    },
    "count": 1
   },
+  "select:assets#076a677d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 420000,
+    "80000": 1680000
+   },
+   "count": 1,
+   "scans": [
+    "assets"
+   ],
+   "why": "the count of files not read yet, now leaving out a file with no copy left: it reads the unread files' own index, every file in a built library and none once they are read",
+   "per": "library"
+  },
   "select:assets#224a5a3b": {
    "stage": "db.read",
    "steps": {
@@ -1340,19 +1362,6 @@
    "why": "what the keeper rules compare, for every file in a pair, read only when the queue is grouped again: no kept grouping, or a change the list cannot place",
    "per": "library"
   },
-  "select:assets#87da1faf": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 340000,
-    "80000": 1360000
-   },
-   "count": 1,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "select:assets#c168be84": {
    "stage": "db.read",
    "steps": {
@@ -1416,7 +1425,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1721
+   "count": 1761
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1475,7 +1484,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1738,
+   "count": 1781,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -1758,6 +1767,15 @@
    },
    "count": 1
   },
+  "select:invites#79f058f4": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "whether an unused invite waits, beside each person"
+  },
   "select:job_family_tallies#3d334679": {
    "stage": "db.read",
    "steps": {
@@ -1806,7 +1824,7 @@
     "20000": 48,
     "80000": 48
    },
-   "count": 1,
+   "count": 2,
    "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
    "per": "library"
   },
@@ -2086,6 +2104,22 @@
    "count": 1
   },
   "select:machine_rates#037bbf84": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
+  "select:ml_automatic#cb12a11c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
+  "select:ml_tuned#21b30abd": {
    "stage": "db.read",
    "steps": {
     "20000": 0,
@@ -2396,14 +2430,23 @@
    "count": 1,
    "why": "the Smart Search pane's frames, from the counts the keys' triggers keep"
   },
-  "select:semantic_counts#b26ac2c8": {
+  "select:semantic_counts#a465d63c": {
    "stage": "db.read",
    "steps": {
     "20000": 16,
     "80000": 16
    },
    "count": 1,
-   "why": "files another model described, from the counts the records' triggers keep"
+   "why": "how many files each set of models has described, read by its key"
+  },
+  "select:semantic_counts#ba1fe626": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1,
+   "why": "the same kept count for the set the library reads"
   },
   "select:semantic_counts#c8b8cf3d": {
    "stage": "db.read",
@@ -2411,8 +2454,17 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 1,
+   "count": 2,
    "why": "the Smart Search pane's described files, from the counts the records' triggers keep"
+  },
+  "select:semantic_set#ce2ce02e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "which set of models the library reads: one row"
   },
   "select:semantic_unrecorded#ce1c9c77": {
    "stage": "db.read",
@@ -2671,6 +2723,14 @@
    },
    "count": 1,
    "why": "the copies stored twice, totals kept by triggers: one row"
+  },
+  "select:swap_manifests#c6cf594d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
   },
   "select:swap_sessions#777a62d0": {
    "stage": "db.read",
@@ -2971,7 +3031,7 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 11,
+   "count": 10,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "select:visibility_owed#8f89a5dc": {
@@ -2980,7 +3040,7 @@
     "20000": 0,
     "80000": 1504
    },
-   "count": 11,
+   "count": 10,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "select:visibility_owed#ba25c682": {
@@ -2989,7 +3049,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1738,
+   "count": 1781,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#c9f07d5a": {
@@ -3005,7 +3065,7 @@
    "steps": {
     "80000": 16
    },
-   "count": 11,
+   "count": 10,
    "why": "the next User whose counts refill: one row"
   },
   "select:visibility_refill#f35c8071": {
@@ -3014,7 +3074,7 @@
     "20000": 32,
     "80000": 48
    },
-   "count": 1738,
+   "count": 1781,
    "why": "whether any refill, filing or fold is owed: three probes of one row each"
   },
   "select:work_runs#55ccd370": {
@@ -3125,7 +3185,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1738,
+   "count": 1781,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -3572,7 +3632,7 @@
     "20000": 16,
     "80000": 21520
    },
-   "count": 11,
+   "count": 10,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "update:work_runs#6ea648a3": {

@@ -5,6 +5,7 @@ previews and the models, and what a restart reads back."""
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -14,7 +15,14 @@ from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.media import FFmpegError
-from sift.slices.performance import measure_encoder, measure_models, measure_together, selftest
+from sift.slices.performance import (
+    choosing,
+    measure_encoder,
+    measure_models,
+    measure_together,
+    mixes,
+    selftest,
+)
 from sift.slices.performance import runner as running
 from sift.slices.performance.budget import (
     DECODER,
@@ -881,7 +889,7 @@ def test_the_combined_run_round_trips_and_an_unreadable_one_is_none() -> None:
     assert together_from_json('{"together": {"windows": [{}]}}') is None
 
 
-async def test_a_first_part_takes_each_level_once_and_keeps_that_the_rest_is_to_come(
+async def test_a_first_part_reads_fewer_widths_and_keeps_that_the_rest_is_to_come(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked: list[dict[str, Any]] = []
@@ -889,7 +897,7 @@ async def test_a_first_part_takes_each_level_once_and_keeps_that_the_rest_is_to_
 
     async def instant(**kwargs: Any) -> Measurement:
         asked.append(kwargs)
-        return a_measurement()
+        return replace(a_measurement(), chosen=2, why=choosing.CLEAR)
 
     async def measure_more(*_args: object) -> None:
         more.append(True)
@@ -902,13 +910,16 @@ async def test_a_first_part_takes_each_level_once_and_keeps_that_the_rest_is_to_
     await runner.run(first_part=True)
 
     quick = asked[0]
-    assert (quick["repeats"], quick["with_midpoint"], quick["busy"]()) == (1, False, False)
-    assert quick["measure_one_storage"].keywords == {"busy": running._never}
+    assert quick["levels"] == selftest.FIRST_LEVELS
+    assert quick["least_seconds"] == selftest.FIRST_ENCODE_READING_SECONDS
+    assert quick["measure_one_storage"].keywords == {
+        "least_seconds": selftest.FIRST_STORAGE_READING_SECONDS
+    }
     assert more == [], "no GPU, no models and nothing run together"
     kept = await runner.rates()
     assert kept is not None and kept.first_part and not kept.whole_stopped
     assert await runner.whole_to_come() and await runner.whole_due()
-    advice = selftest.recommend(a_measurement(), current={})
+    advice = selftest.recommend(replace(a_measurement(), chosen=2, why=choosing.CLEAR), current={})
     assert await runner.first_values() == {
         one.key: one.suggested for one in advice if one.key != selftest.GENERATION_LIMIT_KEY
     }
@@ -921,7 +932,7 @@ async def test_a_first_part_takes_each_level_once_and_keeps_that_the_rest_is_to_
     )
 
     await runner.run()
-    assert asked[1]["repeats"] == 1 and "with_midpoint" not in asked[1] and more == [True]
+    assert "levels" not in asked[1] and "repeats" not in asked[1] and more == [True]
     assert not await runner.whole_to_come() and not await runner.whole_due()
 
 
@@ -978,3 +989,99 @@ async def test_rates_kept_without_a_measurement_give_no_first_values(tmp_path: P
 @pytest.mark.parametrize("text", ["not json", "[]", "{}"])
 def test_an_unreadable_or_missing_flag_reads_as_not_set(text: str) -> None:
     assert flag_from_json(text, "first_part") is False
+
+
+# --- measured again, carried on, and mixes ------------------------------------------------------
+
+
+def _new_way(**given: Any) -> Measurement:
+    return replace(a_measurement(), **{"chosen": 2, "why": choosing.CLEAR, "rounds": 3, **given})
+
+
+def test_the_new_way_s_choices_outlive_a_restart_with_what_was_carried_on() -> None:
+    from sift.slices.performance.rates import Pending, measurement_from_json, pending_from_json
+
+    measured = _new_way(sure=False, why=choosing.BUSY)
+    search = mixes.Search(
+        advised=mixes.Mix(8, 2, reads=(("s", 4),)),
+        settled=mixes.Mix(10, 2, reads=(("s", 4),)),
+        tried=(
+            mixes.Tried(
+                mixes.Mix(10, 2, reads=(("s", 4),)),
+                "tasks 8 to 10",
+                1.1,
+                1.05,
+                1.15,
+                full=("the CPU",),
+                kept=True,
+            ),
+        ),
+        seconds=40.0,
+    )
+    text = measurement_to_json(
+        measured,
+        together=measure_together.Together(search=search),
+        pending=Pending(measurement=measured, card=None, models=(), at=5),
+    )
+    back = measurement_from_json(text)
+    assert back is not None and (back.chosen, back.why, back.sure, back.rounds) == (
+        2,
+        choosing.BUSY,
+        False,
+        3,
+    )
+    assert not back.measured_the_earlier_way and a_measurement().measured_the_earlier_way
+    held = pending_from_json(text)
+    assert held is not None and held.at == 5 and held.measurement.why == choosing.BUSY
+    together = together_from_json(text)
+    assert together is not None and together.search == search
+
+
+def test_a_kept_result_is_measured_again_once_where_it_was_the_earlier_way_or_not_sure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def kept(measurement: Measurement, at: int) -> MachineRates:
+        return MachineRates.from_measurement(a_machine().profile, measurement, now=at)
+
+    monkeypatch.setattr(running, "now", lambda: 100_000)
+    assert running.again(kept(a_measurement(), 99_999)), "the earlier way, at once"
+    assert not running.again(kept(_new_way(), 0)), "a sure result stays"
+    unsure = _new_way(sure=False, why=choosing.TOO_CLOSE)
+    assert not running.again(kept(unsure, 99_000)), "not before it has rested"
+    assert running.again(kept(unsure, 0))
+    assert running.not_sure(unsure, None) == running.MOVES[ENCODING]
+
+
+def test_the_search_may_move_only_what_automatic_resolves_and_no_typed_number() -> None:
+    measured = _new_way()
+    card = CardCurve(
+        encoder="h264_nvenc",
+        decodes_on_card=True,
+        levels=(
+            CardLevel(
+                at_once=1, seconds=1.0, finished=1, worst_lag_seconds=0.0, worst_wait_seconds=0.0
+            ),
+            CardLevel(
+                at_once=3, seconds=1.0, finished=3, worst_lag_seconds=0.0, worst_wait_seconds=0.0
+            ),
+        ),
+    )
+    room = running.room_for(measured, card, {selftest.WORKER_COUNT_KEY: 6}, 16)
+    assert room.most_tasks == 15 and room.most_previews == 3
+    assert room.typed == frozenset({"tasks"})
+    assert room.readers["\\\\nas\\a\\"] == (1, 2, 4)
+    shared = running.room_for(measured, None, {selftest.SHARE_READS_KEY: 2}, 16)
+    assert "\\\\nas\\a\\" in shared.typed and shared.most_previews == 1
+
+
+def test_a_storage_s_readers_follow_the_search_only_to_a_width_it_read() -> None:
+    curve = replace(a_measurement().storages[0], chosen=1, why=choosing.CLEAR)
+    measured = _new_way(storages=(curve,))
+
+    def ended(width: int) -> measure_together.Together:
+        mix = mixes.Mix(8, 2, reads=((curve.storage, width),))
+        return measure_together.Together(search=mixes.Search(advised=mix, settled=mix))
+
+    assert running.with_searched_reads(measured, ended(2)).storages[0].chosen == 2
+    assert running.with_searched_reads(measured, ended(64)).storages[0].chosen == 1
+    assert running.with_searched_reads(measured, None) is measured

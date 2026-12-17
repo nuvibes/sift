@@ -113,7 +113,11 @@ async def setup(
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     set_session_cookie(request, response, settings, result.session_token, seconds)
-    await service.note_device(result.session_token, give_device(request, response, settings))
+    await service.signed_in_here(
+        result.session_token,
+        give_device(request, response, settings),
+        request.headers.get("user-agent"),
+    )
     return await viewer_response(request, result)
 
 
@@ -167,7 +171,11 @@ async def login(
     # The session this browser arrived with, whoever's it was, ends with the new one begun.
     await service.logout(token_from(request))
     set_session_cookie(request, response, settings, result.session_token, seconds)
-    await service.note_device(result.session_token, give_device(request, response, settings))
+    await service.signed_in_here(
+        result.session_token,
+        give_device(request, response, settings),
+        request.headers.get("user-agent"),
+    )
     return await viewer_response(request, result)
 
 
@@ -282,7 +290,9 @@ async def set_pin(
 # Admin routes acting on somebody else; the service refuses any user who is not a guest.
 
 
-def _user_response(user: User, *, signed_in: int = 0) -> UserResponse:
+def _user_response(
+    user: User, *, signed_in: int = 0, invite_ends_at: int | None = None
+) -> UserResponse:
     return UserResponse(
         id=user.id,
         username=user.username,
@@ -290,6 +300,7 @@ def _user_response(user: User, *, signed_in: int = 0) -> UserResponse:
         disabled=user.disabled,
         created_at=user.created_at,
         signed_in=signed_in,
+        invite_ends_at=invite_ends_at,
     )
 
 
@@ -308,8 +319,11 @@ async def list_users(
 ) -> list[UserResponse]:
     """Every user on this instance, for an admin only."""
     signed_in = await service.signed_in_counts()
+    waiting = await service.invites_waiting()
     return [
-        _user_response(user, signed_in=signed_in.get(user.id, 0))
+        _user_response(
+            user, signed_in=signed_in.get(user.id, 0), invite_ends_at=waiting.get(user.id)
+        )
         for user in await service.list_users()
     ]
 

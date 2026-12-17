@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A large delete as a task: small writes, a stop that leaves nothing half done, and its count."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.config import get_settings
+from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.db import Database
+from sift.kernel.ingress import Origin, verify_ingress
+from sift.kernel.jobs import (
+    STOP_TO_HAND_BACK,
+    JobCanceled,
+    JobContext,
+    JobQueue,
+    SystemCapabilities,
+)
+from sift.kernel.jobs.workspaces import Workspaces
+from sift.slices.delete import gone, service, task
+from sift.slices.delete.service import Deleter, Removal
+from sift.slices.delete.tests.conftest import CORPUS, Library
+from sift.slices.delete.unlinking import PAGE_FILES, PAGE_FIRST
+from sift.testing.fixtures import create_user
+
+Add = Callable[..., Any]
+
+
+@pytest.fixture
+async def admin(temp_db: Database) -> Viewer:
+    return await create_user(temp_db, role=Role.ADMIN)
+
+
+@pytest.fixture
+def context_of(
+    deleter: Deleter,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    access: Repository,
+    job_queue: JobQueue,
+    tmp_path: Path,
+    admin: Viewer,
+    clean_handlers: None,
+) -> Callable[..., Any]:
+    """A claimed delete task, as the press hands it on, with a workspace of its own."""
+    gone.register_handlers(
+        deleter=deleter, content=content_store, library=library_store, access=access
+    )
+    capabilities = SystemCapabilities(
+        content=content_store, library=library_store, workspaces=Workspaces(tmp_path / "work")
+    )
+
+    async def build(asset_ids: list[str], mode: str = "disk") -> JobContext:
+        job_id = await task.start(job_queue, asset_ids, mode=mode, actor=admin)  # type: ignore[arg-type]
+        job = await job_queue.claim("worker")
+        assert job is not None and job.id == job_id
+        return JobContext(job=job, worker_id="worker", queue=job_queue, capabilities=capabilities)
+
+    return build
+
+
+async def _files(add_file: Add, library: Library, count: int) -> list[str]:
+    ids = []
+    for nth in range(count):
+        added = await add_file(library, f"clip{nth}.mp4")
+        ids.append(added.asset.id)
+    return ids
+
+
+async def _run(context: JobContext, deleter: Deleter, access: Repository) -> None:
+    await task.delete_files(context, deleter=deleter, access=access)
+
+
+async def test_a_task_deletes_every_file_and_says_so(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    managed: Library,
+    add_file: Add,
+) -> None:
+    ids = [
+        (
+            await add_file(managed, f"one{nth}.mp4", "accepted.mp4" if nth % 2 else "accepted.webm")
+        ).asset.id
+        for nth in range(2)
+    ]
+    context = await context_of(ids)
+
+    await _run(context, deleter, access)
+
+    job = await job_queue.get(context.job.id)
+    assert job is not None
+    assert job.note == "Deleted 2 files from disk."
+    assert job.progress == 1.0
+    assert not [one for one in managed.path.iterdir() if one.is_file()]
+    assert await deleter.gone_of(ids) == ids
+
+
+async def test_a_page_of_many_files_is_written_in_more_than_one_write(
+    deleter: Deleter,
+    managed: Library,
+    admin: Viewer,
+    temp_db: Database,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+    real = content_store.forget_locations
+
+    async def counted(location_ids: Any, **options: Any) -> list[str]:
+        calls.append(len(location_ids))
+        return await real(location_ids, **options)
+
+    monkeypatch.setattr(content_store, "forget_locations", counted)
+    ids = await _many(content_store, managed, 30)
+
+    done = await deleter.remove_many(ids, mode="sift", actor=admin)
+
+    assert done.removed == 30
+    assert len(calls) >= 2
+    assert calls[0] == PAGE_FIRST
+
+
+async def _many(content: ContentStore, library: Library, count: int) -> list[str]:
+    """`count` files, each with bytes of its own, so each is a file and not a copy of another."""
+    ids = []
+    for nth in range(count):
+        target = library.path / f"many{nth}.mp4"
+        target.write_bytes((CORPUS / "accepted.mp4").read_bytes() + nth.to_bytes(4, "big"))
+        verified = verify_ingress(target, origin=Origin.SCAN, settings=get_settings())
+        ingested = await content.ingest(verified, root_id=library.root.id, rel_path=target.name)
+        ids.append(ingested.asset.id)
+    return ids
+
+
+async def test_a_stop_hands_back_the_files_not_reached(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    managed: Library,
+) -> None:
+    ids = await _many(content_store, managed, 40)
+    context = await context_of(ids, "sift")
+    context.told_to_stop(STOP_TO_HAND_BACK)
+
+    with pytest.raises(JobCanceled):
+        await _run(context, deleter, access)
+
+    job = await job_queue.get(context.job.id)
+    assert job is not None
+    left = job.payload["asset_ids"]
+    assert len(left) == 40 - PAGE_FILES
+    assert job.payload["removed"] == PAGE_FILES
+    assert job.payload["total"] == 40
+    assert await deleter.gone_of(ids) == ids[:PAGE_FILES]
+
+
+async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    managed: Library,
+) -> None:
+    """Sift stopped between the unlink and the write that forgets it: the next stretch finds the
+    copy on its list and not on the disk, so it went. A copy not on the list that is not there
+    moved, and keeps its entry."""
+    ids = await _many(content_store, managed, 2)
+    ours_list = await content_store.locations(ids[0])
+    moved_list = await content_store.locations(ids[1])
+    (managed.path / ours_list[0].filename).unlink()
+    (managed.path / moved_list[0].filename).rename(managed.path / "elsewhere.bin")
+    context = await context_of(ids)
+    journal = context.workspace / "unlinking.json"
+    journal.write_text(json.dumps([ours_list[0].id]), encoding="utf-8")
+
+    await _run(context, deleter, access)
+
+    assert await deleter.gone_of(ids) == [ids[0]]
+    job = await job_queue.get(context.job.id)
+    assert job is not None
+    assert job.note == (
+        "Deleted 1 file from disk. 1 has moved or is gone, and the next scan will find it."
+    )
+    assert json.loads(journal.read_text(encoding="utf-8")) == []
+    assert (managed.path / "elsewhere.bin").exists()
+
+
+async def test_a_second_stop_still_knows_what_the_first_stretch_unlinked(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    managed: Library,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The list a stretch was handed stays on the disk until the task is done, whatever page it
+    writes down next."""
+    ids = await _many(content_store, managed, PAGE_FILES + 1)
+    last = await content_store.locations(ids[-1])
+    (managed.path / last[0].filename).unlink()
+    context = await context_of(ids)
+    journal = context.workspace / "unlinking.json"
+    journal.write_text(json.dumps([last[0].id]), encoding="utf-8")
+    seen: list[list[str]] = []
+    real = task._write_journal
+
+    def written(path: Path, location_ids: list[str]) -> None:
+        seen.append(location_ids)
+        real(path, location_ids)
+
+    monkeypatch.setattr(task, "_write_journal", written)
+    await _run(context, deleter, access)
+
+    assert all(last[0].id in one for one in seen[:-1])
+    assert seen[-1] == []
+    assert await deleter.gone_of(ids) == ids
+
+
+@pytest.mark.parametrize("mode", ["disk", "sift"])
+async def test_a_page_whose_files_lost_their_last_copy_since_is_counted_and_ends_nothing(
+    mode: Any,
+    deleter: Deleter,
+    content_store: ContentStore,
+    managed: Library,
+    admin: Viewer,
+    temp_db: Database,
+) -> None:
+    """Checked as allowed, then forgotten by a scan before their page was reached."""
+    ids = await _many(content_store, managed, 2)
+    await temp_db.execute("DELETE FROM asset_locations")
+    tally = service._Tally(0, 0, None, None, False)
+
+    assert await deleter.carry_out(ids, mode=mode, actor=admin, tally=tally) == 2
+
+    assert (tally.removed, tally.skipped, tally.moved) == (0, 2, 2)
+
+
+async def test_the_journal_lists_the_copies_before_any_goes(
+    deleter: Deleter,
+    content_store: ContentStore,
+    managed: Library,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The list is on the disk before the first unlink, and cleared once the write has landed."""
+    ids = await _many(content_store, managed, 3)
+    written: list[list[str]] = []
+    seen_at_unlink: list[int] = []
+    real = service._unlink
+
+    def unlink(target: Path) -> None:
+        seen_at_unlink.append(len(written))
+        real(target)
+
+    monkeypatch.setattr(service, "_unlink", unlink)
+
+    async def journal(location_ids: list[str]) -> None:
+        written.append(location_ids)
+
+    tally = service._Tally(0, 0, None, None, False)
+    await deleter.carry_out(ids, mode="disk", actor=admin, tally=tally, journal=journal)
+
+    assert len(written[0]) == 3
+    assert written[-1] == []
+    assert seen_at_unlink and min(seen_at_unlink) >= 1
+
+
+@pytest.mark.parametrize(
+    ("removal", "mode", "said"),
+    [
+        (Removal(3, 0, None, None, False), "disk", "Deleted 3 files from disk."),
+        (Removal(1, 0, None, None, False), "sift", "Removed 1 file from Sift. They stay on disk."),
+        (Removal(0, 0, None, None, False), "disk", "Nothing was deleted."),
+        (
+            Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
+            "disk",
+            "Deleted 2 files from disk. 1 has moved or is gone, and the next scan will find it. "
+            "1 is open in another program and stayed. 1 file couldn't be included.",
+        ),
+        (
+            Removal(2, 2, "One can't.", "Those can't.", False),
+            "disk",
+            "Deleted 2 files from disk. 2 files couldn't be included. Those can't.",
+        ),
+    ],
+)
+def test_the_note_says_what_went_and_why_the_rest_stayed(
+    removal: Removal, mode: Any, said: str
+) -> None:
+    assert task.note_of(removal, mode) == said
+
+
+def test_a_stopped_task_says_what_it_did_not_reach() -> None:
+    said = task.note_of(Removal(1, 0, None, None, False), "disk", left=4)
+    assert said == "Deleted 1 file from disk. Stopped with 4 files not reached."

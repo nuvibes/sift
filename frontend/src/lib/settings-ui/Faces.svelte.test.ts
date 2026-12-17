@@ -13,6 +13,8 @@ import { noServerAt } from '../../test-setup';
 noServerAt('/api/creator-art');
 /* And the folder import's task, looked for as the pane opens: its row has its own file. */
 noServerAt('/api/jobs');
+/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
+noServerAt('/api/performance/models');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),

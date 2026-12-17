@@ -27,12 +27,15 @@
 	/** What a device choice is called, read off the setting's own declaration. */
 	export function deviceWords(
 		entry: { choices?: unknown[] | null; choice_labels?: string[] | null } | undefined,
-		value: string | null | undefined
+		value: string | null | undefined,
+		/** What Automatic settled on here (`runs-on.svelte.ts`), said beside it when known. */
+		settled?: string | null
 	): string {
 		// No device in the answer yet (the settings still loading) is no words, not a throw.
 		if (!value) return '';
 		const at = (entry?.choices ?? []).map(String).indexOf(value);
-		return (at >= 0 ? entry?.choice_labels?.[at] : undefined) ?? value.toUpperCase();
+		const label = (at >= 0 ? entry?.choice_labels?.[at] : undefined) ?? value.toUpperCase();
+		return value === 'auto' && settled ? `${label} (${settled})` : label;
 	}
 </script>
 

@@ -55,7 +55,7 @@ async function settle(): Promise<void> {
 
 describe('what a swap brought, on the person page', () => {
 	it('offers the count and adds nothing until Add is pressed', async () => {
-		read.mockResolvedValue({ waiting: 12, added: 0 });
+		read.mockResolvedValue({ waiting: 12, added: 0, devices: [] });
 
 		await draw();
 
@@ -69,11 +69,25 @@ describe('what a swap brought, on the person page', () => {
 		expect(add).not.toHaveBeenCalled();
 	});
 
+	it('says which device they came from, by the name given it here', async () => {
+		read.mockResolvedValue({
+			waiting: 2,
+			added: 0,
+			devices: [{ device: 'abcd1234efgh', name: 'Hollis Danforth' }]
+		});
+
+		await draw();
+
+		expect(host.querySelector('.number')?.textContent?.trim()).toBe(
+			'2 facial fingerprints from Hollis Danforth (ABCD-1234-EFGH)'
+		);
+	});
+
 	it('adds on the press, says so, and the offer goes once nothing is left', async () => {
 		read
-			.mockResolvedValueOnce({ waiting: 1, added: 0 })
-			.mockResolvedValue({ waiting: 0, added: 0 });
-		add.mockResolvedValue({ waiting: 0, added: 1 });
+			.mockResolvedValueOnce({ waiting: 1, added: 0, devices: [] })
+			.mockResolvedValue({ waiting: 0, added: 0, devices: [] });
+		add.mockResolvedValue({ waiting: 0, added: 1, devices: [] });
 		const told: number[] = [];
 
 		await draw((added) => told.push(added));
@@ -93,7 +107,7 @@ describe('what a swap brought, on the person page', () => {
 	});
 
 	it('draws nothing when nothing is waiting', async () => {
-		read.mockResolvedValue({ waiting: 0, added: 0 });
+		read.mockResolvedValue({ waiting: 0, added: 0, devices: [] });
 
 		await draw();
 
@@ -102,7 +116,7 @@ describe('what a swap brought, on the person page', () => {
 
 	it('asks nothing for anybody but an admin', async () => {
 		session.viewer = { role: 'user' } as typeof session.viewer;
-		read.mockResolvedValue({ waiting: 5, added: 0 });
+		read.mockResolvedValue({ waiting: 5, added: 0, devices: [] });
 
 		await draw();
 

@@ -187,6 +187,38 @@ def test_a_folder_that_is_not_there_reads_as_read_only(tmp_path: Path) -> None:
     assert is_writable(tmp_path / "never-made") is False
 
 
+def test_a_folder_that_is_not_there_is_told_apart_from_one_that_is_read_only(
+    tmp_path: Path,
+) -> None:
+    """A folder gone says so; it is still never writable."""
+    assert paths.writability(tmp_path / "never-made") == "missing"
+    assert paths.writability(tmp_path) == "writable"
+
+
+def test_a_volume_that_will_not_say_whether_it_is_read_only_is_not_writable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A folder that is here but whose volume did not answer reads as read-only, never as
+    writable; one that went silent while it was asked reads as silent."""
+    monkeypatch.setattr(paths, "_volume_readonly", lambda _path: None)
+    assert paths.writability(tmp_path) == "read_only"
+    assert mount_is_readonly(tmp_path) is True
+
+    answers = iter(["here", "silent"])
+    monkeypatch.setattr(paths, "presence", lambda _path: next(answers))
+    assert paths.writability(tmp_path) == "silent"
+
+
+def test_a_read_only_volume_and_a_folder_this_account_may_not_write_are_told_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(paths, "_volume_readonly", lambda _path: True)
+    assert paths.writability(tmp_path) == "read_only"
+    monkeypatch.setattr(paths, "_volume_readonly", lambda _path: False)
+    monkeypatch.setattr("sift.kernel.paths.os.access", lambda _path, _mode: False)
+    assert paths.writability(tmp_path) == "not_allowed"
+
+
 def test_the_answer_is_about_the_filesystem_and_not_the_directory(tmp_path: Path) -> None:
     """A subdirectory gets its mount's answer."""
     nested = tmp_path / "one" / "two"

@@ -3,6 +3,7 @@
 	it can run, what it has read, and the two controls.
 -->
 <script lang="ts">
+	import { runsOn } from './runs-on.svelte';
 	import { onMount } from 'svelte';
 	import { ConfirmDialog, Problem, ProgressBar } from '$lib/components/common';
 	import {
@@ -118,7 +119,7 @@
 		watermarksStatusLine(
 			status,
 			enabled,
-			status ? deviceWords(entries.get(DEVICE_KEY), status.device) : ''
+			status ? deviceWords(entries.get(DEVICE_KEY), status.device, runsOn.byFeature.watermarks) : ''
 		)
 	);
 	const needsModels = $derived(enabled && status !== null && !status.ready);
@@ -142,6 +143,9 @@
 
 	/* What is drawn only while it is on, for a link landing on it while it is off. */
 	const offRows = $derived(namesOf([...morePage.keys, 'watermarks.more'], entries, SEARCHABLE));
+
+	/* What Automatic settled on, for the status line. */
+	void runsOn.read();
 </script>
 
 <!-- More settings: what the scan runs on, and downloading the models again. -->

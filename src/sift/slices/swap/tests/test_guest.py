@@ -19,18 +19,19 @@ import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.db import Database
 from sift.slices.swap import guest as guest_side
+from sift.slices.swap import handshake, transfer
 from sift.slices.swap import receiving as receiving_side
 from sift.slices.swap import session as swap
-from sift.slices.swap import transfer
+from sift.slices.swap.handshake import HostJoining
 from sift.slices.swap.models import Diff
 from sift.slices.swap.session import (
     REDIAL_LIMIT,
     Ladder,
     Taken,
-    hello,
 )
 from sift.slices.swap.tests.test_session import (
     _ADDRESS,
+    _HOST_SESSION,
     _PORT,
     VIEWER,
     WITHIN,
@@ -84,18 +85,29 @@ async def test_a_guest_with_no_way_out_to_the_host_ends_as_lost(
 
 @pytest.mark.integration
 @_needs_psk
-@pytest.mark.parametrize("answer", ["a chunk", "another session's hello", "a close"])
+@pytest.mark.parametrize("answer", ["a chunk", "another session's signature", "a close"])
 async def test_a_host_that_does_not_answer_the_hello_as_this_sessions_host_ends_it_as_lost(
     tmp_path: Path, answer: str
 ) -> None:
     async with _guest_rig(tmp_path) as rig:
         conn = await rig.conn()
-        await conn.read(WITHIN)
+        opening = await conn.read(WITHIN)
+        assert isinstance(opening, dict)
 
         if answer == "a chunk":
             await conn.send_chunk(0, 0, b"a chunk for a hello")
-        elif answer == "another session's hello":
-            await conn.send(hello(rig.host, "host", os.urandom(32), os.urandom(32)))
+        elif answer == "another session's signature":
+            # The host's own key, signing an exchange under another secret: not this one.
+            other = HostJoining(rig.host, os.urandom(32), {}, _HOST_SESSION)
+            await conn.send(other.answer(opening))
+            reveal = await conn.read(WITHIN)
+            assert isinstance(reveal, dict)
+            _device_id, guest_side, _says = handshake._side_of(reveal)
+            digest = handshake._transcript(
+                other.secret, bytes.fromhex(opening["commit"]), guest_side, other.side
+            )
+            signature = rig.host.signer.sign(handshake._signed("host", digest, _HOST_SESSION))
+            await conn.send({"sig": signature.hex(), "session": _HOST_SESSION})
         else:
             conn.close()
 
@@ -124,8 +136,10 @@ async def test_a_host_answering_with_another_devices_key_ends_it_as_the_wrong_de
 ) -> None:
     async with _guest_rig(tmp_path) as rig:
         conn = await rig.conn()
+        opening = await conn.read(WITHIN)
+        assert isinstance(opening, dict)
 
-        await rig.answer_hello(conn, device=_device())
+        await conn.send(HostJoining(_device(), rig.secret, {}, _HOST_SESSION).answer(opening))
 
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("ended", swap.WRONG_DEVICE)
@@ -197,6 +211,7 @@ async def test_an_end_pressed_at_the_offer_screen_ends_the_guest_and_tells_the_h
 async def test_an_offer_that_does_not_read_as_one_ends_the_guest_as_lost(tmp_path: Path) -> None:
     async with _guest_rig(tmp_path) as rig:
         control = await rig.connected()
+        await rig.matched()
 
         await control.send({"offer": {"files": "all of them"}})
 
@@ -212,11 +227,14 @@ async def test_the_hosts_port_moving_sends_the_next_dial_there_and_a_bad_move_is
     async with _guest_rig(tmp_path) as rig:
         control = await rig.connected()
         live = rig.live
-        # Where no token could point, and a port that is not one: neither moves the next dial. A
-        # message the guest has no use for is passed over the same way.
+        # Where no token could point, another address than the token's, and ports that are not
+        # ones: none moves the next dial. A message the guest has no use for is passed over the
+        # same way.
         await control.send({"what": "a message from a later Sift"})
         await control.send({"moved": {"address": "10.0.0.7", "port": _PORT + 3}})
+        await control.send({"moved": {"address": "8.8.8.8", "port": _PORT + 3}})
         await control.send({"moved": {"address": _ADDRESS, "port": "the next one"}})
+        await control.send({"moved": {"address": _ADDRESS, "port": 10**30}})
         await rig.offer_to(control)
         assert (live.address, live.port) == (_ADDRESS, _PORT)
 
@@ -229,8 +247,11 @@ async def test_the_hosts_port_moving_sends_the_next_dial_there_and_a_bad_move_is
         row = await rig.ended()
         assert row.state == "done"
         moved = f"CONNECT {_ADDRESS}:{_PORT + 7} HTTP/1.1".encode()
-        assert rig.proxy.targets[0] == f"CONNECT {_ADDRESS}:{_PORT} HTTP/1.1".encode()
-        assert rig.proxy.targets[1:] and set(rig.proxy.targets[1:]) == {moved}
+        # The joining connection and the control went to the token's port, the stream after
+        # the move to the new one.
+        first = f"CONNECT {_ADDRESS}:{_PORT} HTTP/1.1".encode()
+        assert rig.proxy.targets[:2] == [first, first]
+        assert rig.proxy.targets[2:] and set(rig.proxy.targets[2:]) == {moved}
 
 
 @pytest.mark.integration
@@ -922,8 +943,8 @@ async def test_a_file_failed_on_another_stream_while_this_share_was_recorded_is_
 async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A sender that sends whole files can send one chunk on two streams; both are written, and the
-    bytes are counted once."""
+    """A sender that sends whole files can send one chunk on two streams: it is written once,
+    by whichever comes first, and the bytes are counted once."""
     entered, release = threading.Semaphore(0), threading.Event()
     real = transfer.write_chunk
 
@@ -946,8 +967,7 @@ async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
             assert await stream.read(WITHIN) == {"have": []}
         for stream in (one, two):
             await stream.send_chunk(0, 0, data)
-        for _ in range(2):
-            assert await asyncio.to_thread(entered.acquire, True, 5)
+        assert await asyncio.to_thread(entered.acquire, True, 5)
         release.set()
 
         ends = set()
@@ -958,6 +978,7 @@ async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
             ends.add(next(iter(said)))
         assert ends == {"file_done", "share_done"}
         assert live.moved_bytes == len(data)
+        assert not entered.acquire(timeout=0.2), "the second copy was not written"
 
 
 # --- a full disk, and a failure that repeats --------------------------------------------------------
@@ -1068,3 +1089,43 @@ async def test_a_stream_that_fails_the_same_way_each_time_waits_longer_and_is_cu
 @pytest.mark.unit
 def test_the_pause_before_a_dial_again_doubles_and_stops_growing() -> None:
     assert [guest_side.redial_pause(n) for n in range(1, 8)] == [0.5, 1, 2, 4, 8, 8, 8]
+
+
+@pytest.mark.integration
+@_needs_psk
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        ({"refused": "version", "v": 1}, handshake.THEIRS_OLDER),
+        ({"refused": "version", "v": 3}, handshake.MINE_OLDER),
+        ({"v": 3, "device": "x"}, handshake.MINE_OLDER),
+    ],
+)
+async def test_a_host_of_another_version_ends_the_guest_saying_which_side_to_update(
+    tmp_path: Path, answer: dict[str, Any], reason: str
+) -> None:
+    async with _guest_rig(tmp_path) as rig:
+        conn = await rig.conn()
+        await conn.read(WITHIN)
+
+        await conn.send(answer)
+
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("ended", reason)
+        assert row.offered_files == 0
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_host_that_only_pings_is_let_go_but_never_while_this_side_decides(
+    tmp_path: Path,
+) -> None:
+    async with _guest_rig(tmp_path, idle_seconds=0.6) as rig:
+        await rig.connected()
+        live = rig.live
+        # The code not compared here yet: this side's person is the one being waited on.
+        await asyncio.sleep(1.0)
+        assert live.reason is None
+        await rig.matched()
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.LOST)

@@ -14,11 +14,20 @@ happens to start off, because the thing it gates is a measurement of people's fa
 from __future__ import annotations
 
 from sift.kernel import sampling
-from sift.kernel.ml.runtime import DEVICE_DISCLOSURE, DEVICE_LABELS, DEVICES, device_refusal
+from sift.kernel.ml.offers import Offer, register_offer
+from sift.kernel.ml.runtime import (
+    DEFAULT_DEVICE,
+    DEFAULT_DEVICE_SINCE,
+    DEVICE_DISCLOSURE,
+    DEVICE_HELP,
+    DEVICE_LABELS,
+    DEVICES,
+    device_refusal,
+)
 from sift.kernel.settings_registry import register_setting, remove_setting
 from sift.slices.faces import tuning
 from sift.slices.faces.runner import FEATURE
-from sift.slices.faces.weights import download_bytes, pairing
+from sift.slices.faces.weights import NAMESPACE, download_bytes, pairing
 
 ENABLED_KEY = "faces.enabled"
 MODEL_KEY = "faces.model"
@@ -99,6 +108,22 @@ def register() -> None:
     _register_removed_tuning()
     _register_limits_and_names()
     _register_device_use()
+    register_offer(
+        Offer(
+            key="faces",
+            feature="Faces",
+            purpose="Finds the faces in your library and groups the ones that look alike.",
+            namespace=NAMESPACE,
+            weights=pairing("accurate"),
+            switch=ENABLED_KEY,
+            device_key=DEVICE_KEY,
+            chooses={MODEL_KEY: "accurate"},
+            note=(
+                "The Accurate models are licensed for non-commercial research only. Permissive, "
+                "which anyone may use, can be chosen instead in Settings > Faces."
+            ),
+        )
+    )
 
 
 def _register_the_switch() -> None:
@@ -149,7 +174,8 @@ def _register_how_to_look() -> None:
     register_setting(
         key=DEVICE_KEY,
         scope="app",
-        default="cpu",
+        default=DEFAULT_DEVICE,
+        default_since=DEFAULT_DEVICE_SINCE,
         section="Identify",
         label="Run recognition on",
         choices=DEVICES,
@@ -157,7 +183,7 @@ def _register_how_to_look() -> None:
         # Refused in front of whoever picks it; a `refuse`, not a `validator`, which would also
         # rewrite the stored value on reading it back. See `device_refusal`.
         refuse=device_refusal(FEATURE),
-        help="Sift uses the CPU unless you choose a GPU. You can't choose a GPU Sift can't reach.",
+        help=DEVICE_HELP,
         disclosure=DEVICE_DISCLOSURE,
     )
     register_setting(

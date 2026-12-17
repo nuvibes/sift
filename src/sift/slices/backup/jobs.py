@@ -22,6 +22,10 @@ log = get_logger(__name__)
 
 BACKUP_RUN = "backup_run"
 
+#: What a run says while it runs: which kind of backup it is.
+BY_HAND = "Saved by hand."
+ON_SCHEDULE = "On its schedule."
+
 #: How long a backup that comes due during a restore, duplicate or switch waits.
 BUSY_RETRY_SECONDS = 10 * 60
 
@@ -57,10 +61,13 @@ async def run_backup(context: JobContext, *, service: BackupService, queue: JobQ
         log.info("backup.schedule.off")
         return
 
+    pressed = context.job.timing is not None
+    # Said from the start, so a run on Activity is told apart from one saved by hand.
+    await context.set_note(BY_HAND if pressed else ON_SCHEDULE)
     try:
         # A press is a backup made by hand, kept as one: named so and never rotated away.
         saved = await service.run_scheduled(
-            pressed=context.job.timing is not None,
+            pressed=pressed,
             report=context.report_progress,
             stopped=context.called_off,
         )
@@ -80,14 +87,17 @@ async def run_backup(context: JobContext, *, service: BackupService, queue: JobQ
         await service.record_saved(saved, context.pressed_by)
     # The run's own sentence: the file it saved, by name (never its path), which the Tasks row and
     # the Backup pane say as the last run.
-    await context.set_note(f"Saved {saved.name}.")
+    await context.set_note(f"Saved {saved.name} {'by hand' if pressed else 'on its schedule'}.")
     await context.set_progress(1.0)
 
 
 def register_handlers(*, service: BackupService, queue: JobQueue) -> None:
-    """Claim the backup job type. Called once, at boot, before anything can enqueue one."""
+    """Claim the backup job type. Called once, at boot, before anything can enqueue one.
+
+    Listed on Activity with its progress and no time left: how fast a backup packs depends on
+    what is in it, and no rate of it is kept to say one from."""
 
     async def handle(context: JobContext) -> None:
         await run_backup(context, service=service, queue=queue)
 
-    register_handler(BACKUP_RUN, handle, name="Backing up", unlisted=True)
+    register_handler(BACKUP_RUN, handle, name="Backing up")

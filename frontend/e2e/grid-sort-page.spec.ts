@@ -65,7 +65,7 @@ test('the grid sends the chosen sort, and remembers it across a reload', async (
 	expect(asks.at(-1)?.sort).toBe('newest');
 
 	/* A menu on the bar, so options in a listbox. */
-	await page.getByRole('button', { name: 'Sort by' }).click();
+	await page.getByRole('combobox', { name: 'Sort by' }).click();
 	await page.getByRole('option', { name: 'Name A-Z', exact: true }).click();
 
 	await expect.poll(() => asks.at(-1)?.sort).toBe('name_az');
@@ -121,7 +121,7 @@ test('changing the sort returns to the beginning', async ({ page }) => {
 	await expect.poll(() => asks.at(-1)?.offset).toBeGreaterThan(0);
 
 	const before = asks.length;
-	await page.getByRole('button', { name: 'Sort by' }).click();
+	await page.getByRole('combobox', { name: 'Sort by' }).click();
 	await page.getByRole('option', { name: 'Oldest first', exact: true }).click();
 
 	// A new sort starts at the top; read its first request, since later ones are top-ups.

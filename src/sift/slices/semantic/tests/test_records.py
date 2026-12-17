@@ -121,14 +121,20 @@ async def test_how_many_files_another_model_described(temp_db: Database, records
     await records.mark("a", revision=NEW, frames=3, at_ms=1)
     await records.mark("b", revision=OLD, frames=3, at_ms=1)
 
-    assert await records.described_by_others(NEW) == 1
-    assert await records.described_by_others(OLD) == 1
-    assert await records.described_by_others("siglip2-newest") == 2
-    assert await records.any_described_by_others(NEW)
-    assert await records.any_described_by_others("siglip2-a")
+    assert await records.described_by_others((NEW,)) == 1
+    assert await records.described_by_others((OLD,)) == 1
+    assert await records.described_by_others(("siglip2-newest",)) == 2
+    assert await records.any_described_by_others((NEW,))
+    assert await records.any_described_by_others(("siglip2-a",))
+    # The set read and the set a switch-over writes beside it are both kept.
+    assert not await records.any_described_by_others((NEW, OLD))
+    assert await records.described_by_others((NEW, OLD)) == 0
+    # A record under the new set leaves the old one's, until that set is forgotten.
     await records.mark("b", revision=NEW, frames=3, at_ms=1)
-    assert not await records.any_described_by_others(NEW)
-    assert await records.described_by_others(NEW) == 0
+    assert await records.described_by_others((NEW,)) == 1
+    assert await records.forget_revision(OLD) == 1
+    assert not await records.any_described_by_others((NEW,))
+    assert await records.described_count(NEW) == 2
 
 
 async def test_asking_about_another_models_files_reads_the_kept_counts(
@@ -140,26 +146,86 @@ async def test_asking_about_another_models_files_reads_the_kept_counts(
     for statement in (module._COUNT_DESCRIBED, module._COUNT_BY_OTHERS, module._ANY_BY_OTHERS):
         plan = await temp_db.fetch_all(
             "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
-            (NEW,),
+            (NEW,) if statement == module._COUNT_DESCRIBED else (NEW, OLD),
         )
         assert not [row["detail"] for row in plan if "semantic_indexed" in str(row["detail"])]
 
 
-async def test_describing_a_file_twice_replaces_the_record(
+async def test_describing_a_file_twice_replaces_its_record_under_that_set_only(
     temp_db: Database, records: Records
 ) -> None:
     await seed(temp_db, "a")
     await records.mark("a", revision=OLD, frames=3, at_ms=1)
-
     await records.mark("a", revision=NEW, frames=7, at_ms=2)
 
-    described = await records.described("a")
-    assert described is not None
-    assert (described.revision, described.frames) == (NEW, 7)
+    await records.mark("a", revision=NEW, frames=9, at_ms=3)
+
+    new = await records.described("a", NEW)
+    old = await records.described("a", OLD)
+    assert new is not None and (new.revision, new.frames, new.at_ms) == (NEW, 9, 3)
+    assert old is not None and (old.revision, old.frames) == (OLD, 3)
+    assert (await records.described_count(NEW), await records.described_count(OLD)) == (1, 1)
+
+
+async def test_a_switch_over_begins_switches_and_stops_only_on_its_row(
+    temp_db: Database, records: Records
+) -> None:
+    """A new library reads the standard set; the set read changes only by a switch, one row in
+    one write, never by what the descriptions happen to be."""
+    from sift.slices.semantic import weights
+    from sift.slices.semantic.records import LibrarySet
+
+    await seed(temp_db, "a")
+    assert await records.library_set() == LibrarySet(reading=weights.STANDARD)
+    # A library on the standard set has nothing to begin.
+    assert not await records.begin_beside(weights.STANDARD)
+
+    await temp_db.execute("UPDATE semantic_set SET reading = 'compact'")
+    await records.mark("a", revision=weights.revision_of("compact"), frames=1, at_ms=1)
+    assert await records.library_set() == LibrarySet(reading="compact")
+    assert await records.begin_beside(weights.STANDARD)
+    assert not await records.begin_beside(weights.STANDARD)
+    assert await records.library_set() == LibrarySet(reading="compact", beside=weights.STANDARD)
+    assert (await records.library_set()).kept == (
+        weights.revision_of("compact"),
+        weights.revision_of(weights.STANDARD),
+    )
+    # Describing every file under the new set does not switch: the press or the pass does.
+    await records.mark("a", revision=weights.revision_of(weights.STANDARD), frames=1, at_ms=2)
+    assert (await records.library_set()).reading == "compact"
+
+    assert not await records.switch("compact")
+    assert await records.switch(weights.STANDARD)
+    assert await records.library_set() == LibrarySet(reading=weights.STANDARD)
+    assert not await records.drop_beside(weights.STANDARD)
+
+
+async def test_a_stopped_switch_over_reads_on_as_before(
+    temp_db: Database, records: Records
+) -> None:
+    from sift.slices.semantic import weights
+    from sift.slices.semantic.records import LibrarySet
+
+    await temp_db.execute("UPDATE semantic_set SET reading = 'compact'")
+    assert await records.begin_beside(weights.STANDARD)
+
+    assert await records.drop_beside(weights.STANDARD)
+    assert await records.library_set() == LibrarySet(reading="compact")
+    assert (await records.library_set()).kept == (weights.revision_of("compact"),)
+
+
+def test_the_full_set_and_the_standard_set_write_under_one_revision() -> None:
+    """They agree to a cosine of 0.9999 on real pictures, so a library on `full` goes on as is."""
+    from sift.slices.semantic import weights
+
+    full = weights.working_set("full")
+    standard = weights.working_set(weights.STANDARD)
+    assert full[0].revision == standard[0].revision == full[1].revision == standard[1].revision
+    assert weights.working_set("compact")[0].revision != standard[0].revision
 
 
 async def test_a_file_nothing_knows_about_has_no_record(records: Records) -> None:
-    assert await records.described("never-seen") is None
+    assert await records.described("never-seen", NEW) is None
 
 
 async def test_the_count_is_of_files_this_model_described(

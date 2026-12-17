@@ -265,6 +265,29 @@ describe('the offer as the Manifest', () => {
 		expect(ontake).toHaveBeenCalledWith([1], [], ['site:0']);
 	});
 
+	it('says the room for what Take would bring, and turns Take off when it does not fit', async () => {
+		api.swapTunnels.mockResolvedValue([]);
+		api.weighAnswer.mockResolvedValue({
+			files: 3,
+			bytes: 9_000_000,
+			left_out: [],
+			left_out_other: 0,
+			room: { fits: false, needed: 9_000_000, free: 1_000_000, folder: null }
+		});
+		const at = draw(ManifestOffer, {
+			session: session({ state: 'offered', manifest: [group({ have: 0, to_take: 3 })] }),
+			ontake: vi.fn()
+		});
+		await vi.waitFor(() =>
+			expect(words(at)).toContain(
+				"There isn't enough free space on the disk Sift keeps received files on until they land"
+			)
+		);
+		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [], [], []);
+		const take = [...at.querySelectorAll('button')].find((one) => words(one) === 'Take 3 files');
+		expect(take?.disabled).toBe(true);
+	});
+
 	it('Skip all answers with every group skipped', () => {
 		api.swapTunnels.mockResolvedValue([]);
 		api.weighAnswer.mockResolvedValue({ files: 0, bytes: 0, left_out: [], left_out_other: 0 });

@@ -213,6 +213,7 @@ SAID_ON_A_FILE: Mapping[str, tuple[str, ...]] = {
     "face_scan": ("ledger:face_run", "history.face_scan", "history.left_out"),
     "meaning": ("history.indexed", "history.left_out"),
     "semantic_describe": ("history.indexed", "history.left_out"),
+    "semantic_describe_beside": ("history.indexed", "history.left_out"),
     "watermarks": ("history.watermark_scan", "history.watermark_read", "history.left_out"),
     "watermark_read": ("history.watermark_scan", "history.watermark_read", "history.left_out"),
     # A file's details read again from disk: Run task's File details, and the arriving file's own

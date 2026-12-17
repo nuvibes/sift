@@ -345,8 +345,11 @@ class Kept:
     @staticmethod
     def _apply(held: Rows, changes: Sequence[Change]) -> None:
         for owner, revision, rows in changes:
-            # A write under another model took the file out of this one, as the store does.
-            held.replace(owner, rows if revision == held.revision else ())
+            # A file gone leaves every set; a write under another set leaves this one's rows.
+            if revision is None:
+                held.drop(owner)
+            elif revision == held.revision:
+                held.replace(owner, rows)
 
     # --- reading the copy ------------------------------------------------------------------------
 

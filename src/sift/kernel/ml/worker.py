@@ -31,7 +31,7 @@ from sift.kernel.config import Settings
 from sift.kernel.log import configure_logging
 from sift.kernel.ml import runtime, session, shared, steps
 from sift.kernel.ml.child import DEVICES_FLAG, receive, send
-from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, Runner
+from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, OutOfMemory, Runner
 from sift.kernel.ml.shared import SharedArray, SharedBlock
 from sift.kernel.ml.weights import WeightError, WeightStore
 
@@ -76,7 +76,7 @@ def _answer(
         def infer(weight: Any, blob: Any, outputs: Any = None) -> Any:
             return runner.run(runner.load(weight), blob, outputs=outputs)
 
-        return steps.perform(frame, infer, passes=(WeightError, DeviceUnavailable))
+        return steps.perform(frame, infer, passes=(WeightError, DeviceUnavailable, OutOfMemory))
     if op == "devices":
         return {"devices": list(session.providers(settings))}
     if op == "unload":
@@ -118,6 +118,9 @@ def serve(
         except DeviceUnavailable as error:
             send(stdout, {"error": str(error), "kind": "device"})
             return DEVICE_LOST
+        except OutOfMemory as error:
+            # The process and its card go on; the asker reads the rows again fewer at a time.
+            send(stdout, {"error": str(error), "kind": "memory"})
         except Exception as error:
             send(stdout, {"error": f"{type(error).__name__}: {error}", "kind": "other"})
 

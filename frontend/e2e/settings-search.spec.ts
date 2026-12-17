@@ -100,7 +100,7 @@ test('the pane follows the first thing found, as it is typed', async ({ page }) 
 test('a result opens the section it names, by its ID and not by its name', async ({ page }) => {
 	/* Registered under the section NAME "Smart Search", whose address is `/settings/semantic`, so a
 	 * result linking by name would open nothing. The row under the heading carries a key. */
-	await page.locator(box()).fill('description models');
+	await page.locator(box()).fill('run descriptions');
 	const setting = page.locator(`${results()} .under button`).first();
 	await expect(setting).toBeVisible();
 	await setting.click();
@@ -112,7 +112,7 @@ test('a result opens the section it names, by its ID and not by its name', async
 
 test('opening a result leaves ONE thing to close, not two', async ({ page }) => {
 	/* One dismissal leaves Settings: a result replaces the history entry, never pushes one. */
-	await page.locator(box()).fill('description models');
+	await page.locator(box()).fill('run descriptions');
 	await page.locator(`${results()} .under button`).first().click();
 	await expect(page).toHaveURL(/\/settings\/semantic/);
 

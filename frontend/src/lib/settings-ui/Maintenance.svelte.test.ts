@@ -7,7 +7,8 @@ import { words as wordsOn } from '$lib/design/testing.svelte';
 
 const ran = vi.hoisted(() => ({
 	optimized: null as { freed: number; now: number } | null,
-	extra: [] as object[]
+	extra: [] as object[],
+	runs: {} as Record<string, object>
 }));
 
 vi.mock('./tidy.svelte', () => ({
@@ -45,6 +46,9 @@ vi.mock('./tidy.svelte', () => ({
 			},
 			...ran.extra
 		];
+		runs = ran.runs;
+		following = false;
+		follow = async () => {};
 		load = async () => {};
 		survey = async () => {};
 	}
@@ -92,6 +96,7 @@ afterEach(() => {
 	drawn = undefined;
 	ran.optimized = null;
 	ran.extra = [];
+	ran.runs = {};
 	document.body.innerHTML = '';
 });
 
@@ -255,5 +260,41 @@ describe('a row whose entries were in library folders', () => {
 		await groups();
 		expect(row()?.querySelector('button')?.disabled).toBe(true);
 		expect(row()?.querySelector('.foot')?.textContent).toContain('Deleting in the background');
+	});
+
+	it('draws the task bar with its count and Time left while it runs', async () => {
+		ran.extra = [{ ...gone, running: true }];
+		ran.runs = {
+			'gone-files': {
+				jobId: 'j1',
+				state: 'running',
+				fraction: 0.4,
+				note: 'Looked at 27,908 of 69,770 entries.',
+				timeLeft: 'About 2 minutes left'
+			}
+		};
+		await groups();
+		expect(row()?.querySelector('[role="progressbar"]')).not.toBeNull();
+		expect(row()?.querySelector('.foot')?.textContent).toContain(
+			'Looked at 27,908 of 69,770 entries. About 2 minutes left.'
+		);
+	});
+
+	it('says what the last run deleted and kept once it has ended', async () => {
+		ran.extra = [gone];
+		ran.runs = {
+			'gone-files': {
+				jobId: 'j1',
+				state: 'done',
+				fraction: 1,
+				note: 'Deleted 69,768 entries. Kept 2: their folder did not answer.',
+				timeLeft: null
+			}
+		};
+		await groups();
+		expect(row()?.querySelector('[role="progressbar"]')).toBeNull();
+		expect(row()?.querySelector('.foot')?.textContent).toContain(
+			'Deleted 69,768 entries. Kept 2: their folder did not answer.'
+		);
 	});
 });

@@ -16,6 +16,7 @@ CONNECT proxy on loopback), as `test_session.py` uses them.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 from collections.abc import AsyncIterator, Callable
@@ -32,10 +33,9 @@ from sift.kernel import places
 from sift.kernel.access import Repository
 from sift.kernel.access import sentences as say
 from sift.kernel.vocabulary import VIA_SWAP
-from sift.slices.swap import guest as guest_side
+from sift.slices.swap import handshake, transfer
 from sift.slices.swap import receiving as receiving_side
 from sift.slices.swap import session as swap
-from sift.slices.swap import transfer
 from sift.slices.swap.ingest import LandingSession
 from sift.slices.swap.models import Chosen, Diff, Offer, OfferedFile, OfferScreen
 from sift.slices.swap.offer import offer_for
@@ -49,7 +49,6 @@ from sift.slices.swap.tests.test_session import (
     WITHIN,
     _Context,
     _database,
-    _device,
     _Egress,
     _host_rig,
     _Hoster,
@@ -136,11 +135,11 @@ class _Rig:
         await asyncio.wait_for(asyncio.gather(self.host.task, self.guest.task), 30)
 
 
-def _wants(holds: set[str]) -> Callable[[Offer], Any]:
+def _wants(holds: set[str]) -> Callable[[Offer, str], Any]:
     """An offer screen's reading: every file offered but those this side already holds (the
     dedup rule, which `test_diff.py` proves) and those unticked."""
 
-    async def assess(arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         def answer(taken: Taken) -> Diff:
             keys = [
                 one.key
@@ -165,6 +164,7 @@ async def _both_ways(
     guest_path: Callable[..., Any] | None = None,
     guest_prepare: Callable[..., Any] = _as_it_is,
     proxy_of: Callable[[_Hoster], _Proxy] = _Proxy,
+    receive: bool = False,
     **kwargs: Any,
 ) -> AsyncIterator[_Rig]:
     """A host that pressed Start under Send and receive, and a guest that joined it, both running.
@@ -236,11 +236,12 @@ async def _both_ways(
     try:
         started = await host.sessions.start(
             viewer=HOST_VIEWER,
-            chosen=[Chosen(kind="person", id="host-person")],
+            chosen=[] if receive else [Chosen(kind="person", id="host-person")],
             tunnel_id="tunnel-host",
             share_boxes=True,
             master_key=_MASTER,
             two_way=True,
+            receive=receive,
             dest_folder_id="host-folder",
         )
         rig.host_device = started.token.host_device
@@ -317,7 +318,11 @@ async def test_both_ways_each_side_lands_what_it_took_and_no_place_leaves_either
         ]
         # What taking the guest's offer would bring on the host: not the file it already holds.
         plain, placed = (guest_files[key].stat().st_size for key in ("g-plain", "g-placed"))
-        assert rig.host.sessions.weigh_answer(rig.host.id, Taken()) == (2, plain + placed)
+        assert await rig.host.sessions.weigh_answer(rig.host.id, Taken()) == (
+            2,
+            plain + placed,
+            None,
+        )
         await rig.host.sessions.take(rig.host.id, Taken())
         await rig.guest.sessions.take(rig.guest.id, Taken())
         await rig.finished()
@@ -542,43 +547,40 @@ async def test_both_ways_end_on_either_side_ends_both(tmp_path: Path) -> None:
 
 
 @_needs_psk
-async def test_both_ways_an_older_guest_is_turned_away_before_anything_is_named(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("first", "reason"),
+    [
+        # Sift 0.2.4's hello, as that release sends it: version 1, its key and a signature.
+        (
+            {"v": 1, "device": "x", "key": "00" * 32, "nonce": "00" * 32, "sig": "00" * 64},
+            handshake.THEIRS_OLDER,
+        ),
+        ({"v": 3, "commit": "00" * 32}, handshake.MINE_OLDER),
+    ],
+)
+async def test_a_guest_of_another_version_is_told_this_ones_and_the_host_ends_saying_which(
+    tmp_path: Path, first: dict[str, Any], reason: str
 ) -> None:
-    """A guest whose hello does not say it can send back (a Sift from before) is refused at the
-    hello: the host ends as `older`, which its screen says in words, and the older guest reads the
-    refusal as it reads any (a token already used) and ends too. No offer is made on either side,
-    and no code is ever shown."""
-    real_hello = swap.hello
-
-    def older(device: Any, role: str, secret: bytes, nonce: bytes, **extra: Any) -> dict[str, Any]:
-        if role == "guest":
-            extra.pop("both", None)
-        return real_hello(device, role, secret, nonce, **extra)
-
-    # The guest reads `hello` from its own module, so the older guest is made there.
-    monkeypatch.setattr(guest_side, "hello", older)
-    async with _both_ways(tmp_path, {}, {}) as rig:
-        await rig.finished()
-        host_row, guest_row = await rig.host.row(), await rig.guest.row()
-        assert (host_row.state, host_row.end_reason) == ("ended", swap.OLDER)
-        assert (guest_row.state, guest_row.end_reason) == ("ended", swap.USED)
-        assert rig.host.offers_made == [] and rig.guest.offers_made == []
-        assert host_row.peer_device is None, "never connected: no code is shown"
-    assert say.SWAP_ENDED[swap.OLDER].endswith("their Sift can't send files back")
+    """Never fallen back to: the host answers with the version it speaks, ends saying which side
+    needs updating, and the token is spent. Nothing about the library is named."""
+    async with _host_rig(tmp_path) as rig:
+        conn = await rig.dial_joining()
+        await conn.send(first)
+        assert await conn.read(WITHIN) == {"refused": "version", "v": handshake.PROTOCOL}
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("ended", reason)
+        assert row.offered_files == 0 and row.peer_device is None
+    assert reason in say.SWAP_ENDED
+    assert "update sift" in handshake.FAILED_WORDS[reason].lower()
 
 
 @_needs_psk
-async def test_both_ways_a_hosts_hello_in_a_swap_one_way_keeps_its_fields(tmp_path: Path) -> None:
-    """A swap that only sends says nothing new to the guest: its hello carries the fields it
-    always did, so an older guest swaps with a newer host as before."""
+async def test_both_ways_a_host_in_a_swap_one_way_says_nothing_of_both(tmp_path: Path) -> None:
+    """A swap that only sends tells the guest so: the host says nothing of sending back, whatever
+    the guest says it can do."""
     async with _host_rig(tmp_path) as rig:
-        conn = await rig.dial()
-        secret = rig.started.token.secret
-        await conn.send(swap.hello(_device(), "guest", secret, os.urandom(32), both=1))
-        answer = await conn.read(WITHIN)
-        assert isinstance(answer, dict)
-        assert set(answer) == {"v", "device", "nonce", "key", "sig", "session"}
+        await rig.join(both=1)
+        assert rig.joined is not None and not rig.joined.peer.both
         live = rig.live
         assert live.other_way is None and live.receiving_half() is None
 
@@ -666,6 +668,11 @@ def test_both_ways_each_side_reads_its_own_sending_and_receiving() -> None:
     assert receiving.received_files == facts.back_received_files
     assert sending.received_files is None
     assert _directions(replace(row, two_way=False), facts) == (None, None)
+    # One way from the guest to the host: the host only receives and the guest only sends, the
+    # guest's files, never the host's empty first figures.
+    assert _directions(replace(row, only="receive"), facts) == (None, receiving)
+    only_sending, nothing = _directions(replace(row, role="guest", only="send"), facts)
+    assert nothing is None and only_sending == guest_sending
 
 
 async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_its_rows(
@@ -695,3 +702,103 @@ async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_it
         assert (row.two_way, row.back_offered, row.back_files, row.back_bytes) == (False, 0, 0, 0)
     finally:
         await database.close()
+
+
+@_needs_psk
+async def test_a_host_that_only_receives_offers_nothing_and_takes_the_guests_files(
+    tmp_path: Path,
+) -> None:
+    """Start under Receive: the host offers nothing and sends nothing, the guest only sends, the
+    host weighs and takes what it is offered, and History says each side's way."""
+    theirs = tmp_path / "guest-files"
+    theirs.mkdir()
+    one = theirs / "g1.bin"
+    one.write_bytes(os.urandom(7000))
+    async with _both_ways(tmp_path, {}, {"g1": one}, receive=True) as rig:
+        await rig.connected()
+        host_row, guest_row = await rig.host.row(), await _row_once_two_way(rig.guest)
+        assert (host_row.two_way, host_row.only) == (True, "receive")
+        assert (guest_row.two_way, guest_row.only) == (True, "send")
+        await rig.host.sessions.answer_code(rig.host.id, True)
+        await rig.guest.sessions.answer_code(
+            rig.guest.id, True, viewer=GUEST_VIEWER, chosen=[Chosen(kind="person", id="g")]
+        )
+        await _until(lambda: rig.host.facts().screen)
+        assert rig.host.offers_made == [], "nothing of the host's library is read to offer"
+        assert rig.guest.facts().screen is None, "the guest is offered nothing"
+        await rig.host.sessions.take(rig.host.id, Taken())
+        await rig.finished()
+
+        assert set(rig.host.landed) == {"g1"} and rig.guest.landed == {}
+        host_row, guest_row = await rig.host.row(), await rig.guest.row()
+        for row in (host_row, guest_row):
+            assert (row.state, row.end_reason) == ("done", "done")
+            assert (row.sent_files, row.back_files) == (0, 1)
+        # History says each side's way: the host received the one file, the guest sent it.
+        for side, only in ((rig.host, "receive"), (rig.guest, "send")):
+            ended = await side.sessions.store.database.fetch_all(
+                "SELECT payload FROM workbench_decisions WHERE verb = 'swap_ended'", ()
+            )
+            assert [json.loads(one["payload"]) for one in ended] == [
+                {
+                    "role": "host" if only == "receive" else "guest",
+                    "device": (await side.row()).peer_device,
+                    "reason": "done",
+                    "files": 1,
+                    "only": only,
+                }
+            ]
+
+
+async def _row_once_two_way(side: _Side) -> SessionRow:
+    for _ in range(100):
+        row = await side.row()
+        if row.two_way:
+            return row
+        await asyncio.sleep(0.02)
+    return await side.row()
+
+
+@_needs_psk
+async def test_the_guests_offer_waits_for_the_hosts_they_match(tmp_path: Path) -> None:
+    """THE CODE RELEASES THE OFFER both ways: the guest's own They match is not enough for its
+    offer to be read or sent; the host's They match is."""
+    theirs = tmp_path / "guest-files"
+    theirs.mkdir()
+    one = theirs / "g1.bin"
+    one.write_bytes(os.urandom(3000))
+    async with _both_ways(tmp_path, {}, {"g1": one}, receive=True) as rig:
+        await rig.connected()
+        await _row_once_two_way(rig.guest)
+        await rig.guest.sessions.answer_code(
+            rig.guest.id, True, viewer=GUEST_VIEWER, chosen=[Chosen(kind="person", id="g")]
+        )
+        for _ in range(20):
+            await asyncio.sleep(0.02)
+        assert rig.guest.offers_made == [], "nothing of the guest's library is read yet"
+        assert rig.host.facts().screen is None, "and nothing reaches the host"
+        await rig.host.sessions.answer_code(rig.host.id, True)
+        await _until(lambda: rig.host.facts().screen)
+        assert len(rig.guest.offers_made) == 1
+
+
+@_needs_psk
+async def test_the_guests_offer_waits_for_its_own_they_match(tmp_path: Path) -> None:
+    """The host's They match is not enough either: the guest's offer waits for its own, which says
+    what it sends."""
+    theirs = tmp_path / "guest-files"
+    theirs.mkdir()
+    one = theirs / "g1.bin"
+    one.write_bytes(os.urandom(3000))
+    async with _both_ways(tmp_path, {}, {"g1": one}, receive=True) as rig:
+        await rig.connected()
+        await _row_once_two_way(rig.guest)
+        await rig.host.sessions.answer_code(rig.host.id, True)
+        for _ in range(20):
+            await asyncio.sleep(0.02)
+        assert rig.guest.offers_made == [] and rig.host.facts().screen is None
+        await rig.guest.sessions.answer_code(
+            rig.guest.id, True, viewer=GUEST_VIEWER, chosen=[Chosen(kind="person", id="g")]
+        )
+        await _until(lambda: rig.host.facts().screen)
+        assert rig.guest.offers_made[0][1] == [Chosen(kind="person", id="g")]

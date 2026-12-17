@@ -4,6 +4,7 @@ import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { pageOf, type EntityKind } from '$lib/entity/related.svelte';
 import { fetchSettingValues, onSettingsSaved } from '$lib/settings-ui/settings';
+import { session } from '$lib/shell/session.svelte';
 
 /** Whether a record draws the fields only a stash-box ever fills in. */
 const SHOW_EVERY_FIELD_KEY = 'records.show_every_field';
@@ -26,10 +27,14 @@ export class Fields {
 	/** Whether the extra fields are being shown. */
 	showEvery = $state(false);
 	#asking: Promise<void> | null = null;
+	/* Who the registry was asked for: a guest is not told of the fields only an admin reads, so
+	   somebody else signing in asks again. */
+	#askedFor: string | null | undefined = undefined;
 
 	/** The one request, however many screens ask. Failure leaves the registry empty, not raising. */
 	async load(): Promise<void> {
 		this.#asking ??= (async () => {
+			this.#askedFor = session.viewer?.id ?? null;
 			try {
 				const answer = await api.get<components['schemas']['FieldRegistry']>('/records/fields');
 				this.#subjects = answer.subjects;
@@ -50,6 +55,7 @@ export class Fields {
 	/** Every field of one subject, in the server's reading order. */
 	of(subject: RecordSubject): FieldDescription[] {
 		if (!this.loaded) void this.load();
+		else if ((session.viewer?.id ?? null) !== this.#askedFor) queueMicrotask(() => this.#again());
 		return this.#subjects[subject] ?? [];
 	}
 
@@ -68,6 +74,12 @@ export class Fields {
 		return this.of(subject).filter(
 			(one) => one.shown === 'more' || (one.shown === 'every' && this.showEvery)
 		);
+	}
+
+	#again(): void {
+		if ((session.viewer?.id ?? null) === this.#askedFor || this.#asking === null) return;
+		this.#asking = null;
+		void this.load();
 	}
 
 	/** Whether one field belongs on a record at all, right now. */

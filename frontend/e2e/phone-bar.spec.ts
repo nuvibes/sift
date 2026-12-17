@@ -128,7 +128,7 @@ for (const phone of PHONES) {
 			const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
 			await expect(sheet).toBeVisible();
 			/* The one shared chooser (`Select`), the desktop's own Sort control: its trigger is a button. */
-			await expect(sheet.getByRole('button', { name: 'Sort by' })).toBeVisible();
+			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
 			await expect(sheet.locator('.bar-panel')).toBeVisible();
 			const box = await sheet.boundingBox();
 			expect(Math.round(box!.x)).toBe(0);

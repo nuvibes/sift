@@ -8,10 +8,14 @@ from sift.kernel.ml.weights import Weight, WeightError, WeightStore
 
 __all__ = [
     "CATALOG",
+    "COMPACT",
     "NAMESPACE",
     "SETS",
+    "STANDARD",
     "Weight",
     "WeightError",
+    "download_bytes",
+    "revision_of",
     "store",
     "working_set",
 ]
@@ -19,8 +23,26 @@ __all__ = [
 #: Its own corner, so deleting these models cannot reach another feature's.
 NAMESPACE = "semantic"
 
-#: Every file is pinned by digest, so a moved repository fails loudly.
-_BASE = "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/main"
+#: Every file is pinned by digest, so a moved repository fails loudly; and the address names a
+#: commit, so a file replaced upstream does not break every new download.
+_BASE = (
+    "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
+    "dedd1e35000301332db9d8d769b3c0f9d5af72ad"
+)
+
+#: The one set every device runs: the model in half precision.
+STANDARD = "standard"
+
+#: What a file's numbers were made by. The half-precision files agree with the full-precision
+#: ones to a cosine of 0.9999 on real pictures, so they write under the same revision, and a
+#: library described by `full` goes on as it is.
+_REVISION = "siglip2-base-patch16-224"
+
+#: What Sift always feeds the picture reader (a 224-pixel frame) and the word reader (one
+#: sentence of 64 symbols), fixed for DirectML (`Weight.fixed_sizes`).
+WORDS_LENGTH = 64
+_PICTURE_SIZES = ("batch_size=1", "num_channels=3", "height=224", "width=224")
+_WORD_SIZES = ("batch_size=1", f"sequence_length={WORDS_LENGTH}")
 
 #: Both sets read the same vocabulary, fetched once and verified like everything else.
 _VOCABULARY = Weight(
@@ -38,6 +60,34 @@ _VOCABULARY = Weight(
 
 CATALOG: dict[str, Weight] = {
     "vocabulary": _VOCABULARY,
+    "standard.pictures": Weight(
+        id="standard.pictures",
+        role="picture reader",
+        family=STANDARD,
+        revision=_REVISION,
+        url=f"{_BASE}/onnx/vision_model_fp16.onnx",
+        digest="733f732c19c2967e5797713f3bfce06353f35463304ba016ae4bc61f696cfe07",
+        size_bytes=186039516,
+        archive_member=None,
+        licence="Apache-2.0",
+        dimension=768,
+        fixed_sizes=_PICTURE_SIZES,
+    ),
+    "standard.words": Weight(
+        id="standard.words",
+        role="word reader",
+        family=STANDARD,
+        revision=_REVISION,
+        url=f"{_BASE}/onnx/text_model_fp16.onnx",
+        digest="64cf06627e080c9dec01aaff881ac804184d2f6721a57c3c6af3fb0330f850be",
+        size_bytes=564862230,
+        archive_member=None,
+        licence="Apache-2.0",
+        dimension=768,
+        fixed_sizes=_WORD_SIZES,
+    ),
+    # The two sets before it, kept so a library still described by one goes on searching until
+    # a person has it described again, and so their files can be recognised and removed.
     "compact.pictures": Weight(
         id="compact.pictures",
         role="picture reader",
@@ -49,6 +99,7 @@ CATALOG: dict[str, Weight] = {
         archive_member=None,
         licence="Apache-2.0",
         dimension=768,
+        fixed_sizes=_PICTURE_SIZES,
     ),
     "compact.words": Weight(
         id="compact.words",
@@ -61,6 +112,7 @@ CATALOG: dict[str, Weight] = {
         archive_member=None,
         licence="Apache-2.0",
         dimension=768,
+        fixed_sizes=_WORD_SIZES,
     ),
     "full.pictures": Weight(
         id="full.pictures",
@@ -73,6 +125,7 @@ CATALOG: dict[str, Weight] = {
         archive_member=None,
         licence="Apache-2.0",
         dimension=768,
+        fixed_sizes=_PICTURE_SIZES,
     ),
     "full.words": Weight(
         id="full.words",
@@ -85,11 +138,32 @@ CATALOG: dict[str, Weight] = {
         archive_member=None,
         licence="Apache-2.0",
         dimension=768,
+        fixed_sizes=_WORD_SIZES,
     ),
 }
 
-#: `compact` is preselected: as accurate on everything compared, a third of the download.
-SETS = ("compact", "full")
+#: The int8 set made for processors. On 400 real pictures its numbers fell as far as a cosine of
+#: 0.576 from the full model's; it found the known match first 83.6% of the time against 91.4%
+#: for both `full` and `standard`, and shared 37% of the same first ten.
+COMPACT = "compact"
+
+#: The sets there have been.
+SETS = (STANDARD, COMPACT, "full")
+
+#: What a library on `compact` gains by describing its files again with `standard`, in figures:
+#: how often each found the known match first, in percent, on the same pictures and words.
+FOUND_FIRST = {COMPACT: 83.6, STANDARD: 91.4}
+
+
+def revision_of(family: str) -> str:
+    """What one set's numbers are written under."""
+    return working_set(family)[0].revision
+
+
+def download_bytes(family: str, settings: Settings) -> int:
+    """What fetching the files of one set not on this device yet would download."""
+    held = store(settings)
+    return sum(one.size_bytes for one in working_set(family) if not held.installed(one))
 
 
 def working_set(family: str) -> tuple[Weight, Weight, Weight]:

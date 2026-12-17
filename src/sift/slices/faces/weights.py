@@ -70,6 +70,10 @@ CATALOG: dict[str, Weight] = {
         archive_bytes=288621354,
         licence="Non-commercial research only",
         dimension=512,
+        # Its answer is declared as one row while it takes any number: put right for DirectML,
+        # which plans from the declaration and refuses a second face (`runtime.corrected`).
+        declared="0a03363833120f0a0d080112090a0208010a03088004",
+        corrected="0a03363833120f0a0d080112090a0212000a03088004",
     ),
     "permissive.detector": Weight(
         id="permissive.detector",

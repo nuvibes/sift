@@ -44,8 +44,9 @@
 	 *
 	 * ## Exchange, and the guest's own offer
 	 *
-	 * With `both`, the same screen starts an exchange, a swap that sends and receives: `SwapLaunch`
-	 * asks where what comes back lands. With `pickOnly`, the pickers alone: the guest of an exchange
+	 * Start offers three ways: Send, what is chosen here; Receive, nothing chosen here, only what
+	 * they offer, taken into a folder; Exchange, both. `both` opens it on Exchange. Under Receive and
+	 * Exchange `SwapLaunch` asks where what comes back lands. With `pickOnly`, the pickers alone: the guest of an exchange
 	 * says what it sends them with the same pickers, on its code step, and its They match sends it
 	 * (`chosen` and `shareBoxes` are bound out; there is no Start). `initial` is what it picked in
 	 * swap mode before it pasted the token, which the pickers start from.
@@ -75,7 +76,8 @@
 	import type { IconName } from '$lib/design/icons';
 	import SendingWeight from './SendingWeight.svelte';
 	import SwapLaunch from './SwapLaunch.svelte';
-	import type { Chosen, SwapStarted } from './swap';
+	import { ChoiceCard, ChoiceGroup } from '$lib/components/common';
+	import type { Chosen, SwapStarted, SwapWay } from './swap';
 
 	interface Props {
 		onstarted?: (started: SwapStarted) => void;
@@ -83,6 +85,8 @@
 		both?: boolean;
 		/** The pickers alone, for the guest's own offer: what is chosen is bound out. */
 		pickOnly?: boolean;
+		/** With `pickOnly`: they only receive, so this side only sends. */
+		sendsOnly?: boolean;
 		chosen?: Chosen[];
 		shareBoxes?: boolean;
 		/** What the pickers start with: picks made in swap mode before the token was pasted. */
@@ -93,6 +97,7 @@
 		onstarted = () => undefined,
 		both = false,
 		pickOnly = false,
+		sendsOnly = false,
 		chosen = $bindable([]),
 		shareBoxes = $bindable(true),
 		initial = []
@@ -185,6 +190,23 @@
 		}
 	];
 
+	/** What Start starts. */
+	const WAYS: readonly { value: SwapWay; name: string; note: string }[] = [
+		{
+			value: 'send',
+			name: 'Send',
+			note: 'You offer what you choose, and they take what they want.'
+		},
+		{
+			value: 'receive',
+			name: 'Receive',
+			note: 'They offer, and you take what you want. Nothing of yours is offered.'
+		},
+		{ value: 'exchange', name: 'Exchange', note: 'You each send files to the other.' }
+	];
+	let way = $state<SwapWay>(untrack(() => (both ? 'exchange' : 'send')));
+	const noun = $derived(way === 'exchange' ? 'exchange' : 'swap');
+
 	/** What is offered so far, each with the name it was picked by: from the picks made in swap
 	 *  mode before, where there were any, once. */
 	let picked = $state<{ kind: EntityKind; id: string; name: string }[]>(
@@ -246,9 +268,9 @@
 {#snippet pickers()}
 	<div class="pickers">
 		{#each PICKERS as picker (picker.kind)}
-			<Button size="small" icon={picker.icon} onclick={() => void open(picker)}
-				>{picker.label}</Button
-			>
+			<Button size="small" icon={picker.icon} onclick={() => void open(picker)}>
+				{picker.label}
+			</Button>
 		{/each}
 	</div>
 	<p class="line">{FINGERPRINTS_LINE}</p>
@@ -259,8 +281,10 @@
 					icon={PICKERS.find((picker) => picker.kind === one.kind)?.icon ??
 						(one.kind === 'asset' ? 'article' : undefined)}
 					onremove={() => drop(one.kind, one.id)}
-					removeLabel="Remove {one.name}">{one.name}</Chip
+					removeLabel="Remove {one.name}"
 				>
+					{one.name}
+				</Chip>
 			{/each}
 		</ChipRow>
 	{/if}
@@ -273,7 +297,11 @@
 
 {#if pickOnly}
 	<Panel label="What you send them">
-		<p class="line">This is an exchange. Choose what to send them, then compare the code.</p>
+		<p class="line">
+			{sendsOnly
+				? 'They only receive. Choose what to send them, then compare the code.'
+				: 'This is an exchange. Choose what to send them, then compare the code.'}
+		</p>
 		{@render pickers()}
 		<span class="ticked">
 			<Checkbox
@@ -286,11 +314,21 @@
 		<SendingWeight chosen={picks} />
 	</Panel>
 {:else}
-	<Panel label={both ? 'Start an exchange' : 'Start a swap'}>
-		<SectionHeading>{both ? 'What to send them' : 'What to offer'}</SectionHeading>
-		{@render pickers()}
-		<SectionHeading>{both ? 'Start the exchange' : 'Start the swap'}</SectionHeading>
-		<SwapLaunch chosen={picks} {onstarted} {both} />
+	<Panel label={way === 'exchange' ? 'Start an exchange' : 'Start a swap'}>
+		<ChoiceGroup
+			label="What the swap does"
+			bind:value={() => way, (next) => (way = next as SwapWay)}
+		>
+			{#each WAYS as one (one.value)}
+				<ChoiceCard value={one.value} name={one.name} note={one.note} />
+			{/each}
+		</ChoiceGroup>
+		{#if way !== 'receive'}
+			<SectionHeading>{way === 'exchange' ? 'What to send them' : 'What to offer'}</SectionHeading>
+			{@render pickers()}
+		{/if}
+		<SectionHeading>Start the {noun}</SectionHeading>
+		<SwapLaunch chosen={way === 'receive' ? [] : picks} {onstarted} {way} />
 	</Panel>
 {/if}
 

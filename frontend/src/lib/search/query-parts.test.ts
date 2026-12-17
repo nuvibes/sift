@@ -191,6 +191,23 @@ describe('moving what is typed into named filters', () => {
 		expect(moved.get('q')).toBe('beach party');
 	});
 
+	it('keeps a field named twice in the words, since the address holds one value to a name', async () => {
+		answer.parsed = {
+			text: '',
+			terms: {},
+			problems: [],
+			clauses: [
+				clause({ query: 'tags:runway', field: 'tags', values: ['runway'] }),
+				clause({ query: '-tags:Edited', field: 'tags', values: ['Edited'], negated: true }),
+				clause({ query: 'people:Somebody', field: 'people', values: ['Somebody'] })
+			]
+		};
+		const moved = new URLSearchParams(await asNamedFilters('q=whatever&people=Held'));
+		expect(moved.getAll('tags')).toEqual(['runway']);
+		expect(moved.getAll('people')).toEqual(['Held']);
+		expect(moved.get('q')).toBe('-tags:Edited people:Somebody');
+	});
+
 	it('leaves a clause it cannot spell where the server wrote it', async () => {
 		/* Three of them, and each is a real case rather than caution: a clause across two dimensions
 		   has no name to be the parameter, a presence question has no values, and a value carrying a
@@ -225,7 +242,8 @@ describe('moving what is typed into named filters', () => {
 		};
 
 		const moved = new URLSearchParams(await asNamedFilters('tags=beach&q=tags%3Arunway'));
-		expect(moved.getAll('tags')).toEqual(['beach', 'runway']);
+		expect(moved.getAll('tags')).toEqual(['beach']);
+		expect(moved.get('q')).toBe('tags:runway');
 	});
 
 	it('changes nothing when the parser could not answer', async () => {

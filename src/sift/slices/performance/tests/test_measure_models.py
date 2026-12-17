@@ -24,10 +24,10 @@ from sift.slices.performance import selftest
 from sift.slices.performance.models import model_views
 
 
-def a_weight(name: str = "finder") -> Weight:
+def a_weight(name: str = "finder", role: str | None = None) -> Weight:
     return Weight(
         id=name,
-        role=name,
+        role=role or name,
         family="small",
         revision="1",
         url="https://models.invalid/finder.onnx",
@@ -43,6 +43,7 @@ class Stand:
 
     def __init__(self) -> None:
         self.runs: list[tuple[str, tuple[int, ...]]] = []
+        self.outputs: list[tuple[str, ...] | None] = []
         self.unloaded = False
 
     def load(self, weight: Weight) -> Loaded:
@@ -52,6 +53,7 @@ class Stand:
         self, loaded: Loaded, blob: np.ndarray, *, outputs: Sequence[str] | None = None
     ) -> list[np.ndarray]:
         self.runs.append((loaded.weight.id, blob.shape))
+        self.outputs.append(None if outputs is None else tuple(outputs))
         return [blob]
 
     def unload(self) -> None:
@@ -151,10 +153,13 @@ async def test_a_width_whose_files_fail_is_not_counted_and_said(tmp_path: Path) 
     ]
 
 
-async def test_a_busy_width_is_taken_once_and_marked(tmp_path: Path) -> None:
-    answers = iter([True, False, False])
-    curve = await _measure(tmp_path, a_pass(), busy=lambda: next(answers))
+async def test_a_reading_while_other_programs_were_busy_is_taken_again_and_marked(
+    tmp_path: Path,
+) -> None:
+    answers = iter([False, True])
+    curve = await _measure(tmp_path, a_pass(), busy=lambda: next(answers, False))
     assert [level.busy for level in curve.levels] == [True, False, False]
+    assert all(level.finished for level in curve.levels), "taken again, so counted"
     assert curve.said() == [
         "Faces at 1 at the same time was measured while other programs were busy."
     ]
@@ -506,6 +511,47 @@ async def test_a_model_file_whose_runs_fail_did_not_finish(tmp_path: Path) -> No
     assert not await mm.model_file(ready, one, source=tmp_path, seconds=30, settings=settings)
 
 
+async def test_a_files_runs_are_timed_grouped_as_its_feature_groups_them_on_a_card(
+    tmp_path: Path,
+) -> None:
+    """A price stands for the runs a file makes: grouped at the size the model process read
+    at its load, never one run a picture where the feature reads them together."""
+
+    class OnACard(Stand):
+        def group_size(self, weight: Weight) -> int:
+            return 2
+
+    stand = OnACard()
+    one = a_pass(stand)
+    together = replace(one.asks[0], weight=a_weight(role="recognizer"))
+    one = replace(one, asks=(together, one.asks[1]))
+    ready = mm._load(one)
+    assert await mm.model_file(
+        ready, one, source=tmp_path, seconds=30, settings=a_settings(tmp_path)
+    )
+
+    # Three frames read two and one; the reader's two strips are one run as before.
+    assert stand.runs == [
+        ("finder", (2, 3, 8, 8)),
+        ("finder", (1, 3, 8, 8)),
+        ("reader", (2, 3, 4, 4)),
+    ]
+
+
+def test_a_model_that_takes_one_picture_is_never_handed_several() -> None:
+    """The face detector takes one picture a run, whatever size the model process keeps for it:
+    handed a group it refuses every file, and the pass is never measured."""
+
+    class OnACard(Stand):
+        def group_size(self, weight: Weight) -> int:
+            return 8
+
+    stand = OnACard()
+    one = replace(a_pass(stand), asks=(mm.Ask(a_weight(role="detector"), (1, 3, 8, 8), times=3),))
+    mm._ask(mm._load(one), one)
+    assert stand.runs == [("finder", (1, 3, 8, 8))] * 3
+
+
 def test_a_price_adds_a_seek_for_each_frame_a_file_stands_for() -> None:
     faces = replace(a_curve(a_level(1, 0.5)), frames=30)
     marks = replace(a_curve(a_level(1, 4.0), family="identify", share=False), frames=1)
@@ -513,3 +559,104 @@ def test_a_price_adds_a_seek_for_each_frame_a_file_stands_for() -> None:
     assert mm.prices([faces, marks], seek_seconds=0.04) == pytest.approx(
         {"identify": 2.0 + 30 * 0.04 + 0.25 + 0.04}
     )
+
+
+async def test_a_file_is_priced_on_only_the_outputs_its_feature_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def frames(_source: Path, moments: Sequence[media.Moment], **_kwargs: Any) -> list[bytes]:
+        return [b"x"] * len(moments)
+
+    monkeypatch.setattr(media, "raw_moments", frames)
+    stand = Stand()
+    one = a_pass(stand)
+    pooled = replace(one, asks=(replace(one.asks[0], outputs=("pooled",)), one.asks[1]))
+    ready = mm._load(pooled)
+    assert await mm.one_file(
+        ready, pooled, source=tmp_path, seconds=30, settings=a_settings(tmp_path)
+    )
+    assert set(stand.outputs) == {("pooled",), None}
+
+
+def test_a_pass_read_too_scattered_is_never_priced_from_it() -> None:
+    steady = mm.ModelLevel(at_once=1, seconds=2.0, finished=2, low=0.95, high=1.05)
+    scattered = replace(steady, low=0.3, high=5.0)
+    curve = mm.ModelCurve("Faces", "identify", "cuda", levels=(steady,))
+    assert mm.prices([curve]) == {"identify": 1.0}
+    assert mm.prices([replace(curve, levels=(scattered,))]) == {}
+
+
+async def test_the_widths_are_chosen_by_the_measuring_core_and_a_failing_one_is_unfit(
+    tmp_path: Path,
+) -> None:
+    """Two files side by side are twice as quick as one; at four, files fail. The core reads
+    the widths in turns, two is chosen and four, with its failures, is never the answer."""
+    active = [0]
+
+    async def file(*_args: Any, **_kwargs: Any) -> bool:
+        active[0] += 1
+        width = active[0]
+        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)
+        active[0] -= 1
+        return width < 3
+
+    curve = await _measure(tmp_path, a_pass(), file=file)
+    assert curve.why is not None and curve.chosen == 2
+    four = next(level for level in curve.levels if level.at_once == 4)
+    assert four.failed and not four.finished
+    assert mm.prices([curve]) and curve.best is not None and curve.best.at_once == 2
+
+
+def test_the_width_priced_is_the_one_the_core_chose_not_the_nearest_best() -> None:
+    one = mm.ModelLevel(at_once=1, seconds=1.0, finished=1)
+    two = mm.ModelLevel(at_once=2, seconds=1.94, finished=2)
+    curve = mm.ModelCurve("Faces", "identify", "cuda", levels=(one, two), chosen=2, why="clear")
+    assert curve.best is two
+    assert replace(curve, why=None).best is not None
+
+
+class StepStand(Stand):
+    """A model process the feature hands decoded frames to through a step."""
+
+    def __init__(self, group: int) -> None:
+        super().__init__()
+        self.group = group
+        self.steps: list[tuple[str, tuple[int, ...], str]] = []
+
+    def group_size(self, _weight: Weight) -> int:
+        return self.group
+
+    def step(self, step: Any, picture: Any, params: Any) -> dict[str, Any]:
+        frames = np.asarray(picture.array)
+        self.steps.append((step.function, frames.shape, str(frames.dtype)))
+        many = frames if frames.ndim == 4 else frames[None]
+        return {"vectors": np.ones((len(many), 4), dtype=np.float32)}
+
+
+def test_a_feature_that_hands_frames_to_a_step_is_timed_through_that_step() -> None:
+    """Five pictures a file, read four together: a step of four frames and the one left alone
+    to its own step, the frames as decoded bytes; the model is never run directly."""
+    from sift.kernel.ml.steps import Step
+
+    many, alone = Step("sift.probe", "describe_many"), Step("sift.probe", "describe")
+    stand = StepStand(group=4)
+    ask = mm.Ask(
+        a_weight("pictures", "picture reader"),
+        (1, 3, 8, 8),
+        times=5,
+        step=many,
+        single=alone,
+        params=(("family", "standard"),),
+        frame=(8, 8, 3),
+    )
+    one = replace(a_pass(stand), asks=(ask,))
+    ready = mm._load(one)
+    mm._ask(ready, one)
+    assert stand.runs == []
+    assert stand.steps == [
+        ("describe_many", (4, 8, 8, 3), "uint8"),
+        ("describe", (8, 8, 3), "uint8"),
+    ]
+    with pytest.raises(ValueError, match="not run by a step"):
+        mm.stepped(stand, mm.Ask(a_weight(), (1, 3, 8, 8)), np.zeros((1, 8, 8, 3), np.uint8))

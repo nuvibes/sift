@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.settings_registry import register_setting
+from sift.slices.photo_sets import schema
 from sift.slices.photo_sets.derive import (
     set_from_archive,
     set_from_folder,
@@ -63,6 +64,7 @@ __all__ = [
     "UnknownItem",
     "register_handlers",
     "router",
+    "schema",
     "set_from_archive",
     "set_from_folder",
     "set_from_post",

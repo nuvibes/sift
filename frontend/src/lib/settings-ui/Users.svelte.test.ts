@@ -290,3 +290,27 @@ describe('signing a guest out, and inviting them', () => {
 		expect(mocks.post).toHaveBeenCalledWith('/auth/users/u2/invite');
 	});
 });
+
+describe('a link made and not yet used', () => {
+	it('says on the guest row that it is waiting and when it stops working, with Cancel', async () => {
+		const ends = Math.floor(Date.now() / 1000) + 3 * 24 * 3600 + 60;
+		await show([ADMIN, { ...GUEST, signed_in: 0, invite_ends_at: ends }]);
+
+		expect(text()).toContain('an invite link is waiting and stops working in 3 days');
+		mocks.del.mockResolvedValue(undefined);
+		const cancel = buttons().find(
+			(each) => each.getAttribute('aria-label') === 'Cancel the invite link for sam'
+		);
+		expect(cancel, 'no Cancel on the row').toBeDefined();
+		cancel?.click();
+		await until(() => mocks.del.mock.calls.length > 0);
+		expect(mocks.del).toHaveBeenCalledWith('/auth/users/u2/invite');
+	});
+
+	it('says nothing of a link where none is waiting', async () => {
+		await show([ADMIN, { ...GUEST, signed_in: 0, invite_ends_at: null }]);
+
+		expect(text()).not.toContain('invite link is waiting');
+		expect(buttons().some((each) => each.textContent?.trim() === 'Cancel')).toBe(false);
+	});
+});

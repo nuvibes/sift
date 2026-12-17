@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 
@@ -41,17 +41,18 @@ _REPLACE_DEVICE = (
 _SESSION = (
     "SELECT id, role, state, tunnel_id, peer_device, token_expires, chosen, offered_files,"
     " wanted_files, sent_files, sent_bytes, rate_bps, dest_folder_id, started_at, ended_at,"
-    " end_reason, cut_off_at, two_way, back_offered, back_wanted, back_files, back_bytes, folder_id"
-    " FROM swap_sessions WHERE id = ?"
+    " end_reason, cut_off_at, two_way, back_offered, back_wanted, back_files, back_bytes, folder_id,"
+    " only FROM swap_sessions WHERE id = ?"
 )
 _INSERT_SESSION = (
     "INSERT INTO swap_sessions (id, role, state, tunnel_id, peer_device, token_expires, chosen,"
-    " dest_folder_id, started_at, two_way) VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?)"
+    " dest_folder_id, started_at, two_way, only) VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 #: What the ledger's line about an ending says: which side this was, whose device the other was,
 #: and how many files moved.
 _ENDED_FACTS = (
-    "SELECT role, peer_device, sent_files, two_way, back_files FROM swap_sessions WHERE id = ?"
+    "SELECT role, peer_device, sent_files, two_way, back_files, only FROM swap_sessions"
+    " WHERE id = ?"
 )
 # Only a live row moves. `state` is compared as well as the row picked, so a session that has
 # already ended stays ended whatever a late writer asks.
@@ -70,7 +71,7 @@ _SET_BACK_WANTED = "UPDATE swap_sessions SET back_wanted = ? WHERE id = ?"
 _ADD_BACK = (
     "UPDATE swap_sessions SET back_files = back_files + ?, back_bytes = back_bytes + ? WHERE id = ?"
 )
-_SET_TWO_WAY = "UPDATE swap_sessions SET two_way = 1 WHERE id = ? AND two_way = 0"
+_SET_TWO_WAY = "UPDATE swap_sessions SET two_way = 1, only = ? WHERE id = ? AND two_way = 0"
 _SET_RATE = "UPDATE swap_sessions SET rate_bps = ? WHERE id = ?"
 # A live session a tunnel cut off, and the same session joined again. Only a live row: a session
 # that has ended is never cut off after the fact, and never taken back up.
@@ -86,6 +87,20 @@ _END = (
     "UPDATE swap_sessions SET state = ?, end_reason = ?, ended_at = ?"
     " WHERE id = ? AND state IN ('waiting', 'connected', 'offered', 'transferring')"
 )
+_REMEMBER_PARTNER = (
+    "INSERT INTO swap_partners (device, first_at, last_at, last_session) VALUES (?, ?, ?, ?)"
+    " ON CONFLICT (device) DO UPDATE SET last_at = excluded.last_at,"
+    " swaps = swaps + (last_session <> excluded.last_session),"
+    " last_session = excluded.last_session"
+)
+_PARTNERS = (
+    "SELECT device, name, first_at, last_at, swaps FROM swap_partners ORDER BY last_at DESC, device"
+)
+_PARTNER = "SELECT device, name, first_at, last_at, swaps FROM swap_partners WHERE device = ?"
+_PARTNER_NAMES = "SELECT device, name FROM swap_partners WHERE name IS NOT NULL AND device IN (?*)"
+_NAME_PARTNER = "UPDATE swap_partners SET name = ? WHERE device = ?"
+_FORGET_PARTNER = "DELETE FROM swap_partners WHERE device = ?"
+_PEERS_OF = "SELECT id, peer_device FROM swap_sessions WHERE peer_device IS NOT NULL AND id IN (?*)"
 _SWAPPED_BEFORE = (
     "SELECT COUNT(*) AS n FROM swap_sessions WHERE peer_device = ? AND id <> ?"
     " AND (state = 'done' OR sent_files > 0 OR back_files > 0)"
@@ -178,6 +193,8 @@ class SessionRow:
     back_bytes: int = 0
     #: The folder the swap made for what it landed (`Swap-<short id>`), once a file landed.
     folder_id: str | None = None
+    #: In a swap one way from the guest to the host, what this side does: 'receive' or 'send'.
+    only: str | None = None
 
     @property
     def short_id(self) -> str:
@@ -236,6 +253,7 @@ def _session(row: Row) -> SessionRow:
         back_files=int(row["back_files"]),
         back_bytes=int(row["back_bytes"]),
         folder_id=row["folder_id"],
+        only=row["only"],
     )
 
 
@@ -316,6 +334,7 @@ class SessionStore:
         chosen: list[dict[str, object]] | None = None,
         dest_folder_id: str | None = None,
         two_way: bool = False,
+        only: str | None = None,
     ) -> None:
         """The row, and the ledger's line that somebody started or joined a swap, in one
         transaction, so History never knows of a swap the table does not. `started_by` is the
@@ -333,12 +352,13 @@ class SessionStore:
                     dest_folder_id,
                     started_at,
                     int(two_way),
+                    only,
                 ),
             )
             payload: dict[str, object] = (
                 {"role": role} if peer_device is None else {"role": role, "device": peer_device}
             )
-            if two_way:
+            if two_way and only is None:
                 # An exchange: History says so ("You started an exchange"). Only the side that
                 # pressed Start knows it here; a guest learns it from the host's hello, after this.
                 payload["two_way"] = True
@@ -386,10 +406,11 @@ class SessionStore:
                 _ADD_BACK if back else _ADD_SENT, (max(0, files), max(0, sent_bytes), session_id)
             )
 
-    async def set_two_way(self, session_id: str) -> None:
-        """The host's hello said files go both ways: the guest's row says so too."""
+    async def set_two_way(self, session_id: str, *, only: str | None = None) -> None:
+        """The host's hello said files go both ways, or (`only` 'send') only from this guest:
+        the guest's row says so too."""
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
-            await connection.execute(_SET_TWO_WAY, (session_id,))
+            await connection.execute(_SET_TWO_WAY, (only, session_id))
 
     async def set_rate(self, session_id: str, rate_bps: int) -> None:
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
@@ -425,7 +446,12 @@ class SessionStore:
                 "reason": reason,
                 "files": int(facts["sent_files"] or 0),
             }
-            if facts["two_way"]:
+            if facts["only"]:
+                # One way from the guest to the host: its files are the only ones, and `only`
+                # says which way they went from this side.
+                ended["files"] = int(facts["back_files"] or 0)
+                ended["only"] = str(facts["only"])
+            elif facts["two_way"]:
                 # The other direction's files, from the guest to the host, beside the first.
                 ended["back"] = int(facts["back_files"] or 0)
             await record_event(
@@ -436,6 +462,50 @@ class SessionStore:
                 payload=json.dumps(ended),
             )
             return True
+
+    # --- the devices met --------------------------------------------------------------------------
+
+    async def remember_partner(self, device: str, session_id: str, now: int) -> None:
+        """A device whose code both people said matches: kept, or its last swap moved on. A
+        session counts once, however often its people joined again."""
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            await connection.execute(_REMEMBER_PARTNER, (device, now, now, session_id))
+
+    async def partners(self) -> list[Row]:
+        """Every device met, the last met first."""
+        return await self._db.fetch_all(_PARTNERS)
+
+    async def partner(self, device: str) -> Row | None:
+        return await self._db.fetch_one(_PARTNER, (device,))
+
+    async def partner_names(self, devices: Iterable[str]) -> dict[str, str]:
+        """The name given to each of these devices that has one."""
+        wanted = sorted(set(devices))
+        if not wanted:
+            return {}
+        sql, params = in_clause(_PARTNER_NAMES, wanted)
+        return {str(r["device"]): str(r["name"]) for r in await self._db.fetch_all(sql, params)}
+
+    async def name_partner(self, device: str, name: str | None) -> bool:
+        """Give a met device a name, or take it away. False for a device not met."""
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            cursor = await connection.execute(_NAME_PARTNER, (name, device))
+            return bool(cursor.rowcount)
+
+    async def forget_partner(self, device: str) -> bool:
+        """Forget a met device: its name and dates go; its sessions, and History, stay."""
+        async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
+            cursor = await connection.execute(_FORGET_PARTNER, (device,))
+            return bool(cursor.rowcount)
+
+    async def peers_of(self, session_ids: Iterable[str]) -> dict[str, str]:
+        """The device each of these sessions swapped with, where it is known."""
+        wanted = sorted(set(session_ids))
+        if not wanted:
+            return {}
+        sql, params = in_clause(_PEERS_OF, wanted)
+        rows = await self._db.fetch_all(sql, params)
+        return {str(r["id"]): str(r["peer_device"]) for r in rows}
 
     async def swapped_before(self, peer_device: str, session_id: str) -> int:
         """Earlier swaps with this device that finished or moved a file."""
@@ -452,6 +522,13 @@ class SessionStore:
         return [str(row["id"]) for row in await self._db.fetch_all(_UNFINISHED)]
 
     # --- manifests -------------------------------------------------------------------------------
+
+    async def staged_paths(self) -> set[str]:
+        """Every staged file a manifest still names: what a sweep of the staging folder keeps."""
+        rows = await self._db.fetch_all(
+            "SELECT staged_path FROM swap_manifests WHERE staged_path IS NOT NULL"
+        )
+        return {str(row["staged_path"]) for row in rows}
 
     async def manifest(self, session_id: str, file_key: str) -> ManifestRow | None:
         row = await self._db.fetch_one(_MANIFEST, (session_id, file_key))

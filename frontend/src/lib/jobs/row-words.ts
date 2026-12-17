@@ -26,9 +26,13 @@ export function whyOf(job: Job): string | null {
 }
 
 /** The second line: what is being done, a running or done job's note, and on a folded row what is
- * under it, a middle dot between. */
+ * under it, a middle dot between. A row that is Done no longer says what it was doing. */
 export function doingOf(job: Job, steps: string | null): string | null {
-	const doing = job.subject ? job.name : (job.steps?.subject ?? null);
+	const doing = job.subject
+		? job.state === 'done'
+			? null
+			: job.name
+		: (job.steps?.subject ?? null);
 	const note = job.state === 'running' || job.state === 'done' ? job.note : null;
 	const said = [doing, note, steps].filter((one): one is string => Boolean(one));
 	return said.length > 0 ? said.join(' \u00b7 ') : null;

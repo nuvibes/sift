@@ -18,6 +18,8 @@
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
+	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
+	import { KIND_FACTS } from '$lib/components/entity/wall-verbs.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import Tabs from '$lib/components/common/Tabs.svelte';
@@ -164,6 +166,20 @@
 	/* A tag has a record. */
 	let editing = $state(false);
 
+	/* Rename from the tag's own page, in the box every wall's Rename opens. */
+	let renameOpen = $state(false);
+	let renameTo = $state('');
+	async function renameTag() {
+		const to = renameTo.trim();
+		if (!tag || !to || to === tag.name) return;
+		try {
+			subject.value = { ...(await tags.rename(tag.id, to)), asset_count: tag.asset_count };
+			toasts.show('Renamed', { tone: 'success' });
+		} catch {
+			toasts.show("That name couldn't be used", { tone: 'error' });
+		}
+	}
+
 	/* What this page can do to this tag, behind the one door every entity page wears. */
 	/* WHERE THIS ROW STANDS WITH ENRICHMENT, so the two rows that send its name outside are
 	   drawn refused rather than refused on the press. */
@@ -190,6 +206,15 @@
 	const options = $derived<Verb[]>(
 		session.isAdmin
 			? [
+					{
+						id: 'rename',
+						label: 'Rename',
+						icon: 'edit_square' as const,
+						run: () => {
+							renameTo = tag?.name ?? '';
+							renameOpen = true;
+						}
+					},
 					/* AUTO-ENRICH, as on a person's and a Site's page: the same three rows in
 					   the same order as every other surface. */
 					{
@@ -325,9 +350,9 @@
 {:else if subject.unreadable}
 	<Problem message="That tag couldn't be loaded. It's still there — try again in a moment." />
 {:else if !tag}
-	<Empty scope="page" icon="shoppingmode" title="That tag isn't here"
-		>It may have been deleted, or merged into another tag.</Empty
-	>
+	<Empty scope="page" icon="shoppingmode" title="That tag isn't here">
+		It may have been deleted, or merged into another tag.
+	</Empty>
 {:else}
 	{#snippet tabStrip()}
 		<Tabs
@@ -547,6 +572,15 @@
 		onupload={uploadCover}
 	/>
 {/if}
+
+<RenameDialog
+	bind:open={renameOpen}
+	named={tag?.name ?? ''}
+	consequence="Everybody's screens and searches say the new name. Nothing else about it changes."
+	bind:value={renameTo}
+	maxlength={KIND_FACTS.tag.nameLimit}
+	onconfirm={() => void renameTag()}
+/>
 
 <style>
 </style>

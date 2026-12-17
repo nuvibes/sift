@@ -368,3 +368,42 @@ describe('Merge is on the bar rather than behind More', () => {
 		expect(shape.rest.map((verb) => verb.id)).not.toContain('merge');
 	});
 });
+
+describe('Add to filter', () => {
+	const added: [string[], boolean][] = [];
+	const FILTERING: EntityVerbHandlers = {
+		filter: { add: (ids, all) => added.push([ids, all]), several: true }
+	};
+	const shapeOf = (count: number, several = true) =>
+		entityVerbs({
+			isAdmin: false,
+			count,
+			handlers: { filter: { ...FILTERING.filter!, several } }
+		}).find((verb) => verb.id === 'filter');
+
+	it('is one press for any of them over one pick, for a guest too', () => {
+		const one = shapeOf(1);
+		expect(one).toMatchObject({ label: 'Add to filter', icon: 'filter_alt', primary: true });
+		expect(one?.children).toBeUndefined();
+		one?.run?.(['a']);
+		expect(added.at(-1)).toEqual([['a'], false]);
+		expect(shapeOf(1, true)?.children).toBeUndefined();
+	});
+
+	it('offers any of them first and all of them second, from two picks', () => {
+		const door = shapeOf(2);
+		expect(door?.children?.map((row) => row.label)).toEqual(['Add any of them', 'Add all of them']);
+		door?.children?.[0].run?.(['a', 'b']);
+		expect(added.at(-1)).toEqual([['a', 'b'], false]);
+		door?.children?.[1].run?.(['a', 'b']);
+		expect(added.at(-1)).toEqual([['a', 'b'], true]);
+	});
+
+	it('offers no "all of them" where a file carries one of the kind', () => {
+		expect(shapeOf(3, false)?.children).toBeUndefined();
+	});
+
+	it('is not offered where the wall hands no handler', () => {
+		expect(entityVerbs({ isAdmin: true, count: 2, handlers: {} })).toEqual([]);
+	});
+});

@@ -227,7 +227,7 @@ export const MORE_ICON_USES = {
 	play_arrow: {
 		what: 'Play',
 		where:
-			"Every transport, the play control over a still, and Resume on a paused download's row. Also a scheduled task's Run now, and Run task on a file's menu and a selection's bar. One shape for letting something continue, whether it's a picture, a transfer or a piece of work."
+			"Every transport, the play control over a still, and Resume on a paused download's row. Also a scheduled task's Run now, and Run task on a file's menu and a selection's bar. Play on a selection plays the picked files one after another. One shape for letting something continue, whether it's a picture, a transfer or a piece of work."
 	},
 	replay_5: {
 		what: 'Back five seconds',
@@ -368,7 +368,7 @@ export const MORE_ICON_USES = {
 	filter_alt: {
 		what: 'Filter it',
 		where:
-			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab: that card is filtering the page's files."
+			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab: that card is filtering the page's files. And Add to filter on picked people, tags, Sites and collections, which adds them to the filter on Browse."
 	},
 	filter_plus: {
 		what: 'Keep these filters',

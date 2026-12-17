@@ -349,9 +349,9 @@
 {:else if subject.unreadable}
 	<Problem message="That Photo Set couldn't be loaded. It's still there — try again in a moment." />
 {:else if !set}
-	<Empty scope="page" icon="photo_library" title="That Photo Set isn't here"
-		>It may have been deleted.</Empty
-	>
+	<Empty scope="page" icon="photo_library" title="That Photo Set isn't here">
+		It may have been deleted.
+	</Empty>
 {:else}
 	{@const shot = set}
 	{#snippet tabStrip()}
@@ -518,7 +518,7 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title="Delete this Photo Set?"
-		consequence="The pictures stay exactly where they are on disk. Only the grouping goes."
+		consequence="The pictures stay exactly where they are on disk. Only the grouping goes, and that can't be undone."
 		confirmLabel="Delete it"
 		onconfirm={remove}
 	/>

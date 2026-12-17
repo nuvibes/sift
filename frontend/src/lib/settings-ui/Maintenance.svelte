@@ -3,10 +3,18 @@
 	import { onMount } from 'svelte';
 	import { jobChanges, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { describeLastChecked } from '$lib/shell/updates.svelte';
-	import { ConfirmDialog, Empty, MoreAbout, Problem, Skeleton } from '$lib/components/common';
+	import {
+		ConfirmDialog,
+		Empty,
+		MoreAbout,
+		Problem,
+		ProgressBar,
+		Skeleton
+	} from '$lib/components/common';
 	import { splitHelp } from './help-split';
 	import { formatBytes } from './maintenance-state.svelte';
 	import { Tidy, type Leftovers } from './tidy.svelte';
+	import { isFinished } from '$lib/jobs/queue.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
@@ -66,6 +74,14 @@
 	/* And the tidy list again whenever the queue moves: the counts that read the disk are taken
 	   by a job, and the moment it finishes is the moment the numbers change. */
 	whenChanged(jobChanges, () => void tidy.load());
+
+	/* While a Cleanup task runs, its bar is asked about every few seconds, whatever rings. */
+	const FOLLOW_EVERY_MS = 2000;
+	$effect(() => {
+		if (!tidy.following) return;
+		const every = setInterval(() => void tidy.follow(), FOLLOW_EVERY_MS);
+		return () => clearInterval(every);
+	});
 
 	async function doSurvey() {
 		await tidy.survey();
@@ -207,6 +223,7 @@
 				     what the control is FOR even when there is nothing for it to do. The server's
 				     description is two sentences of help and the rest under More about this. -->
 				{@const said = splitHelp(one.detail)}
+				{@const run = tidy.runs[one.name]}
 				<ActionRow
 					label={one.title}
 					help={said.help}
@@ -217,7 +234,23 @@
 					disabled={tidy.busy || one.running || !one.count}
 					onclick={() => askToTidy(one)}
 				>
-					{#if one.running}<p>{COPY.tidy.working}</p>{/if}
+					{#if run && !isFinished(run.state)}
+						<!-- The task's own count over its total, and Time left once there is a pace. -->
+						<ProgressBar
+							value={run.state === 'running' ? run.fraction * 100 : null}
+							label={one.title}
+						/>
+						<p>
+							{[run.note ?? COPY.tidy.working, run.timeLeft && `${run.timeLeft}.`]
+								.filter(Boolean)
+								.join(' ')}
+						</p>
+					{:else if one.running}
+						<p>{COPY.tidy.working}</p>
+					{:else if run?.note}
+						<!-- What the last run deleted and what it kept, and why. -->
+						<p>{run.note}</p>
+					{/if}
 					{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
 					{#if said.more}<MoreAbout text={said.more} />{/if}
 				</ActionRow>

@@ -68,7 +68,7 @@ def _parts(said: list[str]) -> dict[str, Any]:
         marks=None,
         downloads=SimpleNamespace(service=None),
         hub=None,
-        understanding=SimpleNamespace(faces=None),
+        understanding=SimpleNamespace(faces=None, semantic=None),
     )
     return {
         "settings": SimpleNamespace(data_dir=Path(".")),

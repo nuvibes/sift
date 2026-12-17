@@ -58,7 +58,8 @@ export interface paths {
         put?: never;
         /**
          * Delete Several
-         * @description Delete a selection in one request; refusals are counted, not fatal. Admin-only.
+         * @description Delete a selection; refusals are counted, not fatal. A large one is handed to a task and
+         *     followed with `/assets/delete/progress`. Admin-only.
          */
         post: operations["delete_several_api_assets_delete_post"];
         delete?: never;
@@ -81,6 +82,26 @@ export interface paths {
          * @description Whether the sheet may offer the disk tier for these files. Admin-only; writes nothing.
          */
         post: operations["check_delete_api_assets_delete_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/delete/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Progress
+         * @description Follow a delete this admin handed to a task. Writes nothing. Admin-only.
+         */
+        post: operations["delete_progress_api_assets_delete_progress_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1673,7 +1694,11 @@ export interface paths {
          * @description A link for a guest to choose their own password from, once; it replaces the last one.
          */
         post: operations["make_invite_api_auth_users__user_id__invite_post"];
-        delete?: never;
+        /**
+         * Cancel Invite
+         * @description End a guest's unused invite link.
+         */
+        delete: operations["cancel_invite_api_auth_users__user_id__invite_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6175,9 +6200,9 @@ export interface paths {
         };
         /**
          * Notes Of Person
-         * @description What an admin wrote about somebody.
+         * @description What an admin wrote about somebody: an admin's only, so a guest is answered with none.
          *
-         *     **Readable by anybody signed in, and writable only by an admin.**
+         *     **Readable and writable only by an admin.**
          */
         get: operations["notes_of_person_api_people__person_id__notes_get"];
         put?: never;
@@ -6396,6 +6421,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/performance/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Models Offer
+         * @description Every model a feature can use, what each is for, what is here, and the GPU support this
+         *     machine would take: what the one press would download, said before anybody presses.
+         */
+        get: operations["read_models_offer_api_performance_models_get"];
+        put?: never;
+        /**
+         * Fetch Every Model
+         * @description Download every missing model, then the GPU support where a card needs it; each feature is
+         *     turned on once its files are in, as this admin. A press while one runs joins it.
+         */
+        post: operations["fetch_every_model_api_performance_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/performance/restart": {
         parameters: {
             query?: never;
@@ -6495,6 +6546,27 @@ export interface paths {
          * @description Make an empty set by hand; names need not be unique.
          */
         post: operations["create_photo_set_api_photo_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/photo-sets/changes/{event_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Photo Set Change
+         * @description Take back one change from a set's History: a rename, files put in or taken out, the cover,
+         *     the details. The newest of each only, so nothing made since is lost.
+         */
+        post: operations["undo_photo_set_change_api_photo_sets_changes__event_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6860,7 +6932,8 @@ export interface paths {
         };
         /**
          * Read Fields
-         * @description Every field, grouped by subject, in the registry's reading order; the same for everybody.
+         * @description Every field, grouped by subject, in the registry's reading order. A guest is not told of the
+         *     fields only an admin reads, so no page draws an empty Details row it can never fill.
          */
         get: operations["read_fields_api_records_fields_get"];
         put?: never;
@@ -7333,6 +7406,50 @@ export interface paths {
         get: operations["read_status_api_semantic_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Switch
+         * @description Begin describing the library with the new models beside the ones it reads; never by itself.
+         */
+        post: operations["start_switch_api_semantic_switch_post"];
+        /**
+         * Stop Switch
+         * @description Stop describing with the new models and remove what they made; the library reads on.
+         */
+        delete: operations["stop_switch_api_semantic_switch_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/switch/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch Now
+         * @description Read the new models from now on; files they have not described yet wait for describing.
+         */
+        post: operations["switch_now_api_semantic_switch_now_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9659,6 +9776,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swap Partners
+         * @description The devices met in a swap whose code both people said matches, the last met first.
+         */
+        get: operations["swap_partners_api_swap_partners_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/partners/{device}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name Swap Partner
+         * @description Give a met device a name, or take its name away.
+         */
+        put: operations["name_swap_partner_api_swap_partners__device__put"];
+        post?: never;
+        /**
+         * Forget Swap Partner
+         * @description Forget a met device: its name and dates go. Its swaps stay in History.
+         */
+        delete: operations["forget_swap_partner_api_swap_partners__device__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/people/{person_id}/held-faces": {
         parameters: {
             query?: never;
@@ -10047,6 +10208,27 @@ export interface paths {
         get: operations["tag_facets_api_tags_facets_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/renames/{event_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Tag Rename
+         * @description Give a tag back the name a rename took from it, from its History: the newest rename only,
+         *     so a name given since is never lost; 409 where that name is another tag's now.
+         */
+        post: operations["undo_tag_rename_api_tags_renames__event_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12779,6 +12961,53 @@ export interface components {
             asset_ids: string[];
         };
         /**
+         * DeleteDone
+         * @description What a delete over a selection did, or the task it was handed to.
+         */
+        DeleteDone: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /**
+             * In Use
+             * @default 0
+             */
+            in_use: number;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Moved
+             * @default 0
+             */
+            moved: number;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
+        /**
+         * DeleteFollowed
+         * @description A delete handed to a task, and the files of it the screen still shows.
+         */
+        DeleteFollowed: {
+            /** Asset Ids */
+            asset_ids?: string[];
+            /** Job Id */
+            job_id: string;
+        };
+        /**
          * DeleteLibrary
          * @description A library to move to the Recycle Bin, by its id, with its name typed to say it is meant.
          */
@@ -12801,6 +13030,20 @@ export interface components {
              * @enum {string}
              */
             mode: "sift" | "disk";
+        };
+        /**
+         * DeleteProgress
+         * @description How far a delete handed to a task has got, and which of the files asked about are gone.
+         */
+        DeleteProgress: {
+            /** Gone */
+            gone: string[];
+            /** Note */
+            note: string | null;
+            /** Progress */
+            progress: number;
+            /** State */
+            state: string;
         };
         /** DeleteReach */
         DeleteReach: {
@@ -14575,6 +14818,18 @@ export interface components {
             vram_bytes: number | null;
         };
         /**
+         * GpuPieceView
+         * @description The GPU support the press would take, where a card needs it.
+         */
+        GpuPieceView: {
+            /** Available */
+            available: boolean;
+            /** Card */
+            card: string;
+            /** Download Bytes */
+            download_bytes: number;
+        };
+        /**
          * GrantResponse
          * @description One grant as the panel draws it.
          */
@@ -14977,7 +15232,8 @@ export interface components {
         };
         /**
          * HeldFaces
-         * @description Face descriptions swaps brought for somebody this library already had, held until added.
+         * @description Face descriptions swaps brought for somebody this library already had, held until added,
+         *     and the devices they came from where that is known (none for a swap History no longer has).
          */
         HeldFaces: {
             /**
@@ -14985,6 +15241,11 @@ export interface components {
              * @default 0
              */
             added: number;
+            /**
+             * Devices
+             * @default []
+             */
+            devices: components["schemas"]["HeldFrom"][];
             /** Waiting */
             waiting: number;
         };
@@ -15002,6 +15263,16 @@ export interface components {
             reason: "same" | "near";
             /** Title */
             title: string;
+        };
+        /**
+         * HeldFrom
+         * @description A device held faces came from, and the name this side gave it, if any.
+         */
+        HeldFrom: {
+            /** Device */
+            device: string;
+            /** Name */
+            name: string | null;
         };
         /**
          * HistoryAway
@@ -15953,6 +16224,11 @@ export interface components {
              * @description Disk this would free, or null when the answer is not about disk. Rows in a table take no space worth quoting.
              */
             frees_bytes: number | null;
+            /**
+             * Job
+             * @description The kind of task that removes these, to follow its progress; null for none.
+             */
+            job: string | null;
             /**
              * Name
              * @description What to name in a request to run this one.
@@ -16995,6 +17271,26 @@ export interface components {
             /** Megabytes */
             megabytes: number | null;
         };
+        /**
+         * ModelPieceView
+         * @description One feature's part of the press that downloads every model.
+         */
+        ModelPieceView: {
+            /** Download Bytes */
+            download_bytes: number;
+            /** Feature */
+            feature: string;
+            /** Installed */
+            installed: boolean;
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+            /** Purpose */
+            purpose: string;
+            /** Runs On */
+            runs_on: string;
+        };
         /** ModelView */
         ModelView: {
             /** Best At Once */
@@ -17032,6 +17328,25 @@ export interface components {
         ModelsFetching: {
             /** Job Id */
             job_id: string;
+        };
+        /**
+         * ModelsOfferView
+         * @description The press that downloads every model, as Browse suggests it and Settings keeps it.
+         */
+        ModelsOfferView: {
+            /** Fell Back */
+            fell_back: string[];
+            gpu: components["schemas"]["GpuPieceView"] | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Missing Bytes */
+            missing_bytes: number;
+            /** Pieces */
+            pieces: components["schemas"]["ModelPieceView"][];
+            /** Running */
+            running: boolean;
+            /** Suggested */
+            suggested: boolean;
         };
         /**
          * MoveFacesWrite
@@ -17691,6 +18006,14 @@ export interface components {
              */
             path: string;
         };
+        /**
+         * PartnerName
+         * @description A name for a met device, or null (or nothing but spaces) to take its name away.
+         */
+        PartnerName: {
+            /** Name */
+            name?: string | null;
+        };
         /** PasswordChangeRequest */
         PasswordChangeRequest: {
             /** New Password */
@@ -18072,6 +18395,18 @@ export interface components {
             add: boolean;
             /** Tag Id */
             tag_id: string;
+        };
+        /**
+         * PhotoSetUndone
+         * @description What one Undo from a set's History put back, and the words for any part it could not.
+         */
+        PhotoSetUndone: {
+            /** Of */
+            of: number;
+            /** Put Back */
+            put_back: number;
+            /** Said */
+            said: string | null;
         };
         /**
          * PhotoSetWrite
@@ -20507,6 +20842,7 @@ export interface components {
             running_jobs: number;
             /** Supported */
             supported: boolean;
+            switch: components["schemas"]["SemanticSwitch"] | null;
             /**
              * Unread Files
              * @default 0
@@ -20517,6 +20853,62 @@ export interface components {
              * @default 0
              */
             waiting_files: number;
+        };
+        /**
+         * SemanticSwitch
+         * @description Moving a library to the set every device runs: offered, under way, or switched with the
+         *     old descriptions still being cleared. Percentages are `weights.FOUND_FIRST`; the seconds come from this device's own pace, None with none yet.
+         */
+        SemanticSwitch: {
+            /**
+             * Clearing
+             * @default 0
+             */
+            clearing: number;
+            /**
+             * Described
+             * @default 0
+             */
+            described: number;
+            /**
+             * Disk Bytes
+             * @default 0
+             */
+            disk_bytes: number;
+            /**
+             * Download Bytes
+             * @default 0
+             */
+            download_bytes: number;
+            /** Found First After */
+            found_first_after: number;
+            /** Found First Now */
+            found_first_now: number;
+            /**
+             * Held Back
+             * @default 0
+             */
+            held_back: number;
+            /** Reading */
+            reading: string;
+            /**
+             * Running Jobs
+             * @default 0
+             */
+            running_jobs: number;
+            /** Seconds High */
+            seconds_high: number | null;
+            /** Seconds Low */
+            seconds_low: number | null;
+            /** Target */
+            target: string;
+            /**
+             * Under Way
+             * @default false
+             */
+            under_way: boolean;
+            /** Waiting */
+            waiting: number | null;
         };
         /** SessionPath */
         SessionPath: {
@@ -20879,6 +21271,8 @@ export interface components {
             kind: string;
             /** Last Seen */
             last_seen: number;
+            /** Name */
+            name: string | null;
             /**
              * Outside
              * @default false
@@ -21274,12 +21668,22 @@ export interface components {
         /**
          * StartSwap
          * @description Start a swap: what is offered, through which tunnel, and whether stash-box ids travel.
+         *     Send offers `chosen`; Exchange (`two_way`) offers it and takes theirs into `dest_folder_id`;
+         *     Receive (`receive`) offers nothing and only takes theirs, into `dest_folder_id`.
          */
         StartSwap: {
-            /** Chosen */
+            /**
+             * Chosen
+             * @default []
+             */
             chosen: components["schemas"]["Chosen"][];
             /** Dest Folder Id */
             dest_folder_id?: string | null;
+            /**
+             * Receive
+             * @default false
+             */
+            receive: boolean;
             /**
              * Share Boxes
              * @default true
@@ -21941,6 +22345,23 @@ export interface components {
             session_id: string;
         };
         /**
+         * SwapPartner
+         * @description A device met in a swap whose code both people said matches: never an address or a token.
+         *     `name` is the one this side's admin gave it; what the device calls itself is never one.
+         */
+        SwapPartner: {
+            /** Device */
+            device: string;
+            /** First At */
+            first_at: number;
+            /** Last At */
+            last_at: number;
+            /** Name */
+            name: string | null;
+            /** Swaps */
+            swaps: number;
+        };
+        /**
          * SwapReceipt
          * @description A swap, signed: what landed or was sent per group, where, how long, how fast, and its Undo.
          */
@@ -22074,6 +22495,22 @@ export interface components {
             why: string;
         };
         /**
+         * SwapRoom
+         * @description The free space an answer is weighed against: on the drive with the least to spare, what the
+         *     files need there and what it has. `folder` names the library folder whose drive it is, or is
+         *     None for the drive received files wait on before they land.
+         */
+        SwapRoom: {
+            /** Fits */
+            fits: boolean;
+            /** Folder */
+            folder: string | null;
+            /** Free */
+            free: number;
+            /** Needed */
+            needed: number;
+        };
+        /**
          * SwapSession
          * @description One session as the swap screen draws it: its state, the code, the counts, the rate.
          */
@@ -22112,6 +22549,8 @@ export interface components {
              * @default 0
              */
             offered_files: number;
+            /** Only */
+            only: ("send" | "receive") | null;
             /** Peer Device */
             peer_device: string | null;
             /** Peer Name */
@@ -22223,6 +22662,7 @@ export interface components {
         /**
          * SwapWeight
          * @description How many files and bytes the picks would offer, or an answer would bring, and what is out.
+         *     An answer's weight carries the room for it where this side can read it.
          */
         SwapWeight: {
             /**
@@ -22251,6 +22691,15 @@ export interface components {
              * @default 0
              */
             left_out_other: number;
+            room: components["schemas"]["SwapRoom"] | null;
+        };
+        /**
+         * SwitchStarted
+         * @description A press on the switch-over: the jobs it queued, if any.
+         */
+        SwitchStarted: {
+            /** Job Id */
+            job_id: string | null;
         };
         /**
          * SwitchView
@@ -23020,6 +23469,8 @@ export interface components {
             disabled: boolean;
             /** Id */
             id: string;
+            /** Invite Ends At */
+            invite_ends_at: number | null;
             /** Role */
             role: string;
             /**
@@ -23905,7 +24356,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["DeleteDone"];
                 };
             };
             /** @description Validation Error */
@@ -23939,6 +24390,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteReach"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_progress_api_assets_delete_progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteFollowed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteProgress"];
                 };
             };
             /** @description Validation Error */
@@ -26403,6 +26887,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InviteResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_invite_api_auth_users__user_id__invite_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -33818,6 +34331,46 @@ export interface operations {
             };
         };
     };
+    read_models_offer_api_performance_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOfferView"];
+                };
+            };
+        };
+    };
+    fetch_every_model_api_performance_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsOfferView"];
+                };
+            };
+        };
+    };
     restart_server_api_performance_restart_post: {
         parameters: {
             query?: {
@@ -33986,6 +34539,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhotoSetSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_photo_set_change_api_photo_sets_changes__event_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoSetUndone"];
                 };
             };
             /** @description Validation Error */
@@ -35514,6 +36098,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SemanticStatus"];
+                };
+            };
+        };
+    };
+    start_switch_api_semantic_switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchStarted"];
+                };
+            };
+        };
+    };
+    stop_switch_api_semantic_switch_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchStarted"];
+                };
+            };
+        };
+    };
+    switch_now_api_semantic_switch_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchStarted"];
                 };
             };
         };
@@ -39380,6 +40024,90 @@ export interface operations {
             };
         };
     };
+    swap_partners_api_swap_partners_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapPartner"][];
+                };
+            };
+        };
+    };
+    name_swap_partner_api_swap_partners__device__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapPartner"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_swap_partner_api_swap_partners__device__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     held_faces_api_swap_people__person_id__held_faces_get: {
         parameters: {
             query?: never;
@@ -40106,6 +40834,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FacetCounts"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_tag_rename_api_tags_renames__event_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

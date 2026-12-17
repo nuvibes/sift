@@ -36,8 +36,9 @@ class KeptFiles(Kept):
     batch = _FILES_BATCH
 
     def noted(self, asset_id: str, revision: str, file: int, pooled: bytes) -> None:
-        """One file's description under `revision`, written under `file`."""
-        self._rows_now(asset_id, revision, ((file, 0, np.frombuffer(pooled, np.float32).copy()),))
+        """One file's description under `revision`, written under `file`; none, empty."""
+        rows = ((file, 0, np.frombuffer(pooled, np.float32).copy()),) if pooled else ()
+        self._rows_now(asset_id, revision, rows)
 
     async def nearest(
         self,

@@ -53,6 +53,15 @@ file into one the guest says it does not want. A person is matched for the landi
 answer SENT carries the wanted keys and no person at all (`Diff.for_the_other_side`), so the host
 cannot learn which people this library holds, marked or not.
 
+## A file held only in Hidden is asked for, and let go on landing
+
+What is asked for tells the other side which files are here, so a match against a file only
+Hidden shows would tell it what Hidden holds. The match is read as the guest reads it, with the
+vault shut (`Repository.visible_of`): an offered file whose every match is a file that read does
+not show is asked for like one not held, and the screen counts it as coming. When it comes it is
+let go before it lands (`Reply.let_go`, read by the receiving side), so the library still holds
+one copy. A file that also matches one shown is held by that one, as before.
+
 ## The screen (up to ten people a row each; above that, the whole offer)
 
 `assess` is the whole of it for the session: the assessment, the matches, the screen, and the
@@ -67,7 +76,7 @@ every offered person it is under was skipped.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from itertools import combinations
 from typing import Protocol
@@ -226,18 +235,23 @@ class _Index:
         self._bits = bits
         self._radius = max(0, bits) // _BLOCKS
         self._buckets: list[dict[int, list[Held]]] = [{} for _ in range(_BLOCKS)]
+        #: The lengths held here: a fingerprint of any other can match nothing, and is not tried.
+        self._lengths: set[int] = set()
         for one in held:
             blocks = _blocks(one.fingerprint(method))
             if blocks is None or one.fingerprint_version is None:
                 continue
+            self._lengths.add(len(one.fingerprint(method) or ""))
             for position, value in enumerate(blocks):
                 self._buckets[position].setdefault(value, []).append(one)
 
     def near(self, fingerprint: str | None) -> list[Held]:
         """Every held file that could be within the rule of this fingerprint. Complete: a file
         within the rule shares a block within `bits // 4` bits, and every such block is looked up."""
+        if fingerprint is None or len(fingerprint) not in self._lengths:
+            return []
         blocks = _blocks(fingerprint)
-        if blocks is None or self._bits < 0 or fingerprint is None:
+        if blocks is None or self._bits < 0:
             return []
         width = len(fingerprint) // _BLOCKS * 4
         masks = _masks(width, self._radius)
@@ -336,16 +350,29 @@ def wanted(
     return Assessment(wanted=tuple(keys), already=already)
 
 
-#: Which offered identities a swap landed here, and as which file.
+#: Which offered identities a swap landed here, and as which file: any device's, or with
+#: `_FROM_DEVICE` only the rows the offering device's own swaps wrote.
 _LANDED_AS = "SELECT identity, asset_id FROM swap_landed_as WHERE identity IN (?*)"
+_LANDED_AS_FROM = (
+    "SELECT identity, asset_id FROM swap_landed_as WHERE identity IN (?*) AND device = ?"
+)
 
 
-async def held_exactly(database: Database, identities: Sequence[str]) -> dict[str, str]:
-    """The file here for each offered identity: its own, else the one a swap landed it as."""
+async def held_exactly(
+    database: Database, identities: Sequence[str], device: str | None = None
+) -> dict[str, str]:
+    """The file here for each offered identity: its own, else the one a swap landed it as. With
+    `device`, only what that device's own swaps landed: another device's word that an identity
+    is here (true or not) never keeps a file from this one."""
     wanted_ids = list(dict.fromkeys(identities))
     found: dict[str, str] = {}
     for start in range(0, len(wanted_ids), MAX_PAGE_SIZE):
-        sql, params = in_clause(_LANDED_AS, wanted_ids[start : start + MAX_PAGE_SIZE])
+        page = wanted_ids[start : start + MAX_PAGE_SIZE]
+        if device is None:
+            sql, params = in_clause(_LANDED_AS, page)
+        else:
+            sql, params = in_clause(_LANDED_AS_FROM, page)
+            params = [*params, device]
         for row in await database.fetch_all(sql, params):
             found[str(row["identity"])] = str(row["asset_id"])
     found.update(await DuplicateReads(database).held_by_identity(wanted_ids))
@@ -525,6 +552,61 @@ class Choices(Protocol):
     def unticked(self) -> Iterable[str]: ...
 
 
+@dataclass(frozen=True, slots=True)
+class Reply:
+    """The function that turns the guest's answer into the diff frame, and the offered keys it
+    asks for only so the other side cannot tell they are held in Hidden: those are let go when
+    they come, never landed. Never sent and never on a screen."""
+
+    make: Callable[[Choices], Diff]
+    let_go: frozenset[str] = frozenset()
+
+    def __call__(self, choices: Choices) -> Diff:
+        return self.make(choices)
+
+
+async def _in_hidden(access: Repository, viewer: Viewer, asset_ids: set[str]) -> set[str]:
+    """Which of these files only Hidden shows: seen with the vault open, not with it shut."""
+    if not asset_ids:
+        return set()
+    wanted_ids = sorted(asset_ids)
+    opened = await access.visible_of(replace(viewer, show_hidden=True), wanted_ids)
+    return opened - await access.visible_of(replace(viewer, show_hidden=False), wanted_ids)
+
+
+async def _past_hidden(
+    access: Repository,
+    viewer: Viewer,
+    offer: Offer,
+    judged: Assessment,
+    held: Sequence[Held],
+    rule: NearRule,
+    exact: Mapping[str, str],
+) -> tuple[Assessment, frozenset[str]]:
+    """The assessment with every match the viewer's read does not show taken out, and the keys
+    that left no match at all. Each round leaves out at least one more file, so it ends."""
+    hidden: set[str] = set()
+    let_go: set[str] = set()
+    while True:
+        matched = {one.asset_id for one in judged.already.values()} - hidden
+        newly = await _in_hidden(access, viewer, matched)
+        if not newly:
+            return judged, frozenset(let_go)
+        hidden |= newly
+        again = {key for key, one in judged.already.items() if one.asset_id in hidden}
+        redone = wanted(
+            offer.model_copy(update={"files": [f for f in offer.files if f.key in again]}),
+            (one for one in held if one.asset_id not in hidden),
+            rule,
+            exact={i: a for i, a in exact.items() if a not in hidden},
+        )
+        let_go |= set(redone.wanted)
+        already = {k: v for k, v in judged.already.items() if k not in again} | dict(redone.already)
+        judged = Assessment(
+            wanted=tuple(f.key for f in offer.files if f.key not in already), already=already
+        )
+
+
 async def assess(
     database: Database,
     access: Repository,
@@ -533,22 +615,26 @@ async def assess(
     *,
     held: Iterable[Held],
     rule: NearRule,
-) -> tuple[OfferScreen, Callable[[Choices], Diff]]:
+    device: str | None = None,
+) -> tuple[OfferScreen, Reply]:
     """The guest's reading of an offer the moment it arrives: what the offer screen draws, and the
     function that makes the diff frame from the answer. Nothing leaves this device until that
-    function is called, and then only the wanted keys (see the module docstring)."""
+    function is called, and then only the wanted keys (see the module docstring). `device` is the
+    offering device: only its own swaps' landings stand for an identity it offers."""
     kept = await files_kept_from_swaps(database)
     exact = {
         identity: asset_id
         for identity, asset_id in (
-            await held_exactly(database, [one.identity for one in offer.files])
+            await held_exactly(database, [one.identity for one in offer.files], device)
         ).items()
         if asset_id not in kept
     }
-    judged = wanted(offer, (one for one in held if one.asset_id not in kept), rule, exact=exact)
+    holdings = [one for one in held if one.asset_id not in kept]
+    judged = wanted(offer, holdings, rule, exact=exact)
+    judged, let_go = await _past_hidden(access, viewer, offer, judged, holdings, rule, exact)
     matches = await match_people(database, access, viewer, offer.people)
 
     def reply(choices: Choices) -> Diff:
         return answer(offer, judged, matches, skipped=choices.skipped, unticked=choices.unticked)
 
-    return screen(offer, judged, matches), reply
+    return screen(offer, judged, matches), Reply(reply, let_go)

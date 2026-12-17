@@ -207,6 +207,7 @@ async def list_sessions(
             last_seen=one.last_seen,
             current=one.current,
             outside=one.outside,
+            name=one.name,
         )
         for one in await service.signed_in(viewer.id, token_from(request))
     ]
@@ -298,6 +299,26 @@ async def make_invite(
     return InviteResponse(token=made.token, expires_at=made.expires_at)
 
 
+@router.delete(
+    "/users/{user_id}/invite",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def cancel_invite(
+    user_id: str, admin: Annotated[Viewer, Depends(require_admin)], service: Service
+) -> None:
+    """End a guest's unused invite link."""
+    del admin
+    try:
+        await service.cancel_invite(user_id)
+    except NoSuchUser as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
+    except NotAGuestUser as exc:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
+        ) from exc
+
+
 @router.post("/invite/look")
 async def look_at_invite(body: InviteLookRequest, service: Service) -> InviteLookResponse:
     """Who a link is for, so the page can say the username it will sign in."""
@@ -327,5 +348,9 @@ async def accept_invite(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await service.logout(token_from(request))
     set_session_cookie(request, response, settings, result.session_token, seconds)
-    await service.note_device(result.session_token, give_device(request, response, settings))
+    await service.signed_in_here(
+        result.session_token,
+        give_device(request, response, settings),
+        request.headers.get("user-agent"),
+    )
     return await viewer_response(request, result)

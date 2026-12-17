@@ -914,3 +914,25 @@ async def test_a_naming_from_a_folder_names_the_folder_it_was_read_from(
     assert [(piece.id, piece.text, piece.href) for piece in folder] == [
         ("f-neve", "Neve", "/browse?in=f-neve")
     ]
+
+
+async def test_a_file_indexed_again_by_newer_smart_search_models_says_so(
+    temp_db: Database, access: Repository, actors: Actors
+) -> None:
+    """A library moving to newer models indexes each file a second time, beside the first: the
+    second line says it was again and with the new models, never a plain repeat."""
+    await make_file(temp_db)
+    for revision, seconds in (("older", 30), ("newer", 90_000)):
+        await temp_db.execute(
+            "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)"
+            " VALUES (?, ?, 1, ?)",
+            (ASSET, revision, (ADDED_AT + seconds) * 1000),
+        )
+
+    events = await history_of_asset(temp_db, access, actors.admin, ASSET)
+    lines = [one.what for one in events] + [
+        link.name for one in events for group in one.detail for link in group.links
+    ]
+
+    assert "Sift indexed this file for Smart Search" in lines
+    assert "Sift indexed this file again for Smart Search with its new models" in lines

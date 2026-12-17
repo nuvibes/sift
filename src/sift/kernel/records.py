@@ -85,6 +85,7 @@ def _person_named() -> None:
         subject=Subject.PERSON,
         label="Details",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         shown=Shown.MORE,
         editable=True,
     )
@@ -307,6 +308,7 @@ def _site() -> None:
         subject=Subject.SITE,
         label="Details",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         shown=Shown.MORE,
         editable=True,
     )
@@ -398,6 +400,7 @@ def _tag() -> None:
         subject=Subject.TAG,
         label="Description",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         shown=Shown.MORE,
         editable=True,
         help="What this tag means, so it's used the same way every time.",
@@ -419,6 +422,7 @@ def _photo_set() -> None:
         subject=Subject.PHOTO_SET,
         label="Details",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         shown=Shown.MORE,
         editable=True,
     )
@@ -446,6 +450,7 @@ def _song() -> None:
         subject=Subject.SONG,
         label="Details",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         shown=Shown.MORE,
         editable=True,
     )
@@ -507,6 +512,7 @@ def _asset_written() -> None:
         subject=Subject.ASSET,
         label="Details",
         kind=Kind.PARAGRAPH,
+        admins_only=True,
         editable=True,
         help="What this is about, in the words of whoever released it.",
     )

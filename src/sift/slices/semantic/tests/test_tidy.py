@@ -186,6 +186,8 @@ async def test_descriptions_by_a_model_no_longer_in_use_are_counted_and_taken_on
     from sift.slices.semantic.tidy import SupersededDescriptions
 
     in_use = weights.working_set("compact")[0].revision
+    # The set a library reads is its own row, not a preference.
+    await resources.database.execute("UPDATE semantic_set SET reading = 'compact'")
     kept = await _described(resources, in_use)
     await _described(resources, "a-model-switched-away-from")
     chosen = replace(resources, preferences=_Chosen("compact"))
@@ -199,7 +201,7 @@ async def test_descriptions_by_a_model_no_longer_in_use_are_counted_and_taken_on
     store = VectorStore(resources.database)
     assert await store.revisions_held() == {in_use: 1}
     assert await store.describes(kept, revision=in_use) != []
-    assert await Records(resources.database).described_by_others(in_use) == 0
+    assert await Records(resources.database).described_by_others((in_use,)) == 0
     assert (await tidying.survey()).count == 0
 
 
@@ -218,19 +220,19 @@ async def test_with_nothing_to_say_which_model_is_chosen_nothing_is_counted_or_t
     assert await VectorStore(resources.database).count() > 0
 
 
-async def test_a_chosen_model_this_build_does_not_know_counts_nothing_and_takes_nothing(
+async def test_a_library_described_by_the_full_set_is_in_use_not_superseded(
     resources: Resources,
 ) -> None:
-    """A setting naming a model family a later or earlier build knew and this one does not: which
-    descriptions are stale is then unknowable, and unknowable must never read as "all of them":
-    that would delete the only descriptions the library has."""
+    """The full set and the standard set write under one revision: a library described by `full`
+    goes on with the standard set, and none of its descriptions are counted stale."""
     from dataclasses import replace
 
+    from sift.slices.semantic import weights
     from sift.slices.semantic.tidy import SupersededDescriptions
 
-    await _described(resources, "a-model-switched-away-from")
-    tidying = SupersededDescriptions(replace(resources, preferences=_Chosen("no-such-family")))
+    await _described(resources, weights.working_set("full")[0].revision)
+    tidying = SupersededDescriptions(replace(resources, preferences=_Chosen("full")))
 
-    assert (await tidying.survey()).count is None
+    assert (await tidying.survey()).count == 0
     assert await tidying.run() == 0
     assert await VectorStore(resources.database).count() > 0

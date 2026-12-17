@@ -5,9 +5,10 @@ more. A width whose encodes fail isn't counted: that's how a card's limit on ses
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import Protocol
@@ -18,20 +19,20 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger
 from sift.kernel.media import Encoder
 from sift.kernel.subprocess import Priority
-from sift.slices.performance.budget import PREVIEWS, Deadline
+from sift.slices.performance import choosing
+from sift.slices.performance.budget import PREVIEWS, Deadline, seconds_for
 from sift.slices.performance.measure_models import NO_SOURCE, MemoryWatch, Watch
 from sift.slices.performance.selftest import (
     BUSY,
-    LEVELS,
+    FELL_BEHIND,
     NEAR_BEST,
     REPEATS,
     TOO_BUSY_SECONDS,
     Recommendation,
+    how_sure,
     middle_by,
-    midpoint,
     near_best,
     others_busy,
-    steady,
     sureness,
 )
 
@@ -44,6 +45,18 @@ SOURCE_SECONDS = 30
 SOURCE_RATE = 30
 
 NO_CARD = "this device has no GPU encoder that previews would use"
+
+#: The previews-at-once candidates on the card, read in turns. A card's encoder takes a few
+#: sessions; the widths past its limit fail and are not counted.
+CARD_LEVELS = (1, 2, 3, 4, 6, 8)
+
+#: The least one reading of a width lasts: a few previews each, so a batch's ends are a small part.
+CARD_READING_SECONDS = 6.0
+
+#: Where the card can't tell, previews start from this many: careful on any card.
+CAREFUL_PREVIEWS = 2
+
+PREVIEWS_FAILED = "a preview failed"
 
 
 class PreviewCommand(Protocol):
@@ -77,8 +90,13 @@ class CardLevel:
     card_memory_bytes: int | None = None
     fell_behind: int = 0
 
+    per_second: float | None = None
+    """The middle of the width's readings, where it was read in turns; None on an older reading."""
+
     @property
     def throughput(self) -> float:
+        if self.per_second is not None:
+            return self.per_second
         return self.finished / self.seconds if self.seconds > 0 else 0.0
 
     @property
@@ -100,9 +118,17 @@ class CardCurve:
     decodes_on_card: bool
     levels: tuple[CardLevel, ...] = ()
     failed: str | None = None
+    chosen: int | None = None
+    """The previews the measuring chose, or kept where it couldn't tell; None where neither."""
+    why: str | None = None
+    """The measuring's answer (`choosing`), None on a curve measured the earlier way."""
+    sure: bool = True
+    rounds: int = 0
 
     @property
     def best(self) -> CardLevel | None:
+        if self.why is not None:
+            return next((one for one in self.levels if one.at_once == self.chosen), None)
         return near_best([one for one in self.levels if one.counted], key=_per_second)
 
     def said(self) -> list[str]:
@@ -123,25 +149,6 @@ class CardCurve:
 
 def _per_second(level: CardLevel) -> float:
     return level.throughput
-
-
-def _marked(level: CardLevel) -> CardLevel:
-    return replace(level, busy=True)
-
-
-def _kept(runs: Sequence[CardLevel], chosen: Encoder) -> CardLevel:
-    figures = [_per_second(each) for each in runs]
-    kept = replace(middle_by(runs, key=_per_second), low=min(figures), high=max(figures))
-    log.info(
-        "performance.card.level",
-        encoder=chosen.value,
-        at_once=kept.at_once,
-        finished=kept.finished,
-        per_second=round(kept.throughput, 3),
-        low=kept.low,
-        high=kept.high,
-    )
-    return kept
 
 
 async def build_source(into: Path, settings: Settings) -> Path:
@@ -202,14 +209,6 @@ async def _encode(
     return True
 
 
-def _stops(done: Sequence[CardLevel]) -> bool:
-    """Whether the card's ladder goes no wider: a width failed, or gained under the margin."""
-    last = done[-1]
-    if not last.counted:
-        return True
-    return len(done) > 1 and max(map(_per_second, done[:-1])) >= _per_second(last) * NEAR_BEST
-
-
 async def measure_card(
     *,
     source: Path | None,
@@ -220,7 +219,7 @@ async def measure_card(
     worst_lag: Callable[[], float],
     worst_wait: Callable[[], float],
     encoder: Encoder | None = None,
-    levels: Sequence[int] = LEVELS,
+    levels: Sequence[int] = CARD_LEVELS,
     repeats: int = REPEATS,
     busy: Callable[[], bool] = others_busy,
     watch: Callable[[], Watch] = MemoryWatch,
@@ -228,8 +227,13 @@ async def measure_card(
     clock: Callable[[], float] = time.monotonic,
     fell_behind: Callable[[], int] = lambda: 0,
     deadline: Deadline | None = None,
+    kept: int | None = None,
+    least_seconds: float = CARD_READING_SECONDS,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> CardCurve:
-    """The card's previews at each width, with `encoder` or what previews use. Never raises."""
+    """The card's previews at each width read in turns (`choosing`), with `encoder` or what
+    previews use. A width with a failed preview, or where Sift fell behind, is not counted, nor
+    any wider. Never raises."""
     chosen = encoder or media.choose_encoder(hardware)
     # The processor's fallback drops the card's decoder too, as `Accelerator.run` does.
     decode = () if chosen is Encoder.CPU else media.decode_flags(hardware)
@@ -247,45 +251,96 @@ async def measure_card(
         decode=decode,
         settings=settings,
     )
+    card_run = _CardRun(one, worst_lag, worst_wait, fell_behind, watch, clock)
+    runs = card_run.runs
 
-    async def run(at_once: int) -> CardLevel:
-        lag, wait, behind = worst_lag(), worst_wait(), fell_behind()
-        memory = watch()
+    deadline = deadline or Deadline(PREVIEWS, clock=clock)
+    left = seconds_for(deadline, clock)
+    choice = await deadline.within(
+        choosing.choose(
+            levels,
+            card_run.work,
+            least_seconds=least_seconds,
+            seconds=max(0.0, left),
+            kept=kept,
+            min_rounds=repeats,
+            busy=busy,
+            clock=clock,
+            sleep=sleep,
+        ),
+        grace=1.0,
+    ) or choosing.Choice(None, choosing.OUT_OF_TIME)
+    log.info("performance.card.choice", encoder=chosen.value, **choice.as_dict())
+    measured = tuple(
+        _card_level(fig, runs[fig.candidate])
+        for fig in choice.figures
+        if fig.candidate in runs and (fig.readings or fig.unfit)
+    )
+    picked, sure = choice.settled(
+        kept if kept is not None else CAREFUL_PREVIEWS, kept=kept is not None
+    )
+    return replace(
+        curve, levels=measured, chosen=picked, why=choice.why, sure=sure, rounds=choice.rounds
+    )
+
+
+@dataclass
+class _CardRun:
+    """One width's previews built together on the card, each run kept by its width."""
+
+    one: Callable[[int], Awaitable[bool]]
+    worst_lag: Callable[[], float]
+    worst_wait: Callable[[], float]
+    fell_behind: Callable[[], int]
+    watch: Callable[[], Watch]
+    clock: Callable[[], float]
+    runs: dict[int, list[CardLevel]] = field(default_factory=dict)
+
+    async def run(self, at_once: int) -> CardLevel:
+        lag, wait, behind = self.worst_lag(), self.worst_wait(), self.fell_behind()
+        memory = self.watch()
         memory.start()
-        started = clock()
+        started = self.clock()
         try:
-            done = await asyncio.gather(*(one(index) for index in range(at_once)))
+            done = await asyncio.gather(*(self.one(index) for index in range(at_once)))
         finally:
             _, card = memory.stop()
-        took = clock() - started
+        took = self.clock() - started
         return CardLevel(
             at_once=at_once,
             seconds=took,
             finished=sum(1 for ok in done if ok),
-            worst_lag_seconds=max(0.0, worst_lag() - lag),
-            worst_wait_seconds=max(0.0, worst_wait() - wait),
+            worst_lag_seconds=max(0.0, self.worst_lag() - lag),
+            worst_wait_seconds=max(0.0, self.worst_wait() - wait),
             card_memory_bytes=card,
-            fell_behind=fell_behind() - behind,
+            fell_behind=self.fell_behind() - behind,
         )
 
-    async def take(at_once: int) -> CardLevel:
-        return _kept([await run(at_once) for _ in range(repeats)], chosen)
+    async def work(self, at_once: int) -> tuple[float, float]:
+        level = await self.run(at_once)
+        self.runs.setdefault(at_once, []).append(level)
+        if level.finished < at_once:
+            raise choosing.Unfit(PREVIEWS_FAILED)
+        if not level.responsive:
+            raise choosing.Unfit(FELL_BEHIND)
+        return float(level.finished), level.seconds
 
-    deadline = deadline or Deadline(PREVIEWS)
-    done: list[CardLevel] = []
-    for at_once in levels:
-        level = await deadline.within(steady(partial(take, at_once), _marked, busy))
-        if level is None:
-            break
-        done.append(level)
-        if _stops(done):
-            break
-    between = midpoint([level for level in done if level.counted], key=_per_second)
-    if between is not None:
-        level = await deadline.within(steady(partial(take, between), _marked, busy))
-        done.extend([level] if level is not None else [])
-        done.sort(key=lambda level: level.at_once)
-    return replace(curve, levels=tuple(done))
+
+def _card_level(figure: choosing.Figure, runs: Sequence[CardLevel]) -> CardLevel:
+    """A width read in turns as one level: the middle run's own readings, with the figure's
+    middle and spread; a width not counted keeps the run that ruled it out."""
+    if figure.unfit is not None or not figure.readings:
+        return runs[-1]
+    middle = middle_by(runs, key=_per_second)
+    finite = math.isfinite(figure.half)
+    return replace(
+        middle,
+        per_second=figure.middle,
+        low=figure.low if finite else None,
+        high=figure.high if finite else None,
+        busy=figure.discarded > 0,
+        card_memory_bytes=max((one.card_memory_bytes or 0 for one in runs), default=0) or None,
+    )
 
 
 def recommend_previews(
@@ -306,6 +361,15 @@ def recommend_previews(
         why = f"building more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
     capped = f" The task count, {tasks}, is the most it can be." if suggested < best.at_once else ""
     sure = sureness(best.low, best.high, best.throughput, "previews a second")
+    if curve.why is not None:
+        sure = how_sure(
+            curve.why,
+            sure=curve.sure,
+            rounds=curve.rounds,
+            low=best.low,
+            high=best.high,
+            unit="previews a second",
+        )
     return Recommendation(
         key=key,
         label=label,

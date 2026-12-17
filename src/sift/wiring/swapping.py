@@ -52,7 +52,7 @@ def _offer_maker(
 
 
 def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
-    async def assess(offer):  # type: ignore[no-untyped-def]
+    async def assess(offer, device):  # type: ignore[no-untyped-def]
         # The guest's reading, as an admin with the vault shut: what the library holds is a
         # fact about the library, and a match against a hidden file is still a match.
         admin_id = await store.access.an_admin()
@@ -64,7 +64,7 @@ def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
         held = swap_diff.held_from(await DuplicateReads(store.database).fingerprints())
         rule = swap_diff.NearRule.from_bound(await dedup_service.bound_rule(hub))
         return await swap_diff.assess(
-            store.database, store.access, viewer, offer, held=held, rule=rule
+            store.database, store.access, viewer, offer, held=held, rule=rule, device=device
         )
 
     return assess

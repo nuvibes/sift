@@ -16,6 +16,7 @@ from sift.kernel.wiring import Part
 from sift.slices.performance.measure_encoder import CardCurve, CardLevel
 from sift.slices.performance.measure_models import ModelCurve, ModelLevel
 from sift.slices.performance.measure_together import Plan, Reads, Together, Window
+from sift.slices.performance.mixes import Mix, Search, Tried
 from sift.slices.performance.selftest import (
     Decode,
     Level,
@@ -72,9 +73,11 @@ def measurement_to_json(
     lengths: Mapping[str, float] | None = None,
     first_part: bool = False,
     whole_stopped: bool = False,
+    pending: Pending | None = None,
 ) -> str:
     """A finished run's curves, the combined run's included, as `machine_rates.measurement`."""
     kept = asdict(measurement)
+    kept["pending"] = None if pending is None else pending.as_json()
     kept["card"] = None if card is None else asdict(card)
     kept["models"] = [asdict(one) for one in models]
     kept["together"] = None if together is None else asdict(together)
@@ -116,10 +119,38 @@ def together_from_json(text: str) -> Together | None:
                 }
             )
             windows.append(Window(**{**one, "plan": kept}))
-        return Together(windows=tuple(windows), failed=raw.get("failed"), seconds=raw["seconds"])
+        return Together(
+            windows=tuple(windows),
+            failed=raw.get("failed"),
+            seconds=raw["seconds"],
+            search=_search_from(raw.get("search")),
+        )
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         log.warning("performance.selftest.kept_unreadable", error=str(exc))
         return None
+
+
+def _mix_from(raw: Mapping[str, Any]) -> Mix:
+    return Mix(
+        tasks=int(raw["tasks"]),
+        previews=int(raw["previews"]),
+        models=tuple((str(name), int(n)) for name, n in raw.get("models", ())),
+        reads=tuple((str(storage), int(n)) for storage, n in raw.get("reads", ())),
+    )
+
+
+def _search_from(raw: Mapping[str, Any] | None) -> Search | None:
+    if raw is None:
+        return None
+    return Search(
+        advised=_mix_from(raw["advised"]),
+        settled=_mix_from(raw["settled"]),
+        tried=tuple(
+            Tried(**{**one, "mix": _mix_from(one["mix"]), "full": tuple(one.get("full", ()))})
+            for one in raw.get("tried", ())
+        ),
+        seconds=float(raw.get("seconds", 0.0)),
+    )
 
 
 def more_from_json(text: str) -> tuple[CardCurve | None, tuple[ModelCurve, ...]]:
@@ -141,6 +172,39 @@ def more_from_json(text: str) -> tuple[CardCurve | None, tuple[ModelCurve, ...]]
         return None, ()
 
 
+@dataclass(frozen=True)
+class Pending:
+    """The parts a whole run finished before it was stopped, carried on by the next one."""
+
+    measurement: Measurement
+    card: CardCurve | None = None
+    models: tuple[ModelCurve, ...] = ()
+    at: int = 0
+    """When, as seconds since the epoch; a run too long after starts over."""
+
+    def as_json(self) -> dict[str, Any]:
+        kept: dict[str, Any] = json.loads(
+            measurement_to_json(self.measurement, card=self.card, models=self.models)
+        )
+        return {**kept, "at": self.at}
+
+
+def pending_from_json(text: str) -> Pending | None:
+    try:
+        raw = json.loads(text).get("pending")
+        if not raw:
+            return None
+        inner = json.dumps(raw)
+        measurement = measurement_from_json(inner)
+        if measurement is None:
+            return None
+        card, models = more_from_json(inner)
+        return Pending(measurement, card, models, int(raw.get("at", 0)))
+    except (ValueError, TypeError, AttributeError) as exc:
+        log.warning("performance.selftest.kept_unreadable", error=str(exc))
+        return None
+
+
 def measurement_from_json(text: str) -> Measurement | None:
     """The measurement back, or None where unreadable; a field added since takes its default."""
     try:
@@ -159,10 +223,18 @@ def measurement_from_json(text: str) -> Measurement | None:
                     unmeasured=curve.get("unmeasured"),
                     small=None if curve.get("small") is None else StorageLevel(**curve["small"]),
                     listed_per_second=curve.get("listed_per_second"),
+                    chosen=curve.get("chosen"),
+                    why=curve.get("why"),
+                    sure=bool(curve.get("sure", True)),
+                    rounds=int(curve.get("rounds", 0)),
                 )
                 for curve in raw.get("storages", ())
             ),
             decode=None if raw.get("decode") is None else Decode(**raw["decode"]),
+            chosen=raw.get("chosen"),
+            why=raw.get("why"),
+            sure=bool(raw.get("sure", True)),
+            rounds=int(raw.get("rounds", 0)),
         )
     except (ValueError, KeyError, TypeError) as exc:
         log.warning("performance.selftest.kept_unreadable", error=str(exc))
@@ -206,6 +278,8 @@ class MachineRates:
     #: Only a first folder's quick part is measured, and whether Sift no longer runs the rest itself.
     first_part: bool = False
     whole_stopped: bool = False
+    pending: Pending | None = None
+    """The parts of a whole run stopped part way, which the next one carries on from."""
 
     def for_reading(self, storage: str | None) -> ReadRates | None:
         """The kernel's read rule's rates for `storage` (None: a local disk); None if never decoded."""
@@ -305,6 +379,7 @@ class RatesStore:
         lengths = {} if text is None else lengths_from_json(text)
         first_part = text is not None and flag_from_json(text, "first_part")
         whole_stopped = text is not None and flag_from_json(text, "whole_stopped")
+        pending = None if text is None else pending_from_json(text)
         if measurement is not None:
             # Judged again by today's rule, so the lanes and the screen read one number.
             storages.update(storage_rates(measurement))
@@ -321,6 +396,7 @@ class RatesStore:
             lengths=lengths,
             first_part=first_part,
             whole_stopped=whole_stopped,
+            pending=pending,
         )
 
     async def save(self, rates: MachineRates) -> None:
@@ -351,6 +427,7 @@ class RatesStore:
                     lengths=rates.lengths,
                     first_part=rates.first_part,
                     whole_stopped=rates.whole_stopped,
+                    pending=rates.pending,
                 ),
             ),
         )

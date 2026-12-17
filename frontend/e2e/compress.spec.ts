@@ -210,7 +210,7 @@ test('a file that already meets the target is taken off the count, not queued an
 	await serve(page, () => aPreflight([aFile({ copy_only: true })]));
 	await openThePanel(page);
 
-	await expect(page.getByText('1 file already meet this')).toBeVisible();
+	await expect(page.getByText('1 file already meets this')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Nothing to compress' })).toBeDisabled();
 });
 

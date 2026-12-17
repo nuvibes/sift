@@ -4,7 +4,9 @@
 import type { Searchable } from './search';
 import { counted } from '$lib/entity/entity-counts';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
-import type { SemanticStatus } from '$lib/search/semantic.svelte';
+import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';
+import { size } from '$lib/library/facts';
+import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 
 /** Deleting every description, so the next run describes every file again. */
 export const DELETE_INDEX = {
@@ -49,6 +51,20 @@ export const COPY = {
 	stoppedHow: 'To continue where it stopped, press Run now on its row in',
 	stoppedWhere: 'Tasks',
 	leave: 'This runs in the background, so you can leave this screen.',
+	switchOver: {
+		label: 'New Smart Search models',
+		start: 'Describe again',
+		now: 'Switch now',
+		nowHelp:
+			"Smart Search uses the new models from now on. Files they haven't described yet wait to be described, like new files.",
+		stop: 'Stop and delete',
+		stopHelp:
+			'Stops describing and deletes what the new models made. Smart Search keeps the models it uses now.',
+		bar: 'Describing with the new models',
+		couldNotStart: "Couldn't start describing with the new models. Try again in a moment.",
+		couldNotSwitch: "Couldn't switch to the new models. Try again in a moment.",
+		couldNotStop: "Couldn't stop describing with the new models. Try again in a moment."
+	},
 	forget: {
 		help: 'Deletes every description Sift made, so describing the library again opens every file again.',
 		action: 'Delete index'
@@ -77,6 +93,60 @@ export function semanticStatusLine(
 	)}`;
 }
 
+/** What moving this library to the new models gains and costs, in one paragraph: figures, the
+ * download where the files are not here, the space both sets take, and the time on this device
+ * where it has a pace to go by. */
+export function switchOffer(offer: SemanticSwitch): string {
+	const gain =
+		`The new models find the picture you mean first ${offer.found_first_after}% of the time \u2014 ` +
+		`${offer.found_first_now}% with the ones this library uses now.`;
+	const how =
+		'Sift describes every file again in the background while Smart Search keeps working as it does now, then switches.';
+	const costs: string[] = [];
+	const download = offer.download_bytes > 0 ? size(offer.download_bytes) : null;
+	if (download) costs.push(`It downloads ${download} of models`);
+	const disk = offer.disk_bytes > 0 ? size(offer.disk_bytes) : null;
+	if (disk) costs.push(`takes about ${disk} of extra space until the switch`);
+	const time = sayWindow(offer.seconds_low, offer.seconds_high);
+	if (time !== NOT_ENOUGH_TO_SAY) costs.push(`takes ${time} on this device`);
+	const cost = costs.length ? ` ${sentence(costs)}.` : '';
+	return `${gain} ${how}${cost}`;
+}
+
+/** Several clauses as one sentence, the first capitalized. */
+function sentence(clauses: string[]): string {
+	const said =
+		clauses.length > 1
+			? `${clauses.slice(0, -1).join(', ')} and ${clauses[clauses.length - 1]}`
+			: clauses[0];
+	return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+}
+
+/** How far a switch-over has got: described, of how many, and the time left where known. */
+export function switchProgress(going: SemanticSwitch): { fraction: number | null; line: string } {
+	if (going.waiting === null || going.waiting === undefined)
+		return { fraction: null, line: `${COUNTING_THE_LIBRARY}.` };
+	const total = going.described + going.waiting;
+	const fraction = total > 0 ? going.described / total : 1;
+	const time = sayWindow(going.seconds_low, going.seconds_high);
+	const left = going.waiting > 0 && time !== NOT_ENOUGH_TO_SAY ? ` \u00b7 ${time} left` : '';
+	return {
+		fraction,
+		line: `${going.described.toLocaleString()} of ${total.toLocaleString()} \u00b7 ${Math.round(fraction * 100)}%${left}`
+	};
+}
+
+/** The pass has walked its last and files Smart Search finds now are still not described with
+ * the new models: Sift never switches past them by itself. */
+export function switchHeldBack(files: number): string {
+	return `${counted(files)} ${files === 1 ? 'file' : 'files'} Smart Search finds now couldn't be described with the new models \u2014 they may be on a drive that isn't connected. Switch now to use the new models anyway; those files are described once they can be opened.`;
+}
+
+/** After the switch, while the old descriptions are cleared a little at a time. */
+export function switchClearing(files: number): string {
+	return `Switched to the new models. Deleting the old descriptions \u2014 ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
+}
+
 export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.more.label,
@@ -100,6 +170,14 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'semantic.forget',
 		section: 'semantic',
 		keywords: 'reset clear delete index descriptions smart search start over'
+	},
+	/* Offered only to a library on the older models, and findable whenever it is. */
+	{
+		name: COPY.switchOver.label,
+		key: 'semantic.switch',
+		section: 'semantic',
+		help: 'Describe the library again with the newer, more accurate Smart Search models.',
+		keywords: 'smart search new models switch upgrade standard compact describe again accuracy'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{

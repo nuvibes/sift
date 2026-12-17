@@ -197,6 +197,7 @@ PRESSED_ACTS: Mapping[str, tuple[str, str]] = {
     "music_lookup": ("ask AcoustID about {file}", ""),
     **dict.fromkeys(("faces", "face_scan"), ("look for faces in {file}", "")),
     **dict.fromkeys(("meaning", "semantic_describe"), ("index {file} for Smart Search", "")),
+    "semantic_describe_beside": ("index {file} again for Smart Search with its new models", ""),
     **dict.fromkeys(("watermarks", "watermark_read"), ("look for a watermark on {file}", "")),
     **dict.fromkeys(("details", "probe"), ("read the details of {file} again", "")),
     "stash_box_scan": ("ask a stash-box about {file}", ""),

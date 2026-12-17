@@ -30,6 +30,7 @@ from sift.kernel.jobs import (
     WorkerPool,
     Workspaces,
     in_claim_order,
+    job_line,
     register_handler,
     registry,
     retrying,
@@ -1638,9 +1639,16 @@ async def test_a_job_taken_away_mid_run_still_ends_with_its_line(
 
 @pytest.mark.integration
 async def test_the_pool_says_its_minute_and_each_job_s_line_counts_the_files_it_opened(
-    job_queue: JobQueue, summaries: list[dict[str, object]], tmp_path: Path
+    job_queue: JobQueue,
+    summaries: list[dict[str, object]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from sift.kernel import lanes
+    from sift.kernel.jobs import rollup
+    from sift.testing.logs import uncached_log
+
+    uncached_log(monkeypatch, rollup)
 
     async def reads(context: JobContext) -> None:
         async with lanes.reading(tmp_path / "a.jpg"):
@@ -1670,12 +1678,12 @@ async def test_the_pool_says_its_minute_and_each_job_s_line_counts_the_files_it_
 @pytest.mark.unit
 def test_the_wait_in_the_queue_counts_from_when_the_job_could_first_be_claimed() -> None:
     job = _a_job()
-    assert worker_pool._queued_s(job) is None
-    assert worker_pool._queued_s(dataclasses.replace(job, created_at=100, started_at=130)) == 30
+    assert job_line.queued_s(job) is None
+    assert job_line.queued_s(dataclasses.replace(job, created_at=100, started_at=130)) == 30
     later = dataclasses.replace(job, created_at=100, run_after=125, started_at=130)
-    assert worker_pool._queued_s(later) == 5
+    assert job_line.queued_s(later) == 5
     # A clock that stepped back is no wait at all.
-    assert worker_pool._queued_s(dataclasses.replace(job, created_at=100, started_at=90)) == 0
+    assert job_line.queued_s(dataclasses.replace(job, created_at=100, started_at=90)) == 0
 
 
 async def test_one_job_arriving_wakes_one_idle_worker_and_a_wake_is_kept_for_one_about_to_wait() -> (

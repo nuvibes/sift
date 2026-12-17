@@ -17,6 +17,7 @@ from sift.kernel.access.history_line import (
     Detail,
     Event,
     Link,
+    Undo,
     by_of,
     link_of_piece,
 )
@@ -27,6 +28,7 @@ from sift.kernel.access.sentences import SIFT, Line, Piece, Said
 from sift.kernel.access.sentences_folded import files_listed
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
+from sift.kernel.ledger import taken_back_sort
 
 # At module level, unlike `LEDGER_QUEUE` in `ledger_events`: the vocabulary imports nothing.
 from sift.kernel.vocabulary import Subject as LedgerSubject
@@ -647,6 +649,7 @@ async def _said_oldest_first(
     from sift.kernel.access.history_events import is_press
 
     first, taken = await _firsts_and_merged(database, drawn, kind, subject_id, name_now, on_object)
+    undone = _undos(drawn, kind, viewer)
     events: list[Event] = []
     fetched: dict[tuple[int, str, str | None], list[tuple[LedgerEvent, Actor, str | None]]] = {}
     for one in reversed(drawn):
@@ -672,7 +675,13 @@ async def _said_oldest_first(
         actor, actor_name = _ledger_actor(one, who)
         # A press this viewer sees one file of names that file, as a line about one file does.
         if on_object(one) and is_press(one) and not (one.count == 1 and len(one.subjects) == 1):
-            events.append(_press_line(one, actor, actor_name, here, who, present))
+            events.append(
+                replace(
+                    _press_line(one, actor, actor_name, here, who, present),
+                    undo=undone.get(one.id),
+                    reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
+                )
+            )
             continue
         said = _said_about(
             one, here, who, None if kind == "asset" else kind, from_object=on_object(one)
@@ -687,10 +696,35 @@ async def _said_oldest_first(
                 pieces=line if one.id not in taken else say.as_then(line, taken[one.id], here),
                 detail=_folded_detail(said.folded) + details_of(said.groups),
                 via=_ledger_via(one),
+                undo=undone.get(one.id),
+                reversed=one.reversed_at is not None and _sort_of(one, kind) is not None,
             )
         )
     events.extend(_downloads_by_day(fetched, here, present, who))
     return events
+
+
+def _sort_of(one: LedgerEvent, kind: str) -> str | None:
+    return taken_back_sort(
+        kind, one.verb, one.payload, None if one.object is None else one.object.kind
+    )
+
+
+def _undos(drawn: Sequence[LedgerEvent], kind: str, viewer: Viewer | None) -> dict[str, Undo]:
+    """The acts an admin may take back here, by id: the newest standing act of each sort."""
+    if viewer is None or not viewer.is_admin:
+        return {}
+    newest: dict[str, LedgerEvent] = {}
+    for one in drawn:
+        sort = _sort_of(one, kind)
+        if sort is None or one.reversed_at is not None:
+            continue
+        held = newest.get(sort)
+        if held is None or (one.at, one.id) > (held.at, held.id):
+            newest[sort] = one
+    # A tag has only its rename; a Photo Set's every sort goes back through one route.
+    undo_kind = "tag_rename" if kind == "tag" else f"{kind}_change"
+    return {one.id: Undo(kind=undo_kind, id=one.id) for one in newest.values()}
 
 
 async def _firsts_and_merged(

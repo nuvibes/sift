@@ -11,6 +11,8 @@ from pydantic import Field
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
+from sift.kernel.jobs import TERMINAL_STATES as ENDED
+from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.reach import BulkWriteDone, ConcealedByVault, vault_locked
 from sift.kernel.seams import ForgetGoneSeam
@@ -27,6 +29,8 @@ from sift.slices.delete.service import (
     NotAllowed,
     NotFound,
 )
+from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING
+from sift.slices.delete.task import start as start_task
 
 log = get_logger(__name__)
 
@@ -67,35 +71,100 @@ async def delete_asset(
         raise _refusal(refused) from refused
 
 
+#: The most files one press deletes, as one delete: a whole selection, within the size of a request.
+MOST_IN_ONE_PRESS = 20_000
+
+
 class DeleteMany(Wire):
     """Several files, in one request, with one mode for all of them."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(min_length=1, max_length=MOST_IN_ONE_PRESS)
     mode: Mode = "sift"
+
+
+class DeleteDone(BulkWriteDone):
+    """What a delete over a selection did, or the task it was handed to."""
+
+    #: Of `skipped`, the files not where Sift last saw them: moved or gone, kept for the next scan.
+    moved: int = 0
+    #: Of `skipped`, the files another program had open.
+    in_use: int = 0
+    #: The task carrying out a large selection, with nothing done yet; None when done here.
+    job_id: str | None = None
 
 
 @router.post("/assets/delete", dependencies=[Depends(csrf_protect)])
 async def delete_several(
     body: DeleteMany,
     deleter: Annotated[Deleter, Depends(_deleter)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> BulkWriteDone:
-    """Delete a selection in one request; refusals are counted, not fatal. Admin-only."""
+) -> DeleteDone:
+    """Delete a selection; refusals are counted, not fatal. A large one is handed to a task and
+    followed with `/assets/delete/progress`. Admin-only."""
+    wanted = list(dict.fromkeys(body.asset_ids))
+    if len(wanted) > MOST_WHILE_WAITING:
+        job_id = await start_task(queue, wanted, mode=body.mode, actor=viewer)
+        log.info("delete.handed_to_task", files=len(wanted), mode=body.mode)
+        return DeleteDone(job_id=job_id)
     # Checked at the door: a guest's `NotAllowed` would otherwise be counted into a 200.
-    done = await deleter.remove_many(body.asset_ids, mode=body.mode, actor=viewer)
+    done = await deleter.remove_many(wanted, mode=body.mode, actor=viewer)
     removed, skipped, reason, locked = done.removed, done.skipped, done.reason, done.vault_locked
     log.info("delete.many", removed=removed, skipped=skipped, locked=locked, mode=body.mode)
-    return BulkWriteDone(
+    return DeleteDone(
         changed=removed,
         skipped=skipped,
         reason=reason,
         reason_many=done.reason_many,
         vault_locked=locked,
+        moved=done.moved,
+        in_use=done.in_use,
+    )
+
+
+class DeleteFollowed(Wire):
+    """A delete handed to a task, and the files of it the screen still shows."""
+
+    job_id: str
+    asset_ids: list[str] = Field(default_factory=list, max_length=MOST_IN_ONE_PRESS)
+
+
+class DeleteProgress(Wire):
+    """How far a delete handed to a task has got, and which of the files asked about are gone."""
+
+    #: The task's state; "done" for one the queue no longer lists.
+    state: str
+    progress: float
+    #: What it did, once it has ended: what went, and why anything stayed.
+    note: str | None = None
+    #: Of the files asked about, those no longer in Sift.
+    gone: list[str]
+
+
+@router.post("/assets/delete/progress", dependencies=[Depends(csrf_protect)])
+async def delete_progress(
+    body: DeleteFollowed,
+    deleter: Annotated[Deleter, Depends(_deleter)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> DeleteProgress:
+    """Follow a delete this admin handed to a task. Writes nothing. Admin-only."""
+    job = await queue.get(body.job_id)
+    if job is not None and (job.type != DELETE_FILES or job.requested_by != viewer.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That delete isn't known here.")
+    gone = await deleter.gone_of(body.asset_ids)
+    if job is None:
+        return DeleteProgress(state="done", progress=1.0, gone=gone)
+    return DeleteProgress(
+        state=str(job.state),
+        progress=job.progress,
+        note=job.note if job.state in ENDED else None,
+        gone=gone,
     )
 
 
 class DeleteCheck(Wire):
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(min_length=1, max_length=MOST_IN_ONE_PRESS)
 
 
 class DeleteReach(Wire):

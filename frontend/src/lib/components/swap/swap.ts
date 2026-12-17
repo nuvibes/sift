@@ -15,7 +15,17 @@ import type { GroupFiles, TokenRead } from './wire';
 export type SwapDirection = components['schemas']['SwapDirection'];
 
 /* `two_way` swaps say whether this side answered; a one-way swap leaves both directions null. */
+/* `only`: in a swap one way from the guest to the host, 'receive' on the host and 'send' on the
+   guest. */
 export type SwapSession = components['schemas']['SwapSession'];
+
+/** What Start starts: Send offers, Receive only takes theirs, Exchange does both. */
+export type SwapWay = 'send' | 'receive' | 'exchange';
+
+/** Whether the session sends and receives: an exchange, never a swap one way from the guest. */
+export function isExchange(session: Pick<SwapSession, 'two_way' | 'only'>): boolean {
+	return session.two_way === true && !session.only;
+}
 export type SwapStarted = components['schemas']['SwapStarted'];
 export type SwapJoined = components['schemas']['SwapJoined'];
 export type SwapTunnel = components['schemas']['SwapTunnel'];
@@ -28,16 +38,20 @@ export type Chosen = components['schemas']['Chosen'];
 // The POST paths are written in full: the reachability gate cannot follow a template.
 const at = (id: string) => `/swap/sessions/${encodeURIComponent(id)}` as const;
 
-/** With `receiveInto`, an exchange; what is taken lands there. */
+/** With `receiveInto`, an exchange, or with `way` 'receive' a swap that only takes theirs; what
+ *  is taken lands there. */
 export function startSwap(
 	chosen: Chosen[],
 	tunnelId: string,
 	shareBoxes: boolean,
-	receiveInto: string | null = null
+	receiveInto: string | null = null,
+	way: SwapWay = receiveInto ? 'exchange' : 'send'
 ): Promise<SwapStarted> {
-	const both = receiveInto ? { two_way: true, dest_folder_id: receiveInto } : {};
+	const takes = receiveInto ? { dest_folder_id: receiveInto } : {};
+	const how =
+		way === 'receive' ? { receive: true, chosen: [] } : way === 'exchange' ? { two_way: true } : {};
 	return api.post<SwapStarted>('/swap/start', {
-		body: { chosen, tunnel_id: tunnelId, share_boxes: shareBoxes, ...both }
+		body: { chosen, tunnel_id: tunnelId, share_boxes: shareBoxes, ...takes, ...how }
 	});
 }
 
@@ -156,7 +170,36 @@ export function setKeptFromSwaps(
 	);
 }
 
+/* As the server's `HeldFrom`, `HeldFaces` and `SwapPartner` (swap/models.py), typed here until
+   the generated schema carries `devices` and the partners. */
+export type HeldFrom = components['schemas']['HeldFrom'];
 export type HeldFaces = components['schemas']['HeldFaces'];
+
+/** A device met in a swap whose code both people said matches; `name` is the one given here. */
+export type SwapPartner = components['schemas']['SwapPartner'];
+
+export function swapPartners(): Promise<SwapPartner[]> {
+	return api.get<SwapPartner[]>('/swap/partners');
+}
+
+/** Give a met device a name; null or blank takes its name away. */
+export function namePartner(device: string, name: string | null): Promise<SwapPartner> {
+	return api.put<SwapPartner>(`/swap/partners/${encodeURIComponent(device)}`, {
+		body: { name }
+	});
+}
+
+export function forgetPartner(device: string): Promise<void> {
+	return api.del<void>(`/swap/partners/${encodeURIComponent(device)}`);
+}
+
+/** How often and when: "3 swaps, the last 2 days ago". */
+export function partnerWords(partner: SwapPartner, said: (at: number) => string): string {
+	const swaps = partner.swaps === 1 ? '1 swap' : `${partner.swaps.toLocaleString()} swaps`;
+	return partner.swaps === 1
+		? `${swaps}, ${said(partner.last_at)}`
+		: `${swaps}, the last ${said(partner.last_at)}`;
+}
 
 export function heldFaces(personId: string): Promise<HeldFaces> {
 	return api.get<HeldFaces>(`/swap/people/${encodeURIComponent(personId)}/held-faces`);
@@ -303,10 +346,34 @@ export function cutOffWords(
 }
 
 /** In the reason's own words; an unknown reason is said as it came. */
-export function endedWords(session: SwapSession): string {
-	if (session.end_reason === 'older') {
-		return "Their Sift can't send files back, so nothing was sent. Ask them to update Sift, or start a swap that only sends.";
+/* Ends before anything could move, the same whichever way the swap went, by who reads them. */
+const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
+	older: {
+		host: "Their Sift can't send files back, so nothing was sent. Ask them to update Sift, or start a swap that only sends.",
+		guest:
+			"Their Sift can't send files back, so nothing was sent. Ask them to update Sift, or start a swap that only sends."
+	},
+	/* The two Sifts speak different versions of a swap: which side needs updating. */
+	'theirs older': {
+		host: 'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.',
+		guest:
+			'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.'
+	},
+	'mine older': {
+		host: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.',
+		guest: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.'
+	},
+	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
+	tried: {
+		host: 'The token was tried too often, so nothing was sent. Start a new swap.',
+		guest: 'That token was tried too often, so nothing was sent. Ask them to start a new swap.'
 	}
+};
+
+export function endedWords(session: SwapSession): string {
+	const before = session.end_reason ? ENDED_BEFORE[session.end_reason] : undefined;
+	if (before) return session.role === 'host' ? before.host : before.guest;
+	if (session.only) return endedOneWayBack(session);
 	if (session.two_way) return endedBothWays(session);
 	const moved = session.sent_files;
 	const verb = session.role === 'host' ? 'sent' : 'received';
@@ -351,6 +418,18 @@ export function receivedWords(
 function sentAndReceived(sent: number, received: number): string {
 	const files = sent === 1 ? '1 file' : `${sent.toLocaleString()} files`;
 	return `${files} sent and ${received.toLocaleString()} received`;
+}
+
+/* One way from the guest to the host: the one way's words, with its files and its verb. */
+function endedOneWayBack(session: SwapSession): string {
+	const sends = session.only === 'send';
+	return endedWords({
+		...session,
+		two_way: false,
+		only: null,
+		role: sends ? 'host' : 'guest',
+		sent_files: (sends ? session.sending : session.receiving)?.files ?? 0
+	});
 }
 
 function endedBothWays(session: SwapSession): string {
@@ -432,6 +511,20 @@ export function sendingWords(
 		return 'You would send facial fingerprints and no files.';
 	}
 	return 'You would send no files, and still receive what they send.';
+}
+
+export type SwapRoom = components['schemas']['SwapRoom'];
+
+/** Whether what Take would bring fits, on the drive with the least to spare: the same drive and
+ *  the same words the server refuses Take with when it does not. */
+export function roomWords(room: SwapRoom): string {
+	const where = room.folder
+		? `the disk the folder "${room.folder}" is on`
+		: 'the disk Sift keeps received files on until they land';
+	const figures = `${size(room.needed) ?? '0 B'} needed, ${size(room.free) ?? '0 B'} free`;
+	return room.fits
+		? `There's room on ${where}: ${figures}.`
+		: `There isn't enough free space on ${where} for these files: ${figures}. Take fewer, or free some space.`;
 }
 
 export function filesAndSize(files: number, bytes: number): string {

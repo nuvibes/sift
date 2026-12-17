@@ -48,10 +48,12 @@ def test_every_described_field_carries_what_a_screen_needs(client: TestClient) -
     assert artists["ordered"] is True
 
 
-def test_a_guest_is_described_the_same_fields_as_an_admin(client: TestClient) -> None:
-    """This says what a field IS and never what anything's value is, so there is nothing to scope.
-
-    Asserted rather than assumed: the day a value creeps into this answer, the two stop matching.
+def test_a_guest_is_described_the_same_fields_less_an_admins_own_words(
+    client: TestClient,
+) -> None:
+    """This says what a field IS and never what anything's value is. A guest is not told of the
+    Details an admin writes (a tag's Description), which no guest is sent, so no page draws them
+    an empty row; every other field is the same for both.
     """
     sign_in(client, "admin")
     as_admin = client.get("/api/records/fields").json()
@@ -59,7 +61,20 @@ def test_a_guest_is_described_the_same_fields_as_an_admin(client: TestClient) ->
     sign_in(client, "guest")
     as_guest = client.get("/api/records/fields").json()
 
-    assert as_guest == as_admin
+    left_out = {
+        (subject, one["key"])
+        for subject, listed in as_admin["subjects"].items()
+        for one in listed
+        if one not in as_guest["subjects"].get(subject, [])
+    }
+    assert left_out == {
+        ("person", "details"),
+        ("site", "details"),
+        ("tag", "description"),
+        ("asset", "details"),
+        ("photo_set", "details"),
+        ("song", "details"),
+    }
 
 
 def test_an_anonymous_caller_is_turned_away(client: TestClient) -> None:

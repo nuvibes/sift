@@ -67,6 +67,7 @@ def _view(leftovers: Leftovers, *, running: bool) -> LeftoversView:
         surveyed_at=leftovers.surveyed_at,
         places=[LeftoverPlaceView(name=one.name, count=one.count) for one in leftovers.places],
         running=running,
+        job=job_of(leftovers.name),
     )
 
 

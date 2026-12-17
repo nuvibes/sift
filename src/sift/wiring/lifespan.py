@@ -543,6 +543,7 @@ async def _after_ready(
                 wiring.part_of_app(app, player.SEGMENT_CACHE),
                 wiring.part_of_app(app, photo_sets.SERVICE),
                 wiring.part_of_app(app, semantic.WHOLE_PICTURE),
+                built.understanding.semantic,
             )
     except Exception:
         # Said, and the workers start anyway: without them no work at all would run.

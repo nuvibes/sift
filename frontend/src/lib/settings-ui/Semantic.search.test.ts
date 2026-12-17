@@ -21,6 +21,7 @@ function status(over: Partial<Status> = {}): Status {
 		problem: null,
 		described_by_another_model: 0,
 		installed: [],
+		switch: null,
 		...over
 	};
 }

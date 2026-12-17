@@ -979,7 +979,7 @@ def test_a_file_that_unpacks_to_far_more_than_it_holds_is_refused_unread(member:
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, body in (
             (packs.MANIFEST, json.dumps(manifest).encode()),
-            (packs.VECTORS, b"\0" * 4),
+            (packs.VECTORS, recognize.pack((1.0,))),
             (f"{packs.PICTURES}/a.jpg", b"jpg"),
         ):
             bundle.writestr(name, b" " * (80 * 1024 * 1024) if name == member else body)
@@ -988,3 +988,45 @@ def test_a_file_that_unpacks_to_far_more_than_it_holds_is_refused_unread(member:
 
     with pytest.raises(packs.PackError, match="unpacks to far more"):
         packs.read(raw, expect_recognizer="r")
+
+
+def _described_by(vectors: list[tuple[float, ...]], quality: float = 0.8) -> packs.Pack:
+    raw = packs.build(
+        name="Sample set",
+        version="1",
+        recognizer=RECOGNISER,
+        dimension=DIMENSION,
+        people=[
+            PackedPerson(
+                name="Ada Lovelace",
+                aliases=(),
+                links=(),
+                faces=tuple(
+                    PackedFace(digest=f"d{at}", quality=quality, vector=vector, picture=None)
+                    for at, vector in enumerate(vectors)
+                ),
+                confirmed=None,
+            )
+        ],
+        include_pictures=False,
+    )
+    return packs.read(raw, expect_recognizer=RECOGNISER)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), 0.0])
+def test_a_description_that_describes_nothing_is_left_out_and_the_next_one_kept(
+    value: float,
+) -> None:
+    """One value that isn't a number makes its person the best match for every face."""
+    good = person_vector(0, 0)
+    [person] = _described_by([(value,) * DIMENSION, good]).people
+    assert [face.digest for face in person.faces] == ["d1"]
+    assert person.faces[0].vector == pytest.approx(good, abs=1e-6)
+
+
+def test_an_overlong_description_is_brought_to_unit_length_and_a_quality_is_a_number() -> None:
+    long = tuple(1000.0 * one for one in person_vector(0, 0))
+    [person] = _described_by([long], quality=float("nan")).people
+    [face] = person.faces
+    assert sum(one * one for one in face.vector) == pytest.approx(1.0, abs=1e-4)
+    assert face.quality == 0.0

@@ -31,6 +31,22 @@ export function removeSemanticIndex(): Promise<IndexRemoved> {
 	return api.del<IndexRemoved>('/semantic/index');
 }
 
+export type SemanticSwitch = components['schemas']['SemanticSwitch'];
+export type SwitchStarted = components['schemas']['SwitchStarted'];
+
+/** The switch-over's three presses: begin, switch now, and stop and delete. */
+export function startSemanticSwitch(): Promise<SwitchStarted> {
+	return api.post<SwitchStarted>('/semantic/switch');
+}
+
+export function switchSemanticNow(): Promise<SwitchStarted> {
+	return api.post<SwitchStarted>('/semantic/switch/now');
+}
+
+export function stopSemanticSwitch(): Promise<SwitchStarted> {
+	return api.del<SwitchStarted>('/semantic/switch');
+}
+
 /*
  * Constants: a reader filtered by a job type that does not exist returns nothing, like a finished
  * job.

@@ -105,10 +105,10 @@ async def test_a_heif_photo_described_before_its_copy_is_described_again_and_one
     ]
     assert context.note is not None and context.note.startswith("2 photos queued")
     # Taken back, so the describing job's own guard has nothing on record to stop it.
-    assert await records.described(ids["before"]) is None
-    assert await records.described(ids["no-copy"]) is None
-    assert await records.described(ids["after"]) is not None
-    assert await records.described(ids["jpeg"]) is not None
+    assert await records.described(ids["before"], MODEL) is None
+    assert await records.described(ids["no-copy"], MODEL) is None
+    assert await records.described(ids["after"], MODEL) is not None
+    assert await records.described(ids["jpeg"], MODEL) is not None
     # And the pass ends: nothing described from a tile is left for the next start.
     assert await tiles.tile_pass_owed() is False
 
@@ -141,7 +141,7 @@ async def test_the_pass_does_nothing_with_smart_search_switched_off(
 
     assert context.children == []
     assert context.progress is None
-    assert await records.described("h1") is not None
+    assert await records.described("h1", MODEL) is not None
 
 
 async def test_a_pass_with_nothing_to_look_at_says_so(tiles: WholePicture) -> None:

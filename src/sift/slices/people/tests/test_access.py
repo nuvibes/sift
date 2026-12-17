@@ -315,21 +315,31 @@ def test_a_person_filed_by_hand_wears_that_file_when_they_have_no_picture(
     assert covers[chosen] == library.private
 
 
-def test_a_guest_can_read_the_details_on_somebody_but_cannot_write_them(
+def test_a_guest_is_never_given_the_details_on_somebody_nor_may_write_them(
     client: TestClient, library: Library
 ) -> None:
-    """A guest reads Details but cannot write them."""
+    """Details are an admin's own: a guest who may see the person reads none, and every reply a
+    guest can reach about them leaves the words out."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "notes": "what I wrote"})
     assign(client, [library.shared], [person])
+    assert client.get(f"/api/people/{person}/notes").json()["notes"] == "what I wrote"
 
     guest = sign_in(client, "guest", who="two")
     share(client, library.shared, guest)
 
     read = client.get(f"/api/people/{person}/notes")
     assert read.status_code == 200
-    assert read.json()["notes"] == "what I wrote"
+    assert read.json()["notes"] is None
+    for reply in (
+        client.get(f"/api/people/{person}"),
+        client.get("/api/people"),
+        client.get(f"/api/people/{person}/history"),
+        client.get("/api/people", params={"prefix": "what I wrote", "anywhere": "true"}),
+    ):
+        assert reply.status_code == 200, reply.text
+        assert "what I wrote" not in reply.text
 
     # And the write is still refused, which is what makes the read safe to open.
     refused = client.put(f"/api/people/{person}", json={"name": "Jane Doe", "notes": "mine now"})

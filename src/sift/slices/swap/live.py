@@ -45,6 +45,7 @@ from sift.slices.swap.handshake import (
     _HEARD,
     _STATE_OF,
     _TELL,
+    BUSY_MOST,
     CUT_CONTROL_CLOSED,
     CUT_OFF_NOTE,
     CUT_SEND_FAILED,
@@ -80,14 +81,37 @@ class Watchdog:
     """Silence from the other side, measured. `heard` on every frame; `silent` past the limit."""
 
     def __init__(
-        self, seconds: float = WATCHDOG_SECONDS, clock: Callable[[], float] = time.monotonic
+        self,
+        seconds: float = WATCHDOG_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+        busy_most: float = BUSY_MOST,
     ) -> None:
         self.seconds = seconds
+        self.busy_most = busy_most
         self._clock = clock
         self._last = clock()
+        #: The last frame that was more than a ping (`idle`).
+        self._moved = self._last
+        #: The last time a side said it was landing what it received (`busy`), since `_moved`.
+        self._busy: float | None = None
 
     def heard(self) -> None:
+        self._last = self._moved = self._clock()
+
+    def pinged(self) -> None:
+        """A ping: the other side is there, and has done nothing."""
         self._last = self._clock()
+
+    def busy(self) -> None:
+        """A side is landing what it received: at work, up to `busy_most` past the last frame
+        that moved something. Says nothing of silence: the frame that carried it was a ping."""
+        self._busy = self._clock()
+
+    def idle(self, seconds: float) -> bool:
+        since = self._moved
+        if self._busy is not None:
+            since = max(since, min(self._busy, self._moved + self.busy_most))
+        return self._clock() - since >= seconds
 
     def silent(self) -> bool:
         return self._clock() - self._last >= self.seconds
@@ -223,7 +247,7 @@ Answer = Callable[[Taken], Diff]
 MakeOffer = Callable[[Viewer, Sequence[Chosen], bool, str | None], Awaitable[Offer]]
 #: The guest's reading of an offer the moment it arrives: what the offer screen draws, and how the
 #: diff is made from the answer (`diff.wanted`, `match_people`, `screen`, `answer`).
-Assess = Callable[[Offer], Awaitable[tuple[OfferScreen, Answer]]]
+Assess = Callable[[Offer, str], Awaitable[tuple[OfferScreen, Answer]]]
 #: The guest's landing of one received file (`ingest.land`, bound at boot to its
 #: import, database, reindexer, faces and settings).
 Land = Callable[..., Awaitable[object]]
@@ -353,6 +377,10 @@ class _Incoming:
     recorded_at: float = 0.0
     #: One record of the file at a time, so an older list never lands after a newer one.
     recording: asyncio.Lock = field(default_factory=asyncio.Lock)
+    #: One chunk written at a time, each only while it is still missing: a late chunk from a
+    #: stream that lost the race never writes into a file already checked, or recreates one
+    #: already landed and gone.
+    writing: asyncio.Lock = field(default_factory=asyncio.Lock)
     #: The record running beside the streams, waited out before a share's last word, and how many
     #: chunks it was spawned to write down (so the next is not spawned for the same ones).
     record: asyncio.Task[Any] | None = None
@@ -479,6 +507,12 @@ class _Live(_Figures):
         self.conns: set[Conn] = set()
         self._ending = asyncio.Lock()
         self.connected: asyncio.Future[None] = loop.create_future()
+        #: This side's They match, and the other side's, said on the control (`{"matched": 1}`).
+        #: They don't match ends the session there and then.
+        self.code_matched: asyncio.Future[None] = loop.create_future()
+        self.peer_matched: asyncio.Future[None] = loop.create_future()
+        #: The key every connection after the joining one is locked with (`handshake.py`).
+        self.session_key: bytes | None = None
         #: When a tunnel cut the session off, or None while it is not (see "Cut off").
         self.cut_at: int | None = None
         #: Set whenever the session is joined again, for a send waiting out a cut.
@@ -663,6 +697,9 @@ class _Live(_Figures):
         """Joined again: what the other side may never have heard, said once more. This side's
         offer while no answer to it has come, this side's answer to theirs, and its done. The
         other side takes the first of each it hears."""
+        if self.code_matched.done():
+            conn.open_up()
+            await conn.send({"matched": 1})
         sending, receiving = self.sending_half(), self.receiving_half()
         if sending is not None and sending.offer is not None and not sending.diff_in.done():
             await conn.send(
@@ -788,12 +825,33 @@ class _Live(_Figures):
             if self.armed and self.watchdog.silent():
                 log.info("swap.silent", swap=self.short_id)
                 await self.cut(CUT_SILENT)
+                continue
+            if self.landing_now():
+                # This side's own landing is work, under the same ceiling as the other's.
+                self.watchdog.busy()
+            if self.waiting_on_them() and self.watchdog.idle(self.owner.idle_seconds):
+                log.info("swap.idle", swap=self.short_id)
+                await self.end(LOST, tell=False)
+                return
+
+    def landing_now(self) -> bool:
+        """Whether this side has every file it wanted and is still landing them."""
+        receiving = self.receiving_half()
+        return receiving is not None and receiving.all_resolved.done() and not receiving.said_done
+
+    def waiting_on_them(self) -> bool:
+        """Whether what happens next is the other side's to do: this side's person has compared
+        the code and, where an offer came, answered it."""
+        if not self.connected.done() or not self.code_matched.done():
+            return False
+        receiving = self.receiving_half()
+        return receiving is None or receiving.offer is None or receiving.taken.done()
 
     async def ping(self, control: Conn) -> None:
         while True:
             await asyncio.sleep(self.owner.ping_seconds)
             with contextlib.suppress(Exception):
-                await control.send({"ping": 1})
+                await control.send({"busy": 1} if self.landing_now() else {"ping": 1})
 
     async def measure(self) -> None:
         """Each window: the rates to the row, the progress to the task, and the guest's ladders.
@@ -824,11 +882,14 @@ class _Live(_Figures):
         try:
             while True:
                 frame = await conn.read()
-                self.watchdog.heard()
                 if isinstance(frame, Chunk):
                     raise ProtocolError("a chunk on the control connection")
-                if "ping" in frame:
+                if "ping" in frame or "busy" in frame:
+                    self.watchdog.pinged()
+                    if "busy" in frame:
+                        self.watchdog.busy()
                     continue
+                self.watchdog.heard()
                 if "end" in frame:
                     heard = _HEARD.get(str(frame.get("end")), ENDED_BY_THEM)
                     await self.end(heard, tell=False)
@@ -850,7 +911,9 @@ class _Live(_Figures):
         wanted from this side has landed. A word for a direction this side does not have is
         passed over, as an unknown word is."""
         sending, receiving = self.sending_half(), self.receiving_half()
-        if "offer" in frame and isinstance(frame["offer"], dict):
+        if frame.get("matched") == 1:
+            self.settle(self.peer_matched, None)
+        elif "offer" in frame and isinstance(frame["offer"], dict):
             if receiving is not None:
                 self.settle(receiving.offer_in, frame["offer"])
         elif "diff" in frame and isinstance(frame["diff"], dict):
@@ -858,6 +921,16 @@ class _Live(_Figures):
                 self.settle(sending.diff_in, frame["diff"])
         elif "done" in frame and sending is not None:
             self.settle(sending.done_in, None)
+
+    async def matched_here(self) -> None:
+        """This side's They match: its control takes messages of any length from now, and the
+        other side is told, through a cut if there is one."""
+        if self.code_matched.done():
+            return
+        self.settle(self.code_matched, None)
+        if self.control is not None:
+            self.control.open_up()
+        self.spawn(self.send_control({"matched": 1}), "matched")
 
     def closing_is_expected(self) -> bool:
         """Whether the other side closing the control connection now is the end it said it was:
@@ -878,7 +951,19 @@ class _Live(_Figures):
         self.armed = True
         self.spawn(self.watch(), "watch")
         self._ping = self.spawn(self.ping(control), "ping")
+        if not self.code_matched.done() or not self.peer_matched.done():
+            self.spawn(self._remember_when_matched(peer), "remember")
         self.settle(self.connected, None)
+
+    async def _remember_when_matched(self, peer: str) -> None:
+        """The device is kept once both people have said the code matches, and never before:
+        a device met only by a token is not one this side knows (`store.remember_partner`)."""
+        if not await self.until(self.code_matched) or not await self.until(self.peer_matched):
+            return
+        try:
+            await self.owner.store.remember_partner(peer, self.id, self.owner.now())
+        except Exception as error:
+            log.warning("swap.partner_not_kept", swap=self.short_id, error=type(error).__name__)
 
     async def drive(self) -> None:  # pragma: no cover (each side has its own)
         raise NotImplementedError

@@ -13,7 +13,7 @@ import asyncio
 import datetime
 import ssl
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import pytest
@@ -39,11 +39,12 @@ async def _host(seconds: float = 2.0) -> AsyncIterator[tuple[int, list[str]]]:
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            reader, writer = await lock.accept(reader, writer, _KEY, seconds=seconds)
+            reader, writer = await lock.accept(reader, writer, lock.keyed(_KEY), seconds=seconds)
         except lock.LockFailed:
             said.append("refused")
             return
         said.append(str(lock.negotiated(writer)))
+        said.append(f"limit {getattr(reader, '_limit', None)}")
         try:
             writer.write(await reader.readexactly(4))
             await writer.drain()
@@ -66,7 +67,7 @@ async def _settled(said: list[str]) -> None:
 
 async def test_the_right_key_locks_with_tls_1_3() -> None:
     async with _host() as (port, said):
-        reader, writer = await lock.dial("127.0.0.1", port, None, _KEY)
+        reader, writer = await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY))
         assert lock.negotiated(writer) == "TLSv1.3"
         # No certificate came from the host: there is none to come.
         assert writer.get_extra_info("ssl_object").getpeercert(binary_form=True) is None
@@ -75,13 +76,13 @@ async def test_the_right_key_locks_with_tls_1_3() -> None:
         assert await reader.readexactly(4) == b"ping"
         writer.close()
         await _settled(said)
-        assert said == ["TLSv1.3"]
+        assert said == ["TLSv1.3", f"limit {lock.LOCKED_BUFFER}"], "room for a chunk once locked"
 
 
 async def test_a_wrong_key_is_refused() -> None:
     async with _host() as (port, said):
         with pytest.raises(lock.LockFailed):
-            await lock.dial("127.0.0.1", port, None, b"\x12" * 32)
+            await lock.dial("127.0.0.1", port, None, lock.client_context(b"\x12" * 32))
         await _settled(said)
         assert said == ["refused"]
 
@@ -142,6 +143,72 @@ async def test_no_key_and_a_certificate_alone_are_refused(tmp_path: Path) -> Non
         assert set(said) == {"refused"}
 
 
+async def test_a_host_answering_with_a_certificate_instead_of_the_key_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TLS 1.3 lets a server ignore the offered key and show a certificate: a host without the key
+    must not be taken for one with it. The certificate check alone refuses it."""
+    monkeypatch.setattr(lock, "by_key", lambda _writer: True)
+    cert, key = _certificate(tmp_path)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    server = await asyncio.start_server(lambda _r, w: None, "127.0.0.1", 0, ssl=context)
+    port = int(server.sockets[0].getsockname()[1])
+    try:
+        with pytest.raises(lock.LockFailed, match="could not be locked"):
+            await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=3.0)
+    finally:
+        server.close()
+
+
+async def test_a_lock_that_did_not_use_the_key_is_not_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second line: even were a certificate checked and passed, a handshake that was not a
+    session resumed from the key is refused."""
+    cert, key = _certificate(tmp_path)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    server = await asyncio.start_server(lambda _r, w: None, "127.0.0.1", 0, ssl=context)
+    port = int(server.sockets[0].getsockname()[1])
+    trusting = lock.client_context(_KEY)
+    trusting.load_verify_locations(cert)
+    try:
+        with pytest.raises(lock.LockFailed, match="could not be locked"):
+            await lock.dial("127.0.0.1", port, None, trusting, seconds=3.0)
+    finally:
+        server.close()
+    async with _host() as (port, _said):
+        _reader, writer = await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY))
+        assert lock.by_key(writer)
+        writer.close()
+
+
+async def test_a_host_knows_each_identity_by_its_own_key() -> None:
+    session_key = b"\x22" * 32
+    keys = {lock.JOIN: _KEY, lock.SESSION: session_key}
+    context = lock.server_context(lambda identity: keys.get(identity or ""))
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        with suppress(lock.LockFailed):
+            await lock.accept(reader, writer, context)
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = int(server.sockets[0].getsockname()[1])
+    try:
+        for secret, identity in ((_KEY, lock.JOIN), (session_key, lock.SESSION)):
+            _r, w = await lock.dial("127.0.0.1", port, None, lock.client_context(secret, identity))
+            w.close()
+        for secret, identity in ((_KEY, lock.SESSION), (session_key, lock.JOIN)):
+            with pytest.raises(lock.LockFailed):
+                await lock.dial("127.0.0.1", port, None, lock.client_context(secret, identity))
+        keys.pop(lock.JOIN)
+        with pytest.raises(lock.LockFailed):
+            await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY))
+    finally:
+        server.close()
+
+
 async def test_a_handshake_not_done_in_time_is_a_failed_connection() -> None:
     async with _host(seconds=0.3) as (port, said):
         _reader, writer = await asyncio.open_connection("127.0.0.1", port)
@@ -155,7 +222,7 @@ async def test_a_handshake_not_done_in_time_is_a_failed_connection() -> None:
 
 def test_a_key_that_is_not_thirty_two_bytes_is_refused() -> None:
     with pytest.raises(ValueError, match="32 bytes"):
-        lock.server_context(b"\x11" * 31)
+        lock.client_context(b"\x11" * 31)
 
 
 @asynccontextmanager
@@ -179,7 +246,7 @@ async def _proxy(answer: bytes | None) -> AsyncIterator[str]:
 async def test_a_tunnel_that_is_not_an_http_proxy_is_refused_before_anything_is_dialled() -> None:
     for proxy in ("socks5://127.0.0.1:1080", "http://127.0.0.1", "http:///nowhere"):
         with pytest.raises(lock.LockFailed, match="not an address Sift can use"):
-            await lock.dial("8.8.4.4", 40000, proxy, _KEY)
+            await lock.dial("8.8.4.4", 40000, proxy, lock.client_context(_KEY))
 
 
 async def test_a_tunnel_that_will_not_carry_the_connection_is_a_failed_lock() -> None:
@@ -188,7 +255,7 @@ async def test_a_tunnel_that_will_not_carry_the_connection_is_a_failed_lock() ->
     for answer in (b"HTTP/1.1 403 Forbidden\r\n\r\n", b"HTTP/1.1\r\n\r\n", None):
         async with _proxy(answer) as proxy:
             with pytest.raises(lock.LockFailed, match="did not carry the connection"):
-                await lock.dial("8.8.4.4", 40000, proxy, _KEY, seconds=2.0)
+                await lock.dial("8.8.4.4", 40000, proxy, lock.client_context(_KEY), seconds=2.0)
 
 
 async def test_a_host_nobody_is_listening_on_could_not_be_reached() -> None:
@@ -198,4 +265,4 @@ async def test_a_host_nobody_is_listening_on_could_not_be_reached() -> None:
     await server.wait_closed()
 
     with pytest.raises(lock.LockFailed, match="could not be reached"):
-        await lock.dial("127.0.0.1", port, None, _KEY, seconds=2.0)
+        await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=2.0)

@@ -18,7 +18,14 @@ from sift.kernel.log import get_logger, security_event
 from sift.kernel.vocabulary import Subject
 from sift.slices.auth.crypto import Hasher
 from sift.slices.auth.errors import NoSuchUser, NotAGuestUser, TooManyRenames, UsernameTaken
-from sift.slices.auth.invites import Invite, Invited, forget_invite, make_invite, who_is_invited
+from sift.slices.auth.invites import (
+    Invite,
+    Invited,
+    forget_invite,
+    make_invite,
+    waiting_invites,
+    who_is_invited,
+)
 from sift.slices.auth.keys import MasterKeyStore
 from sift.slices.auth.passwords import generated_password, generated_username, validate_password
 from sift.slices.auth.second_step import forget_codes
@@ -337,8 +344,21 @@ class ManagedUsers:
         """A link for a guest to choose their own password from; the last one made stops working."""
         await self._manageable(user_id)
         made = await make_invite(self._db, user_id, now=self._now())
+        announce_now(EVERY_ADMIN, About.SETTINGS)
         security_event("invite.made", user_id=user_id)
         return made
+
+    async def cancel_invite(self, user_id: str) -> None:
+        """End a guest's unused link; nothing else about them changes."""
+        await self._manageable(user_id)
+        async with self._db.write() as connection:
+            await forget_invite(connection, user_id)
+        announce_now(EVERY_ADMIN, About.SETTINGS)
+        security_event("invite.cancelled", user_id=user_id)
+
+    async def invites_waiting(self) -> dict[str, int]:
+        """When each guest's unused link stops working, by user id."""
+        return await waiting_invites(self._db, now=self._now())
 
     async def invited(self, token: str) -> Invited:
         """Who a link is for, or NoSuchInvite."""

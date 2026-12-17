@@ -826,7 +826,8 @@ async def test_a_swaps_landing_holds_a_persons_faces_as_one_pack_and_never_twice
     pack = packs.read(faces.imported[0], expect_recognizer=revision)
     assert [one.name for one in pack.people] == ["Ada Example"]
     assert pack.people[0].faces[0].picture is None
-    assert [round(x, 4) for x in pack.people[0].faces[0].vector] == [0.1, 0.2, 0.3, 0.4]
+    # Held at unit length, whatever length it was offered at.
+    assert [round(x, 4) for x in pack.people[0].faces[0].vector] == [0.1826, 0.3651, 0.5477, 0.7303]
 
     off: Any = _FakeFaces(on=False)
     assert await SwapFaceHolding(off, queue).recognizer() is None

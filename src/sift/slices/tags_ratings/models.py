@@ -3,14 +3,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.text import clean_name
-from sift.kernel.wire import Wire
+from sift.kernel.wire import ReaderRecord, Wire
 
 MAX_TAG_NAME = 64
 
@@ -50,7 +50,7 @@ class TagView(Wire):
     shared: bool = False
     restricted: bool = False
     locked: bool = False
-    record: dict[str, Any] | None = None
+    record: ReaderRecord = None
     hidden: bool = False
     favorite: bool = False
     rating: int | None = None

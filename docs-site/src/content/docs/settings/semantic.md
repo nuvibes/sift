@@ -30,34 +30,21 @@ The first rows have no heading: the switch, how many files are described, when i
 
 Search your library by describing what you want, and see files that look alike. A small AI model runs on this device.
 
-Sift ships no search models. When you choose Download the models, Sift downloads the default set, SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. The download is about 382 MB.
+Sift ships no search models. When you choose Download the models, Sift downloads SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. The download is about 755 MB.
 
 - **Path**: [Settings > Smart Search > Search using natural language and similarity](/settings/semantic#semantic.enabled)
 - **Default**: Off
-- **Who sets it**: an admin, for everyone on this Sift
-
-<a id="semantic.model"></a>
-
-### Description models
-
-Compact is quicker and smaller. Full is more precise on a large library of similar-looking files.
-
-Compact is a 380 MB download and describes a picture in about a tenth of a second. Full is 1.5 GB and about half again as slow. Both found the right answer in every test; Full ranks it further ahead, which matters on a large library. Changing models describes every file again, because the two models' results can't be compared.
-
-- **Path**: [Settings > Smart Search > Description models](/settings/semantic#semantic.model)
-- **Default**: Compact
-- **Choices**: Compact, Full
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="semantic.device"></a>
 
 ### Run descriptions on
 
-Sift uses the CPU unless you choose a GPU. You can't choose a GPU Sift can't reach.
+Automatic uses the GPU where this device has one Sift can use, and the CPU otherwise. You can't choose a GPU Sift can't reach.
 
-Sift ships the CPU-only build of its model runtime, so the GPU can't be used until the GPU's own runtime is added. Sift can download it under GPU in [Settings > Performance](/settings/performance). It's about 1.3 GB, downloaded once and stored next to your libraries, so an update doesn't remove it and a new library needs nothing. It needs an NVIDIA GPU and a current driver, and nothing else installed by hand.
+Automatic uses the GPU once its runtime is here, and the CPU otherwise; a GPU built into the CPU is never chosen by itself. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift ships only the CPU's runtime; it can download the GPU's under GPU in [Settings > Performance](/settings/performance): about 1.3 GB for an NVIDIA GPU, about 25 MB for an AMD GPU, kept next to your libraries so an update doesn't remove it. It needs a current driver, and nothing else installed by hand.
 
 - **Path**: [Settings > Smart Search > Run descriptions on](/settings/semantic#semantic.device)
-- **Default**: CPU
-- **Choices**: CPU, GPU
+- **Default**: Automatic
+- **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
 - **Who sets it**: an admin, for everyone on this Sift

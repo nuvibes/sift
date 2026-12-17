@@ -1,0 +1,150 @@
+<script lang="ts">
+	/* NOT ON THE GALLERY: it reads and renames this install's real swap devices. */
+	/*
+	 * Settings > Updates and Info > Devices you've swapped with: each device a swap met once both
+	 * people said the code matches, by the name given it here, with how often and when. A name is
+	 * this admin's own text and nothing the other device said. Rename and Forget wait behind the
+	 * three dots, as the device id's reset does; forgetting leaves History as it was.
+	 */
+	import { onMount } from 'svelte';
+	import { ApiError } from '$lib/api/client';
+	import {
+		Button,
+		ConfirmDialog,
+		ContextMenuItem,
+		Empty,
+		FormCard,
+		LabelledRow,
+		MenuButton,
+		Problem,
+		TextInput
+	} from '$lib/components/common';
+	import { deviceWords } from '$lib/components/swap/manifest';
+	import {
+		forgetPartner,
+		namePartner,
+		partnerWords,
+		swapPartners,
+		type SwapPartner
+	} from '$lib/components/swap/swap';
+	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { toasts } from '$lib/shell/toasts.svelte';
+	import { sayWhen } from '$lib/shell/when';
+	import FieldRow from './FieldRow.svelte';
+	import SettingGroup from './SettingGroup.svelte';
+	import { COPY as PANE } from './Updates.search';
+
+	const COPY = PANE.partners;
+
+	let partners = $state<SwapPartner[] | null>(null);
+	let problem = $state<string | null>(null);
+	let renaming = $state<SwapPartner | null>(null);
+	let newName = $state('');
+	let forgetting = $state<SwapPartner | null>(null);
+	let confirming = $state(false);
+	/* Read with the list: when each was last met, said against it. */
+	let now = $state(Math.floor(Date.now() / 1000));
+	let busy = $state(false);
+
+	async function load(): Promise<void> {
+		try {
+			partners = await swapPartners();
+			now = Math.floor(Date.now() / 1000);
+			problem = null;
+		} catch {
+			problem = COPY.cannotLoad;
+		}
+	}
+
+	onMount(() => void load());
+	whenChanged(settingChanges, () => void load());
+
+	function startRenaming(partner: SwapPartner): void {
+		renaming = partner;
+		newName = partner.name ?? '';
+	}
+
+	async function act(work: () => Promise<unknown>, done: string): Promise<void> {
+		busy = true;
+		try {
+			await work();
+			toasts.show(done);
+			problem = null;
+			await load();
+		} catch (error) {
+			problem = error instanceof ApiError ? (error.detail ?? error.message) : COPY.cannotSave;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function rename(): Promise<void> {
+		const partner = renaming;
+		if (!partner) return;
+		renaming = null;
+		await act(() => namePartner(partner.device, newName.trim() || null), COPY.renamed);
+	}
+
+	async function forget(): Promise<void> {
+		const partner = forgetting;
+		if (!partner) return;
+		forgetting = null;
+		await act(() => forgetPartner(partner.device), COPY.forgotten);
+	}
+
+	const said = (at: number) => sayWhen(at, now);
+</script>
+
+<SettingGroup id="updates.swap_partners" heading={COPY.heading} help={COPY.help}>
+	{#if partners && partners.length === 0}
+		<Empty scope="block">{COPY.none}</Empty>
+	{/if}
+	{#each partners ?? [] as partner (partner.device)}
+		<LabelledRow
+			label={deviceWords(partner.name, partner.device) ?? partner.device}
+			help={partnerWords(partner, said)}
+		>
+			<MenuButton label={COPY.more} disabled={busy}>
+				<ContextMenuItem label={COPY.rename} onselect={() => startRenaming(partner)} />
+				<ContextMenuItem
+					label={COPY.forget.press}
+					onselect={() => {
+						forgetting = partner;
+						confirming = true;
+					}}
+				/>
+			</MenuButton>
+		</LabelledRow>
+		{#if renaming?.device === partner.device}
+			<FormCard onsubmit={rename}>
+				<FieldRow label={COPY.name}>
+					{#snippet control({ id, describedBy, invalid })}
+						<TextInput
+							{id}
+							{describedBy}
+							{invalid}
+							type="text"
+							autocomplete="off"
+							maxlength={60}
+							bind:value={newName}
+						/>
+					{/snippet}
+					{#snippet press()}
+						<Button tone="ghost" onclick={() => (renaming = null)}>{COPY.cancel}</Button>
+						<Button type="submit" tone="primary" icon="edit_square">{COPY.save}</Button>
+					{/snippet}
+				</FieldRow>
+			</FormCard>
+		{/if}
+	{/each}
+
+	<Problem message={problem} />
+</SettingGroup>
+
+<ConfirmDialog
+	bind:open={confirming}
+	title={COPY.forget.title}
+	consequence={COPY.forget.consequence}
+	confirmLabel={COPY.forget.press}
+	onconfirm={() => void forget()}
+/>

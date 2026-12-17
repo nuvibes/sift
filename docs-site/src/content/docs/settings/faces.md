@@ -63,13 +63,13 @@ Accurate finds about 98 faces in 100, and its makers license it for research onl
 
 ### Run recognition on
 
-Sift uses the CPU unless you choose a GPU. You can't choose a GPU Sift can't reach.
+Automatic uses the GPU where this device has one Sift can use, and the CPU otherwise. You can't choose a GPU Sift can't reach.
 
-Sift ships the CPU-only build of its model runtime, so the GPU can't be used until the GPU's own runtime is added. Sift can download it under GPU in [Settings > Performance](/settings/performance). It's about 1.3 GB, downloaded once and stored next to your libraries, so an update doesn't remove it and a new library needs nothing. It needs an NVIDIA GPU and a current driver, and nothing else installed by hand.
+Automatic uses the GPU once its runtime is here, and the CPU otherwise; a GPU built into the CPU is never chosen by itself. If the GPU fails or runs out of memory, Sift carries on with the CPU and says so. Sift ships only the CPU's runtime; it can download the GPU's under GPU in [Settings > Performance](/settings/performance): about 1.3 GB for an NVIDIA GPU, about 25 MB for an AMD GPU, kept next to your libraries so an update doesn't remove it. It needs a current driver, and nothing else installed by hand.
 
 - **Path**: [Settings > Faces > Run recognition on](/settings/faces#faces.device)
-- **Default**: CPU
-- **Choices**: CPU, GPU
+- **Default**: Automatic
+- **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="faces.effort"></a>

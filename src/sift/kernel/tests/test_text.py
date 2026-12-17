@@ -183,3 +183,8 @@ class TestAValueAsText:
         assert non_empty_str(1984) is None
         assert non_empty_str(["Jane Roe"]) is None
         assert non_empty_str(None) is None
+
+
+def test_a_character_that_turns_the_direction_of_what_follows_is_not_text() -> None:
+    for code in (*range(0x202A, 0x202F), *range(0x2066, 0x206A)):
+        assert clean_stored_text(f"Jane {chr(code)}Roe") == "Jane Roe"

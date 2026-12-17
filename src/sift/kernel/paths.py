@@ -43,23 +43,29 @@ def confine(root: Path, candidate: Path) -> Path:
 
 def mount_is_readonly(path: Path) -> bool:
     """Whether this path's filesystem is mounted read-only; unanswerable reads as read-only."""
+    flag = _volume_readonly(path)
+    return True if flag is None else flag
+
+
+def _volume_readonly(path: Path) -> bool | None:
+    """The volume's own read-only flag, or None where nothing answered the question."""
     if _WINDOWS:
         return _windows_volume_is_readonly(path)
     try:
         # `statvfs` is absent on Windows, so the ignore is needed there and unused in CI.
         return bool(os.statvfs(path).f_flag & os.ST_RDONLY)  # type: ignore[attr-defined, unused-ignore]
     except OSError:
-        return True
+        return None
 
 
-def _windows_volume_is_readonly(path: Path) -> bool:
-    """The same question on Windows, from the volume's own read-only flag; fails closed."""
+def _windows_volume_is_readonly(path: Path) -> bool | None:
+    """The same question on Windows, from the volume's own read-only flag; None unanswered."""
     import ctypes
     from ctypes import wintypes
 
     FILE_READ_ONLY_VOLUME = 0x0008_0000
     try:
-        # Asked first, so a deleted folder fails closed as on POSIX.
+        # Asked first, so a deleted folder is unanswered as on POSIX.
         os.stat(path)
 
         # `WinDLL` is absent off Windows, so the ignore carries both codes for both hosts.
@@ -67,22 +73,42 @@ def _windows_volume_is_readonly(path: Path) -> bool:
 
         volume = ctypes.create_unicode_buffer(261)
         if not kernel32.GetVolumePathNameW(str(path), volume, len(volume)):
-            return True
+            return None
 
         flags = wintypes.DWORD()
         got = kernel32.GetVolumeInformationW(
             volume, None, 0, None, None, ctypes.byref(flags), None, 0
         )
         if not got:
-            return True
+            return None
         return bool(flags.value & FILE_READ_ONLY_VOLUME)
     except (OSError, AttributeError, ValueError):
-        return True
+        return None
 
 
 def is_writable(path: Path) -> bool:
     """Whether Sift could create a file here, proved without writing; best effort on Windows."""
     return not mount_is_readonly(path) and os.access(path, os.W_OK)
+
+
+#: Why a folder can or cannot be written in now: it can; it is not there ("missing"); the drive
+#: under it did not answer ("silent"); its disk is read-only; or this account may not write there.
+Writability = Literal["writable", "missing", "silent", "read_only", "not_allowed"]
+
+
+@waits_on_storage
+def writability(path: Path) -> Writability:
+    """`is_writable`, with the reason for a no. Every answer but "writable" refuses. Blocking."""
+    where = presence(path)
+    if where != "here":
+        return where
+    flag = _volume_readonly(path)
+    if flag is None:
+        # There a moment ago and silent now: the folder is present, so only its drive is in doubt.
+        return "silent" if presence(path) != "here" else "read_only"
+    if flag:
+        return "read_only"
+    return "writable" if os.access(path, os.W_OK) else "not_allowed"
 
 
 def same_filesystem(one: Path, other: Path) -> bool:
@@ -93,7 +119,15 @@ def same_filesystem(one: Path, other: Path) -> bool:
         return False
 
 
-__all__ = ["PathEscape", "confine", "is_writable", "mount_is_readonly", "same_filesystem"]
+__all__ = [
+    "PathEscape",
+    "Writability",
+    "confine",
+    "is_writable",
+    "mount_is_readonly",
+    "same_filesystem",
+    "writability",
+]
 
 
 #: Windows codes for a share that did not answer; only 2 means the file is not there.

@@ -325,6 +325,17 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
                     waiting.add(digest)
         return len(waiting)
 
+    async def held_packs(self, person_id: str, name: str) -> list[str]:
+        """The packs holding what `held_for` counts: a swap's is named for its session."""
+        await self._require_enabled()
+        theirs = {one.crop_digest for one in await self._store.references(person_id)}
+        holding: set[str] = set()
+        for entry in await self._store.unclaimed_entries(name):
+            faces = await self._store.entry_faces(str(entry["id"]))
+            if any(str(face["crop_digest"]) not in theirs for face in faces):
+                holding.add(str(entry["pack_id"]))
+        return await self._store.pack_names_of(holding)
+
     async def find_or_create_person(self, name: str, *, by: str) -> str | None:
         """Somebody by that name, matched ignoring case or made, as typed by `by`; None if blank."""
         await self._require_enabled()

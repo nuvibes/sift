@@ -13,8 +13,7 @@ import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
-from functools import partial
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -24,17 +23,19 @@ from sift.kernel import media, sampling
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
 from sift.kernel.ml.runtime import DeviceUnavailable, Loaded
+from sift.kernel.ml.steps import Step, picture_frame
 from sift.kernel.ml.weights import Weight, WeightError
-from sift.slices.performance.budget import MODELS, Deadline
+from sift.slices.performance import choosing
+from sift.slices.performance.budget import GRACE_SECONDS, MODELS, Deadline
+from sift.slices.performance.choosing import Unfit
 from sift.slices.performance.selftest import (
     BUSY,
     NEAR_BEST,
     REPEATS,
     Recommendation,
-    middle_by,
+    how_sure,
     near_best,
     others_busy,
-    steady,
     sureness,
 )
 
@@ -42,6 +43,8 @@ log = get_logger(__name__)
 
 #: How many files at the same time each pass is timed at.
 MODEL_LEVELS = (1, 2, 4)
+#: The least one reading of a width lasts: a file of a slow model is seconds long already.
+MODEL_READING_SECONDS = 4.0
 
 #: Recognition's "Share of this device to use", the one model setting the benchmark advises.
 RECOGNITION_SHARE_KEY = "faces.core_share"
@@ -63,6 +66,10 @@ class _Runs(Protocol):
     def unload(self) -> None: ...
 
 
+#: The models a feature reads several of together (`ml.gather`).
+GROUPED = ("picture reader", "recognizer")
+
+
 @dataclass(frozen=True)
 class Ask:
     """One model run a file makes: the model, the shape of what it is handed, and how often."""
@@ -70,6 +77,21 @@ class Ask:
     weight: Weight
     shape: tuple[int, ...]
     times: int = 1
+    outputs: tuple[str, ...] | None = None
+    """The outputs the feature reads, in its order; None where it reads them all. A run that
+    fetched the rest would be priced on copying what nobody reads."""
+    step: Step | None = None
+    """Where the feature hands its decoded pictures to a step beside the model (`ml.steps`)
+    rather than running the model itself: the step for several pictures, which is what is timed."""
+    single: Step | None = None
+    """The step for one picture alone, where it has its own."""
+    params: tuple[tuple[str, Any], ...] = ()
+    frame: tuple[int, int, int] | None = None
+    """The decoded picture the step is handed: height, width and colour bytes."""
+
+    @property
+    def by_step(self) -> bool:
+        return self.step is not None and self.frame is not None
 
 
 @dataclass(frozen=True)
@@ -88,6 +110,10 @@ class ModelPass:
     """The width and height each frame is decoded at."""
     moments: int = sampling.MAX_FRAMES
     share_key: str | None = None
+    runner_on: Callable[[str], _Runs] | None = None
+    """The feature's own model process on a device named, for tuning (`tuning`)."""
+    words: tuple[Ask, ...] = ()
+    """Models a file never asks for but that must answer right on the device chosen."""
 
 
 @dataclass(frozen=True)
@@ -125,10 +151,17 @@ class ModelCurve:
     card_memory_bytes: int | None = None
     frames: int = 0
     """The frames one file's runs stand for, each decoded at a seek's price (`prices`)."""
+    chosen: int | None = None
+    """The width the measuring core settled on (`choosing`); None for a curve from before it."""
+    why: str | None = None
+    sure: bool = True
+    rounds: int = 0
 
     @property
     def best(self) -> ModelLevel | None:
         whole = [one for one in self.levels if one.finished and not one.failed]
+        if self.why is not None:
+            return next((one for one in whole if one.at_once == self.chosen), None)
         return near_best(whole, key=_per_second)
 
     @property
@@ -315,6 +348,18 @@ class _Ready:
     runner: _Runs
     loaded: tuple[Loaded, ...]
     blobs: tuple[np.ndarray, ...]
+    rows: tuple[int, ...] = ()
+    """How many of an ask's runs go in one, as the feature's queue groups them on its device
+    (`ml.tuned`, read at the load): a file's price is what its runs cost as they are made."""
+
+
+def _group_of(runner: _Runs, ask: Ask) -> int:
+    """How many of a file's pictures its feature hands the model together. A size is kept for
+    every model, but only the `GROUPED` ones take more than one picture: the rest run alone."""
+    if ask.weight.role not in GROUPED or ask.times < 2 or ask.shape[0] != 1:
+        return 1
+    size = getattr(runner, "group_size", None)
+    return max(1, min(ask.times, size(ask.weight))) if callable(size) else 1
 
 
 def _load(one: ModelPass) -> _Ready:
@@ -322,8 +367,28 @@ def _load(one: ModelPass) -> _Ready:
     runner = one.runner()
     loaded = tuple(runner.load(ask.weight) for ask in one.asks)
     numbers = np.random.default_rng(0)
-    blobs = tuple(numbers.random(ask.shape, dtype=np.float32) for ask in one.asks)
-    return _Ready(runner=runner, loaded=loaded, blobs=blobs)
+    rows = tuple(_group_of(runner, ask) for ask in one.asks)
+    blobs = tuple(
+        numbers.integers(0, 256, (group, *ask.frame), dtype=np.uint8)
+        if ask.by_step and ask.frame is not None
+        else numbers.random((group, *ask.shape[1:]) if group > 1 else ask.shape, dtype=np.float32)
+        for ask, group in zip(one.asks, rows, strict=True)
+    )
+    return _Ready(runner=runner, loaded=loaded, blobs=blobs, rows=rows)
+
+
+def stepped(runner: Any, ask: Ask, frames: np.ndarray) -> np.ndarray:
+    """Decoded `frames` handed to `ask`'s step as the feature hands them, one alone to its own
+    step where it has one; the answer's first array, a row a picture. Blocking."""
+    if ask.step is None:
+        raise ValueError(f"{ask.weight.id} is not run by a step")
+    alone = len(frames) == 1 and ask.single is not None
+    answer = runner.step(
+        ask.single if alone else ask.step,
+        picture_frame(frames[0] if alone else frames),
+        dict(ask.params),
+    )
+    return np.asarray(next(iter(answer.values()))).reshape(len(frames), -1)
 
 
 async def loaded(one: ModelPass, load: Callable[[ModelPass], _Ready] = _load) -> _Ready:
@@ -339,9 +404,16 @@ async def loaded(one: ModelPass, load: Callable[[ModelPass], _Ready] = _load) ->
 
 
 def _ask(ready: _Ready, one: ModelPass) -> None:
-    for ask, loaded, blob in zip(one.asks, ready.loaded, ready.blobs, strict=True):
-        for _ in range(ask.times):
-            ready.runner.run(loaded, blob)
+    rows = ready.rows or (1,) * len(one.asks)
+    for ask, loaded, blob, group in zip(one.asks, ready.loaded, ready.blobs, rows, strict=True):
+        left = ask.times
+        while left > 0:
+            some = min(group, left)
+            if ask.by_step:
+                stepped(ready.runner, ask, blob[:some])
+            else:
+                ready.runner.run(loaded, blob if group == 1 else blob[:some], outputs=ask.outputs)
+            left -= some
 
 
 async def one_file(
@@ -385,6 +457,22 @@ async def model_file(
 # --- the ladder -----------------------------------------------------------------------------------
 
 
+def _from_figure(figure: choosing.Figure, last: ModelLevel) -> ModelLevel:
+    """A width's level from its readings: the middle as files a second, and their spread."""
+    finite = figure.readings and math.isfinite(figure.half)
+    if not figure.readings:
+        return replace(last, finished=0, failed=last.failed or last.at_once)
+    return replace(
+        last,
+        seconds=last.at_once / figure.middle if figure.middle > 0 else last.seconds,
+        finished=last.at_once,
+        failed=0,
+        low=min(figure.readings) if finite else None,
+        high=max(figure.readings) if finite else None,
+        busy=bool(figure.discarded),
+    )
+
+
 def _level(
     at_once: int, took: float, done: Sequence[bool], held: int | None, card: int | None
 ) -> ModelLevel:
@@ -397,6 +485,48 @@ def _level(
         memory_bytes=held,
         card_memory_bytes=card,
     )
+
+
+@dataclass
+class _PassRun:
+    """One width's files run on a pass's models together, each width's level kept."""
+
+    file: Callable[..., Awaitable[bool]]
+    ready: _Ready
+    one: ModelPass
+    source: Path
+    seconds: int
+    settings: Settings
+    watch: Callable[[], Watch]
+    totals: dict[int, ModelLevel] = field(default_factory=dict)
+
+    async def run(self, at_once: int) -> ModelLevel:
+        memory = self.watch()
+        memory.start()
+        started = time.monotonic()
+        try:
+            done = await asyncio.gather(
+                *(
+                    self.file(
+                        self.ready,
+                        self.one,
+                        source=self.source,
+                        seconds=self.seconds,
+                        settings=self.settings,
+                    )
+                    for _ in range(at_once)
+                )
+            )
+        finally:
+            held, card = memory.stop()
+        return _level(at_once, time.monotonic() - started, done, held, card)
+
+    async def work(self, at_once: int) -> tuple[float, float]:
+        level = await self.run(at_once)
+        self.totals[at_once] = level
+        if level.failed:
+            raise Unfit(f"{level.failed} of {at_once} files failed")
+        return float(level.finished), level.seconds
 
 
 async def measure_pass(
@@ -441,42 +571,37 @@ async def measure_pass(
         held, card = loading.stop()
         curve = replace(curve, memory_bytes=held, card_memory_bytes=card)
 
-        async def run(at_once: int) -> ModelLevel:
-            memory = watch()
-            memory.start()
-            started = time.monotonic()
-            try:
-                done = await asyncio.gather(
-                    *(
-                        file(ready, one, source=source, seconds=seconds, settings=settings)
-                        for _ in range(at_once)
-                    )
-                )
-            finally:
-                held, card = memory.stop()
-            return _level(at_once, time.monotonic() - started, done, held, card)
+        pass_run = _PassRun(file, ready, one, source, seconds, settings, watch)
+        totals = pass_run.totals
 
-        async def take(at_once: int) -> ModelLevel:
-            runs = [await run(at_once) for _ in range(repeats)]
-            figures = [_per_second(each) for each in runs]
-            kept = replace(middle_by(runs, key=_per_second), low=min(figures), high=max(figures))
-            log.info(
-                "performance.models.level",
-                model=one.name,
-                at_once=at_once,
-                files_per_second=round(kept.files_per_second, 3),
-            )
-            return kept
-
-        done: list[ModelLevel] = []
-        for at_once in levels:
-            level = await (deadline or Deadline(MODELS)).within(
-                steady(partial(take, at_once), _marked, busy)
-            )
-            if level is None:
-                break
-            done.append(level)
-        return replace(curve, levels=tuple(done))
+        part = deadline or Deadline(MODELS)
+        left = part.at - time.monotonic() if math.isfinite(part.at) else 600.0
+        choice = await part.within(
+            choosing.choose(
+                tuple(levels),
+                pass_run.work,
+                least_seconds=MODEL_READING_SECONDS,
+                seconds=max(0.0, left),
+                min_rounds=repeats,
+                busy=busy,
+            ),
+            grace=GRACE_SECONDS,
+        ) or choosing.Choice(None, choosing.OUT_OF_TIME)
+        log.info("performance.models.choice", model=one.name, **choice.as_dict())
+        done = tuple(
+            _from_figure(figure, totals[figure.candidate])
+            for figure in choice.figures
+            if figure.candidate in totals
+        )
+        chosen, sure = choice.settled(levels[0])
+        return replace(
+            curve,
+            levels=done,
+            chosen=chosen if done else None,
+            why=choice.why,
+            sure=sure,
+            rounds=choice.rounds,
+        )
     finally:
         await asyncio.to_thread(ready.runner.unload)
 
@@ -497,7 +622,18 @@ def recommend_share(
     share = min(SHARE_CEILING, max(SHARE_FLOOR, math.ceil(best.at_once * 100 / tasks)))
     scans = max(1, tasks * share // 100)
     why = f"checking more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
-    sure = sureness(best.low, best.high, best.files_per_second, "files a second")
+    sure = (
+        how_sure(
+            found.why,
+            sure=found.sure,
+            rounds=found.rounds,
+            low=best.low,
+            high=best.high,
+            unit="files a second",
+        )
+        if found.why is not None
+        else sureness(best.low, best.high, best.files_per_second, "files a second")
+    )
     return Recommendation(
         key=found.share_key,
         label="Share of this device recognition uses (%)",
@@ -511,12 +647,25 @@ def recommend_share(
     )
 
 
+#: A pass whose readings at its width lie further apart than this is never priced from them.
+PRICE_SPREAD = 0.25
+
+
 def prices(curves: Sequence[ModelCurve], *, seek_seconds: float = 0.0) -> dict[str, float]:
     """Seconds of one worker for one file, summed by family: a pass's price before any history,
     its model's runs and a seek for each of its frames."""
     summed: dict[str, float] = {}
     for one in curves:
         each = one.seconds_per_file
+        best = one.best
+        if (
+            best is not None
+            and best.low is not None
+            and best.high is not None
+            and best.high > (1 + PRICE_SPREAD) * best.low
+        ):
+            # Readings this scattered price nothing: the history prices it instead.
+            continue
         if each is not None:
             summed[one.family] = summed.get(one.family, 0.0) + each + one.frames * seek_seconds
     return summed

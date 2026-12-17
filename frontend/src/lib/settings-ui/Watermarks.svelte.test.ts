@@ -3,6 +3,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
+import { noServerAt } from '../../test-setup';
+
+/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
+noServerAt('/api/performance/models');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),

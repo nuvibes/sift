@@ -49,6 +49,7 @@ _NOT_A_FIELD = frozenset(
         "box_id",
         "from",
         "under_floor",
+        "before_kept",
     }
 )
 

@@ -114,6 +114,11 @@ ROWS: dict[tuple[str, str], Case] = {
     # What the delete sheet asks before it draws Delete from disk: a count, admin-only like both
     # deletes, and of the files THIS user may see. Writes nothing.
     ("POST", "/api/assets/delete/check"): Case(Policy.ADMIN, body={"asset_ids": [AN_ASSET]}),
+    # How far a delete handed to a task has got: admin-only like the delete, and only the task's
+    # own admin's. Says which of the ids asked about are no longer files at all. Writes nothing.
+    ("POST", "/api/assets/delete/progress"): Case(
+        Policy.ADMIN, body={"job_id": "no-such-task", "asset_ids": [AN_ASSET]}
+    ),
     # Duplicate-finding and meaning search are admin-only: they describe the whole library and
     # name no asset the caller chose. Lookalikes are a way of browsing, handed to the ordinary read.
     ("GET", "/api/assets/{asset_id}/similar"): Case(
@@ -129,6 +134,10 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/semantic/models/fetch"): Case(Policy.ADMIN),
     # Answers with the feature off: clearing up is what somebody does after switching it off.
     ("DELETE", "/api/semantic/index"): Case(Policy.ADMIN),
+    # Moving the library to the new Smart Search models: the admin's press, never Sift's own.
+    ("POST", "/api/semantic/switch"): Case(Policy.ADMIN),
+    ("POST", "/api/semantic/switch/now"): Case(Policy.ADMIN),
+    ("DELETE", "/api/semantic/switch"): Case(Policy.ADMIN),
     # Watermark reads and proposed shoots are admin-only. A proposal holding a file this user may
     # not see answers the 404 a missing one does.
     ("GET", "/api/shoots"): Case(Policy.ADMIN),
@@ -186,6 +195,13 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
     ),
     ("GET", "/api/swap/device"): Case(Policy.ADMIN),
+    ("GET", "/api/swap/partners"): Case(Policy.ADMIN),
+    ("PUT", "/api/swap/partners/{device}"): Case(
+        Policy.ADMIN, params={"device": "no-such-device"}, body={"name": "A"}, answers_anyway=404
+    ),
+    ("DELETE", "/api/swap/partners/{device}"): Case(
+        Policy.ADMIN, params={"device": "no-such-device"}, answers_anyway=404
+    ),
     ("GET", "/api/swap/keep-out/{subject}/{local_id}"): Case(
         Policy.ADMIN,
         params={"subject": "person", "local_id": "no-such-person"},

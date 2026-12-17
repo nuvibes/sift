@@ -31,6 +31,9 @@ STAMP_NAME = re.compile(r"^(?:\w+_version|revision|algorithm)$")
 
 #: Stamps that are not about a result and so have nothing to compare, each with why.
 NOT_RESULTS: dict[tuple[str, str], str] = {
+    ("semantic_indexed_by_set", "revision"): "semantic_indexed under the name its rebuild fills "
+    "before it is renamed",
+    ("semantic_file_keys_by_set", "revision"): "semantic_file_keys under its rebuild's name",
     ("backup_manifest", "format_version"): "the layout of a backup, read when it is opened",
     ("backup_manifest", "app_version"): "which Sift wrote a backup, shown beside it",
     ("face_weights", "revision"): "which revision of a model file was downloaded",

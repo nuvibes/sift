@@ -29,6 +29,7 @@
 	import { benchmarkRun } from '$lib/shell/toasts-benchmark.svelte';
 	import AddFolder from '$lib/library/AddFolder.svelte';
 	import DownloadFolderOffer from '$lib/library/DownloadFolderOffer.svelte';
+	import ModelsOffer from '$lib/library/ModelsOffer.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -322,6 +323,12 @@
 	<!-- Mounted by the page and not inside AddFolder, which goes the moment the first folder lands:
 	     that moment is when this proposes where downloads go. -->
 	<DownloadFolderOffer {library} />
+
+	<!-- The first thing a new install's admin sees: every model in one press. Only while the library
+	     has no folder yet, or while a press runs; put off, it lives in Settings > Performance. -->
+	{#if !library.loading}
+		<ModelsOffer placed="browse" fresh={library.roots.length === 0} />
+	{/if}
 
 	{#if filtered && bare}
 		<EntityBand {word} />

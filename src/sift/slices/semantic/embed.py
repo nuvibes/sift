@@ -12,7 +12,7 @@ import numpy as np
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import timing_hook
-from sift.kernel.ml import steps
+from sift.kernel.ml import gather, steps
 from sift.kernel.ml.child import ChildRunner, ChildStopped, runtime_wont_start
 from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, Runner
 from sift.kernel.ml.steps import Step
@@ -34,6 +34,7 @@ POOLED = "pooler_output"
 
 #: A picture is prepared, read and scaled in the model's process; only its numbers come back.
 DESCRIBE = Step("sift.slices.semantic.prepare", "describe")
+DESCRIBE_MANY = Step("sift.slices.semantic.prepare", "describe_many")
 
 
 def canonical(text: str) -> str:
@@ -43,10 +44,13 @@ def canonical(text: str) -> str:
 
 def to_unit_length(values: np.ndarray) -> list[float]:
     """Scaled to unit length so two vectors compare by direction; all zeros come back as is."""
+    return [float(value) for value in unit_length(values)]
+
+
+def unit_length(values: np.ndarray) -> np.ndarray:
+    """`to_unit_length` in the model's own numbers, for many rows to be stacked."""
     length = float(np.linalg.norm(values))
-    if length == 0.0:
-        return [float(value) for value in values]
-    return [float(value) for value in values / length]
+    return values if length == 0.0 else values / length
 
 
 class Embedder:
@@ -57,7 +61,7 @@ class Embedder:
         settings: Settings,
         hardware: HardwareReport,
         *,
-        family: str = "compact",
+        family: str = weights.STANDARD,
         device: str = "cpu",
     ) -> None:
         self._settings = settings
@@ -67,6 +71,8 @@ class Embedder:
         )
         #: Kept: a vocabulary that crashed its process crashes the next one the same way.
         self._words_refused: str | None = None
+        #: Pictures from every file being described, read together on a card (`ml.gather`).
+        self._gathered = gather.Gatherer(self._describe_group, self._group_size)
 
     @property
     def family(self) -> str:
@@ -104,25 +110,34 @@ class Embedder:
     # --- pictures ---------------------------------------------------------------------------
 
     async def describe_pictures(self, frames: Sequence[np.ndarray]) -> list[list[float]]:
-        """Describe several decoded pictures, off the event loop."""
+        """Describe several decoded pictures, off the event loop, read together with every other
+        file's pictures queued when the model is free (`ml.gather`)."""
         if not frames:
             return []
-        return await asyncio.to_thread(self._describe_pictures, list(frames))
+        return await self._gathered.ask(list(frames))
 
-    def _describe_pictures(self, frames: list[np.ndarray]) -> list[list[float]]:
-        """One frame at a time: a stacked batch normalises across frames, changing every vector.
+    def _describe_group(self, frames: list[np.ndarray]) -> list[list[float]]:
+        """Pictures, from one file or several, in one run; one alone by the single step.
 
-        Each frame crosses as a block of shared memory and is prepared beside the model, so the
+        Frames cross as a block of shared memory and are prepared beside the model, so the
         float input is never built in this process."""
         pictures, _, _ = weights.working_set(self._family)
         self._runner.load(pictures)
         params = {"family": self._family}
-        return [
-            np.asarray(
-                self._runner.step(DESCRIBE, steps.picture_frame(frame), params)["vector"]
-            ).tolist()
-            for frame in frames
-        ]
+        if len(frames) == 1:
+            answer = self._runner.step(DESCRIBE, steps.picture_frame(frames[0]), params)
+            return [np.asarray(answer["vector"]).tolist()]
+        stacked = steps.picture_frame(np.stack(frames))
+        vectors = np.asarray(self._runner.step(DESCRIBE_MANY, stacked, params)["vectors"])
+        return [row.tolist() for row in vectors]
+
+    def _group_size(self) -> int:
+        """How many pictures go in one run: the picture model's measured group on a card, one
+        on the processor (136.5 ms a picture alone, 138.5 at 8). The `compact` set never: its
+        int8 scales are worked out over the whole batch, so a group would change every vector."""
+        if self._family == "compact":
+            return 1
+        return self._runner.group_size(weights.working_set(self._family)[0])
 
     # --- words ------------------------------------------------------------------------------
 

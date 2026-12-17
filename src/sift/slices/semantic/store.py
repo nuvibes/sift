@@ -8,7 +8,7 @@ import json
 import struct
 import time
 import weakref
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
@@ -59,6 +59,8 @@ _INSERT = "INSERT INTO semantic_frames(revision, asset_id, at_ms, embedding) VAL
 
 # `asset_id` in the vector table is read row by row, so a file's frames are found by their keys.
 _FRAMES_KEYED = "SELECT frame FROM semantic_frame_keys WHERE asset_id = ?"
+# One set's frames of a file: a write under one set leaves the other set's numbers as they are.
+_FRAMES_KEYED_OF = "SELECT frame FROM semantic_frame_keys WHERE asset_id = ? AND revision = ?"
 
 # One pooled vector per file, ranked first for "like this file"; its rowid is the file's key.
 _CREATE_FILES = """
@@ -69,12 +71,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS semantic_files USING vec0(
 """
 _INSERT_FILE = "INSERT INTO semantic_files(revision, embedding) VALUES (?, ?)"
 _FORGET_FILE = "DELETE FROM semantic_files WHERE rowid = ?"
-_FORGET_FILES_OF_REVISION = "DELETE FROM semantic_files WHERE revision = ?"
 
 # Each vector's file by key in an ordinary table, so a viewer's scope is an index join.
 _KEEP_FRAME_KEY = "INSERT INTO semantic_frame_keys (frame, asset_id, revision) VALUES (?, ?, ?)"
-_FORGET_FRAME_KEYS = "DELETE FROM semantic_frame_keys WHERE asset_id = ?"
-_FORGET_FRAME_KEYS_OF_REVISION = "DELETE FROM semantic_frame_keys WHERE revision = ?"
+_FORGET_FRAME_KEY = "DELETE FROM semantic_frame_keys WHERE frame = ?"
 
 # Each frame's numbers in an ordinary table beside the vector table, written in the same
 # transaction, so a whole revision is read in key order (`kept_files.KeptFrames`).
@@ -83,11 +83,10 @@ _KEEP_FRAME_VECTOR = (
     " VALUES (?, ?, ?, ?, ?)"
 )
 _FORGET_FRAME_VECTOR = "DELETE FROM semantic_frame_vectors WHERE frame = ?"
-_FORGET_FRAME_VECTORS_OF_REVISION = "DELETE FROM semantic_frame_vectors WHERE revision = ?"
 _KEEP_FILE_KEY = "INSERT INTO semantic_file_keys (file, asset_id, revision) VALUES (?, ?, ?)"
 _FILE_KEY_OF = "SELECT file FROM semantic_file_keys WHERE asset_id = ?"
-_FORGET_FILE_KEY = "DELETE FROM semantic_file_keys WHERE asset_id = ?"
-_FORGET_FILE_KEYS_OF_REVISION = "DELETE FROM semantic_file_keys WHERE revision = ?"
+_FILE_KEY_OF_SET = "SELECT file FROM semantic_file_keys WHERE asset_id = ? AND revision = ?"
+_FORGET_FILE_KEY = "DELETE FROM semantic_file_keys WHERE file = ?"
 
 # One file's whole description beside its frames, written with them, read by primary key.
 _KEEP_POOLED = (
@@ -103,16 +102,28 @@ _READ_POOLED_MANY = (
 )
 _DESCRIBED_MANY = "SELECT asset_id FROM semantic_indexed WHERE revision = ? AND asset_id IN (?*)"
 _FORGET_POOLED = "DELETE FROM semantic_pooled WHERE asset_id = ?"
+_FORGET_POOLED_OF_SET = "DELETE FROM semantic_pooled WHERE asset_id = ? AND revision = ?"
 
 # Every revision the frames hold, with its row count, for the purge's survey.
 _REVISIONS_HELD = "SELECT revision, COUNT(*) AS total FROM semantic_frames GROUP BY revision"
-_FORGET_REVISION = "DELETE FROM semantic_frames WHERE revision = ?"
-_FORGET_POOLED_REVISION = "DELETE FROM semantic_pooled WHERE revision = ?"
+
+# One set's numbers cleared a batch a write, found by the keys' revision indexes, so a batch
+# costs its own rows and never a walk of the other set's.
+_SOME_FRAMES_OF = "SELECT frame FROM semantic_frame_keys WHERE revision = ? LIMIT ?"
+_SOME_FILES_OF = "SELECT file, asset_id FROM semantic_file_keys WHERE revision = ? LIMIT ?"
+_ANY_POOLED_OF = "SELECT 1 AS found FROM semantic_pooled WHERE revision = ? LIMIT 1"
+_SOME_POOLED_OF = (
+    "DELETE FROM semantic_pooled WHERE rowid IN"
+    " (SELECT rowid FROM semantic_pooled WHERE revision = ? LIMIT ?)"
+)
+#: Rows of one set cleared per write.
+CLEAR_SET_BATCH = 200
 
 #: Files with vectors and no record; the kernel says which of them are gone.
 _UNRECORDED_IDS = "SELECT asset_id FROM semantic_unrecorded"
 _COUNT = "SELECT COALESCE(SUM(frames), 0) AS total FROM semantic_counts"
 _COUNTED_FRAMES = "SELECT frames FROM semantic_counts WHERE revision = ?"
+_COUNTED_BOTH = "SELECT frames, files FROM semantic_counts WHERE revision = ?"
 _FRAMES_OF = "SELECT embedding FROM semantic_frames WHERE asset_id = ? AND revision = ?"
 # Made after the frames' table in the same write: holding it means holding both.
 _EXISTS = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'semantic_files'"
@@ -176,6 +187,9 @@ _NEAREST_FILES_AMONG = splice(
     VIEWER_FILES=VIEWER_FILES,
 )
 
+#: Told the seconds each write of a long clearing held the writer, for its longest hold.
+Written = Callable[[float], None]
+
 _WRITES = [0]
 
 
@@ -223,31 +237,41 @@ def _pack(vector: Sequence[float]) -> bytes:
     return struct.pack(f"{len(vector)}f", *vector)
 
 
-async def _forget_file(connection: Connection, asset_id: str) -> None:
-    """Take one file out of the files' index, by its key."""
-    for row in await connection.execute_fetchall(_FILE_KEY_OF, (asset_id,)):
+async def _forget_file(connection: Connection, asset_id: str, revision: str | None) -> None:
+    """Take one file out of the files' index, by its key: under one set, or every set."""
+    if revision is None:
+        keys = await connection.execute_fetchall(_FILE_KEY_OF, (asset_id,))
+    else:
+        keys = await connection.execute_fetchall(_FILE_KEY_OF_SET, (asset_id, revision))
+    for row in keys:
         await connection.execute(_FORGET_FILE, (int(row[0]),))
-    await connection.execute(_FORGET_FILE_KEY, (asset_id,))
+        await connection.execute(_FORGET_FILE_KEY, (int(row[0]),))
 
 
-async def _forget_in(connection: Connection, asset_id: str) -> None:
-    """Everything held about one file, inside the caller's write."""
-    keyed = [
-        (int(row[0]),) for row in await connection.execute_fetchall(_FRAMES_KEYED, (asset_id,))
-    ]
+async def _forget_in(connection: Connection, asset_id: str, revision: str | None = None) -> None:
+    """Everything held about one file, inside the caller's write: under one set's revision, or
+    with None under every set, as for a file that has left the library."""
+    if revision is None:
+        rows = await connection.execute_fetchall(_FRAMES_KEYED, (asset_id,))
+    else:
+        rows = await connection.execute_fetchall(_FRAMES_KEYED_OF, (asset_id, revision))
+    keyed = [(int(row[0]),) for row in rows]
     if keyed:
         await connection.executemany(_CLEAR_FRAME, keyed)
         await connection.executemany(_FORGET_FRAME_VECTOR, keyed)
-    await connection.execute(_FORGET_FRAME_KEYS, (asset_id,))
-    await connection.execute(_FORGET_POOLED, (asset_id,))
-    await _forget_file(connection, asset_id)
+        await connection.executemany(_FORGET_FRAME_KEY, keyed)
+    if revision is None:
+        await connection.execute(_FORGET_POOLED, (asset_id,))
+    else:
+        await connection.execute(_FORGET_POOLED_OF_SET, (asset_id, revision))
+    await _forget_file(connection, asset_id, revision)
 
 
 async def _keep_file(connection: Connection, asset_id: str, revision: str, pooled: bytes) -> int:
     """One file's pooled description, kept and put in the files' index in the caller's write;
     returns its key there."""
     await connection.execute(_KEEP_POOLED, (asset_id, revision, pooled))
-    await _forget_file(connection, asset_id)
+    await _forget_file(connection, asset_id, revision)
     cursor = await connection.execute(_INSERT_FILE, (revision, pooled))
     await connection.execute(_KEEP_FILE_KEY, (cursor.lastrowid, asset_id, revision))
     return int(cursor.lastrowid or 0)
@@ -318,7 +342,8 @@ class VectorStore:
     async def put(
         self, asset_id: str, frames: Sequence[tuple[int, Sequence[float]]], *, revision: str
     ) -> None:
-        """Replace everything held about one file with these frames, in one transaction."""
+        """Replace what one file holds under `revision` with these frames, in one transaction;
+        what another set holds for it stays."""
         await self.ensure_ready()
         file = 0
         pooled = b""
@@ -326,7 +351,7 @@ class VectorStore:
         with timing_hook("semantic.put", level="debug", frames=len(frames)) as timing:
             async with self._database.write() as connection:
                 timing.acquired()
-                await _forget_in(connection, asset_id)
+                await _forget_in(connection, asset_id, revision)
                 for at_ms, vector in frames:
                     if len(vector) != DIMENSION:
                         raise ValueError(
@@ -349,10 +374,7 @@ class VectorStore:
         # After the commit: a ranking taken while the write was open is kept under the old count.
         _moved()
         self._frames.noted(asset_id, revision, held)
-        if pooled:
-            self._kept.noted(asset_id, revision, file, pooled)
-        else:
-            self._kept.forgotten(asset_id)
+        self._kept.noted(asset_id, revision, file, pooled)
 
     async def forget(self, asset_id: str) -> None:
         """Drop everything held about one file. Safe when there is nothing."""
@@ -511,6 +533,11 @@ class VectorStore:
         row = await self._database.fetch_one(_COUNT)
         return int(row["total"]) if row is not None else 0
 
+    async def counted(self, revision: str) -> tuple[int, int]:
+        """How many frames and files one set holds, from the kept counts."""
+        row = await self._database.fetch_one(_COUNTED_BOTH, (revision,))
+        return (0, 0) if row is None else (int(row["frames"]), int(row["files"]))
+
     async def held_ids(self) -> list[str]:
         """The files held with no record, among them every file that has left. See
         `_UNRECORDED_IDS`."""
@@ -587,27 +614,58 @@ class VectorStore:
             rows = await connection.execute_fetchall(_REVISIONS_HELD, ())
         return {str(row["revision"]): int(row["total"]) for row in rows}
 
-    async def purge_other_revisions(self, revision: str) -> int:
-        """Drop every frame from another model, which no search can reach; returns how many."""
+    async def clear_revision(self, revision: str, *, written: Written | None = None) -> int:
+        """Drop every number one set holds, a batch a write, the other set's never read; returns
+        how many frames. A search reads one set only, so none sees the set half gone. `written`
+        is told how long each write held the writer."""
         if not self.available or not await self.built():
             return 0
-        dropped = 0
-        held = await self.revisions_held()
-        stale = [one for one in held if one != revision]
-        if not stale:
-            return 0
-        async with self._database.write() as connection:
-            for one in stale:
-                await connection.execute(_FORGET_REVISION, (one,))
-                await connection.execute(_FORGET_POOLED_REVISION, (one,))
-                await connection.execute(_FORGET_FILES_OF_REVISION, (one,))
-                await connection.execute(_FORGET_FILE_KEYS_OF_REVISION, (one,))
-                await connection.execute(_FORGET_FRAME_KEYS_OF_REVISION, (one,))
-                await connection.execute(_FORGET_FRAME_VECTORS_OF_REVISION, (one,))
-                dropped += held[one]
+        frames = 0
+        while True:
+            async with self._database.write() as connection:
+                began = time.monotonic()
+                keyed = [
+                    (int(row[0]),)
+                    for row in await connection.execute_fetchall(
+                        _SOME_FRAMES_OF, (revision, CLEAR_SET_BATCH)
+                    )
+                ]
+                await connection.executemany(_CLEAR_FRAME, keyed)
+                await connection.executemany(_FORGET_FRAME_VECTOR, keyed)
+                await connection.executemany(_FORGET_FRAME_KEY, keyed)
+                held = time.monotonic() - began
+            if written is not None:
+                written(held)
+            frames += len(keyed)
+            if not keyed:
+                break
+            await asyncio.sleep(0)
+        while True:
+            async with self._database.write() as connection:
+                began = time.monotonic()
+                files = list(
+                    await connection.execute_fetchall(_SOME_FILES_OF, (revision, CLEAR_SET_BATCH))
+                )
+                await connection.executemany(_FORGET_FILE, [(int(row[0]),) for row in files])
+                await connection.executemany(
+                    _FORGET_POOLED_OF_SET, [(str(row[1]), revision) for row in files]
+                )
+                await connection.executemany(_FORGET_FILE_KEY, [(int(row[0]),) for row in files])
+                held = time.monotonic() - began
+            if written is not None:
+                written(held)
+            if not files:
+                break
+            await asyncio.sleep(0)
+        # Pooled rows with no file key (a file whose frames pooled to nothing) are rare: looked
+        # for by a read, removed a batch a write only where there are any.
+        while await self._database.fetch_one(_ANY_POOLED_OF, (revision,)) is not None:
+            async with self._database.write() as connection:
+                await connection.execute(_SOME_POOLED_OF, (revision, CLEAR_SET_BATCH))
+            await asyncio.sleep(0)
         _moved()
-        log.info("semantic.index.purged", revisions=len(stale), frames=dropped)
-        return dropped
+        log.info("semantic.index.cleared_set", revision=revision, frames=frames)
+        return frames
 
 
 # --- bringing an index made before the keys forward ---------------------------------------------

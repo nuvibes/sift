@@ -14,9 +14,11 @@
 	 *
 	 * ## Exchange
 	 *
-	 * With `both`, the swap goes both ways, an exchange: they offer too once they have joined, and what this side
-	 * takes from them lands in a folder chosen here, from the same list Join a swap offers, with the
-	 * sentence that says where in it. Start says what is missing when no folder is chosen.
+	 * With `way` 'exchange', the swap goes both ways: they offer too once they have joined, and what
+	 * this side takes from them lands in a folder chosen here, from the same list Join a swap offers,
+	 * with the sentence that says where in it. Start says what is missing when no folder is chosen.
+	 * With 'receive', only they offer: nothing is chosen or weighed here, the same folder is asked
+	 * for, and whether what is taken fits is weighed on this side once their offer is answered.
 	 */
 	import { ApiError } from '$lib/api/client';
 	import { Button, Checkbox, Problem, Select } from '$lib/components/common';
@@ -30,7 +32,8 @@
 		startSwap,
 		type Chosen,
 		type SwapStarted,
-		type SwapTunnel
+		type SwapTunnel,
+		type SwapWay
 	} from './swap';
 	import type { Weight } from './wire';
 
@@ -38,25 +41,31 @@
 		/** What the swap is built from. Start says what is missing when this is empty. */
 		chosen: Chosen[];
 		onstarted: (started: SwapStarted) => void;
-		/** Exchange: they offer too, and what is taken from them lands in a folder chosen here. */
-		both?: boolean;
+		/** Send, Receive or Exchange: under the last two, what is taken from them lands in a
+		 *  folder chosen here. */
+		way?: SwapWay;
 	}
 
-	let { chosen, onstarted, both = false }: Props = $props();
+	let { chosen, onstarted, way = 'send' }: Props = $props();
+	const both = $derived(way === 'exchange');
+	const receives = $derived(way === 'receive');
+	const takes = $derived(way !== 'send');
 	/* What the server weighs the picks at, and whether that leaves anything to start. The reason is
 	   the figure's own line just above Start (`sendingWords`), so it is said once. */
 	let weight = $state<Weight | null>(null);
-	const blocked = $derived(chosen.length > 0 ? startBlocked(weight, chosen, both) : null);
+	const blocked = $derived(
+		chosen.length > 0 && !receives ? startBlocked(weight, chosen, both) : null
+	);
 	/* What this form starts, in its words: under Exchange, every sentence says exchange. */
 	const noun = $derived(both ? 'exchange' : 'swap');
 
-	/* The folders received files can go in: read only for Exchange, so a swap that only sends asks
-	   nothing it does not need. */
+	/* The folders received files can go in: read only for Receive and Exchange, so a swap that
+	   only sends asks nothing it does not need. */
 	const destinations = new Destinations();
 	let folderId = $state('');
 	let folderProblem = $state<string | undefined>(undefined);
 	$effect(() => {
-		if (both) void destinations.load();
+		if (takes) void destinations.load();
 	});
 	const folderName = $derived(
 		destinations.placed.find((one) => one.value === folderId)?.label ?? null
@@ -73,11 +82,11 @@
 	   they are bound here only to say when there are none. */
 
 	async function start(): Promise<void> {
-		if (chosen.length === 0) {
+		if (chosen.length === 0 && !receives) {
 			problem = 'Choose what to offer first.';
 			return;
 		}
-		if (both && !folderId) {
+		if (takes && !folderId) {
 			folderProblem = 'Choose a folder to put received files in.';
 			return;
 		}
@@ -89,7 +98,7 @@
 		problem = null;
 		folderProblem = undefined;
 		try {
-			onstarted(await startSwap(chosen, tunnelId, shareBoxes, both ? folderId : null));
+			onstarted(await startSwap(chosen, tunnelId, shareBoxes, takes ? folderId : null, way));
 		} catch (error) {
 			const words =
 				error instanceof ApiError ? (error.detail ?? error.message) : `The ${noun} couldn't start.`;
@@ -104,7 +113,7 @@
 <!-- One block with its own spacing, so the tick, the tunnel and Start stand apart wherever this is
      drawn: in swap mode's drawer a group is a column with no gap, and the three touched. -->
 <div class="launch">
-	{#if both}
+	{#if takes}
 		<label class="named" for="swap-receive-folder">Put received files in</label>
 		<Select
 			id="swap-receive-folder"
@@ -118,26 +127,28 @@
 			<p class="error" id="swap-receive-folder-error" role="alert">{folderProblem}</p>
 		{/if}
 		{#if folderName}
-			<p class="note">{landingWords(folderName, undefined, 'exchange')}</p>
+			<p class="note">{landingWords(folderName, undefined, noun)}</p>
 		{/if}
 	{/if}
-	<span class="ticked">
-		<Checkbox
-			state={shareBoxes ? 'on' : 'off'}
-			label="Share stash-box ids"
-			onchange={(next) => (shareBoxes = next === 'on')}
-		/>
-		<span>Share stash-box ids</span>
-	</span>
+	{#if !receives}
+		<span class="ticked">
+			<Checkbox
+				state={shareBoxes ? 'on' : 'off'}
+				label="Share stash-box ids"
+				onchange={(next) => (shareBoxes = next === 'on')}
+			/>
+			<span>Share stash-box ids</span>
+		</span>
+	{/if}
 
 	{#if tunnels !== null && tunnels.length === 0}
 		<p class="note">
 			{both ? 'An exchange' : 'A swap'} goes through one of your tunnels, and there are none yet.
 		</p>
 		<div class="finish">
-			<Button size="small" onclick={() => openSettings('sites', 'sites.tunnels')}
-				>Open Sites and Tunnels settings</Button
-			>
+			<Button size="small" onclick={() => openSettings('sites', 'sites.tunnels')}>
+				Open Sites and Tunnels settings
+			</Button>
 		</div>
 	{/if}
 	<div class:gone={tunnels !== null && tunnels.length === 0}>
@@ -149,14 +160,16 @@
 		/>
 	</div>
 
-	<SendingWeight {chosen} {both} bind:weight tunnel={chosenTunnel} />
+	{#if !receives}
+		<SendingWeight {chosen} {both} bind:weight tunnel={chosenTunnel} />
+	{/if}
 
 	<Problem message={problem} />
 
 	<div class="finish">
-		<Button tone="primary" {busy} disabled={blocked !== null} onclick={() => void start()}
-			>Start</Button
-		>
+		<Button tone="primary" {busy} disabled={blocked !== null} onclick={() => void start()}>
+			Start
+		</Button>
 	</div>
 </div>
 

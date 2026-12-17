@@ -65,6 +65,8 @@ class SignedInResponse(Wire):
     current: bool
     #: Begun from outside the local network.
     outside: bool = False
+    #: What the browser said it is, "Chrome on Windows"; null where it did not say.
+    name: str | None = None
 
 
 class FailedSignInsResponse(Wire):
@@ -165,6 +167,8 @@ class UserResponse(Wire):
     created_at: int
     #: How many devices are signed in as them now.
     signed_in: int = 0
+    #: When their unused invite link stops working; null with none waiting.
+    invite_ends_at: int | None = None
 
 
 class GeneratedUserResponse(Wire):

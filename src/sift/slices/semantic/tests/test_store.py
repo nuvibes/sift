@@ -572,25 +572,30 @@ async def test_the_index_says_which_models_numbers_it_is_holding(store: VectorSt
     assert await store.revisions_held() == {"older-model": 1, REVISION: 2}
 
 
-async def test_a_purge_drops_every_model_but_the_one_in_use(
+async def test_clearing_a_set_drops_its_numbers_and_never_another_sets(
     temp_db: Database, store: VectorStore
 ) -> None:
-    """A purge drops every model's numbers but the one in use."""
+    """One file described by two sets keeps the other set's numbers whole."""
     await store.put("old", [(0, unit(1.0))], revision="older-model")
-    await store.put("new", [(0, unit(0.0, 1.0))], revision=REVISION)
+    await store.put("both", [(0, unit(1.0)), (5, unit(0.5, 0.5))], revision="older-model")
+    await store.put("both", [(0, unit(0.0, 1.0))], revision=REVISION)
+    held: list[float] = []
 
-    dropped = await store.purge_other_revisions(REVISION)
+    dropped = await store.clear_revision("older-model", written=held.append)
 
-    assert dropped == 1
+    assert dropped == 3
     assert await store.revisions_held() == {REVISION: 1}
-    assert await _pooled_rows(temp_db) == [("new", REVISION)]
+    assert await _pooled_rows(temp_db) == [("both", REVISION)]
+    assert await _keys(temp_db) == (["both"], ["both"])
+    assert held and max(held) < 1.0
+    assert await store.describes("both", revision=REVISION) == pytest.approx(unit(0.0, 1.0))
 
 
-async def test_a_purge_with_nothing_stale_takes_nothing(store: VectorStore) -> None:
+async def test_clearing_a_set_with_nothing_held_takes_nothing(store: VectorStore) -> None:
     """The ordinary state of an install that has never changed model."""
     await store.put("clip", [(0, unit(1.0))], revision=REVISION)
 
-    assert await store.purge_other_revisions(REVISION) == 0
+    assert await store.clear_revision("older-model") == 0
     assert await store.revisions_held() == {REVISION: 1}
 
 
@@ -599,7 +604,7 @@ async def test_a_machine_without_the_add_on_holds_no_models_and_purges_nothing(
 ) -> None:
     """Every method is callable on a machine that cannot load the add-on, which is most of them."""
     assert await without_extension.revisions_held() == {}
-    assert await without_extension.purge_other_revisions(REVISION) == 0
+    assert await without_extension.clear_revision(REVISION) == 0
 
 
 async def test_many_files_are_described_in_one_read_where_the_record_vouches_for_them(
@@ -712,7 +717,7 @@ async def test_a_purge_takes_the_old_models_keys_and_files(
     await store.put("old", [(0, unit(1.0))], revision="an-older-model")
     await store.put("new", [(0, unit(1.0))], revision=REVISION)
 
-    await store.purge_other_revisions(REVISION)
+    await store.clear_revision("an-older-model")
 
     assert await _keys(temp_db) == (["new"], ["new"])
     assert await _files_held(temp_db) == 1

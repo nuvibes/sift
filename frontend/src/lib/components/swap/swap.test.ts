@@ -30,6 +30,7 @@ import {
 	receivedWords,
 	sendingWords,
 	startBlocked,
+	startSwap,
 	stageOf,
 	timeLeft,
 	timeLeftBothWays,
@@ -40,6 +41,7 @@ import {
 function session(over: Partial<SwapSession> = {}): SwapSession {
 	return {
 		two_way: false,
+		only: null,
 		answered: false,
 		sending: null,
 		receiving: null,
@@ -191,6 +193,25 @@ describe('the words around a swap', () => {
 			'That token has been used already, so nothing was sent. Ask them to start a new swap.'
 		);
 		for (const said of [expired, used]) expect(said).not.toContain('lost');
+		for (const two_way of [false, true]) {
+			expect(endedWords(session({ role: 'host', end_reason: 'tried', two_way }))).toBe(
+				'The token was tried too often, so nothing was sent. Start a new swap.'
+			);
+			expect(endedWords(session({ role: 'guest', end_reason: 'tried', two_way }))).toBe(
+				'That token was tried too often, so nothing was sent. Ask them to start a new swap.'
+			);
+		}
+		// One way from the guest to the host: a swap, its one direction's files, each side's verb.
+		const way = { offered_files: 3, wanted_files: 3, files: 3, bytes: 9, done: true };
+		const back = { two_way: true, end_reason: 'done', state: 'done' as const };
+		expect(
+			endedWords(
+				session({ ...back, role: 'host', only: 'receive', receiving: { ...way } as never })
+			)
+		).toBe('The swap is finished: 3 files received.');
+		expect(
+			endedWords(session({ ...back, role: 'guest', only: 'send', sending: { ...way } as never }))
+		).toBe('The swap is finished: 3 files sent.');
 		expect(endedWords(session({ state: 'ended', end_reason: 'wrong device' }))).toBe(
 			'A different device answered the token, so nothing was sent.'
 		);
@@ -298,6 +319,15 @@ describe('a swap that sends and receives', () => {
 		expect(endedWords(session({ state: 'ended', end_reason: 'older' }))).toContain(
 			"Their Sift can't send files back"
 		);
+		// Another version of a swap: the words say which side updates, in a swap or an exchange.
+		for (const two_way of [false, true]) {
+			expect(endedWords(session({ state: 'ended', end_reason: 'theirs older', two_way }))).toBe(
+				'Their Sift is older than yours, so nothing was sent. Ask them to update Sift, then swap again.'
+			);
+			expect(endedWords(session({ state: 'ended', end_reason: 'mine older', two_way }))).toBe(
+				'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.'
+			);
+		}
 	});
 
 	it('estimates the whole by the slower direction, and only once each moving one has a pace', () => {
@@ -396,5 +426,20 @@ describe('whether Start can go', () => {
 		);
 		expect(startBlocked({ ...nothing, files: 1 }, person, false)).toBeNull();
 		expect(startBlocked(null, person, false)).toBeNull();
+	});
+});
+
+describe('Start', () => {
+	it('sends Send, Receive and Exchange as the server reads them', async () => {
+		posted.length = 0;
+		const picked = [{ kind: 'person' as const, id: 'p' }];
+		await startSwap(picked, 't', true);
+		await startSwap(picked, 't', true, 'f');
+		await startSwap(picked, 't', true, 'f', 'receive');
+		expect(posted.map((one) => one.body)).toEqual([
+			{ chosen: picked, tunnel_id: 't', share_boxes: true },
+			{ chosen: picked, tunnel_id: 't', share_boxes: true, dest_folder_id: 'f', two_way: true },
+			{ chosen: [], tunnel_id: 't', share_boxes: true, dest_folder_id: 'f', receive: true }
+		]);
 	});
 });

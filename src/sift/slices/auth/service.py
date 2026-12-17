@@ -38,7 +38,14 @@ from sift.slices.auth.crypto import (
     unwrap_master_key,
     wrap_master_key,
 )
-from sift.slices.auth.devices import SignedIn, end_session, live_sessions, sessions_per_user
+from sift.slices.auth.devices import (
+    SignedIn,
+    device_name,
+    end_session,
+    live_sessions,
+    note_sign_in,
+    sessions_per_user,
+)
 from sift.slices.auth.errors import (
     AuthError,
     InvalidCredentials,
@@ -623,6 +630,21 @@ class AuthService(ManagedUsers):
         if not self._writing():
             return
         await self._db.execute(_NOTE_DEVICE, (client.device, client.kind, hash_token(token)))
+
+    async def signed_in_here(self, token: str, client: Client, said: str | None) -> None:
+        """After a whole sign-in: the device written on the new session, and the same user's older
+        sessions on that device ended. Two people on one guest keep their own devices."""
+        if not self._writing():
+            return
+        name = device_name(said, client.kind)
+        async with self._db.write() as connection:
+            ended = await note_sign_in(connection, hash_token(token), client, name, now=self._now())
+        for one in ended:
+            self._vault_unlocks.lock(one)
+        if ended:
+            # The count of devices on Users moved.
+            announce_now(EVERY_ADMIN, About.SETTINGS)
+            security_event("session.replaced", count=len(ended))
 
     # --- the app lock ------------------------------------------------------------------------
 

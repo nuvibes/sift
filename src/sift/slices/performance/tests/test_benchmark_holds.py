@@ -314,9 +314,12 @@ SPEEDS = {1: 15.7, 2: 18.6, 3: 20.0, 4: 22.3, 6: 22.5, 8: 22.9}
 SHARE = selftest.StorageToMeasure(storage="\\\\nas\\media\\", label="Clips", remote=True, roots=())
 
 
-class Busy:
+class Quiet:
+    """Nothing else running: a reading taken while other programs are busy is taken again, which
+    is not what these tests are about."""
+
     def busy(self) -> list[str]:
-        return ["other programs"]
+        return []
 
 
 def _run(first: FirstBenchmark) -> AutomaticRun:
@@ -362,7 +365,7 @@ def _ladders_played(
     monkeypatch.setattr(selftest, "_read_level", read)
     if rest:
         monkeypatch.setattr(runner_module.SelfTestRunner, "_measure_more", the_rest)
-    monkeypatch.setattr(device_load.READER, "latest", Busy())
+    monkeypatch.setattr(device_load.READER, "latest", Quiet())
 
 
 @pytest.mark.usefixtures("first_folder_benchmarks")
@@ -440,7 +443,9 @@ async def test_a_first_folder_s_files_wait_for_the_first_part_and_the_rest_runs_
         await _until(lambda: first.run is not None and not first.run.going, seconds=30)
         assert not await runner.whole_to_come()
         assert runner.state.measurement is not None
-        assert {one.at_once for one in runner.state.measurement.levels} == set(TAKES)
+        assert {one.at_once for one in runner.state.measurement.levels} == set(
+            selftest.planned_levels(24)
+        )
     finally:
         await pool.stop()
 
@@ -502,10 +507,13 @@ MODEL_STAGES = {"Faces": 203.0, "Smart Search": 240.0, "Watermarks": 8.0}
 
 
 @pytest.mark.parametrize("slower", [1.0, 10.0], ids=["run A's times", "ten times as long"])
-async def test_a_whole_run_ends_within_its_budget_however_long_its_stages_take(
+async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_they_take(
     job_queue: JobQueue, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slower: float
 ) -> None:
+    """The stages that choose a number run off the clock to their answers, however slow; the
+    stages after them keep their own shares and are cut at them."""
     _ladders_played(monkeypatch, slower, rest=False)
+    models_ended: list[float] = []
     monkeypatch.setattr(runner_module, "WHOLE_SECONDS", budget_module.WHOLE_SECONDS * SCALE)
     for module in (budget_module, runner_module, selftest):
         monkeypatch.setattr(module, "GRACE_SECONDS", budget_module.GRACE_SECONDS * SCALE)
@@ -515,15 +523,16 @@ async def test_a_whole_run_ends_within_its_budget_however_long_its_stages_take(
         return into / "source.mp4"
 
     async def card(**_kwargs: object) -> measure_encoder.CardCurve:
-        await _played(GPU * slower)  # deaf to its deadline: the backstop ends it
+        await _played(GPU * slower)
         return measure_encoder.CardCurve(encoder="h264_nvenc", decodes_on_card=True)
 
     async def model(one: Any, **_kwargs: object) -> measure_models.ModelCurve:
         await _played(MODEL_STAGES[one.name] * slower)
+        models_ended.append(time.monotonic())
         return measure_models.ModelCurve(one.name, one.family, one.device)
 
     async def together(*_args: object, **_kwargs: object) -> measure_together.Together:
-        await _played(COMBINED * slower)
+        await _played(COMBINED * slower)  # deaf to its deadline: the backstop ends it
         return measure_together.Together()
 
     async def passes() -> list[Any]:
@@ -585,8 +594,19 @@ async def test_a_whole_run_ends_within_its_budget_however_long_its_stages_take(
         await pool.stop()
 
     # The queue's own work is real time, not played faster: a second of it at most.
-    assert took <= budget_module.WHOLE_SECONDS * SCALE + 1.0, f"{took / SCALE:.0f} s played"
+    clocked = sum(
+        share
+        for name, share in budget_module.WHOLE_SHARES.items()
+        if name not in budget_module.OFF_CLOCK
+    )
+    after = took - (models_ended[-1] - asked)
+    assert after <= clocked * SCALE + 1.0, f"{after / SCALE:.0f} s played after the choosing"
     measured = runner.state.measurement
-    assert measured is not None and bool(measured.levels) is (slower == 1.0)
+    assert measured is not None and measured.levels, "the encodes are measured however slow"
+    assert runner.card is not None and runner.card.encoder, "the previews too"
+    assert len(models_ended) == len(MODEL_STAGES), "and every model"
     cut = [note for note in runner.notes if note.startswith("To finish in time")]
-    assert cut and runner.unsure, "what was cut short is said, and only suggested"
+    late = slower > 1
+    assert (bool(cut), bool(runner.unsure)) == (late, late), (
+        "what was cut short is said, and only suggested"
+    )

@@ -16,12 +16,10 @@ from typing import Any
 import pytest
 from blake3 import blake3
 
-from sift.slices.swap import guest as guest_side
-from sift.slices.swap import host as host_side
-from sift.slices.swap import pieces, receiving, transfer
+from sift.slices.swap import handshake, pieces, receiving, transfer
 from sift.slices.swap import session as swap
 from sift.slices.swap.models import Diff, Offer, OfferedFile, OfferScreen
-from sift.slices.swap.session import Chunk, Taken, hello
+from sift.slices.swap.session import Chunk, Taken
 from sift.slices.swap.store import SessionStore
 from sift.slices.swap.tests.test_cut_off import _drained
 from sift.slices.swap.tests.test_sending import _join_in_shares
@@ -142,7 +140,7 @@ async def _a_swap_of_one_file(
     async def path_of(_viewer: object, _key: str) -> Path:
         return library / "a.bin"
 
-    async def assess(_arrived: Offer) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
+    async def assess(_arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         return OfferScreen(layout="rows"), lambda _taken: Diff(wanted=["a"], people={})
 
     landed: dict[str, bytes] = {}
@@ -169,12 +167,9 @@ async def _a_swap_of_one_file(
 
     monkeypatch.setattr(swap.Conn, "send", recorded)
     if older:
-        real_hello = swap.read_hello
-        # Each side reads the other's hello in its own module.
-        for side in (host_side, guest_side):
-            monkeypatch.setattr(
-                side, "read_hello", lambda *args: replace(real_hello(*args), once=False)
-            )
+        real_peer = handshake._peer
+        # Both sides read the other from the joining exchange through the one function.
+        monkeypatch.setattr(handshake, "_peer", lambda *args: replace(real_peer(*args), once=False))
     host_db = await _database(tmp_path / "host.sqlite3")
     guest_db = await _database(tmp_path / "guest.sqlite3")
     hoster = _Hoster()
@@ -207,6 +202,7 @@ async def _a_swap_of_one_file(
         guest_task = asyncio.create_task(guest.run(_Context(joined, tmp_path / "gw")))  # type: ignore[arg-type]
         await _until(lambda: (facts := host.facts(started.session_id)) is not None and facts.code)
         await host.answer_code(started.session_id, True)
+        await guest.answer_code(joined, True)
         await _until(lambda: (facts := guest.facts(joined)) is not None and facts.screen)
         await guest.take(joined, Taken())
         await asyncio.wait_for(asyncio.gather(host_task, guest_task), 60)
@@ -244,8 +240,16 @@ async def test_a_file_is_read_once_unless_the_receiver_checks_the_whole_first(
 @_needs_psk
 @pytest.mark.parametrize(("once", "changed"), [(True, False), (True, True), (False, False)])
 async def test_a_host_names_the_version_only_to_a_guest_that_says_once(
-    tmp_path: Path, once: bool, changed: bool
+    tmp_path: Path, once: bool, changed: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    worked_out: list[int] = []
+    real_pieces_of = pieces.pieces_of
+
+    async def counted(*args: Any) -> str:
+        worked_out.append(1)
+        return await real_pieces_of(*args)
+
+    monkeypatch.setattr(pieces, "pieces_of", counted)
     async with _host_rig(tmp_path, {"a": _DATA}, prepare=_as_it_is) as rig:
         await _join_in_shares(rig, **({"once": 1} if once else {}))
         await rig.transferring("a")
@@ -269,6 +273,11 @@ async def test_a_host_names_the_version_only_to_a_guest_that_says_once(
             return
         await stream.send({"check": 0})
         assert await stream.read(WITHIN) == {"file": 0, "pieces": _pieces_of(_DATA)}
+        # Asked again, and again: the same answer, the file read for it once.
+        for _ in range(3):
+            await stream.send({"check": 0})
+            assert await stream.read(WITHIN) == {"file": 0, "pieces": _pieces_of(_DATA)}
+        assert worked_out == [1]
         await stream.send({"file_done": 0})
         assert await stream.read(WITHIN) == {"none": True}
         row = await rig.finish()
@@ -400,9 +409,9 @@ async def test_a_guest_resumes_by_version_across_a_cut(
             conn = await rig.conn()
             with suppress(Exception):
                 first = await conn.read(WITHIN)
-                if isinstance(first, dict) and "device" in first:
+                if isinstance(first, dict) and "control" in first:
                     break
-        await conn.send(hello(rig.host, "host", rig.secret, os.urandom(32), session=_HOST_SESSION))
+        await conn.send({"joined": _HOST_SESSION})
         await _until(lambda: live.cut_at is None)
         rig.pinger = asyncio.create_task(_keep_pinging(conn))
 

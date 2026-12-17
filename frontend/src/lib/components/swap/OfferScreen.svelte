@@ -36,7 +36,15 @@
 	 */
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button, Checkbox, NarrowBox, Panel } from '$lib/components/common';
-	import { filesAndSize, weighAnswer, type OfferScreen, type PersonRow } from './swap';
+	import {
+		filesAndSize,
+		roomWords,
+		weighAnswer,
+		type OfferScreen,
+		type PersonRow,
+		type SwapWeight
+	} from './swap';
+	import { HELD_SEEN } from './manifest';
 
 	interface Props {
 		screen: OfferScreen;
@@ -53,12 +61,13 @@
 
 	/* What the answer as it stands would bring. Everything not already here until somebody skips;
 	   then the server's weighing of the answer, the last question's answer kept. */
-	let weighed = $state<{ files: number; bytes: number } | null>(null);
+	let weighed = $state<SwapWeight | null>(null);
 	let asked = 0;
+	/* Weighed always, the whole offer too: the answer's room is only the server's to read. */
 	$effect(() => {
 		const answer = [...skipped].sort((a, b) => a - b);
 		const mine = ++asked;
-		if (answer.length === 0 || !sessionId) {
+		if (!sessionId) {
 			weighed = null;
 			return;
 		}
@@ -75,10 +84,10 @@
 	const offered = $derived(
 		filesAndSize(screen.offered_files ?? screen.files, screen.offered_bytes ?? screen.bytes)
 	);
+	const room = $derived(weighed?.room ?? null);
+	const short = $derived(room !== null && !room.fits);
 	const bringing = $derived(
-		weighed && skipped.size > 0
-			? filesAndSize(weighed.files, weighed.bytes)
-			: filesAndSize(screen.files, screen.bytes)
+		weighed ? filesAndSize(weighed.files, weighed.bytes) : filesAndSize(screen.files, screen.bytes)
 	);
 
 	/** How many held files are listed before the list says how many more there are. */
@@ -145,12 +154,12 @@
 			<span class="here">{here(row)}</span>
 		</span>
 		<span class="choice">
-			<Button size="small" tone="quiet" pressed={!skipped.has(row.index)} onclick={() => take(row)}
-				>Take</Button
-			>
-			<Button size="small" tone="quiet" pressed={skipped.has(row.index)} onclick={() => skip(row)}
-				>Skip</Button
-			>
+			<Button size="small" tone="quiet" pressed={!skipped.has(row.index)} onclick={() => take(row)}>
+				Take
+			</Button>
+			<Button size="small" tone="quiet" pressed={skipped.has(row.index)} onclick={() => skip(row)}>
+				Skip
+			</Button>
 		</span>
 	</li>
 {/snippet}
@@ -233,14 +242,21 @@
 				<p class="note">And {(screen.held.length - HELD_SHOWN).toLocaleString()} more.</p>
 			{/if}
 		{/if}
+		<p class="note">{HELD_SEEN}</p>
 	{/if}
 
 	<p class="bringing">You would receive {bringing}.</p>
+	{#if room}<p class="note" class:short>{roomWords(room)}</p>{/if}
 
 	<div class="finish">
-		<Button tone="primary" {busy} onclick={() => ontake([...skipped].sort((a, b) => a - b))}
-			>Take these</Button
+		<Button
+			tone="primary"
+			{busy}
+			disabled={short}
+			onclick={() => ontake([...skipped].sort((a, b) => a - b))}
 		>
+			Take these
+		</Button>
 	</div>
 </Panel>
 
@@ -253,6 +269,10 @@
 	.note {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
+	}
+
+	.note.short {
+		color: var(--sift-bad-text);
 	}
 
 	.bringing {

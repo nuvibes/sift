@@ -10,7 +10,7 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import MappingProxyType
@@ -23,7 +23,7 @@ from sift.kernel.content.identity_models import Carrier, Location, location_from
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.content.placeless import STRANDED
-from sift.kernel.db import in_clause
+from sift.kernel.db import Connection, in_clause
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -286,9 +286,15 @@ class Places(StoreCore):
         log.info("content.asset_removed", asset_id=asset_id, cleared=cleared)
         return True
 
-    async def forget_locations(self, location_ids: Sequence[str]) -> list[str]:
+    async def forget_locations(
+        self,
+        location_ids: Sequence[str],
+        *,
+        recorded: Callable[[Connection, list[str]], Awaitable[None]] | None = None,
+    ) -> list[str]:
         """Drop these copies and end every file left with none, in one transaction and one
-        announcement; returns the files that ended."""
+        announcement; returns the files that ended. `recorded` writes what the caller keeps of
+        the files that ended in the same transaction, so neither lands without the other."""
         wanted = list(dict.fromkeys(location_ids))
         if not wanted:
             return []
@@ -300,6 +306,8 @@ class Places(StoreCore):
                 rows = await connection.execute_fetchall(sql, params)
                 touched.extend(str(row["asset_id"]) for row in rows)
             ended = await self._end_unplaced(connection, touched)
+            if recorded is not None and ended:
+                await recorded(connection, ended)
             if touched:
                 await announce_arrival(connection)
         cleared = await forget_everywhere(self._db, ended)

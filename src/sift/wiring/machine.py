@@ -31,13 +31,14 @@ from sift.slices.faces import weights as face_weights
 from sift.slices.faces.crop import CHIP_SIZE
 from sift.slices.faces.runner import ChildRunner as FaceRunner
 from sift.slices.media_jobs.ffmpeg import preview_args
-from sift.slices.performance import benchmark, measure_together
+from sift.slices.performance import benchmark, measure_together, tuning
 from sift.slices.performance.measure_models import RECOGNITION_SHARE_KEY, Ask, ModelPass
 from sift.slices.performance.selftest import StorageToMeasure
 from sift.slices.semantic import settings as search_settings
 from sift.slices.semantic import weights as search_weights
+from sift.slices.semantic.embed import DESCRIBE, DESCRIBE_MANY, FRAME_SIZE, POOLED
 from sift.slices.semantic.embed import FEATURE as SEARCH_FEATURE
-from sift.slices.semantic.embed import FRAME_SIZE
+from sift.slices.semantic.weights import WORDS_LENGTH
 from sift.slices.watermarks import settings as mark_settings
 from sift.slices.watermarks import weights as mark_weights
 from sift.slices.watermarks.reader import FEATURE as MARK_FEATURE
@@ -108,6 +109,7 @@ def build_self_test(
         preview=preview_args,
         passes=partial(model_passes, settings, hardware, hub),
         together=measure_together.run,
+        tune=tuning.tuner(store.database, hardware, settings),
         fell_behind=lambda: sum(stalls()),
         stalls=stalls,
     )
@@ -123,7 +125,7 @@ async def model_passes(
     side = face_tuning.DETECTOR_INPUT
     detector, recognizer = face_weights.pairing(str(await hub.get_app(face_settings.MODEL_KEY)))
     face_device = str(await hub.get_app(face_settings.DEVICE_KEY))
-    pictures, _, _ = search_weights.working_set(str(await hub.get_app(search_settings.MODEL_KEY)))
+    pictures, words, _ = search_weights.working_set(search_weights.STANDARD)
     search_device = str(await hub.get_app(search_settings.DEVICE_KEY))
     search_store = search_weights.store(settings)
     finder, reader = mark_weights.working_set()
@@ -136,6 +138,7 @@ async def model_passes(
             device=face_device,
             installed=face_weights.store(settings).installed,
             runner=lambda: FaceRunner(settings, hardware, device=face_device),
+            runner_on=lambda device: FaceRunner(settings, hardware, device=device),
             asks=(
                 Ask(detector, (1, 3, side, side), frames),
                 Ask(recognizer, (frames, 3, CHIP_SIZE, CHIP_SIZE)),
@@ -151,7 +154,22 @@ async def model_passes(
             runner=lambda: ChildRunner(
                 search_store, hardware, device=search_device, feature=SEARCH_FEATURE
             ),
-            asks=(Ask(pictures, (1, 3, FRAME_SIZE, FRAME_SIZE), frames),),
+            runner_on=lambda device: ChildRunner(
+                search_store, hardware, device=device, feature=SEARCH_FEATURE
+            ),
+            asks=(
+                Ask(
+                    pictures,
+                    (1, 3, FRAME_SIZE, FRAME_SIZE),
+                    frames,
+                    outputs=(POOLED,),
+                    step=DESCRIBE_MANY,
+                    single=DESCRIBE,
+                    params=(("family", search_weights.STANDARD),),
+                    frame=(FRAME_SIZE, FRAME_SIZE, 3),
+                ),
+            ),
+            words=(Ask(words, (1, WORDS_LENGTH), outputs=(POOLED,)),),
             picture=(FRAME_SIZE, FRAME_SIZE),
         ),
         ModelPass(
@@ -161,6 +179,9 @@ async def model_passes(
             installed=mark_store.installed,
             runner=lambda: ChildRunner(
                 mark_store, hardware, device=mark_device, feature=MARK_FEATURE
+            ),
+            runner_on=lambda device: ChildRunner(
+                mark_store, hardware, device=device, feature=MARK_FEATURE
             ),
             asks=(
                 Ask(finder, (1, 3, 64, 960)),

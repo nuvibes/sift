@@ -29,6 +29,13 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/tags/{tag_id}"): Case(Policy.AUTHENTICATED, params={"tag_id": A_TAG}),
     ("GET", "/api/tags/{tag_id}/history"): Case(Policy.AUTHENTICATED, params={"tag_id": A_TAG}),
     ("PUT", "/api/tags/{tag_id}"): Case(Policy.ADMIN, params={"tag_id": A_TAG}),
+    # The seeded decision is no rename, so an admin's answer is the 404 of nothing to undo.
+    ("POST", "/api/tags/renames/{event_id}/undo"): Case(
+        Policy.ADMIN, params={"event_id": A_DECISION}, answers_anyway=404
+    ),
+    ("POST", "/api/photo-sets/changes/{event_id}/undo"): Case(
+        Policy.ADMIN, params={"event_id": A_DECISION}, answers_anyway=404
+    ),
     # "DELETE" sorts before "GET", so unmarked it would take the tag before the by-id read.
     ("DELETE", "/api/tags/{tag_id}"): Case(
         Policy.ADMIN, params={"tag_id": A_TAG}, destructive=True

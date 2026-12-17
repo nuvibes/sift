@@ -23,6 +23,28 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 ### What changed for you
 
+- **Deleting many files is quick and says how far it is.** Several go together, with a count while it
+  runs. Files stay on screen until they are gone, and the ones that stayed say why.
+- **A file that moved is never deleted at its new place.** Sift says it moved. A folder that moved or a
+  drive that doesn't answer is no longer called read-only.
+- **Cleanup shows its progress**, with the entries looked at and the time left.
+- **Scan no longer waits for files that have no copy left.**
+- **Play** runs the files you picked one after another. **Add to filter** narrows Browse to the people,
+  Sites, tags or collections you picked: any of them, or all of them.
+- **Rename a tag from its page, and undo a change to a Photo Set** from its History.
+- **Guests never see an admin's notes,** on anything.
+- **Signing in again on the same browser replaces its old sign-in,** and each device has a name.
+- **One press downloads every model,** offered after the first sign-in on a new install.
+- **Sift uses your graphics card by itself,** AMD and Intel cards through DirectML included. Each can
+  still be set to the CPU.
+- **Better Smart Search models.** They find the picture you mean first 91.4% of the time, against
+  83.6%. A library on the old ones keeps searching while it is described again, then switches.
+- **The benchmark finds how many pictures each model takes together on your card,** in short steps it
+  keeps, and says when it isn't sure.
+- **A swap can't be listened in on.** Both devices prove who they are before anything is offered, and
+  nothing shows until you both say the code matches. Both need this version.
+- **Swaps remember who you swapped with,** check for free space, name a file's song, and can be one
+  way to the side that starts.
 - **Entries for files you deleted can be cleared.** [Settings > Maintenance](/settings/maintenance) has a Cleanup row,
   Files gone from disk: how many entries have no file left, by library folder, and a Delete that
   runs as a task you can cancel. It looks for each file again first, keeps the entry if the file
@@ -68,37 +90,24 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **The desktop window takes typing immediately.** Time to type: 5 to 6 s to 7 to 44 ms (at least
   99% faster), where the form was dead for the whole start.
 - **Sift starts, updates and stops sooner.**
-- **Listening, on a 313,000-file library**: 3.36 s to 2.70 s (20% faster)
 - **The first start after an update**: 20.9 s to 14.9 s (29% faster)
 - **Stopping while tasks run**: 31.2 s to 2.7 s (91% faster)
 - **Organize answers immediately.** Each card fills in from its own request.
 - **Faces to confirm**: 784 ms to 48 ms (94% faster)
-- **Disagreements**: 388 ms to 10 ms (97% faster)
-- **The Duplicates card after a restart**: 1,822 ms to 223 ms (88% faster)
 - **Disagreements and Faces to confirm show true numbers.** They no longer stop at 5,000.
 - **[Settings > Get to know Sift](/settings/get-to-know) reads kept counts.** 794 ms to 91 ms (89% faster).
 - **Walls, sorts and filters answer immediately.**
 - **The filter panel on the whole library**: 852 ms to 1.5 ms (over 99% faster)
-- **The filter panel under Photos**: 1,047 ms to 2.9 ms (over 99% faster)
-- **The filter panel under the largest Site**: 205 ms to 1.3 ms (99% faster)
-- **The Edited sort**: 338 ms to 1.6 ms (over 99% faster)
-- **Hidden's page**: 1,003 ms to 0.9 ms (over 99% faster)
 - **A Photo Set's page**: 268 ms to 51 ms (81% faster)
-- **Theater's six opening reads**: 2,592 ms to 1,170 ms (55% faster)
 - **Random reads one page, not the whole library.**
 - **A page of Random**: 149.7 ms to 1.8 ms (99% faster)
-- **A deep page of Random**: 4.5 to 5.6 s to under 125 ms (at least 97% faster)
 - **Random is shuffled properly.** Neighbouring files no longer stay together, and two shuffles no
   longer share much the same order.
 - **A Username's filter panel counts that Username's files.** It counted the whole library; its
   fifth page, which failed with a database error, works.
-- **The panel**: 315 ms to 17 ms (95% faster)
-- **The "created" column**: 4,192 ms to 685 ms (84% faster)
 - **History opens in a fraction of the time.**
 - **A Photo Set's History**: 7,469 ms to 21 ms (over 99% faster)
-- **A Site's History**: 1,080 ms to under 125 ms (at least 88% faster)
 - **A person's History**: 843 ms to 411 ms (51% faster)
-- **An admin's App History**: 416 ms to 30 ms (93% faster)
 - **Search for the words answers in 207 ms.** Sorted by relevance: 6,708 ms to 207 ms (97%
   faster); a short word beside a longer one: 2,483 ms to 170 ms (93% faster).
 - **Search suggestions start at the third letter.** One or two letters alone search on Enter.
@@ -108,17 +117,13 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **Similar to this answers in 117 ms.** At the slowest: 2,590 ms to 117 ms (95% faster).
 - **Faces stay quick on a large library.**
 - **[Settings > Faces](/settings/faces), a page of People**: 295 ms to 39 ms (87% faster)
-- **A person's Edit**: 94.5 ms to 6.4 ms (93% faster)
 - **Regrouping faces, the server's longest hold**: 61.9 s to 79 ms (over 99% faster)
-- **Regrouping faces, the writer's longest hold**: 63,135 ms to 545 ms (99% faster)
 - **Pictures load as they come into view.** A folder's cover reads one file: 970 ms to 6.4 ms (99%
   faster).
 - **Duplicates compares only what changed.**
 - **The whole library, the same pairs**: 472 s to 8.2 s (98% faster)
-- **After an import of 5,000 changed files**: 19 to 22 s to 0.4 to 3.9 s (at least 79% faster)
 - **Exact duplicates' totals**: 1,144 ms to 0.06 ms (over 99% faster)
 - **Imports and Identify no longer slow the app.**
-- **A read beside the fingerprint pass, slowest twentieth**: 408 ms to 37 ms (91% faster)
 - **The fingerprint pass**: 15 to 19 files a second to 49 to 55 (at least 157% more)
 - **Theater plays at most four videos.** The preview strip and Stage View layouts are gone; a
   saved wall keeps its first four cells as a Grid layout.
@@ -126,13 +131,10 @@ What's new lists what each release of Sift changes for you, newest first. To see
   counting the library".
 - **Backup and restore**: 13,249 ms to 490 ms (96% faster)
 - **The Duplicate form's press**: 3,954 ms to 39.6 ms (99% faster)
-- **The first Tasks and Activity read after a start**: 1,956 ms to 89 ms (95% faster)
-- **Tasks and Activity when a run ends**: 1,280 ms to 2.4 ms (over 99% faster)
 - **Hiding and sharing answer at the press.** Counts refill behind, reading low for a few
   seconds, never high.
 - **Hiding a Site of 38,809 files**: 16 to 23 s to under 0.4 s (at least 97% faster)
 - **Showing it again**: 25 to 42 s to 2 ms (over 99% faster)
-- **Taking a Site back from a guest**: 4.8 s to under 0.25 s (at least 94% faster)
 - **Sharing the whole library with a guest**: 16.7 s to 3 ms (over 99% faster)
 - **Hiding a person no longer costs the square of their files.**
 - **Merging two People or Sites keeps search answering.** Only their files are re-indexed:
@@ -165,7 +167,6 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **Tasks**: 3.9 to 0.6 (85% fewer)
 - **Tasks give screens a share of their time.** Probes a minute under the screens' reads, on a
   test library: 79 to 406 (414% more).
-- **File page and History read only the path.** 868 to 1,015 rows to 3 (over 99% fewer).
 - **One kind's Tasks page answers immediately.** On a library of 1.3 million jobs: 475 ms to 0.25 ms
   (over 99% faster).
 - **Pause all tasks survives a restart.** A pause, whole or of one pass, holds through an update
@@ -197,7 +198,6 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **A hidden file leaves the wall immediately.** 889 to 1,007 ms to 189 to 301 ms (at least 66%
   faster); a failed hide puts the tile back.
 - **Replacing a tunnel's configuration says so.** The Import a tunnel form cannot be sent empty.
-- **A file's History names where a move went.** A tag just created no longer reads as edited.
 - **Folders that looked empty show their files.** A file could lose its link to its folder when a
   scan could not list a directory on a share; Sift links every such file again behind its start and
   keeps the link from then on.
@@ -232,8 +232,6 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - **History shows one line for a press on many files.** Show each lists every file, 100 at a time.
   A tag on 500 files: 328 ms to 157 ms (52% faster); a Collection given 500: 395 ms to 166 ms
   (58% faster); History's first page: 42.9 ms to 10.5 ms (76% faster).
-- **Videos filed into a Collection with no cover cost less.** 3,000 videos: 2,620 ms to 797 ms
-  (70% faster).
 - **Remove from Sift keeps a file out of later scans,** moved or renamed too. `Organize > Skipped`
   lists it as "Removed from Sift"; Try again brings back one, some or all.
 - **A video with a reserved colour tag is read.** It failed after three tries. A clip of half a

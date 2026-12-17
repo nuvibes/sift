@@ -5,9 +5,10 @@ Every key is always sent, so the serialisation schema marks defaulted fields req
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Annotated, Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, PlainSerializer
 
 if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
     from sift.kernel.access.catalog import EntityMaker
@@ -20,6 +21,49 @@ class Wire(BaseModel):
     """A shape that crosses the wire in either direction; a gate refuses a bare `BaseModel`."""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+# WHAT AN ADMIN WROTE ABOUT A THING (a Details field, a tag's description) reaches no guest. One
+# door: the field's type on the wire, so a model added later that carries one is covered by being
+# typed so, and a gate refuses one that is not. Closed by default: outside a request from an admin
+# (a guest, a share link, no session) the text goes as null.
+
+_ADMIN_READS: ContextVar[bool] = ContextVar("sift_admin_reads", default=False)
+
+
+def reading_as_admin(admin: bool) -> None:
+    """Say whether the request being served is an admin's; set where a session becomes a viewer."""
+    _ADMIN_READS.set(admin)
+
+
+def admin_reads() -> bool:
+    """Whether the request being served is an admin's."""
+    return _ADMIN_READS.get()
+
+
+def _for_admins(value: str | None) -> str | None:
+    return value if _ADMIN_READS.get() else None
+
+
+def _record_for_reader(record: dict[str, Any] | None) -> dict[str, Any] | None:
+    if record is None or _ADMIN_READS.get():
+        return record
+    from sift.kernel.records_registry import admins_only_keys
+
+    kept_back = admins_only_keys()
+    return {key: value for key, value in record.items() if key not in kept_back}
+
+
+#: A Details text: words only an admin reads, sent to an admin and as null to anybody else.
+AdminNote = Annotated[
+    str | None, PlainSerializer(_for_admins, return_type=str | None, when_used="json")
+]
+
+#: A record by field key, with the fields only an admin may read left out for anybody else.
+ReaderRecord = Annotated[
+    dict[str, Any] | None,
+    PlainSerializer(_record_for_reader, return_type=dict[str, Any] | None, when_used="json"),
+]
 
 
 class Refused(ValueError):

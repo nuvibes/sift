@@ -228,18 +228,17 @@ def test_run_now_refuses_a_task_that_does_not_exist(client: TestClient) -> None:
     assert run(client, "nothing-of-the-kind") == 404
 
 
-def test_a_pressed_backup_says_its_run_is_read_on_its_row_not_on_activity(
+def test_a_pressed_backup_is_followed_on_activity_as_a_pass_is(
     client: TestClient,
 ) -> None:
-    """The backup is upkeep, left off Activity's list, so a press cannot send somebody there to
-    follow it; a pass Activity draws still can."""
+    """Activity draws both, so a press may send somebody there to follow either."""
     sign_in(client, "admin")
 
     backup = client.post(f"{TASKS}/backup/run", json={"at": "now"})
     duplicates = client.post(f"{TASKS}/duplicates/run", json={"at": "now"})
 
     assert backup.status_code == 200, backup.text
-    assert backup.json()["job_ids"] and backup.json()["on_activity"] is False
+    assert backup.json()["job_ids"] and backup.json()["on_activity"] is True
     assert duplicates.status_code == 200, duplicates.text
     assert duplicates.json()["on_activity"] is True
 

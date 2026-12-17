@@ -11,7 +11,7 @@ from pydantic import Field, field_validator
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.text import clean_name, clean_stored_text
-from sift.kernel.wire import Refused, Wire
+from sift.kernel.wire import AdminNote, ReaderRecord, Refused, Wire
 
 MAX_NAME = 120
 MAX_NOTES = 4000
@@ -36,7 +36,7 @@ class PersonView(Wire):
     id: str
     name: str
     vault: bool = False
-    notes: str | None = None
+    notes: AdminNote = None
     cover_asset_id: str | None = None
     #: Uploaded, never beside `cover_asset_id`; in the address so a new upload is refetched.
     cover_upload_id: str | None = None
@@ -76,7 +76,7 @@ class PersonView(Wire):
     keep_local: bool = False
     keep_from_swaps: bool = False
     #: On one-person routes and edit replies only; `notes` is never in it.
-    record: dict[str, Any] | None = None
+    record: ReaderRecord = None
 
 
 class PeopleList(Wire):
@@ -126,7 +126,7 @@ class PersonWrite(Wire):
 class PersonNotes(Wire):
     """Notes on their own route, so widening the card cannot leak them."""
 
-    notes: str | None = None
+    notes: AdminNote = None
 
 
 class AliasView(Wire):
@@ -185,7 +185,7 @@ class SiteView(Wire):
     site_url: str | None = None
     #: Filled only on the Site's own page.
     o_count: int = 0
-    notes: str | None = None
+    notes: AdminNote = None
     cover_asset_id: str | None = None
     #: Uploaded, never beside `cover_asset_id`; in the address so a new upload is refetched.
     cover_upload_id: str | None = None
@@ -195,7 +195,7 @@ class SiteView(Wire):
     #: The shipped logo's token, so its address names the logo and can be cached.
     icon: str | None = None
     #: On one-site routes only.
-    record: dict[str, Any] | None = None
+    record: ReaderRecord = None
     favorite: bool = False
     rating: int | None = None
     pinned: bool = False

@@ -55,8 +55,11 @@ ONE_STORAGE: Final = (
     "Measuring the storage your new folder is on to find the fastest way to read it."
 )
 
-#: Until a run of its kind here: a whole run keeps to `budget.WHOLE_SECONDS`; one storage, 1 to 28 s.
-RUNNING: Final = f"{WHOLE} It takes up to 5 minutes."
+#: Until a run of its kind here: a whole run about `budget.WHOLE_SECONDS`, its choosing stages off
+#: the clock (`budget.OFF_CLOCK`); one storage, 1 to 28 s.
+RUNNING: Final = (
+    f"{WHOLE} It takes about 15 minutes, longer while other programs keep this device busy."
+)
 MEASURING_STORAGE: Final = f"{ONE_STORAGE} Under a minute."
 
 #: A first folder's run measures only what its scan needs, and its files arrive after about this.
@@ -103,6 +106,17 @@ AGREED: Final = "The benchmark found your settings already suit this device."
 
 #: A run of one storage that measured it and had nothing to suggest, as on a local disk.
 STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and kept what it found."
+
+#: The short run after a press that downloads models: the passes it measures.
+TUNE: Final = "tune"
+TUNING_NEW: Final = "Measuring the new models on the GPU."
+TUNED_NEW: Final = "Sift measured the new models on the GPU."
+
+#: Finished where the readings could not tell what suits this device: nothing is moved.
+UNSURE: Final = (
+    "Sift couldn't tell for sure what suits this device, so it kept your settings. It measures "
+    "again by itself when this device is quiet."
+)
 
 #: Finished on a device measured before it was claimed, by a pressed run.
 ALREADY: Final = "This device was benchmarked already, so there was nothing to run."
@@ -421,10 +435,23 @@ class WhenQuiet:
             await self._runner.hold_whole()
 
 
+async def ask_for_tuning(
+    queue: JobQueue, names: Sequence[str], *, requested_by: str | None
+) -> str | None:
+    """Queue the short run that measures newly downloaded models on the GPU. Its id."""
+    if not names:
+        return None
+    job_id = await queue.enqueue(
+        BENCHMARK, {TUNE: list(names)}, requested_by=requested_by, max_attempts=1
+    )
+    log.info("performance.benchmark.tuning_asked", job_id=job_id, names=list(names))
+    return job_id
+
+
 async def ask_for_run(queue: JobQueue, *, requested_by: str | None) -> str | None:
     """Queue a whole run that suggests, unless a whole run is already coming. Its id, or None."""
     for payload in await queue.live_payloads(BENCHMARK):
-        if STORAGE not in payload and FIRST_PART not in payload:
+        if not {STORAGE, FIRST_PART, TUNE} & payload.keys():
             return None
     job_id = await queue.enqueue(
         BENCHMARK, {PRESSED: True}, requested_by=requested_by, max_attempts=1
@@ -535,6 +562,13 @@ async def run_benchmark(
     """Measure with the queue drained, then, for a run Sift started, set what was found through the
     one door and say so. A pressed run only suggests."""
     job_id = context.job.id
+    if context.payload.get(TUNE):
+        await context.set_note(TUNING_NEW)
+        names = [str(one) for one in context.payload.get(TUNE) or ()]
+        told = await runner.tune_new(names)
+        await context.set_progress(1.0)
+        await context.set_note(" ".join([TUNED_NEW, *told]))
+        return
     if context.payload.get(PRESSED):
         await _suggest_only(context, runner)
         return
@@ -571,10 +605,39 @@ async def run_benchmark(
     ]
     later = [WHOLE_LATER] if kind == FIRST_PART else []
     if not changes:
-        ended = " ".join([AGREED if storage is None else STORAGE_KEPT, *later])
+        measured = runner.state.measurement
+        kept = UNSURE if measured is not None and not measured.sure else AGREED
+        ended = " ".join([kept if storage is None else STORAGE_KEPT, *later])
         first.now(AutomaticRun(job_id=job_id, state="agreed", said=ended, holds=not quiet))
         await context.set_note(" ".join([ended, *drained.said()]))
         return
+    await _set(
+        context,
+        first,
+        saves,
+        notify,
+        changes,
+        storage=storage,
+        quiet=quiet,
+        later=later,
+        drained=drained,
+    )
+
+
+async def _set(
+    context: JobContext,
+    first: FirstBenchmark,
+    saves: _SavesAsSift,
+    notify: Callable[[set[str]], Awaitable[None]],
+    changes: Sequence[selftest.Recommendation],
+    *,
+    storage: str | None,
+    quiet: bool,
+    later: Sequence[str],
+    drained: Drain,
+) -> None:
+    """Set what was found through the one door, and say so on Activity and to the toasts."""
+    job_id = context.job.id
     detail = QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL
     receipt = await saves.apply_as_sift(
         {one.key: one.suggested for one in changes},
@@ -654,7 +717,7 @@ def _found(
             _fail(first, job_id, TOO_BUSY)
         share = selftest.recommend_share_reads(measurement.storages, current=current)
         return [] if share is None else [share]
-    if not found:
+    if not found and (measurement.why is None or measurement.sure):
         _fail(first, job_id, TOO_BUSY)
     return found
 

@@ -15,13 +15,14 @@ import DeviceId from '$lib/settings-ui/DeviceId.svelte';
 import SwapProgress from './SwapProgress.svelte';
 import SwapToken from './SwapToken.svelte';
 import SwapLaunch from './SwapLaunch.svelte';
+import StartSwap from './StartSwap.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../../test-setup';
 
 // The Start panel's settings link pulls the settings store in, which reads the settings once.
 noServerAt('/api/settings');
 // Send and receive's folder chooser reads the library's folders and the download settings.
-noServerAt('/api/library/folders', '/api/site-options');
+noServerAt('/api/library/folders', '/api/site-options', '/api/search/saved');
 import type { OfferScreen as Screen, PersonRow, SwapSession } from './swap';
 
 const api = vi.hoisted(() => ({
@@ -113,6 +114,7 @@ function screen(over: Partial<Screen> = {}): Screen {
 function session(over: Partial<SwapSession> = {}): SwapSession {
 	return {
 		two_way: false,
+		only: null,
 		answered: false,
 		sending: null,
 		receiving: null,
@@ -238,6 +240,10 @@ describe('the offer', () => {
 			}),
 			ontake: () => undefined
 		});
+		// Said before it is opened: the answer tells them which of these are here.
+		expect(where.textContent).toContain(
+			"Their Sift can tell which of these you already have: those aren't asked for."
+		);
 		press(where, 'Show the 2 you have');
 		expect(where.textContent).toContain('You have this one');
 		expect(where.textContent).toContain('You have one that looks the same');
@@ -276,7 +282,14 @@ describe('the offer', () => {
 
 describe('what a swap carries, as a size', () => {
 	it('the offer says everything offered, and what taking these would bring as people are skipped', async () => {
-		api.weighAnswer.mockResolvedValue({ files: 32, bytes: 5_000_000_000 });
+		// Weighed always, the whole offer too, for its room: here the whole does not fit and
+		// the answer without the second person does.
+		const room = (fits: boolean) => ({ fits, needed: 1_000_000, free: 2_000_000, folder: 'Inbox' });
+		api.weighAnswer.mockImplementation(async (_id: string, skipped: number[]) =>
+			skipped.length
+				? { files: 32, bytes: 5_000_000_000, room: room(true) }
+				: { files: 70, bytes: 11_000_000_000, room: room(false) }
+		);
 		const where = draw(OfferScreen, {
 			screen: screen({ offered_files: 72, offered_bytes: 11_400_000_000 }),
 			sessionId: 'S1',
@@ -284,15 +297,25 @@ describe('what a swap carries, as a size', () => {
 		});
 		expect(where.textContent).toContain('They offered 72 files, 11 GB.');
 		expect(where.textContent).toContain('You would receive 70 files, 11 GB.');
-		expect(api.weighAnswer).not.toHaveBeenCalled();
+		expect(api.weighAnswer).toHaveBeenCalledWith('S1', []);
+		const takeThese = () =>
+			[...where.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Take these');
+		await vi.waitFor(() =>
+			expect(where.textContent).toContain(
+				'There isn\'t enough free space on the disk the folder "Inbox" is on for these files: 1.0 MB needed, 2.0 MB free. Take fewer, or free some space.'
+			)
+		);
+		expect(takeThese()?.disabled).toBe(true);
 
 		press(where, 'Skip', 1);
 		await vi.waitFor(() =>
 			expect(where.textContent).toContain('You would receive 32 files, 5.0 GB.')
 		);
 		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [1]);
-		press(where, 'Take', 1);
-		expect(where.textContent).toContain('You would receive 70 files, 11 GB.');
+		expect(where.textContent).toContain(
+			'There\'s room on the disk the folder "Inbox" is on: 1.0 MB needed, 2.0 MB free.'
+		);
+		expect(takeThese()?.disabled).toBe(false);
 	});
 
 	it('the sender sees what the picks add up to, asked again as they change', async () => {
@@ -325,7 +348,7 @@ describe('what a swap carries, as a size', () => {
 		const where = draw(SwapLaunch, {
 			chosen: [{ kind: 'person', id: 'p1' }],
 			onstarted: started,
-			both: true
+			way: 'exchange'
 		});
 		expect(where.textContent).toContain('Put received files in');
 		press(where, 'Start');
@@ -352,7 +375,7 @@ describe('what a swap carries, as a size', () => {
 			expect(start()?.disabled).toBe(true);
 			unmount(shown!);
 
-			const both = draw(SwapLaunch, { chosen, onstarted: () => {}, both: true });
+			const both = draw(SwapLaunch, { chosen, onstarted: () => {}, way: 'exchange' });
 			await vi.advanceTimersByTimeAsync(300);
 			flushSync();
 			expect(both.textContent).toContain(
@@ -369,12 +392,44 @@ describe('what a swap carries, as a size', () => {
 
 	it('says exchange in every word under the Exchange door, and the drawer heading follows', async () => {
 		api.swapTunnels.mockResolvedValue([]);
-		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {}, both: true });
+		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {}, way: 'exchange' });
 		await tick();
 		await tick();
 		flushSync();
 		expect(where.textContent).toContain('An exchange goes through one of your tunnels');
 		expect(where.textContent).not.toMatch(/\bswap\b/i);
+	});
+
+	it('Receive offers nothing: no picks, no weight, no stash-box ids, and a folder for theirs', async () => {
+		api.swapTunnels.mockResolvedValue([{ id: 't1', name: 'Home', can_host: true }]);
+		const started = vi.fn();
+		const where = draw(SwapLaunch, { chosen: [], onstarted: started, way: 'receive' });
+		await new Promise((done) => setTimeout(done, 350));
+		expect(where.textContent).toContain('Put received files in');
+		expect(where.textContent).not.toContain('Share stash-box ids');
+		expect(api.weighPicks).not.toHaveBeenCalled();
+		press(where, 'Start');
+		await tick();
+		expect(where.textContent).not.toContain('Choose what to offer first.');
+		expect(where.textContent).toContain('Choose a folder to put received files in.');
+		expect(started).not.toHaveBeenCalled();
+	});
+
+	it('Start offers Send, Receive and Exchange, and Receive asks for nothing to offer', async () => {
+		api.swapTunnels.mockResolvedValue([{ id: 't1', name: 'Home', can_host: true }]);
+		const where = draw(StartSwap, {});
+		const ways = [...where.querySelectorAll('[role="radio"]')].map((one) =>
+			one.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(ways.map((one) => one?.split(' ')[0])).toEqual(['Send', 'Receive', 'Exchange']);
+		expect(where.textContent).toContain('Choose people');
+		const receive = [...where.querySelectorAll<HTMLElement>('[role="radio"]')][1];
+		receive.click();
+		flushSync();
+		await tick();
+		expect(where.textContent).not.toContain('Choose people');
+		expect(where.textContent).toContain('Put received files in');
+		expect(where.textContent).toContain('Start the swap');
 	});
 
 	it('nothing picked says nothing and asks nothing', async () => {
@@ -387,6 +442,37 @@ describe('what a swap carries, as a size', () => {
 });
 
 describe('the progress', () => {
+	it('one way from the guest, draws only the way this side has, and says swap', () => {
+		const where = draw(SwapProgress, {
+			session: session({
+				state: 'transferring',
+				role: 'host',
+				two_way: true,
+				only: 'receive',
+				answered: true,
+				sending: null,
+				receiving: {
+					offered_files: 9,
+					wanted_files: 3,
+					files: 1,
+					bytes: 10,
+					wanted_bytes: 30,
+					rate_bps: null,
+					moving: true,
+					received_files: 1,
+					streams: 1,
+					done: false
+				}
+			} as Partial<SwapSession>),
+			onend: () => {}
+		});
+		const text = where.textContent ?? '';
+		expect(text).toContain('Receive');
+		expect(text).not.toContain('Send');
+		expect(text).not.toContain('Waiting for them to choose what to take');
+		expect(text).toContain('End the swap');
+	});
+
 	it('both ways, draws what is sent and what is received, each with its size, and one estimate', () => {
 		const where = draw(SwapProgress, {
 			session: session({

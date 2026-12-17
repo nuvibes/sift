@@ -21,7 +21,20 @@ import { collections } from '$lib/library/collections.svelte';
 import { people, sites } from '$lib/people/people.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
+import { addedToFilter, type FilterField } from '$lib/search/add-to-filter';
+import { filesWallSearch } from '$lib/shell/navigation.svelte';
 import type { EntityVerbHandlers } from './verbs';
+
+/**
+ * The Files filter each kind is added to. A file can carry several of every one of them, Sites
+ * included (one per Username it is filed under), so each offers "all of them".
+ */
+const FILTERED_AS: Partial<Record<EntityKind, FilterField>> = {
+	person: 'people',
+	tag: 'tags',
+	site: 'sites',
+	collection: 'collections'
+};
 
 /** The word one of these kinds is spelled with in an address. */
 type WallWord = 'people' | 'sites' | 'tags' | 'collections' | 'photo-sets' | 'songs';
@@ -150,7 +163,7 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 				: count === 1
 					? '1 picture'
 					: `${counted(count)} pictures`;
-			return `The ${many} stay exactly where they are on disk. Only the grouping goes.`;
+			return `The ${many} stay exactly where they are on disk. Only the grouping goes, and that can't be undone.`;
 		}
 	},
 	/* A song: shared, restricted and hidden like the rest; no tags or stash-box; it merges. */
@@ -368,6 +381,13 @@ export class WallVerbs {
 				}
 			};
 		}
+		const field = FILTERED_AS[this.#around.kind()];
+		if (field) {
+			handlers.filter = {
+				add: (ids, all) => void this.addToFilter(field, ids, all),
+				several: true
+			};
+		}
 		if (facts.mergeable) handlers.merge = (ids) => this.askToMerge(ids);
 		if (this.#around.pins) handlers.pin = (ids, wanted) => void this.pinAll(ids, wanted);
 		return handlers;
@@ -383,6 +403,13 @@ export class WallVerbs {
 	}
 
 	// --- the flows ----------------------------------------------------------------------------
+
+	/** Onto the Files wall's filter by name, beside what already filters it, and there. */
+	async addToFilter(field: FilterField, ids: string[], all: boolean): Promise<void> {
+		const names = this.rowsFor(ids).map((row) => row.name);
+		if (names.length === 0) return;
+		await goto(addedToFilter(filesWallSearch(), field, names, all));
+	}
 
 	askToRename(ids: string[]): void {
 		const row = this.rowsFor(ids)[0];

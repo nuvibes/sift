@@ -303,14 +303,13 @@
 			event.stopPropagation();
 			return;
 		}
-		if (event.key !== 'Escape') return;
+		if (event.key !== 'Escape' || address.state.asset) return;
 		if (gesture.escaped(event)) event.stopPropagation();
 	}
 
-	/* The file each picked row belongs to, for rows beyond the loaded page: on a wall of moments a
-	   whole-query pick would otherwise send mark ids to routes that take file ids. A plain `let`,
-	   filled before the pick that moves the screen. See `picked`. */
-	let filesBeyond = new Map<string, string>();
+	/* The rows a whole-query pick reached beyond the page, for their files (a wall of moments sends
+	   file ids, never mark ids) and their media (Play). Filled before the pick moves the screen. */
+	let filesBeyond = new Map<string, GridItem>();
 
 	/* Pick every file the question matches, not just the loaded page, without moving the wall.
 	 * Through `pickWholeQuery`, so every reader knows the pick reaches past the screen. A failure
@@ -318,7 +317,7 @@
 	async function pickTheWholeQuery(): Promise<void> {
 		try {
 			const rows = await grid.everyRow(order.fullQuery);
-			filesBeyond = new Map(rows.map((each) => [each.id, fileOf(each)]));
+			filesBeyond = new Map(rows.map((each) => [each.id, each]));
 			selection.pickWholeQuery(rows.map((each) => each.id));
 		} catch {
 			toasts.show("Sift couldn't read the whole list, so nothing was picked", {
@@ -548,7 +547,7 @@
 			/* Off the page where it can, off the whole-query read where it cannot. */
 			const file = known
 				? fileOf(known)
-				: ((selection.beyondScreen ? filesBeyond.get(row) : undefined) ?? row);
+				: ((selection.beyondScreen ? filesBeyond.get(row) : undefined)?.asset_id ?? row);
 			if (!files.includes(file)) files.push(file);
 		}
 		return files;
@@ -580,6 +579,7 @@
 	items={grid.items}
 	{showingHidden}
 	{pinnable}
+	mediaOf={(file) => [...filesBeyond.values()].find((one) => fileOf(one) === file)?.media_type}
 	around={{
 		lookup: (id) => rowFor(id),
 		selection,

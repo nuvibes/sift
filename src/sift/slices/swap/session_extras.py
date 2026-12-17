@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
@@ -49,15 +52,6 @@ from sift.slices.swap.handshake import (
 )
 from sift.slices.swap.handshake import (
     WRONG_DEVICE as WRONG_DEVICE,
-)
-from sift.slices.swap.handshake import (
-    code_of as code_of,
-)
-from sift.slices.swap.handshake import (
-    hello as hello,
-)
-from sift.slices.swap.handshake import (
-    read_hello as read_hello,
 )
 from sift.slices.swap.live import (
     Ladder as Ladder,
@@ -192,3 +186,8 @@ def sending_extras(
     )
     now = next(reversed(sending.outgoing), None) if sending.outgoing else None
     return rows_now, crossing_now(offer, groups.of_file, now)
+
+
+def running(tasks: Iterable[asyncio.Task[Any]]) -> int:
+    """How many of a direction's streams are carrying now."""
+    return sum(1 for task in tasks if not task.done())

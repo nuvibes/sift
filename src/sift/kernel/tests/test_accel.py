@@ -693,3 +693,68 @@ def test_a_refused_certificate_fails_the_download_for_good() -> None:
     refused = accel.refused_for_good(Untrusted("refused"))
     assert issubclass(refused, AccelError) and issubclass(refused, JobFailedPermanently)
     assert accel.refused_for_good(FetchFailed("dropped")) is AccelError
+
+
+# --- the AMD runtime ---------------------------------------------------------------------------
+
+
+def test_a_package_with_no_checked_digest_is_never_fetched(settings: Settings) -> None:
+    """The AMD build's digest is filled in from the index's own listing; until it is, nothing is
+    fetched, rather than a package nobody has checked."""
+    from sift.kernel.ml import dml
+
+    unchecked = Wheel("unchecked", "1.0", "https://example.invalid/unchecked.whl", "", 0)
+    with pytest.raises(AccelError, match="no checked digest"):
+        asyncio.run(accel.install_set(settings.models_dir / "x", (unchecked,), pin="x"))
+    assert not (settings.models_dir / "x").exists()
+    assert dml.pinned() is all(accel._pinned(one) for one in dml.WHEELS)
+
+
+async def test_the_amd_build_installs_beside_the_nvidia_one_and_goes_first_alone(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its own folder under the same corner, its own pin; `enable` puts it first on the path and
+    hands its library folder to Windows once."""
+    from sift.kernel.ml import dml
+
+    wheel, payload = a_wheel("onnxruntime-directml", {"onnxruntime/capi/DirectML.dll": b"x"})
+    monkeypatch.setattr(dml, "WHEELS", (wheel,))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    added: list[str] = []
+    monkeypatch.setattr(accel, "_dll_added", set())
+    monkeypatch.setattr(accel, "_CAN_ADD_DLL_DIRECTORY", True)
+    monkeypatch.setattr(os, "add_dll_directory", added.append, raising=False)
+
+    assert dml.enable(settings) is False
+    assert dml.pinned() is True
+    assert await dml.install(settings, session_factory=lambda: FakeIndex({wheel.url: payload}))
+    assert dml.installed(settings)
+    assert dml.directory(settings).parent == accel.directory(settings).parent
+    assert dml.enable(settings) is True
+    assert dml.enable(settings) is True
+    assert sys.path[0] == str(dml.directory(settings))
+    assert len(added) == 1
+
+    dml.remove(settings)
+    assert not dml.installed(settings)
+
+
+async def test_the_amd_card_is_proved_on_its_own_adapter(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.ml import dml
+
+    asked: list[list[str]] = []
+
+    async def run(argv: list[str], **_kwargs: object) -> object:
+        asked.append(argv)
+        return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(accel, "run_once", run)
+    assert await dml.works(settings, 1) == "The GPU runtime is not installed."
+    root = dml.directory(settings)
+    root.mkdir(parents=True)
+    (root / "ready.json").write_text("{}", encoding="utf-8")
+    assert "can't see an AMD GPU" in str(await dml.works(settings, None))
+    assert await dml.works(settings, 2) is None
+    assert asked[0][-1] == "2"
