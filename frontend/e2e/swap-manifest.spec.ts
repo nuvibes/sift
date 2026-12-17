@@ -177,7 +177,9 @@ test.describe('the swap as the Manifest', () => {
 		await page.getByRole('button', { name: 'They match' }).click();
 		const list = page.getByRole('list', { name: 'What they offered' });
 		await expect(list).toContainText('203 \u2192 612');
-		await expect(page.getByText(/32 the very same files and 171 that look the same/)).toBeVisible();
+		await expect(
+			page.getByText(/already have 32 of these, the very same files.*171 look like files you have/)
+		).toBeVisible();
 		await page.getByRole('checkbox', { name: /^Take Bryn/ }).click();
 		await page.getByRole('checkbox', { name: 'Take Northlight Media' }).click();
 		await page.getByRole('button', { name: 'Take 409 files' }).click();

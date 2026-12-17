@@ -153,7 +153,7 @@ test('the account is a settings section, and signing out is on the page it goes 
 
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await page.getByRole('button', { name: 'Profile' }).click();
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 	await expect(page.getByText('e2e-admin', { exact: true })).toBeVisible();
 });
 

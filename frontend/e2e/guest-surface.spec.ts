@@ -42,8 +42,9 @@ let made = false;
 
 /** Make the guest once per run: a second create is refused and stops the setup. */
 async function ensureGuest(page: Page): Promise<void> {
-	if (made) return;
+	// Signed in for every test, the guest made once: each test has a page of its own.
 	await signInAsAdmin(page);
+	if (made) return;
 	await page.goto('/settings/users');
 	if ((await page.getByText(GUEST).count()) === 0) {
 		await page.getByLabel('Username').fill(GUEST);
@@ -226,7 +227,7 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 		// The PIN, on Profile beside the password.
 		await guest.goto('/settings/profile');
 		await expect(guest.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
-		await expect(guest.getByLabel('Your password')).toBeVisible();
+		await expect(guest.getByLabel('Your password').first()).toBeVisible();
 	} finally {
 		await guestsMayChange(false);
 		await theirs.close();

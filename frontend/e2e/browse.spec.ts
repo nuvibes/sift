@@ -248,6 +248,9 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
+	// A new install offers the models above the wall, which leaves it less room to measure.
+	const later = page.getByRole('button', { name: 'Not now', exact: true });
+	if (await later.isVisible()) await later.click();
 
 	/* Settled when two readings agree: the wall re-measures after the window is resized. */
 	await expect
