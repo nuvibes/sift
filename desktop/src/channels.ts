@@ -97,3 +97,9 @@ export const FORGET_MODE = 'sift:forgetMode';
 
 /* Close Sift and open it again, nothing more. Not offered to another computer (`REMOTE_VERBS`). */
 export const RESTART_APP = 'sift:restartApp';
+export const SHOW_FILE = 'sift:showFile';
+
+/* Never offered to another computer (signing.ts). */
+export const GET_SIGNING = 'sift:smbSigning';
+export const SET_SIGNING = 'sift:setSmbSigning';
+export const KEEP_SIGNING_OFF = 'sift:keepSmbSigningOff';

@@ -540,6 +540,10 @@ class AuthService(ManagedUsers):
         """Whether the password was given on this session in the last few minutes."""
         return 0 <= self._now() - session.proved_at < PROVED_SECONDS
 
+    def proved_ago(self, session: ResolvedSession) -> int:
+        """Seconds since the password was last given on this session, by this server's clock."""
+        return self._now() - session.proved_at
+
     async def password_given(self, user_id: str, password: str) -> None:
         """Check the password given again, proving nothing yet; InvalidCredentials."""
         await self._password_again(user_id, password)

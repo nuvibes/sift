@@ -19,6 +19,7 @@ import contextlib
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import weakref
 from collections.abc import Iterator, Mapping, Sequence
@@ -40,6 +41,10 @@ MEDIUM_LABEL = "S:(ML;;NW;;;ME)"
 
 _SE_FILE_OBJECT = 1
 _LABEL_SECURITY_INFORMATION = 0x10
+_DACL_SECURITY_INFORMATION = 0x4
+_UNPROTECTED_DACL_SECURITY_INFORMATION = 0x20000000
+#: A list of rights with no entries of its own: given unprotected, a file takes its folder's.
+_NO_RIGHTS_OF_ITS_OWN = "D:"
 _SDDL_REVISION = 1
 _DISABLE_MAX_PRIVILEGE = 0x1
 _LUA_TOKEN = 0x4
@@ -110,6 +115,7 @@ def _signatures(ctypes: Any, w: Any) -> dict[str, dict[str, tuple[list[Any], Any
             "CreateProcessAsUserW": ([h, w.LPCWSTR, w.LPWSTR, p, p, ok, d, p, w.LPCWSTR, p, p], ok),
             "ConvertStringSecurityDescriptorToSecurityDescriptorW": ([w.LPCWSTR, d, ref(p), p], ok),
             "GetSecurityDescriptorSacl": ([p, ref(ok), ref(p), ref(ok)], ok),
+            "GetSecurityDescriptorDacl": ([p, ref(ok), ref(p), ref(ok)], ok),
             "SetNamedSecurityInfoW": ([w.LPWSTR, ctypes.c_int, d, p, p, p, p], d),
         },
     }
@@ -429,6 +435,22 @@ def confining(wanted: bool = True) -> Iterator[None]:
 def set_label(path: Path, sddl: str) -> bool:
     """Give `path` the integrity label `sddl` says; False where its volume keeps none (a share,
     a FAT drive) or it is not Sift's to label."""
+    return _set_security(path, sddl, _LABEL_SECURITY_INFORMATION)
+
+
+def inherit_rights(path: Path) -> bool:
+    """Give `path` the rights its folder hands down and none of its own, as a file made there
+    has; False where that cannot be done."""
+    return _set_security(
+        path,
+        _NO_RIGHTS_OF_ITS_OWN,
+        _DACL_SECURITY_INFORMATION | _UNPROTECTED_DACL_SECURITY_INFORMATION,
+    )
+
+
+def _set_security(path: Path, sddl: str, information: int) -> bool:
+    """Set the part of `path`'s security `information` names (its label, or its rights) to what
+    `sddl` describes."""
     if _api() is None:
         return False
     import ctypes
@@ -441,15 +463,18 @@ def set_label(path: Path, sddl: str) -> bool:
     ):
         return False
     try:
+        rights = information & _DACL_SECURITY_INFORMATION
+        read = adv.GetSecurityDescriptorDacl if rights else adv.GetSecurityDescriptorSacl
         present, defaulted = w.BOOL(), w.BOOL()
-        sacl = ctypes.c_void_p()
-        if not adv.GetSecurityDescriptorSacl(
-            described, ctypes.byref(present), ctypes.byref(sacl), ctypes.byref(defaulted)
+        listed = ctypes.c_void_p()
+        if not read(
+            described, ctypes.byref(present), ctypes.byref(listed), ctypes.byref(defaulted)
         ):
             return False
         named = ctypes.create_unicode_buffer(str(path))
+        dacl, sacl = (listed, None) if rights else (None, listed)
         status = adv.SetNamedSecurityInfoW(
-            named, _SE_FILE_OBJECT, _LABEL_SECURITY_INFORMATION, None, None, None, sacl
+            named, _SE_FILE_OBJECT, information, None, None, dacl, sacl
         )
         return bool(status == 0)
     finally:
@@ -466,6 +491,39 @@ class Opened:
     folders: list[Path] = field(default_factory=list)
     #: Whether an output was already there, which ffmpeg is then left to refuse as before.
     found: bool = False
+    #: Outputs written in a folder of Sift's own beside them, and moved into place after: where
+    #: an output's own folder lets Sift change its files but not label them. Staged, then real.
+    staged: list[tuple[Path, Path]] = field(default_factory=list)
+    #: Those folders, taken away once the tool has ended.
+    stages: list[Path] = field(default_factory=list)
+    #: The tool's argument for each staged output, for the one it writes instead.
+    instead: dict[Path, Path] = field(default_factory=dict)
+
+
+#: The name a folder an output is staged in begins with.
+STAGE_PREFIX = ".sift-out-"
+
+
+def _stage(opened: Opened, path: Path) -> bool:
+    """Write `path` (a file, or a numbered sequence) in a folder Sift makes beside it, whose rights
+    are its own, so the folder can be labelled where `path`'s cannot. False where it cannot."""
+    try:
+        stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=path.parent))
+    except OSError:
+        return False
+    if not set_label(stage, LOW_LABEL):
+        with contextlib.suppress(OSError):
+            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        return False
+    opened.stages.append(stage)
+    opened.instead[path] = stage / path.name
+    if "%" not in path.name:
+        # The folder is new and Sift's alone, so the file cannot be there already.
+        (stage / path.name).touch(exist_ok=False)
+        opened.staged.append((stage / path.name, path))
+    else:
+        opened.staged.append((stage, path.parent))
+    return True
 
 
 def is_remote(path: Path) -> bool:
@@ -489,8 +547,7 @@ def open_outputs(paths: Sequence[Path]) -> Opened:
         if path.is_dir() or not path.parent.is_dir():
             continue
         if "%" in path.name:
-            if path.parent not in opened.folders and set_label(path.parent, LOW_LABEL):
-                opened.folders.append(path.parent)
+            _open_sequence(opened, path)
             continue
         if path.exists():
             opened.found = True
@@ -503,11 +560,57 @@ def open_outputs(paths: Sequence[Path]) -> Opened:
             opened.made.append(path)
         if set_label(path, LOW_LABEL):
             opened.labelled.append(path)
+        elif not _stage(opened, path):
+            _count(UNLABELLED)
     return opened
 
 
+def _open_sequence(opened: Opened, path: Path) -> None:
+    """Open the folder a numbered sequence is written in, or stage it where it cannot be."""
+    if path.parent in opened.folders or path in opened.instead:
+        return
+    if set_label(path.parent, LOW_LABEL):
+        opened.folders.append(path.parent)
+    elif not _stage(opened, path):
+        _count(UNLABELLED)
+
+
+def _as_made_there(path: Path) -> None:
+    """A moved output takes the rights of the folder it is now in, not the staging folder's: in a
+    folder several people share, it stays open to them. Where it cannot, it is kept, counted."""
+    if not inherit_rights(path):
+        _count(UNINHERITED)
+
+
+def _moved(opened: Opened) -> None:
+    """Move what the tool wrote in a staging folder into place, each file replaced whole, and
+    take the folders away."""
+    for staged, real in opened.staged:
+        if staged.is_dir():
+            with contextlib.suppress(OSError):
+                for written in sorted(staged.iterdir()):
+                    set_label(written, MEDIUM_LABEL)
+                    # nosemgrep: sift-no-file-removal-outside-delete-trash (Sift's own output)
+                    os.replace(written, real / written.name)
+                    _as_made_there(real / written.name)
+            continue
+        with contextlib.suppress(OSError):
+            if staged.stat().st_size > 0:
+                set_label(staged, MEDIUM_LABEL)
+                os.replace(staged, real)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                _as_made_there(real)
+    for stage in opened.stages:
+        with contextlib.suppress(OSError):
+            for left in stage.iterdir():
+                # An empty file Sift made in its own staging folder, or one the tool left there.
+                left.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
 def close_outputs(opened: Opened) -> None:
-    """Give each output back its ordinary label, and take away any the tool left empty."""
+    """Give each output back its ordinary label, move a staged one into place, and take away any
+    the tool left empty."""
+    _moved(opened)
     for folder in opened.folders:
         set_label(folder, MEDIUM_LABEL)
         with contextlib.suppress(OSError):
@@ -558,16 +661,42 @@ def prepare(
         _count(SHARE)
         return chosen, False, None
     opened = open_outputs(chosen.writes)
-    command = chosen.argv
+    command = _instead(chosen.argv, opened)
     # Made a moment ago, so ffmpeg must be told it may write over them; never a file it found.
     if decoder(command) == FFMPEG and opened.made and not opened.found and "-y" not in command:
         command = [command[0], "-y", *command[1:]]
     return replace(chosen, argv=command), True, opened
 
 
+def _instead(argv: Sequence[str], opened: Opened) -> list[str]:
+    """`argv` writing each staged output in its staging folder. An output the arguments do not
+    name as such is not staged after all: it is written as before, and counted."""
+    named = {Path(part) for part in argv[1:]}
+    for path in [one for one in opened.instead if one not in named]:
+        stage = opened.instead.pop(path).parent
+        opened.staged[:] = [
+            pair for pair in opened.staged if stage not in (pair[0], pair[0].parent)
+        ]
+        with contextlib.suppress(OSError):
+            for left in stage.iterdir():
+                left.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        opened.stages.remove(stage)
+        _count(UNLABELLED)
+    if not opened.instead:
+        return list(argv)
+    return [argv[0], *(str(opened.instead.get(Path(part), part)) for part in argv[1:])]
+
+
 #: Why a run lost its confinement: no confined start can be made here, or an output on a share.
+#: Or an output whose folder lets Sift change files but not label them, and no folder beside it
+#: could be made that does: such a run is confined as before, and its writes may be refused.
 UNAVAILABLE = "unavailable"
 SHARE = "share"
+UNLABELLED = "unlabelled"
+#: Not a lost confinement: a staged output moved into place that kept the staging folder's
+#: rights, because its own folder's could not be given to it.
+UNINHERITED = "uninherited"
 
 
 def _count(why: str) -> None:
@@ -630,11 +759,15 @@ __all__ = [
     "LOW_LABEL",
     "MEDIUM_LABEL",
     "SHARE",
+    "STAGE_PREFIX",
     "UNAVAILABLE",
+    "UNINHERITED",
+    "UNLABELLED",
     "Opened",
     "available",
     "close_outputs",
     "confining",
+    "inherit_rights",
     "is_remote",
     "launched",
     "launching",

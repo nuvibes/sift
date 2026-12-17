@@ -370,3 +370,63 @@ async def test_the_weight_of_an_answer_is_asked_of_its_own_session_and_refused_b
     ((one, taken),) = asked
     assert (one, taken.skipped, taken.unticked) == (session_id, {1}, {"key-a"})
     await client.post(f"/api/swap/sessions/{session_id}/end")
+
+
+async def _met(sessions: Any, session_id: str, at: int, **row: Any) -> None:
+    """A swap with DEVICE-ONE, ended."""
+    await sessions.store.create(session_id, started_at=at, started_by="admin", **row)
+    await sessions.store.move(session_id, "connected", peer_device="DEVICE-ONE")
+    await sessions.store.end(session_id, state="done", reason="done", now=at + 1)
+
+
+async def test_swap_again_starts_from_the_last_swap_with_that_device_and_only_for_it(
+    world: Any,
+) -> None:
+    """The way and the offer of the newest swap with the device, a guest's way turned round; never
+    the files picked. The start names the device and its name, and a device not in the list (never
+    met, or forgotten) has no Swap again."""
+    client, sessions, _hoster, _route = world
+    person = [{"kind": "person", "id": "p1"}]
+    one_file = [{"kind": "asset", "id": "a1"}]
+    await sessions.store.remember_partner("DEVICE-ONE", "H1", 1)
+    await client.put("/api/swap/partners/DEVICE-ONE", json={"name": "Hollis"})
+    rows: list[tuple[str, dict[str, Any], str]] = [
+        ("H1", {"role": "host", "chosen": person + one_file, "tunnel_id": "tunnel-host"}, "send"),
+        ("H2", {"role": "host", "two_way": True, "dest_folder_id": "folder"}, "exchange"),
+        ("H3", {"role": "host", "two_way": True, "only": "receive"}, "receive"),
+        ("G1", {"role": "guest", "tunnel_id": "direct"}, "receive"),
+        ("G2", {"role": "guest", "two_way": True}, "exchange"),
+        ("G3", {"role": "guest", "two_way": True, "only": "send"}, "send"),
+    ]
+    for at, (session_id, row, way) in enumerate(rows, start=10):
+        await _met(sessions, session_id, at * 10, **row)
+        again = (await client.get("/api/swap/partners/DEVICE-ONE/again")).json()
+        assert again["way"] == way, session_id
+        assert again["name"] == "Hollis"
+        if session_id == "H1":
+            assert (again["chosen"], again["tunnel_id"]) == (person, "tunnel-host")
+        if session_id.startswith("G"):
+            assert (again["chosen"], again["tunnel_id"]) == ([], None)
+
+    body = {"chosen": person, "tunnel_id": "tunnel-host"}
+    refused = await client.post("/api/swap/start", json={**body, "for_device": "NOBODY"})
+    assert refused.status_code == 404
+    assert not sessions.any_live()
+    started = await client.post("/api/swap/start", json={**body, "for_device": "DEVICE-ONE"})
+    assert started.status_code == 200, started.text
+    answer = started.json()
+    assert (answer["for_device"], answer["for_name"]) == ("DEVICE-ONE", "Hollis")
+    live = sessions.live(answer["session_id"])
+    assert live is not None and live.for_device == "DEVICE-ONE"
+    view = (await client.get(f"/api/swap/sessions/{answer['session_id']}")).json()
+    assert (view["for_device"], view["for_name"]) == ("DEVICE-ONE", "Hollis")
+    await client.post(f"/api/swap/sessions/{answer['session_id']}/end")
+    plain = (await client.post("/api/swap/start", json=body)).json()
+    assert (plain["for_device"], plain["for_name"]) == (None, None)
+    await client.post(f"/api/swap/sessions/{plain['session_id']}/end")
+
+    assert (await client.delete("/api/swap/partners/DEVICE-ONE")).status_code == 204
+    assert (await client.get("/api/swap/partners/DEVICE-ONE/again")).status_code == 404
+    gone = await client.post("/api/swap/start", json={**body, "for_device": "DEVICE-ONE"})
+    assert gone.status_code == 404
+    assert (await client.get("/api/swap/partners/NOBODY/again")).status_code == 404

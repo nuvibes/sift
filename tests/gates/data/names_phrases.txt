@@ -545,3 +545,7 @@ Programs Sift
 Whether Hidden
 The Accurate
 With Automatic
+The Huffman
+Undo Sift
+Ask Sift
+Runs Windows

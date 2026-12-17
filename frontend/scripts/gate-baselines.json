@@ -58,7 +58,7 @@
 		"box": 51,
 		"inline-style": 0,
 		"unframed-routes": 0,
-		"literal-size": 201
+		"literal-size": 200
 	},
 	"one-time-format": {
 		"written": 0
@@ -134,7 +134,6 @@
 			"lib/entity/enrichment.svelte.ts": 1,
 			"lib/grid/verbs.ts": 2,
 			"lib/library/FolderPicker.svelte": 1,
-			"lib/library/LibraryScreen.svelte": 2,
 			"lib/settings-ui/NetworkSharing.svelte": 2,
 			"routes/browse/+page.svelte": 5,
 			"routes/collections/[id]/+page.svelte": 2,

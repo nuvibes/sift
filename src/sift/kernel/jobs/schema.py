@@ -14,7 +14,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.migrations import column_exists
 
 COMPONENT = "jobs"
-VERSION = 22
+VERSION = 23
 
 # The state list is repeated in `JobState`, since a CHECK takes no placeholder; a test holds the two
 # in step. `paused` is a state, not a flag, so nothing that asks of the state can claim it.
@@ -68,7 +68,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   -- the insert (`JobQueue.enqueue` copies the parent's) and never moved, so a family's steps are
   -- read through `ix_jobs_family` rather than a recursive walk of the tree.
   root_id      TEXT,
-  to_read      TEXT
+  to_read      TEXT,
+  -- The storage this job gave way on (`lanes.GaveWay`): its lane was full at the job's first read.
+  -- NULL for every job that never did, which the claim takes as it always has. Version 23.
+  storage      TEXT
 )
 """
 
@@ -347,6 +350,35 @@ async def _to_version_22(connection: Connection) -> None:
     await connection.execute(_CREATE_HOLDS)
 
 
+#: Jobs version 23: the storage a job gave way on, and the claim's seeks by it. The claim's heads
+#: leave those rows out, so a storage's waiting rows are passed over in one seek while its lane is
+#: full rather than read through; `ix_jobs_given_way` is the seek per storage, type and timing once
+#: the lane has a place again.
+_CLAIM_HEADS = (
+    "CREATE INDEX IF NOT EXISTS ix_jobs_claim_heads ON jobs(type, timing, priority, id)"
+    " WHERE state = 'queued' AND run_after IS NULL AND storage IS NULL"
+)
+_GIVEN_WAY_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_jobs_given_way ON jobs(storage, type, timing, priority, id)"
+    " WHERE state = 'queued' AND storage IS NOT NULL"
+)
+# A family's waiting rows of one kind not yet marked, in claim order: what a give-way reads a
+# bounded stretch of, to mark the ones on the same storage (`queue_settle._WAITING_SIBLINGS`).
+_SIBLINGS_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_jobs_siblings_waiting ON jobs(parent_id, type, priority, id)"
+    " WHERE state = 'queued' AND storage IS NULL AND parent_id IS NOT NULL"
+)
+
+
+async def _to_version_23(connection: Connection) -> None:
+    if not await column_exists(connection, "jobs", "storage"):
+        await connection.execute("ALTER TABLE jobs ADD COLUMN storage TEXT")
+    await connection.execute("DROP INDEX IF EXISTS ix_jobs_claim_heads")
+    await connection.execute(_CLAIM_HEADS)
+    await connection.execute(_GIVEN_WAY_INDEX)
+    await connection.execute(_SIBLINGS_INDEX)
+
+
 #: (version, the step to it, whether a fresh table needs it too): a fresh install runs the CREATE
 #: and then every step marked so, a database behind runs every step past its version.
 _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = (
@@ -360,6 +392,7 @@ _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = 
     (20, _to_version_20, False),
     (21, _to_version_21, True),
     (22, _to_version_22, True),
+    (23, _to_version_23, True),
 )
 
 

@@ -308,7 +308,12 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		shows: [],
 		why: 'a setup step, before any library'
 	},
-	{ screen: 'routes/swap/+page.svelte', file: 'routes/swap/+page.svelte', shows: ['jobs'] },
+	{
+		screen: 'routes/swap/+page.svelte',
+		file: 'routes/swap/+page.svelte',
+		via: ['lib/components/swap/SwapAgainList.svelte'],
+		shows: ['jobs', 'settings']
+	},
 	{
 		screen: 'routes/tags/+page.svelte',
 		file: 'routes/tags/+page.svelte',
@@ -358,6 +363,16 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		file: 'lib/settings-ui/DownloadsSection.svelte',
 		via: ['lib/settings-ui/Downloads.svelte'],
 		shows: ['settings']
+	},
+	{
+		screen: 'settings/swaps',
+		file: 'lib/settings-ui/Swaps.svelte',
+		via: [
+			'lib/settings-ui/PastSwaps.svelte',
+			'lib/settings-ui/DeviceId.svelte',
+			'lib/settings-ui/SwapPartners.svelte'
+		],
+		shows: ['jobs', 'settings']
 	},
 	{ screen: 'settings/editing', file: 'lib/settings-ui/Editing.svelte', shows: ['settings'] },
 	{ screen: 'settings/playback', file: 'lib/settings-ui/Playback.svelte', shows: ['settings'] },

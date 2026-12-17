@@ -12,6 +12,7 @@ import pytest
 
 from sift.slices.performance import mixes, resources
 from sift.slices.performance.mixes import Mix, Room
+from sift.slices.performance.selftest import storage_name
 
 
 @dataclass
@@ -184,3 +185,21 @@ async def test_the_search_keeps_to_its_time() -> None:
         sleep=device.sleep,
     )
     assert found.seconds <= 100 + mixes.MIX_READING_SECONDS
+
+
+def test_only_a_step_that_could_decide_is_read() -> None:
+    """More of a kind only where what it runs on had room; less only where it was full. The
+    other steps read the same as the mix within the spread, so the search spends no time on them."""
+    mix = Mix(6, 2, reads=(("\\\\nas\\a\\", 4),))
+    share = storage_name("\\\\nas\\a\\")
+    more_tasks, fewer_tasks = Mix(7, 2, reads=mix.reads), Mix(5, 2, reads=mix.reads)
+    more_previews = Mix(6, 3, reads=mix.reads)
+    wider = Mix(6, 2, reads=(("\\\\nas\\a\\", 8),))
+    assert mixes.decisive(mix, more_tasks, full=())
+    assert not mixes.decisive(mix, fewer_tasks, full=())
+    assert mixes.decisive(mix, fewer_tasks, full=(resources.PROCESSOR,))
+    assert not mixes.decisive(mix, more_tasks, full=(resources.PROCESSOR,))
+    assert not mixes.decisive(mix, more_previews, full=(resources.CARD_ENCODER,))
+    assert mixes.decisive(mix, more_previews, full=(resources.PROCESSOR,))
+    assert mixes.decisive(mix, wider, full=(resources.PROCESSOR,))
+    assert not mixes.decisive(mix, wider, full=(share,))

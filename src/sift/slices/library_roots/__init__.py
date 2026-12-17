@@ -35,6 +35,7 @@ from sift.slices.library_roots.jobs import (
     register_handlers,
 )
 from sift.slices.library_roots.queue import QuarantineQueue, SkippedQueue
+from sift.slices.library_roots.relocation_routes import location_router
 from sift.slices.library_roots.router import router
 from sift.slices.library_roots.service import SERVICE, LibraryService
 from sift.slices.library_roots.watcher import WATCHER, LibraryWatcher
@@ -101,6 +102,9 @@ register_schedule(
     )
 )
 
+
+# Change location lives in its own module; it is served with the rest of the library.
+router.include_router(location_router)
 
 __all__ = [
     "LIBRARY_SCAN",

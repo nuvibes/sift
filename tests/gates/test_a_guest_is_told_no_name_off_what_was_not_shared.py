@@ -126,6 +126,7 @@ _ENTITY_WALLS = {
 MOVES_ANYWAY: dict[str, str] = {
     "now": "the clock",
     "server_time": "the clock",
+    "seconds_ago": "the clock: since the asker gave their own password",
 }
 
 #: Answers that move by design whoever acts, and why.

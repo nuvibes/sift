@@ -114,6 +114,7 @@ def request(media_type: str, width: int, height: int, duration_ms: int | None) -
         filters=filtergraph(width, height),
         pixel_format=PIXELS,
         frame_bytes=across * down * 3,
+        size=(across, down),
     )
 
 

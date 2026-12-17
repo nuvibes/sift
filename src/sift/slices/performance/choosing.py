@@ -8,8 +8,9 @@ amount over the seconds, the work repeated until the reading lasts at least `lea
 Higher is better.
 
 The rule: the smaller candidate wins unless a larger one is proven better, its gain past the spread
-of both. A kept choice changes only on the same proof. Where the readings cannot settle it the
-answer is "can't tell", with why.
+of both. A kept choice changes only on the same proof. A candidate that has clearly lost is not
+read again; candidates that read alike within the margin end the choice early, since which one runs
+decides nothing (`TIE`). Where the readings cannot settle it the answer is "can't tell", with why.
 """
 
 from __future__ import annotations
@@ -34,6 +35,13 @@ TOO_CLOSE = "too_close"
 """A larger candidate may be better by more than the tolerance, but not past the spread."""
 NONE_FIT = "none_fit"
 """Every candidate's work failed or was unfit."""
+TIE = "tie"
+"""The candidates still standing read within `NEAR_LEADER` of each other, so which one runs
+decides nothing worth more readings: the smallest of them, or the kept one."""
+
+#: A candidate the leader beats by more than this, past the spread of both, has clearly lost and is
+#: not read again.
+LOST = 0.10
 
 #: A figure's middle is never trusted closer than this share of itself: timer and scheduling.
 FLOOR = 0.005
@@ -232,6 +240,25 @@ def far_apart(figures: Sequence[Figure]) -> bool:
     return all(worst > FAR_APART * max(one.readings) for one in fit if one is not best)
 
 
+def tied(figures: Sequence[Figure], *, least_readings: int, kept: int | None = None) -> int | None:
+    """Where every fit candidate, each read `least_readings` times, has its middle within half
+    `NEAR_LEADER` of the best and the best's gain over it is under twice `NEAR_LEADER` past their
+    spread, the one to run: the kept one among them, else the smallest. None where it isn't a tie."""
+    fit = sorted((one for one in figures if one.unfit is None), key=lambda one: one.candidate)
+    if len(fit) < 2 or any(len(one.readings) < least_readings for one in fit):
+        return None
+    leader = max(fit, key=lambda one: one.middle)
+    for one in fit:
+        if one is leader:
+            continue
+        gain = ratio(leader, one)
+        if gain is None or gain[0] > 1 + NEAR_LEADER / 2 or gain[0] + gain[1] > 1 + 2 * NEAR_LEADER:
+            return None
+    if kept is not None and any(one.candidate == kept for one in fit):
+        return kept
+    return fit[0].candidate
+
+
 def decide(
     figures: Sequence[Figure],
     *,
@@ -428,6 +455,7 @@ async def choose(
         rounds += 1
         settled = taking.settled()
         taking.drop_unsettled()
+        state.prune()
         if out or (state.decided()[0] is not None and settled):
             break
     return state.result(rounds, started, warmups)
@@ -456,17 +484,38 @@ class _Choosing:
     earlier: bool
     focus: list[int] = field(default_factory=list)
     climbed: dict[int, float] = field(default_factory=dict)
+    lost: set[int] = field(default_factory=set)
+    """Candidates the leader clearly beats (`LOST`): not read again, never chosen."""
+
+    def length_for(self, candidate: int) -> float:
+        """How long `candidate`'s next reading lasts: `least_seconds`, or half where its readings
+        so far agree within `worth`, which a longer reading could not narrow usefully."""
+        figure = self.taking.figure(candidate)
+        if len(figure.readings) >= 2 and figure.spread < self.worth:
+            return self.least_seconds / 2
+        return self.least_seconds
 
     async def _run(self, candidate: int, began: float, timed: list[float]) -> float:
-        """The work run on `candidate` until its readings last `least_seconds`."""
+        """The work run on `candidate` until its readings last `length_for` it."""
         clock = self.taking.clock
+        least = self.length_for(candidate)
         while True:
             did = await self.work(candidate)
             amount, seconds = did if isinstance(did, tuple) else (did, None)
             timed[0] += amount
             timed[1] = clock() - began if seconds is None else timed[1] + seconds
-            if timed[1] >= self.least_seconds:
+            if timed[1] >= least:
                 return timed[0]
+
+    def prune(self) -> None:
+        """Set aside each candidate, read twice or more, that the leader beats by `LOST`."""
+        figures = [one for one in self.taking.figures(self.live()) if len(one.readings) >= 2]
+        if len(figures) < 2:
+            return
+        leader = max(figures, key=lambda one: one.middle)
+        for one in figures:
+            if one is not leader and beats(leader, one, worth=LOST):
+                self.lost.add(one.candidate)
 
     async def reading(self, candidate: int) -> float | None:
         """One good reading, or None where there was no time, or the candidate became unfit."""
@@ -521,7 +570,9 @@ class _Choosing:
 
     def live(self) -> list[int]:
         unfit = [one for one in self.ordered if one in self.taking.unfit]
-        fit = [one for one in self.ordered if not unfit or one < min(unfit)]
+        fit = [
+            one for one in self.ordered if (not unfit or one < min(unfit)) and one not in self.lost
+        ]
         return [one for one in fit if one in self.focus] if self.focus else fit
 
     def decided(self) -> tuple[int | None, str]:
@@ -530,13 +581,21 @@ class _Choosing:
         figures = self.taking.figures(self.live())
         if far_apart(figures):
             return max(figures, key=lambda one: one.middle).candidate, CLEAR
-        return decide(
+        if len(figures) == 1 and self.lost and len(figures[0].readings) >= self.min_rounds:
+            # Every other candidate clearly lost to this one.
+            return figures[0].candidate, CLEAR
+        chosen, why = decide(
             figures,
             least_readings=self.min_rounds,
             worth=self.worth,
             tolerance=self.tolerance,
             kept=self.kept,
         )
+        if chosen is None and why == TOO_CLOSE:
+            even = tied(figures, least_readings=self.min_rounds, kept=self.kept)
+            if even is not None:
+                return even, TIE
+        return chosen, why
 
     def _climbing(self, rounds: int) -> bool:
         return self.climb is not None and rounds == 0 and not self.earlier

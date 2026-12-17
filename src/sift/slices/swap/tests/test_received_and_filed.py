@@ -97,6 +97,9 @@ class _Sessions:
     def extras(self, session_id: str) -> None:
         return None
 
+    def live(self, session_id: str) -> None:
+        return None
+
     said: dict[str, tuple[int | None, str | None]] = {}  # noqa: RUF012
 
 

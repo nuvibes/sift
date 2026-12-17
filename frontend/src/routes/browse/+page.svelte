@@ -30,6 +30,7 @@
 	import AddFolder from '$lib/library/AddFolder.svelte';
 	import DownloadFolderOffer from '$lib/library/DownloadFolderOffer.svelte';
 	import ModelsOffer from '$lib/library/ModelsOffer.svelte';
+	import PerformanceHeld from '$lib/settings-ui/PerformanceHeld.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -350,7 +351,7 @@
 							? 'Nothing here yet. Add some files and they will appear.'
 							: 'Nothing has been shared with you yet.'}
 		emptyAction={held
-			? undefined
+			? benchmarkWait
 			: unread
 				? scanNow
 				: filtered
@@ -393,6 +394,11 @@
 	<div class="scan-now">
 		<AddFolder {library} {grants} {picker} scan={false} offer />
 	</div>
+{/snippet}
+
+{#snippet benchmarkWait()}
+	<!-- The held folder's wait: the benchmark's progress, and Skip. -->
+	<PerformanceHeld />
 {/snippet}
 
 {#snippet scanNow()}

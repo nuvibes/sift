@@ -53,6 +53,12 @@ class LockFailed(ConnectionError):
     """The connection could not be locked: wrong key, no key, no answer, or no handshake in time."""
 
 
+class KeyRefused(LockFailed):
+    """The host answered and the handshake failed on TLS itself, or was dropped half-way: most
+    often the key was not one it holds. What any dialler learns from a failed handshake, and
+    nothing more; a tunnel that drops in that very moment reads the same."""
+
+
 def _require_key(secret: bytes) -> bytes:
     if len(secret) != 32:
         raise ValueError("the lock's key is 32 bytes")
@@ -122,7 +128,7 @@ async def accept(
         await asyncio.wait_for(writer.start_tls(context, ssl_handshake_timeout=seconds), seconds)
     except (TimeoutError, OSError, ssl.SSLError, ConnectionError) as error:
         _close(writer)
-        raise LockFailed("the connection could not be locked") from error
+        raise LockFailed("the connection couldn't be locked") from error
     # The reader's limit is read wherever it buffers; there is no other way to change it once
     # the listener has made the reader.
     setattr(reader, "_limit", LOCKED_BUFFER)  # noqa: B010
@@ -197,12 +203,16 @@ async def dial(
         await asyncio.wait_for(
             writer.start_tls(context, server_hostname="", ssl_handshake_timeout=seconds), seconds
         )
-    except (TimeoutError, OSError, ssl.SSLError, ConnectionError) as error:
+    except (ssl.SSLError, ConnectionResetError) as error:
+        # The host answered and dropped the handshake: what a listener holding another key does.
         _close(writer)
-        raise LockFailed("the connection could not be locked") from error
+        raise KeyRefused("the connection couldn't be locked") from error
+    except (TimeoutError, OSError, ConnectionError) as error:
+        _close(writer)
+        raise LockFailed("the connection couldn't be locked") from error
     if not by_key(writer):
         _close(writer)
-        raise LockFailed("the connection could not be locked")
+        raise LockFailed("the connection couldn't be locked")
     return reader, writer
 
 

@@ -9,6 +9,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 ## Auth
 
+- `GET /api/auth/again`: Password Given When
 - `POST /api/auth/again`: Password Again
 - `GET /api/auth/codes`: Read Codes
 - `POST /api/auth/codes`: Turn Codes On
@@ -318,6 +319,12 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/library/rejections/bring-back`: Bring Back Skipped
 - `GET /api/library/roots`: List Roots
 - `POST /api/library/roots`: Add Root
+- `POST /api/library/roots/change-location`: Change Location
+- `POST /api/library/roots/change-location/check`: Check Location Change
+- `GET /api/library/roots/change-location/check/{check_id}`: Location Check
+- `DELETE /api/library/roots/change-location/check/{check_id}`: Cancel Location Check
+- `GET /api/library/roots/change-location/last`: Last Location Change
+- `POST /api/library/roots/change-location/plan`: Plan Location Change
 - `PATCH /api/library/roots/{root_id}`: Change Root
 - `DELETE /api/library/roots/{root_id}`: Remove Root
 - `POST /api/library/roots/{root_id}/moved`: Root Moved
@@ -365,6 +372,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 ## Other
 
+- `POST /api/assets/sizes`: Sizes Of Assets
+- `GET /api/assets/{asset_id}/where`: Where The File Is
 - `GET /api/library/repair`: Repair State
 - `POST /api/library/repair`: Repair
 - `GET /health`: Health
@@ -642,6 +651,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/swap/partners`: Swap Partners
 - `PUT /api/swap/partners/{device}`: Name Swap Partner
 - `DELETE /api/swap/partners/{device}`: Forget Swap Partner
+- `GET /api/swap/partners/{device}/again`: Swap Again
+- `GET /api/swap/past`: Past Swaps
 - `GET /api/swap/people/{person_id}/held-faces`: Held Faces
 - `POST /api/swap/people/{person_id}/held-faces`: Add Held Faces
 - `GET /api/swap/receipts/{session_id}`: Swap Receipt

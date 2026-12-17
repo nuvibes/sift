@@ -36,6 +36,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/photo-sets/facets"): Case(Policy.AUTHENTICATED, query={"facet": "sharing"}),
     # Only the pickers draw it, and the pickers are admin verbs.
     ("POST", "/api/assets/memberships"): Case(Policy.ADMIN, body={"asset_ids": [AN_ASSET]}),
+    # Summed over the files the asker may see, a shut vault's left out: a guest's own total.
+    ("POST", "/api/assets/sizes"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
     # The server chooses from what THAT user may see.
     ("GET", "/api/assets/random"): Case(Policy.AUTHENTICATED),
     ("GET", "/api/assets/{asset_id}"): Case(Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}),
@@ -77,6 +79,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/assets/{asset_id}/local-file"): Case(
         Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}
     ),
+    # Showing a file in its folder is an admin's: a path is a statement about the disk.
+    ("GET", "/api/assets/{asset_id}/where"): Case(Policy.ADMIN, params={"asset_id": AN_ASSET}),
     ("GET", "/api/assets/{asset_id}/outgoing"): Case(
         Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}
     ),
@@ -196,6 +200,10 @@ ROWS: dict[tuple[str, str], Case] = {
     ),
     ("GET", "/api/swap/device"): Case(Policy.ADMIN),
     ("GET", "/api/swap/partners"): Case(Policy.ADMIN),
+    ("GET", "/api/swap/past"): Case(Policy.ADMIN),
+    ("GET", "/api/swap/partners/{device}/again"): Case(
+        Policy.ADMIN, params={"device": "no-such-device"}, answers_anyway=404
+    ),
     ("PUT", "/api/swap/partners/{device}"): Case(
         Policy.ADMIN, params={"device": "no-such-device"}, body={"name": "A"}, answers_anyway=404
     ),

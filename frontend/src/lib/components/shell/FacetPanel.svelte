@@ -33,6 +33,7 @@
 		rememberedColumns,
 		searchedOnTheServer
 	} from './facet-counts.svelte';
+	import { vault } from '$lib/shell/vault.svelte';
 	import { stage } from './stage.svelte';
 	import type { Pointing } from './screen-bar.svelte';
 	import { PRESENCE_COLUMNS } from './filter-bar.svelte';
@@ -218,13 +219,21 @@
 	}
 
 	/* What the server found for a box that asks it, by column, for the text it was asked. */
-	let found = $state<Record<string, { text: string; values: Value[] }>>({});
+	let found = $state<Record<string, { text: string; asked: number; values: Value[] }>>({});
 
-	/* A new set to count over, or a bell, and what was found is asked again. */
+	/* A new set to count over, or a bell, and what was found is asked again. It stays drawn until
+	   the answer lands: emptying the list on every pick would shut the panel and open it again. */
+	let askedOf = $state(0);
 	$effect(() => {
 		void question;
 		void libraryChanges.generation;
 		void arrivals.generation;
+		untrack(() => (askedOf += 1));
+	});
+
+	/* Hidden opened or locked, and what was found goes immediately: it may name what is Hidden. */
+	$effect(() => {
+		void vault.generation;
 		untrack(() => (found = {}));
 	});
 
@@ -234,8 +243,11 @@
 		const asked = showing
 			.filter((facet) => searchedOnTheServer(subject, facet))
 			.map((facet) => [facet, (narrowing[facet] ?? '').trim()] as const)
-			.filter(([facet, text]) => text && found[facet]?.text !== text);
+			.filter(
+				([facet, text]) => text && (found[facet]?.text !== text || found[facet]?.asked !== askedOf)
+			);
 		if (asked.length === 0) return;
+		const round = askedOf;
 		const now = untrack(() => question);
 		const abort = new AbortController();
 		const timer = setTimeout(() => {
@@ -243,7 +255,8 @@
 				/* An answer to text typed over since is nobody's: it never replaces a newer one. */
 				matchingValues(now, facet, text, abort.signal).then(
 					(values) => {
-						if (!abort.signal.aborted) found = { ...found, [facet]: { text, values } };
+						if (!abort.signal.aborted)
+							found = { ...found, [facet]: { text, asked: round, values } };
 					},
 					() => undefined
 				);
@@ -259,10 +272,13 @@
 	function narrowedFrom(facet: string): Value[] {
 		const top = new Set(heads(facet));
 		const needle = (narrowing[facet] ?? '').trim().toLowerCase();
-		/* Until the server answers, the values held are filtered here, so the box never empties. */
+		/* Until the server answers, what is held and what was last found are filtered here, so one
+		   more letter never empties a list whose names only the server holds. */
 		const answer = needle && searchedOnTheServer(subject, facet) ? found[facet] : undefined;
 		if (answer?.text.toLowerCase() === needle) return answer.values;
-		const all = (counts[facet] ?? []).filter((one) => !top.has(one));
+		const held = (counts[facet] ?? []).filter((one) => !top.has(one));
+		const names = new Set(held.map((one) => one.value));
+		const all = [...held, ...(answer?.values ?? []).filter((one) => !names.has(one.value))];
 		const kept = needle
 			? all.filter(
 					(one) =>
@@ -330,7 +346,7 @@
 		return stance(facet, value);
 	}
 
-	/* How many of a column's own values are chosen, said on its heading so it reads as multi-select. */
+	/* How many of a column's own values are chosen, said under its list so it reads as multi-select. */
 	function pickedCount(facet: string): number {
 		return chosen(facet).length;
 	}
@@ -405,14 +421,6 @@
 					{/snippet}
 				</Select>
 
-				<!-- How many this column is filtered by: the invitation to pick more than one. -->
-				{#if pickedCount(facet) > 0}
-					<p class="picked">
-						<!-- How many, not how they combine, which the bar's chip says. -->
-						{pickedCount(facet) === 1 ? '1 chosen' : `${pickedCount(facet)} chosen`}
-					</p>
-				{/if}
-
 				<!-- A date is a span: the field takes the column, and its calendar opens over the panel. -->
 				{#if isSpan}
 					<div class="when">
@@ -463,6 +471,15 @@
 					>
 						{expanded[facet] ? 'View fewer' : `View ${counted(hiddenCount(facet))} more`}
 					</Button>
+				{/if}
+
+				<!-- How many this column is filtered by: the invitation to pick more than one.
+				     Under the list, so the first pick never moves the rows beneath the pointer. -->
+				{#if pickedCount(facet) > 0}
+					<p class="picked">
+						<!-- How many, not how they combine, which the bar's chip says. -->
+						{pickedCount(facet) === 1 ? '1 chosen' : `${pickedCount(facet)} chosen`}
+					</p>
 				{/if}
 			</section>
 		{/each}
@@ -525,6 +542,7 @@
 
 	.picked {
 		margin: 0;
+		padding-inline: var(--space-2);
 		color: var(--sift-accent-text);
 		font: var(--text-micro);
 	}

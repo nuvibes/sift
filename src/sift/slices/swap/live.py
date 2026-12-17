@@ -35,6 +35,7 @@ from sift.kernel.jobs import JobContext
 from sift.kernel.log import get_logger
 from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import receipt, transfer
+from sift.slices.swap.added import AddedFacts
 from sift.slices.swap.device import (
     Device,
 )
@@ -236,6 +237,8 @@ class Taken:
 
     skipped: frozenset[int] = frozenset()
     unticked: frozenset[str] = frozenset()
+    #: Files that only look like one here, ticked to come anyway.
+    ticked: frozenset[str] = frozenset()
 
 
 #: The diff for the guest's answer: `diff.answer` over the assessment made when the offer
@@ -471,7 +474,7 @@ class _Figures:
             await asyncio.shield(write)
 
 
-class _Live(_Figures):
+class _Live(AddedFacts, _Figures):
     """What one session holds in memory while it runs. Never written anywhere as it is."""
 
     role = ""
@@ -712,7 +715,7 @@ class _Live(_Figures):
         if receiving is not None and receiving.diff is not None:
             await conn.send({"diff": receiving.diff.for_the_other_side().model_dump(mode="json")})
         if receiving is not None and receiving.said_done:
-            await conn.send({"done": {"received": len(receiving.done_files)}})
+            await conn.send({"done": receiving.done_words()})
 
     async def send_control(self, message: Mapping[str, Any]) -> bool:
         """Send on the control connection, waiting out a cut. False once the session has ended."""
@@ -755,15 +758,25 @@ class _Live(_Figures):
         if receiving is not None:
             # What arrived of a file part-way through, for a later swap with the same device.
             await receiving.record_all()
+            # Every file received whole is added before the end is written (`land_the_rest`);
+            # whatever goes wrong there, the end goes on, and what was not added stays staged.
+            try:
+                await receiving.land_the_rest()
+            except Exception as error:
+                log.warning(
+                    "swap.land_after_end_failed", swap=self.short_id, error=type(error).__name__
+                )
         for flow in self.flows():
             if flow._writing is not None:
                 with contextlib.suppress(Exception):
                     await flow._writing
             await flow.flush()
+        # The receipt before the row: a row read as ended always has its receipt beside it, so a
+        # screen that shows it once never has to look again.
+        await self.keep_receipt()
         await self.owner.store.end(
             self.id, state=_STATE_OF[reason], reason=reason, now=self.owner.now()
         )
-        await self.keep_receipt()
         self.owner.forget(self)
         self.device = None
         self.finished.set()
@@ -851,7 +864,7 @@ class _Live(_Figures):
         while True:
             await asyncio.sleep(self.owner.ping_seconds)
             with contextlib.suppress(Exception):
-                await control.send({"busy": 1} if self.landing_now() else {"ping": 1})
+                await control.send(self.ping_frame())
 
     async def measure(self) -> None:
         """Each window: the rates to the row, the progress to the task, and the guest's ladders.
@@ -888,6 +901,7 @@ class _Live(_Figures):
                     self.watchdog.pinged()
                     if "busy" in frame:
                         self.watchdog.busy()
+                    self.heard_added(frame.get("added"))
                     continue
                 self.watchdog.heard()
                 if "end" in frame:
@@ -920,6 +934,9 @@ class _Live(_Figures):
             if sending is not None:
                 self.settle(sending.diff_in, frame["diff"])
         elif "done" in frame and sending is not None:
+            # Its count is the files it added; an older Sift says the same number as `received`.
+            said = frame["done"] if isinstance(frame["done"], dict) else {}
+            self.heard_added(said.get("added", said.get("received")))
             self.settle(sending.done_in, None)
 
     async def matched_here(self) -> None:

@@ -23,6 +23,7 @@
 	import { INSIDE_CONTROL } from './DataRow.svelte';
 	import { flattenTree, type TreeNode } from './tree';
 	import type { Selection } from './selection.svelte';
+	import type { TileGesture } from './tile-gesture.svelte';
 
 	interface Props {
 		nodes: readonly TreeNode[];
@@ -58,6 +59,12 @@
 		 * some other order. Left out, the tree picks one row at a time.
 		 */
 		selection?: Selection;
+		/**
+		 * The screen's own press rules over `selection`, for a tree that is one part of a longer
+		 * list: a hold picks (the touch way), and a run is resolved against the whole screen's
+		 * order rather than this tree's alone.
+		 */
+		gesture?: TileGesture;
 	}
 
 	let {
@@ -67,8 +74,15 @@
 		onselect,
 		rowMenu,
 		onsharing,
-		selection
+		selection,
+		gesture
 	}: Props = $props();
+
+	/** The menu's name: the picked folders it acts on when the row is one of several picked. */
+	function menuName(id: string, name: string): string {
+		const many = selection && selection.has(id) && selection.count > 1;
+		return many ? `Actions for ${counted(selection.count)} folders` : `Actions for ${name}`;
+	}
 
 	let expanded = $state(new SvelteSet<string>());
 
@@ -122,9 +136,14 @@
 	 * Resolved against `rows`, which is what is on screen with the closed folders left out. A run
 	 * from a row to another one three levels down takes exactly what a hand would draw over.
 	 */
-	function clicked(id: string, event: MouseEvent) {
+	function clicked(id: string, event: MouseEvent | KeyboardEvent) {
 		if (!selection) {
 			select(id);
+			return;
+		}
+		if (gesture) {
+			focusedId = id;
+			if (!gesture.handled(id, event)) select(id);
 			return;
 		}
 		const picking = selection.count > 0 || event.ctrlKey || event.metaKey || event.shiftKey;
@@ -174,9 +193,11 @@
 					if (parent !== -1) move(parent);
 				}
 				break;
+			/* The keyboard picks by the click's rules: Ctrl or Shift with either key, or either
+			   key alone once something is picked. */
 			case 'Enter':
 			case ' ':
-				select(row.node.id);
+				clicked(row.node.id, event);
 				break;
 			default:
 				return;
@@ -185,7 +206,13 @@
 	}
 </script>
 
-<ul class="tree" role="tree" aria-label={label} {onkeydown}>
+<ul
+	class="tree"
+	role="tree"
+	aria-label={label}
+	aria-multiselectable={selection ? true : undefined}
+	{onkeydown}
+>
 	{#each rows as row (row.node.id)}
 		{@const id = row.node.id}
 		<!--
@@ -208,7 +235,12 @@
 			class:selected={selectedId === id}
 			class:picked={selection?.has(id) ?? false}
 			aria-level={row.level + 1}
-			aria-selected={selectedId === id}
+			aria-selected={selection ? selection.has(id) : selectedId === id}
+			data-tile-id={gesture ? id : undefined}
+			onpointerdown={gesture ? (event) => gesture.pressStart(id, event) : undefined}
+			onpointerup={gesture ? () => gesture.pressEnd() : undefined}
+			onpointerleave={gesture ? () => gesture.pressEnd() : undefined}
+			onpointercancel={gesture ? () => gesture.pressEnd() : undefined}
 			aria-expanded={row.hasChildren ? row.expanded : undefined}
 			tabindex={focused === id ? 0 : -1}
 			onclick={(event) => {
@@ -252,7 +284,7 @@
 					same select the row does, so it is only ever in the way of the right button. The
 					chevron is lifted above it so it stays its own control rather than a patch of sheet.
 				-->
-				<ContextMenu triggerClass="row-menu" label={`Actions for ${row.node.label}`}>
+				<ContextMenu triggerClass="row-menu" label={menuName(id, row.node.label)}>
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<span class="menu-zone" onclick={(event) => clicked(id, event)}></span>
@@ -262,7 +294,7 @@
 				     time, by id: opening this one names the row, and the menu closing lets go of it. -->
 				<span class="dots">
 					<MenuButton
-						label={`Actions for ${row.node.label}`}
+						label={menuName(id, row.node.label)}
 						open={menuFor === id}
 						onOpenChange={(next) => (menuFor = next ? id : null)}
 					>

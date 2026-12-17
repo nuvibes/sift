@@ -56,6 +56,8 @@ from sift.slices.swap.handshake import (
     EXPIRED,
     JOININGS_MOST,
     LOST,
+    NOT_TAKEN,
+    OTHER_GUEST,
     REASON_DONE,
     REJOIN_DIALS,
     TRIED,
@@ -99,8 +101,11 @@ class HostSession(_Sending, _Live):
         two_way: bool = False,
         receive: bool = False,
         dest_folder_id: str | None = None,
+        for_device: str | None = None,
     ) -> None:
         super().__init__(owner, session_id, secret)
+        #: Swap again: the one device this swap is for, proven by its signature in the joining.
+        self.for_device = for_device
         #: A swap that only receives: nothing is offered and nothing sent from this side.
         self.receive_only = receive
         self._start_sending(viewer=viewer, chosen=chosen, share_boxes=share_boxes)
@@ -290,6 +295,14 @@ class HostSession(_Sending, _Live):
         final, joined = joining.check(reveal)
         if self.joined is not None:  # pragma: no cover (two joinings at once, the other first)
             return
+        if not await self._is_for(joined.peer.device):
+            # Before the host's last frame, so the session's key never exists for that device,
+            # and before anything about the library. It learns only that the token wasn't taken.
+            with contextlib.suppress(Exception):
+                await conn.send({"refused": NOT_TAKEN})
+            log.info("swap.hello_refused", swap=self.short_id, why=OTHER_GUEST)
+            await self.end(OTHER_GUEST, tell=False)
+            return
         self.hello_used = True
         self.joined = joined
         self.session_key = joined.key
@@ -305,6 +318,13 @@ class HostSession(_Sending, _Live):
             await asyncio.wait_for(self.until(self.connected), self.owner.hello_wait)
         except TimeoutError:
             await self.end(LOST, tell=False)
+
+    async def _is_for(self, device: str) -> bool:
+        """Any device may join a swap for anyone; one for a device takes that one, while it is
+        still among the devices swapped with (forgetting it takes the swap back too)."""
+        if self.for_device is None:
+            return True
+        return device == self.for_device and await self.owner.store.partner(device) is not None
 
     async def _control(self, conn: Conn, first: Mapping[str, Any]) -> None:
         """The guest's control connection, under the session's key: the first after the joining

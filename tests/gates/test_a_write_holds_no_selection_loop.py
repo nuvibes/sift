@@ -51,6 +51,24 @@ BOUNDED: dict[str, str] = {
         "the library's roots"
     ),
     "kernel/content/library.py::upsert_folder::chain": "the depth of one folder's path",
+    "kernel/content/relocation.py::relocate::resolved": (
+        "the library folders of one Change location, which a person chose one by one"
+    ),
+    "kernel/content/relocation.py::relocate::resolved.items()": (
+        "the library folders of one Change location, which a person chose one by one"
+    ),
+    "kernel/content/relocation.py::write_times::executemany [(mtime, one.root_id, rel_path, size) for rel_path, size, mtime in one.files]": (
+        "one page of what a Change location owes, `PagePacer`-sized, at most 5,000 rows"
+    ),
+    "kernel/content/relocation.py::write_times::executemany [(mtime, one.root_id, rel_path) for rel_path, mtime in one.archives]": (
+        "one page of what a Change location owes, `PagePacer`-sized, at most 5,000 rows"
+    ),
+    "kernel/content/relocation.py::write_times::executemany [(seen_at, one.root_id, rel_path) for rel_path, seen_at in one.folders]": (
+        "one page of what a Change location owes, `PagePacer`-sized, at most 5,000 rows"
+    ),
+    "slices/library_roots/relocation_owed.py::write_down::executemany page": (
+        "one page of what a Change location owes, `PagePacer`-sized, at most 5,000 rows"
+    ),
     "kernel/content/user_state.py::_write_many::rows": (
         "a heart, pin or rating press, capped at 500 files by its route; one statement writes them"
     ),

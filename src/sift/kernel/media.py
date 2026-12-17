@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -923,3 +924,10 @@ async def decode_once(
         returncode=result.returncode,
     )
     return frames
+
+
+async def end_kept_decoders() -> None:
+    """End the photo decoders kept running, where any were started: once the workers stop."""
+    stills = sys.modules.get("sift.kernel.media_stills")
+    if stills is not None:
+        await stills.close()

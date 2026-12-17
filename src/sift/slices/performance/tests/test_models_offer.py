@@ -569,3 +569,19 @@ def test_without_its_wiring_the_press_is_not_registered(
     monkeypatch.setattr(registry, "_HANDLERS", {}, raising=False)
     jobs.register_handlers(settings=settings)
     assert models_offer.MODELS_ALL not in registry.registered_handlers()
+
+
+def test_each_line_and_the_total_count_only_what_is_still_to_download(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A feature with one of its files already here: its line leaves that file out, as the total
+    does, so the lines add up to the total."""
+    faces = Offer(
+        "faces", "Faces", "faces", "faces", (_weight("f", 400), _weight("g", 4)), "f.on", "f.dev"
+    )
+    marks = Offer("watermarks", "Watermarks", "marks", "marks", (_weight("w", 10),), "w.on", "w.d")
+    monkeypatch.setattr(offers, "_OFFERS", {one.key: one for one in (faces, marks)})
+    monkeypatch.setattr(WeightStore, "installed", lambda _self, weight: weight.id == "g")
+    lines = [models_offer.still_to_download(one, settings) for one in (faces, marks)]
+    assert lines == [400, 10] and faces.download_bytes == 404
+    assert sum(lines) == models_offer.missing_bytes(settings, None)

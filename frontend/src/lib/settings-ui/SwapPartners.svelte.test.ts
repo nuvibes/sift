@@ -8,6 +8,9 @@ import SwapPartners from './SwapPartners.svelte';
  * and forgotten.
  */
 
+const went = vi.hoisted(() => [] as string[]);
+vi.mock('$app/navigation', () => ({ goto: async (to: string) => void went.push(to) }));
+
 vi.mock('$lib/components/swap/swap', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	swapPartners: vi.fn(),
@@ -55,6 +58,19 @@ describe("devices you've swapped with", () => {
 		expect(text).toContain('3 swaps, the last just now');
 		expect(text).toContain('EFGH-5678');
 		expect(text).toContain('1 swap, just now');
+	});
+
+	it('has Swap again on each row, opening the Swap page for that device', async () => {
+		went.length = 0;
+		list.mockResolvedValue([
+			{ device: 'abcd1234', name: 'Hollis', first_at: 1, last_at: NOW - 30, swaps: 3 }
+		]);
+		await draw();
+		const again = [...host.querySelectorAll('button')].find(
+			(one) => one.textContent?.trim() === 'Swap again'
+		);
+		again?.click();
+		expect(went).toEqual(['/swap?again=abcd1234']);
 	});
 
 	it('says when there is nobody yet', async () => {

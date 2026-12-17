@@ -83,6 +83,17 @@ Recognizes faces, describes files for Smart Search and reads watermarks.
 - **Path**: [Settings > Tasks and Activity > Identify](/settings/tasks#tasks.identify.when)
 - **Who sets it**: an admin, for everyone on this Sift
 
+<a id="tasks.scan.when"></a>
+
+### Scan
+
+Finds new, changed and removed files in your library folders.
+
+- **Path**: [Settings > Tasks and Activity > Scan](/settings/tasks#tasks.scan.when)
+- **When it runs**: As files are imported
+- **Choices**: As files are imported, During quiet hours, Only when I press it
+- **Who sets it**: an admin, for everyone on this Sift
+
 <a id="tasks.smart-search.when"></a>
 
 ### Describe files for Smart Search
@@ -117,17 +128,6 @@ Checks new files for a watermark, so the Sites on your files stay up to date.
 - **When it runs**: As files are imported
 - **Choices**: As files are imported, During quiet hours, Only when I press it
 - **More in**: [Settings > Watermarks](/settings/watermarks)
-- **Who sets it**: an admin, for everyone on this Sift
-
-<a id="tasks.scan.when"></a>
-
-### Scan
-
-Finds new, changed and removed files in your library folders.
-
-- **Path**: [Settings > Tasks and Activity > Scan](/settings/tasks#tasks.scan.when)
-- **When it runs**: As files are imported
-- **Choices**: As files are imported, During quiet hours, Only when I press it
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="tasks.duplicates.when"></a>

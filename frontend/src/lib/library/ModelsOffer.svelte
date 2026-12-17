@@ -73,6 +73,18 @@
 			: `${Math.round(bytes / 1_000_000)} MB`;
 	}
 
+	/* Each line's bytes still to download, and the total as their sum: in megabytes, the sum of
+	   the lines as each is said, so the figures on screen add up. */
+	const lines = $derived([
+		...missing.map((one) => one.download_bytes),
+		...(gpu ? [gpu.download_bytes] : [])
+	]);
+	const total = $derived.by(() => {
+		const all = lines.reduce((sum, bytes) => sum + bytes, 0);
+		if (all >= 1_000_000_000) return size(all);
+		return `${lines.reduce((sum, bytes) => sum + Math.round(bytes / 1_000_000), 0)} MB`;
+	});
+
 	async function press(): Promise<void> {
 		if (busy) return;
 		busy = true;
@@ -110,19 +122,21 @@
 		<p class="said">
 			{#if placed === 'browse'}
 				Faces, Smart Search and Watermarks each run a model that Sift doesn't ship. Download them in
-				one press, {size(offer.missing_bytes)} in all:
+				one press, {total} still to download:
 			{:else}
-				The models Sift's features run, in one press, {size(offer.missing_bytes)} in all:
+				The models Sift's features run, in one press, {total} still to download:
 			{/if}
 		</p>
 		<ul class="pieces">
 			{#each missing as piece (piece.key)}
-				<li><strong>{piece.feature}</strong>, {size(piece.download_bytes)}: {piece.purpose}</li>
+				<li>
+					<strong>{piece.feature}</strong>, {size(piece.download_bytes)} still to download: {piece.purpose}
+				</li>
 			{/each}
 			{#if gpu}
 				<li>
-					<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)}: runs the models
-					on the GPU instead of the CPU.
+					<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)} still to download: runs
+					the models on the GPU instead of the CPU.
 				</li>
 			{/if}
 		</ul>

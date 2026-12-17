@@ -16,6 +16,7 @@ applying it goes through the ordinary settings route, with its validation and it
 from __future__ import annotations
 
 import asyncio
+import math
 import shutil
 from typing import Annotated
 
@@ -125,11 +126,8 @@ def _view(
     progress: selftest.Measurement | None = None,
     folders: dict[str, str] | None = None,
     whole: tuple[bool, bool] = (False, False),
-    timing: tuple[str | None, tuple[float, bool] | None, tuple[float, bool]] = (
-        None,
-        None,
-        (0.0, False),
-    ),
+    timing: tuple[str | None, float | None, tuple[float, bool]] = (None, None, (0.0, False)),
+    job_id: str | None = None,
 ) -> SelfTestView:
     """The run, built field by field so a field reaches the wire only when added here. `current`
     is read now, so an applied recommendation stops being offered; `waiting` is a queued run."""
@@ -138,8 +136,8 @@ def _view(
     return SelfTestView(
         running=state.running or waiting,
         step=step,
-        seconds_left=None if left is None else round(left[0]),
-        left_timed=left is not None and left[1],
+        seconds_left=None if left is None else math.ceil(left),
+        job_id=job_id if state.running or waiting else None,
         whole_seconds=round(whole_seconds),
         whole_timed=whole_timed,
         progress=None if progress is None else _measurement_view(progress, folders or {}),
@@ -202,24 +200,25 @@ async def _current_settings(request: Request) -> dict[str, int]:
     return await current_settings(part_of(request, SETTINGS_HUB))
 
 
-def _rounds(request: Request, *, first_part: bool) -> int:
+def _rounds(request: Request) -> int:
     """How many rounds a run on THIS machine can reach. See `planned_rounds`."""
-    cores = part_of(request, HARDWARE).cpu_count
-    return selftest_time.planned_rounds(cores, with_midpoint=not first_part)
+    return selftest_time.planned_rounds(part_of(request, HARDWARE).cpu_count)
 
 
 async def _read(request: Request) -> SelfTestView:
     """The run as the screen reads it, a queued run counted as going."""
     runner = part_of(request, SELF_TEST_RUNNER)
     newest = await part_of(request, QUEUE).newest_of(BENCHMARK, limit=3)
+    live = [job for job in newest if job.state in (JobState.QUEUED, JobState.RUNNING)]
     left, whole = runner.left(), await runner.whole_length()
     return _view(
         runner.state,
         current=await _current_settings(request),
-        rounds=_rounds(request, first_part=runner.first_part),
+        rounds=_rounds(request),
         timing=(runner.step(), left, whole),
+        job_id=live[0].id if live else None,
         measured=await runner.measured(),
-        waiting=any(job.state in (JobState.QUEUED, JobState.RUNNING) for job in newest),
+        waiting=bool(live),
         notes=runner.notes,
         card=runner.card,
         models=runner.models,
@@ -497,7 +496,7 @@ async def _models_offer(request: Request) -> ModelsOfferView:
                 key=offer.key,
                 feature=offer.feature,
                 purpose=offer.purpose,
-                download_bytes=offer.download_bytes,
+                download_bytes=models_offer.still_to_download(offer, settings),
                 installed=not offer.missing(settings),
                 note=offer.note,
                 runs_on=models_offer.runs_on(device, settings, report, offer.feature),

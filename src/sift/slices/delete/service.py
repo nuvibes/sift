@@ -259,10 +259,11 @@ class Removal:
     #: The same reason worded for more than one; a per-file refusal names no count, so it is reused.
     reason_many: str | None
     vault_locked: bool
-    #: Files left because another process had one open; counted in `skipped` too.
+    #: Files left because another process had one open (by id in `held`); counted in `skipped` too.
     in_use: int = 0
     #: Files left because they were not where Sift last saw them; counted in `skipped` too.
     moved: int = 0
+    held: tuple[str, ...] = ()
 
 
 @dataclass
@@ -277,6 +278,8 @@ class _Tally:
     in_use: int = 0
     moved: int = 0
     to_forget: list[Location] = field(default_factory=list)
+    #: The files `in_use` counts in this stretch, by id, for a caller that tries them again.
+    held: list[str] = field(default_factory=list)
 
     def refused(self, reason: str, many: str) -> None:
         """One more file kept, the first reason kept unless the vault's is said."""
@@ -285,15 +288,8 @@ class _Tally:
             self.reason, self.many = reason, many
 
     def removal(self) -> Removal:
-        return Removal(
-            removed=self.removed,
-            skipped=self.skipped,
-            reason=self.reason,
-            reason_many=self.many,
-            vault_locked=self.locked,
-            in_use=self.in_use,
-            moved=self.moved,
-        )
+        t, ids = self, tuple(self.held)
+        return Removal(t.removed, t.skipped, t.reason, t.many, t.locked, t.in_use, t.moved, ids)
 
 
 #: Told how many of the selection are done, and answers whether to go on.
@@ -582,6 +578,7 @@ class Deleter:
                 continue
             held = held_open(errors[0])
             tally.in_use += int(held)
+            tally.held.extend([copies[0][0].asset_id] if held else [])
             tally.refused(
                 IN_USE if held else NOT_DELETED, IN_USE_MANY if held else NOT_DELETED_MANY
             )

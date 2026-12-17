@@ -254,3 +254,81 @@ class RootMoved(Wire):
     """A library folder that is not where Sift last saw it, and where it is now."""
 
     abs_path: str
+
+
+class LocationChange(Wire):
+    """Where library folders were, and where their files are now: two starts, the rest the same."""
+
+    old_start: str = Field(min_length=1, max_length=4096)
+    new_start: str = Field(min_length=1, max_length=4096)
+
+
+class LocationCheckAsked(LocationChange):
+    """The library folders to check at their new place, of those under the old start."""
+
+    root_ids: list[str] = Field(min_length=1, max_length=1000)
+
+
+class PlannedFolderView(Wire):
+    """One library folder under the old start, and where it would be."""
+
+    root_id: str
+    name: str
+    path: str
+    new_path: str
+
+
+class LocationPlanView(Wire):
+    folders: list[PlannedFolderView]
+
+
+class FolderCheckView(Wire):
+    """One library folder's part of a check, as it stands now."""
+
+    root_id: str
+    name: str
+    path: str
+    new_path: str
+    state: Literal["waiting", "listing", "opening", "done", "canceled"]
+    folders_listed: int
+    files_found: int
+    known: int
+    same: int
+    missing: int
+    other_size: int
+    unknown: int
+    sampled: int
+    #: None until the folder is checked: go, go knowingly, or not this place.
+    verdict: Literal["go", "some_missing", "refused"] | None
+    said: str
+
+
+class LocationCheckView(Wire):
+    id: str
+    state: Literal["running", "done", "canceled"]
+    folders: list[FolderCheckView]
+
+
+class LocationChangeAsked(Wire):
+    """Change the location of these folders of a finished check. `go_on` says yes to missing files."""
+
+    check_id: str = Field(min_length=1, max_length=64)
+    root_ids: list[str] = Field(min_length=1, max_length=1000)
+    go_on: bool = False
+
+
+class LocationChanged(Wire):
+    """What changed, and what the person may still need to do, in sentences."""
+
+    moved: list[RootView]
+    notes: list[str]
+
+
+class LastLocationChange(Wire):
+    """The newest change of location, for taking it back: the same folders, the other way."""
+
+    id: str
+    moved_at: int
+    from_start: str
+    to_start: str
+    root_ids: list[str]

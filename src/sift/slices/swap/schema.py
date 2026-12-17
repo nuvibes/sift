@@ -15,7 +15,7 @@ from sift.kernel.migrations import column_exists
 log = get_logger(__name__)
 
 COMPONENT = "swap"
-VERSION = 10
+VERSION = 11
 
 # `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
@@ -158,6 +158,23 @@ CREATE TABLE IF NOT EXISTS swap_partners (
 # nothing, 'send' on the guest that joined it. NULL for an exchange and the ordinary one way.
 _ADD_ONLY = "ALTER TABLE swap_sessions ADD COLUMN only TEXT CHECK (only IS NULL OR only IN ('send', 'receive'))"
 
+# Version 11: a landing about to copy a file into the library, written before the copy and
+# deleted in the transaction that writes the file's `added` line. One left behind is a landing a
+# stop of Sift cut between the two: the next start claims the file it names by its folder, its
+# name and the identity of its bytes, or nothing (`leftovers.repair_landings`).
+_CREATE_LANDINGS = """
+CREATE TABLE IF NOT EXISTS swap_landings (
+  session_id  TEXT NOT NULL REFERENCES swap_sessions(id) ON DELETE CASCADE,
+  file_key    TEXT NOT NULL,
+  folder_id   TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  identity    TEXT NOT NULL,
+  size        INTEGER NOT NULL,
+  started_at  INTEGER NOT NULL,
+  PRIMARY KEY (session_id, file_key)
+) WITHOUT ROWID
+"""
+
 _INDEXES = (
     # The boot step ends every session a restart interrupted, by state.
     "CREATE INDEX IF NOT EXISTS ix_swap_sessions_state ON swap_sessions(state)",
@@ -185,7 +202,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
-    """Versions 6 to 8: receipts, and the identities files landed as, kept per device."""
+    """Versions 6 to 11: receipts, the identities files landed as kept per device, partners,
+    the one-way column and the landings under way."""
     if on_disk < 6:
         await connection.execute(_CREATE_RECEIPTS)
         for statement in _INDEXES_6:
@@ -199,6 +217,8 @@ async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_PARTNERS)
     if on_disk < 10 and not await column_exists(connection, "swap_sessions", "only"):
         await connection.execute(_ADD_ONLY)
+    if on_disk < 11:
+        await connection.execute(_CREATE_LANDINGS)
 
 
 async def _key_landed_as_by_device(connection: Connection) -> None:

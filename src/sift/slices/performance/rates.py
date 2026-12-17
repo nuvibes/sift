@@ -300,6 +300,16 @@ class MachineRates:
         """How many files each measured storage serves at the same time, for the lanes."""
         return {key: one.at_once for key, one in self.storages.items()}
 
+    def local_limits(self) -> dict[str, int]:
+        """The local drives measured worse with more readers (`StorageCurve.worse_wider`), each with
+        the number it read best at: the only local drives the lanes cap."""
+        curves = self.measurement.storages if self.measurement is not None else ()
+        return {
+            curve.storage: best.at_once
+            for curve in curves
+            if not curve.remote and (best := curve.best) is not None and curve.worse_wider
+        }
+
     @classmethod
     def from_measurement(
         cls,

@@ -16,7 +16,16 @@
 	 *
 	 * Both of its figures, received and filed (`receivedWords`): a file is received when its last
 	 * piece is in and checks, and filed once the landing has put it in the library, one at a time
-	 * after that. The sender's side says what it sent, as it always has.
+	 * after that. The sender's side says what it sent and, beside it, what the other side says it has
+	 * added (`sentWords`); a file sent is not yet a file added, so once every file is sent and some
+	 * are still being added it says it waits for them (`addingWords`) rather than a time left, and a
+	 * direction is Done only once the other side says every file is added. An older Sift that says
+	 * no count is shown what was sent alone.
+	 *
+	 * ## Ended, and adding what came
+	 *
+	 * End on either side adds every file received whole before the swap is over; while it does, the
+	 * screen says so (`ADDING_RECEIVED`) and End is not offered again.
 	 *
 	 * ## The Manifest under it
 	 *
@@ -39,8 +48,12 @@
 	import SwapManifest from './SwapManifest.svelte';
 	import { size, sizeOf } from '$lib/library/facts';
 	import {
+		ADDING_RECEIVED,
+		ACCEPTED_MEANS,
+		addingWords,
 		isExchange,
 		receivedWords,
+		sentWords,
 		timeLeft,
 		timeLeftBothWays,
 		type SwapDirection,
@@ -80,8 +93,12 @@
 	const noun = $derived(isExchange(session) ? 'exchange' : 'swap');
 	const files = $derived(
 		session.role === 'host'
-			? `${session.sent_files.toLocaleString()} of ${session.wanted_files.toLocaleString()} files sent`
+			? sentWords(session.sent_files, session.added_files, session.wanted_files)
 			: receivedWords(session.received_files, session.sent_files, session.wanted_files)
+	);
+	/* The sender, every file sent: it waits for them to add what it sent, not for time to pass. */
+	const left = $derived(
+		(session.role === 'host' ? addingWords(session) : null) ?? timeLeft(session)
 	);
 	const bytes = $derived(
 		session.wanted_bytes
@@ -123,7 +140,7 @@
 		if (way.verb === 'received') {
 			return receivedWords(one.received_files, one.files, one.wanted_files);
 		}
-		return `${one.files.toLocaleString()} of ${one.wanted_files.toLocaleString()} files ${way.verb}`;
+		return sentWords(one.files, one.added_files, one.wanted_files);
 	}
 
 	function bytesOf(one: SwapDirection): string {
@@ -164,10 +181,13 @@
 		<p class="figures whole"><span>{timeLeftBothWays(session)}</span></p>
 	{:else}
 		<p class="files">{files}</p>
+		{#if session.role === 'host' && session.added_files !== null && session.added_files !== undefined}
+			<p class="figures">{ACCEPTED_MEANS}</p>
+		{/if}
 		<ProgressBar value={fraction} label="How much of the swap is done" />
 		<p class="figures">
 			<span>{bytes}</span>
-			<span>{timeLeft(session)}</span>
+			<span>{left}</span>
 		</p>
 	{/if}
 	{#if pace}<p class="figures">{pace}</p>{/if}
@@ -191,9 +211,13 @@
 			{/if}
 		</Fold>
 	{/if}
-	<div class="finish">
-		<Button tone="quiet" {busy} onclick={onend}>End the {noun}</Button>
-	</div>
+	{#if session.ending}
+		<Empty busy scope="block">{ADDING_RECEIVED}</Empty>
+	{:else}
+		<div class="finish">
+			<Button tone="quiet" {busy} onclick={onend}>End the {noun}</Button>
+		</div>
+	{/if}
 </Panel>
 
 <style>

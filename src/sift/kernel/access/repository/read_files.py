@@ -88,6 +88,13 @@ _VISIBLE_OF = splice(
     " CROSS JOIN assets a ON a.id = j.value) link WHERE {{SEEN}}",
     SEEN=FILE_SEEN_BY_VIEWER,
 )
+#: The bytes of those of a list of files this viewer may see, and how many of them have a size.
+_SIZES_OF = splice(
+    "SELECT COALESCE(SUM(link.size_bytes), 0) AS size_bytes, COUNT(link.size_bytes) AS counted"
+    " FROM (SELECT a.id AS asset_id, a.size_bytes FROM json_each(:ids) j"
+    " CROSS JOIN assets a ON a.id = j.value) link WHERE {{SEEN}}",
+    SEEN=FILE_SEEN_BY_VIEWER,
+)
 
 #: How many of a list of files carry each person, Site, collection, photo set, song and tag. NOT
 #: scoped: every caller resolves the files through `actionable_of` first, and every write these
@@ -773,6 +780,17 @@ class FileReads(FileFacets, FilePositions):
             return set()
         rows = await self._db.fetch_all(_VISIBLE_OF, {"ids": json.dumps(wanted)} | seen_by(viewer))
         return {str(row["asset_id"]) for row in rows}
+
+    async def sizes_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> tuple[int, int]:
+        """The bytes of these files this viewer may see and how many of them had a size, in one
+        statement; a file the vault holds back counts only while the vault is open."""
+        wanted = sorted(set(asset_ids))
+        if not wanted:
+            return 0, 0
+        shown = {"viewer": viewer.id, "reveal": 1 if viewer.show_hidden else 0}
+        # An aggregate with no grouping: always exactly one row.
+        (row,) = await self._db.fetch_all(_SIZES_OF, {"ids": json.dumps(wanted)} | shown)
+        return int(row["size_bytes"]), int(row["counted"])
 
     async def assets_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> dict[str, AssetView]:
         """The rows for these ids that this viewer may see, keyed by id, a page at a time. Absent

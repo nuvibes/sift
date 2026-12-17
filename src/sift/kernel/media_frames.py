@@ -162,6 +162,11 @@ class RawFrames:
     filters: str
     pixel_format: str
     frame_bytes: int
+    #: The picture's width and height after `filters`, where the asker knows them.
+    size: tuple[int, int] | None = None
+    #: Where more than nothing, a still read for this ask alone may be opened reduced in the
+    #: decoder (a JPEG's `-lowres`) as long as both its sides stay at least this many pixels.
+    least_side: int = 0
 
 
 @dataclass(frozen=True, slots=True)

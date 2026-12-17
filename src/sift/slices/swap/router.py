@@ -25,7 +25,7 @@ the guest's side, keys locked since a restart) answers 409 with the sentence to 
 
 from __future__ import annotations
 
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -34,6 +34,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.catalog import refused_here
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database, Row
+from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.seams import RecognitionSeam
 from sift.kernel.tunnels import TUNNELS, TunnelStore
 from sift.kernel.wiring import RECOGNITION, part_of
@@ -49,11 +50,14 @@ from sift.slices.swap.models import (
     KeepFromSwaps,
     LeftOut,
     PartnerName,
+    PastSwap,
+    PastSwaps,
     ReadToken,
     ReceiptFolder,
     RefusedBy,
     SessionState,
     StartSwap,
+    SwapAgain,
     SwapDevice,
     SwapDirection,
     SwapJoined,
@@ -127,6 +131,8 @@ def _directions(
         moving=facts is not None and facts.moving,
         received_files=None if facts is None or row.role == "host" else facts.received_files,
         streams=None if facts is None else facts.streams,
+        added_files=None if facts is None else facts.added_files,
+        done=row.state == "done" if facts is None else facts.finished,
     )
     back = SwapDirection(
         offered_files=row.back_offered,
@@ -138,12 +144,11 @@ def _directions(
         moving=facts is not None and facts.back_moving,
         received_files=None if facts is None or row.role != "host" else facts.back_received_files,
         streams=None if facts is None else facts.back_streams,
+        added_files=None if facts is None else facts.back_added_files,
+        # Done once the side receiving has added every file it wanted, never at the last file
+        # sent: the adding comes after (`LiveFacts.finished`).
+        done=row.state == "done" if facts is None else facts.back_finished,
     )
-    for one in (first, back):
-        # Every file it wanted has crossed: counted by the sender as the receiver checks it, and
-        # by the receiver as it checks it.
-        crossed = one.files if one.received_files is None else one.received_files
-        one.done = one.wanted_files > 0 and crossed >= one.wanted_files
     if row.only == "receive":
         return None, back
     if row.only == "send":
@@ -207,6 +212,7 @@ async def _session_view(
     extras = sessions.extras(session_id)
     before, tunnel_name = await _said_of_peer(request, sessions, row)
     peer_name = await _name_of(sessions, row.peer_device)
+    for_device = getattr(sessions.live(session_id), "for_device", None)
     sending, receiving = _directions(row, facts)
     return SwapSession(
         id=row.id,
@@ -246,12 +252,17 @@ async def _session_view(
         token_expires=None if extras is None else extras.token_expires,
         swapped_before=before,
         peer_name=peer_name,
+        for_device=for_device,
+        for_name=await _name_of(sessions, for_device),
         tunnel_name=tunnel_name,
         refused=[] if extras is None else list(extras.refused),
         refused_count=0 if extras is None else extras.refused_count,
         kept_files=row.sent_files if extras is None or row.role == "host" else extras.kept_files,
         kept_bytes=0 if extras is None else extras.kept_bytes,
         retry_at=None if extras is None else extras.retry_at,
+        added_files=None if facts is None else facts.added_files,
+        finished=row.state == "done" if facts is None else facts.finished,
+        ending=facts is not None and facts.ending,
     )
 
 
@@ -277,6 +288,10 @@ async def start_swap(
             NO_FOLDER,
             headers={"Sift-Field": FOLDER_FIELD},
         )
+    partner = None if body.for_device is None else await sessions.store.partner(body.for_device)
+    if body.for_device is not None and partner is None:
+        # Forgotten, or never met: Swap again is only for a device in the list.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
     try:
         started = await sessions.start(
             viewer=viewer,
@@ -287,6 +302,7 @@ async def start_swap(
             two_way=body.takes,
             receive=body.receive,
             dest_folder_id=body.dest_folder_id if body.takes else None,
+            for_device=body.for_device,
         )
     except SwapRefused as error:
         raise _refused(error) from None
@@ -295,6 +311,8 @@ async def start_swap(
         token=started.token.text,
         sentence=SENTENCE,
         expires=started.token.expires,
+        for_device=body.for_device,
+        for_name=None if partner is None or partner["name"] is None else str(partner["name"]),
     )
 
 
@@ -516,7 +534,11 @@ async def take_offer(
 def _taken(sessions: SwapSessions, session_id: str, body: TakeOffer) -> Taken:
     """The answer as the session takes it, whole groups skipped included; 422 for a group the
     offer does not have."""
-    taken = Taken(skipped=frozenset(body.skipped), unticked=frozenset(body.unticked))
+    taken = Taken(
+        skipped=frozenset(body.skipped),
+        unticked=frozenset(body.unticked),
+        ticked=frozenset(body.ticked),
+    )
     try:
         return sessions.with_groups(session_id, taken, body.skipped_groups)
     except ValueError as error:
@@ -613,6 +635,38 @@ async def swap_partners(
 ) -> list[SwapPartner]:
     """The devices met in a swap whose code both people said matches, the last met first."""
     return [_partner(row) for row in await sessions.store.partners()]
+
+
+@router.get("/swap/partners/{device}/again")
+async def swap_again(
+    device: str,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> SwapAgain:
+    """The choices Swap again with this device starts from: the way and the offer of the last
+    swap with it. The start itself is `/swap/start` with `for_device`, so only that device may join."""
+    partner = await sessions.store.partner(device)
+    row = None if partner is None else await sessions.store.last_with(device)
+    if partner is None or row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
+    return SwapAgain(
+        device=device,
+        name=None if partner["name"] is None else str(partner["name"]),
+        way=_way_again(row),
+        # What goes along, never a file picked one by one: those are picked again.
+        chosen=[one for one in chosen_list(row.chosen) if one.kind != "asset"]
+        if row.role == "host"
+        else [],
+        dest_folder_id=row.dest_folder_id,
+        tunnel_id=row.tunnel_id if row.role == "host" else None,
+    )
+
+
+def _way_again(row: SessionRow) -> Literal["send", "receive", "exchange"]:
+    """This side's way in a swap like the last one: a guest's way turned round to the host's."""
+    if row.role == "host":
+        return "receive" if row.only == "receive" else "exchange" if row.two_way else "send"
+    return "send" if row.only == "send" else "exchange" if row.two_way else "receive"
 
 
 @router.put("/swap/partners/{device}", dependencies=[Depends(csrf_protect)])
@@ -815,6 +869,41 @@ async def swap_receipt(
     return await _receipt_view(request, sessions, library, session_id)
 
 
+@router.get("/swap/past")
+async def past_swaps(
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 25,
+) -> PastSwaps:
+    """The swaps that have ended, newest first, a page at a time: when, with whom, which way, how
+    many files and how much, how each ended, and whether it was undone. Each opens its receipt."""
+    rows, total = await sessions.store.past(limit=limit, offset=offset)
+    names = await sessions.store.partner_names(
+        [str(row["peer_device"]) for row in rows if row["peer_device"] is not None]
+    )
+    swaps = [
+        PastSwap(
+            session_id=str(row["id"]),
+            started_at=int(row["started_at"]),
+            ended_at=None if row["ended_at"] is None else int(row["ended_at"]),
+            role="host" if row["role"] == "host" else "guest",
+            two_way=bool(row["two_way"]),
+            only=row["only"] if row["only"] in ("send", "receive") else None,
+            device=row["peer_device"],
+            device_name=names.get(str(row["peer_device"])),
+            files=int(row["sent_files"]),
+            bytes=int(row["sent_bytes"]),
+            back_files=int(row["back_files"]),
+            back_bytes=int(row["back_bytes"]),
+            reason=row["end_reason"],
+            undone=bool(row["undone"]),
+        )
+        for row in rows
+    ]
+    return PastSwaps(swaps=swaps, total=total)
+
+
 def _remover(request: Request) -> receipt.Remover:
     return part_of(request, receipt.REMOVER)
 
@@ -831,7 +920,9 @@ async def undo_swap(
 ) -> SwapReceipt:
     """Undo this swap: every file it landed goes from the library, and from the disk since they
     sit in the folder the swap made; then the People, Sites and Usernames it made that nothing
-    else holds. Once, unless files were in use: then again for those."""
+    else holds, and what it left staged. Sift's own tasks on those files are called off first and
+    a file held open is tried again for a few seconds. Once, unless files were in use: then
+    again for those."""
     shown = await _receipt_view(request, sessions, library, session_id)
     if shown.undo is not None and shown.undo.in_use == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This swap was undone already.")
@@ -853,7 +944,10 @@ async def undo_swap(
             access=access,
             remover=remover,
             actor=viewer,
+            release=sessions.release_files,
+            restore=sessions.restore_files,
         )
+        await sessions.clear_staged(session_id)
         await receipt.mark_undone(
             sessions.store.database,
             session_id,

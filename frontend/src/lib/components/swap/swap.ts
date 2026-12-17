@@ -12,11 +12,15 @@ import { NOT_ENOUGH_TO_SAY, exactly, sayWindow } from '$lib/shell/when';
 import { COPY as SITES } from '$lib/settings-ui/Sites.search';
 import type { GroupFiles, TokenRead } from './wire';
 
+/* `added_files`: of the files sent, how many the side receiving them has added; null where it
+   has said no count (an older Sift). `done` only once every one is added. */
 export type SwapDirection = components['schemas']['SwapDirection'];
 
 /* `two_way` swaps say whether this side answered; a one-way swap leaves both directions null. */
 /* `only`: in a swap one way from the guest to the host, 'receive' on the host and 'send' on the
    guest. */
+/* `added_files` and `finished`: on the side that sends, what the other side says it has added,
+   and whether all of it is; `ending`, ended and still adding what was received. */
 export type SwapSession = components['schemas']['SwapSession'];
 
 /** What Start starts: Send offers, Receive only takes theirs, Exchange does both. */
@@ -27,6 +31,31 @@ export function isExchange(session: Pick<SwapSession, 'two_way' | 'only'>): bool
 	return session.two_way === true && !session.only;
 }
 export type SwapStarted = components['schemas']['SwapStarted'];
+
+/** What Swap again starts from: the way and the offer of the last swap with that device, never a
+ *  file picked one by one. */
+export type SwapAgain = components['schemas']['SwapAgain'];
+
+export function swapAgainOf(device: string): Promise<SwapAgain> {
+	return api.get<SwapAgain>(`/swap/partners/${encodeURIComponent(device)}/again`);
+}
+
+/** Whether Swap again can start at once: something to offer where it offers, a folder where it
+ *  takes, and the tunnel it went through. Otherwise the Start form opens on that way. */
+export function againReady(again: SwapAgain): again is SwapAgain & { tunnel_id: string } {
+	if (!again.tunnel_id) return false;
+	if (again.way !== 'receive' && again.chosen.length === 0) return false;
+	return again.way === 'send' || !!again.dest_folder_id;
+}
+
+/** The line beside a token for one device. */
+export function forWords(device: string, name: string | null | undefined): string {
+	return `This token is for ${name || device} only. No other device can join with it.`;
+}
+
+/** Why Swap again still makes a token. */
+export const TOKEN_STILL_NEEDED =
+	'A new token is still needed: it carries the address and key of this one tunnel, and works once.';
 export type SwapJoined = components['schemas']['SwapJoined'];
 export type SwapTunnel = components['schemas']['SwapTunnel'];
 export type SwapDevice = components['schemas']['SwapDevice'];
@@ -45,13 +74,15 @@ export function startSwap(
 	tunnelId: string,
 	shareBoxes: boolean,
 	receiveInto: string | null = null,
-	way: SwapWay = receiveInto ? 'exchange' : 'send'
+	way: SwapWay = receiveInto ? 'exchange' : 'send',
+	forDevice: string | null = null
 ): Promise<SwapStarted> {
 	const takes = receiveInto ? { dest_folder_id: receiveInto } : {};
+	const only = forDevice ? { for_device: forDevice } : {};
 	const how =
 		way === 'receive' ? { receive: true, chosen: [] } : way === 'exchange' ? { two_way: true } : {};
 	return api.post<SwapStarted>('/swap/start', {
-		body: { chosen, tunnel_id: tunnelId, share_boxes: shareBoxes, ...takes, ...how }
+		body: { chosen, tunnel_id: tunnelId, share_boxes: shareBoxes, ...takes, ...how, ...only }
 	});
 }
 
@@ -74,21 +105,25 @@ export function weighAnswer(
 	id: string,
 	skipped: readonly number[],
 	unticked: readonly string[] = [],
-	skippedGroups: readonly string[] = []
+	skippedGroups: readonly string[] = [],
+	ticked: readonly string[] = []
 ): Promise<SwapWeight> {
 	return api.post<SwapWeight>(`/swap/sessions/${encodeURIComponent(id)}/weigh`, {
-		body: answerBody(skipped, unticked, skippedGroups)
+		body: answerBody(skipped, unticked, skippedGroups, ticked)
 	});
 }
 
-/* `skipped_groups` goes only when a group other than a person is skipped. */
+/* `skipped_groups` goes only when a group other than a person is skipped, and `ticked` (files
+   that only look like one here, taken anyway) only when one is. */
 function answerBody(
 	skipped: readonly number[],
 	unticked: readonly string[],
-	skippedGroups: readonly string[]
+	skippedGroups: readonly string[],
+	ticked: readonly string[] = []
 ) {
 	const groups = skippedGroups.length > 0 ? { skipped_groups: [...skippedGroups] } : {};
-	return { skipped: [...skipped], unticked: [...unticked], ...groups };
+	const looks = ticked.length > 0 ? { ticked: [...ticked] } : {};
+	return { skipped: [...skipped], unticked: [...unticked], ...groups, ...looks };
 }
 
 /** One group of the manifest, a page of its files at a time. */
@@ -137,10 +172,22 @@ export function takeOffer(
 	id: string,
 	skipped: readonly number[],
 	unticked: readonly string[] = [],
-	skippedGroups: readonly string[] = []
+	skippedGroups: readonly string[] = [],
+	ticked: readonly string[] = []
 ): Promise<SwapSession> {
 	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/take`, {
-		body: answerBody(skipped, unticked, skippedGroups)
+		body: answerBody(skipped, unticked, skippedGroups, ticked)
+	});
+}
+
+/** One swap that has ended, as the list of past swaps draws it. */
+export type PastSwap = components['schemas']['PastSwap'];
+export type PastSwaps = components['schemas']['PastSwaps'];
+
+/** A page of the swaps that have ended, newest first. */
+export function pastSwaps(offset: number, limit: number): Promise<PastSwaps> {
+	return api.get<PastSwaps>('/swap/past', {
+		query: { offset, limit }
 	});
 }
 
@@ -363,6 +410,17 @@ const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 		host: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.',
 		guest: 'Your Sift is older than theirs, so nothing was sent. Update Sift, then swap again.'
 	},
+	/* Their Sift turned the token down: a token of a swap it has ended, or of another one. */
+	'not taken': {
+		host: "Their Sift didn't take that token, so nothing was sent.",
+		guest:
+			"Their Sift didn't take that token, so nothing was sent. It may be from a swap that has ended: ask them for the token their screen shows now."
+	},
+	/* Swap again: another device than the one it was for tried its token. */
+	'other guest': {
+		host: 'A device other than the one this swap was for tried to join, so it was refused and nothing was sent. Swap again for a new token.',
+		guest: "Their Sift didn't take that token, so nothing was sent."
+	},
 	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
 	tried: {
 		host: 'The token was tried too often, so nothing was sent. Start a new swap.',
@@ -403,6 +461,31 @@ export function endedWords(session: SwapSession): string {
 			return session.end_reason ? `The swap ended: ${session.end_reason}.` : 'The swap ended.';
 	}
 }
+
+/** What the sender says: the files sent, and beside them the files the other side says it has
+ *  accepted, which is added to its library and nothing less. A side that says no count (an older
+ *  Sift) leaves it out rather than claim it. */
+export function sentWords(sent: number, added: number | null | undefined, wanted: number): string {
+	const said = `${sent.toLocaleString()} of ${wanted.toLocaleString()} files sent`;
+	return added === null || added === undefined
+		? said
+		: `${said}, ${added.toLocaleString()} accepted`;
+}
+
+/** Every file sent, and the other side still adding them: what the sender waits for, in place of
+ *  a time left. Null while files are still going, or once they are all added. */
+export function addingWords(
+	session: Pick<SwapSession, 'sent_files' | 'wanted_files'> & { finished?: boolean }
+): string | null {
+	const sentAll = session.wanted_files > 0 && session.sent_files >= session.wanted_files;
+	return sentAll && !session.finished ? 'Waiting for them to accept what you sent' : null;
+}
+
+/** What "accepted" means, said once under the count. */
+export const ACCEPTED_MEANS = 'Accepted means added to their library, not only received.';
+
+/** Ended, and adding what was received whole before the receipt is written. */
+export const ADDING_RECEIVED = 'Adding the files received. The swap ends once they are in.';
 
 /** Received counts a whole checked file, filed counts one landed; `received` is null once ended. */
 export function receivedWords(

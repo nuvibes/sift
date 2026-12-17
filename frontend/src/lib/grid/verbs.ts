@@ -4,6 +4,7 @@
  */
 
 import type { IconName } from '$lib/design/icons';
+import { bridge } from '$lib/bridge';
 import {
 	addToVerb,
 	favoriteVerb,
@@ -41,6 +42,7 @@ export type VerbId =
 	| 'hide'
 	| 'save'
 	| 'link'
+	| 'explorer'
 	| 'auto-enrich'
 	| 'enrich'
 	| 'keep-local'
@@ -125,6 +127,8 @@ export interface FileVerbHandlers {
 	unlock?: () => void;
 	save: (ids: string[]) => void;
 	link: (ids: string[]) => void;
+	/** OPTIONAL: the file shown in its folder by the Sift app (`bridge.showFile`). */
+	explorer?: (ids: string[]) => void;
 	/** The press is the consent: an exact-hash match is written; the rest waits under Organize. */
 	autoEnrich: (ids: string[], box?: string) => void;
 	/** Decides nothing: answers wait under Organize. */
@@ -295,6 +299,20 @@ function keepVerbs(context: FileVerbsContext, saving: SaveWording): Verb[] {
 		singleOnly: true,
 		run: handlers.link
 	});
+
+	/* An admin's, in the Sift app only, for one file that is not a locked tile. */
+	const explorer = handlers.explorer;
+	const locked = Boolean(subject?.concealed || context.allLocked);
+	if (explorer && context.isAdmin && bridge.canShowFile() && !locked) {
+		verbs.push({
+			id: 'explorer',
+			label: 'Open in Explorer',
+			icon: 'folder',
+			group: 'keep',
+			singleOnly: true,
+			run: explorer
+		});
+	}
 
 	if (canSave && !subject?.concealed) {
 		verbs.push({

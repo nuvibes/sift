@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* Windows' signing requirement for network shares, as the desktop app reads and changes it
+ * (`desktop/src/signing.ts`): the words, what an answer says, and when the reminder is owed.
+ * Drawn only in the Sift app's window on the PC running Sift, for an admin. */
+
+import { api } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
+
+export type SigningState = 'required' | 'not_required' | 'unknown';
+
+export interface SigningReport {
+	state: SigningState;
+	/** Turned off from Sift on this PC, and still off. */
+	offFromSift: boolean;
+	/** Somebody chose Keep it off: no reminder until it is next turned off from Sift. */
+	keptOff: boolean;
+	/** Whether any library folder is on a network share. */
+	shares: boolean;
+}
+
+export interface SigningChange {
+	/** `password`: turning it off was asked with no password given again just before. */
+	outcome: 'changed' | 'refused' | 'canceled' | 'not_held' | 'password' | 'unavailable';
+	/** What Windows says after it, read back. */
+	state: SigningState;
+}
+
+interface SigningBridge {
+	smbSigning: (folders: string[]) => Promise<SigningReport | null>;
+	setSmbSigning: (on: boolean) => Promise<SigningChange>;
+	/** Keep it off, where the app has it. */
+	keepSmbSigningOff: (() => Promise<boolean>) | null;
+}
+
+/** The two verbs, where this window has them: the app on the PC running Sift, never a browser
+ *  and never a window showing Sift on another computer. */
+export function signingBridge(): SigningBridge | null {
+	const sift = typeof window === 'undefined' ? undefined : window.sift;
+	const read = sift?.smbSigning;
+	const change = sift?.setSmbSigning;
+	if (typeof read !== 'function' || typeof change !== 'function') return null;
+	const keep = sift?.keepSmbSigningOff;
+	return {
+		smbSigning: read,
+		setSmbSigning: change,
+		keepSmbSigningOff: typeof keep === 'function' ? keep : null
+	};
+}
+
+/** The library folders' paths, as the server lists them. */
+export async function libraryFolders(): Promise<string[]> {
+	const listed = await api.get<components['schemas']['RootsView']>('/library/roots');
+	return listed.roots.map((root) => root.path);
+}
+
+/** Once a day while the window stays open, besides each start of it. */
+export const REMIND_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether to remind: only when it is off now, was turned off from Sift, and nobody chose to keep
+ *  it off. */
+export function reminderOwed(report: SigningReport | null): boolean {
+	return (
+		report !== null && report.state === 'not_required' && report.offFromSift && !report.keptOff
+	);
+}
+
+export const COPY = {
+	heading: 'Signing on network shares',
+	what: 'Windows asks every NAS or PC it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way.',
+	whole:
+		'Turning it off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Do it only on a network you trust.',
+	speed:
+		'It may speed up large files, and copying to a slower NAS. It does little for opening photos.',
+	reconnect:
+		'A connection already open keeps its signing until Windows connects again, so you may need to restart the PC.',
+	nas: 'A NAS that demands signing keeps it, whatever is set here.',
+	state: {
+		required: 'Signing is required.',
+		not_required: "Signing isn't required.",
+		unknown: "Sift couldn't ask Windows whether signing is required."
+	} satisfies Record<SigningState, string>,
+	turnOff: 'Turn signing off',
+	turnOn: 'Turn signing on',
+	turnBackOn: 'Turn signing back on',
+	stillOff:
+		'Signing on network shares is off for this whole PC. Turn it back on when you are done.',
+	reminder: 'Signing on network shares is still off for this whole PC.',
+	dismiss: 'Dismiss',
+	keepOff: 'Keep it off',
+	passwordWhy: 'Turning signing off needs your password, every time.',
+	passwordSaid: 'Turning signing off needs your password just before it. Nothing was changed.',
+	nothingChanged: 'Nothing was changed.'
+} as const;
+
+/** What a change asked says, from what Windows says after it, never from what was asked. */
+export function changeSaid(change: SigningChange): string {
+	if (change.outcome === 'changed') {
+		return change.state === 'required'
+			? 'Signing is required again.'
+			: `Signing is off. ${COPY.reconnect}`;
+	}
+	if (change.outcome === 'not_held') {
+		const now = change.state === 'unknown' ? COPY.state.unknown : COPY.state[change.state];
+		return `${now} Windows didn't keep the change: a PC your organization manages can put it back.`;
+	}
+	if (change.outcome === 'password') return COPY.passwordSaid;
+	return COPY.nothingChanged;
+}

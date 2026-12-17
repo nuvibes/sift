@@ -169,6 +169,9 @@ class _Raw:
     async def execute(self, sql: str, params: Any = ()) -> None:
         self._connection.execute(sql, params)
 
+    async def execute_fetchall(self, sql: str, params: Any = ()) -> list[Any]:
+        return self._connection.execute(sql, params).fetchall()
+
 
 def _queue_database(*, analysed: bool = True) -> sqlite3.Connection:
     """The jobs table with every index, settled rows then `ANALYZE` (when `analysed`) then the few

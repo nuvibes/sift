@@ -10,8 +10,11 @@ import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { size } from '$lib/library/facts';
 import { sayDuration } from '$lib/shell/duration';
 
+/* `added`: on the side that sent, how many of its files the other side said it had added by the
+   end; null where it said no count. */
 export type SwapReceipt = components['schemas']['SwapReceipt'];
 export type ReceiptGroup = components['schemas']['ReceiptGroup'];
+/* `changed`: files the Undo left because they changed on the disk since they landed. */
 export type ReceiptUndo = components['schemas']['ReceiptUndo'];
 export type ReceiptSkipped = components['schemas']['ReceiptSkipped'];
 
@@ -65,6 +68,15 @@ export function contextWords(receipt: SwapReceipt): string {
 	const said = length === null ? null : sayDuration(length);
 	const took = said ? `, in ${said}` : '';
 	return `${noun} ${verb}${bytes ? `, ${bytes}` : ''}${took}`;
+}
+
+/** On the side that sent: how many of its files the other side had added when it ended, where
+ *  that is not all of them. Their own end adds what they had received whole, so it may be more. */
+export function addedWords(receipt: Pick<SwapReceipt, 'role' | 'files' | 'added'>): string | null {
+	const added = receipt.added;
+	if (receipt.role !== 'host' || added === null || added === undefined) return null;
+	if (added >= receipt.files) return null;
+	return `They had accepted ${counted(added)} of them when it ended: added to their library.`;
 }
 
 /** The wait before the first file, said apart: "Joined 3 min before the first file." */
@@ -163,7 +175,9 @@ export function undoneWords(undo: ReceiptUndo): string {
 	const also = made ? ` Removed with them: ${made} it created.` : '';
 	const kept = undo.kept > 0 ? ` ${counted(undo.kept)} kept: already in the library.` : '';
 	const inUse = undo.in_use > 0 ? ` ${counted(undo.in_use)} still in use: Undo again later.` : '';
-	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${kept}${inUse}${also}`;
+	const changed = undo.changed;
+	const edited = changed > 0 ? ` ${counted(changed)} kept: changed since they came.` : '';
+	return `Undone: ${filesSaid(undo.files)} removed from the library${disk}.${kept}${edited}${inUse}${also}`;
 }
 
 /** The question the Undo asks first, naming the count and where the files go. */
@@ -195,6 +209,8 @@ export function headlineWords(receipt: Pick<SwapReceipt, 'reason' | 'two_way'>):
 			return 'The connection to them was lost';
 		case 'disk full':
 			return 'This device ran out of disk space';
+		case 'not taken':
+			return "Their Sift didn't take the token";
 		default:
 			return `The ${noun} ended`;
 	}

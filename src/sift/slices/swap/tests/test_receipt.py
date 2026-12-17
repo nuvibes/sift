@@ -15,7 +15,7 @@ import random
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from PIL import Image
@@ -27,7 +27,7 @@ from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
-from sift.slices.swap import receipt
+from sift.slices.swap import ingest, leftovers, receipt
 from sift.slices.swap.ingest import ArrivingPerson, LandingSession
 from sift.slices.swap.models import ReceiptFolder, ReceiptUndo
 from sift.slices.swap.store import SessionStore
@@ -302,6 +302,7 @@ async def test_a_refused_removal_is_counted_out_and_the_rest_goes_on(
         access=access,
         remover=_Refusing(),
         actor=admin,
+        retry_seconds=0,
     )
     # Refused as a file another program holds open: counted, for a later Undo.
     assert (undone.files, undone.left, undone.in_use) == (0, 1, 1)
@@ -317,8 +318,101 @@ async def test_a_refused_removal_is_counted_out_and_the_rest_goes_on(
         access=access,
         remover=_Failing(),
         actor=admin,
+        retry_seconds=0,
     )
     assert (failed.files, failed.in_use) == (0, 0)
+
+
+@pytest.mark.integration
+async def test_an_undo_asks_sifts_tasks_off_its_files_and_tries_a_held_file_again(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library_store: LibraryStore,
+    access: Repository,
+    admin: Viewer,
+    tmp_path: Path,
+) -> None:
+    """Sift's own task holds the file open for the first two tries: the Undo calls its tasks off
+    the file before the first, waits a moment, asks again, and takes it on the third. Past its
+    bound, a file still held is counted in use."""
+    run, _told, _faces = lander
+    await run(_received(_staged(tmp_path, "h1.part", _picture(6)), name="h1.jpg"))
+    store = SessionStore(temp_db)
+    await store.end(session.id, state="done", reason="done", now=int(time.time()))
+    row = await store.get(session.id)
+    assert row is not None
+    asked: list[list[str]] = []
+    slept: list[float] = []
+    now = [0.0]
+
+    async def release(asset_ids: Any) -> None:
+        asked.append(list(asset_ids))
+
+    async def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        now[0] += seconds
+
+    class _HeldTwice:
+        def __init__(self, held_for: int) -> None:
+            self.tries = 0
+            self.held_for = held_for
+
+        async def remove_many(self, asset_ids: Any, **_kwargs: Any) -> Any:
+            self.tries += 1
+            if self.tries <= self.held_for:
+                return SimpleNamespace(removed=0, in_use=len(asset_ids), held=tuple(asset_ids))
+            return SimpleNamespace(removed=len(asset_ids), in_use=0, held=())
+
+        async def remove(self, *_args: Any, **_kwargs: Any) -> None:
+            return None
+
+        async def remove_folder(self, *_args: Any, **_kwargs: Any) -> None:
+            return None
+
+    held = _HeldTwice(2)
+    undone = await receipt.undo(
+        row,
+        database=temp_db,
+        library=library_store,
+        access=access,
+        remover=held,
+        actor=admin,
+        release=release,
+        sleep=sleep,
+        clock=lambda: now[0],
+    )
+    assert (undone.files, undone.in_use, held.tries) == (1, 0, 3)
+    assert len(asked) == 3 and all(len(one) == 1 for one in asked)
+    assert slept == [receipt.UNDO_RETRY_PAUSE] * 2
+
+    # A queue that will not answer is asked and passed over: the files are tried as they are.
+    async def refuses(asset_ids: Any) -> None:
+        raise RuntimeError("the queue is closed")
+
+    restored: list[tuple[list[str], list[str]]] = []
+
+    async def put_back(stayed: Any, asked: Any) -> None:
+        restored.append((list(stayed), list(asked)))
+
+    stuck = _HeldTwice(1_000)
+    now[0] = 0.0
+    again = await receipt.undo(
+        row,
+        database=temp_db,
+        library=library_store,
+        access=access,
+        remover=stuck,
+        actor=admin,
+        release=refuses,
+        restore=put_back,
+        sleep=sleep,
+        clock=lambda: now[0],
+    )
+    assert (again.files, again.in_use) == (0, 1)
+    assert stuck.tries == 1 + int(receipt.UNDO_RETRY_SECONDS / receipt.UNDO_RETRY_PAUSE)
+    # Still held when the Undo gave up: the tasks it called off on that file are put back.
+    assert restored == [(asked[0], asked[0])]
 
 
 async def test_a_swap_with_no_folder_has_nothing_to_undo(temp_db: Database, admin: Viewer) -> None:
@@ -483,3 +577,269 @@ async def test_a_library_from_before_gains_the_receipts_and_keeps_its_swaps(
         assert index is not None
     finally:
         await database.close()
+
+
+async def test_a_library_at_version_ten_gains_the_landings_and_no_swap_is_repaired_by_guessing(
+    tmp_path: Path,
+) -> None:
+    """Version ten: the landings' table is added, empty, so a swap from before this version has
+    nothing for the next start to claim, whatever its folder holds."""
+    from sift.slices.swap import schema
+
+    database = await _database(tmp_path / "ten.sqlite3")
+    try:
+        async with database.write() as connection:
+            await connection.execute("DROP TABLE swap_landings")
+            await connection.execute(
+                "INSERT INTO swap_sessions (id, role, state, started_at, ended_at, folder_id)"
+                " VALUES ('01KZOLDSESSION00000000010', 'guest', 'done', 1, 9, 'f-old')"
+            )
+            await schema.initialize(connection, on_disk=10)
+            await schema.initialize(connection, on_disk=10)
+        assert await _count(database, "SELECT COUNT(*) AS n FROM swap_landings") == 0
+        assert await leftovers.repair_landings(database) == 0
+    finally:
+        await database.close()
+
+
+async def _stopped_landing(
+    run: Lander,
+    session: LandingSession,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    data: bytes,
+) -> None:
+    """A landing the process stopped after the copy and before the file's lines."""
+
+    async def stopped(*_args: Any, **_kwargs: Any) -> Any:
+        raise SystemExit("the process stopped here")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ingest, "_file_it", stopped)
+        with pytest.raises(SystemExit):
+            await run(
+                _received(_staged(tmp_path, f"{name}.part", data), key=name, name=f"{name}.jpg"),
+                session=_wanting(session, name),
+            )
+
+
+def _wanting(session: LandingSession, *keys: str) -> LandingSession:  # noqa: F811
+    return dataclasses.replace(session, wanted=frozenset(keys))
+
+
+async def _ended(temp_db: Database, session_id: str) -> Any:
+    store = SessionStore(temp_db)
+    await store.end(session_id, state="done", reason="done", now=int(time.time()))
+    row = await store.get(session_id)
+    assert row is not None
+    return row
+
+
+async def _place_of(content_store: ContentStore, root: Root, asset_id: str) -> Path:
+    (location,) = await content_store.locations(asset_id)
+    return Path(root.abs_path) / location.rel_path
+
+
+@pytest.mark.integration
+async def test_a_landing_a_stop_cut_short_is_claimed_at_the_next_start_and_undone(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library: Root,  # noqa: F811
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    access: Repository,
+    remover: Deleter,
+    admin: Viewer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stopped after the copy and before its lines: the landing it wrote first names the file by
+    its folder, its name and its bytes, so the next start writes its line, and Undo takes it."""
+    run, _told, _faces = lander
+    await _stopped_landing(run, session, tmp_path, monkeypatch, "r1", _picture(7))
+    row = await _ended(temp_db, session.id)
+    assert await receipt._landed_assets(temp_db, row) == set(), "copied, with no line"
+    (asset,) = [one["id"] for one in await temp_db.fetch_all("SELECT id FROM assets", ())]
+    copied = await _place_of(content_store, library, str(asset))
+
+    assert await leftovers.repair_landings(temp_db) == 1
+    assert await receipt._landed_assets(temp_db, row) == {asset}
+    assert await leftovers.repair_landings(temp_db) == 0, "once: the landing is let go"
+    undone = await receipt.undo(
+        row, database=temp_db, library=library_store, access=access, remover=remover, actor=admin
+    )
+    assert undone.files == 1 and not copied.exists()
+
+
+@pytest.mark.integration
+async def test_a_file_that_is_not_the_landings_copy_is_never_claimed(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library: Root,  # noqa: F811
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    access: Repository,
+    remover: Deleter,
+    admin: Viewer,
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two landings a stop cut short. The copy of one was replaced at its place by other bytes;
+    the other never copied, and somebody's own file sits in the folder under its very name. Neither
+    is claimed: no line is written, and Undo leaves both on the disk and in the library."""
+    run, _told, _faces = lander
+    await _stopped_landing(run, session, tmp_path, monkeypatch, "r1", _picture(7))
+    (asset,) = [one["id"] for one in await temp_db.fetch_all("SELECT id FROM assets", ())]
+    replaced = await _place_of(content_store, library, str(asset))
+    replaced.write_bytes(_picture(8))
+    # A landing written, its copy never made: the person's own file has the name it would take.
+    staged = _staged(tmp_path, "r2.jpg", _picture(9))
+    folder = replaced.parent
+    folder_row = await library_store.folder_at(
+        library.id, folder.relative_to(library.abs_path).as_posix()
+    )
+    assert folder_row is not None
+    await leftovers.intend(temp_db, session.id, "r2", folder_row.id, staged)
+    own = folder / "r2.jpg"
+    own.write_bytes(_picture(10))
+    await content_store.ingest(
+        verify_ingress(own, origin=Origin.SCAN, settings=settings),
+        root_id=library.id,
+        rel_path=own.relative_to(library.abs_path).as_posix(),
+        folder_id=folder_row.id,
+    )
+    row = await _ended(temp_db, session.id)
+
+    assert await leftovers.repair_landings(temp_db) == 0
+    assert await receipt._landed_assets(temp_db, row) == set()
+    assert await _count(temp_db, "SELECT COUNT(*) AS n FROM swap_landings") == 0
+    undone = await receipt.undo(
+        row, database=temp_db, library=library_store, access=access, remover=remover, actor=admin
+    )
+    assert undone.files == 0
+    assert replaced.read_bytes() == _picture(8) and own.read_bytes() == _picture(10)
+    assert await _count(temp_db, "SELECT COUNT(*) AS n FROM assets") == 2
+
+
+@pytest.mark.integration
+async def test_an_undo_takes_only_what_still_is_the_swaps_own(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library: Root,  # noqa: F811
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    access: Repository,
+    remover: Deleter,
+    admin: Viewer,
+    tmp_path: Path,
+) -> None:
+    """Of four files the swap landed: one moved out of its folder stays where it went, one changed
+    on the disk since stays as changed, and one another swap's line names is not this swap's.
+    Only the file that is still the swap's own, as it landed, goes."""
+    run, _told, _faces = lander
+    for number, key in enumerate(("moved", "edited", "plain", "other")):
+        await run(
+            _received(
+                _staged(tmp_path, f"{key}.part", _picture(20 + number)), key=key, name=f"{key}.jpg"
+            ),
+            session=_wanting(session, key),
+        )
+    # Each landing finished with its file's lines: nothing is left for a start to repair.
+    assert await _count(temp_db, "SELECT COUNT(*) AS n FROM swap_landings") == 0
+    places = {
+        str(one["name"]): str(one["id"])
+        for one in await temp_db.fetch_all(
+            "SELECT a.id AS id, l.filename AS name FROM assets a"
+            " JOIN asset_locations l ON l.asset_id = a.id",
+            (),
+        )
+    }
+    moved_from = await _place_of(content_store, library, places["moved.jpg"])
+    moved_to = Path(library.abs_path) / "Elsewhere" / "moved.jpg"
+    moved_to.parent.mkdir()
+    moved_from.rename(moved_to)
+    edited = await _place_of(content_store, library, places["edited.jpg"])
+    with edited.open("ab") as handle:
+        handle.write(b"the person's own change")
+    # The line of another swap: the file is not this swap's to take back.
+    await temp_db.execute(
+        "UPDATE workbench_decisions SET payload = json_set(payload, '$.session', 'ANOTHER1')"
+        " WHERE verb = 'added' AND id IN (SELECT decision_id FROM workbench_decision_subjects"
+        " WHERE subject_id = ?)",
+        (places["other.jpg"],),
+    )
+    other = await _place_of(content_store, library, places["other.jpg"])
+    plain = await _place_of(content_store, library, places["plain.jpg"])
+    row = await _ended(temp_db, session.id)
+
+    undone = await receipt.undo(
+        row, database=temp_db, library=library_store, access=access, remover=remover, actor=admin
+    )
+    assert (undone.files, undone.changed) == (1, 1)
+    assert not plain.exists()
+    assert moved_to.exists() and edited.exists() and other.exists()
+    said = receipt.undone_of(row, None, undone, 1)
+    assert (said.files, said.changed) == (1, 1)
+
+
+@pytest.mark.unit
+def test_a_file_the_library_has_no_size_for_or_keeps_archived_is_not_read_as_changed(
+    tmp_path: Path,
+) -> None:
+    """Nothing recorded to compare with is no change: the Undo goes by its own rules then."""
+    on_disk = tmp_path / "a.jpg"
+    on_disk.write_bytes(b"a picture")
+    place = {"rel_path": "a.jpg", "mtime": None, "archive_rel_path": None}
+    assert not receipt._changed(str(tmp_path), SimpleNamespace(**place, size_bytes=None))
+    archived = {**place, "archive_rel_path": "x.zip"}
+    assert not receipt._changed(str(tmp_path), SimpleNamespace(**archived, size_bytes=1))
+    assert receipt._changed(str(tmp_path), SimpleNamespace(**place, size_bytes=1))
+    assert not receipt._changed(str(tmp_path), SimpleNamespace(**place, size_bytes=9))
+
+
+@pytest.mark.unit
+def test_a_landing_whose_file_is_gone_proves_nothing(tmp_path: Path) -> None:
+    assert not leftovers._proved(tmp_path / "gone.jpg", "identity", 1)
+
+
+@pytest.mark.unit
+async def test_putting_tasks_back_that_fails_does_not_fail_the_undo() -> None:
+    """The files are gone or kept either way; a queue that refuses is said in the log."""
+
+    class _Access:
+        async def locations(self, actor: object, asset_id: str) -> list[object]:
+            return [object()]
+
+    async def refuses(stayed: object, asked: object) -> None:
+        raise RuntimeError("the queue is closed")
+
+    await receipt._put_back(refuses, _Access(), cast(Any, None), ["a-1"], "SHORT001")  # type: ignore[arg-type]
+
+
+@pytest.mark.unit
+async def test_a_task_the_queue_refuses_again_is_left_and_the_rest_go_back() -> None:
+    from sift.slices.swap.store import LiveJob
+
+    class _Jobs:
+        queued: list[str] = []  # noqa: RUF012
+
+        async def enqueue(self, job_type: str, payload: object, **_how: object) -> str:
+            if job_type == "refused":
+                raise RuntimeError("the queue is closed")
+            self.queued.append(job_type)
+            return "j"
+
+    jobs = _Jobs()
+    kept = {
+        "a-1": [
+            LiveJob("j-1", "a-1", "refused", {}, 0, 1),
+            LiveJob("j-2", "a-1", "thumbnail", {}, 0, 1),
+        ]
+    }
+    assert await leftovers.queue_again(cast(Any, jobs), kept, ["a-1"], ["a-1"]) == 1
+    assert jobs.queued == ["thumbnail"] and kept == {}

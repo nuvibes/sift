@@ -546,11 +546,11 @@ describe('is Sift keeping up', () => {
 /* Measuring the machine. */
 
 const MEASURED: SelfTest = {
+	job_id: null,
 	running: false,
 	rounds: 5,
 	step: null,
 	seconds_left: null,
-	left_timed: false,
 	whole_seconds: 299,
 	whole_timed: false,
 	finished: true,
@@ -584,12 +584,19 @@ const MEASURED: SelfTest = {
 };
 
 describe('testing this machine', () => {
-	type Said = Omit<SelfTest, 'measurement' | 'progress'> &
-		Partial<Pick<SelfTest, 'measurement' | 'progress'>>;
+	/* What a case leaves out is the test's at rest: no figures, no progress, no task. */
+	type Said = Omit<SelfTest, 'measurement' | 'progress' | 'job_id'> &
+		Partial<Pick<SelfTest, 'measurement' | 'progress' | 'job_id'>>;
 	async function withTest(state: Said | null) {
 		fetchHealth.mockResolvedValue(null);
 		if (state === null) fetchSelfTest.mockRejectedValue(new Error('not an admin'));
-		else fetchSelfTest.mockResolvedValue({ measurement: null, progress: null, ...state });
+		else
+			fetchSelfTest.mockResolvedValue({
+				measurement: null,
+				progress: null,
+				job_id: null,
+				...state
+			});
 		await render();
 		flushSync();
 		await vi.waitFor(() => expect(fetchSelfTest).toHaveBeenCalled());
@@ -618,7 +625,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -648,7 +654,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -676,7 +681,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -703,7 +707,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -731,7 +734,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -776,7 +778,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -813,7 +814,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -854,7 +854,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: false,
@@ -882,9 +881,9 @@ describe('testing this machine', () => {
 		expect(said).toContain('Encoding rounds done: 3 of up to 5');
 	});
 
-	/* Past the rounds the run names the step it is on and how long is left, from the server's
-	   figure: "about" where this device's last run timed it, "up to" where only the limit is known. */
-	it('names the step past the rounds and says how long is left, revised as the run goes', async () => {
+	/* Past the rounds the run names the step it is on; the time left is the server's seconds to the
+	   run's fixed end, on a clock, with Cancel beside the bar and the line on what helps. */
+	it('names the step past the rounds, counts the time left to the end and offers Cancel', async () => {
 		const progress = {
 			cores: 24,
 			failed: null,
@@ -899,58 +898,45 @@ describe('testing this machine', () => {
 			progress,
 			step: 'models',
 			seconds_left: 100,
-			left_timed: true
-		});
+			job_id: 'job-7'
+		} as Said);
 
 		const said = () => panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent;
-		const left = () => panel()?.querySelector('[data-testid="self-test-left"]')?.textContent;
+		const left = () => panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent;
 		expect(said()).toContain(
 			'Encoding rounds done: 6 of up to 6. Now timing each installed model.'
 		);
-		expect(left()?.trim()).toBe('About 2 min left.');
+		expect(left()?.trim()).toBe('1:40 left.');
+		expect(panel()?.textContent).toContain(COPY.measure.quiet);
+		const buttons = [...(panel()?.querySelectorAll('button') ?? [])];
+		expect(buttons.some((one) => one.textContent?.trim() === 'Cancel')).toBe(true);
 
-		await withTest({
-			...MEASURED,
-			running: true,
-			rounds: 6,
-			progress,
-			step: 'together',
-			seconds_left: 38,
-			left_timed: true
-		});
-		expect(left()?.trim()).toBe('About under a minute left.');
 		await withTest({
 			...MEASURED,
 			running: true,
 			rounds: 6,
 			step: 'encoding',
-			seconds_left: 3,
-			left_timed: true,
+			seconds_left: 0,
 			progress: { ...progress, levels: [rung(1), rung(2), rung(4), rung(8), rung(16, false)] }
 		});
 		expect(said()).toContain(
 			'Encoding rounds done: 5 of up to 6. Now one more round, between the two quickest.'
 		);
 		expect(left()?.trim()).toBe('Almost done.');
-		await withTest({
-			...MEASURED,
-			running: true,
-			rounds: 6,
-			// The widest round cut at its share of the time: the rounds are over, short of six.
-			progress: { ...progress, levels: [rung(1), rung(2), rung(4), rung(8), rung(16)] },
-			step: 'storage',
-			seconds_left: 241,
-			left_timed: false
-		});
-		expect(said()).toContain('5 of up to 6. Now reading a few large files from each drive');
-		expect(left()?.trim()).toBe('Up to 5 min left.');
+		const after = [...(panel()?.querySelectorAll('button') ?? [])];
+		expect(after.some((one) => one.textContent?.trim() === 'Cancel')).toBe(false);
 	});
 
-	it('says how long a whole run takes here, from the last one where it was timed', async () => {
+	it('says how long a whole run takes here, and the line on what helps before it runs', async () => {
 		await withTest({ ...MEASURED, whole_seconds: 224, whole_timed: true });
-		expect(panel()?.textContent).toContain('On this device it takes about 4 min');
-		await withTest({ ...MEASURED, whole_seconds: 299, whole_timed: false });
-		expect(panel()?.textContent).toContain('It takes up to 5 min and keeps this device busy');
+		expect(panel()?.textContent).toContain(
+			'On this device it took 4 min last time, and never takes more than 10 min.'
+		);
+		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')?.textContent).toBe(
+			COPY.measure.quiet
+		);
+		await withTest({ ...MEASURED, whole_seconds: 600, whole_timed: false });
+		expect(panel()?.textContent).toContain('It takes up to 10 min and keeps this device busy');
 	});
 
 	/* Right after a press the run is queued or pausing work: no rung of it is measured yet, and
@@ -1151,7 +1137,6 @@ describe('testing this machine', () => {
 			rounds: 5,
 			step: null,
 			seconds_left: null,
-			left_timed: false,
 			whole_seconds: 299,
 			whole_timed: false,
 			finished: true,
@@ -1273,7 +1258,7 @@ describe('testing this machine', () => {
 			...(panel()?.querySelectorAll('[data-testid="self-test-storage-rates"]') ?? [])
 		].map((one) => (one.textContent ?? '').replace(/\s+/g, ' ').trim());
 		expect(read).toBe(
-			"It can give up to 23 MB/s. Small files, read whole: 4.5 a second (3 MB/s). Lists about 1,650 files and folders a second. Sift's own reads here: 11.5 MB/s over its last ten minutes of reading, 50% of what it can give. 2,500 MB read since Sift started."
+			"It can give up to 23 MB/s. Photos opened: 4.5 a second (3 MB/s). Lists about 1,650 files and folders a second. Sift's own reads here: 11.5 MB/s over its last ten minutes of reading, 50% of what it can give. 2,500 MB read since Sift started."
 		);
 		expect(unread).toBe("Sift hasn't read from it since it started.");
 	});

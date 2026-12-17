@@ -78,6 +78,10 @@ const isDevShell = process.argv.includes('--dev');
 declareShellScheme();
 
 let settings: DesktopSettings = load();
+function keepSettings(changed: Partial<DesktopSettings>): void {
+	settings = { ...settings, ...changed };
+	save(settings);
+}
 let backend: Backend | null = null;
 /* Where the backend asks this shell for acts only it can do (`shelllink.ts`). */
 let shellLink: ShellLink | null = null;
@@ -180,8 +184,7 @@ async function main(): Promise<void> {
 			chosen: () => settings.browser,
 			/* Written straight through: nothing to restart, nothing that can fail. */
 			choose: (id: string | null) => {
-				settings = { ...settings, browser: id };
-				save(settings);
+				keepSettings({ browser: id });
 			}
 		},
 		downloads: {
@@ -189,8 +192,7 @@ async function main(): Promise<void> {
 			folder: () => settings.downloadDir ?? app.getPath('downloads'),
 			chosen: () => settings.downloadDir,
 			choose: (dir: string | null) => {
-				settings = { ...settings, downloadDir: dir };
-				save(settings);
+				keepSettings({ downloadDir: dir });
 			}
 		},
 		storage: {
@@ -205,8 +207,7 @@ async function main(): Promise<void> {
 		setup: {
 			/* What each first-run ANSWER does: only the supervising process can write and start. */
 			mode: async (chosen) => {
-				settings = { ...settings, mode: chosen };
-				save(settings);
+				keepSettings({ mode: chosen });
 				await advanceFirstRun();
 				return { ok: true, refusal: null };
 			},
@@ -225,12 +226,7 @@ async function main(): Promise<void> {
 				told('checking');
 				const problem = await refuseLocation(chosen);
 				if (problem !== null) return { ok: false, refusal: problem };
-				settings = {
-					...settings,
-					dataDir: chosen.dataDir,
-					cacheDir: chosen.cacheDir
-				};
-				save(settings);
+				keepSettings({ dataDir: chosen.dataDir, cacheDir: chosen.cacheDir });
 				told('starting');
 				await advanceFirstRun();
 				return { ok: true, refusal: null };
@@ -254,11 +250,14 @@ async function main(): Promise<void> {
 		},
 		/* "Restart Sift": only the backend's owner can stop it cleanly and relaunch. */
 		restart: restartApp,
+		signing: {
+			read: () => settings,
+			keep: keepSettings
+		},
 		closing: {
 			keepRunning: () => settings.keepRunningWhenClosed,
 			keep: (on: boolean) => {
-				settings = { ...settings, keepRunningWhenClosed: on };
-				save(settings);
+				keepSettings({ keepRunningWhenClosed: on });
 				/* Applied NOW: it decides what the next press of close means. */
 				dressTheTray();
 			}
@@ -368,8 +367,7 @@ async function writeSharing(on: boolean): Promise<void> {
 		return;
 	}
 	/* The setting first, so a crash before the restart still leaves the next launch as asked. */
-	settings = { ...settings, shareOnNetwork: on };
-	save(settings);
+	keepSettings({ shareOnNetwork: on });
 
 	/* In client mode there is no backend of ours to re-address; the screen does not offer it either. */
 	if (backend === null) {
@@ -556,8 +554,7 @@ async function prepareTarget(): Promise<string> {
 		const normalised = origin === null ? null : normaliseOrigin(origin);
 		/* No address yet: the connect screen, a real Sift route out of this bundle. */
 		if (normalised === null) return `${SHELL_ORIGIN}/connect`;
-		settings = { ...settings, lastServer: normalised };
-		save(settings);
+		keepSettings({ lastServer: normalised });
 		/* A plain-http address outside the local network: said on the connect screen. */
 		const insecure = plainHttpRefusal(normalised);
 		if (insecure !== null) {

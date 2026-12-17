@@ -822,6 +822,8 @@ async def test_a_file_another_process_holds_open_is_skipped_counted_and_the_rest
     done = await deleter.remove_many([held.asset.id, gone.asset.id], mode="disk", actor=admin)
 
     assert (done.removed, done.skipped, done.in_use, done.vault_locked) == (1, 1, 1, False)
+    # Named too, for a caller that tries them again in a moment (a swap's Undo).
+    assert done.held == (held.asset.id,)
     assert (done.reason, done.reason_many) == (IN_USE, IN_USE_MANY)
     assert (managed.path / "held.mp4").exists()
     assert not (managed.path / "gone.webm").exists()
@@ -845,7 +847,7 @@ async def test_a_file_with_one_copy_held_open_forgets_the_copy_that_went_and_sta
 
     done = await deleter.remove_many([first.asset.id], mode="disk", actor=admin)
 
-    assert (done.removed, done.in_use) == (0, 1)
+    assert (done.removed, done.in_use, done.held) == (0, 1, (first.asset.id,))
     assert not (managed.path / "a" / "clip.mp4").exists()
     assert [one.filename for one in await content_store.locations(first.asset.id)] == ["held.mp4"]
 

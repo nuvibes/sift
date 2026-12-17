@@ -25,7 +25,7 @@ The bar at the top of every wall holds the same controls:
 
 Under the wall, the page controls move through the library a page at a time. **Go to a position** jumps to any page.
 
-To select several files, hold the pointer down on a tile, then click the others. **Ctrl** and **Shift** work from the first click. A bar appears with what you can do to all of them, and **Esc** clears the selection.
+To select several files, hold the pointer down on a tile, then click the others. **Ctrl** and **Shift** work from the first click. A bar appears with what you can do to all of them, and **Esc** clears the selection. The bar says how many files you selected and how much space they take together.
 
 ## Search and Smart Search
 
@@ -142,6 +142,7 @@ Right-click a tile, or click the three dots on the file page, to open a file's m
 - **Pin** or **Unpin**: keeps the file at the top of the wall it's pinned on, or takes it off.
 - **Rating**: gives the file stars.
 - **Copy link**: copies the file's address in Sift.
+- **Open in Explorer**: opens the file's folder in Windows Explorer with the file selected. Only in the Sift app, for an admin. If Sift runs on another computer, it works only for a file on a network share your computer can reach. Otherwise, you're told the file isn't on your computer.
 - **Save to device**: saves a copy of the file to the device you're using.
 - **Move**: moves the file to another folder on the disk.
 - **Rename**: renames the file on the disk.

@@ -20,6 +20,7 @@
 	import { size } from '$lib/library/facts';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
+		addedWords,
 		backWords,
 		contextWords,
 		filedWords,
@@ -84,6 +85,7 @@
 	const notTaken = $derived(notTakenWords(receipt));
 	const back = $derived(backWords(receipt));
 	const wait = $derived(waitWords(receipt));
+	const added = $derived(addedWords(receipt));
 	/* Again after an Undo that met files in use: the server says when (`can_undo`). */
 	const canUndo = $derived(receipt.can_undo && onundo !== undefined);
 
@@ -109,6 +111,7 @@
 			<p class="how">{howWords(receipt)}</p>
 			{#if back}<p class="how">{back}</p>{/if}
 			{#if wait}<p class="how">{wait}</p>{/if}
+			{#if added}<p class="how">{added}</p>{/if}
 		</header>
 
 		{#if rows.length > 0}
@@ -136,9 +139,11 @@
 							</span>
 						{/snippet}
 						{#snippet files()}
-							<span class="data"
-								>{one.files.toLocaleString()} {'\u00b7'} {size(one.bytes) ?? ''}</span
-							>
+							<span class="data">
+								{one.files.toLocaleString()}
+								{'\u00b7'}
+								{size(one.bytes) ?? ''}
+							</span>
 						{/snippet}
 						{#snippet state()}
 							{#if receipt.undo && one.way === 'landed'}
@@ -172,9 +177,9 @@
 					<Button onclick={onopen}>Open the folder</Button>
 				{/if}
 				{#if canUndo}
-					<Button icon="undo" tone="danger-quiet" busy={undoing} onclick={onundo}
-						>Undo this {noun}</Button
-					>
+					<Button icon="undo" tone="danger-quiet" busy={undoing} onclick={onundo}>
+						Undo this {noun}
+					</Button>
 				{/if}
 			</div>
 			<Problem message={problem} />

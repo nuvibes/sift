@@ -51,8 +51,14 @@
 		label: string;
 		/** The session, to ask for a group's files past the sample. */
 		sessionId?: string;
-		/** The guest's answer as it stands: the groups and the files left unticked. */
-		choose?: { skipped: SvelteSet<string>; unticked: SvelteSet<string> } | null;
+		/** The guest's answer as it stands: the groups and the files left unticked, and the files
+		 *  that only look like one here ticked to come anyway. */
+		choose?: {
+			skipped: SvelteSet<string>;
+			unticked: SvelteSet<string>;
+			/* Absent where nothing looks like a file here can be ticked (the DESIGN GALLERY's). */
+			ticked?: SvelteSet<string>;
+		} | null;
 		/** The file crossing now, drawn on its group's row. */
 		now?: Crossing | null;
 	}
@@ -86,8 +92,18 @@
 
 	function tickFile(file: ManifestFile, on: boolean): void {
 		if (!choose) return;
-		if (on) choose.unticked.delete(file.key);
+		if (file.held === 'look') {
+			if (on) choose.ticked?.add(file.key);
+			else choose.ticked?.delete(file.key);
+		} else if (on) choose.unticked.delete(file.key);
 		else choose.unticked.add(file.key);
+	}
+
+	/* A file here already is never ticked; one that only looks like one is unticked until ticked. */
+	function fileOn(group: ManifestGroup, file: ManifestFile): boolean {
+		if (!choose || file.held === 'same' || choose.skipped.has(group.key)) return false;
+		if (file.held === 'look') return choose.ticked?.has(file.key) ?? false;
+		return !choose.unticked.has(file.key);
 	}
 
 	/* The groups folded open, and the files read for each past its sample. */
@@ -161,10 +177,10 @@
 {#snippet fileTick(group: ManifestGroup, file: ManifestFile)}
 	{#if choose}
 		<Checkbox
-			state={file.held || choose.unticked.has(file.key) || choose.skipped.has(group.key)
-				? 'off'
-				: 'on'}
-			disabled={file.held !== null || choose.skipped.has(group.key)}
+			state={fileOn(group, file) ? 'on' : 'off'}
+			disabled={file.held === 'same' ||
+				(file.held === 'look' && !choose.ticked) ||
+				choose.skipped.has(group.key)}
 			label="Take {file.title}"
 			onchange={(next) => tickFile(file, next === 'on')}
 		/>
@@ -210,11 +226,9 @@
 	{#if moreOf(group) > 0}
 		<div class="more">
 			{#if sessionId}
-				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore(group)}
-					>Show {counted(Math.min(moreOf(group), GROUP_PAGE))} more of {counted(
-						moreOf(group)
-					)}</Button
-				>
+				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore(group)}>
+					Show {counted(Math.min(moreOf(group), GROUP_PAGE))} more of {counted(moreOf(group))}
+				</Button>
 			{:else}
 				<p class="note">And {counted(moreOf(group))} more.</p>
 			{/if}
@@ -226,9 +240,9 @@
 	<div class="single">
 		{@render picture(single)}
 		<p class="sentence">
-			<span class="name">{groupName(single)}</span>{#if groupContext(single)}<span class="context"
-					>, {groupContext(single)}</span
-				>{/if}: {filesAndBytes(single.files, single.bytes)}
+			<span class="name">{groupName(single)}</span>{#if groupContext(single)}<span class="context">
+					, {groupContext(single)}
+				</span>{/if}: {filesAndBytes(single.files, single.bytes)}
 		</p>
 		{@render pill(single)}
 	</div>
@@ -271,17 +285,17 @@
 							{/if}
 						{/if}
 						{#if phoneWidth.yes && !group.left_out}
-							<span class="context"
-								>{joined(
+							<span class="context">
+								{joined(
 									filesAndBytes(group.files, group.bytes),
 									choose ? afterNumber(group, ticked(group) === true) : null
-								)}</span
-							>
+								)}
+							</span>
 							{#if href}
 								<span class="open">
-									<Button size="small" tone="quiet" onclick={() => void goto(href)}
-										>Open what landed</Button
-									>
+									<Button size="small" tone="quiet" onclick={() => void goto(href)}>
+										Open what landed
+									</Button>
 								</span>
 							{/if}
 						{/if}
@@ -289,8 +303,9 @@
 				</span>
 			{/snippet}
 			{#snippet sized()}
-				{#if !group.left_out}<span class="figure">{filesAndBytes(group.files, group.bytes)}</span
-					>{/if}
+				{#if !group.left_out}<span class="figure">
+						{filesAndBytes(group.files, group.bytes)}
+					</span>{/if}
 			{/snippet}
 			{#snippet after()}
 				{@const said = afterNumber(group, ticked(group) === true)}
@@ -301,8 +316,9 @@
 			{/snippet}
 			{#snippet landed()}
 				{#if href}
-					<Button size="small" tone="quiet" onclick={() => void goto(href)}>Open what landed</Button
-					>
+					<Button size="small" tone="quiet" onclick={() => void goto(href)}>
+						Open what landed
+					</Button>
 				{/if}
 			{/snippet}
 			<DataRow

@@ -16,6 +16,7 @@ from typing import Protocol
 from sift.kernel import media, sampling
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.lanes import storage_for
 from sift.kernel.log import get_logger
 from sift.kernel.media import Encoder
 from sift.kernel.subprocess import Priority
@@ -35,6 +36,7 @@ from sift.slices.performance.selftest import (
     others_busy,
     sureness,
 )
+from sift.slices.performance.selftest_reads import VIDEO_SUFFIXES, Seen, mirrored, walk_folders
 
 log = get_logger(__name__)
 
@@ -52,6 +54,28 @@ CARD_LEVELS = (1, 2, 3, 4, 6, 8)
 
 #: The least one reading of a width lasts: a few previews each, so a batch's ends are a small part.
 CARD_READING_SECONDS = 6.0
+
+#: A batch of previews lasts about this long on any card: each preview is cut from as many of its
+#: pieces (`sampling.preview_segments`) as this card builds in it, between `CARD_FEWEST_PIECES` and
+#: the whole preview, so a slow card reads in as few seconds as a fast one. Whole pieces, each its
+#: own seeked input as in a real preview, spread across the clip as a preview's are: a frame count cut
+#: at the output would still open every piece's input and decoder, so a short batch would weigh
+#: those openings above the frames, unlike a preview. The first batch takes `CARD_FIRST_PIECES`.
+CARD_UNIT_SECONDS = 2.0
+CARD_FEWEST_PIECES = 2
+CARD_FIRST_PIECES = 2
+
+#: With more widths than `CARD_NEAR`, the first round climbs and stops where two widths in a row
+#: gain under `CARD_CLIMB`; the rounds after it read only the best and its neighbours.
+CARD_NEAR = 3
+CARD_CLIMB = 0.05
+
+
+def planned_previews(cores: int, levels: Sequence[int] = CARD_LEVELS) -> tuple[int, ...]:
+    """The widths this device reads: each preview's decode and montage take a thread of their own
+    beside the card, so never more previews than threads; never none."""
+    return tuple(one for one in levels if one <= max(1, cores)) or (levels[0],)
+
 
 #: Where the card can't tell, previews start from this many: careful on any card.
 CAREFUL_PREVIEWS = 2
@@ -89,6 +113,9 @@ class CardLevel:
     busy: bool = False
     card_memory_bytes: int | None = None
     fell_behind: int = 0
+    finished_worth: float | None = None
+    """The previews finished in whole previews' worth, each cut from part of its pieces
+    (`_CardRun.pieces_for`); None where each was a whole preview."""
 
     per_second: float | None = None
     """The middle of the width's readings, where it was read in turns; None on an older reading."""
@@ -97,7 +124,8 @@ class CardLevel:
     def throughput(self) -> float:
         if self.per_second is not None:
             return self.per_second
-        return self.finished / self.seconds if self.seconds > 0 else 0.0
+        worth = self.finished if self.finished_worth is None else self.finished_worth
+        return worth / self.seconds if self.seconds > 0 else 0.0
 
     @property
     def responsive(self) -> bool:
@@ -124,6 +152,8 @@ class CardCurve:
     """The measuring's answer (`choosing`), None on a curve measured the earlier way."""
     sure: bool = True
     rounds: int = 0
+    from_library: bool = True
+    """Whether the previews were built from the library's own videos; False on the made clip."""
 
     @property
     def best(self) -> CardLevel | None:
@@ -135,7 +165,8 @@ class CardCurve:
         """What the card was not asked, and what it was asked while other programs were busy."""
         if self.failed is not None:
             return [f"Previews on the GPU weren't measured: {self.failed}."]
-        said = [
+        said = [] if self.from_library else [f"On the GPU, {NO_LIBRARY_VIDEOS}."]
+        said += [
             f"On the GPU, {one.at_once - one.finished} of {one.at_once} previews built at the same "
             f"time failed, so {one.at_once} wasn't counted and nothing wider was tried."
             for one in self.levels
@@ -180,6 +211,90 @@ async def build_source(into: Path, settings: Settings) -> Path:
     return target
 
 
+#: The library's videos the card's previews are built from: in the library's own mix of formats
+#: and sizes, spread across its folders (`selftest_reads.mirrored`), from its folders on disk, so
+#: the first run, before anything is imported, chooses the same way. On a local drive where the
+#: library has videos there, so the card is measured rather than a share; a piece read once is
+#: in the system's cache for the rest of the run.
+CARD_VIDEOS = 8
+
+#: The longest one video's reading of its length and codec may take before it is passed over.
+PROBE_SECONDS = 20.0
+
+NO_LIBRARY_VIDEOS = "no videos were found in the library's folders, so a made 1080p clip was used"
+
+
+@dataclass(frozen=True)
+class Video:
+    """A library video a preview is built from: where, how long, how large and its codec."""
+
+    path: Path
+    duration_ms: int
+    size: int = 0
+    codec: str | None = None
+
+
+def _clip_video(source: Path) -> Video:
+    return Video(source, SOURCE_SECONDS * 1000)
+
+
+async def library_videos(
+    roots: Sequence[Path],
+    settings: Settings,
+    *,
+    wanted: int = CARD_VIDEOS,
+    walk: Callable[[Sequence[Path]], tuple[list[Seen], int]] = walk_folders,
+    remote: Callable[[Path], bool] | None = None,
+) -> tuple[Video, ...]:
+    """Up to `wanted` of the library's videos, read for their length and codec; none where it
+    has none, or none that could be read."""
+    if not roots:
+        return ()
+    seen, _ = await asyncio.to_thread(walk, roots)
+    videos = [one for one in seen if one.suffix in VIDEO_SUFFIXES and one.size > 0]
+    on_remote = remote or (lambda path: storage_for(path).remote)
+    local = [one for one in videos if not on_remote(one.path)]
+    found: list[Video] = []
+    # Twice as many chosen as wanted, in the mix's order, for the ones that cannot be read.
+    for path in mirrored(local or videos, 2 * wanted):
+        if len(found) >= wanted:
+            break
+        read = await _read_video(path, settings)
+        if read is not None:
+            found.append(read)
+    return tuple(found)
+
+
+async def _read_video(path: Path, settings: Settings) -> Video | None:
+    """A video's length and codec from its header; None where it could not be read."""
+    try:
+        said = await media.run_json(
+            [
+                settings.ffprobe_path,
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "format=duration,size:stream=codec_name",
+                "-of",
+                "json",
+                str(path),
+            ],
+            time_limit=PROBE_SECONDS,
+            priority=Priority.BACKGROUND,
+        )
+        duration_ms = int(float(said["format"]["duration"]) * 1000)
+    except (media.FFmpegError, KeyError, TypeError, ValueError, OSError) as error:
+        log.info("performance.card.video_unread", error=str(error))
+        return None
+    if duration_ms <= 0:
+        return None
+    streams = said.get("streams") or [{}]
+    size = int(said["format"].get("size") or 0)
+    return Video(path, duration_ms, size, streams[0].get("codec_name"))
+
+
 async def _encode(
     preview: PreviewCommand,
     source: Path,
@@ -189,14 +304,16 @@ async def _encode(
     encoder: Encoder,
     decode: Sequence[str],
     settings: Settings,
+    pieces: int = 0,
+    duration_ms: int = SOURCE_SECONDS * 1000,
 ) -> bool:
-    """One preview, built the way the preview job builds it. True when it finished."""
-    shape = sampling.preview_shape(sampling.DEFAULT_PREVIEW_SHAPE)
+    """One preview of `source`, built the way the preview job builds it, or `pieces` of its pieces
+    spread across the video (`spread_pieces`). True when it finished."""
     try:
         argv = preview(
             source,
             into / f"card-{index}.mp4",
-            pieces=sampling.preview_segments(SOURCE_SECONDS * 1000, shape),
+            pieces=spread_pieces(pieces, duration_ms),
             encoder=encoder,
             device=media.render_node() if encoder is Encoder.VAAPI else None,
             decode=decode,
@@ -207,6 +324,22 @@ async def _encode(
         log.info("performance.card.encode_failed", error=str(error))
         return False
     return True
+
+
+def preview_pieces(duration_ms: int = SOURCE_SECONDS * 1000) -> tuple[sampling.Piece, ...]:
+    """A whole preview's pieces of a video this long, as the preview job cuts them."""
+    shape = sampling.preview_shape(sampling.DEFAULT_PREVIEW_SHAPE)
+    return sampling.preview_segments(duration_ms, shape)
+
+
+def spread_pieces(
+    count: int, duration_ms: int = SOURCE_SECONDS * 1000
+) -> tuple[sampling.Piece, ...]:
+    """`count` of a preview's pieces, evenly across the video; the whole preview for 0 or more."""
+    whole = preview_pieces(duration_ms)
+    if count <= 0 or count >= len(whole):
+        return whole
+    return tuple(whole[index * len(whole) // count] for index in range(count))
 
 
 async def measure_card(
@@ -230,6 +363,7 @@ async def measure_card(
     kept: int | None = None,
     least_seconds: float = CARD_READING_SECONDS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    videos: Sequence[Video] = (),
 ) -> CardCurve:
     """The card's previews at each width read in turns (`choosing`), with `encoder` or what
     previews use. A width with a failed preview, or where Sift fell behind, is not counted, nor
@@ -240,25 +374,29 @@ async def measure_card(
     curve = CardCurve(encoder=chosen.value, decodes_on_card=bool(decode))
     if chosen is Encoder.CPU and encoder is None:
         return replace(curve, failed=NO_CARD)
-    if source is None:
+    if source is None and not videos:
         return replace(curve, failed=NO_SOURCE)
     one = partial(
         encode or _encode,
         preview,
-        source,
-        workspace,
+        into=workspace,
         encoder=chosen,
         decode=decode,
         settings=settings,
     )
-    card_run = _CardRun(one, worst_lag, worst_wait, fell_behind, watch, clock)
+    made = () if videos or source is None else (_clip_video(source),)
+    card_run = _CardRun(
+        one, worst_lag, worst_wait, fell_behind, watch, clock, videos=tuple(videos) or made
+    )
+    curve = replace(curve, from_library=bool(videos))
     runs = card_run.runs
 
     deadline = deadline or Deadline(PREVIEWS, clock=clock)
     left = seconds_for(deadline, clock)
+    candidates = planned_previews(hardware.cpu_count, levels)
     choice = await deadline.within(
         choosing.choose(
-            levels,
+            candidates,
             card_run.work,
             least_seconds=least_seconds,
             seconds=max(0.0, left),
@@ -267,6 +405,8 @@ async def measure_card(
             busy=busy,
             clock=clock,
             sleep=sleep,
+            climb=CARD_CLIMB if len(candidates) > CARD_NEAR else None,
+            near=CARD_NEAR,
         ),
         grace=1.0,
     ) or choosing.Choice(None, choosing.OUT_OF_TIME)
@@ -288,21 +428,73 @@ async def measure_card(
 class _CardRun:
     """One width's previews built together on the card, each run kept by its width."""
 
-    one: Callable[[int], Awaitable[bool]]
+    one: Callable[..., Awaitable[bool]]
     worst_lag: Callable[[], float]
     worst_wait: Callable[[], float]
     fell_behind: Callable[[], int]
     watch: Callable[[], Watch]
     clock: Callable[[], float]
+    videos: tuple[Video, ...] = ()
+    """What the previews are built from, taken in turn across batches."""
     runs: dict[int, list[CardLevel]] = field(default_factory=dict)
+    piece_seconds: dict[int, float] = field(default_factory=dict)
+    turn: int = 0
+    last_videos: list[Video] = field(default_factory=list)
+    """Seconds a batch took for each piece of a preview at each width: what sizes the next batch."""
 
-    async def run(self, at_once: int) -> CardLevel:
+    def pieces_for(self, at_once: int) -> int:
+        """How many pieces each preview of a batch at `at_once` is cut from, so the batch lasts
+        about `CARD_UNIT_SECONDS`: from that width's last batch, else the nearest narrower one's
+        as if the card shared itself evenly among the previews, which only makes the batch
+        shorter."""
+        whole = len(preview_pieces())
+        known = self.piece_seconds.get(at_once)
+        if known is None:
+            narrower = [width for width in self.piece_seconds if width < at_once]
+            if not narrower:
+                return min(whole, CARD_FIRST_PIECES)
+            width = max(narrower)
+            known = self.piece_seconds[width] * at_once / width
+        wanted = round(CARD_UNIT_SECONDS / known) if known > 0 else whole
+        return max(min(whole, CARD_FEWEST_PIECES), min(whole, wanted))
+
+    def _videos_for(self, at_once: int) -> list[Video]:
+        """The next `at_once` videos in turn, so every one is built from across a run."""
+        if not self.videos:
+            return []
+        taken = [self.videos[(self.turn + at) % len(self.videos)] for at in range(at_once)]
+        self.turn += at_once
+        return taken
+
+    def worth(self, videos: Sequence[Video], pieces: int, finished: int) -> float:
+        """The previews finished, in whole previews' worth: each one's share of its own pieces."""
+        if not videos:
+            return finished * pieces / len(preview_pieces()) if pieces else float(finished)
+        shares = [
+            (min(pieces, whole) if pieces else whole) / whole
+            for whole in (len(preview_pieces(video.duration_ms)) for video in videos)
+        ]
+        return sum(shares) * finished / len(videos)
+
+    async def run(self, at_once: int, pieces: int = 0) -> CardLevel:
         lag, wait, behind = self.worst_lag(), self.worst_wait(), self.fell_behind()
         memory = self.watch()
         memory.start()
+        videos = self._videos_for(at_once)
+        self.last_videos = videos
         started = self.clock()
         try:
-            done = await asyncio.gather(*(self.one(index) for index in range(at_once)))
+            done = await asyncio.gather(
+                *(
+                    self.one(
+                        index=index,
+                        pieces=pieces,
+                        source=videos[index].path if videos else None,
+                        duration_ms=videos[index].duration_ms if videos else SOURCE_SECONDS * 1000,
+                    )
+                    for index in range(at_once)
+                )
+            )
         finally:
             _, card = memory.stop()
         took = self.clock() - started
@@ -317,13 +509,18 @@ class _CardRun:
         )
 
     async def work(self, at_once: int) -> tuple[float, float]:
-        level = await self.run(at_once)
+        pieces = self.pieces_for(at_once)
+        level = await self.run(at_once, pieces)
+        self.piece_seconds[at_once] = level.seconds / pieces
+        # Counted in whole previews' worth of pieces, so a reading reads the same on any batch.
+        worth = self.worth(self.last_videos, pieces, level.finished)
+        level = replace(level, finished_worth=worth)
         self.runs.setdefault(at_once, []).append(level)
         if level.finished < at_once:
             raise choosing.Unfit(PREVIEWS_FAILED)
         if not level.responsive:
             raise choosing.Unfit(FELL_BEHIND)
-        return float(level.finished), level.seconds
+        return worth, level.seconds
 
 
 def _card_level(figure: choosing.Figure, runs: Sequence[CardLevel]) -> CardLevel:

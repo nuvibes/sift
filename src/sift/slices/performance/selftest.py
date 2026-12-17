@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import math
-import os
 import time
 import zlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -15,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from sift.kernel import media
+from sift.kernel.archives import is_archive
 from sift.kernel.config import Settings
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.kernel.log import get_logger
@@ -77,22 +77,28 @@ from sift.slices.performance.selftest_figures import near_best as near_best
 from sift.slices.performance.selftest_figures import steady as steady
 from sift.slices.performance.selftest_figures import storage_name as storage_name
 from sift.slices.performance.selftest_figures import sureness as sureness
+from sift.slices.performance.selftest_photos import photos_measured, small_read
 from sift.slices.performance.selftest_reads import _SALTS as _SALTS
 from sift.slices.performance.selftest_reads import BYTES_PER_SEEK as BYTES_PER_SEEK
 from sift.slices.performance.selftest_reads import NO_UNCACHED as NO_UNCACHED
+from sift.slices.performance.selftest_reads import PHOTO_SUFFIXES as PHOTO_SUFFIXES
 from sift.slices.performance.selftest_reads import SAMPLE_FLOOR_BYTES as SAMPLE_FLOOR_BYTES
 from sift.slices.performance.selftest_reads import SEEKS_PER_FILE as SEEKS_PER_FILE
 from sift.slices.performance.selftest_reads import SMALL_FLOOR_BYTES as SMALL_FLOOR_BYTES
 from sift.slices.performance.selftest_reads import STORAGE_LEVELS as STORAGE_LEVELS
 from sift.slices.performance.selftest_reads import UNCACHED_ON_SHARES as UNCACHED_ON_SHARES
+from sift.slices.performance.selftest_reads import InArchive as InArchive
 from sift.slices.performance.selftest_reads import StorageToMeasure as StorageToMeasure
 from sift.slices.performance.selftest_reads import Walked as Walked
 from sift.slices.performance.selftest_reads import _places as _places
 from sift.slices.performance.selftest_reads import _read_uncached as _read_uncached
 from sift.slices.performance.selftest_reads import _read_whole as _read_whole
 from sift.slices.performance.selftest_reads import _seek_and_read as _seek_and_read
-from sift.slices.performance.selftest_reads import _sort_entry as _sort_entry
 from sift.slices.performance.selftest_reads import _whole_uncached as _whole_uncached
+from sift.slices.performance.selftest_reads import mirrored as mirrored
+from sift.slices.performance.selftest_reads import photo_sample as photo_sample
+from sift.slices.performance.selftest_reads import read_photo as read_photo
+from sift.slices.performance.selftest_reads import walk_folders as walk_folders
 
 log = get_logger(__name__)
 
@@ -100,21 +106,24 @@ log = get_logger(__name__)
 #: small machine leaves out the ones it cannot reach.
 LEVELS = (1, 2, 4, 6, 8, 12, 16)
 
-#: A first folder's quick part: fewer candidates, so each is read often enough in its time.
-FIRST_LEVELS = (1, 2, 4, 8)
-
-#: Where a quick part can't tell, it starts from this many encodes: careful on any device.
+#: Where a run can't tell, it starts from this many encodes: careful on any device.
 CAREFUL_ENCODES = 2
 
 #: The least one reading of an encode width lasts: long enough that a batch's start and end are a
 #: small part of it. On 24 threads a reading this long spreads about 2%.
 ENCODE_READING_SECONDS = 8.0
 #: With more widths than this, the first round climbs and stops where a width gains under
-#: `ENCODE_CLIMB`; the rounds after it compare only the best of it and its neighbours. Seven
-#: widths read three times at 8 s did not fit the encoding stage's 220 s on a 24-thread machine.
+#: `ENCODE_CLIMB`; the rounds after it compare only the best of it and its neighbours.
 ENCODE_NEAR = 3
 ENCODE_CLIMB = 0.05
-FIRST_ENCODE_READING_SECONDS = 3.0
+
+#: A batch of encodes lasts about this long on any device: each encode takes as many of the clip's
+#: frames as this device encodes in it, between `ENCODE_FEWEST_FRAMES` and the whole clip, so a
+#: slow device reads in as few seconds as a fast one. The first batch takes `ENCODE_FIRST_FRAMES`.
+ENCODE_UNIT_SECONDS = 2.0
+ENCODE_FEWEST_FRAMES = 15
+ENCODE_FIRST_FRAMES = 60
+CLIP_FRAMES = CLIP_SECONDS * CLIP_RATE
 
 
 #: Why a stage measured less than it would have: its part of the run's time was used.
@@ -411,11 +420,14 @@ def planned_levels(cores: int, levels: Sequence[int] = LEVELS) -> tuple[int, ...
 
 
 async def _encode_once(
-    source: Path, into: Path, index: int, settings: Settings, threads: int = 0
+    source: Path, into: Path, index: int, settings: Settings, threads: int = 0, frames: int = 0
 ) -> bool:
-    """Re-encode the clip once; True when it finished. `threads` caps the decoder and encoder."""
+    """Re-encode the clip once, or its first `frames`; True when it finished. `threads` caps the
+    decoder and encoder."""
     cap = [] if threads <= 0 else ["-threads", str(threads), "-filter_threads", str(threads)]
     output_cap = [] if threads <= 0 else ["-threads", str(threads)]
+    if frames > 0:
+        output_cap += ["-frames:v", str(frames)]
     try:
         await media.run(
             [
@@ -463,37 +475,21 @@ def sample_files(roots: Sequence[Path], *, wanted: int = SAMPLE_FILES) -> list[P
 def walk_sample(
     roots: Sequence[Path], *, wanted: int = SAMPLE_FILES, small_wanted: int = SMALL_FILES
 ) -> Walked:
-    """The largest files and a spread of small ones, the walk timed. Blocking."""
-    seen: list[tuple[int, Path]] = []
-    small: list[Path] = []
-    looked = 0
+    """Files to seek into and photos to open, each in the folders' own mix of formats and sizes
+    and spread across the folders (`selftest_reads.mirrored`), from a bounded walk, timed. The
+    files on disk, so a library with nothing imported yet is sampled the same. Blocking."""
     started = time.monotonic()
-    for root in roots:
-        pending = [root]
-        while pending and looked < SAMPLE_WALK_LIMIT:
-            directory = pending.pop()
-            try:
-                with os.scandir(directory) as entries:
-                    for entry in entries:
-                        looked += 1
-                        if looked >= SAMPLE_WALK_LIMIT:
-                            break
-                        try:
-                            _sort_entry(entry, pending, seen, small)
-                        except OSError:
-                            continue
-            except OSError:
-                continue
+    seen, looked = walk_folders(roots, entries=SAMPLE_WALK_LIMIT)
     seconds = time.monotonic() - started
-    seen.sort(reverse=True)
-    every = max(1, len(small) // max(1, small_wanted))
-    return Walked(
-        [path for _, path in seen[:wanted]], small[::every][:small_wanted], looked, seconds
-    )
+    large = [one for one in seen if one.size >= SAMPLE_FLOOR_BYTES]
+    photos = [one for one in seen if one.suffix in PHOTO_SUFFIXES and one.size >= SMALL_FLOOR_BYTES]
+    zipped = [one for one in seen if is_archive(one.path)]
+    small, share = photo_sample(photos, zipped, small_wanted)
+    return Walked(mirrored(large, wanted), small, looked, seconds, share)
 
 
 async def _read_level(
-    files: Sequence[Path],
+    files: Sequence[Path | InArchive],
     *,
     at_once: int,
     salt: int,
@@ -505,7 +501,7 @@ async def _read_level(
     pending = list(files)
     total = 0
     seeks = 0
-    read_one = _read_whole if whole else _seek_and_read
+    read_one: Callable[..., int] = read_photo if whole else _seek_and_read
 
     async def reader() -> None:
         nonlocal total, seeks
@@ -526,9 +522,8 @@ async def _read_level(
     )
 
 
-#: The least one reading of a storage lasts, and in a first folder's quick part.
+#: The least one reading of a storage lasts.
 STORAGE_READING_SECONDS = 4.0
-FIRST_STORAGE_READING_SECONDS = 2.0
 
 #: Readers measured in turns first; where the widest of them wins, the wider ones are measured next.
 STORAGE_FIRST_WIDTHS = 5
@@ -573,8 +568,13 @@ async def measure_storage(
     run_level = read_level or partial(_read_level, uncached=not one.remote or UNCACHED_ON_SHARES)
     curve = replace(curve, listed_per_second=walked.listed_per_second)
     if len(sample) < 2:
-        small = await _small(walked.small, 1, run_level, one, deadline)
-        return replace(curve, failed="too few large files to seek into", small=small)
+        small = await small_read(walked.small, 1, run_level, one, deadline)
+        return replace(
+            curve,
+            failed="too few large files to seek into",
+            small=small,
+            archived_share=walked.archived_share,
+        )
     widths = [width for width in levels if width <= len(sample)]
     turn = {"offset": 0, "salt": 0}
     totals: dict[int, list[float]] = {}
@@ -616,7 +616,7 @@ async def measure_storage(
     curve, chosen = _settled_curve(curve, choice, figures, rounds, kept, totals, slow)
     log.info("performance.selftest.storage_choice", storage=one.storage, **choice.as_dict())
     width = chosen if any(level.at_once == chosen for level in curve.levels) else 1
-    return replace(curve, small=await _small(walked.small, width, run_level, one, deadline))
+    return await photos_measured(curve, walked, width, run_level, one, deadline)
 
 
 async def _first_then_wider(
@@ -692,22 +692,6 @@ def _storage_level(
         busy=figure.discarded > 0,
         rate=figure.middle,
     )
-
-
-async def _small(
-    files: Sequence[Path],
-    at_once: int,
-    run_level: Callable[..., Awaitable[StorageLevel]],
-    one: StorageToMeasure,
-    deadline: Deadline,
-) -> StorageLevel | None:
-    """The small files read whole once at `at_once`; None where there are none or no time."""
-    if not files:
-        return None
-    level = await deadline.within(run_level(list(files), at_once=at_once, salt=0, whole=True))
-    if level is not None:
-        log.info("performance.selftest.storage_small", storage=one.storage, **level.as_dict())
-    return level
 
 
 def _unheard(_measurement: Measurement) -> None:
@@ -879,18 +863,38 @@ class _EncodeRun:
     say: Callable[[Measurement], None]
     totals: dict[int, list[float]] = field(default_factory=dict)
     heard: dict[int, list[float]] = field(default_factory=dict)
+    frame_seconds: dict[int, float] = field(default_factory=dict)
+    """Seconds one encode took for a frame at each width: what sizes the next batch."""
+
+    def frames_for(self, at_once: int) -> int:
+        """How many frames each encode of a batch at `at_once` takes, so the batch lasts about
+        `ENCODE_UNIT_SECONDS` on this device: from that width's last batch, else the nearest
+        narrower one's with the extra encodes sharing the threads."""
+        known = self.frame_seconds.get(at_once)
+        if known is None:
+            narrower = [width for width in self.frame_seconds if width < at_once]
+            if not narrower:
+                return ENCODE_FIRST_FRAMES
+            width = max(narrower)
+            known = self.frame_seconds[width] * max(1.0, at_once * THREADS_PER_ENCODE / self.cores)
+        wanted = round(ENCODE_UNIT_SECONDS / known) if known > 0 else CLIP_FRAMES
+        return max(ENCODE_FEWEST_FRAMES, min(CLIP_FRAMES, wanted))
 
     async def work(self, at_once: int) -> tuple[float, float]:
         self.readings.start()
+        frames = self.frames_for(at_once)
         started = self.clock()
         finished = await asyncio.gather(
             *(
-                self.run_one(self.source, self.workspace, index, self.settings, THREADS_PER_ENCODE)
+                self.run_one(
+                    self.source, self.workspace, index, self.settings, THREADS_PER_ENCODE, frames
+                )
                 for index in range(at_once)
             )
         )
         lag, wait, behind = self.readings.since()
         took = self.clock() - started
+        self.frame_seconds[at_once] = took / frames
         kept_totals = self.totals.setdefault(at_once, [0.0, 0.0, 0.0, 0.0, 0.0])
         kept_totals[0] += took
         kept_totals[1] += sum(1 for ok in finished if ok)
@@ -901,7 +905,8 @@ class _EncodeRun:
             raise choosing.Unfit(ENCODES_FAILED)
         if max(lag, wait) >= TOO_BUSY_SECONDS or behind:
             raise choosing.Unfit(FELL_BEHIND)
-        return float(at_once), took
+        # Counted in clips' worth of frames, so a reading reads the same on any batch size.
+        return at_once * frames / CLIP_FRAMES, took
 
     def landed(self, at_once: int, value: float) -> None:
         self.heard.setdefault(at_once, []).append(value)

@@ -1683,3 +1683,137 @@ def test_the_quarantine_reads_every_folder_in_the_same_number_of_statements(
 
     few = read_after(2)
     assert read_after(4) == few
+
+
+# --- Change location ------------------------------------------------------------------------------
+
+
+def test_library_folders_change_location_together_after_a_check(
+    idle_client: TestClient, tmp_path: Path
+) -> None:
+    """Plan, check, change: every folder under the old start, one transaction, nothing copied."""
+    client = idle_client
+    sign_in(client, "admin")
+    old, new = tmp_path / "old", tmp_path / "new"
+    for start in (old, new):
+        (start / "Films").mkdir(parents=True)
+        (start / "Clips").mkdir(parents=True)
+    films = add_root(client, old / "Films")
+    clips = add_root(client, old / "Clips")
+    starts = {"old_start": str(old), "new_start": str(new)}
+
+    planned = client.post(f"{ROOTS}/change-location/plan", json=starts)
+    assert planned.status_code == 200, planned.text
+    assert {one["root_id"] for one in planned.json()["folders"]} == {films["id"], clips["id"]}
+
+    asked = {**starts, "root_ids": [films["id"], clips["id"]]}
+    started = client.post(f"{ROOTS}/change-location/check", json=asked)
+    assert started.status_code == 200, started.text
+    check_id = started.json()["id"]
+    deadline = time.monotonic() + 30
+    while (check := client.get(f"{ROOTS}/change-location/check/{check_id}").json())[
+        "state"
+    ] == "running":
+        assert time.monotonic() < deadline, "the check never finished"
+        time.sleep(0.05)
+    assert [one["verdict"] for one in check["folders"]] == ["go", "go"]
+
+    changed = client.post(
+        f"{ROOTS}/change-location", json={"check_id": check_id, "root_ids": asked["root_ids"]}
+    )
+    assert changed.status_code == 200, changed.text
+    assert "didn't copy, move or delete" in changed.json()["notes"][0]
+    paths = {root["id"]: root["path"] for root in client.get(ROOTS).json()["roots"]}
+    assert paths == {films["id"]: str(new / "Films"), clips["id"]: str(new / "Clips")}
+    last = client.get(f"{ROOTS}/change-location/last").json()
+    assert (last["from_start"], last["to_start"]) == (str(old), str(new))
+
+
+def test_a_change_of_location_from_an_unknown_check_is_refused(idle_client: TestClient) -> None:
+    sign_in(idle_client, "admin")
+    refused = idle_client.post(
+        f"{ROOTS}/change-location", json={"check_id": "nothing", "root_ids": ["none"]}
+    )
+    assert refused.status_code == 400
+    assert idle_client.get(f"{ROOTS}/change-location/last").json() is None
+
+
+def _checked_change(client: TestClient, old: Path, new: Path, root_ids: list[str]) -> str:
+    asked = {"old_start": str(old), "new_start": str(new), "root_ids": root_ids}
+    check_id = str(client.post(f"{ROOTS}/change-location/check", json=asked).json()["id"])
+    deadline = time.monotonic() + 30
+    while client.get(f"{ROOTS}/change-location/check/{check_id}").json()["state"] == "running":
+        assert time.monotonic() < deadline, "the check never finished"
+        time.sleep(0.05)
+    return check_id
+
+
+def test_a_change_of_location_names_what_did_not_follow(
+    idle_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A storage measured first, a new place Sift can't write in, and a backup folder left in the
+    old place are each said; a folder the picker can't be given is still moved."""
+    from sift.kernel import wiring
+    from sift.kernel.content import LibraryError, LibraryStore
+    from sift.slices.library_roots import relocation_routes
+
+    client = idle_client
+    sign_in(client, "admin")
+    old, new = tmp_path / "old", tmp_path / "new"
+    for start in (old, new):
+        (start / "Films").mkdir(parents=True)
+    (old / "Backups").mkdir()
+    films = add_root(client, old / "Films")
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    set_app_setting(db_path, "backup.folder", json.dumps(str(old / "Backups")))
+
+    async def measured_first(root_id: str, user_id: str | None, scan: bool) -> bool:
+        return True
+
+    async def refused_grant(self: LibraryStore, path: Path) -> None:
+        raise LibraryError("no")
+
+    setattr(client.app.state, wiring.ON_FOLDER_ADDED.name, measured_first)  # type: ignore[attr-defined]
+    monkeypatch.setattr(LibraryStore, "ensure_grant", refused_grant)
+    monkeypatch.setattr(relocation_routes, "is_writable", lambda path: False)
+
+    check_id = _checked_change(client, old, new, [str(films["id"])])
+    changed = client.post(
+        f"{ROOTS}/change-location", json={"check_id": check_id, "root_ids": [films["id"]]}
+    )
+    assert changed.status_code == 200, changed.text
+    notes = " ".join(changed.json()["notes"])
+    assert "measures the new storage first" in notes
+    assert "can't write at the new place of Films" in notes
+    assert "backup folder is still" in notes
+
+
+def test_change_location_refuses_in_words_and_hides_what_is_hidden(
+    idle_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.content import LibraryStore
+
+    client = idle_client
+    sign_in(client, "admin")
+    old, new = tmp_path / "old", tmp_path / "new"
+    for start in (old, new):
+        (start / "Films").mkdir(parents=True)
+    films = add_root(client, old / "Films")
+    starts = {"old_start": "not/full", "new_start": str(new)}
+    assert client.post(f"{ROOTS}/change-location/plan", json=starts).status_code == 400
+    elsewhere = {"old_start": str(new), "new_start": str(old), "root_ids": [films["id"]]}
+    assert client.post(f"{ROOTS}/change-location/check", json=elsewhere).status_code == 400
+    assert client.get(f"{ROOTS}/change-location/check/nothing").status_code == 410
+    assert client.delete(f"{ROOTS}/change-location/check/nothing").status_code == 204
+
+    check_id = _checked_change(client, old, new, [str(films["id"])])
+    assert client.delete(f"{ROOTS}/change-location/check/{check_id}").status_code == 204
+    check_id = _checked_change(client, old, new, [str(films["id"])])
+    client.post(f"{ROOTS}/change-location", json={"check_id": check_id, "root_ids": [films["id"]]})
+    assert client.get(f"{ROOTS}/change-location/last").json() is not None
+
+    async def all_hidden(self: LibraryStore, user_id: str) -> set[str]:
+        return {str(films["id"])}
+
+    monkeypatch.setattr(LibraryStore, "hidden_roots", all_hidden)
+    assert client.get(f"{ROOTS}/change-location/last").json() is None

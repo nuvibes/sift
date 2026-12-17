@@ -37,12 +37,32 @@ version's section, dated, when that version is published.
   still be set to the CPU.
 - **Better Smart Search models.** They find the picture you mean first 91.4% of the time, against
   83.6%. A library on the old ones keeps searching while it is described again, then switches.
+- **Move your library to another drive or NAS without importing it again.** Copy the files with any
+  tool, then press Change location in `Settings > Library`. Several folders change together, after
+  Sift has checked that the files are there, and the change can be undone.
+- **Photos open faster.** On photos of 90 sizes from a local drive, Smart Search reads 324 a second
+  against 172, and Faces 92 against 62.
+- **The benchmark never takes more than 10 minutes,** on any device, and runs before a new library's
+  first folder is imported. It has Cancel and a countdown, it measures each drive, and work on a fast
+  drive no longer waits behind a slow one.
+- **Thumbnails work wherever Sift's data folder is,** including a folder Sift may only change files in.
+- **The selection bar says how much space the selected files take.**
+- **Open in Explorer,** in a file's menu in the Sift app, opens its folder with the file selected.
+- **The filter lists stay still** while you pick several values.
+- **Pick several folders** in `Settings > Folders`, subfolders too, and scan, enrich, hide or share
+  them together.
+- **`Settings > Performance` can turn off Windows' signing requirement** for network shares, which can
+  make a slower NAS faster. It asks for your password, warns you, and reminds you to turn it back on.
 - **The benchmark finds how many pictures each model takes together on your card,** in short steps it
   keeps, and says when it isn't sure.
 - **A swap can't be listened in on.** Both devices prove who they are before anything is offered, and
   nothing shows until you both say the code matches. Both need this version.
 - **Swaps remember who you swapped with,** check for free space, name a file's song, and can be one
   way to the side that starts.
+- **A swap is finished only when every file has been accepted,** and ending one keeps every file
+  already received whole. Files that only look like yours can be ticked to take them anyway.
+- **`Settings > Swaps` lists past swaps,** each with its receipt and Undo. Undo works in one press, and
+  keeps any file changed since it came. **Swap again** starts a swap only that device can join.
 - **Entries for files you deleted can be cleared.** `Settings > Maintenance` has a Cleanup row,
   Files gone from disk: how many entries have no file left, by library folder, and a Delete that
   runs as a task you can cancel. It looks for each file again first, keeps the entry if the file
@@ -108,7 +128,6 @@ version's section, dated, when that version is published.
 - **A person's History**: 843 ms to 411 ms (51% faster)
 - **Search for the words answers in 207 ms.** Sorted by relevance: 6,708 ms to 207 ms (97%
   faster); a short word beside a longer one: 2,483 ms to 170 ms (93% faster).
-- **Search suggestions start at the third letter.** One or two letters alone search on Enter.
 - **Search by what things look like answers fast.** Over 200 files: 1,931 ms to 78 ms (96%
   faster), the same matches in the same order; the first search's wait: 982 ms to 94 ms (90%
   faster).
@@ -146,15 +165,8 @@ version's section, dated, when that version is published.
   database steps (99% fewer).
 - **A file whose picture never comes opens sooner.** At the median: 1,108 ms to 125 ms (89%
   faster).
-- **Time left is true, or says Calculating.** Minutes whose window held the finish: Scan 37% to
-  91%, Fingerprint 13% to 95%.
-- **The log records Time left once a minute.** Per pass, exactly as the Tasks screen shows it.
-- **Press-only tasks are never started by Sift.** With Scan set so, a start queues no catch-up read
-  and watches no folder.
 - **A small machine falls back, never runs short.** A search copy that does not fit in an eighth of
   memory is refused; the database answers, more slowly.
-- **Organize refuses renaming or moving inside an archive.** It says so with the sentence it
-  already used for such files.
 - **A file on a network share opens faster.** One round trip instead of five: about 320 ms to about
   110 ms (66% faster).
 - **Identify no longer stalls at its first file.** One worker builds the face gallery for all:
@@ -163,8 +175,6 @@ version's section, dated, when that version is published.
 - **The file page**: 17 to 1.5 (91% fewer)
 - **Downloads**: 4.6 to 0.5 (89% fewer)
 - **Tasks**: 3.9 to 0.6 (85% fewer)
-- **Tasks give screens a share of their time.** Probes a minute under the screens' reads, on a
-  test library: 79 to 406 (414% more).
 - **One kind's Tasks page answers immediately.** On a library of 1.3 million jobs: 475 ms to 0.25 ms
   (over 99% faster).
 - **Pause all tasks survives a restart.** A pause, whole or of one pass, holds through an update
@@ -191,11 +201,8 @@ version's section, dated, when that version is published.
   was and says why.
 - **Checking cookies says only what Sift can prove.** With no signed-in page recorded for a Site,
   it says it cannot tell and changes nothing.
-- **The watermarks line counts what the scan opens.** "Up to N not scanned yet" reads "N files not
-  scanned yet".
 - **A hidden file leaves the wall immediately.** 889 to 1,007 ms to 189 to 301 ms (at least 66%
   faster); a failed hide puts the tile back.
-- **Replacing a tunnel's configuration says so.** The Import a tunnel form cannot be sent empty.
 - **Folders that looked empty show their files.** A file could lose its link to its folder when a
   scan could not list a directory on a share; Sift links every such file again behind its start and
   keeps the link from then on.
@@ -210,11 +217,7 @@ version's section, dated, when that version is published.
   file's Location, Organize and Duplicates.
 - **A pressed Identify takes in files that arrive while it runs.** It looks again when it ends, up
   to three times.
-- **A file never looked at for faces says so**: "Not looked at for faces yet", with Identify now for
-  an admin.
 - **A face with a person offers Show this person** where Show the face group stood disabled.
-- **A tag lists what carries it directly.** A tag's People, Sites, Collections and Photo Sets, and
-  their counts, include the ones tagged themselves.
 - **A scan marking files missing costs less.** 1,000 files: 1,212 ms to 95 ms (92% faster).
 
 - **A pressed task goes straight to the files that lack its work.** On 313,000 files with 7
@@ -240,12 +243,6 @@ version's section, dated, when that version is published.
 - **Time left for a pressed Identify or Generate covers the whole backlog.** It was priced from
   a few cheap files. With 200,000 files left its window never held the finish; in the test it
   now holds it every minute.
-- **Time left during an import holds for Identify and Meaning.** Minutes whose window held the
-  finish: Identify 5% to 91%; Meaning 64% to 92%.
-- **Every screen says the time Activity says.** `Settings > Tasks and Activity`, Faces and Smart
-  Search read one estimate; a range that no longer holds its own figure is replaced.
-- **Identify and Fingerprint price videos and pictures apart.** On a recorded Identify run of
-  3,985 files, stated ranges that held the real time left went from 1 of 3 to 17 of 17.
 - **Time left accounts for tasks sharing the workers.** A range runs from "this task gets every
   worker" to "this task finishes last". On a recorded run of Generate and Identify together,
   Generate's stated ranges that held the real finish went from 6 of 17 to 15 of 15.
@@ -253,7 +250,6 @@ version's section, dated, when that version is published.
   Calculating is gone, and a range no longer alternates with another.
 - **A waiting task says what it waits for,** "Waiting for Generate and Identify", with no time. A
   task whose folders do not answer says so instead of "In progress".
-- **A run that takes over waiting work reaches the end of its bar.** The work moves into the run.
 - **Scan leaves an unchanged ZIP file closed.** A rescan of 300 unchanged ZIPs: 3.43 s to 0.20 s (94%
   faster). Each ZIP is opened once more on the first Scan after this update.
 - **Listing a library's folders reads several at a time.** A folder that lists slowly: 6.20 s to 3.28 s
@@ -278,8 +274,6 @@ Still slower than a second:
   SQLite without the reset fix.
 - **One connection checkpoints.** A gate holds `wal_checkpoint` to the writer; every other
   connection is read-only.
-- **A statement's cost is held as its shape is.** The statement ledger fails a statement that grows
-  past its record, or an unrecorded shape.
 - **A release is the commit that was checked.** The wheel is built with locked, hashed tools, a signed
   build installs from the lockfiles, and the tag and the installer must name the same commit.
 - **The client is on SvelteKit 3,** and every package was moved up. A weekly run checks the locked

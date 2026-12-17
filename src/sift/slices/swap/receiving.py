@@ -12,6 +12,17 @@ version (the file, its size and its modification time, signed by the sender), so
 swap resumes from the chunks it holds. Both sides say `once` in every hello but a one-way host's;
 an older Sift never says it, and is sent and answered the shape it knows.
 
+## Landing, and the end
+
+Each verified file is landed in a task of its own, outside the session's tasks, so an end, a cut
+or a cancel never stops a file between its copy into the library and the lines that name the swap
+(the `added` line, the count, `swap_landed_as`). When either side ends early, the end adds every
+file received whole and checked before it writes the receipt (`land_the_rest`), bounded in time
+and cut short by Sift stopping or a full disk; only files part-way through, and what that cut
+short, stay staged. Every ping from a side that receives says how many of the files it took are
+added (`added`), and the sending side shows it beside what it sent: a swap is finished there only
+once the other side says `done`, after the last file is added.
+
 Every read the host makes for a swap (the look, a digest, a strip, a chunk) goes to the front of its
 storage's lane (`lanes.first`): a swap somebody started and is watching is not background work, and
 on a network share it is not queued behind the library's own passes. The lane's limit still holds:
@@ -24,7 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -33,13 +44,14 @@ from pydantic import ValidationError
 from sift.kernel import lanes
 from sift.kernel.destination import resolve_destination
 from sift.kernel.ingress import NoDestination
+from sift.kernel.jobs import retrying
 from sift.kernel.log import get_logger
 from sift.slices.swap import pieces, transfer
 from sift.slices.swap.diff import Reply
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
 from sift.slices.swap.frames import ProtocolError as ProtocolError
-from sift.slices.swap.handshake import LOST
+from sift.slices.swap.handshake import DISK_FULL, LOST
 from sift.slices.swap.ingest import (
     DIGEST,
     STRIP,
@@ -64,6 +76,34 @@ from sift.slices.swap.models import Diff, Offer, OfferScreen, RefusedWhy, SwapRo
 from sift.slices.swap.transfer import CHUNK_SIZE, MAX_RETRIES, RECORD_EVERY, RECORD_SECONDS
 
 log = get_logger(__name__)
+
+#: The longest the end waits to add what was received whole: the files not started by then stay
+#: staged for a later swap with the same device.
+LAND_AFTER_END_SECONDS = 15 * 60
+
+#: Past that bound, how long one file already landing is still given to finish.
+LAND_ONE_MOST = 60.0
+
+#: At a stop of Sift, how long the end waits for files landing now: inside the stop's grace.
+LAND_AT_STOP = 20.0
+
+#: What Activity's row says while the end adds what was received.
+ADDING_NOTE = "Adding the files received"
+
+
+async def _whole[T](landing: Awaitable[T]) -> T:
+    """One file's landing, run to its end even when the task awaiting it is cancelled: the copy
+    into the library and the lines naming the swap are one unit, never split by an end, a cut or
+    Sift stopping. The cancel is raised once the landing is over. What a stop of the whole process
+    could still split, the next start puts right (`receipt.repair_lines`)."""
+    task = asyncio.ensure_future(landing)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        with contextlib.suppress(BaseException):
+            await asyncio.wait_for(asyncio.shield(task), LAND_ONE_MOST)
+        raise
+
 
 # --- receiving ----------------------------------------------------------------------------------
 
@@ -112,6 +152,13 @@ class _Receiving(_Figures):
         #: Offered people whose first file has landed, and those whose first is landing now.
         self._settled: set[int] = set()
         self._settling: dict[int, asyncio.Event] = {}
+        #: Each file being landed, in a task of its own that the end does not stop: a file is
+        #: filed whole with its swap's own lines, or not at all (see "Landing, and the end").
+        self.landing_tasks: set[asyncio.Task[None]] = set()
+        #: How many land together, made once with the first file landed.
+        self._gate: asyncio.Semaphore | None = None
+        #: The disk a file is added to is full: the rest wait staged for a later swap.
+        self.disk_full = False
 
     def _receiving_started(self) -> None:
         """What a side does once its answer is sent and the files can move: nothing on the host,
@@ -180,10 +227,15 @@ class _Receiving(_Figures):
         self.said_done = True
         with contextlib.suppress(Exception):
             await asyncio.wait_for(
-                live.send_control({"done": {"received": len(self.done_files)}}),
+                live.send_control({"done": self.done_words()}),
                 live.owner.watchdog_seconds,
             )
         return True
+
+    def done_words(self) -> dict[str, int]:
+        """What `done` says: the files added. `received` is the word an older Sift reads."""
+        added = len(self.done_files)
+        return {"received": added, "added": added}
 
     async def _read_offer(self) -> tuple[Offer, Answer] | None:
         """The offer as it came, read and weighed for the offer screen; None, and the session
@@ -519,11 +571,74 @@ class _Receiving(_Figures):
     async def land_each(self) -> None:
         """Hand the verified files to the landing as they finish, as many together as the take-in
         reads into the same library folder (`_landing_at_once`)."""
-        gate = asyncio.Semaphore(await self._landing_at_once())
+        gate = await self._landing_gate()
         while True:
             await gate.acquire()
-            index, path, digest, _size = await self.landing.get()
-            self.live.spawn(self._land_one(gate, index, path, digest), "land")
+            if self.disk_full:
+                gate.release()
+                return
+            try:
+                index, path, digest, _size = await self.landing.get()
+            except BaseException:
+                # The end stops this loop while it waits: its place goes to `land_the_rest`.
+                gate.release()
+                raise
+            self._start_landing(gate, index, path, digest)
+
+    async def _landing_gate(self) -> asyncio.Semaphore:
+        if self._gate is None:
+            self._gate = asyncio.Semaphore(await self._landing_at_once())
+        return self._gate
+
+    def _start_landing(self, gate: asyncio.Semaphore, index: int, path: Path, digest: str) -> None:
+        """One file's landing, in a task the end's teardown never cancels."""
+        task = asyncio.ensure_future(self._land_one(gate, index, path, digest))
+        task.set_name(f"swap.land.{self.live.short_id}")
+        self.landing_tasks.add(task)
+        task.add_done_callback(self.landing_tasks.discard)
+
+    async def land_the_rest(self) -> None:
+        """At the end: every file received whole and checked is added, those landing now and those
+        waiting their turn, before the receipt is written; only files part-way through stay
+        staged. Bounded by `LAND_AFTER_END_SECONDS`, and cut short by Sift stopping, by the
+        session's task being called off, or by a full disk: then what has not started waits
+        staged, with its manifest, for a later swap with the same device to add."""
+        live = self.live
+        if self.landing_session is None or (self.landing.empty() and not self.landing_tasks):
+            return
+        await live.say(ADDING_NOTE)
+        clock = asyncio.get_running_loop().time
+        deadline = clock() + LAND_AFTER_END_SECONDS
+        gate = await self._landing_gate()
+        while not self.landing.empty() and not self._stop_adding(deadline):
+            await gate.acquire()
+            if self._stop_adding(deadline) or self.landing.empty():
+                gate.release()
+                break
+            index, path, digest, _size = self.landing.get_nowait()
+            self._start_landing(gate, index, path, digest)
+        # A file landing now is never left half filed: it is waited for, up to its own bound.
+        # At a stop of Sift, only as long as the stop gives its tasks.
+        running = [task for task in self.landing_tasks if not task.done()]
+        if running:
+            most = (
+                LAND_AT_STOP if self._stopping() else max(0.0, deadline - clock()) + LAND_ONE_MOST
+            )
+            await asyncio.wait(running, timeout=most)
+        log.info(
+            "swap.landed_after_end",
+            swap=live.short_id,
+            added=len(self.done_files),
+            waiting=self.landing.qsize(),
+        )
+
+    def _stop_adding(self, deadline: float) -> bool:
+        return self.disk_full or self._stopping() or asyncio.get_running_loop().time() >= deadline
+
+    def _stopping(self) -> bool:
+        """Sift stopping, or the session's task called off: what cuts the adding short."""
+        called_off = getattr(self.live.context, "called_off", None)
+        return bool(called_off()) if callable(called_off) else False
 
     async def room_for(self, sizes: Sequence[int]) -> SwapRoom | None:
         """The free space these files would need where they are staged and where they land, or
@@ -586,6 +701,7 @@ class _Receiving(_Figures):
 
     async def _land_one(self, gate: asyncio.Semaphore, index: int, path: Path, digest: str) -> None:
         live = self.live
+        kept_staged = False
         try:
             if self.offer is None or self.diff is None or self.landing_session is None:
                 raise ProtocolError("a file before the diff")  # pragma: no cover
@@ -607,13 +723,23 @@ class _Receiving(_Figures):
             async with self._first_of_each(offer.files[index].people):
                 # The landing counts the file on this row itself, in the transaction that files
                 # it (`store.count_landed_on`): a count written here as well would be a second.
-                landed = await live.owner.land(self.landing_session, received, ctx=live.context)
+                landed = await _whole(
+                    live.owner.land(self.landing_session, received, ctx=live.context)
+                )
             if isinstance(landed, Landed):
                 self.landed[index] = landed
             self.done_files.add(index)
         except asyncio.CancelledError:
             raise
         except Exception as error:
+            if retrying.is_disk_full(error):
+                # Not the file's fault: it stays staged, with its manifest, for a later swap, and
+                # nothing more is added here. The swap ends as a full disk; an end already under
+                # way keeps its own reason (`end` runs once).
+                kept_staged = self.disk_full = True
+                log.info("swap.disk_full", swap=live.short_id, landing=True)
+                live.spawn(live.end(DISK_FULL), "end")
+                return
             self.refusals[index] = _refused_why(error)
             # The file is counted as failed and the swap goes on. The type only: a landing's
             # message can carry a path, and this line is about a session.
@@ -621,9 +747,10 @@ class _Receiving(_Figures):
             self.failed_files.add(index)
         finally:
             gate.release()
-            await asyncio.to_thread(_remove, path)
-            with contextlib.suppress(Exception):
-                await live.owner.store.drop_manifest(live.id, self.key_of(index))
+            if not kept_staged:
+                await asyncio.to_thread(_remove, path)
+                with contextlib.suppress(Exception):
+                    await live.owner.store.drop_manifest(live.id, self.key_of(index))
             self.landing.task_done()
             self.check_resolved()
 

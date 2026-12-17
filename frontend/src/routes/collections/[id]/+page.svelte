@@ -56,6 +56,7 @@
 	import Tile from '$lib/components/Tile.svelte';
 	import { Grid, type PageStart } from '$lib/grid/grid.svelte';
 	import { WalkBack } from '$lib/grid/walk-back';
+	import { pickedSize } from '$lib/grid/picked-size.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import { WallOrder } from '$lib/components/wall-order.svelte';
 	// The hover clip, shared with the search wall. See the module for why this is not the library
@@ -167,6 +168,8 @@
 	   a count, and the drag out of the window carries everything picked. */
 	const selection = new Selection();
 	const gesture = new TileGesture(selection, () => order);
+	/* How big the picked files are, beside the bar's count. */
+	const pickedBytes = pickedSize(() => [...selection.ids]);
 
 	/* Escape clears the picks and Ctrl+Z takes back the last one, from wherever focus is: the
 	   same window-level handling the grid has, for the same reason: the last click left focus on
@@ -607,8 +610,9 @@
 -->
 {#if missing}
 	<!-- No header, no tabs and no verbs: a collection that is not there has nothing to act on. -->
-	<Empty scope="page" icon="box" title="That collection isn't here">It may have been deleted.</Empty
-	>
+	<Empty scope="page" icon="box" title="That collection isn't here">
+		It may have been deleted.
+	</Empty>
 {:else if showingHistory}
 	<!-- The thread, in the frame every other screen uses. -->
 	<!-- History draws the identity and the tab strip in the shape every other tab does
@@ -695,6 +699,7 @@
 										total={order.length}
 										onselectall={async () => selection.toggleAll(order)}
 										onclear={() => selection.clear()}
+										{...pickedBytes.bar}
 									>
 										{#snippet actions()}
 											<VerbButtons ids={on} verbs={shape.named} />
@@ -735,16 +740,17 @@
 										scope="page"
 										icon="box"
 										title={emptyWallSays('files', fileWords.asked, filtered, '')}
-										>{clearWallSays(fileWords.asked, filtered)} to see the whole collection.</Empty
 									>
+										{clearWallSays(fileWords.asked, filtered)} to see the whole collection.
+									</Empty>
 								{:else if !grid.loading && items.length === 0 && narrowed}
-									<Empty scope="page" icon="box" title="Nothing here has every pick"
-										>Take a pick off to see more of this collection.</Empty
-									>
+									<Empty scope="page" icon="box" title="Nothing here has every pick">
+										Take a pick off to see more of this collection.
+									</Empty>
 								{:else if !grid.loading && items.length === 0}
-									<Empty scope="page" icon="box" title="Nothing in here yet"
-										>Drag files from the library onto this page to add them.</Empty
-									>
+									<Empty scope="page" icon="box" title="Nothing in here yet">
+										Drag files from the library onto this page to add them.
+									</Empty>
 								{:else}
 									<!-- Browse's paging, rows and tile, drawn here because the drop and the verbs are this
 									     screen's own; the order is the server's and never re-sorted. -->

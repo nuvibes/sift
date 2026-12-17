@@ -1388,7 +1388,13 @@ async def _pool_config(
     store = type(
         "Storage",
         (),
-        {"content": None, "library": None, "access": None, "database": database},
+        {
+            # Read only when a file's storage is asked for, which nothing here does.
+            "content": SimpleNamespace(locations_of=None),
+            "library": SimpleNamespace(roots=None),
+            "access": None,
+            "database": database,
+        },
     )()
     accelerator = media.Accelerator(hardware)
     caught["accelerator"] = accelerator
@@ -1487,7 +1493,11 @@ class _Lanes:
         self.asked: list[int] = []
 
     async def configure(
-        self, *, network_reads_at_once: int, measured: Mapping[str, int] | None = None
+        self,
+        *,
+        network_reads_at_once: int,
+        measured: Mapping[str, int] | None = None,
+        limited: object = None,
     ) -> bool:
         self.asked.append(network_reads_at_once)
         return self.changes

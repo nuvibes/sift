@@ -636,7 +636,9 @@ describe('a page served by another computer', () => {
 				channels.FORGET_MODE,
 				channels.SAVE_LOG_ARCHIVE,
 				channels.APPLY_UPDATE,
-				WINDOW_STAGE
+				WINDOW_STAGE,
+				/* Shown only through a share of the home network this computer reaches. */
+				channels.SHOW_FILE
 			].sort()
 		);
 		const every = [...Object.values(channels).filter((one) => one !== BRIDGE_VERBS), WINDOW_STAGE];

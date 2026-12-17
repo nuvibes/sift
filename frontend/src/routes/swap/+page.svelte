@@ -5,7 +5,14 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
-	import { Button, Empty, Panel, Problem, SectionHeading } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		Panel,
+		Problem,
+		SectionHeading,
+		SettingLink
+	} from '$lib/components/common';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -41,15 +48,21 @@
 		retrySwap,
 		stageOf,
 		takeOffer,
+		forWords,
+		TOKEN_STILL_NEEDED,
 		type Chosen,
 		type SwapSession
 	} from '$lib/components/swap/swap';
+	import SwapAgainList from '$lib/components/swap/SwapAgainList.svelte';
+	import SwapAgainStart from '$lib/components/swap/SwapAgainStart.svelte';
 
 	/** How often a running session is read between bells. */
 	const POLL_MS = 2000;
 
 	const sessionId = $derived(page.url.searchParams.get('session'));
 	const door = $derived(page.url.searchParams.get('door'));
+	/* Swap again with one device: from its row here or in Settings > Swaps. */
+	const againDevice = $derived(page.url.searchParams.get('again'));
 	/* Joined from the Exchange door: what the person meant, which the server cannot know. */
 	const meantExchange = $derived(page.url.searchParams.get('exchange') === '1');
 
@@ -100,7 +113,11 @@
 		if (id) void refresh();
 	});
 
-	whenChanged(jobChanges, () => void refresh());
+	/* A bell reads a running session again; one that is over has nothing more to say, and its
+	   receipt reads itself. */
+	whenChanged(jobChanges, () => {
+		if (session === null || isLive(session)) void refresh();
+	});
 
 	let timer: ReturnType<typeof setInterval> | undefined;
 	$effect(() => {
@@ -145,12 +162,13 @@
 	async function take(
 		skipped: number[],
 		unticked: string[] = [],
-		skippedGroups: string[] = []
+		skippedGroups: string[] = [],
+		ticked: string[] = []
 	): Promise<void> {
 		if (!session) return;
 		busy = true;
 		try {
-			session = await takeOffer(session.id, skipped, unticked, skippedGroups);
+			session = await takeOffer(session.id, skipped, unticked, skippedGroups, ticked);
 			took = true;
 		} catch (error) {
 			problem = sayError(error, "That answer couldn't be sent.");
@@ -236,6 +254,10 @@
 						since={session.started_at}
 						{known}
 					/>
+					{#if session.for_device}
+						<p class="lands">{forWords(session.for_device, session.for_name)}</p>
+						<p class="lands">{TOKEN_STILL_NEEDED}</p>
+					{/if}
 					<div class="finish">
 						<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
 					</div>
@@ -343,6 +365,16 @@
 			{:else if !problem}
 				<Empty busy scope="block">Reading the swap</Empty>
 			{/if}
+		{:else if againDevice}
+			{#key againDevice}
+				<SwapAgainStart
+					device={againDevice}
+					onstarted={(started) =>
+						void goto(`/swap?${new URLSearchParams({ session: started.session_id })}`, {
+							replaceState: true
+						})}
+				/>
+			{/key}
 		{:else if door === 'start'}
 			<StartSwap onstarted={(started) => open({ session: started.session_id })} />
 		{:else if door === 'join'}
@@ -378,7 +410,11 @@
 						<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
 					</div>
 				</Panel>
+				<SwapAgainList onagain={(device) => open({ again: device })} />
 			</div>
+			<p class="past">
+				<SettingLink section="swaps">Past swaps and swap settings</SettingLink>
+			</p>
 		{/if}
 	</div>
 </PageFrame>
@@ -399,6 +435,12 @@
 	.door,
 	.ended {
 		margin: 0;
+	}
+
+	/* The one quiet way to the swaps' own page in Settings, under the doors. */
+	.past {
+		margin: 0;
+		font: var(--text-body-sm);
 	}
 
 	.lands {

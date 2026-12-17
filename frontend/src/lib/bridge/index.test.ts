@@ -352,3 +352,22 @@ describe('the canvas colour handed to the desktop window', () => {
 		expect(canvasHex('transparent')).toBeNull();
 	});
 });
+
+/* Open in Explorer: an id crosses, and only a word this page knows comes back. */
+describe('showing one file in its folder', () => {
+	it('is not offered in a browser, and answers unavailable if asked anyway', async () => {
+		expect(bridge.canShowFile()).toBe(false);
+		await expect(bridge.showFile('01HX')).resolves.toBe('unavailable');
+	});
+
+	it('hands the shell the id and reads its answer as a known word', async () => {
+		const showFile = vi.fn().mockResolvedValue('elsewhere');
+		window.sift = { showFile };
+
+		expect(bridge.canShowFile()).toBe(true);
+		await expect(bridge.showFile('01HX')).resolves.toBe('elsewhere');
+		expect(showFile).toHaveBeenCalledWith('01HX');
+		showFile.mockResolvedValue('opened-it');
+		await expect(bridge.showFile('01HX')).resolves.toBe('unavailable');
+	});
+});

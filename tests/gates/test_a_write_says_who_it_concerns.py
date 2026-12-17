@@ -89,6 +89,8 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
+    "kernel.content.relocation.write_times": "the file times read at a library's new place, kept so a scan sees no change; no screen draws them",
+    "library_roots.relocation_owed.write_down": "the times a change of location still owes, read by the next scan only; the change itself announces",
     "kernel.ml.tuned.keep": "how many pictures a model takes together, measured by the benchmark; the run announces when it ends",
     "kernel.ml.tuned.keep_automatic": "the device Automatic picked, measured by the benchmark; the run announces when it ends",
     "sharing.service.share": "the flag that lets a large widening defer its pairs; the grant announces, and the filing announces each page",
@@ -479,6 +481,7 @@ SILENT: dict[str, str] = {
     "kernel.jobs.queue_plans.forget_plan": "a canceled or failed walk's plan rows removed; no screen draws a plan",
     "swap.store.drop_manifest": "a finished or abandoned file's chunk ledger removed; no screen lists it",
     "swap.ingest.record_folder": "the id of the folder a swap made, kept on its session row for the folder pass; no screen draws it",
+    "swap.leftovers.intend": "a landing's intent, written before its copy and removed with its lines; no screen lists it",
     # Scheduled tasks.
     # Watermarks. A file gaining a tag announces through the store's `tag_on`.
     "watermarks.service._settle": (

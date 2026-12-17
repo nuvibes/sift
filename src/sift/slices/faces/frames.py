@@ -147,6 +147,7 @@ def frame_requests(facts: media.FileFacts, *, density: float) -> list[media.Fram
                 filters=frame_filter(width, height),
                 pixel_format=FRAME_PIXELS,
                 frame_bytes=width * height * 3,
+                size=(width, height),
             )
             for width, height in sizes
         ]

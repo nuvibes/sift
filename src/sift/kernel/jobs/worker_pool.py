@@ -20,8 +20,9 @@ from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.giving_way import StoragesOf, mark_siblings
 from sift.kernel.jobs.holding import Holding, Pause
-from sift.kernel.jobs.job_line import queued_s, stored
+from sift.kernel.jobs.job_line import stored, summary
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger
 from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
@@ -80,7 +81,6 @@ from sift.kernel.jobs.retrying import backoff, cannot_change, through_a_busy_dat
 from sift.kernel.jobs.rollup import FAILED, NOTHING, PAUSED, Minute
 from sift.kernel.jobs.rollup import Pace as _Pace
 from sift.kernel.jobs.rollup import settled_as as _settled_as
-from sift.kernel.jobs.rollup import where_raised as _where
 from sift.kernel.jobs.time_left import MADE_WITH
 from sift.kernel.jobs.tuning import (
     HEARTBEAT_SECONDS,
@@ -93,6 +93,7 @@ from sift.kernel.jobs.tuning import (
 from sift.kernel.jobs.waking import LONGEST_IDLE_SECONDS, Listen, Waking, first_of
 from sift.kernel.jobs.watchdog import run_watchdog
 from sift.kernel.jobs.workspaces import Workspaces
+from sift.kernel.lanes import GaveWay, may_give_way, on_room
 from sift.kernel.log import JobCost, costing, get_logger, timing_hook
 from sift.kernel.presses import Pressed, pressed_job
 
@@ -420,6 +421,7 @@ class WorkerPool:
         reconcile_interval: float = RECONFIGURE_SECONDS,
         ledger: Ledger | None = None,
         woken_by: Sequence[Listen] = (),
+        storages_of: StoragesOf | None = None,
     ) -> None:
         _check_concurrency(concurrency)
         _check_limits(limits)
@@ -431,6 +433,7 @@ class WorkerPool:
         self._poll_interval = poll_interval
         self._heartbeat_interval = heartbeat_interval
         self._shutdown_grace = shutdown_grace
+        self._storages_of = storages_of
         self._watchdog = watchdog
         self._watchdog_interval = watchdog_interval
         self._stale_after = stale_after
@@ -450,6 +453,7 @@ class WorkerPool:
         #: The jobs running now, so a stop tells each immediately (`STOP_TO_HAND_BACK`).
         self._running: dict[str, JobContext] = {}
         self._unlisten: Callable[[], None] | None = None
+        self._unroom: Callable[[], None] | None = None
         #: What somebody paused, written through to the queue and read back at the start.
         self.holding = Holding(self._waking.wake_all, keep=self._keep_holds)
         #: What the workers did, said once a minute (`jobs.minute`).
@@ -500,6 +504,9 @@ class WorkerPool:
             self._queue.listen_for_anything,
             self._queue.listen_for_retime,
         )
+        # A full lane with a place again: work that gave way on it can be taken. One idle worker
+        # per place, never a poll.
+        self._unroom = on_room(lambda _storage: self._waking.work_arrived())
         for _ in range(self._concurrency):
             self._spawn_worker()
         if self._watchdog:
@@ -575,6 +582,9 @@ class WorkerPool:
         if self._unlisten is not None:
             self._unlisten()
             self._unlisten = None
+        if self._unroom is not None:
+            self._unroom()
+            self._unroom = None
         self._waking.stop_listening()
 
     def _stop_asked(self, job_ids: Sequence[str]) -> None:
@@ -743,7 +753,7 @@ class WorkerPool:
         if runner.cancelled():
             # The job was cancelled or taken back: write nothing.
             log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id)
-            await self._said(job, cost, _summarize(job, cost, "lost", worker_id, pace=pace))
+            await self._said(job, cost, _summarized(job, cost, "lost", worker_id, pace=pace))
             await self._sweep_workspace(context)
             return
 
@@ -760,7 +770,7 @@ class WorkerPool:
                 made=frozenset(context.made),
             )
         error = runner.exception()
-        await self._said(job, cost, _summarize(job, cost, outcome, worker_id, error, pace=pace))
+        await self._said(job, cost, _summarized(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
 
     async def _said(self, job: Job, cost: JobCost, summary: dict[str, Any]) -> None:
@@ -846,7 +856,13 @@ class WorkerPool:
         held = False
         state: JobState | None = None
         outcome = "done"
-        if isinstance(error, JobPaused):
+        if isinstance(error, GaveWay):
+            held = await self._queue.give_way(job.id, worker_id, error.storage)
+            landed = held
+            outcome = "gave_way"
+            if held:
+                await mark_siblings(self._queue, self._storages_of, job, error.storage)
+        elif isinstance(error, JobPaused):
             landed = await self._queue.pause_running(
                 job.id, worker_id, str(error) or _PAUSED_MID_JOB
             )
@@ -926,7 +942,11 @@ class WorkerPool:
                 # Its time is the summary's `ran_ms`; the line itself only at Detailed (`log._fold`).
                 timing_hook("job", job_type=context.job.type, job_id=context.job.id),
             ):
-                await handler(context)
+                if context.job.type in exclusive_job_types():
+                    await handler(context)
+                else:
+                    with may_give_way():
+                        await handler(context)
         finally:
             CURRENT_FAMILY.reset(token)
             ASKED_AT.reset(asked_at)
@@ -954,36 +974,9 @@ class WorkerPool:
             context.told_to_stop(beat.stop)
 
 
-def _summarize(
-    job: Job,
-    cost: JobCost,
-    outcome: str,
-    worker_id: str,
-    error: BaseException | None = None,
-    *,
-    pace: _Pace,
-) -> dict[str, Any]:
-    """The job's one line: what became of it and where its time went. At Normal it stands for its
-    claim and its settle too (`SAID_BY_THE_SUMMARY`), so it carries their fields: the worker, the
-    claim's moment, the attempt, the workers running and its kind's cap; the line's own time is the
-    settle's. A job that raised names the
-    error's class and the frame that raised it, which `job.failed` and `job.retrying` do not."""
-    asset_id = job.payload.get("asset_id")
-    raised = {} if error is None else {"error": type(error).__name__, "where": _where(error)}
-    said: dict[str, Any] = {
-        "job_id": job.id,
-        "job_type": job.type,
-        "asset_id": asset_id if isinstance(asset_id, str) else None,
-        "worker_id": worker_id,
-        "attempt": job.attempts,
-        "outcome": outcome,
-        "claimed_at": job.started_at,
-        "queued_s": queued_s(job),
-        "workers": pace.workers,
-        "cap": pace.cap,
-        **raised,
-        **cost.summary(),
-    }
+def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """The job's one line (`job_line.summary`), said here, under the pool's own name."""
+    said = summary(*args, **kwargs)
     log.info("job.summary", **said)
     return said
 

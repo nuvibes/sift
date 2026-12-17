@@ -115,6 +115,7 @@ def test_the_screen_offers_no_section_the_server_has_never_heard_of() -> None:
         "general": "what the desktop app does on this device, answered by the shell",
         "get-to-know": "the learning path, drawn by Path from its own answer",
         "documentation": "the docs site's pages, built into the client from docs-site",
+        "swaps": "past swaps, this device's id and the devices swapped with: rows, not settings",
     }
 
     unexplained = [one for one in screen if one not in hand_written and one not in drawn_homes]

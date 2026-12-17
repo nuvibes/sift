@@ -518,3 +518,185 @@ def test_said_once_is_said_once(fresh: confine._State) -> None:
     confine.log_once("subprocess.test_event")
     confine.log_once("subprocess.test_event")
     assert fresh.logged == {"subprocess.test_event"}
+
+
+# --- a folder whose files may be changed but whose rights may not --------------------------------------
+
+
+@pytest.fixture
+def modify_only(tmp_path: Path) -> Iterator[Path]:
+    """A folder made the ordinary way (not `mkdtemp`, which grants Full control) whose rights
+    are Modify alone, as a new folder on another drive gives, and which every user may read."""
+    import os
+
+    folder = tmp_path / "ordinary"
+    os.mkdir(folder)
+    granted = std.run(
+        [
+            r"C:\Windows\System32\icacls.exe",
+            str(folder),
+            "/inheritance:r",
+            "/grant:r",
+            f"{os.environ['USERNAME']}:(OI)(CI)M",
+            "*S-1-5-32-545:(OI)(CI)RX",
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    assert granted.returncode == 0, granted.stdout
+    yield folder
+
+
+def _rights(path: Path) -> list[str]:
+    """Who may do what with `path`, as `icacls` lists it, without its name or its integrity label
+    (an output kept is labelled medium, which is what an unlabelled file reads as)."""
+    listed = std.run(
+        [r"C:\Windows\System32\icacls.exe", str(path)], capture_output=True, text=True, timeout=60
+    )
+    assert listed.returncode == 0, listed.stdout
+    lines = [line.strip() for line in listed.stdout.splitlines()[:-1] if line.strip()]
+    listed_rights = [lines[0].removeprefix(str(path)).strip(), *lines[1:]]
+    return [line for line in listed_rights if not line.startswith("Mandatory")]
+
+
+async def _clip(tmp_path: Path) -> Path:
+    source = tmp_path / "in.mp4"
+    await sp.run(
+        [
+            *(FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=5"),
+            *("-t", "1", "-pix_fmt", "yuv420p", str(source)),
+        ],
+        time_limit=60,
+        confined=False,
+    )
+    return source
+
+
+@on_windows
+@with_vendored
+async def test_a_folder_sift_may_change_but_not_label_still_gets_its_outputs(
+    tmp_path: Path, modify_only: Path, fresh: confine._State
+) -> None:
+    source = await _clip(tmp_path)
+    still = modify_only / "still.jpg"
+    assert not confine.set_label(modify_only / "x", confine.LOW_LABEL)
+
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(source), "-frames:v", "1", str(still)], time_limit=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert still.stat().st_size > 0
+    frames = modify_only / "frames"
+    frames.mkdir()
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(source), str(frames / "f-%03d.jpg")], time_limit=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert len(list(frames.glob("f-*.jpg"))) == 5
+    # Confined throughout, and nothing of the staging left behind or open to a low writer.
+    assert fresh.lost == {}
+    assert not list(modify_only.glob(f"{confine.STAGE_PREFIX}*"))
+    assert not list(frames.glob(f"{confine.STAGE_PREFIX}*"))
+    assert not _can_write_low(still)
+    assert not _can_write_low(frames / "f-001.jpg")
+    # Each takes its folder's rights, as a file made there does: open to every user who may read.
+    with (modify_only / "made.jpg").open("w"), (frames / "made.jpg").open("w"):
+        pass
+    assert _rights(still) == _rights(modify_only / "made.jpg")
+    assert _rights(frames / "f-001.jpg") == _rights(frames / "made.jpg")
+    assert any("S-1-5-32-545" in line or "BUILTIN" in line for line in _rights(still))
+
+
+@on_windows
+@with_vendored
+async def test_a_failed_tool_in_such_a_folder_leaves_nothing(
+    tmp_path: Path, modify_only: Path
+) -> None:
+    out = modify_only / "never.jpg"
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(tmp_path / "gone.mp4"), str(out)], time_limit=60
+    )
+    assert done.returncode != 0
+    assert list(modify_only.iterdir()) == []
+
+
+@on_windows
+def test_where_no_folder_can_be_staged_the_run_is_as_before_and_counted(
+    monkeypatch: pytest.MonkeyPatch, modify_only: Path, fresh: confine._State
+) -> None:
+    import tempfile
+
+    def refused(**_kwargs: object) -> str:
+        raise PermissionError("no")
+
+    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    monkeypatch.setattr(tempfile, "mkdtemp", refused)
+    out = modify_only / "a.jpg"
+    chosen, confining, opened = confine.prepare(["ffmpeg", "-i", "a", str(out)])
+    assert confining and opened is not None and str(out) in chosen.argv
+    assert opened.staged == [] and fresh.lost == {confine.UNLABELLED: 1}
+    confine.close_outputs(opened)
+
+
+@on_windows
+def test_an_output_the_arguments_do_not_name_is_not_staged(
+    monkeypatch: pytest.MonkeyPatch, modify_only: Path, fresh: confine._State
+) -> None:
+    monkeypatch.setattr(confine, "available", lambda proof=(): True)
+    out = modify_only / "b.jpg"
+    frames = modify_only / "f-%02d.png"
+    _, confining, opened = confine.prepare(
+        [sys.executable, "-c", "pass"], confined=True, writes=[out, frames]
+    )
+    assert confining and opened is not None and opened.instead == {}
+    assert not list(modify_only.glob(f"{confine.STAGE_PREFIX}*"))
+    assert fresh.lost == {confine.UNLABELLED: 2}
+    confine.close_outputs(opened)
+
+
+@on_windows
+def test_a_staged_output_is_moved_into_place_whole(modify_only: Path) -> None:
+    out = modify_only / "c.jpg"
+    out.write_bytes(b"old")
+    opened = confine.open_outputs([out, modify_only / "s-%02d.jpg"])
+    assert opened.found and [real for _, real in opened.staged] == [out, modify_only]
+    staged = opened.instead[out]
+    staged.write_bytes(b"new")
+    (opened.instead[modify_only / "s-%02d.jpg"].parent / "s-01.jpg").write_bytes(b"one")
+    confine.close_outputs(opened)
+    assert out.read_bytes() == b"new" and (modify_only / "s-01.jpg").read_bytes() == b"one"
+    assert sorted(one.name for one in modify_only.iterdir()) == ["c.jpg", "s-01.jpg"]
+
+
+@with_vendored
+async def test_a_kept_tool_is_fed_and_read_until_it_is_ended() -> None:
+    process = await sp.keep(
+        [
+            *(FFMPEG, "-hide_banner", "-loglevel", "error", "-f", "data", "-i", "pipe:0"),
+            *("-map", "0", "-c", "copy", "-f", "data", "pipe:1"),
+        ]
+    )
+    assert process.stdin is not None and process.stdout is not None
+    await sp.end(process)
+    assert process.poll() is not None
+
+
+@on_windows
+@with_vendored
+async def test_an_output_that_cannot_take_its_folders_rights_is_kept_and_counted(
+    tmp_path: Path, modify_only: Path, fresh: confine._State, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(confine, "inherit_rights", lambda _path: False)
+    source = await _clip(tmp_path)
+    still = modify_only / "still.jpg"
+    done = await sp.run(
+        [FFMPEG, "-v", "error", "-i", str(source), "-frames:v", "1", str(still)], time_limit=60
+    )
+    assert done.returncode == 0, done.stderr
+    assert still.stat().st_size > 0
+    assert fresh.lost == {confine.UNINHERITED: 1}
+
+
+def test_rights_are_not_handed_down_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(confine, "_api", lambda: None)
+    assert not confine.inherit_rights(Path("x"))

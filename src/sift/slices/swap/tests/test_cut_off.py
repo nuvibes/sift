@@ -840,7 +840,8 @@ async def test_joined_again_after_its_done_says_it_again(tmp_path: Path) -> None
 
         await live.say_again(conn)  # type: ignore[arg-type]
 
-        assert conn.sent == [{"done": {"received": 2}}]
+        # `received` is what an older Sift reads; both are the files added.
+        assert conn.sent == [{"done": {"received": 2, "added": 2}}]
 
 
 async def test_both_ways_a_direction_that_fails_fails_the_session(tmp_path: Path) -> None:
@@ -889,3 +890,32 @@ async def test_a_word_for_a_direction_this_side_does_not_have_is_passed_over(
         await host.on_message({"offer": {"files": []}})
         assert host.receiving_half() is None and host.reason is None
         assert not host.diff_in.done()
+
+
+async def test_words_this_version_does_not_know_never_break_a_swap(tmp_path: Path) -> None:
+    """Every message between the two devices read at both ends: a word nobody sends yet, a known
+    word with keys it does not know, and a known word in a shape it does not expect are passed
+    over, and the session goes on. A malformed count is never taken for one."""
+    for side in ("g", "h"):
+        (tmp_path / side).mkdir()
+    strange: list[dict[str, Any]] = [
+        {"a word from a later Sift": {"anything": [1, 2]}},
+        {"ping": 1, "added": "lots", "later": True},
+        {"busy": 1, "added": -4},
+        {"done": "not a mapping"},
+        {"done": {"added": [1]}},
+        {"moved": 1, "later": {"x": 1}},
+    ]
+    async with _guest_rig(tmp_path / "g", run=False) as guest_rig:
+        guest = guest_rig.live
+        for frame in strange:
+            await guest.on_message(frame)
+        assert guest.reason is None
+    async with _host_rig(tmp_path / "h", run=False) as host_rig:
+        host = host_rig.live
+        for frame in strange:
+            if "ping" in frame or "busy" in frame:
+                host.heard_added(frame.get("added"))
+            else:
+                await host.on_message(frame)
+        assert host.reason is None and host.peer_added is None

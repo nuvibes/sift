@@ -8,7 +8,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.audience import EVERY_ADMIN
@@ -32,6 +32,9 @@ from sift.kernel.library_write import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import confine
 from sift.kernel.wiring import Part
+
+if TYPE_CHECKING:
+    from sift.slices.library_roots.relocating import Relocations
 
 log = get_logger(__name__)
 
@@ -219,6 +222,29 @@ class LibraryService:
         self._library = library
         self._access = access
         self._clock = clock
+        # Change location, made when first asked for: nothing at start needs it.
+        self._relocations: Relocations | None = None
+
+    @property
+    def relocations(self) -> Relocations:
+        """Change location: the checks in hand, and the change made from one."""
+        if self._relocations is None:
+            from sift.slices.library_roots.relocating import Relocations
+
+            self._relocations = Relocations(self._db, self._library, clock=self._clock)
+        return self._relocations
+
+    async def pay_what_a_move_owes(self, root_id: str) -> None:
+        """Before a scan or catch-up of a folder: the times a Change location found at its new
+        place, written onto its rows first, so no file is judged by its old place's time."""
+        from sift.slices.library_roots import relocation_owed
+
+        await relocation_owed.settle(self._db, self._library, [root_id])
+
+    async def stop_checks(self) -> None:
+        """Sift is stopping: end every check of a new place still listing it."""
+        if self._relocations is not None:
+            await self._relocations.close()
 
     def _now(self) -> int:
         return int(self._clock())

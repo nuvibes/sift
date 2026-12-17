@@ -58,7 +58,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from sift.kernel.access import Viewer
 from sift.kernel.ids import new_id
@@ -69,7 +69,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.secret_store import SecretStore
 from sift.kernel.tunnels import TunnelError
 from sift.kernel.wiring import Part
-from sift.slices.swap import lock, staging
+from sift.slices.swap import leftovers, lock, session_view, staging
 from sift.slices.swap.device import (
     DeviceLocked,
     device_of,
@@ -97,6 +97,7 @@ from sift.slices.swap.handshake import (
     LOST,
     NO_FOLDER,
     NO_TUNNEL,
+    NOT_TAKEN,
     PASTED_FIELD,
     PAUSED,
     PING_SECONDS,
@@ -192,12 +193,8 @@ from sift.slices.swap.manifest import (
     keys_skipped,
 )
 from sift.slices.swap.models import (
-    MAX_REFUSED_NAMED,
     Chosen,
-    CrossingNow,
     ManifestFile,
-    ManifestGroup,
-    RefusedFile,
     SwapRoom,
 )
 from sift.slices.swap.probe import Probes
@@ -207,11 +204,9 @@ from sift.slices.swap.receiving import (
 from sift.slices.swap.session_extras import (
     LiveExtras,
     LiveFacts,
-    receiving_extras,
     running,
-    sending_extras,
 )
-from sift.slices.swap.store import SessionRow, SessionStore
+from sift.slices.swap.store import LiveJob, SessionRow, SessionStore
 from sift.slices.swap.token import Token, TokenRefused, mint, parse, server_or_none
 
 __all__ = [
@@ -265,11 +260,22 @@ log = get_logger(__name__)
 #: the same device to resume.
 MANIFEST_KEPT_SECONDS = 7 * 24 * 60 * 60
 
+#: How long End waits for the end before it answers: an end with nothing left to add is over by
+#: then, and one still adding what was received says so on the screen.
+END_ANSWER_SECONDS = 2.0
+
 
 @dataclass(frozen=True, slots=True)
 class Started:
     session_id: str
     token: Token
+
+
+def _said_started(live: HostSession) -> None:
+    # The row's id beside the short one, so a watcher reading the log can ask the session's view
+    # for its progress; the short id alone opens nothing. Not named `session`: the redaction
+    # blanks that word as a credential.
+    log.info("swap.started", swap=live.short_id, swap_row=live.id)
 
 
 class SwapSessions:
@@ -344,11 +350,20 @@ class SwapSessions:
         self.said: dict[str, tuple[int | None, str | None]] = {}
         #: The swaps whose Undo is running, so a second press waits for the first.
         self.undoing: set[str] = set()
+        #: Ends pressed and still adding what was received, held so none is collected mid-way.
+        self._ending: set[asyncio.Task[None]] = set()
+        self.joined = leftovers.JoinedTokens()
+        #: The tasks an Undo called off, by file, until it knows which files stayed.
+        self.called_off: dict[str, list[LiveJob]] = {}
 
     def now(self) -> int:
         return int(self._now())
 
     def forget(self, live: _Live) -> None:
+        # Only a token its host took (they joined) or turned down: one whose dial never got
+        # through may still be waiting for this guest on the other side.
+        if isinstance(live, GuestSession) and (live.peer is not None or live.reason == NOT_TAKEN):
+            self.joined.add(live.secret)
         self._live.pop(live.id, None)
         self.said.pop(live.id, None)
         if live.job_id is not None:
@@ -392,9 +407,11 @@ class SwapSessions:
         two_way: bool = False,
         receive: bool = False,
         dest_folder_id: str | None = None,
+        for_device: str | None = None,
     ) -> Started:
         """Host: restart the tunnel with a listener, make the token, queue the task. With
-        `two_way`, a swap that sends and receives, whose received files go in `dest_folder_id`."""
+        `two_way`, a swap that sends and receives, whose received files go in `dest_folder_id`;
+        with `for_device`, one only that device may join."""
         if not lock.PSK_AVAILABLE:
             raise SwapRefused(lock.NOT_HERE)
         if master_key is None:
@@ -416,6 +433,7 @@ class SwapSessions:
             two_way=two_way,
             receive=receive,
             dest_folder_id=dest_folder_id,
+            for_device=for_device,
         )
         # The listener is on loopback only, on a port the system chooses. The tunnel's listener
         # section targets it; nothing else can reach it.
@@ -456,10 +474,7 @@ class SwapSessions:
             raise
         live.job_id = job_id
         self._by_job[job_id] = session_id
-        # The row's id beside the short one, so a watcher reading the log can ask the session's view
-        # for its progress; the short id alone opens nothing. Not named `session`: the redaction
-        # blanks that word as a credential.
-        log.info("swap.started", swap=live.short_id, swap_row=live.id)
+        _said_started(live)
         return Started(session_id, token)
 
     async def _mint_and_queue(
@@ -545,6 +560,7 @@ class SwapSessions:
                 live.join_again(token)
                 log.info("swap.joined_again", swap=live.short_id, swap_row=live.id)
                 return live.id
+        self.joined.refuse_again(token.secret)
         route = tunnel_id or await self.read_route()
         if route is None or route == "direct":
             raise SwapRefused(NO_TUNNEL, field=TUNNEL_FIELD)
@@ -716,8 +732,12 @@ class SwapSessions:
         if live is not None:
             # The task's own drive returns once the session has ended, so the task settles as
             # finished rather than cancelled; one still waiting for a worker finds the row ended
-            # when it runs and returns immediately.
-            await live.end(ENDED_BY_YOU)
+            # when it runs and returns immediately. The end adds what was received first: the
+            # press is answered once that is under way, and the screen says so (`ending`).
+            ending = asyncio.ensure_future(live.end(ENDED_BY_YOU))
+            self._ending.add(ending)
+            ending.add_done_callback(self._ending.discard)
+            await asyncio.wait({ending}, timeout=END_ANSWER_SECONDS)
             return
         await self.store.end(session_id, state="ended", reason=ENDED_BY_YOU, now=self.now())
 
@@ -748,7 +768,14 @@ class SwapSessions:
         token = live.token.text if isinstance(live, HostSession) and live.token else None
         receiving = live.receiving_half()
         back = live.other_way
+        added, finished = session_view.added_of(live)
+        back_added, back_finished = session_view.added_of(back)
         return LiveFacts(
+            added_files=added,
+            back_added_files=back_added,
+            finished=finished,
+            back_finished=back_finished,
+            ending=live.ending,
             code=live.code,
             # Before anybody joins, and again while cut off: the token is how they join again, and
             # it may have been remade for a port the provider moved.
@@ -775,54 +802,9 @@ class SwapSessions:
         return await self.store.get(session_id)
 
     def extras(self, session_id: str) -> LiveExtras | None:
-        """The manifest and the live facts the swap screens draw, read from memory alone: what
-        this side receives, or on a side that only sends, what it offered."""
+        """The manifest and the live facts the swap screens draw (`session_view.extras_of`)."""
         live = self._live.get(session_id)
-        if live is None:
-            return None
-        receiving, sending = live.receiving_half(), live.sending_half()
-        rows: list[ManifestGroup] | None = None
-        now: CrossingNow | None = None
-        if receiving is not None and receiving.offer is not None and receiving.groups is not None:
-            rows, now = receiving_extras(receiving, receiving.offer, receiving.groups)
-        elif sending is not None and sending.offer is not None and sending.groups is not None:
-            rows, now = sending_extras(sending, sending.offer, sending.groups)
-        if (
-            now is None
-            and sending is not None
-            and sending.offer is not None
-            and sending.groups is not None
-        ):
-            now = sending_extras(sending, sending.offer, sending.groups)[1]
-        refused: tuple[RefusedFile, ...] = ()
-        kept_files = kept_bytes = 0
-        if receiving is not None and receiving.offer is not None:
-            files = receiving.offer.files
-            refused = tuple(
-                RefusedFile(title=files[index].title, reason=why)
-                for index, why in list(receiving.refusals.items())[:MAX_REFUSED_NAMED]
-            )
-            kept_files = len(receiving.done_files)
-            kept_bytes = sum(files[index].size for index in receiving.done_files)
-        if isinstance(live, GuestSession):
-            streams = sum(1 for task in live.streaming() if not task.done())
-            expires = None
-        else:
-            host = cast(HostSession, live)
-            streams = len(host.stream_tasks) + len(host.streams_in)
-            expires = host.token.expires if host.token is not None else None
-        return LiveExtras(
-            manifest=rows,
-            now=now,
-            streams=streams if live.moving else None,
-            moving_since=live.moving_since,
-            token_expires=expires,
-            refused=refused,
-            refused_count=0 if receiving is None else len(receiving.refusals),
-            kept_files=kept_files,
-            kept_bytes=kept_bytes,
-            retry_at=live.retry_at if live.cut_at is not None else None,
-        )
+        return None if live is None else session_view.extras_of(live)
 
     def group_files(
         self, session_id: str, key: str, *, offset: int, limit: int
@@ -856,7 +838,9 @@ class SwapSessions:
         if receiving is None or receiving.offer is None or receiving.groups is None:
             raise SwapRefused("There's no offer to answer yet.")
         people, unticked = keys_skipped(receiving.offer, receiving.groups, skipped_groups)
-        return Taken(skipped=taken.skipped | people, unticked=taken.unticked | unticked)
+        return Taken(
+            skipped=taken.skipped | people, unticked=taken.unticked | unticked, ticked=taken.ticked
+        )
 
     def try_now(self, session_id: str) -> None:
         """Try now: the guest, cut off, dials again immediately."""
@@ -953,6 +937,9 @@ class SwapSessions:
         if ended:
             log.info("swap.ended_by_restart", swaps=len(ended))
         await self.sweep_staging()
+        with contextlib.suppress(Exception):
+            # A landing a stop caught between its copy and its lines is claimed or let go.
+            await leftovers.repair_landings(self.store.database)
         return ended
 
     async def sweep_staging(self) -> int:
@@ -976,6 +963,20 @@ class SwapSessions:
             await self.store.drop_manifest(manifest.session_id, manifest.file_key)
             swept += 1
         return swept
+
+    async def release_files(self, asset_ids: Sequence[str]) -> int:
+        """Calls off Sift's own tasks on these files, for an Undo (`leftovers.release_files`)."""
+        return await leftovers.release_files(self.store, self.jobs, asset_ids, self.called_off)
+
+    async def restore_files(self, stayed: Sequence[str], asked: Sequence[str]) -> int:
+        """Queues again what an Undo called off on the files that stayed (`queue_again`)."""
+        return await leftovers.queue_again(self.jobs, self.called_off, stayed, asked)
+
+    async def clear_staged(self, session_id: str) -> int:
+        """What an ended swap left staged, for its Undo; a live swap's are its own."""
+        if session_id in self._live:
+            return 0
+        return await leftovers.clear_staged(self.store, session_id, self.staged_is_ours, _remove)
 
 
 def _streams_of(live: _Live, *, back: bool) -> Iterable[asyncio.Task[Any]]:

@@ -41,6 +41,8 @@ import { SEARCHABLE as scheduledTasks } from './ScheduledTasks.search';
 import { SEARCHABLE as semantic } from './Semantic.search';
 import { SEARCHABLE as updates } from './Updates.search';
 import { SEARCHABLE as downloads } from './Downloads.search';
+import { SEARCHABLE as swaps } from './Swaps.search';
+import { SEARCHABLE as libraryFolders } from './Library.search';
 import { SEARCHABLE as appearance } from './Appearance.search';
 import { SEARCHABLE as documentation } from './Documentation.search';
 
@@ -127,6 +129,8 @@ export const DECLARED: Searchable[] = [
 	...semantic,
 	...updates,
 	...downloads,
+	...swaps,
+	...libraryFolders,
 	...music,
 	...getToKnow,
 	...insights,

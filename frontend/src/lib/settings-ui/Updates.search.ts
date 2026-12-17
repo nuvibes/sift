@@ -75,47 +75,11 @@ export const COPY = {
 		failed: "The installer downloaded but wouldn't open"
 	},
 	opening: 'The installer is opening. Follow it and Sift restarts on the new version.',
+	/* The device id and the devices swapped with are on Swaps now; one line says where. */
+	swapsMoved: 'Your device id for swaps, and the devices you have swapped with, are under Swaps.',
+	swapsLink: 'Open the swap settings',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */
 	readingVersion: 'Checking\u2026',
-	/* The id a swap tells another Sift about this install, and its reset. */
-	deviceId: {
-		heading: 'Swaps',
-		help: 'A swap sends files to another Sift, and brings theirs here, through one of your tunnels. The other Sift is shown this id.',
-		label: 'Your device id',
-		locked: "Your saved keys are locked, so there's no device id to show yet.",
-		notYet: 'Sift creates it the first time you start or join a swap.',
-		copy: 'Copy',
-		copied: 'Device id copied',
-		more: 'More for your device id',
-		reset: {
-			press: 'Reset device id',
-			title: 'Reset device id?',
-			consequence: 'Swaps you start after this show a new id.'
-		},
-		wasReset: 'Device id reset',
-		cannotLoad: "Your device id couldn't be loaded. Reload the page to try again.",
-		cannotReset: "The device id couldn't be reset."
-	},
-	/* The devices a swap has met, by the name given them here; never anything they say. */
-	partners: {
-		heading: "Devices you've swapped with",
-		help: 'A device is kept once you both said the code matches. A name helps you know it next time; every swap still needs a new token and the code compared.',
-		none: "You haven't swapped with another device yet.",
-		more: 'More for this device',
-		rename: 'Rename',
-		name: 'Name',
-		save: 'Save',
-		cancel: 'Cancel',
-		forget: {
-			press: 'Forget',
-			title: 'Forget this device?',
-			consequence: 'Its name goes. What its swaps did stays in History.'
-		},
-		renamed: 'Device renamed',
-		forgotten: 'Device forgotten',
-		cannotLoad: "The devices couldn't be loaded. Reload the page to try again.",
-		cannotSave: "That couldn't be saved. Try again in a moment."
-	},
 	license: {
 		heading: 'License and source code',
 		help: 'Sift is free software. You are free to run it, study it, change it and share it, and anyone you run it for gets the same freedoms.',
@@ -136,27 +100,6 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'updates',
 		help: 'Which version of Sift is running.',
 		keywords: 'about sift version build number release running installed'
-	},
-	{
-		name: COPY.deviceId.label,
-		key: 'updates.device_id',
-		section: 'updates',
-		help: 'The id a swap shows another Sift, and resetting it.',
-		keywords: 'swap device id reset another sift token code share exchange recognized'
-	},
-	{
-		name: COPY.deviceId.heading,
-		key: 'updates.swaps',
-		section: 'updates',
-		help: COPY.deviceId.help,
-		keywords: 'swap swaps another sift device id exchange'
-	},
-	{
-		name: COPY.partners.heading,
-		key: 'updates.swap_partners',
-		section: 'updates',
-		help: 'The devices you have swapped with, named and forgotten here.',
-		keywords: 'swap swaps device devices partner name rename forget another sift'
 	},
 	{
 		name: COPY.license.heading,

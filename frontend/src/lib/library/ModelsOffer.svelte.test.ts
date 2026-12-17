@@ -103,13 +103,34 @@ afterEach(() => {
 it('names every piece with its size and purpose, the total, and the licence', async () => {
 	await draw({ placed: 'browse' });
 	const said = words(host);
-	expect(said).toContain('Download them in one press, 453 MB in all:');
-	expect(said).toContain('Faces, 416 MB: Finds the faces in your library.');
+	expect(said).toContain('Download them in one press, 453 MB still to download:');
+	expect(said).toContain('Faces, 416 MB still to download: Finds the faces in your library.');
 	expect(said).toContain(
-		'GPU support for AMD Radeon RX 7800 XT, 25 MB: runs the models on the GPU'
+		'GPU support for AMD Radeon RX 7800 XT, 25 MB still to download: runs the models on the GPU'
 	);
 	expect(said).toContain('non-commercial research only');
 	expect(said).toContain('Not now');
+});
+
+/* The lines and the total are what is still to come down, and the total is the lines as each
+   is said: two 1.6 MB files read 2 MB each, so 4 MB in all, never 3. */
+it('says a total that the lines add up to', async () => {
+	const [faces, marks] = offer().pieces;
+	get.mockResolvedValue(
+		offer({
+			pieces: [
+				{ ...faces, download_bytes: 1_600_000 },
+				{ ...marks, download_bytes: 1_600_000 }
+			],
+			gpu: null,
+			missing_bytes: 3_200_000
+		})
+	);
+	await draw({ placed: 'settings' });
+	const said = words(host);
+	expect(said).toContain('in one press, 4 MB still to download:');
+	expect(said).toContain('Faces, 2 MB still to download');
+	expect(said).toContain('Watermarks, 2 MB still to download');
 });
 
 it('is never asked for, nor drawn, for a guest', async () => {

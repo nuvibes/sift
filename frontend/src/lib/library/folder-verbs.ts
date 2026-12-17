@@ -5,6 +5,7 @@
 
 import type { components } from '$lib/api/schema';
 import { menuGroups, type Verb } from '$lib/components/common/verbs';
+import type { IconName } from '$lib/design/icons';
 import { setKeptLocal } from '$lib/entity/enrichment.svelte';
 import { setKeptFromSwaps } from '$lib/components/swap/swap';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -106,6 +107,71 @@ export function folderVerbs(context: FolderVerbsContext): Verb[] {
 		});
 	}
 	return verbs;
+}
+
+/** Ask the stash-boxes about everything in the folder, putting exact matches straight on. An
+ *  admin's, as every enrich is. */
+export function enrichVerb(label: string, run: (ids: string[]) => void): Verb {
+	return { id: 'enrich', label, icon: 'auto_fix_high', group: 'enrich', run };
+}
+
+/** Read the folder from the disk again, and nothing after it. */
+export function scanVerb(
+	label: string,
+	run: (ids: string[]) => void,
+	icon: IconName = 'sync'
+): Verb {
+	return { id: 'scan', label, icon, group: 'change', run };
+}
+
+/** What several picked folders can be told together, each given the picked folders. */
+export interface PickedFolderHandlers {
+	enrich?: (ids: string[]) => void;
+	scan?: (ids: string[]) => void;
+	hide?: (ids: string[], hidden: boolean) => void;
+	share?: (ids: string[]) => void;
+	keepLocal?: (ids: string[], kept: boolean) => void;
+	keepFromSwaps?: (ids: string[], kept: boolean) => void;
+}
+
+interface PickedFoldersContext {
+	isAdmin: boolean;
+	ids: string[];
+	/* Each true only when EVERY picked folder is, the walls' rule for a mixed pick: the press then
+	   moves the rest the same way, and a second press undoes the lot. */
+	hidden: boolean;
+	keptLocal: boolean;
+	keptFromSwaps: boolean;
+	handlers: PickedFolderHandlers;
+}
+
+/** The rows a folder menu draws, over several folders: for the bar, and for the menu of a picked
+ *  row. Visibility is about one folder and stays out. */
+export function pickedFolderVerbs(context: PickedFoldersContext): Verb[] {
+	const { isAdmin, ids, handlers } = context;
+	const { enrich, scan, hide, share, keepLocal, keepFromSwaps } = handlers;
+	const verbs: Verb[] = [];
+	if (isAdmin && enrich) verbs.push(enrichVerb('Auto-enrich', enrich));
+	if (scan) verbs.push(scanVerb('Scan now', scan));
+	const each = folderVerbs({
+		isAdmin,
+		hidden: context.hidden,
+		keptLocal: context.keptLocal,
+		keptFromSwaps: context.keptFromSwaps,
+		handlers: {
+			hide: hide && ((hidden) => hide(ids, hidden)),
+			share: share && (() => share(ids)),
+			keepLocal: keepLocal && ((kept) => keepLocal(ids, kept)),
+			keepFromSwaps: keepFromSwaps && ((kept) => keepFromSwaps(ids, kept))
+		}
+	});
+	/* Hide and Share named on the bar, the two anybody picks a run of folders for. */
+	return [
+		...verbs,
+		...each.map((verb) =>
+			verb.id === 'hide' || verb.id === 'share' ? { ...verb, primary: true } : verb
+		)
+	];
 }
 
 /** A folder as the marks need it: its own two switches, as the folder list carries them. */

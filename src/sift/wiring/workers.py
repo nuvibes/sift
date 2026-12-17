@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import suppress
+from pathlib import Path
 
 from fastapi import FastAPI
 
 from sift.kernel import attention, budget, device_load, lanes, media, wiring
 from sift.kernel.config import get_settings
+from sift.kernel.content.identity_models import Location, LocationStatus
+from sift.kernel.content.library import Root
 from sift.kernel.db import readers_for
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport
@@ -21,6 +24,7 @@ from sift.kernel.jobs import (
     Workspaces,
     registered_families,
 )
+from sift.kernel.jobs.giving_way import StoragesOf
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.log import get_logger, set_stage_sink
 from sift.kernel.threads import size_shared_pool
@@ -78,7 +82,8 @@ class _PoolConfig:
         accelerator: media.Accelerator,
         book: Ledger,
         measuring: Callable[[], bool] = lambda: False,
-        measured_reads: Callable[[], Awaitable[Mapping[str, int]]] | None = None,
+        measured_reads: Callable[[], Awaitable[tuple[Mapping[str, int], Mapping[str, int]]]]
+        | None = None,
     ) -> None:
         self._store = store
         self._queue = queue
@@ -168,11 +173,18 @@ class _PoolConfig:
         share_reads = performance.resolve_share_reads(
             await self._get_app(performance.SHARE_READS_KEY)
         )
-        measured = await self._measured_reads() if self._measured_reads is not None else None
+        measured, limited = (
+            await self._measured_reads() if self._measured_reads is not None else (None, None)
+        )
         if storage_lanes is not None and await storage_lanes.configure(
-            network_reads_at_once=share_reads, measured=measured
+            network_reads_at_once=share_reads, measured=measured, limited=limited
         ):
-            log.info("lanes.configured", network_reads_at_once=share_reads, measured=measured)
+            log.info(
+                "lanes.configured",
+                network_reads_at_once=share_reads,
+                measured=measured,
+                limited=limited,
+            )
         return share_reads
 
     async def _own_caps(self, limits: dict[str, int], concurrency: int) -> None:
@@ -248,6 +260,28 @@ class _PoolConfig:
         )
 
 
+def storages_of_assets(
+    locations_of: Callable[[Sequence[str]], Awaitable[Mapping[str, Sequence[Location]]]],
+    roots: Callable[[], Awaitable[Sequence[Root]]],
+) -> StoragesOf:
+    """The pool's `storages_of`: each asset's storage by its root's lane key, through the
+    content store's `locations_of` and the library's `roots`. An asset with no present copy, or
+    copies on more than one storage, is left out: its job finds out for itself."""
+
+    async def storages(asset_ids: Sequence[str]) -> dict[str, str]:
+        folders = {root.id: root.abs_path for root in await roots()}
+        found: dict[str, set[str]] = {}
+        for asset, places in (await locations_of(asset_ids)).items():
+            for place in places:
+                folder = folders.get(place.root_id)
+                if place.status is LocationStatus.PRESENT and folder is not None:
+                    key = lanes.storage_key_of_folder(Path(folder))
+                    found.setdefault(asset, set()).add(key)
+        return {asset: next(iter(keys)) for asset, keys in found.items() if len(keys) == 1}
+
+    return storages
+
+
 async def build_workers(
     app: FastAPI,
     store: Storage,
@@ -283,10 +317,11 @@ async def build_workers(
         runner = wiring.part_of_app_or_none(app, performance.SELF_TEST_RUNNER)
         return runner is not None and runner.state.running
 
-    async def measured_reads() -> dict[str, int]:
+    async def measured_reads() -> tuple[dict[str, int], dict[str, int]]:
+        """Each measured storage's readers, and the local drives the lanes cap."""
         runner = wiring.part_of_app_or_none(app, performance.SELF_TEST_RUNNER)
         kept = await runner.rates() if runner is not None else None
-        return kept.reads_at_once() if kept is not None else {}
+        return (kept.reads_at_once(), kept.local_limits()) if kept is not None else ({}, {})
 
     read_pool_config = _PoolConfig(
         store, queue, hardware, hub, accelerator, book, measuring, measured_reads
@@ -311,6 +346,7 @@ async def build_workers(
         # A press for turbo mode or eco mode takes effect now, not at the next reconfigure.
         woken_by=(attention.ATTENTION.listen,),
         shutdown_grace=STOP_GRACE_SECONDS,
+        storages_of=storages_of_assets(store.content.locations_of, store.library.roots),
     )
     # The pause as the library was left, held before the screens can ask.
     await pool.read_pause()

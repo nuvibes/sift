@@ -7,14 +7,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { paths as stubPaths, resetElectronStub } from '../test/electron-stub';
-import {
-	load,
-	locations,
-	mayShare,
-	save,
-	withoutMode,
-	type DesktopSettings
-} from './settings';
+import { load, locations, mayShare, save, withoutMode, type DesktopSettings } from './settings';
 import { settingsFile } from './paths';
 
 let profile: string;
@@ -164,7 +157,9 @@ describe('save', () => {
 		browser: null,
 		downloadDir: null,
 		keepRunningWhenClosed: true,
-		libraries: []
+		libraries: [],
+		signingOffFromSift: true,
+		signingKeptOff: true
 	};
 
 	it('writes what load then reads', () => {

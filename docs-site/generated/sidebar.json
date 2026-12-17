@@ -25,6 +25,7 @@
         "settings/tasks",
         "settings/sites",
         "settings/downloads",
+        "settings/swaps",
         "settings/editing",
         "settings/playback"
       ]

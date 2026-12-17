@@ -201,7 +201,7 @@ async def test_a_guest_that_cannot_dial_back_stops_asks_for_a_new_token_and_join
             await asyncio.sleep(0.3)
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
             assert len(failed) == REJOIN_DIALS, "no dial after it stopped"
-            assert all(one["why"] == "the connection could not be locked" for one in failed)
+            assert all(one["why"] == "the connection couldn't be locked" for one in failed)
 
             # The host's new token: the same secret, for the port it hosts on now.
             remade = token_module.mint(

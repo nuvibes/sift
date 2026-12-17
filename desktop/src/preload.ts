@@ -27,6 +27,9 @@ const SHELL_LOG_DETAIL = 'sift:shellLogDetail';
 const SAVE_LOG_ARCHIVE = 'sift:saveLogArchive';
 const GET_FIREWALL = 'sift:getFirewall';
 const OPEN_FIREWALL = 'sift:openFirewall';
+const GET_SIGNING = 'sift:smbSigning';
+const SET_SIGNING = 'sift:setSmbSigning';
+const KEEP_SIGNING_OFF = 'sift:keepSmbSigningOff';
 const LIST_BROWSERS = 'sift:listBrowsers';
 const SET_BROWSER = 'sift:setBrowser';
 const GET_STORAGE = 'sift:getStorage';
@@ -51,6 +54,7 @@ const SUGGESTED_LIBRARY = 'sift:suggestedLibrary';
 const CHOOSE_LIBRARY = 'sift:chooseLibrary';
 const SETUP_BACK = 'sift:setupBack';
 const RESTART_APP = 'sift:restartApp';
+const SHOW_FILE = 'sift:showFile';
 
 /** The end of the shell's own log. Declared here rather than imported, for the reason every other
  *  shape in this file is: a preload may import nothing but `electron`. */
@@ -112,6 +116,19 @@ type ConnectState = {
 	last: string | null;
 	problem: string | null;
 	servers: SavedServer[];
+};
+
+/* Whether Windows requires file servers to sign what they send (signing.ts). */
+type SigningState = 'required' | 'not_required' | 'unknown';
+type SigningReport = {
+	state: SigningState;
+	offFromSift: boolean;
+	keptOff: boolean;
+	shares: boolean;
+};
+type SigningChange = {
+	outcome: 'changed' | 'refused' | 'canceled' | 'not_held' | 'password' | 'unavailable';
+	state: SigningState;
 };
 
 type FirewallReport = {
@@ -242,6 +259,14 @@ const api = {
 	openFirewall: (scope?: string): Promise<FirewallReport> =>
 		ipcRenderer.invoke(OPEN_FIREWALL, scope),
 
+	/* SMB signing: the folders are only looked at for a share; the change is true or false, and
+	 * the shell asks its own question before turning it off. */
+	smbSigning: (folders: string[]): Promise<SigningReport | null> =>
+		ipcRenderer.invoke(GET_SIGNING, folders),
+	setSmbSigning: (on: boolean): Promise<SigningChange> => ipcRenderer.invoke(SET_SIGNING, on),
+	/* Keep it off: ends the reminders until it is next turned off from Sift. Takes nothing. */
+	keepSmbSigningOff: (): Promise<boolean> => ipcRenderer.invoke(KEEP_SIGNING_OFF),
+
 	/* Where links open. */
 	listBrowsers: (): Promise<{
 		chosen: string | null;
@@ -266,6 +291,10 @@ const api = {
 	 * manager. */
 	showInFolder: (path: string): Promise<boolean> =>
 		ipcRenderer.invoke(SHOW_IN_FOLDER, typeof path === 'string' ? path : ''),
+
+	/* One file shown in its folder, selected. AN ID, NEVER A PATH: the shell asks the server. */
+	showFile: (assetId: string): Promise<string> =>
+		ipcRenderer.invoke(SHOW_FILE, typeof assetId === 'string' ? assetId : ''),
 
 	/* The window's own caption buttons, painted in the colours the page is painting itself in. */
 	/* Sift's own two folders: where they are, how big they are, and moving them. */
@@ -351,11 +380,15 @@ const CHANNEL_OF: Record<Exclude<keyof typeof api, 'isDesktop'>, string> = {
 	saveLogArchive: SAVE_LOG_ARCHIVE,
 	firewall: GET_FIREWALL,
 	openFirewall: OPEN_FIREWALL,
+	smbSigning: GET_SIGNING,
+	setSmbSigning: SET_SIGNING,
+	keepSmbSigningOff: KEEP_SIGNING_OFF,
 	listBrowsers: LIST_BROWSERS,
 	setBrowser: SET_BROWSER,
 	downloadFolder: GET_DOWNLOAD_DIR,
 	chooseDownloadFolder: SET_DOWNLOAD_DIR,
 	showInFolder: SHOW_IN_FOLDER,
+	showFile: SHOW_FILE,
 	storage: GET_STORAGE,
 	moveStorage: MOVE_STORAGE,
 	onStorageProgress: STORAGE_PROGRESS,

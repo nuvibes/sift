@@ -46,6 +46,24 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/library/roots/{root_id}/moved"): Case(
         Policy.ADMIN, params={"root_id": A_ROOT}, body={"abs_path": "/nowhere/at/all"}
     ),
+    # Change location: paths on the machine in and out, and a change to every library folder.
+    ("POST", "/api/library/roots/change-location/plan"): Case(
+        Policy.ADMIN, body={"old_start": "/nowhere/old", "new_start": "/nowhere/new"}
+    ),
+    ("POST", "/api/library/roots/change-location/check"): Case(
+        Policy.ADMIN,
+        body={"old_start": "/nowhere/old", "new_start": "/nowhere/new", "root_ids": [A_ROOT]},
+    ),
+    ("GET", "/api/library/roots/change-location/check/{check_id}"): Case(
+        Policy.ADMIN, params={"check_id": "nothing"}
+    ),
+    ("DELETE", "/api/library/roots/change-location/check/{check_id}"): Case(
+        Policy.ADMIN, params={"check_id": "nothing"}
+    ),
+    ("GET", "/api/library/roots/change-location/last"): Case(Policy.ADMIN),
+    ("POST", "/api/library/roots/change-location"): Case(
+        Policy.ADMIN, body={"check_id": "nothing", "root_ids": [A_ROOT]}
+    ),
     # A refusal names a file by its path inside somebody's library.
     ("POST", "/api/library/roots/{root_id}/rejections/allow"): Case(
         Policy.ADMIN, params={"root_id": A_ROOT}, body={"rel_path": "nothing/was/refused.bin"}

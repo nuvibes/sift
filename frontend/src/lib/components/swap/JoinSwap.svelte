@@ -134,6 +134,9 @@
 		try {
 			const joinedId = (await joinSwap(token, folderId, tunnelId)).session_id;
 			if (from) rememberHost(joinedId, deviceWords(from.device_name, from.device_id));
+			// A token joins one swap: the box is emptied, so the next Join starts from a new one.
+			token = '';
+			from = null;
 			onjoined(joinedId);
 		} catch (error) {
 			problem =

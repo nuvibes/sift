@@ -18,6 +18,7 @@ import SwapLaunch from './SwapLaunch.svelte';
 import StartSwap from './StartSwap.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../../test-setup';
+import { DIRECTION, SESSION } from './samples';
 
 // The Start panel's settings link pulls the settings store in, which reads the settings once.
 noServerAt('/api/settings');
@@ -113,46 +114,14 @@ function screen(over: Partial<Screen> = {}): Screen {
 
 function session(over: Partial<SwapSession> = {}): SwapSession {
 	return {
-		two_way: false,
-		only: null,
-		answered: false,
-		sending: null,
-		receiving: null,
-		id: 'S1',
-		short_id: 'S1',
-		role: 'guest',
+		...SESSION,
 		state: 'transferring',
-		code: 'K7Q2ZP',
-		token: null,
-		sentence: null,
-		peer_device: 'ABCD-EFGH',
 		offered_files: 70,
 		wanted_files: 38,
 		sent_files: 12,
 		sent_bytes: 1_000_000_000,
 		wanted_bytes: 4_000_000_000,
 		rate_bps: 10_000_000,
-		unwanted_files: 0,
-		started_at: 1,
-		ended_at: null,
-		end_reason: null,
-		offer: null,
-		rejoin_until: null,
-		// Received is the receiving side's own count while the session runs; none here.
-		received_files: null,
-		kept_bytes: 0,
-		kept_files: 0,
-		manifest: null,
-		moving_since: null,
-		now: null,
-		peer_name: null,
-		refused: [],
-		refused_count: 0,
-		retry_at: null,
-		streams: null,
-		swapped_before: null,
-		token_expires: null,
-		tunnel_name: null,
 		...over
 	};
 }
@@ -452,6 +421,7 @@ describe('the progress', () => {
 				answered: true,
 				sending: null,
 				receiving: {
+					...DIRECTION,
 					offered_files: 9,
 					wanted_files: 3,
 					files: 1,
@@ -480,6 +450,7 @@ describe('the progress', () => {
 				two_way: true,
 				answered: true,
 				sending: {
+					...DIRECTION,
 					offered_files: 4,
 					wanted_files: 2,
 					files: 1,
@@ -492,6 +463,7 @@ describe('the progress', () => {
 					done: false
 				},
 				receiving: {
+					...DIRECTION,
 					offered_files: 9,
 					wanted_files: 3,
 					files: 0,
@@ -527,6 +499,7 @@ describe('the progress', () => {
 				rate_bps: 139_000_000,
 				streams: 14,
 				sending: {
+					...DIRECTION,
 					offered_files: 3261,
 					wanted_files: 3261,
 					files: 900,
@@ -539,6 +512,7 @@ describe('the progress', () => {
 					done: false
 				},
 				receiving: {
+					...DIRECTION,
 					offered_files: 13,
 					wanted_files: 13,
 					files: 13,
@@ -584,6 +558,32 @@ describe('the progress', () => {
 		});
 		expect(sending.textContent).toContain('12 of 38 files sent');
 		expect(sending.textContent).not.toContain('filed');
+	});
+
+	it('says what the other side added beside what was sent, and waits for them to add it all', () => {
+		const sending = draw(SwapProgress, {
+			session: {
+				...session({ role: 'host', sent_files: 38, sent_bytes: 4_000_000_000 }),
+				added_files: 30,
+				finished: false
+			} as SwapSession,
+			onend: () => {}
+		});
+		expect(sending.textContent).toContain('38 of 38 files sent, 30 accepted');
+		expect(sending.textContent).toContain('Accepted means added to their library');
+		expect(sending.textContent).toContain('Waiting for them to accept what you sent');
+		expect(sending.textContent).not.toContain('left');
+	});
+
+	it('while an end adds what was received, says so and offers no second End', () => {
+		const where = draw(SwapProgress, {
+			session: { ...session(), ending: true } as SwapSession,
+			onend: () => {}
+		});
+		expect(where.textContent).toContain(
+			'Adding the files received. The swap ends once they are in.'
+		);
+		expect(where.textContent).not.toContain('End the swap');
 	});
 
 	it("keeps a tenth of a gigabyte moving to the end, in the total's unit", () => {
@@ -632,13 +632,13 @@ describe('Start the swap, the tunnel chooser', () => {
 	});
 });
 
-describe('Settings > Updates and Info > Your device id', () => {
+describe('Settings > Swaps > Your device id', () => {
 	it('shows the device id in fours, and asks before a reset', async () => {
 		api.swapDevice.mockResolvedValue({ device_id: 'ABCDEFGHIJKLMNOP', locked: false });
 		const where = draw(DeviceId, {});
 		await vi.waitFor(() => expect(where.textContent).toContain('ABCD-EFGH-IJKL-MNOP'));
 		expect(where.textContent).toContain('Your device id');
-		expect(where.querySelector('[id="updates.device_id"]')).not.toBeNull();
+		expect(where.querySelector('[id="swaps.device_id"]')).not.toBeNull();
 		// The swap starts from the Swap screen alone: no row here starts one or lists the tunnels.
 		expect(where.textContent).not.toContain('Start or join a swap');
 		expect(where.textContent).not.toContain('Tunnels that can host a swap');

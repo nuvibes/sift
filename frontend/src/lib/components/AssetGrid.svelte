@@ -72,6 +72,7 @@
 	import { withoutVerbs, type Verb, type VerbId } from '$lib/grid/verbs';
 	import { RANDOM } from '$lib/grid/sort-state.svelte';
 	import { WallWindow } from '$lib/grid/wall-window.svelte';
+	import { pickedSize } from '$lib/grid/picked-size.svelte';
 	import { asksWhyLeftOut } from '$lib/library/left-out';
 	import { WallOrder } from './wall-order.svelte';
 	import { WallMedia, fileArriving, stillFor, stillMissing } from './wall-media.svelte';
@@ -178,9 +179,8 @@
 
 	const grid = new Grid(source);
 
-	/* The files a product gave up on, asked for by a link (the Importing pane's "24 files"): the
-	   wall takes the line under each tile saying why, from its first page. See `asksWhyLeftOut`.
-	   Before the load effect below, so the first page is measured with the line already in it. */
+	/* Files a product gave up on, asked for by a link (Importing's "24 files"): each tile says why
+	   (`asksWhyLeftOut`), set before the load below so the first page is measured with the line. */
 	$effect.pre(() => {
 		grid.leftOutAsked = asksWhyLeftOut(query);
 	});
@@ -191,9 +191,8 @@
 		return item.asset_id ?? item.id;
 	}
 
-	/* The verb host takes FILE ids and this screen holds rows: a heart set on a loop must land on
-	   its video, and a deleted file must take every mark of it off the screen. */
-	/** Every row on screen that is about one file. More than one only on a wall of moments. */
+	/* The verb host takes FILE ids and this screen holds rows: a heart set on a loop must land on its
+	   video, and a deleted file takes every mark of it off. Several rows only on a wall of moments. */
 	function rowsAbout(fileId: string): string[] {
 		return grid.items.filter((each) => fileOf(each) === fileId).map((each) => each.id);
 	}
@@ -222,8 +221,8 @@
 	   removes; Ctrl and Shift work from the first click. Clearing it is the way out. */
 	const selection = new Selection();
 	const selecting = $derived(selection.count > 0);
-	/* The press-and-click rules, shared with every other screen made of tiles. See TileGesture:
-	 * the long-press-then-click interaction is the part worth having in one place. */
+	const pickedBytes = pickedSize(() => picked([...selection.ids]));
+	/* The press-and-click rules every screen made of tiles shares, in one place. See TileGesture. */
 	const gesture = new TileGesture(selection, () => grid.items.map((each) => each.id));
 
 	/* Swap mode's run of the same gesture picks FILES for the swap (`$lib/swap/sweep.svelte`). */
@@ -844,6 +843,7 @@
 					total={grid.total}
 					onselectall={pickTheWholeQuery}
 					onclear={() => selection.clear()}
+					{...pickedBytes.bar}
 				>
 					{#snippet actions()}
 						<VerbButtons ids={on} verbs={shape.named} />

@@ -148,7 +148,7 @@ export class TileGesture {
 	}
 
 	/** Whether this click is about picking things rather than about opening one. */
-	selecting(event: MouseEvent): boolean {
+	selecting(event: MouseEvent | KeyboardEvent): boolean {
 		return this.#selection.count > 0 || event.ctrlKey || event.metaKey || event.shiftKey;
 	}
 
@@ -176,14 +176,14 @@ export class TileGesture {
 	}
 
 	/** Apply the picking rules before a click opens anything; true when the caller should stop. */
-	handled(id: string, event: MouseEvent): boolean {
+	handled(id: string, event: MouseEvent | KeyboardEvent): boolean {
 		const picking = this.selecting(event);
 		this.clicked(id, event);
 		return picking;
 	}
 
 	/** A click on a tile, from a capture-phase handler. */
-	clicked(id: string, event: MouseEvent): void {
+	clicked(id: string, event: MouseEvent | KeyboardEvent): void {
 		if (this.#held) {
 			// The press that started the selection: its click must not also open the tile.
 			this.#held = false;

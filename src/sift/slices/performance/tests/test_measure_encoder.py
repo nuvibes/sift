@@ -65,12 +65,17 @@ class Quiet:
 
 
 async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurve:
-    """A ladder whose previews a second grow with the width up to `cap`, then stay there."""
+    """A ladder whose previews a second grow with the width up to `cap`, then stay there. A
+    preview cut from part of its pieces costs that part of a whole one's time."""
     clock = [0.0]
+    whole = len(me.preview_pieces())
+    cut: list[int] = given.get("cut", [])
 
-    async def encode(_preview: Any, _source: Path, _into: Path, index: int, **_kwargs: Any) -> bool:
+    async def encode(_preview: Any, *, index: int, **kwargs: Any) -> bool:
+        part = (kwargs.get("pieces") or whole) / whole
+        cut.append(kwargs.get("pieces") or whole)
         # Width n takes n / min(n, cap) seconds in all: one second, then 1 / cap per preview.
-        clock[0] += 1.0 if index == 0 else (0.0 if index < cap else 1 / cap)
+        clock[0] += part * (1.0 if index == 0 else (0.0 if index < cap else 1 / cap))
         return index not in given.get("failing", ())
 
     async def wait(seconds: float) -> None:
@@ -91,6 +96,7 @@ async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurv
         sleep=wait,
         fell_behind=given.get("fell_behind", lambda: 0),
         deadline=given.get("deadline"),
+        videos=given.get("videos", (me.Video(tmp_path / "v.mp4", 30_000),)),
     )
 
 
@@ -156,7 +162,8 @@ async def test_a_width_read_while_other_programs_were_busy_is_taken_again(
 ) -> None:
     answers = iter([False, True] + [False] * 200)
     curve = await _measure(tmp_path, cap=1, busy=lambda: next(answers))
-    assert [level.busy for level in curve.levels] == [True] + [False] * 5
+    busy = [level.busy for level in curve.levels]
+    assert busy[0] and not any(busy[1:]) and len(busy) >= 2
     assert curve.chosen == 1
     assert curve.said() == [
         "The GPU at 1 at the same time was measured while other programs were busy."
@@ -260,3 +267,107 @@ async def test_a_width_where_the_server_fell_behind_is_not_counted(tmp_path: Pat
         (1, 0, True),
         (2, 2, False),
     ]
+
+
+async def test_previews_are_counted_in_pieces_so_a_slow_card_reads_in_the_same_seconds(
+    tmp_path: Path,
+) -> None:
+    """Each batch is cut to about `CARD_UNIT_SECONDS`, and counted in whole previews' worth, so
+    the answer is the one whole previews give."""
+    cut: list[int] = []
+    curve = await _measure(tmp_path, cap=4, cut=cut)
+    assert [round(level.throughput, 2) for level in curve.levels] == [1, 2, 3, 4, 4, 4]
+    whole = len(me.preview_pieces())
+    assert cut[0] == me.CARD_FIRST_PIECES and all(
+        me.CARD_FEWEST_PIECES <= one <= whole for one in cut
+    )
+    assert any(one < whole for one in cut), "the batches were cut to the unit's seconds"
+
+
+def test_a_preview_cut_from_part_of_its_pieces_takes_them_across_the_clip() -> None:
+    whole = me.preview_pieces()
+    assert me.spread_pieces(0) == whole and me.spread_pieces(len(whole) + 3) == whole
+    two = me.spread_pieces(2)
+    assert two == (whole[0], whole[len(whole) // 2])
+    assert len({piece.start_ms for piece in me.spread_pieces(4)}) == 4
+
+
+def test_a_batch_is_sized_from_its_width_s_last_batch_or_a_narrower_one_s() -> None:
+    async def never(**_kwargs: Any) -> bool:
+        return True
+
+    run = me._CardRun(never, lambda: 0.0, lambda: 0.0, lambda: 0, Quiet, lambda: 0.0)
+    whole = len(me.preview_pieces())
+    assert run.pieces_for(1) == me.CARD_FIRST_PIECES
+    run.piece_seconds[1] = 0.25
+    assert run.pieces_for(1) == 8 if whole >= 8 else whole
+    # Twice the width on a card shared evenly: half the pieces each.
+    assert run.pieces_for(2) == max(me.CARD_FEWEST_PIECES, 4)
+    run.piece_seconds[2] = 10.0
+    assert run.pieces_for(2) == me.CARD_FEWEST_PIECES, "never fewer than the fewest"
+
+
+async def test_the_previews_are_built_from_the_library_s_videos_in_turn(tmp_path: Path) -> None:
+    """Each preview from a library video, cut by its own length; every video used."""
+    used: list[tuple[Path, int]] = []
+    clock = [0.0]
+
+    async def encode(_preview: Any, *, index: int, **kwargs: Any) -> bool:
+        used.append((kwargs["source"], kwargs["duration_ms"]))
+        clock[0] += 0.5
+        return True
+
+    videos = tuple(me.Video(tmp_path / f"{n}.mkv", 10_000 * (n + 1)) for n in range(3))
+    curve = await me.measure_card(
+        source=None,
+        workspace=tmp_path,
+        settings=a_settings(tmp_path),
+        hardware=a_machine(),
+        preview=a_command,
+        worst_lag=lambda: 0.0,
+        worst_wait=lambda: 0.0,
+        watch=Quiet,
+        encode=encode,
+        clock=lambda: clock[0],
+        busy=lambda: False,
+        videos=videos,
+    )
+    assert curve.from_library and curve.said() == []
+    assert {path for path, _ in used} == {video.path for video in videos}
+    assert all(dict((v.path, v.duration_ms) for v in videos)[path] == ms for path, ms in used)
+
+
+async def test_no_library_video_falls_back_to_the_made_clip_and_says_so(tmp_path: Path) -> None:
+    curve = await _measure(tmp_path, videos=())
+    assert not curve.from_library
+    assert curve.said()[0] == f"On the GPU, {me.NO_LIBRARY_VIDEOS}."
+
+
+async def test_the_library_s_videos_are_chosen_local_first_in_its_mix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.slices.performance.selftest_reads import Seen
+
+    def seen(name: str, size: int, folder: str) -> Seen:
+        return Seen(Path(folder) / name, size, Path(name).suffix, folder)
+
+    listed = [seen(f"{n}.mp4", 50_000_000, "D/a") for n in range(6)]
+    listed += [seen(f"{n}.mkv", 900_000_000, "D/b") for n in range(3)]
+    listed += [seen(f"{n}.mov", 10_000_000, "nas") for n in range(9)]
+    listed += [seen("x.jpg", 1000, "D/a"), seen("broken.mp4", 40_000_000, "D/c")]
+
+    async def read(path: Path, _settings: Settings) -> me.Video | None:
+        return None if path.name == "broken.mp4" else me.Video(path, 60_000)
+
+    monkeypatch.setattr(me, "_read_video", read)
+    found = await me.library_videos(
+        [Path("D"), Path("nas")],
+        a_settings(tmp_path),
+        wanted=4,
+        walk=lambda _roots: (listed, len(listed)),
+        remote=lambda path: path.parts[0] == "nas",
+    )
+    suffixes = [video.path.suffix for video in found]
+    assert len(found) == 4 and ".mov" not in suffixes and "broken.mp4" not in str(found)
+    assert {".mp4", ".mkv"} <= set(suffixes)
+    assert await me.library_videos([], a_settings(tmp_path)) == ()

@@ -61,7 +61,7 @@
 	bind:sheet
 	insistent
 	title={ASK_AGAIN.title}
-	description={ASK_AGAIN.why}
+	description={askAgain.why ?? ASK_AGAIN.why}
 	onOpenChange={(open) => {
 		if (!open) askAgain.settle(false);
 	}}
@@ -87,9 +87,9 @@
 			<div class="buttons">
 				<!-- `type="button"`, or Enter in the field would press Cancel, the form's first button. -->
 				<Cancel type="button" class="cancel">Cancel</Cancel>
-				<Button tone="primary" type="submit" busy={working} disabled={password === ''}
-					>Continue</Button
-				>
+				<Button tone="primary" type="submit" busy={working} disabled={password === ''}>
+					Continue
+				</Button>
 			</div>
 		</form>
 	{/snippet}

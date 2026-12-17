@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Performance pane's words, and what somebody can type to find them. */
 import type { Searchable } from './search';
-import { sayDuration } from '$lib/shell/duration';
+import { clock, sayDuration } from '$lib/shell/duration';
 import { counted } from '$lib/entity/entity-counts';
 
 /* The two hand-drawn blocks' addresses, so a search result and a link can ring them the way a
@@ -13,6 +13,8 @@ export const KEEPING_UP_ANCHOR = 'performance.keeping_up';
 export const MEASURE_ROW = 'performance.benchmark';
 /* The Concurrency row, whose Edit opens the page of numbers for how much Sift does at the same time. */
 export const CONCURRENCY_ANCHOR = 'performance.concurrency';
+/* The most a benchmark run takes, the server's `budget.WHOLE_SECONDS`: its bar's length. */
+export const RUN_SECONDS = 600;
 
 /* What a run is doing past its encoding rounds, by the server's name for each step. */
 const NOW: Record<string, string> = {
@@ -55,20 +57,26 @@ export const COPY = {
 		name: 'Benchmarking this device',
 		row: 'Benchmark this device',
 		help: 'Find out what this device can do, and get suggested numbers for how many things Sift does at the same time.',
-		lede: 'Sift estimates how much to do at the same time from your CPU. The benchmark measures it instead. It encodes the same short clip one at a time, then several at the same time. It times how fast this device decodes video and seeks into a file. It builds previews on your GPU the way Sift does, and times each installed model. Then it reads a few large files from each drive and network share your library is on. Each step is timed once, and a step stops early rather than run past its share of the time.',
+		lede: 'Sift estimates how much to do at the same time from your CPU. The benchmark measures it instead. It encodes the same short clip one at a time, then several at the same time. It times how fast this device decodes video and seeks into a file. It builds previews on your GPU the way Sift does, and times each installed model. Then it reads a few large files and opens photos on each drive and network share your library is on. Each step has a fixed part of the time and ends with an answer and how sure it is.',
 		/* How long, from the server's figure: this device's last run where it has one, else the limit. */
 		about: (seconds = 0, timed = false): string =>
 			seconds ? `${COPY.measure.lede} ${COPY.measure.takes(seconds, timed)}` : COPY.measure.lede,
 		takes: (seconds: number, timed: boolean) =>
 			timed
-				? `On this device it takes about ${sayDuration(seconds) ?? 'a moment'}, and keeps it busy while it runs.`
-				: `It takes up to ${sayDuration(Math.ceil(seconds / 60) * 60) ?? 'a moment'} and keeps this device busy while it runs.`,
-		left: (seconds?: number | null, timed = false) =>
-			seconds == null
-				? ''
-				: seconds < 5
-					? 'Almost done.'
-					: `${timed ? 'About' : 'Up to'} ${sayDuration(timed ? seconds : Math.ceil(seconds / 60) * 60) ?? 'a moment'} left.`,
+				? `On this device it took ${sayDuration(seconds) ?? 'a moment'} last time, and never takes more than 10 min. It keeps this device busy while it runs.`
+				: 'It takes up to 10 min and keeps this device busy while it runs.',
+		/* Counted down to the run's fixed end, every second. */
+		left: (seconds?: number | null) =>
+			seconds == null ? '' : seconds < 1 ? 'Almost done.' : `${clock(seconds)} left.`,
+		/* Before and while it runs: what the person can do for a truer result. */
+		quiet:
+			'For the best results, close heavy programs such as games and video editors, and leave this device alone until it finishes.',
+		cancel: 'Cancel',
+		cannotCancel: "Couldn't cancel the benchmark.",
+		/* The first folder's wait: Skip imports it now on the usual settings. */
+		skip: 'Skip',
+		skipHelp:
+			'Skip imports your folder now on the usual settings. You can run the benchmark later from Settings > Performance.',
 		busy: 'Benchmarking\u2026 this device is busy until it finishes.',
 		round: (at: number, of: number) =>
 			`Round ${at} of up to ${of}. Each one encodes more clips at the same time than the last, then one steps back between the two quickest. It stops early if this device stops keeping up.`,
@@ -107,8 +115,7 @@ export const COPY = {
 		quickest: (n: number) => `Quickest at ${n} at a time.`,
 		folders: (names: string) => `Library folders on it: ${names}.`,
 		canGive: (mbps: number) => `It can give up to ${mbps} MB/s.`,
-		small: (each: number, mbps: number) =>
-			`Small files, read whole: ${each} a second (${mbps} MB/s).`,
+		small: (each: number, mbps: number) => `Photos opened: ${each} a second (${mbps} MB/s).`,
 		listed: (n: number) => `Lists about ${counted(n)} files and folders a second.`,
 		achieved: (mbps: number, percent: number | null | undefined) =>
 			`Sift's own reads here: ${mbps} MB/s over its last ten minutes of reading${percent === null || percent === undefined ? '' : `, ${percent}% of what it can give`}.`,

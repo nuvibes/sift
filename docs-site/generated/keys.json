@@ -262,6 +262,13 @@
     "stash_boxes.invent.tag",
     "stash_boxes.scan"
   ],
+  "swaps": [
+    "swaps.device",
+    "swaps.device_id",
+    "swaps.partners",
+    "swaps.past",
+    "swaps.tunnels"
+  ],
   "tasks": [
     "activity.decisions",
     "activity.history",
@@ -312,14 +319,11 @@
   "updates": [
     "notes-heading",
     "updates.check_for_new_versions",
-    "updates.device_id",
     "updates.dismissed_version",
     "updates.download_tools",
     "updates.download_tools.yt-dlp",
     "updates.license",
     "updates.notice",
-    "updates.swap_partners",
-    "updates.swaps",
     "updates.version"
   ],
   "users": [

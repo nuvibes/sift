@@ -22,6 +22,7 @@
 	import { arrive } from '$lib/shell/motion.svelte';
 	import { MOST_SELECTED } from '$lib/grid/grid.svelte';
 	import { phoneWidth } from './phone-width.svelte';
+	import { withSize } from '$lib/entity/entity-counts';
 
 	interface Props {
 		count: number;
@@ -38,6 +39,10 @@
 		actions: Snippet;
 		/** The door to the verbs the bar does not name, outside the scrolling strip. */
 		overflow?: Snippet;
+		/** How big the picked things are together, in bytes; absent while unknown. */
+		size?: number;
+		/** An answer for a newer pick is on its way: the last size keeps its room, unseen. */
+		sizing?: boolean;
 	}
 
 	let {
@@ -48,12 +53,20 @@
 		onselectall,
 		onclear,
 		actions,
-		overflow
+		overflow,
+		size,
+		sizing = false
 	}: Props = $props();
 
 	const many = $derived(plural ?? `${noun}s`);
 	/* Grouped thousands, matching the offer beside it. */
 	const label = $derived(`${count.toLocaleString()} ${count === 1 ? noun : many} selected`);
+
+	/* The size `withSize` puts after the count. Outside the live region, so a size that
+	 * changes is not a second announcement. While a newer answer is on its way the last one keeps
+	 * its room unseen (`.stale`), so it never stands beside a count it does not describe and
+	 * nothing moves. */
+	const sized = $derived(withSize(label, count, size).slice(label.length));
 
 	/* More of the question than is picked, by the pager's own number. */
 	const more = $derived(total !== undefined && onselectall !== undefined && count < total);
@@ -93,8 +106,15 @@
 			<Icon name="close" />
 		</button>
 
-		<!-- Announced politely when the number changes. -->
-		<span class="count" aria-live="polite">{label}</span>
+		<!-- Announced politely when the number changes; the size beside it, quieter, is not. -->
+		<span class="said">
+			<span class="count" aria-live="polite">{label}</span>{#if sized}<span
+					class="size"
+					class:stale={sizing}
+				>
+					{sized}
+				</span>{/if}
+		</span>
 
 		<!-- The rest of the question beside the count it extends, far from Delete. -->
 
@@ -142,10 +162,24 @@
 		box-shadow: var(--elev-3);
 	}
 
+	.said {
+		white-space: nowrap;
+	}
+
 	.count {
 		font: var(--text-label);
 		color: var(--sift-ink);
-		white-space: nowrap;
+	}
+
+	/* Quieter than the count it follows. */
+	.size {
+		font: var(--text-label);
+		color: var(--sift-ink-3);
+	}
+
+	/* An older pick's size, holding its room until the new one is known. */
+	.size.stale {
+		visibility: hidden;
 	}
 
 	/* The verbs may shrink and, last, scroll; min 0 so the last is not cut off. */
@@ -247,7 +281,7 @@
 			block-size: var(--touch-target);
 		}
 
-		.count {
+		.said {
 			grid-area: count;
 			overflow: hidden;
 			text-overflow: ellipsis;

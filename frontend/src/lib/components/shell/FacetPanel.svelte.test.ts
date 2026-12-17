@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { libraryChanges } from '$lib/library/changes.svelte';
+import { vault } from '$lib/shell/vault.svelte';
 
 const asked: string[] = [];
 /** Which ROUTE each column was counted by. A facet belongs to a noun, and so does the route. */
@@ -455,6 +457,45 @@ describe('the Folder column box, which asks the server', () => {
 		expect(asked).toContain('in~bunn');
 		expect(routes).toContain('/assets/facets');
 		expect(rows().map((one) => one.replace(/[\d,]+$/, '').trim())).toEqual(['Bunnies']);
+	});
+
+	it('keeps what it found on screen while a pick, or one more letter, asks again', async () => {
+		await drawFolders();
+		const names = () => rows().map((one) => one.replace(/[\d,]+$/, '').trim());
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement;
+		const type = (text: string) => {
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		};
+		type('bunn');
+		await new Promise((done) => setTimeout(done, 200));
+		flushSync();
+		expect(names()).toEqual(['Bunnies']);
+
+		/* The library moved, which asks again just as a pick does. */
+		libraryChanges.generation += 1;
+		flushSync();
+		expect(names(), 'the list emptied while it was asked again').toEqual(['Bunnies']);
+		await new Promise((done) => setTimeout(done, 200));
+		flushSync();
+		expect(asked.filter((one) => one === 'in~bunn')).toHaveLength(2);
+
+		type('bunni');
+		expect(names(), 'one more letter lost what was found').toEqual(['Bunnies']);
+	});
+
+	it('drops what it found when Hidden is opened or locked', async () => {
+		await drawFolders();
+		const box = host?.querySelector('.column input.narrow') as HTMLInputElement;
+		box.value = 'bunn';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		await new Promise((done) => setTimeout(done, 200));
+		flushSync();
+		vault.generation += 1;
+		flushSync();
+		expect(rows().some((one) => one.startsWith('Bunnies'))).toBe(false);
 	});
 
 	it('asks once for the last text typed, not once per key', async () => {

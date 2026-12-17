@@ -8,6 +8,7 @@ import SwapReceipt from './SwapReceipt.svelte';
 import SwapReceiptCard from './SwapReceiptCard.svelte';
 import { ApiError } from '$lib/api/client';
 import type { SwapReceipt as Receipt } from './receipt';
+import { UNDO } from './samples';
 
 const api = vi.hoisted(() => ({ readReceipt: vi.fn(), undoSwap: vi.fn(), goto: vi.fn() }));
 
@@ -24,6 +25,7 @@ function guestReceipt(over: Partial<Receipt> = {}): Receipt {
 		session_id: 'session-1',
 		role: 'guest',
 		two_way: false,
+		added: null,
 		device: 'DESK-2F9A',
 		device_name: null,
 		started_at: 1_790_000_000,
@@ -171,6 +173,7 @@ describe('the guest card', () => {
 		const card = draw(SwapReceiptCard, {
 			receipt: guestReceipt({
 				undo: {
+					...UNDO,
 					at: 1_790_002_000,
 					files: 1065,
 					from_disk: true,
@@ -273,6 +276,7 @@ describe('the numbers agree with each other', () => {
 			receipt: guestReceipt({
 				files: 42,
 				undo: {
+					...UNDO,
 					at: 1_790_002_000,
 					files: 30,
 					from_disk: true,
@@ -351,6 +355,7 @@ describe('the receipt read by its session', () => {
 		api.undoSwap.mockResolvedValue(
 			guestReceipt({
 				undo: {
+					...UNDO,
 					at: 1_790_002_000,
 					files: 1065,
 					from_disk: true,
@@ -398,6 +403,37 @@ describe('the receipt read by its session', () => {
 		await settle();
 		button(where, 'Open the folder').click();
 		expect(api.goto).toHaveBeenCalledWith('/browse?in=folder-9');
+	});
+
+	it('keeps the receipt shown while its page reads the session again, and reads it once', async () => {
+		/* The swap page reads its session on every bell and hands the same id down each time: the
+		   receipt is read once and never empties into the skeleton. Another swap's id reads anew. */
+		api.readReceipt.mockResolvedValue(guestReceipt());
+		const props = $state({ sessionId: 'session-1', bell: 0 });
+		host = document.createElement('div');
+		document.body.append(host);
+		shown = mount(SwapReceipt, {
+			target: host,
+			props: {
+				get sessionId() {
+					void props.bell;
+					return props.sessionId;
+				}
+			}
+		});
+		await settle();
+		for (let ring = 1; ring <= 5; ring++) {
+			props.bell = ring;
+			flushSync();
+			expect(host.querySelector('.bone')).toBeNull();
+			expect(said(host)).toContain('Undo this swap');
+		}
+		expect(api.readReceipt).toHaveBeenCalledTimes(1);
+		api.readReceipt.mockResolvedValue(guestReceipt({ session_id: 'session-3' }));
+		props.sessionId = 'session-3';
+		await settle();
+		expect(api.readReceipt).toHaveBeenLastCalledWith('session-3');
+		expect(api.readReceipt).toHaveBeenCalledTimes(2);
 	});
 
 	it('looks again for a receipt still being written, then says there is none', async () => {

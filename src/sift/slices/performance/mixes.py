@@ -202,6 +202,22 @@ def full_under(
     return (*use.full(), *storages)
 
 
+def decisive(mix: Mix, other: Mix, full: Sequence[str]) -> bool:
+    """Whether a step from `mix` to `other` can decide anything: more of a kind only where what it
+    runs on wasn't full under `mix`, and less only where it was. Run, any other step reads the same
+    as `mix` within the spread, which costs a comparison and decides nothing."""
+    if other.tasks != mix.tasks:
+        return (other.tasks > mix.tasks) == (resources.PROCESSOR not in full)
+    if other.previews != mix.previews:
+        card = resources.CARD in full or resources.CARD_ENCODER in full
+        return (other.previews > mix.previews) == (not card)
+    widths = dict(mix.reads)
+    for storage, n in other.reads:
+        if widths.get(storage, n) != n:
+            return (n > widths[storage]) == (storage_name(storage) not in full)
+    return True
+
+
 async def search(
     advised: Mix,
     room: Room,
@@ -245,8 +261,12 @@ async def search(
     moved = True
     while moved and clock() < end:
         moved = False
+        use, rates = used.get(current, (resources.Use(), {}))
+        full = full_under(use, rates, ceilings)
         for step, other in steps(current, room):
             if other in seen or clock() + 2 * min_rounds * least_seconds > end:
+                continue
+            if not decisive(current, other, full):
                 continue
             seen.add(other)
             one, chose = await _compared(

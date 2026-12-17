@@ -50,6 +50,20 @@
 		return `${rootId}\n${one.rel_path}`;
 	}
 
+	/* How big the picked files are, read off their own rows: they are paths Sift no longer holds,
+	 * so there is nothing to ask. None when a pick of every one reaches past the rows listed. */
+	const pickedBytes = $derived.by(() => {
+		let bytes = 0;
+		let known = 0;
+		for (const root of refused.leftAlone)
+			for (const one of root.rejections)
+				if (one.reason === REMOVED && (everyRemoved || picked.has(keyOf(root.root_id, one)))) {
+					bytes += one.size_bytes;
+					known += 1;
+				}
+		return known === pickedCount ? bytes : undefined;
+	});
+
 	function pick(rootId: string, one: Skipped, on: boolean) {
 		const next = new Set(picked);
 		if (on) next.add(keyOf(rootId, one));
@@ -148,6 +162,7 @@
 	count={pickedCount}
 	noun="file"
 	total={refused.removedCount}
+	size={pickedBytes}
 	onselectall={async () => {
 		everyRemoved = true;
 	}}

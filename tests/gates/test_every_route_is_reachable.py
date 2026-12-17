@@ -30,6 +30,9 @@ CLIENT = REPO / "frontend" / "src"
 #: Routes with no caller in the client, and why each is not a fault. A reason, not a name: if the
 #: sentence is hard to write, somebody usually forgot the button.
 NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
+    ("GET", "/api/assets/{asset_id}/where"): (
+        "the desktop window asks it for Open in Explorer: the page names a file, never a path"
+    ),
     # --- The tunnel speed probe: an admin's measuring tool driven from a script until a screen
     # carries it; the other device's answer is pasted between the two routes by hand.
     ("POST", "/api/swap/tunnels/{tunnel_id}/probe"): "the tunnel speed probe, hosted by a script",

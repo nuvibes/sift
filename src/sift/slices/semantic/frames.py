@@ -41,6 +41,10 @@ FRAME_FILTER = f"scale={FRAME_SIZE}:{FRAME_SIZE}:flags=bilinear"
 FRAME_PIXELS = "rgb24"
 _FRAME_BYTES = FRAME_SIZE * FRAME_SIZE * 3
 
+#: A photo read for this pass alone may be opened reduced in the decoder down to four times the
+#: square on its shorter side, with the same scaler: the answers stay all but the same.
+READ_REDUCED_TO = 4 * FRAME_SIZE
+
 
 def moment_at(at_ms: int) -> media.Moment:
     """Where a moment is taken from; a seek to zero would lose a still's only frame."""
@@ -62,6 +66,8 @@ async def frame_requests(facts: media.FileFacts) -> list[media.FrameRequest]:
             filters=FRAME_FILTER,
             pixel_format=FRAME_PIXELS,
             frame_bytes=_FRAME_BYTES,
+            size=(FRAME_SIZE, FRAME_SIZE),
+            least_side=READ_REDUCED_TO,
         )
     ]
 

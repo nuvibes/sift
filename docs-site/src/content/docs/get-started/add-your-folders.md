@@ -39,7 +39,7 @@ Sift counts every folder you add first, so Activity can say how many files are l
 Right-click a folder in the list to open its menu:
 
 - **Scan now**: reads the files in this folder again, and nothing more.
-- **It moved**: appears when a folder isn't answering, so you can tell Sift where it went.
+- **Change location**: points a folder at a copy of its files on another drive or NAS, keeping their people, tags and ratings.
 - **Auto-enrich this folder**: asks your stash-boxes about each file in the folder. An exact match is filled in straight away, and anything less certain waits in Organize.
 - **Hide** or **Unhide**: moves the folder into Hidden, or brings it back.
 - **Sharing**: chooses the Users who see the folder.

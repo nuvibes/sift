@@ -7,7 +7,8 @@
 	 * server after each change (`weighAnswer`), since which files a skip drops is the server's rule.
 	 *
 	 * A person skipped goes as its index (`skipped`), any other group by its key (`skipped_groups`),
-	 * and a single file by its key (`unticked`).
+	 * and a single file by its key (`unticked`). A file that only looks like one here is listed
+	 * unticked, and a tick sends its key (`ticked`).
 	 */
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -28,16 +29,25 @@
 	interface Props {
 		session: Session;
 		busy?: boolean;
-		ontake: (skipped: number[], unticked: string[], skippedGroups: string[]) => void;
+		ontake: (
+			skipped: number[],
+			unticked: string[],
+			skippedGroups: string[],
+			ticked: string[]
+		) => void;
 	}
 
 	let { session, busy = false, ontake }: Props = $props();
 
 	const groups = $derived<ManifestGroup[]>(session.manifest ?? []);
-	const choose = { skipped: new SvelteSet<string>(), unticked: new SvelteSet<string>() };
+	const choose = {
+		skipped: new SvelteSet<string>(),
+		unticked: new SvelteSet<string>(),
+		ticked: new SvelteSet<string>()
+	};
 
 	/* The answer, split as the take route reads it. */
-	function answer(): { skipped: number[]; unticked: string[]; groups: string[] } {
+	function answer(): { skipped: number[]; unticked: string[]; groups: string[]; ticked: string[] } {
 		const people: number[] = [];
 		const others: string[] = [];
 		for (const key of choose.skipped) {
@@ -48,7 +58,8 @@
 		return {
 			skipped: people.sort((a, b) => a - b),
 			unticked: [...choose.unticked].sort(),
-			groups: others.sort()
+			groups: others.sort(),
+			ticked: [...choose.ticked].sort()
 		};
 	}
 
@@ -63,7 +74,7 @@
 	$effect(() => {
 		const said = answer();
 		const mine = ++asked;
-		weighAnswer(session.id, said.skipped, said.unticked, said.groups).then(
+		weighAnswer(session.id, said.skipped, said.unticked, said.groups, said.ticked).then(
 			(weight) => {
 				if (mine === asked) weighed = weight;
 			},
@@ -107,7 +118,7 @@
 
 	function take(): void {
 		const said = answer();
-		ontake(said.skipped, said.unticked, said.groups);
+		ontake(said.skipped, said.unticked, said.groups, said.ticked);
 	}
 
 	/* Every group skipped, sent as the answer: nothing comes. */

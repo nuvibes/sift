@@ -35,6 +35,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/auth/unlock/password"): Case(Policy.AUTHENTICATED),
     # User management, admin throughout: who else has a user here is a fact about the household.
     ("POST", "/api/auth/again"): Case(Policy.AUTHENTICATED),
+    ("GET", "/api/auth/again"): Case(Policy.AUTHENTICATED),
     ("GET", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes"): Case(Policy.AUTHENTICATED),
     ("POST", "/api/auth/codes/offer"): Case(Policy.AUTHENTICATED),

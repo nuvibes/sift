@@ -24,10 +24,12 @@ undone, with the counts.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from sift.kernel.access import Repository, Viewer
@@ -171,7 +173,11 @@ def body_of(live: _Live) -> dict[str, Any]:
         groups.extend(one.model_dump(mode="json") for one in sent)
         if receiving is None:
             skipped.extend(one.model_dump(mode="json") for one in passed)
+    said: dict[str, Any] = {}
+    if sending is not None and sending.peer_added is not None:
+        said["added"] = sending.peer_added
     return {
+        **said,
         "groups": groups,
         "skipped": skipped,
         "refused": refused,
@@ -389,7 +395,12 @@ def view(
         and not row.live
         and landed_here > 0
         and row.folder_id is not None,
+        added=_count(body.get("added")),
     )
+
+
+def _count(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
 def _seconds(body: Mapping[str, Any], key: str) -> int | None:
@@ -411,7 +422,8 @@ def undone_of(row: SessionRow, before: ReceiptUndo | None, undone: Undone, at: i
         people=people,
         sites=sites,
         in_use=undone.in_use,
-        kept=max(0, landed_here - files - undone.in_use),
+        kept=max(0, landed_here - files - undone.in_use - undone.changed),
+        changed=undone.changed,
     )
 
 
@@ -441,11 +453,12 @@ REMOVER: Part[Remover] = Part("deleter")
 UNDO_BATCH = 50
 
 #: The swap's `added` lines, each naming the session and the device: read on the ledger's index of
-#: who acted and when, between the session's start and its end.
+#: who acted and when, from the session's start. No end bound: a file received whole is added
+#: after the end is pressed, and a line put right at the next start is written then.
 _LANDED_BY = (
     "SELECT DISTINCT s.subject_id AS asset_id FROM workbench_decisions d"
     " JOIN workbench_decision_subjects s ON s.decision_id = d.id"
-    " WHERE d.actor_id = ? AND d.decided_at >= ? AND d.decided_at <= ?"
+    " WHERE d.actor_id = ? AND d.decided_at >= ?"
     " AND d.actor_kind = 'sift' AND d.verb = 'added' AND s.kind = 'asset'"
     " AND CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.session') END = ?"
     " AND (? IS NULL OR CASE WHEN json_valid(d.payload)"
@@ -504,11 +517,10 @@ class _Made:
     sites: tuple[str, ...] = ()
 
 
-async def _landed_assets(database: Database, row: SessionRow, now: int) -> set[str]:
+async def _landed_assets(database: Database, row: SessionRow) -> set[str]:
     device = row.peer_device
-    until = now if row.ended_at is None else row.ended_at
     found = await database.fetch_all(
-        _LANDED_BY, (VIA_SWAP, row.started_at, until, row.short_id, device, device)
+        _LANDED_BY, (VIA_SWAP, row.started_at, row.short_id, device, device)
     )
     return {str(one["asset_id"]) for one in found}
 
@@ -601,6 +613,78 @@ async def _clear_emptied(
     return left
 
 
+#: Calls off Sift's own tasks on these files: what is waiting for them is called off, and what is
+#: running on them is told to stop (`SwapSessions.release_files`).
+Release = Callable[[Sequence[str]], Awaitable[object]]
+#: Queues again what was asked off the files that stayed (the first list) of those asked about.
+Restore = Callable[[Sequence[str], Sequence[str]], Awaitable[object]]
+
+#: How long an Undo keeps trying files Sift's tasks held open, and how long between tries.
+UNDO_RETRY_SECONDS = 10.0
+UNDO_RETRY_PAUSE = 0.5
+
+
+async def _ask_off(release: Release | None, asset_ids: Sequence[str], short_id: str) -> None:
+    if release is None or not asset_ids:
+        return
+    try:
+        await release(asset_ids)
+    except Exception as error:
+        # Asking is a courtesy to the delete: one that fails leaves the files to be tried as
+        # they are, and said in use if they still are.
+        log.warning("swap.undo_ask_off_failed", swap=short_id, error=type(error).__name__)
+
+
+class _Taking:
+    """The Undo's removals and what they came to: removed, and the files still held open, by id
+    where the remover names them, to be tried again."""
+
+    def __init__(self, remover: Remover, actor: Viewer, short_id: str) -> None:
+        self._remover = remover
+        self._actor = actor
+        self._short_id = short_id
+        self.removed = 0
+        #: Held open and not named (a remover that says only how many): counted, not tried again.
+        self._unnamed = 0
+        self._held: list[str] = []
+        self._held_copies: list[tuple[str, str]] = []
+
+    @property
+    def held(self) -> bool:
+        return bool(self._held or self._held_copies)
+
+    @property
+    def in_use(self) -> int:
+        return self._unnamed + len(self._held) + len(self._held_copies)
+
+    def retry(self) -> tuple[list[str], list[tuple[str, str]]]:
+        """The files and copies held open, taken out to be tried again."""
+        held, copies = self._held, self._held_copies
+        self._held, self._held_copies = [], []
+        return held, copies
+
+    async def files(self, asset_ids: Sequence[str]) -> None:
+        for start in range(0, len(asset_ids), UNDO_BATCH):
+            batch = asset_ids[start : start + UNDO_BATCH]
+            result = await self._remover.remove_many(batch, mode="disk", actor=self._actor)
+            self.removed += int(getattr(result, "removed", len(batch)))
+            named = [str(one) for one in getattr(result, "held", ())]
+            self._held.extend(named)
+            self._unnamed += max(0, int(getattr(result, "in_use", 0)) - len(named))
+
+    async def copies(self, copies: Sequence[tuple[str, str]]) -> None:
+        for asset_id, location_id in copies:
+            try:
+                await self._remover.remove(
+                    asset_id, mode="disk", actor=self._actor, location_id=location_id
+                )
+                self.removed += 1
+            except PermissionError:
+                self._held_copies.append((asset_id, location_id))
+            except Exception as error:
+                log.warning("swap.undo_kept", swap=self._short_id, error=type(error).__name__)
+
+
 @dataclass(frozen=True, slots=True)
 class Undone:
     """What an Undo took back."""
@@ -611,21 +695,56 @@ class Undone:
     left: int
     #: Files another program held open: they stay for a later Undo.
     in_use: int = 0
+    #: Files changed on the disk since they landed: somebody's work now, so they stay.
+    changed: int = 0
+
+
+def _changed(root: str, location: Any) -> bool:
+    """Whether a file's size or time on the disk differs from what the library recorded when it
+    was copied in. One that is not there is the delete's to find, as any file moved is."""
+    if location.archive_rel_path is not None or location.size_bytes is None:
+        return False
+    try:
+        now = (Path(root) / location.rel_path).stat()
+    except OSError:
+        return False
+    return now.st_size != location.size_bytes or (
+        location.mtime is not None and int(now.st_mtime) != location.mtime
+    )
 
 
 async def _by_place(
-    access: Repository, actor: Viewer, in_folder: dict[str, list[str]], here: set[str]
+    access: Repository,
+    actor: Viewer,
+    in_folder: dict[str, list[str]],
+    here: set[str],
+    changed: set[str],
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """The landed files whose every copy is in the swap's folders, and the copies of the rest."""
+    """The landed files whose every copy is in the swap's folders, and the copies of the rest: a
+    file with a copy changed since it landed keeps that copy, so only its others go."""
     whole: list[str] = []
     partly: list[tuple[str, str]] = []
     for asset_id, locations in in_folder.items():
         everywhere = await access.locations(actor, asset_id)
-        if all(one.folder_id in here for one in everywhere):
+        if asset_id not in changed and all(one.folder_id in here for one in everywhere):
             whole.append(asset_id)
         else:
             partly.extend((asset_id, location_id) for location_id in locations)
     return whole, partly
+
+
+async def _put_back(
+    restore: Restore | None, access: Repository, actor: Viewer, asked: list[str], short_id: str
+) -> None:
+    """The files the Undo asked Sift's tasks off and that are still here (held open, kept, or
+    with a copy elsewhere) get those tasks back."""
+    if restore is None or not asked:
+        return
+    try:
+        stayed = [one for one in asked if await access.locations(actor, one)]
+        await restore(stayed, asked)
+    except Exception as error:
+        log.warning("swap.undo_put_back_failed", swap=short_id, error=type(error).__name__)
 
 
 async def undo(
@@ -636,6 +755,11 @@ async def undo(
     access: Repository,
     remover: Remover,
     actor: Viewer,
+    release: Release | None = None,
+    restore: Restore | None = None,
+    retry_seconds: float = UNDO_RETRY_SECONDS,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
 ) -> Undone:
     """Take back every file the swap landed in its own folder, then what it made. See the module
     docstring."""
@@ -644,30 +768,39 @@ async def undo(
     folder = await library.get_folder(row.folder_id)
     if folder is None:
         return Undone(files=0, people=0, sites=0, left=0)
-    ours = await _landed_assets(database, row, int(time.time()))
+    ours = await _landed_assets(database, row)
     inside = [folder, *await library.folders_in_subtree(folder.root_id, folder.rel_path)]
     here = {one.id for one in inside}
+    root = await library.get_root(folder.root_id)
     in_folder: dict[str, list[str]] = {}
+    changed: set[str] = set()
     for one in inside:
         for location in await library.locations_in_folder(one.id):
-            if location.asset_id in ours:
-                in_folder.setdefault(location.asset_id, []).append(location.id)
+            if location.asset_id not in ours:
+                continue
+            if root is not None and await asyncio.to_thread(_changed, root.abs_path, location):
+                # Changed on the disk since it landed: somebody's work now, and it stays.
+                changed.add(location.asset_id)
+                continue
+            in_folder.setdefault(location.asset_id, []).append(location.id)
     made = await _made_by(database, row, list(in_folder))
-    whole, partly = await _by_place(access, actor, in_folder, here)
-    removed = in_use = 0
-    for start in range(0, len(whole), UNDO_BATCH):
-        batch = whole[start : start + UNDO_BATCH]
-        result = await remover.remove_many(batch, mode="disk", actor=actor)
-        removed += int(getattr(result, "removed", len(batch)))
-        in_use += int(getattr(result, "in_use", 0))
-    for asset_id, location_id in partly:
-        try:
-            await remover.remove(asset_id, mode="disk", actor=actor, location_id=location_id)
-            removed += 1
-        except PermissionError:
-            in_use += 1
-        except Exception as error:
-            log.warning("swap.undo_kept", swap=row.short_id, error=type(error).__name__)
+    whole, partly = await _by_place(access, actor, in_folder, here, changed)
+    # Sift's own tasks are asked off these files first: a thumbnail or a read under way holds a
+    # file open, and the delete would find it in use.
+    await _ask_off(release, list(in_folder), row.short_id)
+    taking = _Taking(remover, actor, row.short_id)
+    await taking.files(whole)
+    await taking.copies(partly)
+    deadline = clock() + retry_seconds
+    while taking.held and clock() < deadline:
+        # A task asked off lets go at its next step: a short wait, asked again, and again.
+        await sleep(UNDO_RETRY_PAUSE)
+        held, held_copies = taking.retry()
+        await _ask_off(release, [*held, *(one for one, _ in held_copies)], row.short_id)
+        await taking.files(held)
+        await taking.copies(held_copies)
+    removed, in_use = taking.removed, taking.in_use
+    await _put_back(restore, access, actor, list(in_folder), row.short_id)
     left = await _clear_emptied(library, remover, inside, actor=actor, short_id=row.short_id)
     # After the folders: a folder read as somebody's holds them while it stands.
     people, sites = await _let_go(database, made)
@@ -690,4 +823,6 @@ async def undo(
         left=left,
         in_use=in_use,
     )
-    return Undone(files=removed, people=people, sites=sites, left=left, in_use=in_use)
+    return Undone(
+        files=removed, people=people, sites=sites, left=left, in_use=in_use, changed=len(changed)
+    )

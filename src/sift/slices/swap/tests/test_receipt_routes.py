@@ -15,8 +15,10 @@ import pytest
 from sift.kernel import wiring
 from sift.kernel.tunnels import TUNNELS
 from sift.kernel.wiring import provide
-from sift.slices.swap import receipt, token
+from sift.slices.swap import leftovers, receipt, token
 from sift.slices.swap.device import device_id_of
+from sift.slices.swap.guest import GuestSession
+from sift.slices.swap.models import ReceiptUndo
 from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
 from sift.slices.swap.tests.test_session import VIEWER
 
@@ -35,6 +37,9 @@ class _Folders:
 
     async def folders_in_subtree(self, root_id: str, under: str) -> list[object]:
         return []
+
+    async def get_root(self, root_id: str) -> object | None:
+        return None
 
     async def locations_in_folder(self, folder_id: str) -> list[object]:
         return []
@@ -211,3 +216,123 @@ async def test_a_page_and_try_now_answer_with_what_the_session_says(
     assert page.json() == {"files": [], "total": 3}
     assert (await client.post(f"/api/swap/sessions/{session_id}/retry")).status_code == 200
     await client.post(f"/api/swap/sessions/{session_id}/end")
+
+
+async def test_past_swaps_are_listed_newest_first_a_page_at_a_time(world: Any) -> None:  # noqa: F811
+    """Only swaps that have ended, newest first, each with whom, which way, how much, how it ended
+    and whether it was undone; a live one is not a past swap."""
+    client, sessions, _hoster, _route = world
+    store = sessions.store
+    for n, (role, reason) in enumerate((("guest", "done"), ("host", "lost"), ("guest", "done"))):
+        session_id = f"01HPASTSWAPS000000000000{n}"
+        await store.create(session_id, role=role, started_at=10 + n, started_by=VIEWER)
+        await store.add_sent(session_id, files=n + 1, sent_bytes=100 * (n + 1))
+        await store.end(
+            session_id, state="done" if reason == "done" else "failed", reason=reason, now=20 + n
+        )
+    await store.create("01HPASTSWAPSLIVE000000000", role="guest", started_at=99, started_by=VIEWER)
+    await receipt.mark_undone(
+        store.database, "01HPASTSWAPS0000000000000", ReceiptUndo(at=30, files=1)
+    )
+
+    first = await client.get("/api/swap/past?limit=2")
+    assert first.status_code == 200, first.text
+    page = first.json()
+    assert page["total"] == 3
+    assert [one["session_id"][-1] for one in page["swaps"]] == ["2", "1"]
+    newest = page["swaps"][0]
+    assert (newest["role"], newest["files"], newest["bytes"], newest["reason"]) == (
+        "guest",
+        3,
+        300,
+        "done",
+    )
+    rest = (await client.get("/api/swap/past?limit=2&offset=2")).json()
+    assert [(one["session_id"][-1], one["undone"]) for one in rest["swaps"]] == [("0", True)]
+    assert (await client.get("/api/swap/past?limit=1000")).status_code == 422
+
+
+async def test_an_undo_calls_off_sifts_tasks_on_its_files_and_clears_what_it_left_staged(
+    world: Any,  # noqa: F811
+) -> None:
+    _client, sessions, _hoster, _route = world
+    database = sessions.store.database
+    called_off: list[tuple[str, str | None]] = []
+
+    async def cancel(job_id: str, *, why: str | None = None) -> list[str]:
+        called_off.append((job_id, why))
+        return [job_id]
+
+    queued: list[tuple[str, dict[str, Any], int]] = []
+
+    async def enqueue(job_type: str, payload: dict[str, Any], **kwargs: Any) -> str:
+        queued.append((job_type, payload, kwargs["priority"]))
+        return "again"
+
+    sessions.jobs = SimpleNamespace(cancel=cancel, enqueue=enqueue)
+    for job_id, asset_id, state in (
+        ("j-1", "a-1", "running"),
+        ("j-2", "a-1", "queued"),
+        ("j-3", "a-2", "done"),
+        ("j-4", "a-9", "queued"),
+        ("j-5", "a-2", "paused"),
+    ):
+        await database.execute(
+            "INSERT INTO jobs (id, type, state, payload, created_at, updated_at)"
+            " VALUES (?, 'probe', ?, ?, 1, 1)",
+            (job_id, state, f'{{"asset_id": "{asset_id}"}}'),
+        )
+    assert await sessions.release_files(["a-1", "a-2"]) == 3
+    assert [one for one, _ in called_off] == ["j-1", "j-2", "j-5"] and called_off[0][1]
+    # The file stayed (held open, or kept): what was called off on it is queued again, once; what
+    # was kept of a file that went is let go.
+    assert await sessions.restore_files(["a-1"], ["a-1", "a-2"]) == 2
+    assert queued == [("probe", {"asset_id": "a-1"}, 100)] * 2
+    assert sessions.called_off == {}
+    assert await sessions.restore_files(["a-1"], ["a-1"]) == 2 - 2, "never twice"
+    # Nothing running on the files: nothing called off. A queue that refuses is not the Undo's end.
+    assert await sessions.release_files(["a-3"]) == 0
+
+    async def refuses(job_id: str, *, why: str | None = None) -> list[str]:
+        raise RuntimeError("the queue is closed")
+
+    sessions.jobs = SimpleNamespace(cancel=refuses)
+    assert await sessions.release_files(["a-1"]) == 0
+    sessions.jobs = SimpleNamespace()
+    assert await sessions.release_files(["a-1"]) == 0
+
+    store = sessions.store
+    swap = "01HUNDOCLEARSSTAGED000001"
+    await store.create(swap, role="guest", started_at=1, started_by=VIEWER)
+    sessions.staging.mkdir(parents=True, exist_ok=True)
+    staged = sessions.staging / "left.part"
+    staged.write_bytes(b"part of a file")
+    outside = sessions.staging.parent / "not-ours.part"
+    outside.write_bytes(b"never staged here")
+    for key, path in (("k1", staged), ("k2", outside)):
+        await store.put_manifest(
+            swap, key, size=14, chunk_size=4, digest=None, staged_path=str(path), now=1
+        )
+    sessions._live[swap] = SimpleNamespace()
+    assert await sessions.clear_staged(swap) == 0, "a live swap's staged files are its own"
+    del sessions._live[swap]
+    assert await sessions.clear_staged(swap) == 2
+    assert not staged.exists() and outside.exists()
+    assert await store.manifests_of(swap) == []
+
+
+async def test_the_tokens_joined_before_are_kept_to_a_bound(
+    world: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _client, sessions, _hoster, _route = world
+    monkeypatch.setattr(leftovers, "JOINED_TOKENS_KEPT", 2)
+    for n in range(3):
+        guest = object.__new__(GuestSession)
+        guest.__dict__.update(
+            id=f"g{n}", secret=bytes([n]) * 16, peer=object(), reason=None, job_id=None
+        )
+        sessions.forget(guest)
+    assert len(sessions.joined) == 2
+    assert bytes([0]) * 16 not in sessions.joined, "the oldest goes first"
+    assert bytes([2]) * 16 in sessions.joined and "not a secret" not in sessions.joined

@@ -233,8 +233,7 @@ async def _walk_for_scan(
             + ". Nothing was changed."
         )
     with timing_hook("library.scan.walk", root_id=root_id):
-        # In a thread and handed over as a list; in the root's storage lane, since a walk lists
-        # every folder.
+        # In a thread, handed over as a list, in the root's storage lane: a walk lists every folder.
         async with lanes.reading(root_abs / "walk"):
             return (
                 await asyncio.to_thread(look_at, root_abs, named)
@@ -656,6 +655,7 @@ async def scan(
     The read and the sweep narrow together (see `_sweep`); without the sweep a deleted file would
     stay on the grid for ever."""
     root_id = _root_id(context)
+    await service.pay_what_a_move_owes(root_id)
     root = await context.library.get_root(root_id)
     if root is None:
         raise RootIsGone(f"library root {root_id} was removed before its scan ran")
@@ -812,6 +812,7 @@ async def reconcile(context: JobContext, *, service: LibraryService) -> None:
     """Find what changed in a library while Sift was not running, from one stat per folder.
     A same-size rewrite is not caught; a rescan finds it."""
     root_id = _root_id(context)
+    await service.pay_what_a_move_owes(root_id)
     base = await _root_to_catch_up(context, root_id)
     if base is None:
         return
@@ -824,8 +825,7 @@ async def reconcile(context: JobContext, *, service: LibraryService) -> None:
     await _ask_for_catch_up_scans(context, root_id, folders, walk, named)
 
     # Recorded last, after the scans are durable in the queue, for every folder looked at, so the
-    # next
-    # start does not redo it.
+    # next start does not redo it.
     for folder, seen_at in moved:
         await context.library.record_folder_mtime(folder.id, seen_at)
 

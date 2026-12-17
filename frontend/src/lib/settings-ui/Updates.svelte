@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { Button, Empty, SectionHeading, Skeleton, Switch } from '$lib/components/common';
+	import {
+		Button,
+		Empty,
+		SectionHeading,
+		SettingLink,
+		Skeleton,
+		Switch
+	} from '$lib/components/common';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The Updates section: what you are running, what exists, what changed in it, and the button
@@ -33,8 +40,6 @@
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
 	/* The versions of the programs Sift downloads with, and the yt-dlp check. */
 	import DownloadTools from './DownloadTools.svelte';
-	import DeviceId from './DeviceId.svelte';
-	import SwapPartners from './SwapPartners.svelte';
 	import Copyable from '$lib/components/record/Copyable.svelte';
 	import { pressTask } from '$lib/jobs/tasks.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -413,9 +418,12 @@
 	<!-- The programs Sift downloads with, and whether a newer yt-dlp is out: facts about what is
 	     running, under the update they arrive with. -->
 	<DownloadTools />
-	<!-- What a swap tells another Sift about this install. Admin only, as every swap route is. -->
-	<DeviceId />
-	<SwapPartners />
+	<!-- What a swap tells another Sift about this install has a page of its own, Swaps: one line
+	     here for whoever still looks for the device id under Updates. -->
+	<p class="small">
+		{COPY.swapsMoved}
+		<SettingLink section="swaps" setting="swaps.device_id">{COPY.swapsLink}</SettingLink>
+	</p>
 {/if}
 
 <!-- THE FOOT: the licence and the source, for everybody. -->

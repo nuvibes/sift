@@ -745,8 +745,10 @@ def test_a_box_drawn_by_hand_is_counted() -> None:
     def boxes(answer: subprocess.CompletedProcess[str]) -> int:
         """The box count the gate read, from whichever line it printed it on: the summary when it
         is at the recorded number, the rise or the fall line when it is not."""
+        # The fall line named for the box alone: another of the fence's counts falling (the
+        # literal sizes, say) prints its own "down to", which is not this count.
         found = re.search(
-            r"design-fence\.box: (\d+) of|down to (\d+) from|\bbox (\d+)",
+            r"design-fence\.box: (?:(\d+) of|down to (\d+) from)|\bbox (\d+)",
             answer.stderr + answer.stdout,
         )
         assert found, f"the gate printed no box count:\n{answer.stdout}\n{answer.stderr}"

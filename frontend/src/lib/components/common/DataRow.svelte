@@ -71,12 +71,14 @@
 		ids?: string[];
 		/** Whose row it is, for the menu and the button's accessible name. "More for Photos". */
 		menuLabel?: string;
+		/** Over the menu's rows, where the row stands for more than itself: "3 folders". */
+		menuHeading?: string;
 		/** The row's name for a screen reader where it takes the focus: what the row is about. */
 		label?: string;
 		/**
 		 * A plain press anywhere on the row, also Enter or Space; a control inside keeps its own.
 		 */
-		onpress?: () => void;
+		onpress?: (event: MouseEvent | KeyboardEvent) => void;
 		/**
 		 * The row's own keys, heard wherever focus is inside it, but not text typed into a field.
 		 */
@@ -100,6 +102,7 @@
 		verbs,
 		ids = [],
 		menuLabel = 'Actions',
+		menuHeading,
 		label,
 		onpress,
 		onkeys
@@ -153,7 +156,7 @@
 	/** Act on a press that was not aimed at something inside the row. */
 	function pressed(event: MouseEvent) {
 		if (!onpress || inside(event)) return;
-		onpress();
+		onpress(event);
 	}
 
 	/** The row's own keys first, then the same act as a press: the two keys anything pressable answers. */
@@ -166,7 +169,7 @@
 		if (event.key !== 'Enter' && event.key !== ' ') return;
 		// Space scrolls the page otherwise, and what the row just opened would leave the screen.
 		event.preventDefault();
-		onpress();
+		onpress(event);
 	}
 </script>
 
@@ -209,7 +212,13 @@
 						<div class="actions">
 							{@render actions?.()}
 							{#if offered}
-								<RowMenu verbs={verbs ?? []} {ids} label={menuLabel} bind:open={menuOpen} />
+								<RowMenu
+									verbs={verbs ?? []}
+									{ids}
+									label={menuLabel}
+									heading={menuHeading}
+									bind:open={menuOpen}
+								/>
 							{/if}
 						</div>
 					{/if}
@@ -236,7 +245,13 @@
 				<div class="actions">
 					{@render actions?.()}
 					{#if offered}
-						<RowMenu verbs={verbs ?? []} {ids} label={menuLabel} bind:open={menuOpen} />
+						<RowMenu
+							verbs={verbs ?? []}
+							{ids}
+							label={menuLabel}
+							heading={menuHeading}
+							bind:open={menuOpen}
+						/>
 					{/if}
 				</div>
 			{/if}
@@ -270,7 +285,7 @@
 		<ContextMenu label={menuLabel} triggerClass="row-trigger">
 			{@render line()}
 			{#snippet items()}
-				<VerbMenuItems verbs={verbs ?? []} {ids} />
+				<VerbMenuItems verbs={verbs ?? []} {ids} heading={menuHeading} />
 			{/snippet}
 		</ContextMenu>
 	{:else}

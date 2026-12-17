@@ -81,10 +81,31 @@ async def test_the_right_key_locks_with_tls_1_3() -> None:
 
 async def test_a_wrong_key_is_refused() -> None:
     async with _host() as (port, said):
-        with pytest.raises(lock.LockFailed):
+        # Told apart from no answer: the host answered and turned the key down.
+        with pytest.raises(lock.KeyRefused):
             await lock.dial("127.0.0.1", port, None, lock.client_context(b"\x12" * 32))
         await _settled(said)
         assert said == ["refused"]
+
+
+async def test_a_listener_that_never_answers_the_lock_is_not_a_refused_key() -> None:
+    """No answer is not a key turned down: a join that times out may still be waited for."""
+    held: list[asyncio.StreamWriter] = []
+
+    async def silent(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        held.append(writer)
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        with pytest.raises(lock.LockFailed) as raised:
+            await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=0.2)
+        assert not isinstance(raised.value, lock.KeyRefused)
+    finally:
+        for writer in held:
+            writer.close()
+        server.close()
+        await server.wait_closed()
 
 
 def _keyless() -> ssl.SSLContext:
@@ -155,7 +176,7 @@ async def test_a_host_answering_with_a_certificate_instead_of_the_key_is_refused
     server = await asyncio.start_server(lambda _r, w: None, "127.0.0.1", 0, ssl=context)
     port = int(server.sockets[0].getsockname()[1])
     try:
-        with pytest.raises(lock.LockFailed, match="could not be locked"):
+        with pytest.raises(lock.LockFailed, match="be locked"):
             await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY), seconds=3.0)
     finally:
         server.close()
@@ -174,7 +195,7 @@ async def test_a_lock_that_did_not_use_the_key_is_not_taken(
     trusting = lock.client_context(_KEY)
     trusting.load_verify_locations(cert)
     try:
-        with pytest.raises(lock.LockFailed, match="could not be locked"):
+        with pytest.raises(lock.LockFailed, match="be locked"):
             await lock.dial("127.0.0.1", port, None, trusting, seconds=3.0)
     finally:
         server.close()

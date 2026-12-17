@@ -5,7 +5,9 @@ A network share collapses under concurrent seeking readers: a dozen together del
 what two do, while the processor sits at a quarter. So the cap belongs to the STORAGE. Every read
 of a library file takes a place in its storage's lane first, and a network lane has as many places
 as that storage measured (two until it is), or the setting's number where one is set. A local
-disk has no cap; its measured number only says how many files a reader keeps open.
+drive has no cap unless it measured worse with more readers (a spinning disk seeking between
+them), or, never measured, the system says it has a seek penalty; an SSD keeps none. Each storage
+has its own lane, so a read from a fast drive never waits behind a slow one's full lane.
 
 **The lane is taken around the read, not around the job, and that is the whole design.** A job
 that recognises faces reads a handful of frames and then computes for seconds; a job that
@@ -47,13 +49,13 @@ import contextlib
 import functools
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sift.kernel.content.mounts import Storage, storage_of
+from sift.kernel.content.mounts import Storage, seek_penalty_of, storage_of
 from sift.kernel.log import get_logger, note_opened, note_storage_wait
 
 log = get_logger(__name__)
@@ -61,6 +63,10 @@ log = get_logger(__name__)
 #: How many files are read together from a network share nobody has measured or set: the number
 #: seen to work, rather than a larger one nobody has shown holds.
 NETWORK_READS_AT_A_TIME = 2
+
+#: How many files are read together from a local spinning disk nobody has measured: each reader
+#: past two costs every reader a seek.
+SPINNING_READS_AT_A_TIME = 2
 
 #: The most anybody may set by hand. Above this a share is being asked to do what the measurement
 #: says it cannot; a person who wants more than this has a link nobody here has seen.
@@ -102,6 +108,11 @@ def _storage_of_directory(directory: str) -> Storage:
 def storage_for(path: Path) -> Storage:
     """Which storage a file is on, by its folder."""
     return _storage_of_directory(str(path.parent))
+
+
+def storage_key_of_folder(folder: Path) -> str:
+    """The key of the lane a folder's files are read in, as `storage_for` names it."""
+    return _storage_of_directory(str(folder)).key
 
 
 @dataclass
@@ -186,6 +197,8 @@ class Lane:
             return
         log.info("lanes.given_way", storage=self.storage.key, places=self.limit)
         self.hand_on()
+        if not self.full:
+            _say_room(self.storage.key)
 
     @property
     def capped(self) -> bool:
@@ -254,9 +267,18 @@ class Lane:
             self.urgent_waiting -= urgent
         return time.monotonic() - began
 
+    @property
+    def full(self) -> bool:
+        """Whether an ordinary reader arriving now would wait: every place taken, or somebody
+        already waiting for one."""
+        return self.capped and (self.active >= self.places or self.waiting > 0)
+
     def give_back(self) -> None:
+        was_full = self.full
         self._vacate()
         self.hand_on()
+        if was_full and not self.full:
+            _say_room(self.storage.key)
 
     def _occupy(self) -> None:
         if self.active == 0:
@@ -393,35 +415,59 @@ class Lane:
 class StorageLanes:
     """Every storage Sift has read from since it started, and its places."""
 
-    def __init__(self, *, network_reads_at_once: int = 0) -> None:
+    def __init__(
+        self,
+        *,
+        network_reads_at_once: int = 0,
+        seek_penalty: Callable[[Storage], bool | None] = seek_penalty_of,
+    ) -> None:
         #: The setting's number for every share, or 0 for each share as measured.
         self._network = network_reads_at_once
         self._measured: dict[str, int] = {}
+        #: The local drives measured worse with more readers, and the number they read best at.
+        self._limited: dict[str, int] = {}
+        self._seek_penalty = seek_penalty
         self._lanes: dict[str, Lane] = {}
 
     async def configure(
-        self, *, network_reads_at_once: int, measured: Mapping[str, int] | None = None
+        self,
+        *,
+        network_reads_at_once: int,
+        measured: Mapping[str, int] | None = None,
+        limited: Mapping[str, int] | None = None,
     ) -> bool:
         """Set the number for every share (0: each as measured) and, when given, each storage's
-        measured number. True when either changed. A lane that grew hands its new places on."""
+        measured number and the local drives that read worse with more readers. True when any
+        changed. A lane that grew hands its new places on."""
         wanted = max(0, min(MAX_READS_AT_ONCE, network_reads_at_once))
         known = self._measured
         if measured is not None:
             known = {key: max(1, min(MAX_READS_AT_ONCE, n)) for key, n in measured.items()}
-        if wanted == self._network and known == self._measured:
+        capped = self._limited
+        if limited is not None:
+            capped = {key: max(1, min(MAX_READS_AT_ONCE, n)) for key, n in limited.items()}
+        if wanted == self._network and known == self._measured and capped == self._limited:
             return False
-        self._network, self._measured = wanted, known
+        self._network, self._measured, self._limited = wanted, known, capped
         for lane in self._lanes.values():
-            if lane.storage.remote:
-                lane.limit = self._limit(lane.storage)
-                lane.hand_on()
-                lane.hand_on_whole()
+            lane.limit = self._limit(lane.storage)
+            lane.hand_on()
+            lane.hand_on_whole()
+            if not lane.full:
+                _say_room(lane.storage.key)
         return True
 
     def _limit(self, storage: Storage) -> int:
-        if not storage.remote:
+        """A share: the setting's number, its measured one, or two. A local drive: none, unless it
+        measured worse with more readers, or it was never measured and the system says it has a
+        seek penalty (a spinning disk): then its measured number, or two."""
+        if storage.remote:
+            return self._network or self._measured.get(storage.key, NETWORK_READS_AT_A_TIME)
+        if storage.key in self._limited:
+            return self._limited[storage.key]
+        if storage.key in self._measured:
             return 0
-        return self._network or self._measured.get(storage.key, NETWORK_READS_AT_A_TIME)
+        return SPINNING_READS_AT_A_TIME if self._seek_penalty(storage) else 0
 
     @property
     def network_reads_at_once(self) -> int:
@@ -458,10 +504,23 @@ class StorageLanes:
         """Hold a place in the storage's lane while the file is read. Uncapped storages cost a
         dictionary lookup and nothing else."""
         lane = self.lane_for(path)
+        turn = _MAY_GIVE_WAY.get()
         if not lane.capped:
+            if turn is not None:
+                turn[0] = False
             yield
             return
         rank = _RANK.get()
+        if (
+            turn is not None
+            and turn[0]
+            and turn[1] is asyncio.current_task()
+            and not lane._free_for(rank)
+        ):
+            log.info("lanes.job_gave_way", storage=lane.storage.key, active=lane.active)
+            raise GaveWay(lane.storage.key)
+        if turn is not None:
+            turn[0] = False
         asked = time.perf_counter()
         waited = await lane.take(rank)
         if rank == READ:
@@ -506,6 +565,10 @@ class StorageLanes:
             lane.looked_at()
             lane.viewers -= 1
 
+    def full(self) -> set[str]:
+        """The storages whose lane has no place for an ordinary reader arriving now."""
+        return {key for key, lane in self._lanes.items() if lane.full}
+
     def readings(self) -> dict[str, dict[str, object]]:
         """Every lane's figures, for /health and the Performance screen."""
         return {key: lane.as_dict() for key, lane in self._lanes.items()}
@@ -526,6 +589,58 @@ _RANK: ContextVar[int] = ContextVar("lanes_rank", default=ORDINARY)
 
 #: The capped storages this task holds a place in right now, by key: what a gate asks of a read.
 _HOLDING: ContextVar[frozenset[str]] = ContextVar("lanes_holding", default=frozenset())
+
+
+class GaveWay(BaseException):
+    """Raised at a job's first read when its storage's lane is full: the job goes back in the line,
+    marked with the storage, so its worker takes work from another storage meanwhile.
+
+    A `BaseException`, as a cancel is: a handler's `except Exception` around a read would otherwise
+    take it for a file that could not be read."""
+
+    def __init__(self, storage: str) -> None:
+        super().__init__(storage)
+        self.storage = storage
+
+
+#: Set for a job's run by the worker pool (`may_give_way`): [whether it may still give way, the
+#: job's own task]. Only the job's own task gives way, and only before its first read of any file,
+#: so nothing it read is thrown away and no task it started is left running on.
+_MAY_GIVE_WAY: ContextVar[list[object] | None] = ContextVar("lanes_may_give_way", default=None)
+
+#: Who is told when a full lane has a place again, by storage key (`on_room`).
+_ON_ROOM: list[Callable[[str], None]] = []
+
+
+@contextlib.contextmanager
+def may_give_way() -> Iterator[None]:
+    """Around a job's run: its first read gives way where its storage's lane is full (`GaveWay`)."""
+    token = _MAY_GIVE_WAY.set([True, asyncio.current_task()])
+    try:
+        yield
+    finally:
+        _MAY_GIVE_WAY.reset(token)
+
+
+def on_room(listener: Callable[[str], None]) -> Callable[[], None]:
+    """Tell `listener` each time a full lane has a place again; hands back how to stop."""
+    _ON_ROOM.append(listener)
+    return lambda: _ON_ROOM.remove(listener) if listener in _ON_ROOM else None
+
+
+def _say_room(storage: str) -> None:
+    for listener in tuple(_ON_ROOM):
+        try:
+            listener(storage)
+        except Exception:
+            log.exception("lanes.room_listener_failed", storage=storage)
+
+
+def full_storages() -> set[str]:
+    """The storages whose lane is full now; none where no lanes are installed."""
+    lanes = _LANES
+    return set() if lanes is None else lanes.full()
+
 
 #: How many files one reader keeps open on a local disk nobody has measured: enough to keep an
 #: NVMe busy without turning a spinning disk into a seek storm.

@@ -77,7 +77,8 @@
 	import SendingWeight from './SendingWeight.svelte';
 	import SwapLaunch from './SwapLaunch.svelte';
 	import { ChoiceCard, ChoiceGroup } from '$lib/components/common';
-	import type { Chosen, SwapStarted, SwapWay } from './swap';
+	import { forWords, TOKEN_STILL_NEEDED } from './swap';
+	import type { Chosen, SwapAgain, SwapStarted, SwapWay } from './swap';
 
 	interface Props {
 		onstarted?: (started: SwapStarted) => void;
@@ -91,6 +92,8 @@
 		shareBoxes?: boolean;
 		/** What the pickers start with: picks made in swap mode before the token was pasted. */
 		initial?: readonly { kind: Exclude<Chosen['kind'], 'filter'>; id: string; name: string }[];
+		/** Swap again, where it could not start at once: the device, and the last swap's way. */
+		again?: SwapAgain | null;
 	}
 
 	let {
@@ -100,7 +103,8 @@
 		sendsOnly = false,
 		chosen = $bindable([]),
 		shareBoxes = $bindable(true),
-		initial = []
+		initial = [],
+		again = null
 	}: Props = $props();
 
 	type EntityKind = Exclude<Chosen['kind'], 'filter'>;
@@ -204,7 +208,7 @@
 		},
 		{ value: 'exchange', name: 'Exchange', note: 'You each send files to the other.' }
 	];
-	let way = $state<SwapWay>(untrack(() => (both ? 'exchange' : 'send')));
+	let way = $state<SwapWay>(untrack(() => again?.way ?? (both ? 'exchange' : 'send')));
 	const noun = $derived(way === 'exchange' ? 'exchange' : 'swap');
 
 	/** What is offered so far, each with the name it was picked by: from the picks made in swap
@@ -315,6 +319,10 @@
 	</Panel>
 {:else}
 	<Panel label={way === 'exchange' ? 'Start an exchange' : 'Start a swap'}>
+		{#if again}
+			<p class="line">{forWords(again.device, again.name)}</p>
+			<p class="line">{TOKEN_STILL_NEEDED}</p>
+		{/if}
 		<ChoiceGroup
 			label="What the swap does"
 			bind:value={() => way, (next) => (way = next as SwapWay)}
@@ -328,7 +336,12 @@
 			{@render pickers()}
 		{/if}
 		<SectionHeading>Start the {noun}</SectionHeading>
-		<SwapLaunch chosen={way === 'receive' ? [] : picks} {onstarted} {way} />
+		<SwapLaunch
+			chosen={way === 'receive' ? [] : picks}
+			{onstarted}
+			{way}
+			forDevice={again?.device ?? null}
+		/>
 	</Panel>
 {/if}
 

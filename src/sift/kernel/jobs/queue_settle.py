@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
+from sift.kernel.db_hooks import in_clause
 from sift.kernel.jobs.queue_handoffs import HandOffs
 from sift.kernel.jobs.queue_rows import (
     PAUSE_WITHDRAWN,
@@ -110,6 +111,45 @@ UPDATE jobs
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
 RETURNING id
+"""
+
+# Gave way on a full lane (`lanes.GaveWay`): back in the line as it was, its attempt handed back,
+# marked with the storage so the claim passes it over until that lane has a place. A pause asked
+# meanwhile wins, as it does over a hold.
+_GIVE_WAY = """
+UPDATE jobs
+   SET state = CASE WHEN stop_wanted IN ('pause', 'benchmark') THEN 'paused' ELSE 'queued' END,
+       claimed_by = NULL,
+       heartbeat_at = NULL,
+       stop_wanted = CASE WHEN stop_wanted = 'benchmark' THEN stop_wanted END,
+       attempts = MAX(attempts - 1, 0),
+       run_after = NULL,
+       storage = ?,
+       updated_at = ?
+ WHERE id = ? AND state = 'running' AND claimed_by = ?
+RETURNING id, parent_id, type
+"""
+
+#: Siblings read per give-way, to mark those whose own file is on the same storage: the next
+#: stretch of the family's line, so a long line of one storage's files is passed over a stretch
+#: at a time, one give-way each, rather than each claimed to find out.
+SIBLINGS_LOOKED = 2_000
+
+# A family's waiting rows of one kind not yet marked, in claim order: one bounded range of
+# `ix_jobs_siblings_waiting`, with the asset each names.
+_WAITING_SIBLINGS = """
+SELECT id, json_extract(payload, '$.asset_id') AS asset_id
+  FROM jobs INDEXED BY ix_jobs_siblings_waiting
+ WHERE parent_id = ? AND type = ? AND state = 'queued' AND storage IS NULL
+   AND parent_id IS NOT NULL
+ ORDER BY priority, id
+ LIMIT ?
+"""
+
+# Those of them on the storage, still waiting and unmarked when written.
+_MARK_STORAGE = """
+UPDATE jobs SET storage = ?
+ WHERE id IN (?*) AND state = 'queued' AND storage IS NULL
 """
 
 # Pausing a job nobody has started: immediately, as there is no handler to ask.
@@ -375,6 +415,34 @@ class Settling(HandOffs):
             return False
         log.info("job.held", job_id=job_id, worker_id=worker_id, retry_in=retry_in)
         return True
+
+    async def give_way(self, job_id: str, worker_id: str, storage: str) -> bool:
+        """Put a running job back in the line, its attempt handed back, passed over while
+        `storage`'s lane is full. False if it was not ours. Its siblings: `waiting_siblings`."""
+        async with self._writing() as connection:
+            rows = await _fetch(connection, _GIVE_WAY, (storage, self._now(), job_id, worker_id))
+        if not rows:
+            return False
+        log.info("job.gave_way", job_id=job_id, worker_id=worker_id, storage=storage)
+        return True
+
+    async def waiting_siblings(
+        self, parent_id: str, job_type: str, *, limit: int = SIBLINGS_LOOKED
+    ) -> list[tuple[str, str | None]]:
+        """The next `limit` of a family's waiting rows of one kind not yet marked, in claim order:
+        each id with the asset it names, if any."""
+        rows = await self._db.fetch_all(_WAITING_SIBLINGS, (parent_id, job_type, limit))
+        return [(row["id"], row["asset_id"]) for row in rows]
+
+    async def mark_storage(self, job_ids: Sequence[str], storage: str) -> int:
+        """Mark waiting rows as reading from `storage`, so the claim passes them over while its
+        lane is full; how many were marked."""
+        if not job_ids:
+            return 0
+        sql, params = in_clause(_MARK_STORAGE, list(job_ids))
+        async with self._writing() as connection:
+            cursor = await connection.execute(sql, [storage, *params])
+            return cursor.rowcount
 
     async def unblock(self, *, job_type: str | None = None) -> list[str]:
         """Return blocked jobs to the queue, and say which ones went.

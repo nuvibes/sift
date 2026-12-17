@@ -32,6 +32,15 @@ class AgainRequest(Wire):
     password: str = _Password
 
 
+class AgainState(Wire):
+    """When the password was last given on the caller's session, by this server's own clock, so the
+    desktop app can tell a change asked just after it from one asked long after."""
+
+    admin: bool
+    proved_at: int
+    seconds_ago: int
+
+
 class CodesResponse(Wire):
     on: bool
     backup_codes_left: int

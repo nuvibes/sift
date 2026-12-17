@@ -49,7 +49,7 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.vocabulary import VIA_SWAP, Subject
-from sift.slices.swap import models, store, transfer
+from sift.slices.swap import leftovers, models, store, transfer
 
 log = get_logger(__name__)
 
@@ -373,6 +373,8 @@ async def land(
         # The swap's own folder, recorded by id (`record_folder`).
         top = await _folder_for(ctx.library, session.dest_folder_id, swap_folder(session))
         await record_folder(database, session, top.id)
+        # Before the copy: what is about to land, finished with the file's lines (`_file_it`).
+        await leftovers.intend(database, session.id, received.key, folder.id, stripped)
         outcome = await import_file(
             path=stripped,
             origin=Origin.SWAP,
@@ -479,6 +481,7 @@ async def _file_it(
             payload=json.dumps({"device": session.peer_device, "session": session.short_id}),
         )
         await store.count_landed_on(connection, session.id)
+        await leftovers.finish_on(connection, session.id, received.key)
     return filed, site_id
 
 

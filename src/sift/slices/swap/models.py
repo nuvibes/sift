@@ -410,6 +410,8 @@ class StartSwap(Wire):
     two_way: bool = False
     receive: bool = False
     dest_folder_id: str | None = Field(default=None, min_length=1, max_length=64)
+    #: Swap again: the one device met before that may join; any other is refused.
+    for_device: str | None = Field(default=None, min_length=1, max_length=64)
 
     @model_validator(mode="after")
     def _offers_what_it_says(self) -> StartSwap:
@@ -432,6 +434,9 @@ class SwapStarted(Wire):
     token: str
     sentence: str
     expires: int
+    #: Swap again: the device this token is for, and the name this side gave it.
+    for_device: str | None = None
+    for_name: str | None = None
 
 
 class JoinSwap(Wire):
@@ -473,7 +478,11 @@ class SwapDirection(Wire):
     received_files: int | None = None
     #: The streams carrying this direction now.
     streams: int | None = None
-    #: Every file it wanted has crossed: the screen says its total, not a rate.
+    #: Of its files, how many the side receiving them has added to its library; None where that
+    #: side has said no count (an older Sift).
+    added_files: int | None = None
+    #: The side receiving it has added every file it wanted (or refused it): the screen says its
+    #: total, not a rate. Every file sent is not yet done: they are added after.
     done: bool = False
 
 
@@ -540,6 +549,9 @@ class SwapSession(Wire):
     #: When the token runs out: the host's, while there is one to show.
     token_expires: int | None = None
     peer_name: str | None = None
+    #: Swap again: the one device this host's token is for, and the name given it here.
+    for_device: str | None = None
+    for_name: str | None = None
     #: Earlier swaps with the same device that moved a file or finished.
     swapped_before: int | None = None
     tunnel_name: str | None = None
@@ -550,6 +562,13 @@ class SwapSession(Wire):
     kept_bytes: int = 0
     #: The guest, cut off: when it dials again on its own.
     retry_at: int | None = None
+    #: Of the files this side sent (a swap one way, on the host), how many the other side says it
+    #: has added; None where it has said no count. On the guest, the files it added.
+    added_files: int | None = None
+    #: The side receiving has added every file it wanted: only then is the swap finished.
+    finished: bool = False
+    #: Ended, and still adding the files received whole before the receipt is written.
+    ending: bool = False
 
 
 class WeighSwap(Wire):
@@ -633,6 +652,8 @@ class TakeOffer(Wire):
 
     skipped: list[int] = Field(default=[], max_length=MAX_OFFER_PEOPLE)
     unticked: list[str] = Field(default=[], max_length=MAX_OFFER_FILES)
+    #: Files that only look like one here, ticked to come anyway (unticked by default).
+    ticked: list[str] = Field(default=[], max_length=MAX_OFFER_FILES)
     #: Whole groups skipped, by their manifest key.
     skipped_groups: list[str] = Field(default=[], max_length=2 * MAX_OFFER_PEOPLE + 2)
 
@@ -640,7 +661,7 @@ class TakeOffer(Wire):
     def _bounded(self) -> TakeOffer:
         if any(index < 0 for index in self.skipped):
             raise ValueError("a person's place in the offer cannot be negative")
-        if any(len(key) > 64 for key in (*self.unticked, *self.skipped_groups)):
+        if any(len(key) > 64 for key in (*self.unticked, *self.ticked, *self.skipped_groups)):
             raise ValueError("a file key the offer could not have carried")
         return self
 
@@ -760,6 +781,19 @@ class SwapPartner(Wire):
     swaps: int
 
 
+class SwapAgain(Wire):
+    """The choices Swap again starts from: the last swap with this device, its way and its offer.
+    Never the files picked from an offer: those are picked again from what is offered now."""
+
+    device: str
+    name: str | None = None
+    #: This side's way: `send` offers, `receive` only takes, `exchange` does both.
+    way: Literal["send", "receive", "exchange"]
+    chosen: list[Chosen] = Field(default=[])
+    dest_folder_id: str | None = None
+    tunnel_id: str | None = None
+
+
 class PartnerName(Wire):
     """A name for a met device, or null (or nothing but spaces) to take its name away."""
 
@@ -820,6 +854,8 @@ class ReceiptUndo(Wire):
     in_use: int = 0
     #: Files the swap landed that the Undo leaves: they were already in the library.
     kept: int = 0
+    #: Files the Undo leaves because they changed on the disk since they landed.
+    changed: int = 0
 
 
 class SwapReceipt(Wire):
@@ -859,3 +895,34 @@ class SwapReceipt(Wire):
     held: int = 0
     undo: ReceiptUndo | None = None
     can_undo: bool = False
+    #: Of the files this side sent, how many the other side said it had added by the end; None
+    #: where it said no count. More may be added there after: its own end adds what it received.
+    added: int | None = None
+
+
+class PastSwap(Wire):
+    """One swap that has ended, as the list of past swaps draws it: when, with whom, which way,
+    how much, how it ended, and whether it was undone. Its receipt is a press away."""
+
+    session_id: str
+    started_at: int
+    ended_at: int | None = None
+    role: Literal["host", "guest"]
+    two_way: bool = False
+    only: Literal["send", "receive"] | None = None
+    device: str | None = None
+    device_name: str | None = None
+    #: From the host to the guest, and with `back_` from the guest to the host.
+    files: int = 0
+    bytes: int = 0
+    back_files: int = 0
+    back_bytes: int = 0
+    reason: str | None = None
+    undone: bool = False
+
+
+class PastSwaps(Wire):
+    """A page of past swaps, newest first, and how many there are."""
+
+    swaps: list[PastSwap] = Field(default=[])
+    total: int = 0

@@ -115,6 +115,15 @@ class LiveFacts:
     #: stream carries one direction only.
     streams: int | None = None
     back_streams: int | None = None
+    #: Of the files sent from the host to the guest, how many the guest says it has added, and
+    #: whether it said all of them are (`_Sending.peer_added`, `finished`); with `back_`, the same
+    #: of the guest's files on the host. None where the other side has said no count.
+    added_files: int | None = None
+    back_added_files: int | None = None
+    finished: bool = False
+    back_finished: bool = False
+    #: The session was ended and is still adding what it received whole.
+    ending: bool = False
 
 
 @dataclass(frozen=True, slots=True)

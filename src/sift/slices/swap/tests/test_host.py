@@ -14,7 +14,7 @@ import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import handshake as swap_handshake
-from sift.slices.swap import lock, transfer
+from sift.slices.swap import lock, receipt, transfer
 from sift.slices.swap import session as swap
 from sift.slices.swap.frames import Conn
 from sift.slices.swap.handshake import GuestJoining
@@ -452,6 +452,46 @@ async def test_a_file_confirmed_just_after_the_guests_done_is_still_counted(
         assert await stream.read(WITHIN) == {"none": True}
         row = await rig.ended()
         assert (row.state, row.sent_files, row.sent_bytes) == ("done", 1, len(data))
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_every_file_sent_is_not_finished_until_the_guest_says_each_is_added(
+    tmp_path: Path,
+) -> None:
+    """The host's screen and receipt count what the guest ADDED beside what it sent, and call the
+    swap finished only on the guest's `done`, after its last file is added. A guest that says no
+    count (an older Sift) leaves it unknown, never claimed."""
+    from sift.slices.swap.router import _session_view
+
+    data = b"the only file"
+    async with _host_rig(tmp_path, {"a": data}) as rig:
+        control = await rig.join()
+        await rig.transferring("a")
+        stream = await rig.stream()
+        await stream.read(WITHIN)
+        await stream.send({"have": []})
+        assert isinstance(await stream.read(WITHIN), Chunk)
+        await stream.send({"ack": 0, "file": 0})
+        await stream.send({"file_done": 0})
+        assert await stream.read(WITHIN) == {"none": True}
+        live = rig.sessions.live(rig.id)
+        assert live is not None
+        await _until(lambda: live.done_files == {0})
+
+        sent = await _session_view(rig.sessions, rig.id)
+        assert (sent.finished, sent.added_files) == (False, None), "sent, not yet added"
+        await control.send({"busy": 1, "added": "one"})
+        await control.send({"busy": 1, "added": 0})
+        await _until(lambda: cast(Any, live).peer_added == 0)
+        assert (await _session_view(rig.sessions, rig.id)).added_files == 0
+        assert rig.sessions.live(rig.id) is not None, "the host waits for the guest's done"
+
+        await control.send({"done": {"received": 1, "added": 1}})
+        row = await rig.ended()
+        assert (row.state, row.sent_files) == ("done", 1)
+        kept = await receipt.read(rig.sessions.store.database, rig.id)
+        assert kept is not None and kept.body["added"] == 1
 
 
 @pytest.mark.integration
@@ -916,3 +956,76 @@ async def test_a_device_is_remembered_only_once_both_people_said_the_code_matche
         assert [(row["device"], row["name"], row["swaps"]) for row in kept] == [
             (rig.live.peer, None, 1)
         ]
+
+
+# --- Swap again: a swap for one device ------------------------------------------------------------
+
+
+async def _join_as(rig: Any, me: Any) -> list[dict[str, Any]]:
+    """A whole joining as `me`, signed with its own key: every frame the host sent back."""
+    conn = await rig.dial_joining()
+    guest = GuestJoining(me, rig.started.token.secret, {})
+    heard: list[dict[str, Any]] = []
+    try:
+        await conn.send(guest.opening())
+        answer = await conn.read(WITHIN)
+        assert isinstance(answer, dict)
+        heard.append(answer)
+        await conn.send(guest.reveal(answer))
+        final = await conn.read(WITHIN)
+        assert isinstance(final, dict)
+        heard.append(final)
+        if "refused" in final:
+            with pytest.raises((asyncio.IncompleteReadError, ConnectionError, TimeoutError)):
+                heard.append(cast("dict[str, Any]", await conn.read(WITHIN)))
+    finally:
+        conn.close()
+    return heard
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_swap_for_one_device_refuses_another_before_anything_about_the_library(
+    tmp_path: Path,
+) -> None:
+    """Started for a device met before, the swap is joined by another, whose signature proves it
+    is another: the host refuses it after the check and before its last frame, so no session key,
+    no offer and no names go, and the other side hears only that the token was not taken."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        meant, other = _device(), _device()
+        await rig.sessions.store.remember_partner(meant.id, "01KZEARLIERSWAP0000000001", 1)
+        rig.live.for_device = meant.id
+        heard = await _join_as(rig, other)
+        assert "nonce" in heard[0] and "offer" not in heard[0] and "manifest" not in heard[0]
+        assert heard[1:] == [{"refused": swap_handshake.NOT_TAKEN}]
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("ended", swap_handshake.OTHER_GUEST)
+        assert row.peer_device is None and row.offered_files == 0
+        assert "other than the one" in swap_handshake.FAILED_WORDS[swap_handshake.OTHER_GUEST]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_swap_for_a_forgotten_device_takes_it_no_more(tmp_path: Path) -> None:
+    """Forgetting the device while its swap waits takes the swap back from it too."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        meant = _device()
+        await rig.sessions.store.remember_partner(meant.id, "01KZEARLIERSWAP0000000001", 1)
+        rig.live.for_device = meant.id
+        assert await rig.sessions.store.forget_partner(meant.id)
+        heard = await _join_as(rig, meant)
+        assert heard[1:] == [{"refused": swap_handshake.NOT_TAKEN}]
+        row = await rig.ended()
+        assert row.end_reason == swap_handshake.OTHER_GUEST
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_swap_for_one_device_is_joined_by_that_device(tmp_path: Path) -> None:
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        meant = _device()
+        await rig.sessions.store.remember_partner(meant.id, "01KZEARLIERSWAP0000000001", 1)
+        rig.live.for_device = meant.id
+        heard = await _join_as(rig, meant)
+        assert heard[1]["session"] == rig.id and "sig" in heard[1]
+        assert rig.live.joined is not None and rig.live.joined.peer.device == meant.id

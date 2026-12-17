@@ -975,3 +975,51 @@ async def test_a_one_place_share_a_disk_and_no_lanes_still_read_beside_a_stream(
             pass
     async with lanes_module.watching(Path("/disk/a/clip")):
         assert lanes.lane_for(Path("/disk/a/x")).places == 0, "a disk took a cap from a stream"
+
+
+@pytest.mark.parametrize(
+    ("penalty", "measured", "limited", "most"),
+    [
+        (False, None, None, 8),
+        (None, None, None, 8),
+        (True, None, None, lanes_module.SPINNING_READS_AT_A_TIME),
+        (True, {DISK.key: 6}, None, 8),
+        (False, {DISK.key: 6}, {DISK.key: 3}, 3),
+    ],
+    ids=["solid state", "unknown", "spinning, unmeasured", "spinning, measured", "measured worse"],
+)
+async def test_a_local_drive_is_capped_only_where_more_readers_read_worse(
+    penalty: bool | None,
+    measured: dict[str, int] | None,
+    limited: dict[str, int] | None,
+    most: int,
+) -> None:
+    """A local drive reads uncapped, unless the benchmark found it read worse with more readers
+    (its best number), or it was never measured and the system says it seeks (a spinning disk)."""
+    lanes = StorageLanes(seek_penalty=lambda _storage: penalty)
+    if measured is not None:
+        await lanes.configure(network_reads_at_once=0, measured=measured, limited=limited)
+    inside: list[int] = []
+
+    await asyncio.gather(*(_read(lanes, Path("/disk") / str(i), inside) for i in range(8)))
+
+    assert max(inside) == most
+
+
+async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
+    """Each storage is its own lane: a share full and waiting holds no place on a local drive."""
+    lanes = StorageLanes(network_reads_at_once=1, seek_penalty=lambda _storage: False)
+    release = asyncio.Event()
+
+    async def slow(index: int) -> None:
+        async with lanes.reading(Path("/nas/a") / str(index)):
+            await release.wait()
+
+    held = [asyncio.create_task(slow(index)) for index in range(4)]
+    await asyncio.sleep(0.01)
+    began = time.monotonic()
+    async with lanes.reading(Path("/disk/fast")):
+        quick = time.monotonic() - began
+    assert quick < 0.05 and lanes.lane_for(Path("/nas/a/x")).waiting == 3
+    release.set()
+    await asyncio.gather(*held)

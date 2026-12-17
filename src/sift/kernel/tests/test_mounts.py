@@ -312,3 +312,42 @@ def test_on_windows_a_path_that_cannot_be_resolved_is_placed_by_its_own_name(
 
     assert mounts.storage_of(Path("D:\\library")) == mounts.Storage(key="D:\\", remote=False)
     assert asked == [Path("D:\\library")]
+
+
+@pytest.mark.parametrize(
+    ("source", "spins", "said"),
+    [
+        ("/dev/sda1", "1", True),
+        ("/dev/nvme0n1p2", "0", False),
+        ("/dev/mapper/x", None, None),
+        ("tmpfs", None, None),
+    ],
+    ids=["spinning partition", "nvme partition", "unknown device", "not a device"],
+)
+def test_a_linux_drive_s_seek_penalty_is_what_its_block_device_says(  # type: ignore[no-untyped-def]
+    table,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    source: str,
+    spins: str | None,
+    said: bool | None,
+) -> None:
+    """The partition's disk says whether it spins; a device it can't find says nothing."""
+    table(f"/dev/sdb1 / ext4 rw 0 0\n{source} /media/library ext4 rw 0 0\n")
+    blocks = tmp_path / "block"
+    for name in ("sda", "nvme0n1"):
+        (blocks / name / "queue").mkdir(parents=True)
+    if spins is not None:
+        disk = "sda" if source.startswith("/dev/sd") else "nvme0n1"
+        (blocks / disk / "queue" / "rotational").write_text(spins + "\n", encoding="ascii")
+    monkeypatch.setattr(mounts, "_SYS_BLOCK", blocks)
+    storage = mounts.Storage(key="/media/library", remote=False)
+    assert mounts.seek_penalty_of(storage) is said
+    assert mounts.seek_penalty_of(mounts.Storage(key="/media/library", remote=True)) is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows query")
+def test_windows_answers_for_the_system_drive_without_an_admin() -> None:
+    """Asked with no access rights, so a person's own account gets an answer, not a refusal."""
+    drive = os.environ.get("SYSTEMDRIVE", "C:") + "\\"
+    assert mounts.seek_penalty_of(mounts.Storage(key=drive, remote=False)) in (True, False)

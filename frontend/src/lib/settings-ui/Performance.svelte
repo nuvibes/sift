@@ -6,6 +6,8 @@
 	import GraphicsCard from './GraphicsCard.svelte';
 	import ModelsOffer from '$lib/library/ModelsOffer.svelte';
 	import GraphicsCardRemove from './GraphicsCardRemove.svelte';
+	import PerformanceWait from './PerformanceWait.svelte';
+	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import SuggestModels from './SuggestModels.svelte';
 	import { GraphicsCardState } from './graphics-card-state.svelte';
 	import { paneHeld } from './read-only';
@@ -25,7 +27,6 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/common/Button.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
-	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import Problem from '$lib/components/common/Problem.svelte';
 	import Empty from '$lib/components/common/Empty.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -34,6 +35,7 @@
 	import Concurrency from './Concurrency.svelte';
 	import KeepingUp from './KeepingUp.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
+	import SmbSigning from './SmbSigning.svelte';
 
 	/* The graphics card, read once for the block that describes it and the row that deletes it. */
 	const gpu = new GraphicsCardState();
@@ -147,7 +149,6 @@
 	/* The run going's rungs (`progress`, never the result), and whether another can start. */
 	const laddered = $derived(selfTest?.progress?.levels.length ?? 0);
 	const rounds = $derived(selfTest?.rounds ?? 0);
-	const timeLeft = $derived(COPY.measure.left(selfTest?.seconds_left, selfTest?.left_timed));
 	const climbing = $derived.by(() => {
 		const levels = selfTest?.progress?.levels ?? [];
 		if (laddered >= rounds || (selfTest?.step ?? 'encoding') !== 'encoding') return false;
@@ -175,6 +176,15 @@
 		} catch (error) {
 			testProblem = error instanceof Error ? error.message : COPY.measure.cannotStart;
 			testing = false;
+		}
+	}
+
+	/* After a Cancel: read the run back, which keeps the last result. */
+	async function refresh(): Promise<void> {
+		try {
+			selfTest = await fetchSelfTest();
+		} catch {
+			// The watch below asks again.
 		}
 	}
 
@@ -425,21 +435,29 @@
 				<Problem message={testProblem} />
 
 				{#if selfTest.running || testing}
-					<!-- The rounds move as each level is published; "up to" because a run can stop early. -->
+					<!-- The bar is the run's fixed time; the rounds say where in it the run is. -->
 					<div data-testid="self-test-running">
 						<Empty scope="block" busy>{COPY.measure.busy}</Empty>
 					</div>
-					{#if selfTest.rounds > 0}
-						<div class="rounds">
+					<div class="rounds">
+						{#if selfTest.rounds > 0}
 							<ProgressBar value={laddered} max={rounds} label={COPY.measure.name} />
 							<p class="verdict" data-testid="self-test-rounds">
 								{climbing
 									? COPY.measure.round(laddered + 1, rounds)
 									: COPY.measure.roundsDone(laddered, rounds, selfTest.step ?? null)}
-								<span data-testid="self-test-left">{timeLeft}</span>
 							</p>
-						</div>
-					{/if}
+						{/if}
+						<PerformanceWait
+							bar={false}
+							left={selfTest.seconds_left}
+							jobId={held() ? null : selfTest.job_id}
+							stop="cancel"
+							onstopped={() => void refresh()}
+						/>
+					</div>
+				{:else}
+					<p class="verdict" data-testid="self-test-quiet">{COPY.measure.quiet}</p>
 				{/if}
 
 				{#if selfTest.measurement?.failed}
@@ -571,6 +589,10 @@
 					</div>
 				{/if}
 
+				<!-- Beside what the benchmark says of the drives: the one setting of Windows' that limits
+				     reading from a network share. -->
+				<SmbSigning />
+
 				{#if selfTest.finished && selfTest.card && !selfTest.card.failed}
 					{@const card = selfTest.card}
 					<div class="storages" data-testid="self-test-card">
@@ -638,15 +660,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-	}
-
-	/* The bar and the count under it, as one block held off the sentence above. */
-	.rounds {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		margin-block-start: var(--space-3);
-		max-inline-size: 40rem;
 	}
 
 	.suggestions {
@@ -798,5 +811,15 @@
 
 	.verdict.apart {
 		margin-block-start: var(--space-4);
+	}
+
+	/* The bar, the count under it and the wait's time and press, as one block held off the
+	   sentence above. */
+	.rounds {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		margin-block-start: var(--space-3);
+		max-inline-size: var(--reading-measure);
 	}
 </style>

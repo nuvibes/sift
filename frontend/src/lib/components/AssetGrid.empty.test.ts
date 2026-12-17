@@ -80,10 +80,10 @@ it('Browse hands the wall "Clear the search" when its filters are what emptied i
 	// scan behind it, and the one fact wanted is which action it hands the wall for a filtered
 	// empty. The wall's own drawing of that action is the test above.
 	const page = readFileSync('src/routes/browse/+page.svelte', 'utf8');
-	// A first folder held behind the benchmark offers nothing (the wait is said, not pressed); past
+	// A first folder held behind the benchmark shows its wait, with Skip; past
 	// that the order is: unread reads, then a filtered empty clears its search.
 	expect(page).toMatch(
-		/emptyAction=\{held\s*\?\s*undefined\s*:\s*unread\s*\?\s*scanNow\s*:\s*filtered\s*\?\s*clearSearch/
+		/emptyAction=\{held\s*\?\s*benchmarkWait\s*:\s*unread\s*\?\s*scanNow\s*:\s*filtered\s*\?\s*clearSearch/
 	);
 	expect(page).toContain('{#snippet clearSearch()}');
 	expect(page).toContain('>{clearWallSays(typedWords, filters)}</Button>');

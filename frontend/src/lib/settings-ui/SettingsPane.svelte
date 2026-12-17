@@ -10,6 +10,7 @@
 	import Backup from './Backup.svelte';
 	import Editing from './Editing.svelte';
 	import DownloadsSection from './DownloadsSection.svelte';
+	import Swaps from './Swaps.svelte';
 	import Faces from './Faces.svelte';
 	import Sites from './Sites.svelte';
 	import Semantic from './Semantic.svelte';
@@ -75,9 +76,9 @@
 	{#if !mayOpen}
 		<!-- A pane this account may not open, reached by a panel rather than by its address (the
 		     address sends a guest to their own first section). One sentence, never a blank pane. -->
-		<Empty scope="page" icon="lock" title={labelFor(section)}
-			>Only an administrator can open this page.</Empty
-		>
+		<Empty scope="page" icon="lock" title={labelFor(section)}>
+			Only an administrator can open this page.
+		</Empty>
 	{:else}
 		<SettingsTitle label={here?.label ?? labelFor(section)} icon={here?.icon} />
 		{#if held}<div class="held-note"><Note>{READ_ONLY_NOTE}</Note></div>{/if}
@@ -93,6 +94,8 @@
 			<JobsScreen />
 		{:else if showing === 'downloads'}
 			<DownloadsSection />
+		{:else if showing === 'swaps'}
+			<Swaps />
 		{:else if showing === 'sites'}
 			<Sites />
 		{:else if showing === 'stash-boxes'}

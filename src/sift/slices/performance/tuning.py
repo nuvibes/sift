@@ -748,12 +748,14 @@ async def tune_all(
     busy: Callable[[], bool] = others_busy,
     skip_measured: bool = False,
     side_by_side: int | None = None,
+    until: float | None = None,
     **measuring: Any,
 ) -> list[Tuning]:
     """Every installed pass on a card tuned in small steps (`steps`), each started when the device
-    is quiet and kept the moment it is done; no length in all, so stopping costs at most the step
-    under way. What the benchmark runs, and the short run after models are downloaded. A pass on
-    the processor has nothing to tune (one at a time).
+    is quiet and kept the moment it is done, so stopping costs at most the step under way. What the
+    benchmark runs, and the short run after models are downloaded. A pass on the processor has
+    nothing to tune (one at a time). With `until` (on `clock`), the steps share the time to it
+    equally, and a step with none left is said and not run.
 
     `side_by_side` is how many files are described side by side: with the pictures each hands a
     model, the most a group can get (`pictures_waiting`)."""
@@ -765,10 +767,17 @@ async def tune_all(
         one, card = step.one, step.card
         if step.one.runner_on is None:
             continue
-        if not await until_quiet(busy, clock=clock, sleep=sleep):
+        room = QUIET_WAIT_SECONDS if until is None else (until - clock()) / (len(planned) - at)
+        if until is not None:
+            measuring = {**measuring, "size_seconds": room, "device_seconds": room}
+        if room <= 0 or not await until_quiet(busy, most=room, clock=clock, sleep=sleep):
             left = ", ".join(dict.fromkeys(rest.one.name for rest in planned[at:]))
             log.info("performance.tuned.waits", steps=len(planned) - at)
-            said = f"{left}: the device was busy; measured when it is quiet."
+            if until is None:
+                said = f"{left}: the device was busy; measured when it is quiet."
+            else:
+                why = "other programs were busy" if room > 0 else "its time ran out"
+                said = f"{left}: not measured, {why}."
             found.setdefault(one.name, Tuning(name=one.name, card=card))
             found[one.name] = replace(found[one.name], said=(*found[one.name].said, said))
             break

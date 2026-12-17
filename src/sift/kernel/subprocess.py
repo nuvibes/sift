@@ -844,6 +844,22 @@ async def _kill(process: subprocess.Popen[bytes] | asyncio.subprocess.Process) -
         await process.wait()
 
 
+async def keep(
+    argv: list[str], *, priority: Priority = Priority.BACKGROUND
+) -> subprocess.Popen[bytes]:
+    """Start a tool that is fed on its input and read on its output for as long as it is wanted,
+    confined and in its own job like any other; `SubprocessError` if it cannot start."""
+    return await _spawn(argv, priority, stdin=True, stdout=True)
+
+
+async def end(process: subprocess.Popen[bytes]) -> None:
+    """Kill a tool started by `keep`, reap it, and close its job. Its pipes are the caller's."""
+    try:
+        await _kill(process)
+    finally:
+        _release(process)
+
+
 def _popen_of(process: asyncio.subprocess.Process) -> subprocess.Popen[bytes] | None:
     """The `Popen` behind a loop-launched tool, which a job is made from, or None."""
     transport = getattr(process, "_transport", None)
@@ -946,7 +962,9 @@ __all__ = [
     "background_memory_limit",
     "background_rate",
     "creation_flags",
+    "end",
     "hold_background",
+    "keep",
     "launch_prefix",
     "lower_disk_and_memory",
     "memory_limit_for",

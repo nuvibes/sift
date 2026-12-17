@@ -200,6 +200,8 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
             two.set()
 
     pinger = SimpleNamespace(owner=SimpleNamespace(ping_seconds=0.001), landing_now=lambda: busy[0])
+    pinger.ping_frame = lambda: _Live.ping_frame(pinger)
+    pinger.receiving_half = lambda: None
     task = asyncio.create_task(_Live.ping(pinger, SimpleNamespace(send=send)))  # type: ignore[arg-type]
     await asyncio.wait_for(two.wait(), 5)
     task.cancel()
@@ -224,9 +226,36 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
     async def end(*_args: object, **_kwargs: object) -> None:
         calls.append("end")
 
-    listener = SimpleNamespace(watchdog=dog, end=end)
+    listener = SimpleNamespace(watchdog=dog, end=end, heard_added=lambda _said: None)
     await _Live.listen(listener, SimpleNamespace(read=read))  # type: ignore[arg-type]
     assert calls == ["pinged", "busy", "pinged", "end"]
+
+
+@pytest.mark.unit
+async def test_a_receiving_side_says_how_many_it_has_added_and_the_sender_keeps_it() -> None:
+    """Every ping from a side that receives carries its count of files added; the sending side
+    keeps the highest count it heard within what was wanted, and passes over anything else."""
+    from sift.slices.swap.live import _Live
+
+    receiving = SimpleNamespace(diff=object(), done_files={0, 1, 2})
+    side = SimpleNamespace(landing_now=lambda: False, receiving_half=lambda: receiving)
+    assert _Live.ping_frame(side) == {"ping": 1, "added": 3}
+    receiving.diff = None
+    assert _Live.ping_frame(side) == {"ping": 1}
+    side.receiving_half = lambda: None
+    assert _Live.ping_frame(side) == {"ping": 1}
+
+    sending = SimpleNamespace(wanted=["a", "b", "c", "d"], peer_added=None)
+    told = SimpleNamespace(sending_half=lambda: sending)
+    for said in ("3", True, -1, 5, None, 2.0):
+        _Live.heard_added(told, said)
+        assert sending.peer_added is None, said
+    _Live.heard_added(told, 2)
+    _Live.heard_added(told, 1)
+    assert sending.peer_added == 2
+    _Live.heard_added(told, 4)
+    assert sending.peer_added == 4
+    _Live.heard_added(SimpleNamespace(sending_half=lambda: None), 1)
 
 
 @pytest.mark.unit

@@ -44,9 +44,11 @@
 		/** Send, Receive or Exchange: under the last two, what is taken from them lands in a
 		 *  folder chosen here. */
 		way?: SwapWay;
+		/** Swap again: the one device that may join. */
+		forDevice?: string | null;
 	}
 
-	let { chosen, onstarted, way = 'send' }: Props = $props();
+	let { chosen, onstarted, way = 'send', forDevice = null }: Props = $props();
 	const both = $derived(way === 'exchange');
 	const receives = $derived(way === 'receive');
 	const takes = $derived(way !== 'send');
@@ -98,7 +100,9 @@
 		problem = null;
 		folderProblem = undefined;
 		try {
-			onstarted(await startSwap(chosen, tunnelId, shareBoxes, takes ? folderId : null, way));
+			onstarted(
+				await startSwap(chosen, tunnelId, shareBoxes, takes ? folderId : null, way, forDevice)
+			);
 		} catch (error) {
 			const words =
 				error instanceof ApiError ? (error.detail ?? error.message) : `The ${noun} couldn't start.`;

@@ -29,6 +29,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			/* Sift's own noun for the thing, which the vocabulary gate insists on. */
 			{ id: 'sites', label: 'Sites and Tunnels', icon: 'public', admin: true },
 			{ id: 'downloads', label: 'Downloads', icon: 'download', admin: true },
+			{ id: 'swaps', label: 'Swaps', icon: 'swap_horiz', admin: true },
 			/* Compression is here: two doors for two questions asked in the same breath would be
 			   one too many. */
 			{ id: 'editing', label: 'Editing', icon: 'content_cut', admin: true },
@@ -194,7 +195,10 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	'stash-boxes.music-test': { section: 'music', key: 'music.acoustid-test' },
 	/* About's one searchable line, then Updates' About block: both are the version at its top. */
 	/* The device id a swap tells another Sift is drawn on Updates and Info. */
-	'privacy.swaps': { section: 'updates', key: 'updates.device_id' },
+	'privacy.swaps': { section: 'swaps', key: 'swaps.device_id' },
+	'updates.device_id': { section: 'swaps', key: 'swaps.device_id' },
+	'updates.swaps': { section: 'swaps', key: 'swaps.device' },
+	'updates.swap_partners': { section: 'swaps', key: 'swaps.partners' },
 	'about.sift': { section: 'updates', key: 'updates.version' },
 	'updates.about': { section: 'updates', key: 'updates.version' }
 };

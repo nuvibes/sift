@@ -988,3 +988,39 @@ async def test_a_feature_run_by_a_step_has_its_sizes_timed_through_the_step(
         assert len(on_card.runs) == len(on_card.steps), "every run came through the step"
     else:
         assert on_card.steps == []
+
+
+async def test_a_run_s_tuning_ends_by_its_deadline_and_says_what_it_left(
+    database: Database,
+) -> None:
+    """Inside the benchmark's clock: a busy device waits only its step's room, never past the
+    stage's end, and what was left is said as not measured; none left at all runs nothing."""
+    clock = Clock()
+    card = Made(clock, BEST_AT_4)
+    until = clock.now + 40.0
+    found = await tuning.tune_all(
+        two_features(card, Made(clock, PROCESSOR)),
+        database,
+        HERE,
+        ("CUDAExecutionProvider",),
+        busy=lambda: True,
+        until=until,
+        clock=clock,
+        sleep=clock.sleep,
+        poll=None,
+    )
+    assert card.runs == [] and clock.now <= until + 1.0
+    assert found[0].said == ("Faces, Smart Search: not measured, other programs were busy.",)
+    late = await tuning.tune_all(
+        two_features(card, Made(clock, PROCESSOR)),
+        database,
+        HERE,
+        ("CUDAExecutionProvider",),
+        busy=lambda: False,
+        until=clock.now - 1.0,
+        clock=clock,
+        sleep=clock.sleep,
+        poll=None,
+    )
+    assert card.runs == []
+    assert late[0].said == ("Faces, Smart Search: not measured, its time ran out.",)

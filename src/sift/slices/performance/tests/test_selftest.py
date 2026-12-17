@@ -20,7 +20,14 @@ import pytest
 
 from sift.kernel.config import Settings
 from sift.kernel.media import FFmpegError
-from sift.slices.performance import rates, selftest, selftest_time, uncached
+from sift.slices.performance import (
+    rates,
+    selftest,
+    selftest_photos,
+    selftest_reads,
+    selftest_time,
+    uncached,
+)
 from sift.slices.performance.budget import Budget
 from sift.slices.performance.selftest import Level, Measurement, recommend
 
@@ -297,42 +304,26 @@ class Clock:
         return self.now
 
 
-def test_the_time_left_is_each_stage_to_come_at_its_length_here_revised_as_each_ends() -> None:
+def test_the_time_left_counts_down_to_the_fixed_end_and_never_climbs() -> None:
+    """The time left is the run's own clock to its fixed end: it falls by what passes, whatever
+    each stage takes, and a run with no end says nothing."""
     clock = Clock()
     budget = Budget(300.0, {"a": 60, "b": 40, "c": 200}, clock=clock)
-    assert selftest_time.seconds_left(budget, {}, kind="whole") == 299.0, "untimed: the run's limit"
-    assert selftest_time.seconds_left(Budget(), {}, kind="whole") is None
-
-    typical = {
-        "whole.a": 40.0,
-        "whole.b": 10.0,
-        "whole.c": 100.0,
-        "first_part.a": 9.0,
-        "whole": 1.0,
+    assert selftest_time.seconds_left(budget) == 300.0
+    assert selftest_time.seconds_left(Budget()) is None
+    said = []
+    for name, took in (("a", 100.0), ("b", 5.0), ("c", 150.0)):
+        budget.stage(name)
+        clock.now += took
+        said.append(selftest_time.seconds_left(budget))
+    assert said == [200.0, 195.0, 45.0]
+    assert selftest_time.stage_lengths(budget, kind="whole") == {
+        "whole.a": 100.0,
+        "whole.b": 5.0,
+        "whole.c": 150.0,
     }
-    assert selftest_time.seconds_left(budget, typical, kind="whole") == 150.0
-    budget.stage("a")
-    clock.now += 30
-    assert selftest_time.seconds_left(budget, typical, kind="whole") == 120.0
-    clock.now += 30  # ten past its length here: nothing more is expected of it
-    assert selftest_time.seconds_left(budget, typical, kind="whole") == 110.0
-    budget.stage("b")
-    clock.now += 5
-    assert selftest_time.seconds_left(budget, typical, kind="whole") == 105.0
-    assert selftest_time.stage_lengths(budget, kind="whole") == {"whole.a": 60.0, "whole.b": 5.0}
-
-    budget.stage("c")
-    clock.now = 1000.0 + 290
-    assert selftest_time.seconds_left(budget, typical, kind="whole") == 0.0
-    assert selftest_time.seconds_left(budget, {"whole.z": 5.0}, kind="whole") == 9.0, (
-        "the end, untimed"
-    )
-    late = Budget(300.0, {"a": 60}, clock=clock)
-    assert selftest_time.seconds_left(late, {"whole.a": 500.0}, kind="whole") == 299.0, (
-        "never past it"
-    )
-    gone = Budget(300.0, {"a": 60, "b": 40}, clock=clock)
-    assert selftest_time.seconds_left(gone, {"whole.b": 30.0}, kind="whole") == 30.0, "a never kept"
+    clock.now += 500
+    assert selftest_time.seconds_left(budget) == 0.0, "never below none"
 
 
 def test_every_recommendation_names_a_setting_that_exists() -> None:
@@ -683,7 +674,7 @@ async def test_a_storage_with_too_few_large_files_says_so() -> None:
     assert curve.failed is not None and curve.levels == ()
 
 
-def test_the_sample_takes_the_largest_files_within_a_bounded_walk(tmp_path: Path) -> None:
+def test_the_sample_takes_files_worth_seeking_into_within_a_bounded_walk(tmp_path: Path) -> None:
     small = tmp_path / "small.bin"
     small.write_bytes(b"x" * 1024)
     big = tmp_path / "deep" / "big.bin"
@@ -704,7 +695,7 @@ def test_the_sample_walk_stops_at_its_limit_and_steps_over_what_it_cannot_read(
     for name in ("a.bin", "b.bin", "c.bin"):
         (tmp_path / name).write_bytes(b"x" * (selftest.SAMPLE_FLOOR_BYTES + 1))
     monkeypatch.setattr(selftest, "SAMPLE_WALK_LIMIT", 2)
-    assert len(selftest.sample_files([tmp_path])) == 1, "the limit counts entries looked at"
+    assert len(selftest.sample_files([tmp_path])) == 2, "the limit counts entries looked at"
 
     monkeypatch.setattr(selftest, "SAMPLE_WALK_LIMIT", 4000)
     real_scandir = os.scandir
@@ -1183,7 +1174,10 @@ async def test_small_files_with_no_time_left_are_not_read() -> None:
         raise AssertionError("read past the deadline")
 
     one = selftest.StorageToMeasure(storage="s", label="x", remote=True, roots=(Path("."),))
-    assert await selftest._small([Path("p0")], 2, read_level, one, Deadline("small", 0.0)) is None
+    assert (
+        await selftest_photos.small_read([Path("p0")], 2, read_level, one, Deadline("small", 0.0))
+        is None
+    )
 
 
 def test_a_storage_never_measured_has_no_ceiling() -> None:
@@ -1237,10 +1231,14 @@ class Shaped:
         self.behind = behind
         self.batch: list[int] = []
         self.widths: list[int] = []
+        self.frames: list[int] = []
         self.lag = 0.0
         self.busy = iter(busy_from)
 
-    async def encode(self, _s: Path, _i: Path, index: int, _st: Settings, _t: int) -> bool:
+    async def encode(
+        self, _s: Path, _i: Path, index: int, _st: Settings, _t: int, frames: int = 0
+    ) -> bool:
+        """A batch of `frames` each: the time a whole clip would take, in proportion."""
         import asyncio
 
         self.batch.append(index)
@@ -1250,7 +1248,9 @@ class Shaped:
         width = len(self.batch)
         self.batch.clear()
         self.widths.append(width)
-        self.clock.now += width / self.rate(width)
+        self.frames.append(frames)
+        part = frames / selftest.CLIP_FRAMES if frames else 1.0
+        self.clock.now += width / self.rate(width) * part
         if self.behind(width):
             self.lag += 1.0
         return True
@@ -1295,7 +1295,6 @@ def test_the_planned_widths_are_the_ones_this_machine_can_reach() -> None:
     assert selftest.planned_levels(4) == (1, 2, 4)
     assert selftest.planned_levels(1) == (1,)
     assert selftest_time.planned_rounds(24) == 7
-    assert selftest_time.planned_rounds(24, with_midpoint=False) == 4, "a first part's widths"
     assert selftest_time.planned_rounds(2) == 2
 
 
@@ -1563,3 +1562,232 @@ def test_the_places_of_one_file_never_repeat_from_one_salt_to_the_next() -> None
     size = 200 << 20
     seen = [tuple(selftest._places(size, salt)) for salt in range(500)]
     assert len(set(seen)) == len(seen)
+
+
+def test_an_encode_batch_is_sized_in_frames_to_last_about_a_unit_here() -> None:
+    """The first batch takes a fixed few frames; each after is sized from what a frame took at
+    that width, or at the nearest narrower one with the extra encodes sharing the cores, and kept
+    between the fewest and a whole clip."""
+    run = selftest._EncodeRun(
+        run_one=lambda *_a: None,  # type: ignore[arg-type]
+        source=Path("s"),
+        workspace=Path("w"),
+        settings=None,  # type: ignore[arg-type]
+        readings=None,  # type: ignore[arg-type]
+        clock=lambda: 0.0,
+        cores=8,
+        say=lambda _m: None,
+    )
+    assert run.frames_for(1) == selftest.ENCODE_FIRST_FRAMES
+    run.frame_seconds[1] = 0.01
+    assert run.frames_for(1) == round(selftest.ENCODE_UNIT_SECONDS / 0.01)
+    shared = 0.01 * 16 * selftest.THREADS_PER_ENCODE / 8
+    assert run.frames_for(16) == round(selftest.ENCODE_UNIT_SECONDS / shared)
+    run.frame_seconds[1] = 10.0
+    assert run.frames_for(1) == selftest.ENCODE_FEWEST_FRAMES
+    run.frame_seconds[1] = 1e-6
+    assert run.frames_for(1) == selftest.CLIP_FRAMES
+
+
+async def test_a_slow_device_reads_the_same_widths_on_short_batches(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A device twenty times slower: every batch is a few frames, not a whole clip, so a reading
+    lasts about the same time here as on a fast one, and the choice holds."""
+    shaped = Shaped(lambda width: SHAPES["peaks at 4"](width)[0] / 20)
+    measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4, 8))
+    assert measured.chosen == 4 and measured.sure, measured.why
+    assert shaped.frames[0] == selftest.ENCODE_FIRST_FRAMES
+    assert all(0 < one < selftest.CLIP_FRAMES for one in shaped.frames)
+
+
+def test_only_a_local_drive_measured_worse_wider_is_capped() -> None:
+    """A spinning disk reads less with four readers than with two: capped at two. A drive that
+    only stops gaining is not capped, and a share's number is the share's own rule."""
+
+    def drive(*speeds: float, key: str = "D:\\", remote: bool = False) -> selftest.StorageCurve:
+        levels = tuple(a_storage_level(at, mb) for at, mb in zip((1, 2, 4), speeds, strict=True))
+        return selftest.StorageCurve(storage=key, label=key, remote=remote, levels=levels)
+
+    spinning = drive(90, 120, 60)
+    flat = drive(900, 1000, 1000, key="E:\\")
+    share = drive(40, 60, 30, key="\\\\nas\\a\\", remote=True)
+    assert spinning.worse_wider and not flat.worse_wider
+    kept = rates.MachineRates(
+        profile="p",
+        measured_at=1,
+        decode_fps=None,
+        seek_seconds=None,
+        measurement=Measurement(cores=8, storages=(spinning, flat, share)),
+    )
+    assert kept.local_limits() == {"D:\\": 2}
+
+
+def test_the_card_reads_no_wider_than_this_device_has_threads() -> None:
+    from sift.slices.performance import measure_encoder
+
+    assert measure_encoder.planned_previews(16, (1, 2, 4, 8)) == (1, 2, 4, 8)
+    assert measure_encoder.planned_previews(4, (1, 2, 4, 8)) == (1, 2, 4)
+    assert measure_encoder.planned_previews(0, (2, 4)) == (2,), "never none"
+
+
+# --- the sample mirrors the library -------------------------------------------------------------
+
+
+def _seen(name: str, size: int, folder: str = "f") -> selftest_reads.Seen:
+
+    return selftest_reads.Seen(Path(folder) / name, size, Path(name).suffix, folder)
+
+
+def test_a_lopsided_folder_gives_no_lopsided_sample(tmp_path: Path) -> None:
+    """A folder of five hundred phone photos beside a few folders of PNG, WebP and HEIC: the walk
+    takes a bounded part of any one folder, and the sample holds every format, from every folder."""
+
+    dump = tmp_path / "phone"
+    dump.mkdir()
+    for index in range(500):
+        (dump / f"IMG_{index:04d}.jpg").write_bytes(b"x" * 900)
+    for folder, suffix in (("art", ".png"), ("web", ".webp"), ("iphone", ".heic")):
+        (tmp_path / folder).mkdir()
+        for index in range(12):
+            (tmp_path / folder / f"{index}{suffix}").write_bytes(b"x" * (300 + 40 * index))
+    seen, looked = selftest_reads.walk_folders([tmp_path], per_folder=40)
+    assert looked <= 4 + 40 + 3 * 12
+    sample = selftest_reads.mirrored(seen, 16)
+    suffixes = [path.suffix for path in sample]
+    assert {".jpg", ".png", ".webp", ".heic"} <= set(suffixes)
+    assert suffixes.count(".jpg") <= len(sample) // 2, suffixes
+    assert len({path.parent.name for path in sample}) == 4
+
+
+def test_the_sample_keeps_the_library_s_mix_and_sizes_in_their_shares() -> None:
+
+    files = [_seen(f"a{n}.jpg", 3_000_000, f"y{n % 5}") for n in range(60)]
+    files += [_seen(f"b{n}.jpg", 200_000, f"y{n % 5}") for n in range(20)]
+    files += [_seen(f"c{n}.png", 3_000_000) for n in range(15)]
+    files += [_seen(f"d{n}.heic", 2_000_000) for n in range(5)]
+    sample = selftest_reads.mirrored(files, 20)
+    assert len(sample) == 20 and len(set(sample)) == 20
+    big = [path for path in sample if path.name.startswith("a")]
+    small = [path for path in sample if path.name.startswith("b")]
+    assert len(big) > len(small) >= 3, "each size in its share, not one size"
+    assert sum(path.suffix == ".png" for path in sample) >= 2
+    assert any(path.suffix == ".heic" for path in sample)
+    folders = [path.parent.name for path in big]
+    assert len(set(folders)) == 5, "from every folder"
+    assert (
+        max(folders.count(name) for name in set(folders))
+        - min(folders.count(name) for name in set(folders))
+        <= 1
+    ), "taken from each folder in turn"
+    assert selftest_reads.mirrored(files[:3], 10) == selftest_reads.mirrored(files[:3], 3)
+    assert selftest_reads.mirrored([], 5) == []
+
+
+def test_more_kinds_than_room_takes_the_commonest_kinds() -> None:
+
+    files = [
+        _seen(f"{n}.{kind}", 1000)
+        for kind, n_of in (("jpg", 9), ("png", 5), ("gif", 1))
+        for n in range(n_of)
+    ]
+    sample = selftest_reads.mirrored(files, 2)
+    assert sorted(path.suffix for path in sample) == [".jpg", ".png"]
+
+
+def test_the_walk_stops_on_its_time_on_a_slow_share(tmp_path: Path) -> None:
+
+    for folder in range(5):
+        (tmp_path / str(folder)).mkdir()
+        (tmp_path / str(folder) / "a.jpg").write_bytes(b"x")
+    ticks = iter(range(100))
+    seen, _ = selftest_reads.walk_folders([tmp_path], seconds=2.5, clock=lambda: next(ticks))
+    assert len(seen) < 5, "a listing past its seconds is not started"
+
+
+# --- photos inside archives ---------------------------------------------------------------------
+
+
+def _zip_of(path: Path, photos: int, *, size: int = 2048) -> Path:
+    import zipfile
+
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as made:
+        for index in range(photos):
+            made.writestr(f"shoot/{index:03d}.jpg", bytes([index % 251]) * size)
+        made.writestr("readme.txt", "x")
+    return path
+
+
+def test_photos_inside_archives_are_sampled_in_their_share_and_read_as_the_passes_read_them(
+    tmp_path: Path,
+) -> None:
+    """Two archives of forty photos beside ten loose ones: about eight in nine of the photos are
+    inside archives, and the sample holds them in that share, from both archives."""
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    for index in range(10):
+        (loose / f"{index}.jpg").write_bytes(b"x" * selftest.SMALL_FLOOR_BYTES)
+    _zip_of(tmp_path / "2019.zip", 40)
+    (tmp_path / "later").mkdir()
+    _zip_of(tmp_path / "later" / "2020.zip", 40)
+
+    walked = selftest.walk_sample([tmp_path], small_wanted=18)
+
+    inside = [one for one in walked.small if isinstance(one, selftest_reads.InArchive)]
+    assert walked.archived_share is not None and 0.85 < walked.archived_share < 0.92
+    assert len(walked.small) == 18 and len(inside) == 16
+    assert {one.archive.name for one in inside} == {"2019.zip", "2020.zip"}
+    assert selftest_reads.read_photo(inside[0], salt=0) == inside[0].size == 2048
+
+
+def test_no_archive_leaves_the_photos_as_they_were_and_says_nothing(tmp_path: Path) -> None:
+    for index in range(4):
+        (tmp_path / f"{index}.jpg").write_bytes(b"x" * selftest.SMALL_FLOOR_BYTES)
+    walked = selftest.walk_sample([tmp_path], small_wanted=3)
+    assert walked.archived_share is None and len(walked.small) == 3
+    curve = selftest.StorageCurve(storage="D:\\", label="D", remote=False)
+    assert curve.archives_said() == []
+
+
+def test_an_archive_sift_refuses_is_passed_over_and_a_broken_pull_is_a_failed_read(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "broken.zip").write_bytes(b"not a zip at all")
+    good = _zip_of(tmp_path / "good.zip", 3)
+    loose, inside, each = selftest_reads.photos_in_archives(
+        [
+            selftest_reads.Seen(tmp_path / "broken.zip", 16, ".zip", str(tmp_path)),
+            selftest_reads.Seen(good, good.stat().st_size, ".zip", str(tmp_path)),
+        ]
+    )
+    assert each == 3 and len(loose) == 3 and len(inside) == 3
+    missing = selftest_reads.InArchive(good, "shoot/none.jpg", 10)
+    with pytest.raises(OSError):
+        selftest_reads.read_photo(missing, salt=0)
+
+
+async def test_the_chosen_readers_are_checked_on_photos_inside_archives(tmp_path: Path) -> None:
+    """Half the archived photos at the chosen width and half at half of it; the result says
+    whether the chosen number serves them too."""
+    from sift.slices.performance.budget import Deadline
+
+    read: list[tuple[int, int]] = []
+
+    async def run_level(files: list[object], *, at_once: int, **_: object) -> selftest.StorageLevel:
+        read.append((len(files), at_once))
+        seconds = 1.0 if at_once == 8 else 2.0
+        return selftest.StorageLevel(
+            at_once=at_once, seconds=seconds, bytes_read=1, seeks=len(files)
+        )
+
+    photos = [selftest_reads.InArchive(tmp_path / "a.zip", f"{n}.jpg", 1) for n in range(10)]
+    held = await selftest_photos.archives_hold(photos, 8, run_level, Deadline("storage", 1e9))
+    assert read == [(5, 8), (5, 4)]
+    assert held == (8, 5.0, 4, 2.5)
+    curve = selftest.StorageCurve(
+        storage="\\\\nas\\photos\\", label="NAS", remote=True, archived_share=0.61, archives_at=held
+    )
+    said = curve.archives_said()
+    assert "61%" in said[0] and said[1].endswith("so 8 serves them too.")
+    worse = replace(curve, archives_at=(8, 2.0, 4, 3.0))
+    assert "would do better with fewer" in worse.archives_said()[1]

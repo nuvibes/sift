@@ -13,6 +13,7 @@ from sift.kernel.jobs.queue_settle import PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
 from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 from sift.kernel.jobs.switchboard import QuietHold
 from sift.kernel.jobs.tuning import WAITED_ON_PRIORITY
+from sift.kernel.lanes import full_storages
 from sift.kernel.log import get_logger
 
 log = get_logger("sift.kernel.jobs.queue")
@@ -33,7 +34,20 @@ SELECT EXISTS (SELECT 1 FROM jobs
 # Then the read (the scan family: a file's first step) up to its cap, so files keep arriving, and
 # every other worker on the oldest work: no kind waits while another runs. Held products are read
 # row by row.
+# A row that gave way on its storage (`storage`, `lanes.GaveWay`) is outside the heads: while that
+# storage's lane is full (`:full`) its rows are passed over without being read, and once it has a
+# place they are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order as the
+# rest. The storages are found by a seek each (`gave_way`), never a read of their rows.
 _CLAIM = """
+WITH RECURSIVE gave_way(storage) AS (
+     SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
+      WHERE state = 'queued' AND storage IS NOT NULL
+     UNION ALL
+     SELECT (SELECT MIN(later.storage) FROM jobs AS later INDEXED BY ix_jobs_given_way
+              WHERE later.state = 'queued' AND later.storage IS NOT NULL
+                AND later.storage > gave_way.storage)
+       FROM gave_way WHERE gave_way.storage IS NOT NULL
+)
 UPDATE jobs
    SET state = 'running',
        claimed_by = :worker,
@@ -49,6 +63,7 @@ UPDATE jobs
         WHERE id IN (
               SELECT (SELECT head.id FROM jobs AS head INDEXED BY ix_jobs_claim_heads
                        WHERE head.state = 'queued' AND head.run_after IS NULL
+                         AND head.storage IS NULL
                          AND head.type = kind.type AND head.timing IS kind.timing
                          AND (:products IS NULL
                               OR NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products'))
@@ -66,8 +81,32 @@ UPDATE jobs
                                    OR (kind.timing IS NULL
                                        AND kind.type IN (SELECT value FROM json_each(:quiet))))
               UNION ALL
+              SELECT (SELECT gave.id FROM jobs AS gave INDEXED BY ix_jobs_given_way
+                       WHERE gave.state = 'queued' AND gave.storage = lane.storage
+                         AND gave.type = kind.type AND gave.timing IS kind.timing
+                         AND gave.run_after IS NULL
+                         AND (:products IS NULL
+                              OR NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products'))
+                              OR EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products') AS made
+                                          WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
+                       ORDER BY gave.priority, gave.id
+                       LIMIT 1)
+                FROM gave_way AS lane,
+                     (SELECT tally.type AS type, timing.value AS timing
+                        FROM job_tallies AS tally,
+                             (SELECT NULL AS value UNION ALL SELECT 'now' UNION ALL SELECT 'quiet')
+                             AS timing
+                       WHERE tally.state = 'queued' AND tally.n > 0
+                         AND tally.type NOT IN (SELECT value FROM json_each(:capped))) AS kind
+               WHERE lane.storage IS NOT NULL
+                 AND lane.storage NOT IN (SELECT value FROM json_each(:full))
+                 AND (:open OR NOT (kind.timing IS 'quiet'
+                                    OR (kind.timing IS NULL
+                                        AND kind.type IN (SELECT value FROM json_each(:quiet)))))
+              UNION ALL
               SELECT due.id FROM jobs AS due INDEXED BY ix_jobs_queued_later
                WHERE due.state = 'queued' AND due.run_after IS NOT NULL AND due.run_after <= :now
+                 AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full)))
                  AND due.type NOT IN (SELECT value FROM json_each(:capped))
                  AND (:open OR NOT (COALESCE(due.timing, '') = 'quiet'
                                     OR (due.timing IS NULL
@@ -80,6 +119,8 @@ UPDATE jobs
               SELECT (SELECT asked.id FROM jobs AS asked INDEXED BY ix_jobs_by_type
                        WHERE asked.state = 'queued' AND asked.run_after IS NULL
                          AND asked.type = beside.value
+                         AND (asked.storage IS NULL
+                              OR asked.storage NOT IN (SELECT value FROM json_each(:full)))
                          AND (json_type(asked.payload, '$.paths') IS NOT NULL
                               OR json_type(asked.payload, '$.folder_id') IS NOT NULL)
                          AND (:open OR NOT (COALESCE(asked.timing, '') = 'quiet'
@@ -104,9 +145,11 @@ def claim_parameters(
     quiet: tuple[bool, str],
     products: str | None,
     beside: Collection[str] = (),
+    full: Collection[str] = (),
 ) -> dict[str, object]:
     """`_CLAIM`'s parameters: the types at their cap, quiet hours (open, types), the held products,
-    and the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`)."""
+    the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), and the storages
+    whose lane is full (`lanes.full_storages`)."""
     from sift.kernel.jobs.worker_pool import registered_families
 
     reading = sorted(
@@ -121,6 +164,7 @@ def claim_parameters(
         "quiet": quiet[1],
         "products": products,
         "beside": json.dumps(sorted(beside)),
+        "full": json.dumps(sorted(full)),
     }
 
 
@@ -315,7 +359,9 @@ class Claiming(SwitchboardReads):
             rows = list(
                 await connection.execute_fetchall(
                     _CLAIM,
-                    claim_parameters(worker_id, now, at_capacity, hold, products, beside),
+                    claim_parameters(
+                        worker_id, now, at_capacity, hold, products, beside, full_storages()
+                    ),
                 )
             )
 

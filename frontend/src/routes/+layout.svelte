@@ -22,6 +22,7 @@
 	import DamagedLibraryBanner from '$lib/components/shell/DamagedLibraryBanner.svelte';
 	import StaleBuildBanner from '$lib/components/shell/StaleBuildBanner.svelte';
 	import UpdateBanner from '$lib/components/shell/UpdateBanner.svelte';
+	import SigningReminder from '$lib/components/shell/SigningReminder.svelte';
 	import UnlockBanner from '$lib/components/shell/UnlockBanner.svelte';
 	import LockTriggers from '$lib/components/vault/LockTriggers.svelte';
 	import PinPrompt from '$lib/components/vault/PinPrompt.svelte';
@@ -521,6 +522,7 @@
 				<StaleBuildBanner />
 				<UnlockBanner />
 				<UpdateBanner />
+				<SigningReminder />
 				<!-- The shell's own scroll, for the screens that do NOT lay themselves out, through the
 				     region the rest of the app uses. -->
 				<main class:full-bleed={fullBleed}>

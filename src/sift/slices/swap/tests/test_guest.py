@@ -9,7 +9,7 @@ import os
 import threading
 from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from blake3 import blake3
@@ -19,9 +19,10 @@ import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.db import Database
 from sift.slices.swap import guest as guest_side
-from sift.slices.swap import handshake, transfer
+from sift.slices.swap import handshake, receipt, transfer
 from sift.slices.swap import receiving as receiving_side
 from sift.slices.swap import session as swap
+from sift.slices.swap import token as token_module
 from sift.slices.swap.handshake import HostJoining
 from sift.slices.swap.models import Diff
 from sift.slices.swap.session import (
@@ -32,6 +33,7 @@ from sift.slices.swap.session import (
 from sift.slices.swap.tests.test_session import (
     _ADDRESS,
     _HOST_SESSION,
+    _MASTER,
     _PORT,
     VIEWER,
     WITHIN,
@@ -467,7 +469,7 @@ async def test_a_file_that_will_not_land_is_counted_failed_and_the_swap_finishes
     tmp_path: Path,
 ) -> None:
     async def refuse(session: Any, received: Any, *, ctx: Any) -> None:
-        raise RuntimeError("the library's disk is full")
+        raise RuntimeError("the library would not take it")
 
     data = b"a small file"
     async with _guest_rig(tmp_path, {"a": data}, land=refuse) as rig:
@@ -487,17 +489,72 @@ async def test_a_file_that_will_not_land_is_counted_failed_and_the_swap_finishes
 
 @pytest.mark.integration
 @_needs_psk
-async def test_an_end_while_a_file_lands_stops_the_landing_and_removes_what_was_staged(
+async def test_a_full_disk_while_landing_keeps_the_file_staged_and_ends_the_swap(
     tmp_path: Path,
 ) -> None:
-    landing = asyncio.Event()
+    """Not the file's fault: it stays staged with its manifest for a later swap, nothing more is
+    added, and the swap ends as a full disk instead of counting the file failed."""
 
-    async def forever(session: Any, received: Any, *, ctx: Any) -> None:
-        landing.set()
-        await asyncio.Event().wait()
+    async def full(session: Any, received: Any, *, ctx: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
 
     data = b"a small file"
-    async with _guest_rig(tmp_path, {"a": data}, land=forever) as rig:
+    async with _guest_rig(tmp_path, {"a": data}, land=full) as rig:
+        control = await rig.connected()
+        await rig.offer_to(control)
+        await rig.take(control)
+        live = rig.live
+        stream, _ = await rig.stream()
+
+        await _send_whole(stream, 0, data)
+
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.DISK_FULL)
+        assert (live.done_files, live.failed_files) == (set(), set())
+        assert rig.staged("a").exists()
+        assert await rig.sessions.store.manifest(rig.id, "a") is not None
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_an_end_whose_adding_fails_still_ends_and_keeps_its_receipt(
+    tmp_path: Path,
+) -> None:
+    """Whatever goes wrong adding what was received, the end goes on: the row and the receipt
+    are written, and what was not added stays staged."""
+    async with _guest_rig(tmp_path, {"a": b"a small file"}) as rig:
+        control = await rig.connected()
+        await rig.offer_to(control)
+        await rig.take(control)
+
+        async def breaks() -> None:
+            raise RuntimeError("the library went away")
+
+        cast(Any, rig.live).land_the_rest = breaks
+        await rig.sessions.end(rig.id)
+        row = await rig.ended()
+        assert row.end_reason == swap.ENDED_BY_YOU
+        assert await receipt.read(rig.sessions.store.database, rig.id) is not None
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_an_end_while_a_file_lands_waits_for_it_to_be_added_then_ends(
+    tmp_path: Path,
+) -> None:
+    """An end never stops a file between its copy and its lines: the landing goes on to its end,
+    the end waits for it, and only then is the swap ended with the file added."""
+    landing = asyncio.Event()
+    let_on = asyncio.Event()
+    added: list[str] = []
+
+    async def slow(session: Any, received: Any, *, ctx: Any) -> None:
+        landing.set()
+        await let_on.wait()
+        added.append("a")
+
+    data = b"a small file"
+    async with _guest_rig(tmp_path, {"a": data}, land=slow) as rig:
         control = await rig.connected()
         await rig.offer_to(control)
         await rig.take(control)
@@ -509,12 +566,128 @@ async def test_an_end_while_a_file_lands_stops_the_landing_and_removes_what_was_
         stream.close()
         await _until(live.streams[number].done)
 
-        await rig.sessions.end(rig.id)
+        ending = asyncio.create_task(rig.sessions.end(rig.id))
+        await _until(lambda: live.ending)
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.live, "not ended while a file is landing"
+        let_on.set()
+        await ending
 
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("ended", swap.ENDED_BY_YOU)
+        assert added == ["a"] and live.done_files == {0}
         assert not rig.staged("a").exists()
         assert await rig.sessions.store.manifest(rig.id, "a") is None
+
+
+@pytest.mark.integration
+@_needs_psk
+@pytest.mark.parametrize("stopping", [False, True])
+async def test_an_end_adds_every_file_received_whole_and_only_a_stop_leaves_them_staged(
+    tmp_path: Path, stopping: bool
+) -> None:
+    """Two files received whole, one landing and one waiting its turn, when End is pressed: the
+    end adds both before the receipt, which keeps nothing back. At a stop of Sift only the one
+    already landing is finished; the other stays staged with its manifest for a later swap."""
+    landing = asyncio.Event()
+    let_on = asyncio.Event()
+    added: list[str] = []
+
+    async def slow(session: Any, received: Any, *, ctx: Any) -> None:
+        landing.set()
+        await let_on.wait()
+        added.append(received.key)
+
+    files = {"a": b"the first file", "b": b"the second file"}
+    async with _guest_rig(tmp_path, files, land=slow) as rig:
+        control = await rig.connected()
+        await rig.offer_to(control)
+        await rig.take(control)
+        live = rig.live
+        if stopping:
+            cast(Any, live.context).called_off = lambda: True
+        stream, number = await rig.stream()
+        await _send_whole(stream, 0, files["a"])
+        await asyncio.wait_for(landing.wait(), 5)
+        await _send_whole(stream, 1, files["b"])
+        await _until(lambda: live.verified == {0, 1})
+        stream.close()
+        await _until(live.streams[number].done)
+
+        ending = asyncio.create_task(rig.sessions.end(rig.id))
+        await _until(lambda: live.ending)
+        let_on.set()
+        await ending
+        await rig.ended()
+
+        kept = await receipt.read(rig.sessions.store.database, rig.id)
+        assert kept is not None
+        if stopping:
+            assert added == ["a"]
+            assert rig.staged("b").exists()
+            assert await rig.sessions.store.manifest(rig.id, "b") is not None
+            assert kept.body["not_kept"] == 1
+        else:
+            assert sorted(added) == ["a", "b"] and live.done_files == {0, 1}
+            assert not rig.staged("b").exists()
+            assert kept.body["not_kept"] == 0
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
+    tmp_path: Path,
+) -> None:
+    """The host answers and refuses the token's key (a token of a swap it ended, or of another
+    one): the guest says their Sift didn't take it, not that the connection was lost. Pasted
+    again, a token this device already joined with is refused before anything is dialled."""
+    async with _guest_rig(tmp_path, run=False) as rig:
+        rig.lock_with[0] = os.urandom(32)
+        rig.task = asyncio.create_task(rig.sessions.run(rig.context))  # type: ignore[arg-type]
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", handshake.NOT_TAKEN)
+        assert "token their screen shows now" in handshake.FAILED_WORDS[handshake.NOT_TAKEN]
+        made = token_module.mint(
+            _ADDRESS, _PORT, rig.host.id, rig.sessions.now(), secret=rig.secret
+        )
+        with pytest.raises(swap.SwapRefused, match="that swap has ended") as refused:
+            await rig.sessions.join(
+                viewer_id=VIEWER, token_text=made.text, dest_folder_id="folder", master_key=_MASTER
+            )
+        assert refused.value.field == handshake.PASTED_FIELD
+        # Another token from the same host is a new swap, and joins as any does.
+        other = token_module.mint(_ADDRESS, _PORT, rig.host.id, rig.sessions.now())
+        assert await rig.sessions.join(
+            viewer_id=VIEWER, token_text=other.text, dest_folder_id="folder", master_key=_MASTER
+        )
+
+
+@pytest.mark.unit
+async def test_a_landing_is_never_split_by_a_cancel() -> None:
+    """The task awaiting a landing is cancelled half-way: the landing runs to its end (the file
+    and its lines are one unit), and only then is the cancel raised."""
+    from sift.slices.swap.receiving import _whole
+
+    started = asyncio.Event()
+    let_on = asyncio.Event()
+    finished: list[str] = []
+
+    async def land() -> str:
+        started.set()
+        await let_on.wait()
+        finished.append("lines written")
+        return "landed"
+
+    waiting = asyncio.create_task(_whole(land()))
+    await asyncio.wait_for(started.wait(), 5)
+    waiting.cancel()
+    await asyncio.sleep(0)
+    assert not waiting.done(), "the cancel waits for the landing"
+    let_on.set()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    assert finished == ["lines written"]
+    assert await _whole(asyncio.sleep(0, "fine")) == "fine"
 
 
 @pytest.mark.integration
@@ -1129,3 +1302,23 @@ async def test_a_host_that_only_pings_is_let_go_but_never_while_this_side_decide
         await rig.matched()
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("failed", swap.LOST)
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_guest_a_swap_was_not_for_hears_only_that_its_token_was_not_taken(
+    tmp_path: Path,
+) -> None:
+    """A swap started for another device refuses this guest after its signature: the guest ends
+    as for any token not taken, with nothing joined and no code to show."""
+    async with _guest_rig(tmp_path) as rig:
+        conn = await rig.conn()
+        joining = HostJoining(rig.host, rig.secret, {}, _HOST_SESSION)
+        opening = await conn.read(WITHIN)
+        assert isinstance(opening, dict)
+        await conn.send(joining.answer(opening))
+        assert isinstance(await conn.read(WITHIN), dict)
+        await conn.send({"refused": handshake.NOT_TAKEN})
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", handshake.NOT_TAKEN)
+        assert rig.session_key == []

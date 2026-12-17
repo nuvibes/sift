@@ -148,11 +148,21 @@ describe('the resolver behind every settings address', () => {
 		expect(settledSection(REGISTRY_HOME.Importing)).toBe('tasks');
 	});
 
-	it('lands the device id, which left Privacy, on Updates and Info', () => {
+	it('lands the device id, which left Privacy and then Updates, on Swaps', () => {
 		expect(resolveAddress('privacy', 'privacy.swaps')).toEqual({
-			section: 'updates',
-			key: 'updates.device_id'
+			section: 'swaps',
+			key: 'swaps.device_id'
 		});
+		expect(resolveAddress('updates', 'updates.device_id')).toEqual({
+			section: 'swaps',
+			key: 'swaps.device_id'
+		});
+		expect(resolveAddress('updates', 'updates.swap_partners')).toEqual({
+			section: 'swaps',
+			key: 'swaps.partners'
+		});
+		// Hand-drawn: no server setting is filed under Swaps, so the registry names no home there.
+		expect(REGISTRY_HOME.Swaps).toBeUndefined();
 	});
 
 	it('follows a ROW that moved off a section that still exists', () => {
@@ -189,7 +199,15 @@ describe('the sections and their groups', () => {
 		).toEqual([
 			[
 				'Library',
-				['Folders', 'Tasks and Activity', 'Sites and Tunnels', 'Downloads', 'Editing', 'Playback']
+				[
+					'Folders',
+					'Tasks and Activity',
+					'Sites and Tunnels',
+					'Downloads',
+					'Swaps',
+					'Editing',
+					'Playback'
+				]
 			],
 			[
 				'Personal',

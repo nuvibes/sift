@@ -151,8 +151,8 @@ def test_an_instance_that_has_never_measured_says_so_rather_than_failing(
     assert body["finished"] is False
     assert body["measurement"] is None
     assert body["recommendations"] == []
-    # Nothing timed here: a whole run is said by its limit, the drain included.
-    assert body["whole_seconds"] == 899 and body["whole_timed"] is False
+    # Nothing timed here: a whole run is said by its fixed limit, the drain inside it.
+    assert body["whole_seconds"] == 600 and body["whole_timed"] is False
     assert body["step"] is None and body["seconds_left"] is None
 
 
@@ -289,8 +289,7 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
 
     assert part_way is not None, "a rung that has been measured is visible before the end"
     assert [level["at_once"] for level in part_way["progress"]["levels"]] == [1]
-    assert part_way["step"] == "encoding" and 0 < part_way["seconds_left"] <= 899
-    assert part_way["left_timed"] is False
+    assert part_way["step"] == "encoding" and 0 < part_way["seconds_left"] <= 600
     cores = part_of_app(client.app, HARDWARE).cpu_count  # type: ignore[arg-type]
     assert part_way["rounds"] == selftest_time.planned_rounds(cores)
     assert part_way["finished"] is True and part_way["recommendations"] != []

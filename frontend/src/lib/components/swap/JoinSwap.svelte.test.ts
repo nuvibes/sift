@@ -176,6 +176,14 @@ describe('Join a swap', () => {
 		expect(where.querySelector('#swap-tunnel-guest-error')).toBeNull();
 		expect(where.querySelectorAll('[role="alert"]')).toHaveLength(1);
 	});
+
+	it('empties the token box once a swap is joined, so its token is not pasted twice', async () => {
+		const where = await filledIn();
+		expect(where.querySelector('textarea')?.value).toBe('ABCD-EFGH');
+		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(api.joinSwap).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(where.querySelector('textarea')?.value).toBe(''));
+	});
 });
 
 /** The form drawn with a token pasted, a folder and a tunnel chosen: ready to join. */

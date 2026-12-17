@@ -38,6 +38,12 @@ export interface DesktopSettings {
 	keepRunningWhenClosed: boolean;
 	/** Every library this copy has opened, most recently first. */
 	libraries: KnownLibrary[];
+	/** Whether Windows' SMB signing requirement was turned off from Sift on this PC, so only then
+	 *  is somebody reminded to turn it back on. */
+	signingOffFromSift: boolean;
+	/** Whether somebody chose to keep it off, which ends the reminders until it is next turned off
+	 *  from Sift. */
+	signingKeptOff: boolean;
 }
 
 /** One library this copy has opened. */
@@ -57,7 +63,9 @@ export function fresh(): DesktopSettings {
 		browser: null,
 		downloadDir: null,
 		keepRunningWhenClosed: true,
-		libraries: []
+		libraries: [],
+		signingOffFromSift: false,
+		signingKeptOff: false
 	};
 }
 
@@ -94,6 +102,8 @@ export function load(): DesktopSettings {
 			keepRunningWhenClosed: parsed.keepRunningWhenClosed !== false,
 			/* Trust nothing, as for `servers`: each entry names two folders a backend starts on. */
 			libraries: Array.isArray(parsed.libraries) ? parsed.libraries.filter(isLibrary) : [],
+			signingOffFromSift: parsed.signingOffFromSift === true,
+			signingKeptOff: parsed.signingKeptOff === true,
 			version: 1
 		};
 	} catch {

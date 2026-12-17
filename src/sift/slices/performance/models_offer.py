@@ -82,11 +82,14 @@ def nothing_installed(settings: Settings) -> bool:
     return not any(offer.any_installed(settings) for offer in offers())
 
 
+def still_to_download(offer: Offer, settings: Settings) -> int:
+    """What one feature's part still downloads: its files not yet here, as they travel."""
+    return sum(one.archive_bytes or one.size_bytes for one in offer.missing(settings))
+
+
 def missing_bytes(settings: Settings, gpu: Gpu | None) -> int:
-    """What the press would still download."""
-    models = sum(
-        one.archive_bytes or one.size_bytes for offer in offers() for one in offer.missing(settings)
-    )
+    """What the press would still download: each feature's `still_to_download` and the GPU's."""
+    models = sum(still_to_download(offer, settings) for offer in offers())
     return models + (gpu.download_bytes if gpu is not None and gpu.pinned else 0)
 
 

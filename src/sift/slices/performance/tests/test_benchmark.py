@@ -150,7 +150,7 @@ async def test_the_first_folder_on_a_device_never_measured_queues_the_benchmark(
     assert first.run is not None and first.run.state == "waiting"
     job = await job_queue.get(first.run.job_id)
     assert job is not None
-    assert job.payload == {"root_id": "root-1", "scan": True, benchmark.FIRST_PART: True}
+    assert job.payload == {"root_id": "root-1", "scan": True}, "the whole run, not a first part"
     assert job.requested_by == "admin-1", "the run is the press of whoever added the folder"
 
 
@@ -295,8 +295,10 @@ def test_the_first_folder_s_scan_waits_behind_the_benchmark_and_a_second_s_does_
 
     run = idle_app.get("/api/performance/benchmark").json()
     assert run["state"] == "waiting" and run["said"] == benchmark.MEASURING_FIRST
+    test = idle_app.get("/api/performance/self-test").json()
+    assert test["running"] and test["job_id"] == run["job_id"], "what the wait's Skip cancels"
 
-    # Settled (here, stopped from Activity): the first folder's own scan is queued after it.
+    # Skipped (the wait's Skip cancels the job): the first folder's own scan is queued now.
     cancelled = idle_app.post(f"/api/jobs/{run['job_id']}/cancel")
     assert cancelled.status_code == 204, cancelled.text
     assert [one for one in _queued(idle_app) if one[0] == "scan"] == [
@@ -304,8 +306,8 @@ def test_the_first_folder_s_scan_waits_behind_the_benchmark_and_a_second_s_does_
         ("scan", "queued"),
     ]
     stopped = idle_app.get("/api/performance/benchmark").json()
-    assert stopped["state"] == "failed"
-    assert stopped["said"] == benchmark.failed_sentence(benchmark.STOPPED)
+    assert stopped["state"] == "gave_way"
+    assert stopped["said"] == benchmark.SKIPPED
 
 
 def test_a_press_queues_the_run_and_reads_as_going_while_it_waits(idle_app: TestClient) -> None:
@@ -370,8 +372,8 @@ class Measures:
     ) -> list[selftest.Recommendation]:
         return selftest.recommend(measurement, current=current)
 
-    async def run(self, *, first_part: bool = False, since: float | None = None) -> None:
-        self.parts.append(first_part)
+    async def run(self, *, since: float | None = None) -> None:
+        self.parts.append(False)  # every run is the whole one
         self.state.measurement = self.measurement
         self.is_measured = self.measurement is not None and self.measurement.failed is None
 
@@ -1075,9 +1077,9 @@ class Watches(Measures):
         self.queue = queue
         self.seen: list[str | None] = []
 
-    async def run(self, *, first_part: bool = False, since: float | None = None) -> None:
+    async def run(self, *, since: float | None = None) -> None:
         self.seen += [job.note for job in await self.queue.newest_of(BENCHMARK, limit=1)]
-        await super().run(first_part=first_part)
+        await super().run(since=since)
 
 
 async def test_a_press_while_a_first_part_waits_queues_the_whole_run(job_queue: JobQueue) -> None:
@@ -1089,11 +1091,11 @@ async def test_a_press_while_a_first_part_waits_queues_the_whole_run(job_queue: 
 
 
 @pytest.mark.parametrize("suited", [False, True], ids=["set", "already suited"])
-async def test_a_first_part_measures_quickly_and_says_the_full_run_comes_later(
+async def test_a_first_folder_s_run_is_the_whole_one_and_nothing_is_left_for_later(
     temp_db: Database, job_queue: JobQueue, suited: bool
 ) -> None:
     runner = Watches(a_measurement(), job_queue)
-    payload = {"root_id": "root-1", "scan": True, benchmark.FIRST_PART: True}
+    payload = {"root_id": "root-1", "scan": True}
     first, hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
     advice = selftest.recommend(a_measurement(), current={})
     if suited:
@@ -1102,14 +1104,13 @@ async def test_a_first_part_measures_quickly_and_says_the_full_run_comes_later(
 
     await go()
 
-    assert runner.parts == [True] and "first_part" in runner.lengths
+    assert runner.parts == [False] and benchmark.WHOLE_RUN in runner.lengths
     assert runner.seen == [f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"]
-    previews = selftest.GENERATION_LIMIT_KEY
-    changed = sum(one.changes_anything and one.key != previews for one in advice)
-    if not suited:
-        assert await hub.get_app(previews) == 0, "previews wait for the full run's GPU"
+    changed = sum(one.changes_anything for one in advice)
+    for one in advice:
+        assert await hub.get_app(one.key) == one.suggested, "previews too: the run measured them"
     ended = benchmark.AGREED if suited else benchmark.set_sentence(changed)
-    assert first.run is not None and first.run.said == f"{ended} {benchmark.WHOLE_LATER}"
+    assert first.run is not None and first.run.said == ended, "no run is said to come later"
     job = await job_queue.get(first.run.job_id)
     assert job is not None and job.note == first.run.said
 

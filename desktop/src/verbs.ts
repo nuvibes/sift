@@ -70,6 +70,7 @@ import {
 	SET_START_WITH_WINDOWS,
 	SET_TITLE_BAR,
 	SHOW_IN_FOLDER,
+	SHOW_FILE,
 	SET_SHARING,
 	SAVE_LOG_ARCHIVE,
 	SHELL_LOG,
@@ -85,6 +86,8 @@ import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } fro
 import { isHomeNetworkAddress, type Reach } from './origins';
 import { machineName, thisMachine, type LocalMachine } from './machine';
 import { isHomeNetworkHost, isSharePath } from './shares';
+import { registerShowFile } from './showfile';
+import { registerSigning, type SigningMemory } from './signing';
 import type { StartWithWindows } from './startup';
 import { dragAddonFile } from './paths';
 import { applyUpdate, feedAddress, type UpdateOutcome } from './update';
@@ -179,7 +182,8 @@ export const REMOTE_VERBS: ReadonlySet<string> = new Set([
 	FORGET_MODE,
 	SAVE_LOG_ARCHIVE,
 	APPLY_UPDATE,
-	WINDOW_STAGE
+	WINDOW_STAGE,
+	SHOW_FILE
 ]);
 
 /** Every channel the page can be offered, read off `channels.ts` so a new one cannot be missed. */
@@ -300,7 +304,7 @@ function pressed(
 }
 
 /** Whether ANY page, this machine's own included, asks just after a real press here. */
-function pressedHere(event: IpcMainInvokeEvent, what: string): boolean {
+export function pressedHere(event: IpcMainInvokeEvent, what: string): boolean {
 	const ok = takeGesture(event.sender);
 	if (!ok) log.warning(`${what}.refused`, { why: 'no-recent-press' });
 	return ok;
@@ -424,6 +428,8 @@ export interface ShellHooks {
 	libraries?: LibraryBook | null;
 	/* Whether Sift starts at Windows sign-in, as WINDOWS says (startup.ts); null where it cannot. */
 	startup?: StartWithWindows | null;
+	/* Whether SMB signing was turned off from Sift on this PC (signing.ts); null where not kept. */
+	signing?: SigningMemory | null;
 }
 
 /** Wire the verbs up. Called once, after the app is ready. */
@@ -442,9 +448,12 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		stopForUpdate = null,
 		closing = null,
 		libraries = null,
-		startup = null
+		startup = null,
+		signing = null
 	} = hooks;
 
+	registerShowFile(reachOf);
+	if (signing !== null) registerSigning(reachOf, { memory: signing });
 	/* SYNCHRONOUS, the one verb that is: the preload asks while the page loads, before its
 	   scripts run. */
 	ipcMain.on(BRIDGE_VERBS, (event, href: unknown) => {

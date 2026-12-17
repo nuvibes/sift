@@ -125,13 +125,15 @@ async def test_the_guest_manifest_fills_in_and_its_receipt_is_kept(tmp_path: Any
         # The device's earlier swaps are read once a session and kept while it runs.
         assert sessions.said[rig.id] == (0, None)
         assert (await _session_view(sessions, rig.id)).swapped_before == 0
-        await _send_whole(stream, 1, FILES["b"])
+        # The refused file before the last: once every file is resolved the swap ends, and its
+        # screen's facts go with it.
         await _send_whole(stream, 2, FILES["c"])
         await _until(lambda: len(rig_live(rig).refusals) == 1)
         refused = sessions.extras(rig.id)
         assert refused is not None
         assert [(one.title, one.reason) for one in refused.refused] == [("c", "strip")]
         assert refused.refused_count == 1
+        await _send_whole(stream, 1, FILES["b"])
         await rig.ended()
 
         kept = await receipt.read(sessions.store.database, rig.id)

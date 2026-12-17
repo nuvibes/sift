@@ -190,7 +190,11 @@ describe('the Manifest', () => {
 	});
 
 	it('ticks a group off and a file off, into the answer', () => {
-		const choose = { skipped: new SvelteSet<string>(), unticked: new SvelteSet<string>() };
+		const choose = {
+			skipped: new SvelteSet<string>(),
+			unticked: new SvelteSet<string>(),
+			ticked: new SvelteSet<string>()
+		};
 		const at = draw(SwapManifest, { groups: OFFERED, label: 'L', choose });
 		at.querySelector<HTMLElement>('[aria-label="Take Bryn Calloway"]')?.click();
 		flushSync();
@@ -202,6 +206,19 @@ describe('the Manifest', () => {
 		at.querySelector<HTMLElement>('[aria-label="Take a1.mp4"]')?.click();
 		flushSync();
 		expect([...choose.unticked]).toEqual(['a1']);
+		// One that only looks like a file here: unticked until ticked, and its tick takes it.
+		const look = at.querySelector<HTMLElement>('[aria-label="Take a2.mp4"]');
+		expect(look?.getAttribute('aria-checked')).toBe('false');
+		expect(look?.hasAttribute('disabled') || look?.getAttribute('aria-disabled') === 'true').toBe(
+			false
+		);
+		look?.click();
+		flushSync();
+		expect([...choose.ticked]).toEqual(['a2']);
+		expect([...choose.unticked]).toEqual(['a1']);
+		look?.click();
+		flushSync();
+		expect([...choose.ticked]).toEqual([]);
 		// A kept-out row offers no tick.
 		expect(at.querySelector('[aria-label="Take Orla Tennant"]')).toBeNull();
 	});
@@ -251,7 +268,9 @@ describe('the offer as the Manifest', () => {
 		});
 		expect(words(at)).toContain('203 \u2192 612');
 		expect(words(at)).toContain('1,412 files \u00b7 38 GB offered');
-		expect(words(at)).toContain('32 the very same files and 171 that look the same');
+		expect(words(at)).toContain(
+			"You already have 32 of these, the very same files, so they aren't sent. 171 look like files you have: unticked, and you can tick any to take it anyway."
+		);
 		expect(words(at)).toContain('Take 1,066 files');
 		at.querySelector<HTMLElement>('[aria-label="Take Bryn Calloway"]')?.click();
 		at.querySelector<HTMLElement>('[aria-label="Take Northlight Media"]')?.click();
@@ -259,10 +278,10 @@ describe('the offer as the Manifest', () => {
 		await tick();
 		await Promise.resolve();
 		flushSync();
-		expect(api.weighAnswer).toHaveBeenLastCalledWith('S1', [1], [], ['site:0']);
+		expect(api.weighAnswer).toHaveBeenLastCalledWith('S1', [1], [], ['site:0'], []);
 		expect(words(at)).toContain('Take 612 files');
 		[...at.querySelectorAll('button')].find((one) => words(one) === 'Take 612 files')?.click();
-		expect(ontake).toHaveBeenCalledWith([1], [], ['site:0']);
+		expect(ontake).toHaveBeenCalledWith([1], [], ['site:0'], []);
 	});
 
 	it('says the room for what Take would bring, and turns Take off when it does not fit', async () => {
@@ -283,7 +302,7 @@ describe('the offer as the Manifest', () => {
 				"There isn't enough free space on the disk Sift keeps received files on until they land"
 			)
 		);
-		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [], [], []);
+		expect(api.weighAnswer).toHaveBeenCalledWith('S1', [], [], [], []);
 		const take = [...at.querySelectorAll('button')].find((one) => words(one) === 'Take 3 files');
 		expect(take?.disabled).toBe(true);
 	});
@@ -303,7 +322,7 @@ describe('the offer as the Manifest', () => {
 			ontake
 		});
 		[...at.querySelectorAll('button')].find((one) => words(one) === 'Skip all')?.click();
-		expect(ontake).toHaveBeenCalledWith([0], [], ['songs']);
+		expect(ontake).toHaveBeenCalledWith([0], [], ['songs'], []);
 	});
 });
 

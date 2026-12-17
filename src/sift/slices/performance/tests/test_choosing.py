@@ -178,11 +178,14 @@ async def test_out_of_time_is_cant_tell() -> None:
     assert machine.now <= 60.0
 
 
-async def test_each_reading_lasts_the_least_it_is_given() -> None:
+async def test_each_reading_lasts_the_least_it_is_given_until_its_readings_agree() -> None:
+    """Two readings of 5 s each; once a candidate's agree within `worth`, half that. The one that
+    clearly lost after two rounds is not read again."""
     machine = Machine(curve(c1=1.0, c2=2.0), unit=1.0)
     found = await chosen(machine, (1, 2), least_seconds=5.0, max_warmups=0)
-    assert found.chosen == 2
-    assert len(machine.order) == 5 * 2 * found.rounds
+    assert found.chosen == 2 and found.rounds == 3
+    assert machine.order.count(1) == 5 + 5
+    assert machine.order.count(2) == 5 + 5 + 3, "the third reading lasts half, in whole units"
 
 
 async def test_an_unfit_candidate_and_every_wider_one_drop_out() -> None:
@@ -379,3 +382,31 @@ async def test_a_climb_goes_on_past_a_shoulder() -> None:
     machine = Machine(curve(**{f"c{at}": value for at, value in rates.items()}), noise=0.005)
     found = await chosen(machine, tuple(rates), climb=0.05, max_warmups=0)
     assert found.chosen in (6, 8)
+
+
+async def test_a_candidate_that_clearly_lost_is_not_read_again() -> None:
+    """Width 1 reads a third of the best: set aside once it has lost by `LOST`, so it has fewer
+    readings than the least rounds, while the rest read on."""
+    machine = Machine(curve(c1=1.0, c2=3.0, c4=3.1, c8=3.12), noise=0.03, seed=4)
+    found = await chosen(machine, min_rounds=4)
+    lost = len(found.figure(1).readings)  # type: ignore[union-attr]
+    assert lost < 4 <= min(len(one.readings) for one in found.figures if one.candidate != 1)
+    assert found.chosen != 1
+
+
+async def test_a_tie_within_the_margin_ends_early_on_the_smallest() -> None:
+    """Width 4 reads 3% under 8 with more noise than the rule can resolve: rather than read on to
+    `max_rounds`, the choice ends at the least rounds on the smaller."""
+    machine = Machine(curve(c4=2.9, c8=3.0), noise=0.03, seed=0)
+    found = await chosen(machine, (4, 8), max_rounds=9)
+    assert (found.chosen, found.why, found.rounds) == (4, choosing.TIE, 3)
+
+
+def test_a_tie_needs_every_candidate_near_the_leader() -> None:
+    near = Figure(4, (3.0, 2.98, 3.02), taken=(0, 1, 2))
+    best = Figure(8, (3.03, 3.01, 3.05), taken=(0, 1, 2))
+    far = Figure(2, (2.6, 2.62, 2.58), taken=(0, 1, 2))
+    assert choosing.tied((near, best), least_readings=3) == 4
+    assert choosing.tied((near, best), least_readings=3, kept=8) == 8
+    assert choosing.tied((far, near, best), least_readings=3) is None
+    assert choosing.tied((near, best), least_readings=4) is None

@@ -1500,7 +1500,10 @@ async def test_a_pause_that_cannot_be_written_still_holds_and_is_said(
         pool.holding.hold()
         await pool.holding.kept()
     assert pool.holding.held_all
-    assert [one["event"] for one in logs] == ["jobs.pause_not_kept"]
+    # The jobs' own records only: a test before this one in the process may have left logging at
+    # Detailed (`configure_logging`), which adds the statements' `timing` records.
+    said = [one["event"] for one in logs if str(one["event"]).startswith("jobs.")]
+    assert said == ["jobs.pause_not_kept"]
 
 
 async def test_a_step_making_only_held_products_is_passed_over(job_queue: JobQueue) -> None:

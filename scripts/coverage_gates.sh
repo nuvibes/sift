@@ -248,7 +248,8 @@ _cov_library() {
   _cov src/sift/kernel/tests/test_library.py src/sift/slices/library_roots/tests/test_grants.py \
     src/sift/slices/library_roots/tests/test_arranging.py \
     src/sift/kernel/tests/test_library_grant_uses.py \
-    --cov=sift.kernel.content.library
+    src/sift/slices/library_roots/tests/test_relocating.py \
+    --cov=sift.kernel.content.library --cov=sift.kernel.content.relocation
 }
 # The fingerprint that finds near-duplicates. Its numbers are stored, so a change here does not
 # break anything visibly: it quietly stops matching every fingerprint taken before it.
@@ -801,7 +802,7 @@ _cov_numbers() { _cov src/sift/kernel/tests/test_numbers.py --cov=sift.kernel.nu
 _cov_attribution() { _cov src/sift/kernel/tests/test_attribution.py --cov=sift.kernel.attribution; }
 # The ffmpeg seam: which encoder this machine gets, and finding a copy of a file that opens. Its
 # own file plus the slices that drive it. The failures here are a job that cannot run.
-_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py --cov=sift.kernel.media --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
+_cov_media() { _cov src/sift/kernel/tests/test_media.py src/sift/kernel/tests/test_moments.py src/sift/kernel/tests/test_moving_stream.py src/sift/kernel/tests/test_media_colour.py src/sift/kernel/tests/test_media_seek.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_media_stills.py --cov=sift.kernel.media --cov=sift.kernel.media_stills --cov=sift.kernel.media_seek --cov=sift.kernel.media_share --cov=sift.kernel.media_card --cov=sift.kernel.media_frames --cov=sift.kernel.media_sources; }
 # The shapes a write to the library is described by, and the permission behind them. Reached
 # through the editor and the deleter, which are the two features allowed to move a FILE, and
 # through the library slice, which is the one allowed to arrange the FOLDERS they sit in.

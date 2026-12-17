@@ -101,7 +101,13 @@ describe('the manifest', () => {
 
 	it('splits the held row by its two reasons', () => {
 		expect(heldWords(32, 171)).toBe(
-			"You already have 203 of these, so they aren't sent: 32 the very same files and 171 that look the same."
+			"You already have 32 of these, the very same files, so they aren't sent. 171 look like files you have: unticked, and you can tick any to take it anyway."
+		);
+		expect(heldWords(1, 0)).toBe(
+			"You already have 1 of these, the very same file, so it isn't sent."
+		);
+		expect(heldWords(0, 1)).toBe(
+			'1 looks like a file you have: unticked, and you can tick any to take it anyway.'
 		);
 		expect(heldWords(0, 0)).toBeNull();
 	});

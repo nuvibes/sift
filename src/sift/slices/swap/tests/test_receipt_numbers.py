@@ -251,14 +251,17 @@ def _facts(**changes: Any) -> LiveFacts:
 def test_a_finished_direction_is_done_and_the_session_rate_is_the_moving_ones() -> None:
     # The host's 13 files have all landed; the other way still moves.
     row = _row(two_way=True, wanted_files=13, sent_files=13, back_wanted=3261, back_files=900)
-    facts = _facts()
+    # Every file received is not yet done: only the side receiving them saying all are added.
+    received = _directions(row, _facts())[1]
+    assert received is not None and not received.done
+    facts = _facts(finished=True, added_files=13)
     sending, receiving = _directions(row, facts)
     assert sending is not None and receiving is not None
-    assert receiving.done and receiving.streams == 0
+    assert receiving.done and receiving.streams == 0 and receiving.added_files == 13
     assert not sending.done and sending.streams == 14
     assert _rate(row, facts, (sending, receiving)) == 139_000_000
     # Both moving: the sum.
-    early = dataclasses.replace(facts, received_files=4)
+    early = dataclasses.replace(facts, received_files=4, finished=False)
     ways = _directions(row, early)
     assert _rate(row, early, ways) == 139_000_000 + 8_024_820
     # Neither moving: no rate.

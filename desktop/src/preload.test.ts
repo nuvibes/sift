@@ -81,6 +81,9 @@ describe('the preload', () => {
 			'saveLogArchive',
 			'firewall',
 			'openFirewall',
+			'smbSigning',
+			'setSmbSigning',
+			'keepSmbSigningOff',
 			'listBrowsers',
 			'setBrowser',
 			/* Where a saved file lands, read and chosen. */
@@ -88,6 +91,8 @@ describe('the preload', () => {
 			'chooseDownloadFolder',
 			/* A backup Sift saved on this computer, shown in its folder. */
 			'showInFolder',
+			/* One file shown in its folder, named by its id. */
+			'showFile',
 			'storage',
 			'moveStorage',
 			'onStorageProgress',
@@ -135,6 +140,7 @@ describe('the preload', () => {
 			'setBrowser',
 			'downloadFolder',
 			'chooseDownloadFolder',
+			'showFile',
 			'forgetMode',
 			'keepRunningWhenClosed',
 			'keepRunning',
@@ -228,6 +234,9 @@ describe('what each verb sends across', () => {
 		['saveLogArchive', channels.SAVE_LOG_ARCHIVE, ['Sift log.zip']],
 		['firewall', channels.GET_FIREWALL, []],
 		['openFirewall', channels.OPEN_FIREWALL, ['private']],
+		['smbSigning', channels.GET_SIGNING, [['\\\\nas\\photos']]],
+		['setSmbSigning', channels.SET_SIGNING, [true]],
+		['keepSmbSigningOff', channels.KEEP_SIGNING_OFF, []],
 		['listBrowsers', channels.LIST_BROWSERS, []],
 		['setBrowser', channels.SET_BROWSER, ['firefox']],
 		['downloadFolder', channels.GET_DOWNLOAD_DIR, []],
@@ -238,6 +247,9 @@ describe('what each verb sends across', () => {
 		['showInFolder', channels.SHOW_IN_FOLDER, ['C:\\Sift\\backups\\sift-backup-a.zip']],
 		/* Anything that is not a path is the empty one, which the shell refuses. */
 		['showInFolder', channels.SHOW_IN_FOLDER, [{ path: 'C:\\x' }], ['']],
+		/* An id crosses; anything else is the empty id, which the shell refuses. */
+		['showFile', channels.SHOW_FILE, ['01HX0000000000000000000007']],
+		['showFile', channels.SHOW_FILE, [{ path: 'C:\\x' }], ['']],
 		['storage', channels.GET_STORAGE, []],
 		['moveStorage', channels.MOVE_STORAGE, []],
 		['forgetMode', channels.FORGET_MODE, []],

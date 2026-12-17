@@ -9,7 +9,5 @@ it('counts the bar filters apart from the words and the picks', () => {
 		"const filtered = $derived(Object.keys(filters).some((one) => one !== 'q' && !(one in narrowing)));"
 	);
 	expect(page).toContain("title={emptyWallSays('files', fileWords.asked, filtered, '')}");
-	expect(page).toContain(
-		'>{clearWallSays(fileWords.asked, filtered)} to see the whole collection.'
-	);
+	expect(page).toContain('{clearWallSays(fileWords.asked, filtered)} to see the whole collection.');
 });

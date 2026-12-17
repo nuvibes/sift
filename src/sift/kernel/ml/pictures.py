@@ -8,8 +8,9 @@ split inside the decoder, each branch through the very filter its pass would hav
 every pass is handed the pixels it would have read itself (the decoder's own scaler, never a
 resize in memory).
 
-The passes ask as usual (`held`), and a picture the decoder refused as damaged is refused to every
-pass in the decoder's words, without a second decode.
+A plain JPEG goes to a decoder kept running (`media_stills`), even for one ask; anything it does
+not take is read as before. The passes ask as usual (`held`), and a picture the decoder refused as
+damaged is refused to every pass in the decoder's words, without a second decode.
 """
 
 from __future__ import annotations
@@ -193,7 +194,19 @@ class OnePicture:
     async def prepared(self, asset_id: str, passes: Sequence[PlansFrames]) -> AsyncIterator[None]:
         """Decode the still once for these passes and hand its pixels to everything inside."""
         source, requests = await self._plan(asset_id, passes)
-        if source is None or len(requests) < 2:
+        if source is None or not requests:
+            yield
+            return
+        with timing_hook("identify.decode_kept", asset_id=asset_id, asks=len(requests)):
+            from sift.kernel import media_stills  # the decoders are started where they are used
+
+            kept = await media_stills.open_still(source, requests, settings=self._settings)
+        if kept is not None:
+            ready = media.prepared_now()
+            with media.prepared(kept if ready is None else ready.merged(kept)):
+                yield
+            return
+        if len(requests) < 2:
             yield
             return
         with tempfile.TemporaryDirectory(prefix="sift-one-picture-") as workspace:

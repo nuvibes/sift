@@ -30,6 +30,8 @@
 		/** Nothing can be done just now: a request is in flight, or the row is being rebuilt. */
 		disabled?: boolean;
 		words?: string;
+		/** Over the rows, where the menu acts on more than one thing: "3 folders". */
+		heading?: string;
 		/**
 		 * Rows only this surface can offer (rename); anything wider is a verb in `$lib/grid/verbs`.
 		 */
@@ -46,6 +48,7 @@
 		label,
 		disabled = false,
 		words,
+		heading,
 		extra,
 		open = $bindable(false),
 		portalTo = null
@@ -53,6 +56,6 @@
 </script>
 
 <MenuButton {label} {words} {disabled} {portalTo} bind:open>
-	<VerbMenuItems {verbs} {ids} />
+	<VerbMenuItems {verbs} {ids} {heading} />
 	{@render extra?.()}
 </MenuButton>

@@ -1,0 +1,285 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Before library folders change location: what the library knows, compared with what is at the
+new place. Folders are listed and never a file opened, except a small random sample read with the
+library's own fingerprint. Nothing is written until the change itself."""
+
+from __future__ import annotations
+
+import asyncio
+import random
+import threading
+from collections.abc import Sequence
+from contextlib import closing
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from sift.kernel import lanes
+from sift.kernel.content.hashing import FileStillChanging, _identity_settled
+from sift.kernel.content.library import LibraryStore
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.log import get_logger
+from sift.slices.library_roots.walking import _listings
+
+log = get_logger(__name__)
+
+#: How many files of each folder are opened and fingerprinted at the new place.
+SAMPLE_SIZE = 24
+
+#: Below this share of its files found, a folder is refused: the wrong folder, or a copy not done.
+FOUND_AT_LEAST = 0.5
+
+FolderState = Literal["waiting", "listing", "opening", "done", "canceled"]
+Verdict = Literal["go", "some_missing", "refused"]
+
+_KNOWN_ARCHIVES = "SELECT rel_path, size_bytes FROM scan_archives WHERE root_id = ?"
+_KNOWN_REFUSED = (
+    "SELECT rel_path, size_bytes FROM scan_rejections WHERE root_id = ? AND on_disk = 1"
+)
+
+
+@dataclass(slots=True)
+class Known:
+    """What the library knows of one folder's files, keyed by the path under the folder."""
+
+    sizes: dict[str, int | None] = field(default_factory=dict)
+    #: The files whose pictures are inside them.
+    archives: set[str] = field(default_factory=set)
+    #: The fingerprint of each plain file whose fingerprint is of the current kind.
+    identities: dict[str, str] = field(default_factory=dict)
+
+
+async def known_files(database: Database, library: LibraryStore, root_id: str) -> Known:
+    """What the library knows of one folder: an archive's pictures are one file, the archive."""
+    known = Known()
+    archive_sizes = {
+        str(row["rel_path"]): int(row["size_bytes"])
+        for row in await database.fetch_all(_KNOWN_ARCHIVES, (root_id,))
+    }
+    for row in await library.known_places(root_id):
+        archive = row["archive_rel_path"]
+        if archive is not None:
+            known.archives.add(str(archive))
+            known.sizes[str(archive)] = archive_sizes.get(str(archive))
+            continue
+        rel_path = str(row["rel_path"])
+        size = row["size_bytes"]
+        known.sizes[rel_path] = None if size is None else int(size)
+        if row["identity"] and int(row["identity_version"]) >= 1:
+            known.identities[rel_path] = str(row["identity"])
+    for row in await database.fetch_all(_KNOWN_REFUSED, (root_id,)):
+        known.sizes.setdefault(str(row["rel_path"]), int(row["size_bytes"]))
+    return known
+
+
+@dataclass(slots=True)
+class FolderCheck:
+    """One library folder's part of a check, read by the screen while it runs."""
+
+    root_id: str
+    name: str
+    old_path: Path
+    new_path: Path
+    state: FolderState = "waiting"
+    #: Folders listed at the new place so far, and the files they held.
+    folders_listed: int = 0
+    files_found: int = 0
+    known: int = 0
+    same: int = 0
+    missing: int = 0
+    other_size: int = 0
+    unknown: int = 0
+    sampled: int = 0
+    sample_differs: int = 0
+    #: Set when the new place could not be listed at all.
+    unreadable: bool = False
+    #: What the change writes, from the listing: each file found as the library knows it (its size
+    #: and modified time there), and each folder's own time.
+    seen: dict[str, tuple[int, int]] = field(default_factory=dict)
+    archives: set[str] = field(default_factory=set)
+    folder_times: dict[str, float | None] = field(default_factory=dict)
+
+    @property
+    def verdict(self) -> Verdict | None:
+        if self.state != "done":
+            return None
+        if self.unreadable or self.sample_differs > 0:
+            return "refused"
+        if self.known and self.same < self.known * FOUND_AT_LEAST:
+            return "refused"
+        return "some_missing" if self.missing or self.other_size else "go"
+
+    @property
+    def said(self) -> str:
+        """The result in plain words, for the screen."""
+        if self.state == "canceled":
+            return "Not checked."
+        if self.state != "done":
+            return "Checking\u2026"
+        if self.unreadable:
+            return (
+                "Sift can't read the new place, so it won't change this folder's location. Check "
+                "the path and that Sift is allowed to read it."
+            )
+        if self.sample_differs:
+            return (
+                f"{_files(self.sample_differs)} Sift opened at the new place "
+                f"{'hold' if self.sample_differs > 1 else 'holds'} something different from what "
+                "Sift knows, so this looks like another folder. Sift won't change its location."
+            )
+        if self.known and self.same < self.known * FOUND_AT_LEAST:
+            if self.same == 0:
+                found = "none of this folder's files"
+            else:
+                found = f"only {self.same:,} of this folder's {self.known:,} files"
+            return (
+                f"Sift found {found} at the new place, so it won't change its location. Check the "
+                "path, and that the copy has finished."
+            )
+        parts = [
+            f"All {_files(self.known)} are there."
+            if not (self.missing or self.other_size)
+            else f"{self.same:,} of {_files(self.known)} are there."
+        ]
+        if self.missing:
+            parts.append(
+                f"{_files(self.missing)} {'aren' if self.missing > 1 else 'isn'}'t: Sift marks "
+                f"{'them' if self.missing > 1 else 'it'} missing and keeps everything it knows, "
+                "in case they turn up."
+            )
+        if self.other_size:
+            parts.append(
+                f"{_files(self.other_size)} {'have' if self.other_size > 1 else 'has'} a "
+                "different size there, and Sift reads "
+                f"{'them' if self.other_size > 1 else 'it'} again."
+            )
+        if self.unknown:
+            parts.append(f"{_files(self.unknown)} there {'are' if self.unknown > 1 else 'is'} new.")
+        return " ".join(parts)
+
+
+def _files(count: int) -> str:
+    return f"{count:,} file" if count == 1 else f"{count:,} files"
+
+
+@dataclass(slots=True)
+class Check:
+    """A check of several library folders' new places, run in the background."""
+
+    id: str
+    folders: list[FolderCheck]
+    #: What it was asked as, so the change made from it says the same.
+    old_start: str
+    new_start: str
+    stop: threading.Event = field(default_factory=threading.Event)
+    task: asyncio.Task[None] | None = None
+
+    @property
+    def state(self) -> Literal["running", "done", "canceled"]:
+        if any(one.state == "canceled" for one in self.folders):
+            return "canceled"
+        if all(one.state == "done" for one in self.folders):
+            return "done"
+        return "running"
+
+
+def new_check(folders: Sequence[FolderCheck], *, old_start: str, new_start: str) -> Check:
+    return Check(id=new_id(), folders=list(folders), old_start=old_start, new_start=new_start)
+
+
+async def run_check(database: Database, library: LibraryStore, check: Check) -> None:
+    """Every folder in turn; a cancel leaves the rest not checked."""
+    try:
+        for folder in check.folders:
+            if check.stop.is_set():
+                break
+            await _check_folder(database, library, folder, check.stop)
+    finally:
+        for folder in check.folders:
+            if folder.state != "done":
+                folder.state = "canceled"
+
+
+async def _check_folder(
+    database: Database, library: LibraryStore, folder: FolderCheck, stop: threading.Event
+) -> None:
+    known = await known_files(database, library, folder.root_id)
+    folder.known = len(known.sizes)
+    folder.state = "listing"
+    listed = await asyncio.to_thread(_list_place, folder, stop)
+    if stop.is_set():
+        return
+    if listed is None:
+        folder.unreadable = True
+        folder.state = "done"
+        return
+    for rel_path, expected in known.sizes.items():
+        found = listed.get(rel_path)
+        if found is None:
+            folder.missing += 1
+        elif expected is not None and expected != found[0]:
+            folder.other_size += 1
+        else:
+            folder.same += 1
+            folder.seen[rel_path] = found
+    folder.unknown = sum(1 for rel_path in listed if rel_path not in known.sizes)
+    folder.archives = known.archives & folder.seen.keys()
+    folder.state = "opening"
+    await _sample(folder, known, stop)
+    if not stop.is_set():
+        folder.state = "done"
+    log.info(
+        "library.relocation_checked",
+        root_id=folder.root_id,
+        known=folder.known,
+        same=folder.same,
+        missing=folder.missing,
+        sampled=folder.sampled,
+    )
+
+
+def _list_place(folder: FolderCheck, stop: threading.Event) -> dict[str, tuple[int, int]] | None:
+    """Every file worth reading under the new place with its size and modified time, as a scan
+    would see them; None when the place itself would not list. Blocking."""
+    place = folder.new_path
+    files: dict[str, tuple[int, int]] = {}
+    looked = False
+    with closing(_listings(place, lanes.reads_at_once(place))) as listings:
+        for directory, listing in listings:
+            if stop.is_set():
+                return files
+            here = "." if directory == place else directory.relative_to(place).as_posix()
+            if listing.error is not None:
+                continue
+            looked = looked or here == "."
+            folder.folders_listed += 1
+            folder.folder_times["" if here == "." else here] = listing.seen_at
+            for entry_path, stat in listing.files:
+                rel_path = Path(entry_path).relative_to(place).as_posix()
+                files[rel_path] = (stat.st_size, stat.st_mtime_ns)
+                folder.files_found += 1
+    return files if looked else None
+
+
+async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> None:
+    """A few files opened at the new place and fingerprinted as the library fingerprints them."""
+    candidates = sorted(rel_path for rel_path in folder.seen if rel_path in known.identities)
+    chosen = random.sample(candidates, min(SAMPLE_SIZE, len(candidates)))
+    for rel_path in chosen:
+        if stop.is_set():
+            return
+        path = folder.new_path / rel_path
+        size = folder.seen[rel_path][0]
+        try:
+            async with lanes.reading(path):
+                identity = await asyncio.to_thread(_identity_settled, path, size)
+        except (OSError, FileStillChanging):
+            # Gone or being written to since the listing: not evidence either way.
+            continue
+        folder.sampled += 1
+        if identity != known.identities[rel_path]:
+            folder.sample_differs += 1
+
+
+__all__ = ["Check", "FolderCheck", "new_check", "run_check"]

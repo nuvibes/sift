@@ -690,3 +690,21 @@ def test_the_log_says_a_sign_in_came_from_outside_with_a_code_and_the_password_g
     assert all("'outside': True" in line for line in signed_in)
     assert "'code': 'code'" in signed_in[0] and "'code': 'backup code'" in signed_in[1]
     assert any("password_again.ok" in line for line in written)
+
+
+# --- when the password was given again ------------------------------------------------------------
+
+
+def test_the_session_says_when_its_password_was_given_again(app: TestClient, admin: Person) -> None:
+    """The desktop app's question before turning SMB signing off: by the server's clock, so a
+    proof is told apart from an older one, and never kept by anything between."""
+    auth = app.app.state.auth  # type: ignore[attr-defined]
+    auth._clock = lambda: NOW + 500
+    assert admin.ask("POST", "/auth/again", body={"password": ADMIN}).status_code == 204
+    auth._clock = lambda: NOW + 530
+    answer = admin.ask("GET", "/auth/again")
+    assert answer.status_code == 200
+    assert answer.json() == {"admin": True, "proved_at": NOW + 500, "seconds_ago": 30}
+    assert answer.headers["cache-control"] == "no-store"
+
+    assert Person(app).ask("GET", "/auth/again").status_code == 401

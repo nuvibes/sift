@@ -10,6 +10,7 @@ from sift.slices.browse.router import (
     router,
 )
 from sift.slices.browse.service import SERVICE, BrowseService
+from sift.slices.browse.sizes_router import router as sizes_router
 from sift.slices.browse.tile_marks import (
     ANSWER_LABELS,
     ANSWERS,
@@ -42,4 +43,5 @@ __all__ = [
     "BrowseService",
     "router",
     "schema",
+    "sizes_router",
 ]

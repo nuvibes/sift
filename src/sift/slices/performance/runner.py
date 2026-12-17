@@ -11,7 +11,6 @@ import tempfile
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -32,11 +31,8 @@ from sift.slices.performance import (
 from sift.slices.performance.budget import (
     DECODER,
     ENCODING,
-    FIRST_PART_SECONDS,
-    FIRST_PART_SHARES,
     GRACE_SECONDS,
     MODELS,
-    OFF_CLOCK,
     PREVIEWS,
     STORAGE,
     TOGETHER,
@@ -68,24 +64,14 @@ log = get_logger(__name__)
 NO_FOLDER = "No library folder yet, so no network share was measured."
 
 
-#: Left by a first part to the full run, which measures previews the way they're built.
-FULL_RUN_ONLY = frozenset({selftest.GENERATION_LIMIT_KEY})
+#: The previews' weight on a device with no card, where it only builds the models' clip.
+SOURCE_SHARE = 10.0
 
+#: The name a full run's length is kept under (`keep_length`), the benchmark job's own.
+WHOLE_KIND = "whole"
 
-def _ladders(first_part: bool) -> Callable[..., Awaitable[Measurement]]:
-    """Each width read in turns; a first part reads fewer widths with shorter readings, and where
-    it can't tell starts from careful numbers."""
-    if not first_part:
-        return selftest.measure
-    return partial(
-        selftest.measure,
-        levels=selftest.FIRST_LEVELS,
-        least_seconds=selftest.FIRST_ENCODE_READING_SECONDS,
-        measure_one_storage=partial(
-            selftest.measure_storage, least_seconds=selftest.FIRST_STORAGE_READING_SECONDS
-        ),
-    )
-
+#: What a kept short result (`again`) left as it was: it never measured previews as they're built.
+SHORT_RESULT_LEFT = frozenset({selftest.GENERATION_LIMIT_KEY})
 
 #: The most the short run after downloaded models takes.
 TUNE_NEW_SECONDS = 120.0
@@ -245,18 +231,16 @@ class SelfTestRunner:
         self._recalled = False
         self.budget: Budget | None = None
         """The run going's clock and stages; None when none goes."""
-        self.first_part = False
-        self._typical: dict[str, float] = {}
         self._held = Pending(Measurement(cores=hardware.cpu_count))
         self._holding: list[asyncio.Future[None]] = []
 
-    def start(self, *, first_part: bool = False, since: float | None = None) -> bool:
+    def start(self, *, since: float | None = None) -> bool:
         """Begin a run unless one is going; `since` starts its clock, the drain included."""
         if self.state.running:
             return False
         self.state.running = True
         self.progress = None
-        self._task = asyncio.create_task(self._run(first_part=first_part, since=since))
+        self._task = asyncio.create_task(self._run(since=since))
         return True
 
     async def ask(self, requested_by: str | None) -> str | None:
@@ -319,16 +303,17 @@ class SelfTestRunner:
         return await self._rates.load(self._hardware.profile) is not None
 
     async def whole_to_come(self) -> bool:
+        """Whether the kept result is short of a full run (`again`)."""
         kept = await self._rates.load(self._hardware.profile)
-        return kept is not None and (kept.first_part or again(kept))
+        return kept is not None and again(kept)
 
     async def whole_due(self) -> bool:
-        """Whether Sift runs a whole run by itself at the next quiet moment: after a first part,
-        after a result measured the earlier way, or where the last run couldn't tell."""
+        """Whether Sift runs a full run by itself at the next quiet moment: only where the kept
+        result is short of one, and nobody stopped the last such run."""
         kept = await self._rates.load(self._hardware.profile)
         if kept is None or kept.whole_stopped:
             return False
-        return kept.first_part or again(kept)
+        return again(kept)
 
     async def hold_whole(self) -> None:
         kept = await self._rates.load(self._hardware.profile)
@@ -336,13 +321,14 @@ class SelfTestRunner:
             await self._rates.save(replace(kept, whole_stopped=True))
 
     async def first_values(self) -> dict[str, int]:
-        """What the kept quick part set each setting to; a setting since moved is a person's."""
+        """What the kept short result set each setting to; a setting since moved is a person's.
+        Previews are left out: a short result never measured them the way they're built."""
         kept = await self._rates.load(self._hardware.profile)
         measurement = kept.measurement if kept is not None else None
         if measurement is None:
             return {}
         advice = self.recommend(measurement, current={}, run=Found())
-        return {one.key: one.suggested for one in advice if one.key not in FULL_RUN_ONLY}
+        return {one.key: one.suggested for one in advice if one.key not in SHORT_RESULT_LEFT}
 
     async def rates(self) -> MachineRates | None:
         """This hardware's rates, or None where it has never been measured."""
@@ -364,25 +350,34 @@ class SelfTestRunner:
         """Ask for a run, as a Build on a machine never measured does: queued, not awaited."""
         await self._ask(None)
 
-    async def run(self, *, first_part: bool = False, since: float | None = None) -> None:
+    async def run(self, *, since: float | None = None) -> None:
         """Run the test and wait for it: the one in flight if there is one, a new one if not."""
-        self.start(first_part=first_part, since=since)
+        self.start(since=since)
         # Not shielded: a caller canceled cancels the run, and waits here while its tools end.
         if self._task is not None:  # pragma: no branch (the task is always held by here)
             await self._task
 
-    async def _run(self, *, first_part: bool = False, since: float | None = None) -> None:
+    def shares(self) -> dict[str, float]:
+        """The stages a run here has, each with its weight: none for a card or models it lacks."""
+        unused: set[str] = set()
+        if self._passes is None:
+            unused |= {TUNING, MODELS}
+        if self._tune is None:
+            unused.add(TUNING)
+        if self._together is None:
+            unused.add(TOGETHER)
+        shares = {name: share for name, share in WHOLE_SHARES.items() if name not in unused}
+        if self._preview is None:
+            # No card: the previews' part only builds the clip the models read.
+            shares[PREVIEWS] = SOURCE_SHARE if self._passes is not None else 0.0
+        return {name: share for name, share in shares.items() if share}
+
+    async def _run(self, *, since: float | None = None) -> None:
         """The test, on its own task; shown and kept only once it ends, so a cancel keeps the last."""
-        budget = Budget(
-            FIRST_PART_SECONDS if first_part else WHOLE_SECONDS,
-            FIRST_PART_SHARES if first_part else WHOLE_SHARES,
-            started=since,
-            off_clock=frozenset() if first_part else OFF_CLOCK,
-        )
+        budget = Budget(WHOLE_SECONDS, self.shares(), started=since)
         await self.recall()
         kept = await self._rates.load(self._hardware.profile)
-        self._typical = dict(kept.lengths) if kept is not None else {}
-        self.budget, self.first_part = budget, first_part
+        self.budget = budget
         state = self.state
         current = await self._current()
         storages = await self._storages()
@@ -390,15 +385,15 @@ class SelfTestRunner:
         workspace = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="sift-selftest-"))
         before = self._stalls()
         try:
-            carried = None if first_part else carried_on(kept)
+            carried = carried_on(kept)
             self._held = carried or Pending(Measurement(cores=self._hardware.cpu_count))
 
-            def reached(partial: Measurement) -> None:
-                self.progress = partial
-                if not first_part and partial.why is not None:
-                    self._hold(measurement=partial)
+            def reached(so_far: Measurement) -> None:
+                self.progress = so_far
+                if so_far.why is not None:
+                    self._hold(measurement=so_far)
 
-            measurement = await _ladders(first_part)(
+            measurement = await selftest.measure(
                 workspace=workspace,
                 settings=self._settings,
                 cores=self._hardware.cpu_count,
@@ -409,21 +404,18 @@ class SelfTestRunner:
                 fell_behind=self._fell_behind,
                 budget=budget,
                 kept=kept.measurement if kept is not None else None,
-                **({} if carried is None else {"done": carried.measurement}),
+                done=None if carried is None else carried.measurement,
             )
-            if first_part or measurement.failed:
+            if measurement.failed:
                 source = None
-                if not first_part and measurement.failed:
-                    # Asked again at every quiet moment it would fail the same way; the person's
-                    # own Run now still runs it.
-                    await self.hold_whole()
-                    log.info("performance.benchmark.whole_held", why=measurement.failed)
+                # Asked again at every quiet moment it would fail the same way; the person's own
+                # Run now still runs it.
+                await self.hold_whole()
+                log.info("performance.benchmark.whole_held", why=measurement.failed)
             else:
                 source = await self._measure_more(workspace, found, budget, carried)
             advice = self.recommend(measurement, current=current, run=found)
-            if first_part and measurement.failed is None:
-                await self._keep(measurement, found, first_part=True)
-            elif measurement.failed is None:
+            if measurement.failed is None:
                 try:
                     if await self._measure_together(
                         measurement, advice, workspace, source, storages, current, found, budget
@@ -441,6 +433,7 @@ class SelfTestRunner:
                 | not_sure(measurement, found.card)
             )
             found.notes.extend([cut_said(budget.cut())] if budget.cut() else [])
+            found.notes.extend(line for one in measurement.storages for line in one.archives_said())
             self._show(measurement, advice, found)
         finally:
             state.running = False
@@ -478,24 +471,15 @@ class SelfTestRunner:
         """The stage the run going is in, by its budget name; None before the first or between runs."""
         return self.budget.stages[-1].name if self.budget and self.budget.stages else None
 
-    def left(self) -> tuple[float, bool] | None:
-        """The run going's seconds left, and whether this device's last run of its kind timed it."""
-        if self.budget is None:
-            return None
-        kind = _kind(self.first_part)
-        left = selftest_time.seconds_left(self.budget, self._typical, kind=kind)
-        timed = any(name.startswith(f"{kind}.") for name in self._typical)
-        return None if left is None else (left, timed)
+    def left(self) -> float | None:
+        """The run going's seconds to its fixed end; None when none goes."""
+        return None if self.budget is None else selftest_time.seconds_left(self.budget)
 
     async def whole_length(self) -> tuple[float, bool]:
-        """How long a whole run takes here, worked out as `left` is; the run's limit where untimed."""
-        kept = await self._rates.load(self._hardware.profile)
-        typical = kept.lengths if kept is not None else {}
-        left = selftest_time.seconds_left(
-            Budget(WHOLE_SECONDS, WHOLE_SHARES), typical, kind=_kind(False)
-        )
-        timed = any(name.startswith(f"{_kind(False)}.") for name in typical)
-        return (WHOLE_SECONDS if left is None else left), timed
+        """How long a full run took here last, and True; the run's limit and False where it never
+        ran here."""
+        last = await self.lasted(WHOLE_KIND)
+        return (WHOLE_SECONDS, False) if last is None else (min(last, WHOLE_SECONDS), True)
 
     def _count_caused(self, before: tuple[int, int]) -> None:
         loop, threads = self._stalls()
@@ -510,17 +494,13 @@ class SelfTestRunner:
         if kept is not None:
             await self._rates.save(replace(kept, lengths={**kept.lengths, kind: round(seconds, 1)}))
 
-    async def _keep(
-        self, measurement: Measurement, found: Found, *, first_part: bool = False
-    ) -> None:
+    async def _keep(self, measurement: Measurement, found: Found) -> None:
         # What was held part way is saved first, so the finished run replaces it.
         await asyncio.gather(*self._holding, return_exceptions=True)
         self._holding.clear()
         kept = await self._rates.load(self._hardware.profile)
-        # Each stage's length, so the next run of this kind can say how long it has left.
-        stages = (
-            selftest_time.stage_lengths(self.budget, kind=_kind(first_part)) if self.budget else {}
-        )
+        # Each stage's length, for the log of where a run's time went.
+        stages = selftest_time.stage_lengths(self.budget, kind=WHOLE_KIND) if self.budget else {}
         rates = MachineRates.from_measurement(
             self._hardware.profile,
             measurement,
@@ -529,7 +509,6 @@ class SelfTestRunner:
             models=found.models,
             together=found.together,
             lengths={**(kept.lengths if kept is not None else {}), **stages},
-            first_part=first_part,
         )
         if kept is not None:
             rates = replace(rates, storages={**kept.storages, **rates.storages})
@@ -614,8 +593,12 @@ class SelfTestRunner:
         if carried is not None and carried.card is not None and carried.card.why is not None:
             found.card = carried.card
         elif self._preview is not None:
+            # The library's own videos, from its folders on disk: none imported is needed.
+            roots = [root for one in await self._storages() for root in one.roots]
+            videos = await previews.within(measure_encoder.library_videos(roots, self._settings))
             card = measure_encoder.measure_card(
                 source=source,
+                videos=videos or (),
                 workspace=workspace,
                 settings=self._settings,
                 hardware=self._hardware,
@@ -636,25 +619,32 @@ class SelfTestRunner:
         elif self._passes is not None:
             # Each model's size and device first: what the models are then priced at.
             passes = await self._passes()
-            began = time.monotonic()
-            found.notes.extend(await self._tuned(passes, carried=carried is not None))
-            budget.outside(TUNING, time.monotonic() - began)
+            if self._tune is not None and passes:
+                tuning = budget.stage(TUNING)
+                told = await tuning.within(
+                    self._tuned(passes, carried=carried is not None, until=tuning.at),
+                    grace=GRACE_SECONDS,
+                )
+                found.notes.extend(told or [])
             found.models = await self._measure_models(source, budget.stage(MODELS), passes)
             if found.models and not any(one.failed == OUT_OF_TIME for one in found.models):
                 self._hold(models=found.models)
         found.notes.extend(found.said())
         return source
 
-    async def _tuned(self, passes: Sequence[ModelPass], *, carried: bool = False) -> list[str]:
-        """Each installed model's size and device on its GPU, in steps each kept as it is done and
-        with no length in all (`tuning.tune_all`); what could not be measured, in sentences. A
-        stopped run carried on tunes only what it had not reached. The files described side by
+    async def _tuned(
+        self, passes: Sequence[ModelPass], *, carried: bool = False, until: float | None = None
+    ) -> list[str]:
+        """Each installed model's size and device on its GPU, in steps each kept as it is done,
+        sharing the time to `until` (`tuning.tune_all`); what could not be measured, in sentences.
+        A stopped run carried on tunes only what it had not reached. The files described side by
         side are the tasks set; with the pictures each hands a model, the most a group can be."""
         if self._tune is None or not passes:
             return []
         tasks = (await self._current()).get(selftest.WORKER_COUNT_KEY, 0)
         side_by_side = tasks or self._hardware.worker_concurrency
-        found = await self._tune(passes, skip_measured=carried, side_by_side=side_by_side)
+        timed = {} if until is None or not math.isfinite(until) else {"until": until}
+        found = await self._tune(passes, skip_measured=carried, side_by_side=side_by_side, **timed)
         return [line for one in found for line in one.said]
 
     async def tune_new(self, names: Sequence[str], seconds: float = TUNE_NEW_SECONDS) -> list[str]:
@@ -798,21 +788,10 @@ def carried_on(kept: MachineRates | None) -> Pending | None:
     return pending
 
 
-#: A run that couldn't tell is tried again at a quiet moment no sooner than this after it.
-AGAIN_AFTER_SECONDS = 6 * 3600
-
-
 def again(kept: MachineRates) -> bool:
-    """Whether a kept result is measured again by itself once: it came from single takes in order
-    of width, or a part of it couldn't tell for sure."""
-    measurement = kept.measurement
-    if measurement is None:
-        return False
-    if measurement.measured_the_earlier_way:
-        return True
-    if now() - kept.measured_at < AGAIN_AFTER_SECONDS:
-        return False
-    return bool(not_sure(measurement, kept.card))
+    """Whether a kept result is short of a full run, so Sift runs one by itself once: it is only
+    the quick first part an earlier version ran. Any whole result stays until a person runs again."""
+    return kept.measurement is not None and kept.first_part
 
 
 def not_sure(measurement: Measurement, card: CardCurve | None) -> frozenset[str]:
@@ -830,11 +809,6 @@ def not_sure(measurement: Measurement, card: CardCurve | None) -> frozenset[str]
 def _kept_previews(kept: MachineRates | None) -> int | None:
     card = kept.card if kept is not None else None
     return card.chosen if card is not None and card.why is not None else None
-
-
-def _kind(first_part: bool) -> str:
-    """A run's kind as its stage lengths are kept under: the benchmark job's own names for them."""
-    return "first_part" if first_part else "whole"
 
 
 def _discard(workspace: Path) -> None:

@@ -197,13 +197,13 @@ class SelfTestView(Wire):
     step: str | None = None
     """The stage the run going is in: encoding, decoder, storage, previews, models or together."""
     seconds_left: int | None = None
-    """The run going's time left, from each stage still to run at its length here; revised as it goes."""
-    left_timed: bool = False
-    """Whether that comes from this device's last run of its kind; false, it's the run's limit."""
+    """The run going's time to its fixed end: it only ever counts down."""
+    job_id: str | None = None
+    """The benchmark job waiting or running, which Cancel stops; None when none is."""
     whole_seconds: int = 0
-    """How long a whole run takes on this device, worked out the same way before it starts."""
+    """How long a full run took on this device last, or the run's limit where it never ran."""
     whole_timed: bool = False
-    """Whether that comes from this device's last whole run; false, it's the limit, an "up to"."""
+    """Whether that comes from this device's last full run; false, it's the limit, an "up to"."""
     measured: bool = False
     """Whether this machine has rates on file at all, from this run or from any earlier one.
 
@@ -228,7 +228,7 @@ class SelfTestView(Wire):
     """The loop's and the threads' stalls since Sift started that the benchmark caused."""
     whole_to_come: bool = False
     whole_due: bool = False
-    """Only the first part was measured, and whether Sift still runs the rest by itself."""
+    """The kept result is short of a full run, and whether Sift still runs one by itself."""
 
 
 class GpuCard(Wire):
@@ -314,6 +314,7 @@ class ModelPieceView(Wire):
     purpose: str
     """What it is for, in a line."""
     download_bytes: int
+    """What the press still downloads for it: a file already here is left out, as in the total."""
     installed: bool
     """Every file of the press is on this device."""
     note: str

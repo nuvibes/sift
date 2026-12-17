@@ -27,7 +27,6 @@ from sift.slices.performance import runner as running
 from sift.slices.performance.budget import (
     DECODER,
     ENCODING,
-    GRACE_SECONDS,
     WHOLE_SECONDS,
     Budget,
 )
@@ -58,7 +57,7 @@ pytestmark = pytest.mark.integration
 async def test_a_run_says_its_stage_and_time_left_and_keeps_each_stage_length_for_the_next(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seen: list[tuple[str | None, tuple[float, bool] | None]] = []
+    seen: list[tuple[str | None, float | None]] = []
 
     async def staged(*, budget: Budget, **_kwargs: object) -> Measurement:
         budget.stage(ENCODING)
@@ -68,22 +67,21 @@ async def test_a_run_says_its_stage_and_time_left_and_keeps_each_stage_length_fo
 
     monkeypatch.setattr(selftest, "measure", staged)
     runner = a_runner(tmp_path, await a_store(tmp_path))
-    untimed, timed = await runner.whole_length()
-    assert untimed == pytest.approx(WHOLE_SECONDS - GRACE_SECONDS, abs=1) and not timed
+    limit, timed = await runner.whole_length()
+    assert limit == WHOLE_SECONDS and not timed
     assert runner.step() is None and runner.left() is None
 
     await runner.run()
     (step, left), *_ = seen
-    assert step == ENCODING and left is not None and left[1] is False, "untimed: the run's limit"
+    assert step == ENCODING and left is not None
+    assert WHOLE_SECONDS - 5 < left <= WHOLE_SECONDS, "the time to the run's fixed end"
     assert runner.step() is None and runner.left() is None
     kept = await runner.rates()
     assert kept is not None and {"whole.encoding", "whole.decoder"} <= set(kept.lengths)
-    length, timed = await runner.whole_length()
-    assert timed and length < 5, "the next run is said from this one's stages"
-
-    seen.clear()
-    await runner.run()
-    assert seen[0][1] is not None and seen[0][1][1] is True
+    await runner.keep_length("whole", 700.0)  # as the job keeps it, here past the limit
+    assert await runner.whole_length() == (WHOLE_SECONDS, True), "said, never past the limit"
+    await runner.keep_length("whole", 412.0)
+    assert await runner.whole_length() == (412.0, True)
 
 
 def a_machine(cores: int = 8) -> HardwareReport:
@@ -889,9 +887,12 @@ def test_the_combined_run_round_trips_and_an_unreadable_one_is_none() -> None:
     assert together_from_json('{"together": {"windows": [{}]}}') is None
 
 
-async def test_a_first_part_reads_fewer_widths_and_keeps_that_the_rest_is_to_come(
+async def test_every_run_is_the_whole_one_and_replaces_a_first_part_kept_from_before(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A run is never a quick part: it reads every width on the run's one clock. An install whose
+    kept result is only an earlier version's first part has the whole due, at a quiet moment,
+    until a run replaces it; a stop holds it, and it outlives a restart."""
     asked: list[dict[str, Any]] = []
     more: list[bool] = []
 
@@ -906,24 +907,18 @@ async def test_a_first_part_reads_fewer_widths_and_keeps_that_the_rest_is_to_com
     monkeypatch.setattr(SelfTestRunner, "_measure_more", measure_more)
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store)
+    await runner.run()
+    assert "levels" not in asked[0] and asked[0]["budget"].seconds == WHOLE_SECONDS
+    assert not await runner.whole_to_come() and not await runner.whole_due()
 
-    await runner.run(first_part=True)
-
-    quick = asked[0]
-    assert quick["levels"] == selftest.FIRST_LEVELS
-    assert quick["least_seconds"] == selftest.FIRST_ENCODE_READING_SECONDS
-    assert quick["measure_one_storage"].keywords == {
-        "least_seconds": selftest.FIRST_STORAGE_READING_SECONDS
-    }
-    assert more == [], "no GPU, no models and nothing run together"
     kept = await runner.rates()
-    assert kept is not None and kept.first_part and not kept.whole_stopped
+    assert kept is not None
+    await store.save(replace(kept, first_part=True))
     assert await runner.whole_to_come() and await runner.whole_due()
     advice = selftest.recommend(replace(a_measurement(), chosen=2, why=choosing.CLEAR), current={})
     assert await runner.first_values() == {
         one.key: one.suggested for one in advice if one.key != selftest.GENERATION_LIMIT_KEY
     }
-
     await runner.hold_whole()
     assert await runner.whole_to_come() and not await runner.whole_due()
     reread = await RatesStore(store._db).load(a_machine().profile)
@@ -932,19 +927,18 @@ async def test_a_first_part_reads_fewer_widths_and_keeps_that_the_rest_is_to_com
     )
 
     await runner.run()
-    assert "levels" not in asked[1] and "repeats" not in asked[1] and more == [True]
     assert not await runner.whole_to_come() and not await runner.whole_due()
 
 
 async def test_a_whole_run_that_could_not_measure_is_not_asked_for_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The quick part kept, the whole run fails (too few large files): the whole is held, so the
-    quiet-moment look stops asking, and the person's own Run now still runs it."""
-    calls: list[bool] = []
+    """A first part kept from before, the whole run fails (too few large files): the whole is
+    held, so the quiet-moment look stops asking, and the person's own Run now still runs it."""
+    calls: list[int] = []
 
-    async def measure(**kwargs: object) -> Measurement:
-        calls.append(bool(kwargs.get("first_part")))
+    async def measure(**_kwargs: object) -> Measurement:
+        calls.append(1)
         if len(calls) == 1:
             return a_measurement()
         return Measurement(cores=8, failed="too few large files to seek into")
@@ -953,13 +947,16 @@ async def test_a_whole_run_that_could_not_measure_is_not_asked_for_again(
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store)
 
-    await runner.run(first_part=True)
+    await runner.run()
+    kept = await runner.rates()
+    assert kept is not None
+    await store.save(replace(kept, first_part=True))
     assert await runner.whole_due()
     await runner.run()
     assert await runner.whole_to_come() and not await runner.whole_due()
 
 
-async def test_a_first_part_that_could_not_measure_keeps_nothing(
+async def test_a_run_that_could_not_measure_keeps_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def refused(**_kwargs: object) -> Measurement:
@@ -969,7 +966,7 @@ async def test_a_first_part_that_could_not_measure_keeps_nothing(
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store)
 
-    await runner.run(first_part=True)
+    await runner.run()
 
     assert await runner.rates() is None
     assert not await runner.whole_to_come() and not await runner.whole_due()
@@ -1030,25 +1027,24 @@ def test_the_new_way_s_choices_outlive_a_restart_with_what_was_carried_on() -> N
         False,
         3,
     )
-    assert not back.measured_the_earlier_way and a_measurement().measured_the_earlier_way
     held = pending_from_json(text)
     assert held is not None and held.at == 5 and held.measurement.why == choosing.BUSY
     together = together_from_json(text)
     assert together is not None and together.search == search
 
 
-def test_a_kept_result_is_measured_again_once_where_it_was_the_earlier_way_or_not_sure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def kept(measurement: Measurement, at: int) -> MachineRates:
-        return MachineRates.from_measurement(a_machine().profile, measurement, now=at)
+def test_only_a_kept_first_part_is_measured_again_by_itself() -> None:
+    """Every whole result stays, sure or not, earlier way or not; only an earlier version's quick
+    first part has the whole run due."""
 
-    monkeypatch.setattr(running, "now", lambda: 100_000)
-    assert running.again(kept(a_measurement(), 99_999)), "the earlier way, at once"
-    assert not running.again(kept(_new_way(), 0)), "a sure result stays"
+    def kept(measurement: Measurement) -> MachineRates:
+        return MachineRates.from_measurement(a_machine().profile, measurement, now=0)
+
     unsure = _new_way(sure=False, why=choosing.TOO_CLOSE)
-    assert not running.again(kept(unsure, 99_000)), "not before it has rested"
-    assert running.again(kept(unsure, 0))
+    for whole in (a_measurement(), _new_way(), unsure):
+        assert not running.again(kept(whole))
+        assert running.again(replace(kept(whole), first_part=True))
+    assert not running.again(replace(kept(_new_way()), measurement=None, first_part=True))
     assert running.not_sure(unsure, None) == running.MOVES[ENCODING]
 
 

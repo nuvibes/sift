@@ -4,12 +4,18 @@
 /** One gesture wherever the file is: the shell offers a virtual file that follows the download. */
 export type DragOutcome = 'dragged' | 'unavailable';
 
+/** Open in Explorer's answer: `elsewhere` is a file on another computer no share reaches, `missing`
+ *  one not where Sift last saw it or on a drive that is not connected. */
+const SHOW_FILE_OUTCOMES = ['shown', 'elsewhere', 'missing', 'unavailable'] as const;
+export type ShowFileOutcome = (typeof SHOW_FILE_OUTCOMES)[number];
+
 interface SuggestedLibrary {
 	path: string;
 	existing: boolean;
 }
 
 import type { components } from '$lib/api/schema';
+import type { SigningChange, SigningReport } from '$lib/settings-ui/smb-signing';
 import type {
 	CaptureArea,
 	KnownLibrary,
@@ -159,6 +165,10 @@ interface NativeBridge {
 	showInFolder(path: string): Promise<boolean>;
 	/** Only on the computer running Sift. */
 	canShowInFolder(): boolean;
+	/** One file shown in its folder, selected, by its id: the shell asks the server where it is. */
+	showFile(assetId: string): Promise<ShowFileOutcome>;
+	/** Only in the Sift app, never in an ordinary browser. */
+	canShowFile(): boolean;
 	canDressTitleBar(): boolean;
 	/** Paint the caption buttons in the page's colours: two hex colours only. */
 	dressTitleBar(colors: { color: string; symbolColor: string }): Promise<boolean>;
@@ -272,6 +282,10 @@ interface InjectedBridge {
 	saveLogArchive?: (name: string) => Promise<{ file: string } | { reason: string }>;
 	firewall?: () => Promise<FirewallReport | FirewallState>;
 	openFirewall?: (scope?: FirewallScope) => Promise<FirewallReport | FirewallState>;
+	/* Windows' signing requirement for network shares (`$lib/settings-ui/smb-signing`). */
+	smbSigning?: (folders: string[]) => Promise<SigningReport | null>;
+	setSmbSigning?: (on: boolean) => Promise<SigningChange>;
+	keepSmbSigningOff?: () => Promise<boolean>;
 	listBrowsers?: () => Promise<BrowserChoice>;
 	setBrowser?: (id: string | null) => Promise<BrowserChoice>;
 	storage?: () => Promise<StorageReport | null>;
@@ -282,6 +296,7 @@ interface InjectedBridge {
 	downloadFolder?: () => Promise<DownloadFolder | null>;
 	chooseDownloadFolder?: (reset: null | true) => Promise<DownloadFolder | null>;
 	showInFolder?: (path: string) => Promise<boolean>;
+	showFile?: (assetId: string) => Promise<string>;
 	setTitleBar?: (colors: { color: string; symbolColor: string }) => Promise<boolean>;
 	keepRunningWhenClosed?: () => Promise<boolean | null>;
 	keepRunning?: (on: boolean) => Promise<boolean | null>;
@@ -511,6 +526,13 @@ export const bridge: NativeBridge = {
 	canShowInFolder: () => typeof injected()?.showInFolder === 'function',
 	async showInFolder(path: string) {
 		return (await injected()?.showInFolder?.(path)) ?? false;
+	},
+
+	canShowFile: () => typeof injected()?.showFile === 'function',
+	async showFile(assetId: string): Promise<ShowFileOutcome> {
+		const answered = await injected()?.showFile?.(assetId);
+		/* Checked, not cast: a newer shell could answer a word this page does not know. */
+		return SHOW_FILE_OUTCOMES.find((one) => one === answered) ?? 'unavailable';
 	},
 
 	async browsers() {

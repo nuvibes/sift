@@ -21,6 +21,7 @@ from sift.slices.player.router import (
     router,
 )
 from sift.slices.player.service import SERVICE, PlayerService
+from sift.slices.player.where_router import router as where_router
 
 LOOP_ONE = "loop_one"
 LOOP_ALL = "loop_all"
@@ -206,4 +207,5 @@ __all__ = [
     "register_handlers",
     "router",
     "schema",
+    "where_router",
 ]

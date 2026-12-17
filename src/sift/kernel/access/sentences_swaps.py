@@ -48,6 +48,10 @@ SWAP_ENDED: Mapping[str, str] = {
     # The two Sifts speak different versions of a swap: which side needs updating.
     "theirs older": "{swap} ended with nothing sent: their Sift needs updating",
     "mine older": "{swap} ended with nothing sent: this device's Sift needs updating",
+    # Their Sift turned the token's key down: a token of a swap it had ended, or another one.
+    "not taken": "{swap} ended with nothing sent: their Sift didn't take the join",
+    # Swap again: a device other than the one the swap was for tried its token, and was refused.
+    "other guest": "{swap} ended with nothing sent: a device it wasn't for tried to join",
 }
 
 

@@ -24,6 +24,7 @@ from sift.slices.auth.errors import (
 )
 from sift.slices.auth.models import (
     AgainRequest,
+    AgainState,
     BackupCodesResponse,
     CodeOfferResponse,
     CodesResponse,
@@ -107,6 +108,26 @@ async def password_again(
     The session moves to a new token: the new CSRF token is in the `Sift-Csrf` header."""
     await _password(service, viewer, body.password)
     await _moved(request, response, settings, service)
+
+
+@router.get("/again")
+async def password_given_when(
+    request: Request,
+    response: Response,
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    service: Service,
+) -> AgainState:
+    """When the password was last given on this session. The desktop app asks it with the window's
+    own session before a change to the PC that needs the password given just before it."""
+    response.headers["Cache-Control"] = "no-store"
+    session = await service.resolve_session_state(token_from(request))
+    if session is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not signed in")
+    return AgainState(
+        admin=viewer.is_admin,
+        proved_at=session.proved_at,
+        seconds_ago=service.proved_ago(session),
+    )
 
 
 # --- sign-in codes ---------------------------------------------------------------------------

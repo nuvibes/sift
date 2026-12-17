@@ -10,10 +10,11 @@ import json
 import os
 import time
 import weakref
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.cache_stamp import bump_cache_stamp
@@ -43,6 +44,9 @@ from sift.kernel.paths import Writability, is_writable, mount_is_readonly, writa
 from sift.kernel.sql_splice import splice
 from sift.kernel.text import clean_stored_text
 from sift.kernel.vocabulary import Subject
+
+if TYPE_CHECKING:
+    from sift.kernel.content.relocation import NewTimes
 
 log = get_logger(__name__)
 
@@ -606,6 +610,31 @@ class LibraryStore:
 
         log.info("library.root_repointed", root_id=root.id)
         return root
+
+    async def relocate_roots(
+        self,
+        moves: Mapping[str, tuple[Path, RootKind]],
+        *,
+        inside: Callable[[Connection], Awaitable[None]] | None = None,
+    ) -> list[Root]:
+        """Several libraries at new places in one transaction, or none (`relocation.relocate`)."""
+        from sift.kernel.content import relocation
+
+        return await relocation.relocate(self._db, self._settings, moves, inside=inside)
+
+    async def write_times(
+        self, page: NewTimes, *, inside: Callable[[Connection], Awaitable[None]]
+    ) -> None:
+        """One page of what a library folder's new place holds, in one write (`relocation`)."""
+        from sift.kernel.content import relocation
+
+        await relocation.write_times(self._db, page, inside=inside)
+
+    async def known_places(self, root_id: str) -> list[Row]:
+        """Every place a file has in one library, as the disk holds it (`relocation.known`)."""
+        from sift.kernel.content import relocation
+
+        return await relocation.known(self._db, root_id)
 
     async def delete_root(self, root_id: str, *, actor: Actor) -> bool:
         """Forget a root and everything indexed under it, keeping its assets; touches no file."""

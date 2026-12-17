@@ -5,12 +5,157 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+import zlib
+from collections import defaultdict, deque
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.slices.performance import uncached
 from sift.slices.performance.clip import REPEATS
+
+#: A photo, by its name: the small files read whole are photos, read as a scan opens one.
+PHOTO_SUFFIXES = frozenset(
+    suffix for media in ALLOWED_MEDIA if media.kind is Kind.IMAGE for suffix in media.extensions
+)
+#: A video, by its name: what the card's previews are built from.
+VIDEO_SUFFIXES = frozenset(
+    suffix for media in ALLOWED_MEDIA if media.kind is Kind.VIDEO for suffix in media.extensions
+)
+
+#: Archives whose index is read for the photos inside them, chosen across the folders as the
+#: sample is: enough to tell how many photos a library keeps in archives and of what kinds, few
+#: enough to stay quick on a slow share (an index is read, never a picture).
+ARCHIVES_LOOKED = 8
+
+
+@dataclass(frozen=True)
+class InArchive:
+    """A photo inside an archive, read the way the passes read one: the archive opened and the
+    photo pulled out of it into a folder of the reader's own (`archives.extract_member`)."""
+
+    archive: Path
+    member: str
+    size: int
+
+
+#: A walk of a storage's folders, before anything is imported: breadth first, at most
+#: `ENTRIES_PER_FOLDER` of any one folder, `WALK_ENTRIES` in all and `WALK_SECONDS` of listing, so
+#: it reaches across the library quickly on a slow share and no one large folder fills it.
+WALK_ENTRIES = 4000
+ENTRIES_PER_FOLDER = 400
+WALK_SECONDS = 5.0
+
+
+@dataclass(frozen=True)
+class Seen:
+    """A file the walk listed: where, how large, its format by name, and its folder."""
+
+    path: Path
+    size: int
+    suffix: str
+    folder: str
+
+
+def walk_folders(
+    roots: Sequence[Path],
+    *,
+    entries: int = WALK_ENTRIES,
+    per_folder: int = ENTRIES_PER_FOLDER,
+    seconds: float = WALK_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[list[Seen], int]:
+    """The files a bounded walk lists, and how many entries it looked at. Blocking."""
+    seen: list[Seen] = []
+    pending: deque[Path] = deque(roots)
+    looked = 0
+    ends = clock() + seconds
+    while pending and looked < entries and clock() < ends:
+        folder = pending.popleft()
+        try:
+            with os.scandir(folder) as listing:
+                for taken, entry in enumerate(listing):
+                    if taken >= per_folder or looked >= entries:
+                        break
+                    looked += 1
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            pending.append(Path(entry.path))
+                        elif entry.is_file(follow_symlinks=False):
+                            size = entry.stat(follow_symlinks=False).st_size
+                            suffix = Path(entry.name).suffix.lower()
+                            seen.append(Seen(Path(entry.path), size, suffix, str(folder)))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return seen, looked
+
+
+def mirrored(files: Sequence[Seen], wanted: int) -> list[Path]:
+    """`wanted` of `files` in the library's own mix: each format and size (to the doubling) in its
+    share of what was found, every such kind at least once while there is room, and each kind's
+    files taken in turn from its folders, so no one folder, size or format fills the sample."""
+    kinds: dict[tuple[str, int], list[Seen]] = defaultdict(list)
+    for one in files:
+        kinds[(one.suffix, one.size.bit_length())].append(one)
+    ordered = sorted(kinds, key=lambda kind: (-len(kinds[kind]), kind))
+    counts = _shares({kind: len(kinds[kind]) for kind in ordered}, wanted)
+    # Interleaved by each kind's share, so any first part of the sample keeps the mix too.
+    placed: list[tuple[float, int, Path]] = []
+    for rank, kind in enumerate(ordered):
+        taken = _across_folders(kinds[kind], counts.get(kind, 0))
+        placed += [((at + 0.5) / len(taken), rank, path) for at, path in enumerate(taken)]
+    return [path for _, _, path in sorted(placed, key=lambda one: one[:2])]
+
+
+def _shares(found: dict[tuple[str, int], int], wanted: int) -> dict[tuple[str, int], int]:
+    """How many of each kind: one each first (the most common, where kinds outnumber the
+    sample), then the rest by each kind's share, the largest remainders rounding up."""
+    total = sum(found.values())
+    if wanted <= 0 or total == 0:
+        return {}
+    wanted = min(wanted, total)
+    counts = dict.fromkeys(list(found)[:wanted], 1)
+    left = wanted - len(counts)
+    while left > 0:
+        room = {kind: found[kind] - counts.get(kind, 0) for kind in found}
+        open_total = sum(room.values())
+        exact = {kind: left * room[kind] / open_total for kind in found if room[kind]}
+        whole = {kind: min(room[kind], int(share)) for kind, share in exact.items()}
+        given = sum(whole.values())
+        for kind in sorted(exact, key=lambda kind: exact[kind] - int(exact[kind]), reverse=True):
+            if given >= left:
+                break
+            if whole[kind] < room[kind]:
+                whole[kind] += 1
+                given += 1
+        for kind, more in whole.items():
+            counts[kind] = counts.get(kind, 0) + more
+        left -= given
+    return counts
+
+
+def _across_folders(files: Sequence[Seen], count: int) -> list[Path]:
+    """`count` of one kind's files, one from each folder in turn, each folder's in a fixed order
+    that is not the listing's."""
+    folders: dict[str, list[Seen]] = defaultdict(list)
+    for one in sorted(files, key=lambda one: zlib.crc32(str(one.path).encode())):
+        folders[one.folder].append(one)
+    queues = [deque(folders[name]) for name in sorted(folders)]
+    taken: list[Path] = []
+    while len(taken) < count and queues:
+        for queue in list(queues):
+            if len(taken) >= count:
+                break
+            taken.append(queue.popleft().path)
+            if not queue:
+                queues.remove(queue)
+    return taken
+
 
 #: How many places in a file one reader seeks to, and how much it reads at each: about what a
 #: decoder pulls to rebuild one frame from the keyframe before it.
@@ -57,27 +202,16 @@ class Walked:
     """What a bounded walk of a storage's folders found, and how quickly it listed them."""
 
     large: list[Path]
-    small: list[Path]
+    small: Sequence[Path | InArchive]
     entries: int
     seconds: float
+    archived_share: float | None = None
+    """About what share of the photos are inside archives, from the archives looked into; None
+    where the walk found no archive."""
 
     @property
     def listed_per_second(self) -> float | None:
         return self.entries / self.seconds if self.entries and self.seconds > 0 else None
-
-
-def _sort_entry(
-    entry: os.DirEntry[str], pending: list[Path], seen: list[tuple[int, Path]], small: list[Path]
-) -> None:
-    """One entry of the walk: a folder to walk, a large file kept with its size, or a small one."""
-    if entry.is_dir(follow_symlinks=False):
-        pending.append(Path(entry.path))
-    elif entry.is_file(follow_symlinks=False):
-        size = entry.stat(follow_symlinks=False).st_size
-        if size >= SAMPLE_FLOOR_BYTES:
-            seen.append((size, Path(entry.path)))
-        elif size >= SMALL_FLOOR_BYTES:
-            small.append(Path(entry.path))
 
 
 def _places(size: int, salt: int) -> list[int]:
@@ -122,3 +256,77 @@ def _read_whole(path: Path, *, salt: int = 0, uncached: bool = False) -> int:
         while chunk := handle.read(BYTES_PER_SEEK):
             read += len(chunk)
     return read
+
+
+def photos_in_archives(
+    archives: Sequence[Seen], *, looked: int = ARCHIVES_LOOKED
+) -> tuple[list[Seen], dict[Path, InArchive], float]:
+    """The photos inside some of `archives`, from their indexes alone, each as a `Seen` whose
+    folder is its archive; the same as `InArchive` by path; and the photos an archive holds on
+    average. An archive Sift would refuse is passed over, as the take-in passes it. Blocking."""
+    from sift.kernel.archives import ArchiveRefused, inspect
+
+    seen: list[Seen] = []
+    inside: dict[Path, InArchive] = {}
+    counted: list[int] = []
+    by_path = {one.path: one for one in archives}
+    for path in mirrored(archives, looked):
+        try:
+            members = inspect(path, wanted=PHOTO_SUFFIXES)
+        except ArchiveRefused:
+            continue
+        counted.append(len(members))
+        for member in members:
+            where = path / member.path
+            suffix = Path(member.name).suffix.lower()
+            seen.append(Seen(where, member.size_bytes, suffix, str(by_path[path].path)))
+            inside[where] = InArchive(path, member.path, member.size_bytes)
+    each = sum(counted) / len(counted) if counted else 0.0
+    return seen, inside, each
+
+
+def photo_sample(
+    loose: Sequence[Seen], archives: Sequence[Seen], wanted: int
+) -> tuple[list[Path | InArchive], float | None]:
+    """`wanted` photos, loose and inside archives in the library's own proportion, each part in
+    its own mix; with the archived share, None where there is no archive."""
+    if not archives:
+        return list(mirrored(loose, wanted)), None
+    members, inside, each = photos_in_archives(archives)
+    archived = each * len(archives)
+    total = archived + len(loose)
+    share = archived / total if total else 0.0
+    from_archives = min(len(members), round(wanted * share))
+    if members and share > 0 and from_archives == 0:
+        from_archives = 1
+    taken: list[Path | InArchive] = [inside[path] for path in mirrored(members, from_archives)]
+    return [*mirrored(loose, wanted - len(taken)), *taken], share
+
+
+def _pull_member(photo: InArchive) -> int:
+    """Pull a photo out of its archive as the passes do, into a folder of its own that goes with
+    it; how many bytes came out."""
+    import tempfile
+
+    from sift.kernel.archives import extract_member
+
+    with tempfile.TemporaryDirectory(prefix="sift-selftest-") as folder:
+        return extract_member(
+            photo.archive,
+            photo.member,
+            Path(folder) / Path(photo.member).name,
+            cache_dir=Path(folder),
+        )
+
+
+def read_photo(photo: Path | InArchive, *, salt: int, uncached: bool = False) -> int:
+    """One photo read whole as a scan opens it: a loose one from its file, one in an archive
+    pulled out of it. How many bytes came back."""
+    if isinstance(photo, InArchive):
+        from sift.kernel.archives import ArchiveRefused
+
+        try:
+            return _pull_member(photo)
+        except ArchiveRefused as refused:
+            raise OSError(str(refused)) from refused
+    return _read_whole(photo, salt=salt, uncached=uncached)

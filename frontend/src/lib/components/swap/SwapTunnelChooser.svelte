@@ -115,8 +115,10 @@
 				size="small"
 				tone="ghost"
 				aria-label="Open the tunnels in Sites and Tunnels"
-				onclick={() => openSettings('sites', 'sites.tunnels')}>Open tunnel settings</Button
+				onclick={() => openSettings('sites', 'sites.tunnels')}
 			>
+				Open tunnel settings
+			</Button>
 		</span>
 	</div>
 </div>

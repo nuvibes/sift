@@ -28,6 +28,7 @@ from sift.slices.swap.handshake import (
     CUT_STREAMS_LOST,
     DISK_FULL,
     LOST,
+    NOT_TAKEN,
     REASON_DONE,
     REDIAL_LIMIT,
     REDIAL_PAUSE_FIRST,
@@ -283,6 +284,12 @@ class GuestSession(_Receiving, _Live):
             return None
         try:
             conn = await self._dial(joining=True)
+        except lock.KeyRefused:
+            # The host answered and turned the token's key down: the token of a swap it has
+            # ended, or of another one. Read from the failed lock alone.
+            log.info("swap.token_not_taken", swap=self.short_id)
+            await self.end(NOT_TAKEN, tell=False)
+            return None
         except lock.LockFailed as error:
             # The reason is the whole of what a person can act on: a port nobody could reach, a
             # tunnel that would not carry the connection, or a lock that failed on the way in.
@@ -306,10 +313,7 @@ class GuestSession(_Receiving, _Live):
                 await self.end(WRONG_DEVICE, tell=False)
                 return None
             await conn.send(reveal)
-            final = await conn.read(self.owner.hello_wait)
-            if isinstance(final, Chunk):
-                raise ProtocolError("a chunk in the joining exchange")
-            return joining.finish(final)
+            return await self._finished(joining, await conn.read(self.owner.hello_wait))
         except OtherVersion as other:
             log.info("swap.other_version", swap=self.short_id, theirs=other.theirs)
             await self.end(other.reason, tell=False)
@@ -319,6 +323,19 @@ class GuestSession(_Receiving, _Live):
             return None
         finally:
             conn.close()
+
+    async def _finished(
+        self, joining: GuestJoining, final: Chunk | dict[str, Any]
+    ) -> Joined | None:
+        """The host's last frame of the joining exchange. Raises `ProtocolError`."""
+        if isinstance(final, Chunk):
+            raise ProtocolError("a chunk in the joining exchange")
+        if final.get("refused") == NOT_TAKEN:
+            # A swap for another device: the token is not this one's to take.
+            log.info("swap.token_not_taken", swap=self.short_id)
+            await self.end(NOT_TAKEN, tell=False)
+            return None
+        return joining.finish(final)
 
     async def _drive(self) -> None:
         joined = await self._join()

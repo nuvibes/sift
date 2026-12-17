@@ -1,12 +1,13 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads and renames this install's real swap devices. */
 	/*
-	 * Settings > Updates and Info > Devices you've swapped with: each device a swap met once both
+	 * Settings > Swaps > Devices you've swapped with: each device a swap met once both
 	 * people said the code matches, by the name given it here, with how often and when. A name is
 	 * this admin's own text and nothing the other device said. Rename and Forget wait behind the
 	 * three dots, as the device id's reset does; forgetting leaves History as it was.
 	 */
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
 	import {
 		Button,
@@ -32,7 +33,7 @@
 	import { sayWhen } from '$lib/shell/when';
 	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { COPY as PANE } from './Updates.search';
+	import { COPY as PANE } from './Swaps.search';
 
 	const COPY = PANE.partners;
 
@@ -95,7 +96,7 @@
 	const said = (at: number) => sayWhen(at, now);
 </script>
 
-<SettingGroup id="updates.swap_partners" heading={COPY.heading} help={COPY.help}>
+<SettingGroup id="swaps.partners" heading={COPY.heading} help={COPY.help}>
 	{#if partners && partners.length === 0}
 		<Empty scope="block">{COPY.none}</Empty>
 	{/if}
@@ -104,6 +105,9 @@
 			label={deviceWords(partner.name, partner.device) ?? partner.device}
 			help={partnerWords(partner, said)}
 		>
+			<Button onclick={() => void goto(`/swap?${new URLSearchParams({ again: partner.device })}`)}>
+				{COPY.again}
+			</Button>
 			<MenuButton label={COPY.more} disabled={busy}>
 				<ContextMenuItem label={COPY.rename} onselect={() => startRenaming(partner)} />
 				<ContextMenuItem

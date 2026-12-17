@@ -183,23 +183,20 @@ def test_what_was_cut_short_is_said_in_plain_words() -> None:
     )
 
 
-def test_a_whole_run_takes_the_choosing_stages_off_the_clock() -> None:
-    """Encoding, the decoder, storage, previews and the models get no deadline; what they take moves the run's
-    end, so the stages on the clock after them keep their own shares whatever they took."""
-    from sift.slices.performance.budget import OFF_CLOCK, STEP_SECONDS, seconds_for
-
+def test_the_run_s_end_is_fixed_at_its_start_and_every_stage_ends_before_it() -> None:
+    """However long a stage takes, the end does not move: the time left only falls, every stage's
+    deadline is inside the 600 seconds, and a stage begun after the end gets none."""
     clock = Clock()
-    budget = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock, off_clock=OFF_CLOCK)
-    encoding = budget.stage(ENCODING)
-    assert math.isinf(encoding.at) and seconds_for(encoding, clock) == STEP_SECONDS
-    clock.now += 2000  # a slow device, far past the whole run's 900 seconds
-    for name in (DECODER, STORAGE, PREVIEWS, MODELS):
-        assert math.isinf(budget.stage(name).at)
-        clock.now += 100
-    together = budget.stage(TOGETHER)
-    clocked = sum(share for name, share in WHOLE_SHARES.items() if name not in OFF_CLOCK)
-    on_clock = (together.at - clock.now) / (clocked - GRACE_SECONDS)
-    assert on_clock == pytest.approx(WHOLE_SHARES[TOGETHER] / clocked, rel=0.01)
-    assert budget.cut() == []
-    timed = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock)
-    assert seconds_for(timed.stage(ENCODING), clock) < WHOLE_SECONDS, "a first part keeps its clock"
+    budget = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock)
+    end = clock.now + WHOLE_SECONDS
+    lefts = []
+    for name in (ENCODING, DECODER, STORAGE, PREVIEWS, MODELS):
+        deadline = budget.stage(name)
+        assert deadline.at <= end - GRACE_SECONDS
+        lefts.append(budget.left())
+        clock.now = max(clock.now, deadline.at) + 30  # each overruns its share
+        assert budget.end() == end
+    assert lefts == sorted(lefts, reverse=True) and len(set(lefts)) == len(lefts)
+    clock.now = end + 50
+    assert budget.left() == 0.0
+    assert budget.stage(TOGETHER).at == clock.now, "past the end, no time at all"

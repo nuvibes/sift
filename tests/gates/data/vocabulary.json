@@ -69,6 +69,7 @@
 			"Faces",
 			"Insights",
 			"Windows",
+			"Explorer",
 			"TikTok",
 			"Instagram",
 			"GIF",
@@ -135,6 +136,7 @@
 		],
 		"also_allowed": [
 			{ "verb": "Not", "why": "Not now: a notice put aside until what it asks about changes (the unlock bar), the counterpart of Dismiss" },
+			{ "verb": "Swap", "why": "Swap again: the admin's name for starting a swap with a device swapped with before, on the Swap page and Settings > Swaps" },
 			{ "verb": "Filter", "why": "the control's own name on a phone: Filter and sort opens the sheet, not an act on a thing" },
 			{ "verb": "Sort", "why": "the control's own name beside Filter, a mode of the wall" },
 			{ "verb": "Paste", "why": "the clipboard's own act: Paste from clipboard, on Add's trailing half and its press in Add's panel" },

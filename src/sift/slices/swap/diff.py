@@ -62,6 +62,21 @@ not show is asked for like one not held, and the screen counts it as coming. Whe
 let go before it lands (`Reply.let_go`, read by the receiving side), so the library still holds
 one copy. A file that also matches one shown is held by that one, as before.
 
+## A copy that only looks like one here can be ticked
+
+An offered file with the same identity as one here, or whose fingerprint match is confirmed by
+its bytes, is the same file: held, and not tickable. A file whose fingerprint only comes near one
+here ("near") looks like it and may not be it: the screen shows it apart, unticked, and the guest
+may tick it (`Choices.ticked`). A file this device already received WHOLE from the same device in
+an earlier swap, whose end came before it was added (a staged manifest, `staged_whole`), is
+wanted whatever it looks like: it is the guest's already, waiting to be added. A file whose
+identity is here is still held, staged or not, since it is in the library.
+
+None of this tells the other side what Hidden holds: a match only Hidden shows is taken out before
+any of it (`_past_hidden`), so a file that looks like one only Hidden holds is asked for exactly
+as one with no match is, and what is sent depends on what the guest's read shows, what it ticked,
+and what is staged here, never on Hidden.
+
 ## The screen (up to ten people a row each; above that, the whole offer)
 
 `assess` is the whole of it for the session: the assessment, the matches, the screen, and the
@@ -505,14 +520,17 @@ def choose(
     *,
     skipped: Iterable[int] = (),
     unticked: Iterable[str] = (),
+    ticked: Iterable[str] = (),
 ) -> list[str]:
     """The keys the guest finally wants, in the offer's order.
 
     A file is wanted when the guest lacks it, nobody unticked it, and it is under no offered person
     or under at least one who was not skipped: skipping a person leaves their files to anybody else
-    offered on them who was taken.
+    offered on them who was taken. A file that only looks like one here is wanted only ticked; a
+    file held as the same is never wanted, ticked or not.
     """
-    lacking = set(assessment.wanted)
+    looks = {key for key, one in assessment.already.items() if one.reason == "near"}
+    lacking = set(assessment.wanted) | (looks & set(ticked))
     passed = set(skipped)
     dropped = set(unticked)
     return [
@@ -531,10 +549,11 @@ def answer(
     *,
     skipped: Iterable[int] = (),
     unticked: Iterable[str] = (),
+    ticked: Iterable[str] = (),
 ) -> Diff:
     """The diff frame: the keys wanted after the guest's choices, and who each person is here."""
     return Diff(
-        wanted=choose(offer, assessment, skipped=skipped, unticked=unticked),
+        wanted=choose(offer, assessment, skipped=skipped, unticked=unticked, ticked=ticked),
         people={
             index: (matches.get(index) or PersonMatch()).person_id
             for index in range(len(offer.people))
@@ -544,12 +563,15 @@ def answer(
 
 class Choices(Protocol):
     """What the guest chose on the offer screen: the offered people it skipped, the files it
-    unticked. The session's own record of the answer has this shape."""
+    unticked, and the files that only look like one here it ticked. The session's own record of
+    the answer has this shape."""
 
     @property
     def skipped(self) -> Iterable[int]: ...
     @property
     def unticked(self) -> Iterable[str]: ...
+    @property
+    def ticked(self) -> Iterable[str]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -607,6 +629,34 @@ async def _past_hidden(
         )
 
 
+def _staged_wanted(
+    offer: Offer,
+    judged: Assessment,
+    let_go: frozenset[str],
+    first: Mapping[str, Already],
+    staged_whole: frozenset[str],
+) -> tuple[Assessment, frozenset[str]]:
+    """A file received whole before and still staged is wanted unless its identity is here: one
+    that only looks like a file here is landed, and one let go only because it looks like a file
+    in Hidden is landed too, since a lookalike is not the file. Read after `_past_hidden`, so it
+    reads nothing Hidden alone decides: the keys it turns wanted are wanted with Hidden or without."""
+    if not staged_whole:
+        return judged, let_go
+    forced = {
+        key for key, one in judged.already.items() if key in staged_whole and one.reason == "near"
+    }
+    kept = {key for key in let_go if key in staged_whole and first[key].reason == "near"}
+    if not forced and not kept:
+        return judged, let_go
+    already = {key: one for key, one in judged.already.items() if key not in forced}
+    return (
+        Assessment(
+            wanted=tuple(one.key for one in offer.files if one.key not in already), already=already
+        ),
+        let_go - kept,
+    )
+
+
 async def assess(
     database: Database,
     access: Repository,
@@ -620,7 +670,9 @@ async def assess(
     """The guest's reading of an offer the moment it arrives: what the offer screen draws, and the
     function that makes the diff frame from the answer. Nothing leaves this device until that
     function is called, and then only the wanted keys (see the module docstring). `device` is the
-    offering device: only its own swaps' landings stand for an identity it offers."""
+    offering device: only its own swaps' landings stand for an identity it offers, and the files
+    received whole from it before and still staged here are wanted whatever they look like (see
+    "A copy that only looks like one here")."""
     kept = await files_kept_from_swaps(database)
     exact = {
         identity: asset_id
@@ -631,10 +683,26 @@ async def assess(
     }
     holdings = [one for one in held if one.asset_id not in kept]
     judged = wanted(offer, holdings, rule, exact=exact)
+    first = dict(judged.already)
+    staged_whole = (
+        frozenset()
+        if device is None
+        else frozenset(
+            await store.SessionStore(database).staged_whole(device, list(judged.already))
+        )
+    )
     judged, let_go = await _past_hidden(access, viewer, offer, judged, holdings, rule, exact)
+    judged, let_go = _staged_wanted(offer, judged, let_go, first, staged_whole)
     matches = await match_people(database, access, viewer, offer.people)
 
     def reply(choices: Choices) -> Diff:
-        return answer(offer, judged, matches, skipped=choices.skipped, unticked=choices.unticked)
+        return answer(
+            offer,
+            judged,
+            matches,
+            skipped=choices.skipped,
+            unticked=choices.unticked,
+            ticked=choices.ticked,
+        )
 
     return screen(offer, judged, matches), Reply(reply, let_go)

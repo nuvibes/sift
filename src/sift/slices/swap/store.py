@@ -11,12 +11,14 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import VIA_SWAP, Subject
+from sift.slices.swap.transfer import chunk_count
 
 # ================================================================================================
 # THE SESSION'S ROWS (the device, the sessions, the manifests)
@@ -97,6 +99,13 @@ _PARTNERS = (
     "SELECT device, name, first_at, last_at, swaps FROM swap_partners ORDER BY last_at DESC, device"
 )
 _PARTNER = "SELECT device, name, first_at, last_at, swaps FROM swap_partners WHERE device = ?"
+#: The newest swap with one device: its choices are what Swap again starts from.
+_LAST_WITH = (
+    "SELECT id, role, state, tunnel_id, peer_device, token_expires, chosen, offered_files,"
+    " wanted_files, sent_files, sent_bytes, rate_bps, dest_folder_id, started_at, ended_at,"
+    " end_reason, cut_off_at, two_way, back_offered, back_wanted, back_files, back_bytes, folder_id,"
+    " only FROM swap_sessions WHERE peer_device = ? ORDER BY started_at DESC, id DESC LIMIT 1"
+)
 _PARTNER_NAMES = "SELECT device, name FROM swap_partners WHERE name IS NOT NULL AND device IN (?*)"
 _NAME_PARTNER = "UPDATE swap_partners SET name = ? WHERE device = ?"
 _FORGET_PARTNER = "DELETE FROM swap_partners WHERE device = ?"
@@ -148,6 +157,34 @@ _RECORD_DONE = (
     "UPDATE swap_manifests SET done = ?, updated_at = ? WHERE session_id = ? AND file_key = ?"
 )
 _DROP_MANIFEST = "DELETE FROM swap_manifests WHERE session_id = ? AND file_key = ?"
+_MANIFESTS_OF = (
+    "SELECT session_id, file_key, size, chunk_size, done, digest, version, staged_path, updated_at"
+    " FROM swap_manifests WHERE session_id = ? ORDER BY file_key"
+)
+# The manifests from one device of these files, in any of its sessions: a file received whole is
+# one whose every chunk is in `done`, read in Python against its size and chunk size.
+_MANIFESTS_FROM = (
+    "SELECT m.session_id, m.file_key, m.size, m.chunk_size, m.done, m.digest, m.version,"
+    " m.staged_path, m.updated_at FROM swap_manifests m JOIN swap_sessions s ON s.id = m.session_id"
+    " WHERE s.peer_device = ? AND m.file_key IN (?*)"
+)
+# The swaps that have ended, newest first, with whether each was undone: the list of past swaps.
+_PAST = (
+    "SELECT s.id, s.role, s.peer_device, s.started_at, s.ended_at, s.end_reason, s.two_way,"
+    " s.only, s.sent_files, s.sent_bytes, s.back_files, s.back_bytes,"
+    " r.undone_at IS NOT NULL AS undone"
+    " FROM swap_sessions s LEFT JOIN swap_receipts r ON r.session_id = s.id"
+    " WHERE s.state IN ('done', 'ended', 'failed')"
+    " ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?"
+)
+_PAST_COUNT = "SELECT COUNT(*) AS n FROM swap_sessions WHERE state IN ('done', 'ended', 'failed')"
+# The jobs waiting or under way on one of these files: what an Undo asks off them first.
+_LIVE_JOBS_ON = (
+    "SELECT id, type, payload, priority, max_attempts, json_extract(payload, '$.asset_id') AS asset_id"
+    " FROM jobs WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))"
+    " AND json_type(payload, '$.asset_id') = 'text'"
+    " AND json_extract(payload, '$.asset_id') IN (?*) ORDER BY id"
+)
 _STALE_MANIFESTS = (
     "SELECT session_id, file_key, size, chunk_size, done, digest, version, staged_path, updated_at"
     " FROM swap_manifests WHERE updated_at < ? ORDER BY updated_at LIMIT ?"
@@ -478,6 +515,11 @@ class SessionStore:
     async def partner(self, device: str) -> Row | None:
         return await self._db.fetch_one(_PARTNER, (device,))
 
+    async def last_with(self, device: str) -> SessionRow | None:
+        """The newest swap with this device, either side."""
+        row = await self._db.fetch_one(_LAST_WITH, (device,))
+        return None if row is None else _session(row)
+
     async def partner_names(self, devices: Iterable[str]) -> dict[str, str]:
         """The name given to each of these devices that has one."""
         wanted = sorted(set(devices))
@@ -596,6 +638,72 @@ class SessionStore:
         """Manifests nobody has touched since `before`, oldest first."""
         rows = await self._db.fetch_all(_STALE_MANIFESTS, (before, limit))
         return [_manifest(row) for row in rows]
+
+    async def manifests_of(self, session_id: str) -> list[ManifestRow]:
+        """Every manifest a session still holds: the files it left staged."""
+        rows = await self._db.fetch_all(_MANIFESTS_OF, (session_id,))
+        return [_manifest(row) for row in rows]
+
+    async def staged_whole(self, peer_device: str, file_keys: Iterable[str]) -> set[str]:
+        """Of these files, the ones received whole from this device in an earlier session and
+        still staged: every chunk verified, the end came before they were added."""
+        keys = sorted(set(file_keys))
+        whole: set[str] = set()
+        for start in range(0, len(keys), _KEYS_AT_ONCE):
+            batch = keys[start : start + _KEYS_AT_ONCE]
+            sql, params = in_clause(_MANIFESTS_FROM, batch)
+            for row in await self._db.fetch_all(sql, (peer_device, *params)):
+                kept = _manifest(row)
+                if kept.staged_path and _is_whole(kept):
+                    whole.add(kept.file_key)
+        return whole
+
+    async def past(self, *, limit: int, offset: int) -> tuple[list[Row], int]:
+        """A page of the swaps that have ended, newest first, and how many there are."""
+        rows = await self._db.fetch_all(_PAST, (limit, offset))
+        total = await self._db.fetch_one(_PAST_COUNT)
+        return list(rows), 0 if total is None else int(total["n"])
+
+    async def live_jobs_on(self, asset_ids: Iterable[str]) -> list[LiveJob]:
+        """The jobs waiting or under way on any of these files, as they would be queued again."""
+        ids = sorted(set(asset_ids))
+        found: list[LiveJob] = []
+        for start in range(0, len(ids), _KEYS_AT_ONCE):
+            sql, params = in_clause(_LIVE_JOBS_ON, ids[start : start + _KEYS_AT_ONCE])
+            for row in await self._db.fetch_all(sql, params):
+                payload = json.loads(row["payload"])
+                found.append(
+                    LiveJob(
+                        id=str(row["id"]),
+                        asset_id=str(row["asset_id"]),
+                        type=str(row["type"]),
+                        payload=payload if isinstance(payload, dict) else {},
+                        priority=int(row["priority"]),
+                        max_attempts=int(row["max_attempts"]),
+                    )
+                )
+        return found
+
+
+#: How many keys one read names, well under the most parameters a statement takes.
+_KEYS_AT_ONCE = 500
+
+
+@dataclass(frozen=True, slots=True)
+class LiveJob:
+    """A job on one file, with what queues it again: an Undo that calls it off and then keeps the
+    file puts it back, so the file is not left without its thumbnail or search entry."""
+
+    id: str
+    asset_id: str
+    type: str
+    payload: dict[str, Any]
+    priority: int
+    max_attempts: int
+
+
+def _is_whole(kept: ManifestRow) -> bool:
+    return len(set(kept.done)) >= chunk_count(kept.size, kept.chunk_size)
 
 
 # ================================================================================================

@@ -5,8 +5,8 @@
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
+		ActionBar,
 		ConfirmDialog,
-		ContextMenuItem,
 		DataRow,
 		DataRows,
 		Empty,
@@ -17,15 +17,36 @@
 		Skeleton,
 		TileGesture,
 		Tree,
-		VerbMenuItems
+		VerbButtons,
+		VerbMenuItems,
+		VerbMore
 	} from '$lib/components/common';
-	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
-	import EntitySelectionBar from '$lib/components/entity/EntitySelectionBar.svelte';
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
-	import { folderMarks, folderMenuParts, folderVerbs, refusedOf } from '$lib/library/folder-verbs';
+	import {
+		enrichVerb,
+		folderMarks,
+		folderMenuParts,
+		folderVerbs,
+		pickedFolderVerbs,
+		refusedOf,
+		scanVerb
+	} from '$lib/library/folder-verbs';
+	import {
+		actsOn,
+		enrichFolders,
+		foldersSaid,
+		hideFoldersWith,
+		keepFoldersFromSwaps,
+		keepFoldersLocal,
+		scanFolders,
+		sharedPlace,
+		type PickedAt,
+		type Settled
+	} from '$lib/library/folders-picked';
 	import { session } from '$lib/shell/session.svelte';
-	import type { Verb } from '$lib/components/common/verbs';
+	import { barShape, menuGroups, type Verb } from '$lib/components/common/verbs';
+	import { TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { Library, type Root } from '$lib/library/library.svelte';
@@ -34,7 +55,6 @@
 	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import { api } from '$lib/api/client';
-	import { bridge } from '$lib/bridge';
 	import { fetchSettings, saveSettings, type SettingEntry } from '$lib/settings-ui/settings';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { setHidden } from '$lib/library/hiding';
@@ -46,6 +66,9 @@
 	import DownloadFolderOffer from '$lib/library/DownloadFolderOffer.svelte';
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { enrichFolder } from '$lib/entity/enrich-many.svelte';
+	import ChangeLocation from '$lib/library/ChangeLocation.svelte';
+	import { startOf } from '$lib/library/change-location.svelte';
+	import { COPY } from '$lib/settings-ui/Library.search';
 
 	/* The library: where your files are, and what is in them. */
 
@@ -79,25 +102,19 @@
 	/* Adding a folder (the button and its dialog) is `AddFolder`, shared with the empty Browse
 	   wall of an install that has no folders yet. */
 
-	/* A library folder that is not where Sift last saw it. */
-	async function askWhereItMoved(root: Root) {
-		if (!grants.canAdd) {
-			toasts.show(
-				[
-					'Open Sift on the computer holding ',
-					library.named(root.id, root.name),
-					' to tell it where the folder is now'
-				],
-				{ tone: 'info' }
-			);
-			return;
-		}
-		const chosen = await bridge.chooseFolder();
-		// Closing the dialog without choosing is not an error and must not draw one.
-		if (chosen === null) return;
-		await grants.ensure(chosen);
-		const refusal = await library.moved(root, chosen);
-		if (refusal) toasts.show(refusal, { tone: 'error' });
+	/* Change location, from one library folder's row: the old place offered is that folder, or the
+	   folder it sits in when other library folders sit there too, so they can move with it. */
+	let relocating = $state(false);
+	let relocateFrom = $state('');
+	let relocatePicked = $state<string[]>([]);
+
+	function askWhereItMoved(root: Root) {
+		relocateFrom = startOf(
+			root.path,
+			library.roots.map((one) => one.path)
+		);
+		relocatePicked = [];
+		relocating = true;
 	}
 
 	onMount(async () => {
@@ -137,8 +154,101 @@
 		return walk(library.tree);
 	}
 
-	/* Escape lets go, and Ctrl+Z takes back the last row that was picked. */
-	const gesture = new TileGesture(selection, drawn);
+	/* The rows as the screen draws them, library folders and the folders opened out under them
+	   alike: what a Shift run and Ctrl+A are resolved against, so they take what a hand sees. */
+	let folderList = $state<HTMLElement | null>(null);
+	function onScreen(): string[] {
+		if (!folderList) return drawn();
+		return [...folderList.querySelectorAll(`[${TILE_ID}]`)].flatMap(
+			(row) => row.getAttribute(TILE_ID) ?? []
+		);
+	}
+
+	/* Escape lets go, Ctrl+Z takes back the last row that was picked, and a hold picks (the touch
+	   way), each the walls' own. */
+	const gesture = new TileGesture(selection, onScreen);
+
+	/** What a menu acts on: everything picked when its row is, that row alone otherwise. */
+	function targets(id: string): string[] {
+		return actsOn(selection, id, drawn());
+	}
+
+	/* What the presses over several folders need to know about each. */
+	const pickedAt: PickedAt = {
+		parentOf: (id) => library.folder(id)?.parent_id,
+		nameOf: (id) => library.folder(id)?.name ?? 'A folder',
+		placeOf: (id) => {
+			const folder = library.folder(id);
+			return folder && { rootId: folder.root_id, top: folder.parent_id === null };
+		}
+	};
+
+	/** The library folder a picked top folder is, or nothing for a folder inside one. */
+	function rootOfTop(id: string): Root | undefined {
+		const folder = library.folder(id);
+		if (!folder || folder.parent_id !== null) return undefined;
+		return library.roots.find((root) => root.id === folder.root_id);
+	}
+
+	/** Read the library again after a press that changed a mark, whatever came of it. */
+	function reread(pressed: Promise<Settled>) {
+		void pressed.then(() => library.load());
+	}
+
+	/** The rows for several picked folders, for the bar and for a picked row's menu. */
+	function pickedVerbs(ids: string[]): Verb[] {
+		const every = (has: (id: string) => boolean) => ids.length > 0 && ids.every(has);
+		const verbs = pickedFolderVerbs({
+			isAdmin: session.isAdmin,
+			ids,
+			hidden: every((id) => hiddenFolders.has(id)),
+			keptLocal: every((id) => library.folder(id)?.keep_local === true),
+			keptFromSwaps: every((id) => library.folder(id)?.keep_from_swaps === true),
+			handlers: {
+				enrich: (on) => void enrichFolders(on, pickedAt),
+				scan: (on) => void scanFolders(on, pickedAt),
+				hide: (on, hidden) => void hideFolders(on, hidden),
+				share: session.isAdmin ? shareFolders : undefined,
+				keepLocal: (on, kept) => reread(keepFoldersLocal(on, kept, pickedAt)),
+				keepFromSwaps: (on, kept) => reread(keepFoldersFromSwaps(on, kept, pickedAt))
+			}
+		});
+		/* Change location over several library folders, offered where they all sit in one place:
+		   the sheet opens on that place. A folder inside one is not offered it. */
+		const place = sharedPlace(ids.map((id) => rootOfTop(id)?.path));
+		if (place !== null && library.canManage) {
+			verbs.push({
+				id: 'moved',
+				label: COPY.name,
+				icon: 'drive_file_move',
+				group: 'change',
+				run: () => {
+					relocateFrom = place;
+					relocatePicked = ids.flatMap((id) => rootOfTop(id)?.id ?? []);
+					relocating = true;
+				}
+			});
+		}
+		return verbs;
+	}
+
+	/* A library folder's row is picked as its top folder. */
+	const pickedNow = (root: Root): boolean => {
+		const top = topFolders.get(root.id);
+		return top !== undefined && selection.has(top.id);
+	};
+	const severalAt = (root: Root): boolean => pickedNow(root) && selection.count > 1;
+
+	/** A press on a library folder's row: the walls' picking rules first, opening it out otherwise. */
+	function pressRoot(root: Root, event: MouseEvent | KeyboardEvent) {
+		const top = topFolders.get(root.id);
+		if (top && gesture.handled(top.id, event)) return;
+		openOut(root.id);
+	}
+
+	/* The bar's rows, over what is picked, in the screen's order. */
+	const barOn = $derived(selection.ordered(drawn()));
+	const shape = $derived(barShape(pickedVerbs(barOn)));
 
 	function letGo(event: KeyboardEvent) {
 		if (gesture.undoKeys(event)) {
@@ -167,10 +277,15 @@
 
 	/* Hiding a whole selection: ONE call, so one sentence afterwards. */
 	async function hideFolders(ids: string[], wanted: boolean) {
+		const set = async (each: string, vault: boolean) => {
+			await api.put(`/folders/${each}/vault`, { body: { vault } });
+		};
+		/* One write a folder, said in one toast that names what stayed: `hideFoldersWith`. */
 		const moved = await setHidden(ids, wanted, {
 			noun: 'folder',
 			stays: vault.unlocked,
-			set: (each, vault) => api.put(`/folders/${each}/vault`, { body: { vault } })
+			set,
+			setMany: hideFoldersWith(set, pickedAt)
 		});
 		selection.clear();
 		if (moved.length > 0) await library.load();
@@ -190,6 +305,8 @@
 
 	/* A tree folder's own rows, a part each: what may leave this device, then who sees it. */
 	function treeParts(id: string, name: string): Verb[][] {
+		const on = targets(id);
+		if (on.length > 1) return menuGroups(pickedVerbs(on));
 		const handlers = {
 			hide: (hidden: boolean) => void hideFolder(id, hidden),
 			share: () => askToShare(id, name),
@@ -197,7 +314,16 @@
 		};
 		const marks = folderMarks(library.folder(id) ?? { id }, () => void library.load());
 		const context = { isAdmin: session.isAdmin, hidden: hiddenFolders.has(id), handlers };
-		return folderMenuParts(context, marks);
+		/* A folder is the obvious scope for asking the catalogs: asking about everything instead,
+		   to learn about the folder you just filled, is minutes of asking about files settled
+		   weeks ago on a large library. */
+		const scan = scanVerb(
+			'Scan this folder',
+			() => void library.rescanFolder(rootOfFolder.get(id), id, name)
+		);
+		const enrich = enrichVerb('Auto-enrich this folder', () => void enrichFolder(id, name));
+		const own = session.isAdmin ? [enrich, scan] : [scan];
+		return menuGroups([...own, ...folderMenuParts(context, marks).flat()]);
 	}
 
 	/* The top folder of each root, by root. */
@@ -231,33 +357,23 @@
 		/* About THIS folder, the way a file's own Run task is about the files picked, so it
 		   stays here rather than going to Tasks, and it means what the Scan task's Run now
 		   means: read the files and stop. */
-		verbs.push({
-			id: 'scan',
-			label: 'Scan now',
-			icon: 'split_scene',
-			group: 'change',
-			run: () => library.rescan(root, { scanOnly: true })
-		});
+		verbs.push(
+			scanVerb('Scan now', () => void library.rescan(root, { scanOnly: true }), 'split_scene')
+		);
 		// Where downloads go is not here, and that is deliberate.
-		if (root.reachable === false) {
-			verbs.push({
-				id: 'moved',
-				label: 'It moved',
-				icon: 'drive_file_move',
-				group: 'change',
-				run: () => askWhereItMoved(root)
-			});
-		}
+		verbs.push({
+			id: 'moved',
+			label: COPY.name,
+			icon: 'drive_file_move',
+			group: 'change',
+			run: () => askWhereItMoved(root)
+		});
 		/* The two this row offers that a menu over the name alone would. */
 		const folder = topFolders.get(root.id);
 		if (session.isAdmin && folder) {
-			verbs.push({
-				id: 'enrich',
-				label: 'Auto-enrich this folder',
-				icon: 'auto_fix_high',
-				group: 'enrich',
-				run: () => void enrichFolder(folder.id, root.name)
-			});
+			verbs.push(
+				enrichVerb('Auto-enrich this folder', () => void enrichFolder(folder.id, root.name))
+			);
 			/* Who sees it and what may leave this device, the rows every folder menu draws,
 			   about the top folder as above. */
 			const marks = folderMarks(folder, () => void library.load());
@@ -373,7 +489,7 @@
 	<Skeleton lines={3} />
 {:else}
 	{#if library.canManage}
-		<section aria-label="Your folders">
+		<section aria-label="Your folders" bind:this={folderList}>
 			<!-- ONE LIST. -->
 			<!-- A button, not a form. -->
 			<div class="add-folder">
@@ -381,12 +497,19 @@
 			</div>
 			<DataRows items={library.roots} key={(root: Root) => root.id} label="Library folders" edges>
 				{#snippet row(root: Root)}
+					<!-- Picked with the folders inside it, as its top folder; a picked row's menu
+					     acts on everything picked and says how many. -->
+					{@const top = topFolders.get(root.id)}
+					{@const several = severalAt(root)}
+					{@const on = several && top ? targets(top.id) : [root.id]}
 					<DataRow
-						verbs={rootVerbs(root)}
-						ids={[root.id]}
-						menuLabel={`More for ${root.name}`}
-						label={root.name}
-						onpress={() => openOut(root.id)}
+						verbs={several ? pickedVerbs(on) : rootVerbs(root)}
+						ids={on}
+						menuLabel={several ? `More for ${foldersSaid(on.length)}` : `More for ${root.name}`}
+						menuHeading={several ? foldersSaid(on.length) : undefined}
+						selected={pickedNow(root)}
+						label={pickedNow(root) ? `${root.name}, selected` : root.name}
+						onpress={(event) => pressRoot(root, event)}
 						expanded={opened.has(root.id)}
 						ontoggle={() => openOut(root.id)}
 						toggleLabel="what is inside {root.name}"
@@ -408,6 +531,7 @@
 											rowMenu={session.isAdmin ? folderMenu : undefined}
 											onsharing={session.isAdmin ? askToShare : undefined}
 											{selection}
+											{gesture}
 										/>
 									{/if}
 								</div>
@@ -422,7 +546,16 @@
 						     `DataRow` draws at the end of the row, pointing down, where every
 						     list that folds draws it. This is the folder tree, under the row it
 						     is about, rather than a second list further down the page. -->
-						<span class="subject">
+						<!-- A hold here picks the row, the touch way the walls have. -->
+						<span
+							class="subject"
+							data-tile-id={top?.id}
+							role="presentation"
+							onpointerdown={(event) => top && gesture.pressStart(top.id, event)}
+							onpointerup={() => gesture.pressEnd()}
+							onpointerleave={() => gesture.pressEnd()}
+							onpointercancel={() => gesture.pressEnd()}
+						>
 							<Icon name="folder" />
 							<span class="titles">
 								<span class="name">
@@ -536,34 +669,18 @@
 <StorageFolders />
 
 {#snippet folderMenu(id: string, name: string)}
-	<!-- Asking about what is in this folder: the stash-boxes, or the disk again. -->
-	<ContextMenuGroup>
-		<!--
-			A folder is the obvious scope for asking the catalogs: asking about everything instead, to
-			learn about the folder you just filled, is minutes of asking about files settled weeks ago
-			on a large library.
-		-->
-		{#if session.isAdmin}
-			<ContextMenuItem
-				icon="auto_fix_high"
-				label="Auto-enrich this folder"
-				onselect={() => void enrichFolder(id, name)}
-			/>
-		{/if}
-		<!-- Scanning ONE folder. -->
-		<ContextMenuItem
-			icon="sync"
-			label="Scan this folder"
-			onselect={() => void library.rescanFolder(rootOfFolder.get(id), id, name)}
-		/>
-	</ContextMenuGroup>
 	<!--
-		Who sees it. Sharing is about which account and hiding is about nobody, but both answer who
-		sees this folder, the part every menu in Sift keeps together.
+		Asking about what is in it, then who sees it: sharing is about which account and hiding is
+		about nobody, but both answer who sees this folder, the part every menu in Sift keeps
+		together. On a picked row, the same rows over everything picked, headed with how many.
 	-->
-	{#each treeParts(id, name) as part (part[0].id)}
-		<ContextMenuGroup>
-			<VerbMenuItems verbs={part} ids={[id]} />
+	{@const on = targets(id)}
+	{#each treeParts(id, name) as part, at (part[0].id)}
+		<ContextMenuGroup
+			label={on.length > 1 && at === 0 ? foldersSaid(on.length) : undefined}
+			heading={on.length > 1 && at === 0}
+		>
+			<VerbMenuItems verbs={part} ids={on} />
 		</ContextMenuGroup>
 	{/each}
 {/snippet}
@@ -571,18 +688,26 @@
 <!-- Escape lets go, and Ctrl+Z takes back the last folder that was picked. -->
 <svelte:window onkeydown={letGo} />
 
-<!-- The same bar every other wall has, over the folders that are picked. -->
-<EntitySelectionBar
-	{selection}
-	order={drawn}
-	noun="folder"
-	handlers={{
-		share: session.isAdmin ? shareFolders : undefined,
-		hide: hideFolders
-	}}
-/>
+<!-- The bar every other wall has, over the folders that are picked: the rows a folder menu draws
+     (`pickedFolderVerbs`), so the bar and a picked row's menu never disagree. -->
+<ActionBar count={selection.count} noun="folder" onclear={() => selection.clear()}>
+	{#snippet actions()}
+		<VerbButtons ids={barOn} verbs={shape.named} />
+	{/snippet}
+	{#snippet overflow()}
+		<VerbMore ids={barOn} verbs={shape.rest} noun="folder" />
+	{/snippet}
+</ActionBar>
 
 <FolderSheets bind:this={sheets} onapplied={() => selection.clear()} />
+
+<ChangeLocation
+	bind:open={relocating}
+	from={relocateFrom}
+	picked={relocatePicked}
+	canChoose={grants.canAdd}
+	onchanged={() => void library.load()}
+/>
 
 <ConfirmDialog
 	bind:open={removeOpen}

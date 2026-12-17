@@ -164,14 +164,19 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
 export const HELD_SEEN =
 	"Their Sift can tell which of these you already have: those aren't asked for.";
 
+/* The very same files are held back for good; those that only look like one here are shown apart,
+   unticked, and a tick takes one anyway. */
 export function heldWords(same: number, look: number): string | null {
-	const total = same + look;
-	if (total === 0) return null;
-	const parts = [
-		same > 0 ? `${counted(same)} the very same ${plural(same, 'file', 'files')}` : '',
-		look > 0 ? `${counted(look)} that ${plural(look, 'looks', 'look')} the same` : ''
-	].filter(Boolean);
-	return `You already have ${counted(total)} of these, so they aren't sent: ${parts.join(' and ')}.`;
+	if (same + look === 0) return null;
+	const have =
+		same > 0
+			? `You already have ${counted(same)} of these, the very same ${plural(same, 'file', 'files')}, so ${plural(same, "it isn't", "they aren't")} sent.`
+			: '';
+	const looks =
+		look > 0
+			? `${counted(look)} ${plural(look, 'looks', 'look')} like ${plural(look, 'a file', 'files')} you have: unticked, and you can tick any to take it anyway.`
+			: '';
+	return [have, looks].filter(Boolean).join(' ');
 }
 
 /** How many of each kind go: "3 People, 1 Site, 1 Collection". */

@@ -203,6 +203,30 @@
         "title": "AgainRequest",
         "type": "object"
       },
+      "AgainState": {
+        "description": "When the password was last given on the caller's session, by this server's own clock, so the\ndesktop app can tell a change asked just after it from one asked long after.",
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "proved_at": {
+            "title": "Proved At",
+            "type": "integer"
+          },
+          "seconds_ago": {
+            "title": "Seconds Ago",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "admin",
+          "proved_at",
+          "seconds_ago"
+        ],
+        "title": "AgainState",
+        "type": "object"
+      },
       "AliasMatchView": {
         "description": "Who a typed term names; `people` is empty when nobody.",
         "properties": {
@@ -7670,6 +7694,39 @@
         "title": "FileView",
         "type": "object"
       },
+      "FileWhere": {
+        "description": "Where one file is. Either may be None; the window decides which it can use.",
+        "properties": {
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "shared_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Path"
+          }
+        },
+        "required": [
+          "path",
+          "shared_path"
+        ],
+        "title": "FileWhere",
+        "type": "object"
+      },
       "FiledFromNameView": {
         "description": "One file a pass filed from its own name, and the decision that can take it back.",
         "properties": {
@@ -8427,6 +8484,109 @@
           }
         },
         "title": "FolderChange",
+        "type": "object"
+      },
+      "FolderCheckView": {
+        "description": "One library folder's part of a check, as it stands now.",
+        "properties": {
+          "files_found": {
+            "title": "Files Found",
+            "type": "integer"
+          },
+          "folders_listed": {
+            "title": "Folders Listed",
+            "type": "integer"
+          },
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_path": {
+            "title": "New Path",
+            "type": "string"
+          },
+          "other_size": {
+            "title": "Other Size",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "root_id": {
+            "title": "Root Id",
+            "type": "string"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "sampled": {
+            "title": "Sampled",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "listing",
+              "opening",
+              "done",
+              "canceled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "go",
+                  "some_missing",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "root_id",
+          "name",
+          "path",
+          "new_path",
+          "state",
+          "folders_listed",
+          "files_found",
+          "known",
+          "same",
+          "missing",
+          "other_size",
+          "unknown",
+          "sampled",
+          "verdict",
+          "said"
+        ],
+        "title": "FolderCheckView",
         "type": "object"
       },
       "FolderDeleted": {
@@ -11487,6 +11647,43 @@
         "title": "KnownPerson",
         "type": "object"
       },
+      "LastLocationChange": {
+        "description": "The newest change of location, for taking it back: the same folders, the other way.",
+        "properties": {
+          "from_start": {
+            "title": "From Start",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "moved_at": {
+            "title": "Moved At",
+            "type": "integer"
+          },
+          "root_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Root Ids",
+            "type": "array"
+          },
+          "to_start": {
+            "title": "To Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "moved_at",
+          "from_start",
+          "to_start",
+          "root_ids"
+        ],
+        "title": "LastLocationChange",
+        "type": "object"
+      },
       "LastRunView": {
         "description": "How a task's last run ended.",
         "properties": {
@@ -12489,6 +12686,165 @@
           "holds_a_place"
         ],
         "title": "LocalFile",
+        "type": "object"
+      },
+      "LocationChange": {
+        "description": "Where library folders were, and where their files are now: two starts, the rest the same.",
+        "properties": {
+          "new_start": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "New Start",
+            "type": "string"
+          },
+          "old_start": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Old Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "old_start",
+          "new_start"
+        ],
+        "title": "LocationChange",
+        "type": "object"
+      },
+      "LocationChangeAsked": {
+        "description": "Change the location of these folders of a finished check. `go_on` says yes to missing files.",
+        "properties": {
+          "check_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Check Id",
+            "type": "string"
+          },
+          "go_on": {
+            "default": false,
+            "title": "Go On",
+            "type": "boolean"
+          },
+          "root_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Root Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check_id",
+          "root_ids"
+        ],
+        "title": "LocationChangeAsked",
+        "type": "object"
+      },
+      "LocationChanged": {
+        "description": "What changed, and what the person may still need to do, in sentences.",
+        "properties": {
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/RootView"
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moved",
+          "notes"
+        ],
+        "title": "LocationChanged",
+        "type": "object"
+      },
+      "LocationCheckAsked": {
+        "description": "The library folders to check at their new place, of those under the old start.",
+        "properties": {
+          "new_start": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "New Start",
+            "type": "string"
+          },
+          "old_start": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Old Start",
+            "type": "string"
+          },
+          "root_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Root Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "old_start",
+          "new_start",
+          "root_ids"
+        ],
+        "title": "LocationCheckAsked",
+        "type": "object"
+      },
+      "LocationCheckView": {
+        "properties": {
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/FolderCheckView"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "done",
+              "canceled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "folders"
+        ],
+        "title": "LocationCheckView",
+        "type": "object"
+      },
+      "LocationPlanView": {
+        "properties": {
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedFolderView"
+            },
+            "title": "Folders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folders"
+        ],
+        "title": "LocationPlanView",
         "type": "object"
       },
       "LockResponse": {
@@ -16002,6 +16358,158 @@
         "title": "PasswordUnlockRequest",
         "type": "object"
       },
+      "PastSwap": {
+        "description": "One swap that has ended, as the list of past swaps draws it: when, with whom, which way,\nhow much, how it ended, and whether it was undone. Its receipt is a press away.",
+        "properties": {
+          "back_bytes": {
+            "default": 0,
+            "title": "Back Bytes",
+            "type": "integer"
+          },
+          "back_files": {
+            "default": 0,
+            "title": "Back Files",
+            "type": "integer"
+          },
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "files": {
+            "default": 0,
+            "title": "Files",
+            "type": "integer"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "enum": [
+                  "send",
+                  "receive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Only"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "enum": [
+              "host",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "integer"
+          },
+          "two_way": {
+            "default": false,
+            "title": "Two Way",
+            "type": "boolean"
+          },
+          "undone": {
+            "default": false,
+            "title": "Undone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "started_at",
+          "ended_at",
+          "role",
+          "two_way",
+          "only",
+          "device",
+          "device_name",
+          "files",
+          "bytes",
+          "back_files",
+          "back_bytes",
+          "reason",
+          "undone"
+        ],
+        "title": "PastSwap",
+        "type": "object"
+      },
+      "PastSwaps": {
+        "description": "A page of past swaps, newest first, and how many there are.",
+        "properties": {
+          "swaps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PastSwap"
+            },
+            "title": "Swaps",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "swaps",
+          "total"
+        ],
+        "title": "PastSwaps",
+        "type": "object"
+      },
       "PasteLinksRequest": {
         "description": "Several addresses together; its own route, since a paste names what it refused.",
         "properties": {
@@ -17054,6 +17562,35 @@
           "count"
         ],
         "title": "PlanLineView",
+        "type": "object"
+      },
+      "PlannedFolderView": {
+        "description": "One library folder under the old start, and where it would be.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_path": {
+            "title": "New Path",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "root_id": {
+            "title": "Root Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root_id",
+          "name",
+          "path",
+          "new_path"
+        ],
+        "title": "PlannedFolderView",
         "type": "object"
       },
       "PlaybackPlan": {
@@ -19020,6 +19557,11 @@
             "title": "At",
             "type": "integer"
           },
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
           "files": {
             "default": 0,
             "title": "Files",
@@ -19058,7 +19600,8 @@
           "people",
           "sites",
           "in_use",
-          "kept"
+          "kept",
+          "changed"
         ],
         "title": "ReceiptUndo",
         "type": "object"
@@ -22357,6 +22900,27 @@
         "title": "SeekReport",
         "type": "object"
       },
+      "SelectionSize": {
+        "description": "The bytes of the files asked about that the asker may see, and how many of them had a size.\n\nA file that is not there, not theirs, or held back by a shut vault adds nothing to either, so a\n`counted` below the number asked about says the total is not the whole selection's.",
+        "properties": {
+          "counted": {
+            "default": 0,
+            "title": "Counted",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "default": 0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "counted"
+        ],
+        "title": "SelectionSize",
+        "type": "object"
+      },
       "SelfTestView": {
         "properties": {
           "card": {
@@ -22383,10 +22947,16 @@
             "title": "Held While Measuring",
             "type": "integer"
           },
-          "left_timed": {
-            "default": false,
-            "title": "Left Timed",
-            "type": "boolean"
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
           },
           "measured": {
             "default": false,
@@ -22503,7 +23073,7 @@
           "rounds",
           "step",
           "seconds_left",
-          "left_timed",
+          "job_id",
           "whole_seconds",
           "whole_timed",
           "measured",
@@ -24607,6 +25177,19 @@
             ],
             "title": "Dest Folder Id"
           },
+          "for_device": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Device"
+          },
           "receive": {
             "default": false,
             "title": "Receive",
@@ -26004,6 +26587,75 @@
         "title": "SurveyStarted",
         "type": "object"
       },
+      "SwapAgain": {
+        "description": "The choices Swap again starts from: the last swap with this device, its way and its offer.\nNever the files picked from an offer: those are picked again from what is offered now.",
+        "properties": {
+          "chosen": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Chosen"
+            },
+            "title": "Chosen",
+            "type": "array"
+          },
+          "dest_folder_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dest Folder Id"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tunnel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tunnel Id"
+          },
+          "way": {
+            "enum": [
+              "send",
+              "receive",
+              "exchange"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "name",
+          "way",
+          "chosen",
+          "dest_folder_id",
+          "tunnel_id"
+        ],
+        "title": "SwapAgain",
+        "type": "object"
+      },
       "SwapDevice": {
         "description": "This install's device id, or null before the first swap; and whether the keys are locked.",
         "properties": {
@@ -26034,6 +26686,17 @@
       "SwapDirection": {
         "description": "One direction of a two-way swap from this side: offered, wanted, moved, and the pace.",
         "properties": {
+          "added_files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Files"
+          },
           "bytes": {
             "default": 0,
             "title": "Bytes",
@@ -26119,6 +26782,7 @@
           "moving",
           "received_files",
           "streams",
+          "added_files",
           "done"
         ],
         "title": "SwapDirection",
@@ -26181,6 +26845,17 @@
       "SwapReceipt": {
         "description": "A swap, signed: what landed or was sent per group, where, how long, how fast, and its Undo.",
         "properties": {
+          "added": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added"
+          },
           "back_bytes": {
             "default": 0,
             "title": "Back Bytes",
@@ -26439,7 +27114,8 @@
           "refused",
           "held",
           "undo",
-          "can_undo"
+          "can_undo",
+          "added"
         ],
         "title": "SwapReceipt",
         "type": "object"
@@ -26533,6 +27209,17 @@
       "SwapSession": {
         "description": "One session as the swap screen draws it: its state, the code, the counts, the rate.",
         "properties": {
+          "added_files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Files"
+          },
           "answered": {
             "default": false,
             "title": "Answered",
@@ -26570,6 +27257,38 @@
               }
             ],
             "title": "Ended At"
+          },
+          "ending": {
+            "default": false,
+            "title": "Ending",
+            "type": "boolean"
+          },
+          "finished": {
+            "default": false,
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "for_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Device"
+          },
+          "for_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Name"
           },
           "id": {
             "title": "Id",
@@ -26915,13 +27634,18 @@
           "moving_since",
           "token_expires",
           "peer_name",
+          "for_device",
+          "for_name",
           "swapped_before",
           "tunnel_name",
           "refused",
           "refused_count",
           "kept_files",
           "kept_bytes",
-          "retry_at"
+          "retry_at",
+          "added_files",
+          "finished",
+          "ending"
         ],
         "title": "SwapSession",
         "type": "object"
@@ -26932,6 +27656,28 @@
           "expires": {
             "title": "Expires",
             "type": "integer"
+          },
+          "for_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Device"
+          },
+          "for_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For Name"
           },
           "sentence": {
             "title": "Sentence",
@@ -26950,7 +27696,9 @@
           "session_id",
           "token",
           "sentence",
-          "expires"
+          "expires",
+          "for_device",
+          "for_name"
         ],
         "title": "SwapStarted",
         "type": "object"
@@ -27613,6 +28361,15 @@
             },
             "maxItems": 10002,
             "title": "Skipped Groups",
+            "type": "array"
+          },
+          "ticked": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200000,
+            "title": "Ticked",
             "type": "array"
           },
           "unticked": {
@@ -31749,6 +32506,45 @@
         ]
       }
     },
+    "/api/assets/sizes": {
+      "post": {
+        "description": "How big these files are together. **This writes nothing.**",
+        "operationId": "sizes_of_assets_api_assets_sizes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionSize"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sizes Of Assets"
+      }
+    },
     "/api/assets/tags": {
       "post": {
         "description": "Attach or detach tags on files, moving none; an unresolved file is skipped and counted.",
@@ -33650,7 +34446,67 @@
         ]
       }
     },
+    "/api/assets/{asset_id}/where": {
+      "get": {
+        "description": "Where the file is, so the window can show it in its folder. Opens nothing.",
+        "operationId": "where_the_file_is_api_assets__asset_id__where_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileWhere"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Where The File Is"
+      }
+    },
     "/api/auth/again": {
+      "get": {
+        "description": "When the password was last given on this session. The desktop app asks it with the window's\nown session before a change to the PC that needs the password given just before it.",
+        "operationId": "password_given_when_api_auth_again_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgainState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Password Given When",
+        "tags": [
+          "auth"
+        ]
+      },
       "post": {
         "description": "Give the password again on this session, so what asks for it goes through for a while.\n\nThe session moves to a new token: the new CSRF token is in the `Sift-Csrf` header.",
         "operationId": "password_again_api_auth_again_post",
@@ -43611,6 +44467,245 @@
         },
         "summary": "Add Root",
         "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/library/roots/change-location": {
+      "post": {
+        "description": "Point the chosen library folders at their new place together, keeping everything Sift\nknows about every file; then scan them, which finds what the check found.",
+        "operationId": "change_location_api_library_roots_change_location_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationChangeAsked"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Location",
+        "tags": [
+          "library",
+          "library"
+        ]
+      }
+    },
+    "/api/library/roots/change-location/check": {
+      "post": {
+        "description": "Start comparing what the library knows with what is at the new place, in the background.",
+        "operationId": "check_location_change_api_library_roots_change_location_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationCheckAsked"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationCheckView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Location Change",
+        "tags": [
+          "library",
+          "library"
+        ]
+      }
+    },
+    "/api/library/roots/change-location/check/{check_id}": {
+      "delete": {
+        "description": "Stop a check; one no longer in hand is already stopped.",
+        "operationId": "cancel_location_check_api_library_roots_change_location_check__check_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Location Check",
+        "tags": [
+          "library",
+          "library"
+        ]
+      },
+      "get": {
+        "description": "A check as it stands; asked again while it runs. Checks are kept in memory, so one from\nbefore a restart is gone (410), which an admin is told apart from a page that isn't there.",
+        "operationId": "location_check_api_library_roots_change_location_check__check_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationCheckView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Location Check",
+        "tags": [
+          "library",
+          "library"
+        ]
+      }
+    },
+    "/api/library/roots/change-location/last": {
+      "get": {
+        "description": "The newest change of location, for an Undo; None when there is none, or none to show.",
+        "operationId": "last_location_change_api_library_roots_change_location_last_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LastLocationChange"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Last Location Change Api Library Roots Change Location Last Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Last Location Change",
+        "tags": [
+          "library",
+          "library"
+        ]
+      }
+    },
+    "/api/library/roots/change-location/plan": {
+      "post": {
+        "description": "Which library folders are under the old start, and where each would be. Reads no disk.",
+        "operationId": "plan_location_change_api_library_roots_change_location_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Location Change",
+        "tags": [
+          "library",
           "library"
         ]
       }
@@ -57208,6 +58303,106 @@
         ]
       }
     },
+    "/api/swap/partners/{device}/again": {
+      "get": {
+        "description": "The choices Swap again with this device starts from: the way and the offer of the last\nswap with it. The start itself is `/swap/start` with `for_device`, so only that device may join.",
+        "operationId": "swap_again_api_swap_partners__device__again_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "title": "Device",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapAgain"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Swap Again",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/past": {
+      "get": {
+        "description": "The swaps that have ended, newest first, a page at a time: when, with whom, which way, how\nmany files and how much, how each ended, and whether it was undone. Each opens its receipt.",
+        "operationId": "past_swaps_api_swap_past_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastSwaps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Past Swaps",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
     "/api/swap/people/{person_id}/held-faces": {
       "get": {
         "description": "How many face descriptions swaps brought for this person that are waiting to be added.\n\nRead-only: the page offers them, and nothing is added until the offer is taken. Zero with\nrecognition off, which is also the ordinary answer.",
@@ -57337,7 +58532,7 @@
     },
     "/api/swap/receipts/{session_id}/undo": {
       "post": {
-        "description": "Undo this swap: every file it landed goes from the library, and from the disk since they\nsit in the folder the swap made; then the People, Sites and Usernames it made that nothing\nelse holds. Once, unless files were in use: then again for those.",
+        "description": "Undo this swap: every file it landed goes from the library, and from the disk since they\nsit in the folder the swap made; then the People, Sites and Usernames it made that nothing\nelse holds, and what it left staged. Sift's own tasks on those files are called off first and\na file held open is tried again for a few seconds. Once, unless files were in use: then\nagain for those.",
         "operationId": "undo_swap_api_swap_receipts__session_id__undo_post",
         "parameters": [
           {

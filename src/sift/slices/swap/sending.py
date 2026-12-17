@@ -102,6 +102,7 @@ class _Sending(_Figures):
         #: The other side's answer to the offer, and its word that everything it wanted landed.
         self.diff_in: asyncio.Future[Mapping[str, Any]] = loop.create_future()
         self.done_in: asyncio.Future[None] = loop.create_future()
+        self.peer_added: int | None = None  # what the other side says it added (`added`)
         self.queue: deque[int] = deque()
         self.prepared: dict[int, Prepared] = {}
         #: The files being made ready, or ready and not yet opened, by index (see "Making files
@@ -132,6 +133,11 @@ class _Sending(_Figures):
     def _sending_started(self) -> None:
         """What a side does once the answer has come and the files can move: nothing on the host,
         whose streams are dialled by the guest."""
+
+    @property
+    def all_added(self) -> bool:
+        """Whether the other side has said every file it wanted is added, or refused."""
+        return self.done_in.done()
 
     async def offer_and_send(self) -> bool:
         """THE CODE HAS RELEASED THE OFFER: make it, send it, take the answer, carry the wanted

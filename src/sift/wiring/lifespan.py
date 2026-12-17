@@ -47,11 +47,12 @@ from sift.kernel.log import (
 )
 from sift.kernel.public_net import TOOL_PROXY
 from sift.kernel.threads import close_serving_pool, close_shared_pool
-from sift.kernel.wiring import provide
+from sift.kernel.wiring import part_of_app, provide
 from sift.slices import (
     auth,
     importing,
     insights,
+    library_roots,
     loops,
     organize,
     performance,
@@ -458,8 +459,11 @@ async def start_up(app: FastAPI, teardown: AsyncExitStack) -> None:
         pool, task_service, task_clock = await _before_the_workers(
             app, teardown, settings, hardware, accelerator, store, built, hasher
         )
+    # After the workers have stopped, the photo decoders they kept are ended.
+    teardown.push_async_callback(media.end_kept_decoders)
     # Handed over before the start, so a failed start still stops the workers it began.
     teardown.push_async_callback(pool.stop)
+    teardown.push_async_callback(part_of_app(app, library_roots.SERVICE).stop_checks)
     # A damaged library's repair, asked for by an admin; a stop waits for one in flight, which
     # would otherwise leave the library closed half way.
     repair = RepairRun(store.database, stop_work=pool.stop)

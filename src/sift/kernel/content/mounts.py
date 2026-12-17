@@ -38,6 +38,8 @@ REMOTE_FILESYSTEMS = frozenset(
 )
 
 _MOUNTS = Path("/proc/self/mounts")
+#: Where Linux says whether each block device spins (`queue/rotational`).
+_SYS_BLOCK = Path("/sys/block")
 
 #: Every other drive type is local or unknown, and unknown reads as local.
 _DRIVE_REMOTE = 4
@@ -150,6 +152,75 @@ def storage_of(path: Path) -> Storage:
     if mount is None:
         return Storage(key="/", remote=False)
     return Storage(key=mount.point, remote=is_remote(path))
+
+
+#: `IOCTL_STORAGE_QUERY_PROPERTY` and its `StorageDeviceSeekPenaltyProperty`.
+_QUERY_PROPERTY = 0x2D1400
+_SEEK_PENALTY_PROPERTY = 7
+_OPEN_EXISTING = 3
+_SHARE_READ_WRITE = 0x3
+
+
+def seek_penalty_of(storage: Storage) -> bool | None:
+    """Whether a local storage's disk pays for each seek (a spinning disk, not an SSD), as the
+    system says; None where it won't say, which reads as no penalty."""
+    if storage.remote:
+        return None
+    if _WINDOWS:
+        return _windows_seek_penalty(storage.key)
+    return _linux_seek_penalty(storage.key)
+
+
+def _windows_seek_penalty(root: str) -> bool | None:
+    import ctypes
+    from ctypes import wintypes
+
+    device = root.rstrip("\\")
+    if len(device) == 2 and device[1] == ":":
+        device = "\\\\.\\" + device
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        # No access asked: a query of the device's properties needs none, nor an admin.
+        handle = kernel32.CreateFileW(device, 0, _SHARE_READ_WRITE, None, _OPEN_EXISTING, 0, None)
+        if handle in (None, wintypes.HANDLE(-1).value):
+            return None
+        try:
+            query = (ctypes.c_uint32 * 3)(_SEEK_PENALTY_PROPERTY, 0, 0)
+            answer = (ctypes.c_uint32 * 3)()
+            returned = wintypes.DWORD()
+            ok = kernel32.DeviceIoControl(
+                wintypes.HANDLE(handle),
+                _QUERY_PROPERTY,
+                ctypes.byref(query),
+                ctypes.sizeof(query),
+                ctypes.byref(answer),
+                ctypes.sizeof(answer),
+                ctypes.byref(returned),
+                None,
+            )
+        finally:
+            kernel32.CloseHandle(wintypes.HANDLE(handle))
+    except (OSError, AttributeError, ValueError, ctypes.ArgumentError):
+        return None
+    if not ok or returned.value < 9:
+        return None
+    # Version, Size, then the one byte that answers.
+    return bool(answer[2] & 0xFF)
+
+
+def _linux_seek_penalty(point: str) -> bool | None:
+    mount = next((one for one in _mount_table() if one.point == point), None)
+    if mount is None or not mount.source.startswith("/dev/"):
+        return None
+    name = Path(mount.source).name
+    for candidate in (name, name.rstrip("0123456789"), name.rstrip("0123456789").removesuffix("p")):
+        rotational = _SYS_BLOCK / candidate / "queue" / "rotational"
+        try:
+            return rotational.read_text(encoding="ascii").strip() == "1"
+        except OSError:
+            continue
+    return None
 
 
 def is_remote(path: Path) -> bool:

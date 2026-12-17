@@ -1,6 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is drawn on Settings > Updates and Info, and its one press resets this install's real device id. */
-	/* Settings > Updates and Info > Your device id: what another Sift is told about this one. */
+	/* NOT ON THE GALLERY: it is drawn on Settings > Swaps, and its one press resets this install's real device id. */
+	/* Settings > Swaps > Your device id: what another Sift is told about this one. */
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -16,7 +16,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { inFours, resetDevice, swapDevice, type SwapDevice } from '$lib/components/swap/swap';
-	import { COPY as PANE } from './Updates.search';
+	import { COPY as PANE } from './Swaps.search';
 
 	const COPY = PANE.deviceId;
 
@@ -56,9 +56,9 @@
 	}
 </script>
 
-<SettingGroup id="updates.swaps" heading={COPY.heading} help={COPY.help}>
+<SettingGroup id="swaps.device" heading={COPY.heading} help={COPY.help}>
 	<LabelledRow
-		id="updates.device_id"
+		id="swaps.device_id"
 		label={COPY.label}
 		help={shown ? undefined : device?.locked ? COPY.locked : COPY.notYet}
 		foot={shown ? idLine : undefined}

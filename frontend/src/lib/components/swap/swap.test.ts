@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { NOT_ENOUGH_TO_SAY } from '$lib/shell/when';
+import { AGAIN, DIRECTION, SESSION } from './samples';
 
 const posted = vi.hoisted(() => [] as { path: string; body: unknown }[]);
 vi.mock('$lib/api/client', async (real) => ({
@@ -20,6 +21,8 @@ vi.mock('$lib/api/client', async (real) => ({
 }));
 
 import {
+	againReady,
+	forWords,
 	canHostWords,
 	cutOffWords,
 	gaveUp,
@@ -27,8 +30,10 @@ import {
 	joinSwap,
 	inFours,
 	leftOutWords,
+	addingWords,
 	receivedWords,
 	sendingWords,
+	sentWords,
 	startBlocked,
 	startSwap,
 	stageOf,
@@ -39,49 +44,7 @@ import {
 } from './swap';
 
 function session(over: Partial<SwapSession> = {}): SwapSession {
-	return {
-		two_way: false,
-		only: null,
-		answered: false,
-		sending: null,
-		receiving: null,
-		id: 'S1',
-		short_id: 'S1',
-		role: 'guest',
-		state: 'connected',
-		code: 'K7Q2ZP',
-		token: null,
-		sentence: null,
-		peer_device: 'ABCD-EFGH',
-		offered_files: 0,
-		wanted_files: 0,
-		sent_files: 0,
-		sent_bytes: 0,
-		wanted_bytes: null,
-		rate_bps: null,
-		unwanted_files: 0,
-		started_at: 1,
-		ended_at: null,
-		end_reason: null,
-		offer: null,
-		rejoin_until: null,
-		// Received is the receiving side's own count while the session runs; none here.
-		received_files: null,
-		kept_bytes: 0,
-		kept_files: 0,
-		manifest: null,
-		moving_since: null,
-		now: null,
-		peer_name: null,
-		refused: [],
-		refused_count: 0,
-		retry_at: null,
-		streams: null,
-		swapped_before: null,
-		token_expires: null,
-		tunnel_name: null,
-		...over
-	};
+	return { ...SESSION, ...over };
 }
 
 const OFFER = {
@@ -293,6 +256,7 @@ describe('a swap that sends and receives', () => {
 
 	it('says what went each way when it ends, and an older Sift in words', () => {
 		const still = {
+			...DIRECTION,
 			bytes: 1,
 			wanted_bytes: null,
 			rate_bps: null,
@@ -332,6 +296,7 @@ describe('a swap that sends and receives', () => {
 
 	it('estimates the whole by the slower direction, and only once each moving one has a pace', () => {
 		const fast = {
+			...DIRECTION,
 			offered_files: 1,
 			wanted_files: 1,
 			files: 0,
@@ -354,7 +319,14 @@ describe('a swap that sends and receives', () => {
 	});
 
 	it('leaves a finished direction out of the estimate', () => {
-		const slow = { offered_files: 1, wanted_files: 1, files: 1, moving: true, bytes: 0 };
+		const slow = {
+			...DIRECTION,
+			offered_files: 1,
+			wanted_files: 1,
+			files: 1,
+			moving: true,
+			bytes: 0
+		};
 		const sending = {
 			...slow,
 			received_files: null,
@@ -371,6 +343,28 @@ describe('a swap that sends and receives', () => {
 });
 
 describe('what the receiver and the picks say', () => {
+	it('says sent and added, and only sent where the other side says no count', () => {
+		expect(sentWords(38, 30, 38)).toBe('38 of 38 files sent, 30 accepted');
+		expect(sentWords(12, null, 38)).toBe('12 of 38 files sent');
+		expect(sentWords(12, undefined, 38)).toBe('12 of 38 files sent');
+		expect(addingWords({ sent_files: 38, wanted_files: 38, finished: false })).toBe(
+			'Waiting for them to accept what you sent'
+		);
+		expect(addingWords({ sent_files: 38, wanted_files: 38, finished: true })).toBeNull();
+		expect(addingWords({ sent_files: 12, wanted_files: 38 })).toBeNull();
+		expect(addingWords({ sent_files: 0, wanted_files: 0 })).toBeNull();
+	});
+
+	it('says a token their Sift did not take in plain words', () => {
+		const ended = { state: 'failed', end_reason: 'not taken' } as Partial<SwapSession>;
+		expect(endedWords(session({ ...ended, role: 'guest' }))).toBe(
+			"Their Sift didn't take that token, so nothing was sent. It may be from a swap that has ended: ask them for the token their screen shows now."
+		);
+		expect(endedWords(session({ ...ended, role: 'host' }))).toBe(
+			"Their Sift didn't take that token, so nothing was sent."
+		);
+	});
+
 	it('says received and filed, and only filed where the count is not said', () => {
 		expect(receivedWords(4293, 3100, 5000)).toBe('4,293 of 5,000 files received, 3,100 filed');
 		expect(receivedWords(null, 12, 38)).toBe('12 of 38 files received');
@@ -436,10 +430,57 @@ describe('Start', () => {
 		await startSwap(picked, 't', true);
 		await startSwap(picked, 't', true, 'f');
 		await startSwap(picked, 't', true, 'f', 'receive');
+		await startSwap(picked, 't', true, null, 'send', 'DEVICE-ONE');
 		expect(posted.map((one) => one.body)).toEqual([
 			{ chosen: picked, tunnel_id: 't', share_boxes: true },
 			{ chosen: picked, tunnel_id: 't', share_boxes: true, dest_folder_id: 'f', two_way: true },
-			{ chosen: [], tunnel_id: 't', share_boxes: true, dest_folder_id: 'f', receive: true }
+			{ chosen: [], tunnel_id: 't', share_boxes: true, dest_folder_id: 'f', receive: true },
+			{ chosen: picked, tunnel_id: 't', share_boxes: true, for_device: 'DEVICE-ONE' }
 		]);
+	});
+});
+
+describe('Swap again', () => {
+	const person = [{ kind: 'person' as const, id: 'p' }];
+	const last = { ...AGAIN, chosen: person, tunnel_id: 't', dest_folder_id: 'f' };
+
+	it('starts at once only with something to offer, a folder to take into, and a tunnel', () => {
+		expect(againReady({ ...last, way: 'send' })).toBe(true);
+		expect(againReady({ ...last, way: 'exchange' })).toBe(true);
+		expect(againReady({ ...last, way: 'receive', chosen: [] })).toBe(true);
+		expect(againReady({ ...last, way: 'send', chosen: [] })).toBe(false);
+		expect(againReady({ ...last, way: 'receive', dest_folder_id: null })).toBe(false);
+		expect(againReady({ ...last, way: 'send', tunnel_id: null })).toBe(false);
+	});
+
+	it('says who the token is for, by the name given it or its id', () => {
+		expect(forWords('ABCD-EFGH', 'Hollis')).toBe(
+			'This token is for Hollis only. No other device can join with it.'
+		);
+		expect(forWords('ABCD-EFGH', null)).toContain('is for ABCD-EFGH only.');
+	});
+
+	it('tells the host another device was refused, and that guest only that it was not taken', () => {
+		expect(endedWords(session({ role: 'host', end_reason: 'other guest' }))).toContain(
+			'A device other than the one this swap was for'
+		);
+		expect(endedWords(session({ role: 'guest', end_reason: 'other guest' }))).toBe(
+			"Their Sift didn't take that token, so nothing was sent."
+		);
+	});
+});
+
+describe('the receipt of a swap that sent files', () => {
+	it('says how many they had added only where that is not all of them', async () => {
+		const { addedWords, headlineWords } = await import('./receipt');
+		expect(addedWords({ role: 'host', files: 40, added: 31 })).toBe(
+			'They had accepted 31 of them when it ended: added to their library.'
+		);
+		expect(addedWords({ role: 'host', files: 40, added: 40 })).toBeNull();
+		expect(addedWords({ role: 'host', files: 40, added: null })).toBeNull();
+		expect(addedWords({ role: 'guest', files: 40, added: 3 })).toBeNull();
+		expect(headlineWords({ reason: 'not taken', two_way: false })).toBe(
+			"Their Sift didn't take the token"
+		);
 	});
 });

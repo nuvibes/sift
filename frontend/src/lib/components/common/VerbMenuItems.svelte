@@ -39,9 +39,11 @@
 		extra?: Snippet;
 		/** `extra` arrives already in its own groups, drawn as they come. */
 		extraGrouped?: boolean;
+		/** Drawn over the first run, where the menu acts on more than one thing: "3 folders". */
+		heading?: string;
 	}
 
-	let { verbs, ids, subjectId, extra, extraGrouped = false }: Props = $props();
+	let { verbs, ids, subjectId, extra, extraGrouped = false, heading }: Props = $props();
 
 	/** The small line under one row: its reason while it is refused, its note otherwise. */
 	function noteOf(verb: Verb): { note?: string } {
@@ -61,7 +63,9 @@
 	const benign = $derived(destroying ? groups.slice(0, -1) : groups);
 
 	/* One group needs no fence or line. */
-	const fenced = $derived(benign.length + (extra ? 1 : 0) + (destroying ? 1 : 0) > 1);
+	const fenced = $derived(
+		heading !== undefined || benign.length + (extra ? 1 : 0) + (destroying ? 1 : 0) > 1
+	);
 
 	/** What this verb's own files are already on, bound here where `actsOn` is answered. */
 	async function askAlready(verb: Verb): Promise<Record<string, OnAlready>> {
@@ -145,9 +149,9 @@ refused row's line is its reason, otherwise its note. -->
 {/snippet}
 
 <!-- One run of rows: fenced by its line where the menu has more than one run, bare where not. -->
-{#snippet run(rows: readonly Verb[])}
+{#snippet run(rows: readonly Verb[], said?: string)}
 	{#if fenced}
-		<ContextMenuGroup>
+		<ContextMenuGroup label={said} heading={said !== undefined}>
 			{#each rows as verb (verb.id)}
 				{@render top(verb)}
 			{/each}
@@ -159,8 +163,8 @@ refused row's line is its reason, otherwise its note. -->
 	{/if}
 {/snippet}
 
-{#each benign as rows (rows[0].id)}
-	{@render run(rows)}
+{#each benign as rows, at (rows[0].id)}
+	{@render run(rows, at === 0 ? heading : undefined)}
 {/each}
 {#if extra}
 	{#if extraGrouped}

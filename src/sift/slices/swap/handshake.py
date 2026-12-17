@@ -162,6 +162,12 @@ DISK_FULL = "disk full"
 #: The other side speaks an older swap than this one, or a newer one: nothing was offered.
 THEIRS_OLDER = "theirs older"
 MINE_OLDER = "mine older"
+#: The host refused the token's key while the joining connection was locked: a token of a swap it
+#: has ended or never made. Said by the guest from the failed lock alone; the host says nothing.
+NOT_TAKEN = "not taken"
+#: A swap started for one device (Swap again), and another device's signature joined with its
+#: token: refused before anything about the library went, and the token is spent.
+OTHER_GUEST = "other guest"
 REASONS = (
     THEIRS_OLDER,
     MINE_OLDER,
@@ -176,6 +182,8 @@ REASONS = (
     TRIED,
     OLDER,
     DISK_FULL,
+    NOT_TAKEN,
+    OTHER_GUEST,
 )
 
 #: Which state each reason leaves the row in.
@@ -191,6 +199,8 @@ _STATE_OF = {
     OLDER: "ended",
     THEIRS_OLDER: "ended",
     MINE_OLDER: "ended",
+    NOT_TAKEN: "failed",
+    OTHER_GUEST: "ended",
     LOST: "failed",
     DISK_FULL: "failed",
 }
@@ -214,6 +224,14 @@ FAILED_WORDS = {
     ),
     DISK_FULL: (
         "This device ran out of disk space, so the swap stopped. Free some space, then swap again."
+    ),
+    NOT_TAKEN: (
+        "Their Sift didn't take that token, so nothing was sent. It may be from a swap that has "
+        "ended: ask them for the token their screen shows now."
+    ),
+    OTHER_GUEST: (
+        "A device other than the one this swap was for tried to join, so it was refused and "
+        "nothing was sent. Swap again for a new token."
     ),
 }
 

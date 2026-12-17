@@ -44,6 +44,7 @@ from sift.slices.performance.benchmark import (
     ask_for_run,
     run_benchmark,
 )
+from sift.slices.performance.choosing import OUT_OF_TIME
 from sift.slices.performance.runner import current_settings
 from sift.slices.performance.selftest import Measurement
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
@@ -368,14 +369,24 @@ def _ladders_played(
     monkeypatch.setattr(device_load.READER, "latest", Quiet())
 
 
+def _scaled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run's fixed time and its grace, played as fast as the stages."""
+    monkeypatch.setattr(runner_module, "WHOLE_SECONDS", budget_module.WHOLE_SECONDS * SCALE)
+    for module in (budget_module, runner_module, selftest):
+        monkeypatch.setattr(module, "GRACE_SECONDS", budget_module.GRACE_SECONDS * SCALE)
+
+
 @pytest.mark.usefixtures("first_folder_benchmarks")
-async def test_a_first_folder_s_files_wait_for_the_first_part_and_the_rest_runs_when_nothing_waits(
+async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_after(
     temp_db: Database,
     job_queue: JobQueue,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _ladders_played(monkeypatch)
+    """The whole run, played faster, holds the folder no longer than its fixed time; the files
+    come in right after, and no second run follows at a quiet moment."""
+    _ladders_played(monkeypatch, rest=False)
+    _scaled(monkeypatch)
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store, machine=a_machine(24), on=(SHARE,))
     first = FirstBenchmark()
@@ -425,27 +436,20 @@ async def test_a_first_folder_s_files_wait_for_the_first_part_and_the_rest_runs_
         )
         assert await trigger("root-1", "admin-1", True)
         await _until(lambda: runner.state.running)
-        first_part = (await job_queue.newest_of(BENCHMARK, limit=1))[0]
-        held = first_part.note
+        whole = (await job_queue.newest_of(BENCHMARK, limit=1))[0]
+        held = whole.note
         await _until(lambda: bool(released), seconds=30)
-        # The first part's budget played faster, and the queue's own real work, seconds on a
-        # hosted runner.
+        # The run's time played faster, and the queue's own real work, seconds on a hosted runner.
         waited = released[0] - added
-        assert waited <= budget_module.FIRST_PART_SECONDS * SCALE + 3.0, f"{waited / SCALE:.0f} s"
+        assert waited <= budget_module.WHOLE_SECONDS * SCALE + 3.0, f"{waited / SCALE:.0f} s"
         assert held == f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"
-        # Read by its own id: once the scan has ended, the full run may already stand in its place.
-        ended = await job_queue.get(first_part.id)
-        assert ended is not None and ended.note is not None and benchmark.WHOLE_LATER in ended.note
-        assert await runner.whole_to_come(), "Performance says the full benchmark is to come"
-
-        await _until(lambda: first.run is not None and first.run.state == "running", seconds=30)
-        assert (_run(first).said, _run(first).holds) == (benchmark.RUNNING, False)
-        await _until(lambda: first.run is not None and not first.run.going, seconds=30)
-        assert not await runner.whole_to_come()
-        assert runner.state.measurement is not None
-        assert {one.at_once for one in runner.state.measurement.levels} == set(
-            selftest.planned_levels(24)
-        )
+        ended = await job_queue.get(whole.id)
+        assert ended is not None and ended.state is JobState.DONE
+        assert not await runner.whole_to_come(), "nothing is left for later"
+        await quiet.look()
+        (newest,) = await job_queue.newest_of(BENCHMARK, limit=1)
+        assert newest.id == whole.id, "no second run at a quiet moment"
+        assert runner.state.measurement is not None and runner.state.measurement.levels
     finally:
         await pool.stop()
 
@@ -510,13 +514,11 @@ MODEL_STAGES = {"Faces": 203.0, "Smart Search": 240.0, "Watermarks": 8.0}
 async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_they_take(
     job_queue: JobQueue, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slower: float
 ) -> None:
-    """The stages that choose a number run off the clock to their answers, however slow; the
-    stages after them keep their own shares and are cut at them."""
+    """Every stage is on the one clock: however slow the device, the run ends inside its fixed
+    time, each part with an answer, and what was cut short is said and only suggested."""
     _ladders_played(monkeypatch, slower, rest=False)
     models_ended: list[float] = []
-    monkeypatch.setattr(runner_module, "WHOLE_SECONDS", budget_module.WHOLE_SECONDS * SCALE)
-    for module in (budget_module, runner_module, selftest):
-        monkeypatch.setattr(module, "GRACE_SECONDS", budget_module.GRACE_SECONDS * SCALE)
+    _scaled(monkeypatch)
 
     async def source(into: Path, _settings: object) -> Path:
         await _played(2.3 * slower)
@@ -594,19 +596,12 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
         await pool.stop()
 
     # The queue's own work is real time, not played faster: a second of it at most.
-    clocked = sum(
-        share
-        for name, share in budget_module.WHOLE_SHARES.items()
-        if name not in budget_module.OFF_CLOCK
-    )
-    after = took - (models_ended[-1] - asked)
-    assert after <= clocked * SCALE + 1.0, f"{after / SCALE:.0f} s played after the choosing"
+    assert took <= budget_module.WHOLE_SECONDS * SCALE + 1.0, f"{took / SCALE:.0f} s played"
     measured = runner.state.measurement
-    assert measured is not None and measured.levels, "the encodes are measured however slow"
-    assert runner.card is not None and runner.card.encoder, "the previews too"
-    assert len(models_ended) == len(MODEL_STAGES), "and every model"
+    assert measured is not None and measured.chosen is not None, "the encodes end on an answer"
+    assert measured.sure == (measured.why != OUT_OF_TIME), "and say how sure"
+    assert runner.card is not None, "the previews too"
+    assert [one.name for one in runner.models] == list(MODEL_STAGES), "and every model"
+    # Models deaf to their deadline (these never look at it) are ended at their part's end.
     cut = [note for note in runner.notes if note.startswith("To finish in time")]
-    late = slower > 1
-    assert (bool(cut), bool(runner.unsure)) == (late, late), (
-        "what was cut short is said, and only suggested"
-    )
+    assert cut and runner.unsure, "what was cut short is said, and only suggested"

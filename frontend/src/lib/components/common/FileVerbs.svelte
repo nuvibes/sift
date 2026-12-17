@@ -72,6 +72,7 @@
 	import { personRow } from '$lib/people/person-row';
 	import { siteRow } from '$lib/entity/site-row';
 	import { saveActionIcon, saveActionLabel } from '$lib/capture/copy-out';
+	import { showFile } from '$lib/grid/show-file';
 	import type { Choice } from '$lib/components/common';
 	import MoveDialog from '$lib/components/MoveDialog.svelte';
 	import BatchRename from '$lib/organize/BatchRename.svelte';
@@ -562,6 +563,7 @@
 		unlock: () => vaultPrompt.ask(),
 		save: (ids: string[]) => void actions.save(ids),
 		link: (ids: string[]) => void actions.copyLink(ids[0]),
+		explorer: (ids: string[]) => void showFile(ids[0]),
 		/*
 		 * Auto-enrich: the press is the consent; exact matches land, the rest wait under Organize.
 		 */

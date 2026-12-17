@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import pytest
 
@@ -223,9 +224,11 @@ def test_held_reads_the_kernels_fingerprint_rows() -> None:
     assert (one.asset_id, one.oshash, one.size, one.fingerprint_version) == ("a", "o", 9, 1)
 
 
+@dataclass(frozen=True)
 class _Choices:
     skipped: frozenset[int] = frozenset()
     unticked: frozenset[str] = frozenset()
+    ticked: frozenset[str] = frozenset()
 
 
 def _person_file(key: str, people: list[int], size: int = 100) -> OfferedFile:
@@ -591,3 +594,135 @@ async def test_a_file_matched_only_in_hidden_is_asked_for_and_let_go_on_landing(
     assert reply(_Choices()).wanted == ["b", "c"]
     assert reply.let_go == {"b", "c"}
     assert [(one.key, one.reason) for one in drawn.held] == [("a", "near"), ("d", "near")]
+
+
+async def test_a_file_that_only_looks_like_one_here_can_be_ticked_and_one_held_cannot(
+    temp_db: Database, access: Repository
+) -> None:
+    """A lookalike is drawn apart, unticked: ticked, it is asked for. A file whose identity is
+    here is the same file: ticking it asks for nothing."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    far = 0xFEDCBA9876543210
+    held = [
+        _held(asset_id="look", identity="other", video_phash=_hex(_flip(_BASE, 2))),
+        _held(asset_id="same", identity="host-s", video_phash=_hex(far)),
+    ]
+    offer = _offer(_file("l"), _file("s", video_phash=_hex(far)), _file("n", video_phash=None))
+
+    drawn, reply = await assess(temp_db, access, admin, offer, held=held, rule=RULE)
+
+    assert [(one.key, one.reason) for one in drawn.held] == [("l", "near"), ("s", "same")]
+    assert reply(_Choices()).wanted == ["n"], "a lookalike is unticked by default"
+    assert reply(_Choices(ticked=frozenset({"l", "s"}))).wanted == ["l", "n"]
+    assert reply(_Choices(ticked=frozenset({"l"}), unticked=frozenset({"l"}))).wanted == ["n"]
+
+
+async def _staged_from(database: Database, device: str, key: str, *, whole: bool) -> None:
+    """A manifest of `key` kept from an earlier swap with `device`: every chunk, or not."""
+    session_id = new_id()
+    await database.execute(
+        "INSERT INTO swap_sessions (id, role, state, peer_device, started_at)"
+        " VALUES (?, 'guest', 'ended', ?, ?)",
+        (session_id, device, _EPOCH),
+    )
+    await database.execute(
+        "INSERT INTO swap_manifests (session_id, file_key, size, chunk_size, done, staged_path,"
+        " updated_at) VALUES (?, ?, 1000, 400, ?, ?, ?)",
+        (session_id, key, "[0, 1, 2]" if whole else "[0, 1]", f"staged-{key}", _EPOCH),
+    )
+
+
+async def test_a_file_received_whole_before_is_wanted_whatever_it_looks_like(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staged whole from the same device: wanted though it looks like a file here, and landed
+    though it only looks like a file in Hidden. Part-way, from another device, or with its
+    identity here, it is what it was."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    far, farther = 0xFEDCBA9876543210, 0x0F0F0F0F0F0F0F0F
+    held = [
+        _held(asset_id="shown-l", identity="x1", video_phash=_hex(_BASE)),
+        _held(asset_id="hidden-h", identity="x2", video_phash=_hex(far)),
+        _held(asset_id="shown-p", identity="x3", video_phash=_hex(farther)),
+        _held(asset_id="shown-s", identity="host-s", video_phash=_hex(0xF0F0F0F0F0F0F0F0)),
+    ]
+
+    async def visible_of(viewer: Viewer, ids: Sequence[str]) -> set[str]:
+        return {one for one in ids if viewer.show_hidden or one.startswith("shown")}
+
+    monkeypatch.setattr(access, "visible_of", visible_of)
+    for key in ("l", "h", "s"):
+        await _staged_from(temp_db, "their-device", key, whole=True)
+    await _staged_from(temp_db, "their-device", "p", whole=False)
+    await _staged_from(temp_db, "another-device", "o", whole=True)
+    offer = _offer(
+        _file("l"),
+        _file("h", video_phash=_hex(far)),
+        _file("p", video_phash=_hex(farther)),
+        _file("s", video_phash=_hex(0xF0F0F0F0F0F0F0F0)),
+        _file("o", video_phash=_hex(_flip(_BASE, 1))),
+    )
+
+    drawn, reply = await assess(
+        temp_db, access, admin, offer, held=held, rule=RULE, device="their-device"
+    )
+
+    assert reply(_Choices()).wanted == ["l", "h"]
+    assert reply.let_go == frozenset(), "a lookalike in Hidden is not the file: it is landed"
+    assert [one.key for one in drawn.held] == ["p", "s", "o"]
+
+    # Staged whole, and the very same file is here: nothing is wanted.
+    _drawn, same = await assess(
+        temp_db,
+        access,
+        admin,
+        _offer(_file("s", video_phash=_hex(0xF0F0F0F0F0F0F0F0))),
+        held=held,
+        rule=RULE,
+        device="their-device",
+    )
+    assert same(_Choices()).wanted == []
+
+
+async def test_what_is_sent_is_the_same_whatever_hidden_holds(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The rule in the module docstring, proved: for every answer, the keys sent with files in
+    Hidden matching the offer (the same, or only alike, staged or not) are the keys sent with
+    nothing in Hidden at all."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    far = 0xFEDCBA9876543210
+    shown = [_held(asset_id="shown-l", identity="x1", video_phash=_hex(_BASE))]
+    hidden = [
+        _held(asset_id="hidden-l", identity="x2", video_phash=_hex(_flip(_BASE, 1))),
+        _held(asset_id="hidden-h", identity="x3", video_phash=_hex(far)),
+        _held(asset_id="hidden-s", identity="host-s", video_phash=_hex(0x0F0F0F0F0F0F0F0F)),
+        _held(asset_id="hidden-w", identity="x4", video_phash=_hex(_flip(far, 2))),
+    ]
+
+    async def visible_of(viewer: Viewer, ids: Sequence[str]) -> set[str]:
+        return {one for one in ids if viewer.show_hidden or one.startswith("shown")}
+
+    monkeypatch.setattr(access, "visible_of", visible_of)
+    await _staged_from(temp_db, "their-device", "w", whole=True)
+    offer = _offer(
+        _file("l"),
+        _file("h", video_phash=_hex(far)),
+        _file("s", video_phash=_hex(0x0F0F0F0F0F0F0F0F)),
+        _file("w", video_phash=_hex(far)),
+    )
+    answers = [
+        _Choices(),
+        _Choices(ticked=frozenset({"l"})),
+        _Choices(ticked=frozenset({"l", "h", "s", "w"})),
+        _Choices(unticked=frozenset({"h", "w"})),
+    ]
+
+    sent = []
+    for holding in (shown + hidden, shown):
+        _, reply = await assess(
+            temp_db, access, admin, offer, held=holding, rule=RULE, device="their-device"
+        )
+        sent.append([reply(one).for_the_other_side().model_dump_json() for one in answers])
+
+    assert sent[0] == sent[1]

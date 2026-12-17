@@ -350,6 +350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sizes Of Assets
+         * @description How big these files are together. **This writes nothing.**
+         */
+        post: operations["sizes_of_assets_api_assets_sizes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/tags": {
         parameters: {
             query?: never;
@@ -1144,6 +1164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{asset_id}/where": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where The File Is
+         * @description Where the file is, so the window can show it in its folder. Opens nothing.
+         */
+        get: operations["where_the_file_is_api_assets__asset_id__where_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/again": {
         parameters: {
             query?: never;
@@ -1151,7 +1191,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Password Given When
+         * @description When the password was last given on this session. The desktop app asks it with the window's
+         *     own session before a change to the PC that needs the password given just before it.
+         */
+        get: operations["password_given_when_api_auth_again_get"];
         put?: never;
         /**
          * Password Again
@@ -5458,6 +5503,112 @@ export interface paths {
          *     PIN.
          */
         post: operations["add_root_api_library_roots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/roots/change-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Location
+         * @description Point the chosen library folders at their new place together, keeping everything Sift
+         *     knows about every file; then scan them, which finds what the check found.
+         */
+        post: operations["change_location_api_library_roots_change_location_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/roots/change-location/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Location Change
+         * @description Start comparing what the library knows with what is at the new place, in the background.
+         */
+        post: operations["check_location_change_api_library_roots_change_location_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/roots/change-location/check/{check_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Location Check
+         * @description A check as it stands; asked again while it runs. Checks are kept in memory, so one from
+         *     before a restart is gone (410), which an admin is told apart from a page that isn't there.
+         */
+        get: operations["location_check_api_library_roots_change_location_check__check_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Location Check
+         * @description Stop a check; one no longer in hand is already stopped.
+         */
+        delete: operations["cancel_location_check_api_library_roots_change_location_check__check_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/roots/change-location/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last Location Change
+         * @description The newest change of location, for an Undo; None when there is none, or none to show.
+         */
+        get: operations["last_location_change_api_library_roots_change_location_last_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/roots/change-location/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Location Change
+         * @description Which library folders are under the old start, and where each would be. Reads no disk.
+         */
+        post: operations["plan_location_change_api_library_roots_change_location_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9820,6 +9971,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/partners/{device}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swap Again
+         * @description The choices Swap again with this device starts from: the way and the offer of the last
+         *     swap with it. The start itself is `/swap/start` with `for_device`, so only that device may join.
+         */
+        get: operations["swap_again_api_swap_partners__device__again_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/swap/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Past Swaps
+         * @description The swaps that have ended, newest first, a page at a time: when, with whom, which way, how
+         *     many files and how much, how each ended, and whether it was undone. Each opens its receipt.
+         */
+        get: operations["past_swaps_api_swap_past_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/people/{person_id}/held-faces": {
         parameters: {
             query?: never;
@@ -9882,7 +10075,9 @@ export interface paths {
          * Undo Swap
          * @description Undo this swap: every file it landed goes from the library, and from the disk since they
          *     sit in the folder the swap made; then the People, Sites and Usernames it made that nothing
-         *     else holds. Once, unless files were in use: then again for those.
+         *     else holds, and what it left staged. Sift's own tasks on those files are called off first and
+         *     a file held open is tried again for a few seconds. Once, unless files were in use: then
+         *     again for those.
          */
         post: operations["undo_swap_api_swap_receipts__session_id__undo_post"];
         delete?: never;
@@ -11142,6 +11337,19 @@ export interface components {
         AgainRequest: {
             /** Password */
             password: string;
+        };
+        /**
+         * AgainState
+         * @description When the password was last given on the caller's session, by this server's own clock, so the
+         *     desktop app can tell a change asked just after it from one asked long after.
+         */
+        AgainState: {
+            /** Admin */
+            admin: boolean;
+            /** Proved At */
+            proved_at: number;
+            /** Seconds Ago */
+            seconds_ago: number;
         };
         /**
          * AliasMatchView
@@ -14269,6 +14477,16 @@ export interface components {
             width: number | null;
         };
         /**
+         * FileWhere
+         * @description Where one file is. Either may be None; the window decides which it can use.
+         */
+        FileWhere: {
+            /** Path */
+            path: string | null;
+            /** Shared Path */
+            shared_path: string | null;
+        };
+        /**
          * FiledFromNameView
          * @description One file a pass filed from its own name, and the decision that can take it back.
          */
@@ -14549,6 +14767,45 @@ export interface components {
             name?: string | null;
             /** Parent Id */
             parent_id?: string | null;
+        };
+        /**
+         * FolderCheckView
+         * @description One library folder's part of a check, as it stands now.
+         */
+        FolderCheckView: {
+            /** Files Found */
+            files_found: number;
+            /** Folders Listed */
+            folders_listed: number;
+            /** Known */
+            known: number;
+            /** Missing */
+            missing: number;
+            /** Name */
+            name: string;
+            /** New Path */
+            new_path: string;
+            /** Other Size */
+            other_size: number;
+            /** Path */
+            path: string;
+            /** Root Id */
+            root_id: string;
+            /** Said */
+            said: string;
+            /** Same */
+            same: number;
+            /** Sampled */
+            sampled: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "listing" | "opening" | "done" | "canceled";
+            /** Unknown */
+            unknown: number;
+            /** Verdict */
+            verdict: ("go" | "some_missing" | "refused") | null;
         };
         /**
          * FolderDeleted
@@ -15932,6 +16189,22 @@ export interface components {
             verdict: string;
         };
         /**
+         * LastLocationChange
+         * @description The newest change of location, for taking it back: the same folders, the other way.
+         */
+        LastLocationChange: {
+            /** From Start */
+            from_start: string;
+            /** Id */
+            id: string;
+            /** Moved At */
+            moved_at: number;
+            /** Root Ids */
+            root_ids: string[];
+            /** To Start */
+            to_start: string;
+        };
+        /**
          * LastRunView
          * @description How a task's last run ended.
          */
@@ -16407,6 +16680,70 @@ export interface components {
             shared_path: string | null;
             /** Size Bytes */
             size_bytes: number | null;
+        };
+        /**
+         * LocationChange
+         * @description Where library folders were, and where their files are now: two starts, the rest the same.
+         */
+        LocationChange: {
+            /** New Start */
+            new_start: string;
+            /** Old Start */
+            old_start: string;
+        };
+        /**
+         * LocationChangeAsked
+         * @description Change the location of these folders of a finished check. `go_on` says yes to missing files.
+         */
+        LocationChangeAsked: {
+            /** Check Id */
+            check_id: string;
+            /**
+             * Go On
+             * @default false
+             */
+            go_on: boolean;
+            /** Root Ids */
+            root_ids: string[];
+        };
+        /**
+         * LocationChanged
+         * @description What changed, and what the person may still need to do, in sentences.
+         */
+        LocationChanged: {
+            /** Moved */
+            moved: components["schemas"]["RootView"][];
+            /** Notes */
+            notes: string[];
+        };
+        /**
+         * LocationCheckAsked
+         * @description The library folders to check at their new place, of those under the old start.
+         */
+        LocationCheckAsked: {
+            /** New Start */
+            new_start: string;
+            /** Old Start */
+            old_start: string;
+            /** Root Ids */
+            root_ids: string[];
+        };
+        /** LocationCheckView */
+        LocationCheckView: {
+            /** Folders */
+            folders: components["schemas"]["FolderCheckView"][];
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "done" | "canceled";
+        };
+        /** LocationPlanView */
+        LocationPlanView: {
+            /** Folders */
+            folders: components["schemas"]["PlannedFolderView"][];
         };
         /**
          * LockResponse
@@ -18058,6 +18395,78 @@ export interface components {
             password: string;
         };
         /**
+         * PastSwap
+         * @description One swap that has ended, as the list of past swaps draws it: when, with whom, which way,
+         *     how much, how it ended, and whether it was undone. Its receipt is a press away.
+         */
+        PastSwap: {
+            /**
+             * Back Bytes
+             * @default 0
+             */
+            back_bytes: number;
+            /**
+             * Back Files
+             * @default 0
+             */
+            back_files: number;
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /** Device */
+            device: string | null;
+            /** Device Name */
+            device_name: string | null;
+            /** Ended At */
+            ended_at: number | null;
+            /**
+             * Files
+             * @default 0
+             */
+            files: number;
+            /** Only */
+            only: ("send" | "receive") | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "host" | "guest";
+            /** Session Id */
+            session_id: string;
+            /** Started At */
+            started_at: number;
+            /**
+             * Two Way
+             * @default false
+             */
+            two_way: boolean;
+            /**
+             * Undone
+             * @default false
+             */
+            undone: boolean;
+        };
+        /**
+         * PastSwaps
+         * @description A page of past swaps, newest first, and how many there are.
+         */
+        PastSwaps: {
+            /**
+             * Swaps
+             * @default []
+             */
+            swaps: components["schemas"]["PastSwap"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
          * PasteLinksRequest
          * @description Several addresses together; its own route, since a paste names what it refused.
          */
@@ -18488,6 +18897,20 @@ export interface components {
              * @description What the part is called.
              */
             label: string;
+        };
+        /**
+         * PlannedFolderView
+         * @description One library folder under the old start, and where it would be.
+         */
+        PlannedFolderView: {
+            /** Name */
+            name: string;
+            /** New Path */
+            new_path: string;
+            /** Path */
+            path: string;
+            /** Root Id */
+            root_id: string;
         };
         /**
          * PlaybackPlan
@@ -19306,6 +19729,11 @@ export interface components {
         ReceiptUndo: {
             /** At */
             at: number;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
             /**
              * Files
              * @default 0
@@ -20692,6 +21120,25 @@ export interface components {
             /** To Ms */
             to_ms: number;
         };
+        /**
+         * SelectionSize
+         * @description The bytes of the files asked about that the asker may see, and how many of them had a size.
+         *
+         *     A file that is not there, not theirs, or held back by a shut vault adds nothing to either, so a
+         *     `counted` below the number asked about says the total is not the whole selection's.
+         */
+        SelectionSize: {
+            /**
+             * Counted
+             * @default 0
+             */
+            counted: number;
+            /**
+             * Size Bytes
+             * @default 0
+             */
+            size_bytes: number;
+        };
         /** SelfTestView */
         SelfTestView: {
             card: components["schemas"]["CardView"] | null;
@@ -20707,11 +21154,8 @@ export interface components {
              * @default 0
              */
             held_while_measuring: number;
-            /**
-             * Left Timed
-             * @default false
-             */
-            left_timed: boolean;
+            /** Job Id */
+            job_id: string | null;
             /**
              * Measured
              * @default false
@@ -21679,6 +22123,8 @@ export interface components {
             chosen: components["schemas"]["Chosen"][];
             /** Dest Folder Id */
             dest_folder_id?: string | null;
+            /** For Device */
+            for_device?: string | null;
             /**
              * Receive
              * @default false
@@ -22283,6 +22729,31 @@ export interface components {
             queued: boolean;
         };
         /**
+         * SwapAgain
+         * @description The choices Swap again starts from: the last swap with this device, its way and its offer.
+         *     Never the files picked from an offer: those are picked again from what is offered now.
+         */
+        SwapAgain: {
+            /**
+             * Chosen
+             * @default []
+             */
+            chosen: components["schemas"]["Chosen"][];
+            /** Dest Folder Id */
+            dest_folder_id: string | null;
+            /** Device */
+            device: string;
+            /** Name */
+            name: string | null;
+            /** Tunnel Id */
+            tunnel_id: string | null;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "send" | "receive" | "exchange";
+        };
+        /**
          * SwapDevice
          * @description This install's device id, or null before the first swap; and whether the keys are locked.
          */
@@ -22300,6 +22771,8 @@ export interface components {
          * @description One direction of a two-way swap from this side: offered, wanted, moved, and the pace.
          */
         SwapDirection: {
+            /** Added Files */
+            added_files: number | null;
             /**
              * Bytes
              * @default 0
@@ -22366,6 +22839,8 @@ export interface components {
          * @description A swap, signed: what landed or was sent per group, where, how long, how fast, and its Undo.
          */
         SwapReceipt: {
+            /** Added */
+            added: number | null;
             /**
              * Back Bytes
              * @default 0
@@ -22515,6 +22990,8 @@ export interface components {
          * @description One session as the swap screen draws it: its state, the code, the counts, the rate.
          */
         SwapSession: {
+            /** Added Files */
+            added_files: number | null;
             /**
              * Answered
              * @default false
@@ -22526,6 +23003,20 @@ export interface components {
             end_reason: string | null;
             /** Ended At */
             ended_at: number | null;
+            /**
+             * Ending
+             * @default false
+             */
+            ending: boolean;
+            /**
+             * Finished
+             * @default false
+             */
+            finished: boolean;
+            /** For Device */
+            for_device: string | null;
+            /** For Name */
+            for_name: string | null;
             /** Id */
             id: string;
             /**
@@ -22636,6 +23127,10 @@ export interface components {
         SwapStarted: {
             /** Expires */
             expires: number;
+            /** For Device */
+            for_device: string | null;
+            /** For Name */
+            for_name: string | null;
             /** Sentence */
             sentence: string;
             /** Session Id */
@@ -22927,6 +23422,11 @@ export interface components {
              * @default []
              */
             skipped_groups: string[];
+            /**
+             * Ticked
+             * @default []
+             */
+            ticked: string[];
             /**
              * Unticked
              * @default []
@@ -24801,6 +25301,39 @@ export interface operations {
             };
         };
     };
+    sizes_of_assets_api_assets_sizes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionSize"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assign_tags_api_assets_tags_post: {
         parameters: {
             query?: never;
@@ -26090,6 +26623,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    where_the_file_is_api_assets__asset_id__where_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileWhere"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    password_given_when_api_auth_again_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgainState"];
                 };
             };
         };
@@ -32508,6 +33092,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RootView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_location_api_library_roots_change_location_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationChangeAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_location_change_api_library_roots_change_location_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationCheckAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationCheckView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    location_check_api_library_roots_change_location_check__check_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationCheckView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_location_check_api_library_roots_change_location_check__check_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_location_change_api_library_roots_change_location_last_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastLocationChange"] | null;
+                };
+            };
+        };
+    };
+    plan_location_change_api_library_roots_change_location_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationPlanView"];
                 };
             };
             /** @description Validation Error */
@@ -40096,6 +40859,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_again_api_swap_partners__device__again_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapAgain"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    past_swaps_api_swap_past_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastSwaps"];
+                };
             };
             /** @description Validation Error */
             422: {

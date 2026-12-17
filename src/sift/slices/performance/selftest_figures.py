@@ -97,13 +97,20 @@ def how_sure(
             if low is not None and high is not None
             else ""
         )
+        if why == choosing.TIE:
+            margin = round((1 - NEAR_BEST) * 100)
+            return (
+                f" Sift is sure of this: each number was read {rounds} times in turn{between}, "
+                f"and the numbers still in the running did the same work within {margin}%, so the "
+                f"smallest of them runs."
+            )
         return (
             f" Sift is sure of this: each number was read {rounds} times in turn{between}, and "
             f"nothing wider did better by more than the readings spread."
         )
     return (
-        f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. It keeps this until it measures "
-        f"again while the device is quiet."
+        f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. It keeps this until the "
+        f"benchmark runs again."
     )
 
 
@@ -244,6 +251,12 @@ class StorageCurve:
     """Small files read whole at the answer's width, as a scan reads pictures; None where none."""
     listed_per_second: float | None = None
     """Entries the sample's walk listed a second, as a scan's walk lists them."""
+    archived_share: float | None = None
+    """About what share of the photos here are inside archives, and so of `small`'s photos; None
+    where the walk found no archive."""
+    archives_at: tuple[int, float, int, float] | None = None
+    """Photos inside archives a second at the chosen readers and at half as many: (readers,
+    photos a second, half, photos a second); None where too few were found or no time was left."""
     chosen: int | None = None
     """The readers the measuring chose, or kept where it couldn't tell; None where neither."""
     why: str | None = None
@@ -254,6 +267,30 @@ class StorageCurve:
     @property
     def name(self) -> str:
         return storage_name(self.storage)
+
+    def archives_said(self) -> list[str]:
+        """What was measured of the photos inside archives here, and whether the chosen readers
+        serve them too."""
+        if self.archived_share is None:
+            return []
+        said = [
+            f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives: "
+            "photos opened a second counts them in that share, each pulled out of its archive as "
+            "Sift reads it."
+        ]
+        if self.archives_at is not None:
+            wide, at_wide, half, at_half = self.archives_at
+            holds = at_wide >= at_half * NEAR_BEST
+            said.append(
+                f"Photos inside archives opened {at_wide:.1f} a second with {wide} reading at the "
+                f"same time and {at_half:.1f} with {half}, so "
+                + (
+                    f"{wide} serves them too."
+                    if holds
+                    else f"they would do better with fewer; {wide} was kept for the files around them."
+                )
+            )
+        return said
 
     @property
     def eligible(self) -> tuple[StorageLevel, ...]:
@@ -293,6 +330,22 @@ class StorageCurve:
         after = [one for one in self.levels if one.at_once > best.at_once]
         return bool(after) and after[0].megabytes_per_second < best.megabytes_per_second
 
+    @property
+    def worse_wider(self) -> bool:
+        """Whether reading wider than the answer was measured worse: a wider level read less past
+        the spread of both, or its seeks passed the bound. What caps a local drive's readers."""
+        best = self.best
+        if best is None:
+            return False
+        if self.too_slow is not None:
+            return True
+        floor = best.low if best.low is not None else best.megabytes_per_second
+        return any(
+            (one.high if one.high is not None else one.megabytes_per_second) < floor
+            for one in self.levels
+            if one.at_once > best.at_once
+        )
+
 
 @dataclass(frozen=True)
 class Measurement:
@@ -321,11 +374,6 @@ class Measurement:
             return next((one for one in self.levels if one.at_once == self.chosen), None)
         usable = [level for level in self.levels if level.responsive and level.finished]
         return near_best(usable, key=lambda level: level.throughput)
-
-    @property
-    def measured_the_earlier_way(self) -> bool:
-        """Whether this came from single takes in order of width, which is measured again once."""
-        return self.why is None and bool(self.levels)
 
     @property
     def at_ceiling(self) -> bool:
