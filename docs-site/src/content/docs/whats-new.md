@@ -172,7 +172,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Guests**
 
-- `pending` **Guests can make collections of their own.** Only that guest sees one, filled from the
+- `2660ea8de` **Guests can make collections of their own.** Only that guest sees one, filled from the
   files they can see. Admins find them under `Filter > Whose > Guests' collections`.
 
 ### 🪲 Fixes
@@ -190,13 +190,13 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **People and faces**
 
-- `pending` **A folder named for one person is no longer filed under somebody else because their
+- `2660ea8de` **A folder named for one person is no longer filed under somebody else because their
   faces were matched in it.** The folder's own name decides, or Sift asks.
-- `pending` **The working mark after a Yes to faces goes when re-matching is paused.** It used to
+- `2660ea8de` **The working mark after a Yes to faces goes when re-matching is paused.** It used to
   spin until the paused task was resumed.
-- `pending` **A name on a file says where it came from.** A name that a folder, a file name or a
+- `2660ea8de` **A name on a file says where it came from.** A name that a folder, a file name or a
   stash-box put there carries that origin's mark on its chip, and its card says it.
-- `pending` **A person whose cover file is gone gets a new cover.** Sift picks their next picture
+- `2660ea8de` **A person whose cover file is gone gets a new cover.** Sift picks their next picture
   that is still there, or shows the letter.
 
 **Browse, filters and search**
@@ -225,9 +225,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `920a557d8` **The app waits for a long first start.** It used to say "Sift has stopped" while it
   was still checking a large library.
 - `9a6a3b365` **Organize shows the real number waiting.** Two of its cards stopped at 5,000.
-- `pending` **Run now on a paused task says it's paused.** The run is queued and starts when you
+- `2660ea8de` **Run now on a paused task says it's paused.** The run is queued and starts when you
   press Resume in Activity; it used to say "Started" and then not start.
-- `pending` **A task with nothing left to do says Up to date.** Files it left out are counted
+- `2660ea8de` **A task with nothing left to do says Up to date.** Files it left out are counted
   in a quieter chip beside it, which still opens them with why, and files that start only when
   you press Run now are said in the time left.
 
