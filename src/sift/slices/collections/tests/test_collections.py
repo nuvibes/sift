@@ -601,8 +601,9 @@ def test_a_guest_is_not_shown_a_cover_they_may_not_open(
     assert client.get("/api/collections").json()["items"][0]["cover_asset_id"] is None
 
 
-def test_a_guest_may_not_edit_a_collection(client: TestClient, library: Library) -> None:
-    """Every write is admin-only: a collection is shared, so editing one edits what others see."""
+def test_a_guest_may_not_edit_an_admins_collection(client: TestClient, library: Library) -> None:
+    """An admin's collection is read-only to a guest, shared with them or not: each write is
+    answered as one at a collection that does not exist, so it tells them nothing new."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -610,22 +611,22 @@ def test_a_guest_may_not_edit_a_collection(client: TestClient, library: Library)
     share(client, library.first, guest)
 
     sign_in(client, "guest")
-    assert client.post("/api/collections", json={"name": "Mine"}).status_code == 403
-    assert edit_items(client, collection_id, [library.first]).status_code == 403
-    assert edit_items(client, collection_id, [library.first], "remove").status_code == 403
-    assert client.delete(f"/api/collections/{collection_id}").status_code == 403
-    assert (
-        client.put(
-            f"/api/collections/{collection_id}", json={"name": "x", "vault": False}
-        ).status_code
-        == 403
-    )
-    assert (
-        client.put(
-            f"/api/collections/{collection_id}/cover", json={"asset_id": library.first}
-        ).status_code
-        == 403
-    )
+    for target in (collection_id, NEVER_EXISTED):
+        assert edit_items(client, target, [library.first]).status_code == 404
+        assert edit_items(client, target, [library.first], "remove").status_code == 404
+        assert client.delete(f"/api/collections/{target}").status_code == 404
+        assert (
+            client.put(f"/api/collections/{target}", json={"name": "x", "vault": False}).status_code
+            == 404
+        )
+        assert (
+            client.put(
+                f"/api/collections/{target}/cover", json={"asset_id": library.first}
+            ).status_code
+            == 404
+        )
+    sign_in(client)
+    assert item_ids(client, collection_id) == [library.third, library.second, library.first]
 
 
 def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_why(

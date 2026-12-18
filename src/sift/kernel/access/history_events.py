@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final
 
+from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.history_names import names_now as names_now
 from sift.kernel.access.history_names import objects_named
 from sift.kernel.access.viewer import Viewer
@@ -59,7 +60,8 @@ class LedgerEvent:
 #: `ledger.record_press`) is shown where any file it names may be seen, and lists only those
 #: (`press_files`); every other act carrying a count names at most one subject, so the two rules
 #: answer alike for it.
-NOTHING_HIDDEN = """
+NOTHING_HIDDEN = splice(
+    """
    AND (CASE WHEN d.touched IS NULL THEN NOT EXISTS (
          SELECT 1
            FROM workbench_decision_subjects hidden
@@ -87,6 +89,13 @@ NOTHING_HIDDEN = """
                       AND (:reveal = 1 OR vo.concealed = 0))
         OR (:admin = 1
             AND NOT EXISTS (SELECT 1 FROM assets ogone WHERE ogone.id = d.object_id)))
+   -- A guest's own collection is named in nobody else's history but an admin's.
+   AND (:admin = 1 OR d.object_kind IS NULL OR d.object_kind <> 'collection'
+        OR NOT {{FOREIGN_OBJECT}})
+   AND (:admin = 1 OR NOT EXISTS (
+         SELECT 1 FROM workbench_decision_subjects gsn
+          WHERE gsn.decision_id = d.id AND gsn.kind = 'collection'
+            AND {{FOREIGN_SUBJECT}}))
    AND (:reveal = 1 OR NOT EXISTS (
          SELECT 1
            FROM workbench_decision_subjects named
@@ -164,7 +173,10 @@ NOTHING_HIDDEN = """
               OR EXISTS (SELECT 1 FROM viewer_entity_counts hc
                           WHERE hc.user_id = :viewer AND hc.kind = 'song' AND hc.object_id = d.object_id
                             AND hc.permitted <= hc.concealed)))))
-"""
+""",
+    FOREIGN_OBJECT=foreign_shelf("d.object_id"),
+    FOREIGN_SUBJECT=foreign_shelf("gsn.subject_id"),
+)
 
 _EVENT_COLUMNS = """
 SELECT d.id AS id, d.decided_at AS at, d.verb AS verb,

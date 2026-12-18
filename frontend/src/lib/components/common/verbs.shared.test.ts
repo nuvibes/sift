@@ -1,7 +1,8 @@
 /*
  * A file's menu and a wall's menu open with the same row, and every row the two carry says the
- * same words with the same glyph in the same part of the menu, in the same order. A guest's two
- * menus, which have no door, stand the heart on its own in the same words.
+ * same words with the same glyph in the same part of the menu, in the same order. A guest's file
+ * menu opens Add to on their own collections and the heart; a guest's wall, with nothing else to
+ * put a thing on, stands the heart on its own in its whole instruction.
  *
  * Both lists are built at their widest (an admin, every handler) because a row absent from both
  * is not drift, and a narrower case would hide the rows that are. The rows compared are the
@@ -81,7 +82,7 @@ const fileMenu = menuVerbs(
 );
 const wallMenu = menuVerbs(entityVerbs({ isAdmin: true, handlers: WALL }));
 
-/* The third menu: a guest's, on a file and on a wall. No door, so the heart is a row of its own. */
+/* The third menu: a guest's, on a file and on a wall. */
 const guestFileMenu = menuVerbs(
 	fileVerbs(
 		{
@@ -152,12 +153,18 @@ describe("a file's menu and a wall's menu", () => {
 });
 
 describe("a guest's menus", () => {
-	it('stand the heart on its own in the same whole instruction on a file and on a wall', () => {
-		const file = byId(guestFileMenu).get('favorite');
+	it("open Add to on a file with their collections and the heart, worded as an admin's", () => {
+		const add = guestFileMenu.find((verb) => verb.id === 'add');
+		expect(add?.children?.map((verb) => verb.id)).toEqual(['collect', 'favorite']);
+		const heart = byId(guestFileMenu).get('favorite');
+		const admins = byId(fileMenu).get('favorite');
+		expect([heart?.label, heart?.icon]).toEqual([admins?.label, admins?.icon]);
+	});
+
+	it('stand the heart on its own on a wall, in its whole instruction', () => {
 		const wall = byId(guestWallMenu).get('favorite');
-		expect(file?.label).toBe('Add to favorites');
-		expect([wall?.label, wall?.icon, wall?.group]).toEqual([file?.label, file?.icon, file?.group]);
-		expect(guestFileMenu.map((verb) => verb.id)).not.toContain('add');
+		expect(wall?.label).toBe('Add to favorites');
+		expect(guestWallMenu.map((verb) => verb.id)).not.toContain('add');
 	});
 });
 

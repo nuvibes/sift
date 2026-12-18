@@ -296,10 +296,10 @@
    "stage": "db.write",
    "steps": {
     "20000": 57248,
-    "80000": 28832
+    "80000": 35152
    },
    "count": 1,
-   "why": "a file's last copy leaving keeps the counts by thing and the copies stored twice in step through its triggers; flat with the library"
+   "why": "a file's last copy leaving keeps the counts by thing and the copies stored twice in step through its triggers, and lets go of each automatic cover that file was, sought through the file's own links: flat with the library"
   },
   "delete:asset_people#bfac4959": {
    "stage": "db.write",
@@ -655,7 +655,7 @@
     "20000": 96,
     "80000": 96
    },
-   "count": 952
+   "count": 960
   },
   "insert:backlog_files#d9fa6ccb": {
    "stage": "db.write",
@@ -663,7 +663,7 @@
     "20000": 15504,
     "80000": 15504
    },
-   "count": 952
+   "count": 960
   },
   "insert:backlog_terms#d29c6586": {
    "stage": "db.write",
@@ -923,19 +923,6 @@
    },
    "count": 3
   },
-  "select:asset_locations#0c91c39f": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 203040,
-    "80000": 803056
-   },
-   "count": 2,
-   "scans": [
-    "assets"
-   ],
-   "per": "library",
-   "why": "costs this before the ledger: a debt on the record, not a decision"
-  },
   "select:asset_locations#0dfe7fa6": {
    "stage": "db.write",
    "steps": {
@@ -1007,6 +994,19 @@
    },
    "count": 161
   },
+  "select:asset_locations#8ad5cea6": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 203072,
+    "80000": 803088
+   },
+   "count": 2,
+   "scans": [
+    "assets"
+   ],
+   "why": "costs this before the ledger: a debt on the record, not a decision; the search words of a collection leave out a guest's own",
+   "per": "library"
+  },
   "select:asset_locations#9158c3fe": {
    "stage": "db.write",
    "steps": {
@@ -1039,7 +1039,7 @@
     "20000": 8512,
     "80000": 8512
    },
-   "count": 155
+   "count": 161
   },
   "select:asset_locations#a1d387f1": {
    "stage": "db.write",
@@ -1055,7 +1055,7 @@
     "20000": 23616,
     "80000": 23536
    },
-   "count": 157,
+   "count": 161,
    "why": "one page of a kept count's build, run in the background: priced by the page"
   },
   "select:asset_locations#c4bbfcbb": {
@@ -1425,7 +1425,7 @@
     "20000": 6528,
     "80000": 6528
    },
-   "count": 1761
+   "count": 1771
   },
   "select:backlog_terms#8395b906": {
    "stage": "db.write",
@@ -1484,7 +1484,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1781,
+   "count": 1793,
    "why": "whether any cover is owed: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -2724,6 +2724,15 @@
    "count": 1,
    "why": "the copies stored twice, totals kept by triggers: one row"
   },
+  "select:swap_landings#14fd1071": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "count": 1,
+   "why": "at start, the files a finished swap landed, read by session from the swap's own small tables: flat with the library"
+  },
   "select:swap_manifests#c6cf594d": {
    "stage": "db.read",
    "steps": {
@@ -3049,7 +3058,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1781,
+   "count": 1793,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#c9f07d5a": {
@@ -3074,7 +3083,7 @@
     "20000": 32,
     "80000": 48
    },
-   "count": 1781,
+   "count": 1793,
    "why": "whether any refill, filing or fold is owed: three probes of one row each"
   },
   "select:work_runs#55ccd370": {
@@ -3117,17 +3126,17 @@
    },
    "count": 5
   },
-  "select:workbench_decision_subjects#90ac235e": {
+  "select:workbench_decision_subjects#725755a1": {
    "stage": "db.read",
    "steps": {
-    "20000": 224,
-    "80000": 224
+    "20000": 288,
+    "80000": 288
    },
    "count": 1,
    "scans": [
     "workbench_decision_subjects"
    ],
-   "why": "the Tasks page's latest acts on each job it names, in one read sought by subject and by object: priced by the acts on those jobs, flat with the library"
+   "why": "the Tasks page's latest acts on each job it names, in one read sought by subject and by object, a guest's own collection sought by its id and whose it is: priced by the acts on those jobs, flat with the library"
   },
   "select:workbench_decision_subjects#c75ec867": {
    "stage": "db.read",
@@ -3185,7 +3194,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1781,
+   "count": 1793,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -3716,6 +3725,15 @@
    "why": "the View status column on a stored total: only the files this viewer opened are grouped, every other file is the total less them",
    "per": "viewer"
   },
+  "with:json_each#008cd32c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3440,
+    "80000": 3536
+   },
+   "count": 1,
+   "why": "the Collections wall ordered by size, its total off the stored totals put right by a guest's own collections, sought by whose they are; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library"
+  },
   "with:json_each#05f9a628": {
    "stage": "db.read",
    "steps": {
@@ -3771,6 +3789,20 @@
    },
    "count": 1,
    "why": "a guest's page of the files they viewed, read from their own views"
+  },
+  "with:json_each#16aa1135": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 66432,
+    "80000": 121936
+   },
+   "count": 1,
+   "scans": [
+    "asset_tags",
+    "collection_items"
+   ],
+   "why": "the Collections wall of one tag: the Collections holding the tag's files and those carrying the tag themselves, a guest's own told to that guest alone; the tag's files listed from its links as the recorded tag walls list them; it grows with the tag's files",
+   "per": "library"
   },
   "with:json_each#1be909dc": {
    "stage": "db.read",
@@ -3907,6 +3939,15 @@
    },
    "count": 1,
    "why": "the same read; a picture's token now counts only the pictures every viewer of the file is served"
+  },
+  "with:json_each#3a1733eb": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3440,
+    "80000": 3536
+   },
+   "count": 1,
+   "why": "the Collections wall a file wall narrowed to one collection reads, a guest's own told to that guest alone, sought by whose it is; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library"
   },
   "with:json_each#3ebeb070": {
    "stage": "db.read",
@@ -4053,6 +4094,16 @@
    ],
    "why": "a page of videos, walked in the order's index"
   },
+  "with:json_each#646bf972": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2117504,
+    "80000": 8448064
+   },
+   "count": 1,
+   "why": "History reads each press by its label: a folded line is counted and named on one walk of the acts of its press that the vault leaves this viewer, a press on many files shown where any file it names may be seen, each act tested by seeks, a guest's own collection among them (the walk folds every verb-less decision of the library into one press, so it grows with the library)",
+   "per": "library"
+  },
   "with:json_each#6571f71e": {
    "stage": "db.read",
    "steps": {
@@ -4065,15 +4116,6 @@
    ],
    "why": "the O count column on a stored total: only the files this viewer counted are grouped, every other file is the total less them",
    "per": "viewer"
-  },
-  "with:json_each#67dc6a87": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2752,
-    "80000": 2848
-   },
-   "count": 1,
-   "why": "the Collections wall ordered by size, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
   },
   "with:json_each#70a9e994": {
    "stage": "db.read",
@@ -4167,25 +4209,6 @@
    "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
-  "with:json_each#99322cfc": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2099872,
-    "80000": 8378000
-   },
-   "count": 1,
-   "why": "History reads each press by its label: a folded line is counted and named on one walk of the acts of its press that the vault leaves this viewer, a press on many files shown where any file it names may be seen, each act tested by seeks (the walk folds every verb-less decision of the library into one press, so it grows with the library)",
-   "per": "library"
-  },
-  "with:json_each#a0177413": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2752,
-    "80000": 2848
-   },
-   "count": 1,
-   "why": "the Collections wall a file wall narrowed to one collection reads, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
-  },
   "with:json_each#a284d98d": {
    "stage": "db.read",
    "steps": {
@@ -4229,15 +4252,6 @@
    ],
    "why": "one folder's page: the planner reads the viewer's files at the smaller size and the folder's at the larger; does not grow"
   },
-  "with:json_each#ab1d760f": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 592,
-    "80000": 592
-   },
-   "count": 1,
-   "why": "the collections one file is in, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
-  },
   "with:json_each#b51ba8f8": {
    "stage": "db.read",
    "steps": {
@@ -4259,6 +4273,15 @@
    },
    "count": 1,
    "why": "the people a file wall is narrowed to, read by their ids, with the people a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
+  },
+  "with:json_each#b7fd3a6d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 800,
+    "80000": 800
+   },
+   "count": 1,
+   "why": "the collections one file is in, a guest's own told to that guest alone, with the collections a tag carries itself as one more arm, each tested by its own link row and empty off a tag's wall: flat with the library"
   },
   "with:json_each#b9a8fde5": {
    "stage": "db.read",
@@ -4357,20 +4380,6 @@
    "why": "the rating column counts this user's own ratings, as many as they gave",
    "per": "viewer"
   },
-  "with:json_each#d9575a1e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 66208,
-    "80000": 121728
-   },
-   "count": 1,
-   "scans": [
-    "asset_tags",
-    "collection_items"
-   ],
-   "why": "the Collections wall of one tag: the Collections holding the tag's files and those carrying the tag themselves; the tag's files listed from its links as the recorded tag walls list them; it grows with the tag's files",
-   "per": "library"
-  },
   "with:json_each#db282e57": {
    "stage": "db.read",
    "steps": {
@@ -4453,21 +4462,21 @@
    "why": "costs this before the ledger: a debt on the record, not a decision",
    "per": "library"
   },
-  "with:sites#04b2c7af": {
+  "with:sites#09337f75": {
    "stage": "db.read",
    "steps": {
-    "20000": 102576,
-    "80000": 191008
+    "20000": 105024,
+    "80000": 196208
    },
    "count": 1,
-   "why": "the counts on a page of cards, read from the stored pairs and totals, with the People, Sites, Collections and Photo Sets a tag carries itself sought through each link's tag index; a card counts the distinct partners its pairs reach, and the larger library files more people beside each card, so it grows with the people and not with the files; a guest's card takes off the Loops they are not shown, sought through the card's own pairs",
+   "why": "the counts on a page of cards, read from the stored pairs and totals, with the People, Sites, Collections and Photo Sets a tag carries itself sought through each link's tag index; a card counts the distinct partners its pairs reach, less another guest's own collections sought by their id, and the larger library files more people beside each card, so it grows with the people and not with the files; a guest's card takes off the Loops they are not shown, sought through the card's own pairs",
    "per": "library"
   },
-  "with:viewer_assets#3098b1be": {
+  "with:viewer_assets#99c9938d": {
    "stage": "db.read",
    "steps": {
-    "20000": 6160,
-    "80000": 13360
+    "20000": 6320,
+    "80000": 13520
    },
    "count": 1,
    "scans": [
@@ -4484,14 +4493,6 @@
    },
    "count": 1,
    "why": "the tags column searched by name from the viewer's stored counts: each tag's count row read and its name tested; priced by the tags, flat with the files"
-  },
-  "with:viewer_entity_counts#0c106aeb": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1744,
-    "80000": 2032
-   },
-   "count": 1
   },
   "with:viewer_entity_counts#246f9889": {
    "stage": "db.read",
@@ -4511,6 +4512,15 @@
    "count": 1,
    "why": "the tags column searched by name under one person, from the pairs kept for that person and the person's own files for the rest: priced by the person",
    "per": "person"
+  },
+  "with:viewer_entity_counts#8766ec1f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1984,
+    "80000": 2272
+   },
+   "count": 1,
+   "why": "the In a collection column from the stored counts, another guest's own collections left out, each sought by its id and whose it is: flat with the library"
   },
   "with:viewer_entity_counts#8dd77e1e": {
    "stage": "db.read",

@@ -1,5 +1,6 @@
-/* A pass with nothing left but files its products gave up on says how many, and the words open
- * those files: the page Import tasks' count opens, one press from Activity. */
+/* A pass with nothing left but files its products gave up on is up to date, says how many beside
+ * that, and the words open those files: the page Import tasks' count opens, one press from
+ * Activity. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { JobsPage } from './family';
@@ -87,6 +88,8 @@ it("says a finished pass's left-out files, and the words open them", async () =>
 		expect(found).toBeDefined();
 		return found!;
 	});
+	// Beside the state, never in its place: the pass is up to date.
+	expect(press.closest('.now-cell')?.textContent).toContain('Up to date');
 	press.click();
 	flushSync();
 	expect(drilldown.title).toBe('Left out: Identify');

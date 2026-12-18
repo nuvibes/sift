@@ -431,6 +431,11 @@ class FileCounts(RepositoryCore):
             or await self._db.fetch_one(_TAG_BRANCHES, (term.values[0],)) is not None
         ):
             return None
+        # The stored count of a collection is kept for everybody who may see a file in it, and a
+        # guest's own is nobody else's to count: anybody but an admin is counted from the files
+        # the filter keeps, whichever collection it names, so no answer and no timing tells them.
+        if kind == "collection" and not viewer.is_admin:
+            return None
         return kind
 
     async def _sees_every_file(

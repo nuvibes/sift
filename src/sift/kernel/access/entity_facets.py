@@ -12,7 +12,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access.filter_parts import AGE_YEARS, HEIGHT_BAND, ConstraintError
+from sift.kernel.access.filter_parts import AGE_YEARS, HEIGHT_BAND, ConstraintError, guest_shelf
 from sift.kernel.access.sites import SITE_CONCEALED
 from sift.kernel.access.viewer import Viewer, reveals_existence
 from sift.kernel.content.library import MAX_NAME_LENGTH
@@ -229,6 +229,27 @@ def _cover(alias: str) -> EntityFacet:
     )
 
 
+#: The value of Whose naming the collections guests made for themselves. Picked by an admin, it is
+#: also what puts them on the wall at all (`asks_guest_shelves`); nobody else is ever shown one.
+GUEST_SHELVES = "guests"
+
+
+def _whose(alias: str) -> EntityFacet:
+    """Whose a collection is: this viewer's (`yes`), a guest's own (`guests`), or neither (`no`)."""
+    value = (
+        f"CASE WHEN {alias}.owner_id = :viewer THEN 'yes'"
+        f" WHEN {guest_shelf(alias + '.id')} THEN '{GUEST_SHELVES}' ELSE 'no' END"
+    )
+    return EntityFacet(value=value, narrow=value + " IN (SELECT value FROM json_each({}))")  # noqa: S608
+
+
+def asks_guest_shelves(narrowing: EntityNarrowing, viewer: Viewer) -> bool:
+    """Whether an admin asked the Collections wall for the collections guests made themselves."""
+    return viewer.is_admin and any(
+        key == "mine" and GUEST_SHELVES in values for key, values in narrowing.picks
+    )
+
+
 def _sharing(object_type: str, alias: str) -> EntityFacet:
     """What has been shared and held back. Admin only, because it describes other users' decisions;
     a thing can be under both."""
@@ -314,7 +335,7 @@ ENTITY_FACETS: dict[str, dict[str, EntityFacet]] = {
         "sharing": _sharing("tag", "t"),
     },
     "collection": {
-        "mine": _presence("c.owner_id = :viewer"),
+        "mine": _whose("c"),
         "tags": _own_tags("collection_tags", "collection_id", "c"),
         "cover": _cover("c"),
         "created": _created_by("c", boxes=False),

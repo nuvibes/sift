@@ -7,6 +7,9 @@ each with the `v` opening written out; registered in `metrics.STATEMENTS`.
 
 from __future__ import annotations
 
+from sift.kernel.access.filter_parts import foreign_shelf
+from sift.kernel.sql_splice import splice
+
 FILES_VIEWED = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -161,7 +164,8 @@ SELECT x.tag_id AS key, SUM(v.ms) AS whole,
 """
 
 
-VIEWED_MS_COLLECTION = """
+VIEWED_MS_COLLECTION = splice(
+    """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
     FROM (SELECT p.id, p.asset_id, COALESCE(p.kind, 'video') AS kind,
@@ -184,8 +188,12 @@ SELECT x.collection_id AS key, SUM(v.ms) AS whole,
             THEN SUM(v.ms) ELSE SUM(v.ms * v.hid) END AS hidden
   FROM v JOIN collection_items x ON x.asset_id = v.asset_id
  WHERE NOT v.in_theater
+   -- A guest's own collection is counted for that guest alone.
+   AND NOT {{FOREIGN}}
  GROUP BY x.collection_id
-"""
+""",
+    FOREIGN=foreign_shelf("x.collection_id", ":user"),
+)
 
 
 # A Photo Set has no hidden state of its own for a User: the vault reaches it through its files.

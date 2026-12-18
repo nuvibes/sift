@@ -547,6 +547,8 @@ class CollectionView:
     cover_frame: CoverFrame | None = None
     #: A locked tile, as `PhotoSetView.locked`.
     locked: bool = False
+    #: The Username of the guest whose own it is, read only by an admin who asked for those.
+    guest_owner: str | None = None
 
 
 def _frame(row: Row) -> CoverFrame | None:
@@ -773,6 +775,7 @@ def _collection_from_row(row: Row) -> CollectionView:
         pinned=bool(row["pinned"]),
         rating=None if row["rating"] is None else int(row["rating"]),
         locked=bool(row["locked"]),
+        guest_owner=row["guest_owner"],
     )
 
 

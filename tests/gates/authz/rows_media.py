@@ -34,8 +34,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/collections/facets"): Case(Policy.AUTHENTICATED, query={"facet": "mine"}),
     # A guest asking the admin-only facet is told it is unknown (422).
     ("GET", "/api/photo-sets/facets"): Case(Policy.AUTHENTICATED, query={"facet": "sharing"}),
-    # Only the pickers draw it, and the pickers are admin verbs.
-    ("POST", "/api/assets/memberships"): Case(Policy.ADMIN, body={"asset_ids": [AN_ASSET]}),
+    # A guest is told of their own collections and their own heart; the admin's lists are absent.
+    ("POST", "/api/assets/memberships"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
     # Summed over the files the asker may see, a shut vault's left out: a guest's own total.
     ("POST", "/api/assets/sizes"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
     # The server chooses from what THAT user may see.

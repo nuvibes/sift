@@ -557,9 +557,9 @@
 					<!-- A hidden file keeps the dialog's shape and the whole bar, every control dimmed but the
 					     steps through the run. -->
 					<div class="concealed">
-						<Empty scope="block" icon="visibility_off"
-							>This one is hidden. It takes the PIN to see.</Empty
-						>
+						<Empty scope="block" icon="visibility_off">
+							This one is hidden. It takes the PIN to see.
+						</Empty>
 					</div>
 					<PlayerBar
 						position={0}

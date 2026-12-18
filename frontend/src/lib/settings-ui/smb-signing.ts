@@ -6,7 +6,7 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
-export type SigningState = 'required' | 'not_required' | 'unknown';
+type SigningState = 'required' | 'not_required' | 'unknown';
 
 export interface SigningReport {
 	state: SigningState;

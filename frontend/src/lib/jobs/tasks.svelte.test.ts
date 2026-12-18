@@ -50,6 +50,26 @@ describe('the toast after Run now', () => {
 		);
 	});
 
+	it('says the run is paused and where to resume it, when somebody paused that work', async () => {
+		mocks.answer = { ...answered(true), paused: true };
+		const queued = await pressTask('scan', 'now');
+		expect(mocks.shown.map(wordsOf)).toEqual([
+			"Queued, but it's paused. It starts when you resume it in Activity."
+		]);
+		expect(mocks.shown[0]).toContainEqual(
+			expect.objectContaining({ href: '/settings/tasks?show=now' })
+		);
+		expect(queued).toBe(true);
+	});
+
+	it('says the same over Run during quiet hours: the pause holds whatever the range', async () => {
+		mocks.answer = { ...answered(true), starts_at: null, paused: true };
+		await pressTask('scan', 'quiet');
+		expect(mocks.shown.map(wordsOf)).toEqual([
+			"Queued, but it's paused. It starts when you resume it in Activity."
+		]);
+	});
+
 	it("points at the task's own row for upkeep Activity does not list", async () => {
 		mocks.answer = answered(false);
 		await pressTask('backup', 'now');

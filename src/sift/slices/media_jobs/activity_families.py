@@ -398,6 +398,7 @@ async def _family(
         parts=parts,
         time_unknown=_for_task(standing, more=False) if standing >= left else None,
         for_task=_for_task(standing, more=True) if 0 < standing < left else None,
+        waiting_for_task=round(min(left, sum(reads.standing.get(one, 0) for one in priced))),
         paused=paused,
         reason=PAUSED
         if paused

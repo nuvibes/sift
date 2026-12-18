@@ -191,15 +191,26 @@ class Membership(Wire):
 
 
 class Memberships(Wire):
-    """What a set of files is already on, per kind, as the pickers draw it."""
+    """What a set of files is already on, per kind, as the pickers draw it. The lists only an admin
+    adds to are absent for anybody else, never empty under their names."""
 
-    people: Membership = Field(default_factory=Membership)
-    sites: Membership = Field(default_factory=Membership)
+    people: Membership | None = None
+    sites: Membership | None = None
     collections: Membership = Field(default_factory=Membership)
-    photo_sets: Membership = Field(default_factory=Membership)
-    tags: Membership = Field(default_factory=Membership)
-    songs: Membership = Field(default_factory=Membership)
+    photo_sets: Membership | None = None
+    tags: Membership | None = None
+    songs: Membership | None = None
     favorite: str = "none"
+
+    @classmethod
+    def empty(cls, *, admin: bool) -> Memberships:
+        """Nothing on anything: every list an admin's picker draws, or the guest's own two."""
+        if not admin:
+            return cls()
+        nothing = Membership
+        return cls(
+            people=nothing(), sites=nothing(), photo_sets=nothing(), tags=nothing(), songs=nothing()
+        )
 
 
 class SaveRecord(Wire):

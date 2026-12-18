@@ -67,6 +67,25 @@ KEPT_FROM_SWAPS_FILES = (
 KEPT_FROM_SWAPS_HERE = "(a.keep_from_swaps = 1 OR a.id IN (" + KEPT_FROM_SWAPS_FILES + "))"
 
 
+def guest_shelf(collection: str, also: str = "") -> str:
+    return (
+        "EXISTS (SELECT 1 FROM collections gso JOIN users gsu ON gsu.id = gso.owner_id"  # noqa: S608
+        f" WHERE gso.id = {collection} AND gsu.role <> 'admin'{also})"
+    )
+
+
+def foreign_shelf(collection: str, viewer: str = ":viewer") -> str:
+    return guest_shelf(collection, f" AND gsu.id <> {viewer}")
+
+
+def guest_owner(owner: str) -> str:
+    return f"EXISTS (SELECT 1 FROM users gou WHERE gou.id = {owner} AND gou.role <> 'admin')"  # noqa: S608
+
+
+def foreign_owner(owner: str, viewer: str = ":viewer") -> str:
+    return f"({owner} <> {viewer} AND {guest_owner(owner)})"
+
+
 # Read on the People wall and the Files wall, so one row means one set on both.
 
 #: Whole years, as `_age_from` counts them; under 18 or over 120 is a wrong birthdate.

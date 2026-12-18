@@ -70,6 +70,9 @@ export const COPY = {
 		held: (n: number, unit: string) => `${counted(n)} ${unit} waiting for quiet hours`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
 		started: 'Started. Follow it in',
+		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
+		   sentence that ends in Activity, where Resume is. */
+		paused: "Queued, but it's paused. It starts when you resume it in",
 		/* The upkeep Activity does not list (the backup): its run is read on its own row. */
 		startedHere: 'Started. This row says how it went when it ends.',
 		nothingToDo: "There's nothing to run for this task right now.",

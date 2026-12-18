@@ -302,7 +302,7 @@ class TestThePassDoesNothing:
         await add_file(library, "Nadia Vance/three.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (3, 3)}
@@ -427,7 +427,7 @@ class TestTheLastFewBranches:
         added = [await add_file(library, f"Nadia Vance/clip{i}.mp4") for i in range(3)]
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         for one in added:
             await temp_db.execute(

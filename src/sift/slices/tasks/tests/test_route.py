@@ -475,3 +475,22 @@ def test_a_finished_dry_runs_report_is_laid_out_on_its_row_as_fields(client: Tes
 
     failed = task(client, "generate")["dry_run"]
     assert failed["outcome"] == "failed" and failed["report"] is None  # type: ignore[index]
+
+
+def test_run_now_on_paused_work_queues_it_and_says_it_is_paused(client: TestClient) -> None:
+    """A press on a pass somebody paused queues the run, which waits for Resume, and the answer
+    says so; a press on work nobody paused says nothing of a pause. Pause all holds every task."""
+    sign_in(client, "admin")
+
+    assert client.post("/api/jobs/pause", json={"family": "scan"}).status_code == 200
+    held = client.post(f"{TASKS}/scan/run", json={"at": "now"}).json()
+    assert held["job_ids"] and held["paused"] is True, held
+    free = client.post(f"{TASKS}/duplicates/run", json={"at": "now"}).json()
+    assert free["job_ids"] and free["paused"] is False, free
+
+    assert client.post("/api/jobs/resume", json={"family": "scan"}).status_code == 200
+    assert client.post(f"{TASKS}/scan/run", json={"at": "now"}).json()["paused"] is False
+
+    assert client.post("/api/jobs/pause", json={}).status_code == 200
+    assert client.post(f"{TASKS}/duplicates/run", json={"at": "now"}).json()["paused"] is True
+    assert client.post(f"{TASKS}/duplicates/run", json={"at": "quiet"}).json()["paused"] is True

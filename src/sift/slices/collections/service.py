@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_object
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
+from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, telling
@@ -18,7 +19,7 @@ from sift.kernel.content.entity_state import opinion_before
 from sift.kernel.content.user_state import OpinionKind, record_opinion
 from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.covers import ChosenCover, chosen_from_row, cover_change
-from sift.kernel.db import Connection, Database, Row
+from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
     PRESS_HOLD_TARGET_MS,
@@ -169,15 +170,29 @@ _ITEMS = "SELECT asset_id FROM collection_items WHERE collection_id = ? ORDER BY
 _HOLDS_ITEM = "SELECT 1 FROM collection_items WHERE collection_id = ? AND asset_id = ?"
 
 #: Everybody but an admin who is shown one collection: its maker, and anybody with a file in it they
-#: may see. A seek per user, of whom there are few.
-_SHOWN_TO = """
+#: may see, unless it is a guest's own, which nobody else is told of. A seek per user, of whom there
+#: are few.
+_SHOWN_TO = splice(
+    """
 SELECT u.id FROM users u
  WHERE u.role <> 'admin'
    AND (u.id = (SELECT c.owner_id FROM collections c WHERE c.id = :collection)
-        OR EXISTS (SELECT 1 FROM viewer_entity_counts e
-                    WHERE e.user_id = u.id AND e.kind = 'collection'
-                      AND e.object_id = :collection AND e.permitted > 0))
-"""
+        OR (NOT {{GUEST_SHELF}}
+            AND EXISTS (SELECT 1 FROM viewer_entity_counts e
+                         WHERE e.user_id = u.id AND e.kind = 'collection'
+                           AND e.object_id = :collection AND e.permitted > 0)))
+""",
+    GUEST_SHELF=guest_shelf(":collection"),
+)
+
+#: How many collections one User owns, for a guest's cap.
+_OWNED_BY = "SELECT COUNT(*) AS made FROM collections WHERE owner_id = ?"
+
+#: How many files a collection holds, and how many of some named files it does not hold yet.
+_HELD_COUNT = "SELECT COUNT(*) AS held FROM collection_items WHERE collection_id = ?"
+_ALREADY_HELD = (
+    "SELECT COUNT(*) AS held FROM collection_items WHERE collection_id = ? AND asset_id IN (?*)"
+)
 
 
 def shown_to(collection_id: str) -> Callable[[Connection], Awaitable[Audience]]:
@@ -430,6 +445,21 @@ class CollectionService:
         """What this collection is called, or None when there is no such collection."""
         row = await self._db.fetch_one(_COLLECTION_NAME, (collection_id,))
         return None if row is None else str(row["name"])
+
+    async def owned_by(self, owner_id: str) -> int:
+        """How many collections this User owns."""
+        row = await self._db.fetch_one(_OWNED_BY, (owner_id,))
+        return 0 if row is None else int(row["made"])
+
+    async def size_after_adding(self, collection_id: str, asset_ids: Sequence[str]) -> int:
+        """How many files the collection would hold with these added. Unscoped: the caller resolves
+        every asset first."""
+        wanted = list(dict.fromkeys(asset_ids))
+        held = await self._db.fetch_one(_HELD_COUNT, (collection_id,))
+        sql, values = in_clause(_ALREADY_HELD, wanted)
+        already = await self._db.fetch_one(sql, [collection_id, *values])
+        before = 0 if held is None else int(held["held"])
+        return before + len(wanted) - (0 if already is None else int(already["held"]))
 
     async def members(self, collection_id: str) -> list[str]:
         """The assets a collection holds: what a rename reindexes."""

@@ -13,6 +13,16 @@ A collection is yours to make: Sift never makes one for you. A file can be in an
 
 **Add collection** makes a collection with a name and, if you like, a picture. To put files in it, select them anywhere in Sift and choose **Add to** > **Collection**. You can also drop a file onto a collection's page.
 
+## A guest's own collections
+
+A guest can make collections too, from **Add to** > **Collection** on any file they can see. Type a name to make a new one.
+
+A guest's collection is theirs alone. No other guest sees it, its name, or how many files it holds. A guest can fill, rename and delete their own collections, but never one an admin made. A guest can make 200 collections, each holding up to 10,000 files.
+
+A file a guest can't see is left out of their collections and their counts. Removing a guest removes their collections.
+
+As an admin, you don't see guests' collections unless you ask. In **Filter** > **Whose**, pick **Guests' collections**. Each card then shows the guest's Username. You can open or delete a guest's collection, but you can't change it.
+
 ## The Collections wall
 
 Each card shows the collection's cover, how many files it holds and how much room they take. The marks under it count the people, Sites and tags in it. **Search collections** finds a collection by its name.
@@ -21,7 +31,7 @@ Each card shows the collection's cover, how many files it holds and how much roo
 
 **Filter** opens these columns:
 
-- **Whose**: **Mine** for the collections you made, or **Shared with me** for the ones another User shared with you.
+- **Whose**: **Mine** for the collections you made, or **Shared with me** for the ones another User shared with you. An admin also sees **Guests' collections**.
 - **Tags**: the tags on the collection.
 - **Has a cover photo**: whether the collection has a cover.
 - **Created by**: what made the collection.
@@ -41,7 +51,7 @@ Right-click a card, or select several, to open the menu:
 - **Visibility**: shows who can reach the collection, and through what.
 - **Delete**: deletes the collection. The files in it aren't touched and stay where they are.
 
-Only an admin sees Add to's Tag, Rename, Share, Visibility and Delete. No stash-box knows a collection, so its menu has no Auto-enrich, Enrich, **Don't enrich** or **Allow enrichment** row.
+Only an admin sees Add to's Tag, Share and Visibility. Rename and Delete are an admin's, and a guest's on their own collections. No stash-box knows a collection, so its menu has no Auto-enrich, Enrich, **Don't enrich** or **Allow enrichment** row.
 
 ## A collection's page
 

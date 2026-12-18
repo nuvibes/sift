@@ -14,6 +14,7 @@ from sift.kernel.access.constraints import (
     KEPT_LOCAL_HERE,
     only_shown,
 )
+from sift.kernel.access.filter_parts import foreign_owner, guest_owner
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.visibility_by_thing import THING_TERMS, kept, kind_of
@@ -353,7 +354,12 @@ _PRESENCE_LINKS: dict[str, tuple[str, str]] = {
     "tags": ("asset_tags", ""),
     "people": ("asset_people", ""),
     "sites": ("asset_usernames", "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"),
-    "collections": ("collection_items", ""),
+    # As `collections:any` reads it: a guest's own collection is counted by nobody.
+    "collections": (
+        "collection_items",
+        "\n  JOIN collections fxo ON fxo.id = fxa.collection_id AND NOT "
+        + guest_owner("fxo.owner_id"),
+    ),
     "photo_sets": ("photo_set_items", ""),
     "songs": ("song_files", ""),
 }
@@ -406,9 +412,12 @@ _CONCEALED_VALUE = "\n   AND (:reveal_named = 1 OR COALESCE(fxh.hidden, 0) = 0)"
 #: nothing above it, so it reads its own row.
 _CONCEALED_SITE = "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fx.id") + ")"
 
+#: ...and a guest's own collection, which is a name nobody else is told, an admin included.
+_FOREIGN_SHELF = "\n   AND NOT " + foreign_owner("fx.owner_id")
+
 _CONCEALED_BY_FACET: dict[str, str] = {
     name: (_CONCEALED_SITE if name == "sites" else _CONCEALED_VALUE) for name in _NAMED_FACETS
-}
+} | {"collections": _CONCEALED_VALUE + _FOREIGN_SHELF}
 
 
 def concealed_value(facet: str) -> str:

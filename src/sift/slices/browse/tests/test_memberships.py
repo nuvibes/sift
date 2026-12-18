@@ -12,12 +12,13 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
-from sift.slices.browse.tests.conftest import Library, db_path, sign_in, write
+from sift.slices.browse.tests.conftest import Library, db_path, share, sign_in, write
 
 _TAG = "INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)"
 _ON = "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
 _COLLECTION = "INSERT INTO collections (id, name, created_at) VALUES (?, ?, 0)"
 _IN = "INSERT INTO collection_items (collection_id, asset_id) VALUES (?, ?)"
+_GUESTS_COLLECTION = "INSERT INTO collections (id, name, owner_id, created_at) VALUES (?, ?, ?, 0)"
 
 
 def _ask(client: TestClient, asset_ids: list[str]) -> dict[str, object]:
@@ -110,13 +111,28 @@ def test_a_selection_of_nothing_reachable_answers_empty_rather_than_failing(
         assert (drawn["all"], drawn["some"]) == ([], [])
 
 
-def test_a_guest_is_refused(client: TestClient, library: Library) -> None:
-    """Not a narrowed answer: none at all.
+def test_a_guest_is_told_of_their_own_collections_and_nothing_else(
+    client: TestClient, library: Library
+) -> None:
+    """A guest adds to their own collections and hearts their own files, and to nothing else: so
+    they are told the ticks of those two, the admin's collection the file is in is not named, and
+    every list only an admin adds to is absent rather than empty under its name."""
+    guest = sign_in(client, "guest")
+    share(client, library.shared, guest)
+    theirs, admins, tag = new_id(), new_id(), new_id()
+    write(
+        db_path(client),
+        [
+            (_COLLECTION, (admins, "the admin's")),
+            (_GUESTS_COLLECTION, (theirs, "the guest's", guest)),
+            (_IN, (admins, library.shared)),
+            (_IN, (theirs, library.shared)),
+            (_TAG, (tag, "a tag")),
+            (_ON, (library.shared, tag)),
+        ],
+    )
 
-    Every write a tick toggles is an admin\'s, so there is no guest surface that draws one, and
-    the repository read behind this is deliberately unscoped on the strength of that. The refusal
-    is what keeps the two facts tied together.
-    """
-    sign_in(client, "guest")
-    answer = client.post("/api/assets/memberships", json={"asset_ids": [library.shared]})
-    assert answer.status_code == 403
+    answer = _ask(client, [library.shared])
+
+    assert set(answer) == {"collections", "favorite"}
+    assert answer["collections"] == {"all": [theirs], "some": []}

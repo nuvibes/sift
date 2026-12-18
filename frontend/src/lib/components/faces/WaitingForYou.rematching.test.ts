@@ -94,6 +94,13 @@ it('says how many faces a Yes handed over', () => {
 	expect(agreeingWith(1204)).toBe('Agreeing with 1,204 faces');
 });
 
+it('drops the mark when the re-match waits behind a pause', async () => {
+	queue.states = ['paused'];
+	rematching.after('p1');
+	await vi.advanceTimersByTimeAsync(2000);
+	expect(rematching.people.has('p1')).toBe(false);
+});
+
 it('drops the mark when the queue cannot be read', async () => {
 	queue.fails = true;
 	rematching.after('p1');

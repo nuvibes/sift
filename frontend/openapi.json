@@ -3586,10 +3586,26 @@
             ],
             "title": "Cover Upload Id"
           },
+          "editable": {
+            "default": false,
+            "title": "Editable",
+            "type": "boolean"
+          },
           "favorite": {
             "default": false,
             "title": "Favorite",
             "type": "boolean"
+          },
+          "guest_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Owner"
           },
           "id": {
             "title": "Id",
@@ -3675,7 +3691,9 @@
           "counts",
           "shared",
           "restricted",
-          "locked"
+          "locked",
+          "editable",
+          "guest_owner"
         ],
         "title": "CollectionSummary",
         "type": "object"
@@ -7113,6 +7131,12 @@
             "description": "Files that still need this family's work, counted from the library where a kind can be and from the queue where it cannot, attributed the same way as `outstanding`.",
             "title": "Waiting",
             "type": "integer"
+          },
+          "waiting_for_task": {
+            "default": 0,
+            "description": "Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.",
+            "title": "Waiting For Task",
+            "type": "integer"
           }
         },
         "required": [
@@ -7135,6 +7159,7 @@
           "time_unknown",
           "pace",
           "for_task",
+          "waiting_for_task",
           "failed",
           "last_error",
           "running",
@@ -14346,7 +14371,7 @@
         "type": "object"
       },
       "Memberships": {
-        "description": "What a set of files is already on, per kind, as the pickers draw it.",
+        "description": "What a set of files is already on, per kind, as the pickers draw it. The lists only an admin\nadds to are absent for anybody else, never empty under their names.",
         "properties": {
           "collections": {
             "$ref": "#/components/schemas/Membership"
@@ -14357,19 +14382,54 @@
             "type": "string"
           },
           "people": {
-            "$ref": "#/components/schemas/Membership"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "photo_sets": {
-            "$ref": "#/components/schemas/Membership"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sites": {
-            "$ref": "#/components/schemas/Membership"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "songs": {
-            "$ref": "#/components/schemas/Membership"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tags": {
-            "$ref": "#/components/schemas/Membership"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -28434,6 +28494,12 @@
             "title": "On Activity",
             "type": "boolean"
           },
+          "paused": {
+            "default": false,
+            "description": "Whether the work it queued waits because somebody paused it (its pass, a sub-task, or every task): queued, and it starts at Resume.",
+            "title": "Paused",
+            "type": "boolean"
+          },
           "starts_at": {
             "anyOf": [
               {
@@ -28459,6 +28525,7 @@
           "waits",
           "named",
           "dry",
+          "paused",
           "on_activity"
         ],
         "title": "TaskStarted",
@@ -32148,7 +32215,7 @@
     },
     "/api/assets/memberships": {
       "post": {
-        "description": "What these files are already on, so a picker can draw a tick beside each row.\n\n**This writes nothing.**",
+        "description": "What these files are already on, so a picker can tick each row: the collections this viewer\nmay add to and their own heart; the admin's lists to an admin alone, absent for anybody else.\n\n**This writes nothing.**",
         "operationId": "memberships_of_assets_api_assets_memberships_post",
         "requestBody": {
           "content": {
@@ -36330,7 +36397,7 @@
         ]
       },
       "post": {
-        "description": "Make an empty collection; names are not unique.",
+        "description": "Make an empty collection; names are not unique. A guest's is their own, told to nobody else\nand to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`.",
         "operationId": "create_collection_api_collections_post",
         "requestBody": {
           "content": {
@@ -36656,7 +36723,7 @@
     },
     "/api/collections/{collection_id}": {
       "delete": {
-        "description": "Delete a collection, its membership rows, and every grant that named it; never a file.",
+        "description": "Delete a collection, its membership rows, and every grant that named it; never a file. A\nguest deletes their own; an admin the library's, and a guest's own it opened by asking.",
         "operationId": "delete_collection_api_collections__collection_id__delete",
         "parameters": [
           {
@@ -37348,7 +37415,7 @@
         ]
       },
       "post": {
-        "description": "Add to or remove from a collection, moving no file; unresolved files are counted.",
+        "description": "Add to or remove from a collection, moving no file; unresolved files are counted. Only files\nthis viewer is shown: any other id is counted as one that does not exist.",
         "operationId": "edit_items_api_collections__collection_id__items_post",
         "parameters": [
           {
@@ -60600,7 +60667,7 @@
     },
     "/api/tasks/{task_id}/run": {
       "post": {
-        "description": "Run a task now, or queue it for when quiet hours open.\n\nA press always runs: the task's When and every switch over its work answer whether it starts\non its OWN, and somebody pressing this has just answered that for themselves. Run during quiet hours\nwaits for the range and pauses with it, whatever the task's When is. A second press queues a\nsecond run, which is what pressing Run now twice means.\n\n`parts` and `locations` run part of it, each checked against what the task declares (a 400\nnames what is wrong); `dry` queues its dry run instead, which changes nothing.",
+        "description": "Run a task now, or queue it for when quiet hours open.\n\nA press always runs: the task's When and every switch over its work answer whether it starts\non its OWN, and somebody pressing this has just answered that for themselves. Run during quiet hours\nwaits for the range and pauses with it, whatever the task's When is. A second press queues a\nsecond run, which is what pressing Run now twice means. A pause is not a switch: work somebody\npaused stays paused until they press Resume, so the press queues it and `paused` says it waits.\n\n`parts` and `locations` run part of it, each checked against what the task declares (a 400\nnames what is wrong); `dry` queues its dry run instead, which changes nothing.",
         "operationId": "run_task_api_tasks__task_id__run_post",
         "parameters": [
           {

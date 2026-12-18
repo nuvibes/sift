@@ -15,7 +15,7 @@ function layerOf(node: Element): Element | null {
  * other than the panel holding the rows. Read from the keystroke's own target while it is being
  * delivered on the document, before the menu or sheet answers it and hands focus back.
  */
-export function aboveThePick(event: KeyboardEvent, rows: Element | null): boolean {
+function aboveThePick(event: KeyboardEvent, rows: Element | null): boolean {
 	const at = event.target instanceof Element ? event.target : null;
 	if (!at || !rows) return false;
 	if (at.closest('[role="menu"]')) return true;

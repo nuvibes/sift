@@ -171,7 +171,7 @@ class TestThePass:
         added = [await add_file(library, f"Nadia Vance/clip{i}.mp4") for i in range(5)]
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -215,7 +215,7 @@ class TestThePass:
         )
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -253,7 +253,7 @@ class TestThePass:
         theirs = await add_file(library, "Nadia Vance/PMV/somebody-else.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -290,7 +290,7 @@ class TestThePass:
         stranger = await add_file(library, "Nadia Vance/Dorian Halstead - guest spot.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await create_person(temp_db, "Talia Brandt")
         await name_folders()
@@ -354,7 +354,7 @@ class TestThePass:
         theirs = [await add_file(library, f"Nadia Vance/other{i}.mp4") for i in range(3)]
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (3, 3)}
@@ -389,7 +389,7 @@ class TestThePass:
         files = [await add_file(library, f"Nadia Vance/clip{i}.mp4") for i in range(3)]
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (3, 3)}
@@ -434,7 +434,7 @@ class TestThePass:
         one = await add_file(library, "Nadia Vance/clip.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         async with temp_db.write() as connection:
             await refuse_person_on(
@@ -462,7 +462,7 @@ class TestThePass:
         one = files[0]
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (3, 3)}
@@ -1046,7 +1046,7 @@ class TestWhatWasFiledWithoutAsking:
             await add_file(library, f"Nadia Vance/clip{index}.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -1057,7 +1057,7 @@ class TestWhatWasFiledWithoutAsking:
 
         assert len(filed) == 1
         assert filed[0].person_id == SOMEBODY_KNOWN
-        assert filed[0].person == "Someone"
+        assert filed[0].person == "Nadia Vance"
         assert filed[0].folder == "Nadia Vance"
         assert filed[0].files == 5
 
@@ -1081,7 +1081,7 @@ class TestWhatWasFiledWithoutAsking:
         theirs = await add_file(library, "Nadia Vance/PMV/somebody-else.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -1106,7 +1106,7 @@ class TestWhatWasFiledWithoutAsking:
             await add_file(library, f"Nadia Vance/clip{index}.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}
@@ -1139,7 +1139,7 @@ class TestWhatWasFiledWithoutAsking:
             await add_file(library, f"Nadia Vance/clip{index}.mp4")
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-            (SOMEBODY_KNOWN, "Someone"),
+            (SOMEBODY_KNOWN, "Nadia Vance"),
         )
         await name_folders()
         faces.looked = {"Nadia Vance": (5, 5)}

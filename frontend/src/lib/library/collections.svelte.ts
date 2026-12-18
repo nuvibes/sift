@@ -3,6 +3,7 @@
 import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
 import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
 import { api } from '$lib/api/client';
+import { session } from '$lib/shell/session.svelte';
 import { recorded } from '$lib/library/changes.svelte';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
 import { FIELDS } from '$lib/search/search.svelte';
@@ -136,10 +137,17 @@ export class Collections {
 		}
 	}
 
-	/** One page for a PICKER, alphabetical, filtered by what is being typed. */
+	/** One page for a PICKER, alphabetical, filtered by what is being typed: only the collections
+	 * this account can add to, so a guest is offered their own and nothing an admin made. */
 	async choices(prefix = '', limit = PICK_PAGE): Promise<{ items: Collection[]; total: number }> {
 		const page = await api.get<components['schemas']['CollectionList']>('/collections', {
-			query: { prefix, limit, offset: 0, sort: 'name_az' }
+			query: {
+				prefix,
+				limit,
+				offset: 0,
+				sort: 'name_az',
+				...(session.isAdmin ? {} : { mine: 'yes' })
+			}
 		});
 		// A locked row (a name the vault keeps back) is no choice: it would be a blank line in an
 		// "Add to" list, and picking it would act on something whose name cannot be seen.

@@ -1879,3 +1879,16 @@ async def test_a_job_that_beats_between_its_pages_is_handed_back_at_its_next_bea
 
     with pytest.raises(JobCanceled, match="handed back"):
         await context.raise_if_canceled()
+
+
+def test_a_pause_holds_its_types_its_products_or_everything() -> None:
+    """What a press on paused work is answered from: a job of a paused type, one whose every product
+    is paused, and any job while every task is paused; a job making one paused product of two runs."""
+    by_kind = Pause(types=frozenset({"scan_root"}), products=frozenset({"fingerprints"}))
+    assert by_kind.holds("scan_root")
+    assert by_kind.holds("generate_files", ["fingerprints"])
+    assert not by_kind.holds("generate_files", ["fingerprints", "thumbnails"])
+    assert not by_kind.holds("generate_files", [])
+    assert not by_kind.holds("identify")
+    assert Pause(everything=True).holds("identify")
+    assert not Pause().holds("identify", ["faces"])

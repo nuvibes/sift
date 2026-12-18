@@ -265,8 +265,15 @@ function vocabularyVerbs(context: FileVerbsContext): Verb[] {
 		);
 	}
 
+	/* A guest puts files on their own collections and on their favorites, and on nothing else: the
+	 * rows they cannot use are not drawn. */
 	if (!isAdmin) {
-		verbs.push(favoriteVerb(favoriteAlready, handlers.favorite, false));
+		verbs.push(
+			addToVerb([
+				{ id: 'collect', label: 'Collection', icon: 'box', pick: handlers.collect },
+				favoriteVerb(favoriteAlready, handlers.favorite, true)
+			])
+		);
 	}
 
 	if (handlers.pin) {

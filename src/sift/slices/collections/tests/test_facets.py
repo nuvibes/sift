@@ -23,7 +23,7 @@ def test_the_collections_wall_counts_them_by_whose_they_are(client: TestClient) 
     somebody_elses = make_collection(client, "Handed over")
     # A real second user, because `owner_id` is a real reference: an invented id is refused by
     # the foreign key rather than quietly stored, which is the schema doing its job.
-    other = sign_in(client, role="guest", who="two")
+    other = sign_in(client, who="two")
     sign_in(client)
     write(db_path(client), [(_OWNER, (other, somebody_elses))])
 

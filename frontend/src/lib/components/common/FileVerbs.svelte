@@ -230,14 +230,20 @@
 			}
 			return pages.length === 1 ? pages[0] : joinAnswers(pages);
 		} catch {
-			// No marks rather than wrong ones; a guest is refused this outright.
+			// No marks rather than wrong ones.
 			return NOTHING_ON;
 		}
 	}
 
+	/* A guest is told only the lists they can add to: the rest are absent, never empty. */
+	const NONE: MembershipList = { all: [], some: [] };
+
 	/* Chunks of one selection joined: `all` only where every chunk said all, else `some`. */
 	function joinAnswers(pages: MembershipsAnswer[]): MembershipsAnswer {
-		const join = (of: (page: MembershipsAnswer) => MembershipList): MembershipList => {
+		const join = (
+			kind: (page: MembershipsAnswer) => MembershipList | null | undefined
+		): MembershipList => {
+			const of = (page: MembershipsAnswer): MembershipList => kind(page) ?? NONE;
 			const all = pages
 				.map(of)
 				.reduce<string[]>(
@@ -262,7 +268,8 @@
 	}
 
 	/** One kind's two lists, as a picker reads them: id to how much of the set carries it. */
-	function onAlready(list: MembershipList): Record<string, OnAlready> {
+	function onAlready(asked: MembershipList | null | undefined): Record<string, OnAlready> {
+		const list = asked ?? NONE;
 		const marks: Record<string, OnAlready> = {};
 		for (const id of list.all) marks[id] = 'all';
 		for (const id of list.some) marks[id] = 'some';

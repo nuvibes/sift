@@ -240,8 +240,14 @@ async def test_a_folder_somebody_named_swap_is_read_like_any_other(
     name_folders: Callable[[], Any],
 ) -> None:
     """The rule keys on what a swap RECORDED, never on the name: a library holding no record of a
-    swap has no swap folders, and one of its folders called `Swap-...` is hers by her faces."""
+    swap has no swap folders, and one of its folders called `Swap-...` is hers by her faces. The
+    name reads as `Swap`, so she answers to it: a folder named for somebody else is not hers."""
     nadia = await _person(temp_db, "Nadia Vance")
+    await temp_db.execute(
+        "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at)"
+        " VALUES (?, ?, 'Swap', 'swap', 0)",
+        (new_id(), nadia),
+    )
     clips = await _files(library, add_file, SWAP, 5)
     await name_folders()
     faces.looked = {SWAP: (5, 5)}

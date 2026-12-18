@@ -180,7 +180,8 @@ export interface paths {
         put?: never;
         /**
          * Memberships Of Assets
-         * @description What these files are already on, so a picker can draw a tick beside each row.
+         * @description What these files are already on, so a picker can tick each row: the collections this viewer
+         *     may add to and their own heart; the admin's lists to an admin alone, absent for anybody else.
          *
          *     **This writes nothing.**
          */
@@ -2050,7 +2051,8 @@ export interface paths {
         put?: never;
         /**
          * Create Collection
-         * @description Make an empty collection; names are not unique.
+         * @description Make an empty collection; names are not unique. A guest's is their own, told to nobody else
+         *     and to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`.
          */
         post: operations["create_collection_api_collections_post"];
         delete?: never;
@@ -2101,7 +2103,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Collection
-         * @description Delete a collection, its membership rows, and every grant that named it; never a file.
+         * @description Delete a collection, its membership rows, and every grant that named it; never a file. A
+         *     guest deletes their own; an admin the library's, and a guest's own it opened by asking.
          */
         delete: operations["delete_collection_api_collections__collection_id__delete"];
         options?: never;
@@ -2228,7 +2231,8 @@ export interface paths {
         put?: never;
         /**
          * Edit Items
-         * @description Add to or remove from a collection, moving no file; unresolved files are counted.
+         * @description Add to or remove from a collection, moving no file; unresolved files are counted. Only files
+         *     this viewer is shown: any other id is counted as one that does not exist.
          */
         post: operations["edit_items_api_collections__collection_id__items_post"];
         delete?: never;
@@ -10641,7 +10645,8 @@ export interface paths {
          *     A press always runs: the task's When and every switch over its work answer whether it starts
          *     on its OWN, and somebody pressing this has just answered that for themselves. Run during quiet hours
          *     waits for the range and pauses with it, whatever the task's When is. A second press queues a
-         *     second run, which is what pressing Run now twice means.
+         *     second run, which is what pressing Run now twice means. A pause is not a switch: work somebody
+         *     paused stays paused until they press Resume, so the press queues it and `paused` says it waits.
          *
          *     `parts` and `locations` run part of it, each checked against what the task declares (a 400
          *     names what is wrong); `dry` queues its dry run instead, which changes nothing.
@@ -12800,10 +12805,17 @@ export interface components {
             /** Cover Upload Id */
             cover_upload_id: string | null;
             /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
+            /**
              * Favorite
              * @default false
              */
             favorite: boolean;
+            /** Guest Owner */
+            guest_owner: string | null;
             /** Id */
             id: string;
             /**
@@ -14257,6 +14269,12 @@ export interface components {
              * @default 0
              */
             waiting: number;
+            /**
+             * Waiting For Task
+             * @description Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.
+             * @default 0
+             */
+            waiting_for_task: number;
         };
         /**
          * FavoriteMany
@@ -17432,7 +17450,8 @@ export interface components {
         };
         /**
          * Memberships
-         * @description What a set of files is already on, per kind, as the pickers draw it.
+         * @description What a set of files is already on, per kind, as the pickers draw it. The lists only an admin
+         *     adds to are absent for anybody else, never empty under their names.
          */
         Memberships: {
             collections: components["schemas"]["Membership"];
@@ -17441,11 +17460,11 @@ export interface components {
              * @default none
              */
             favorite: string;
-            people: components["schemas"]["Membership"];
-            photo_sets: components["schemas"]["Membership"];
-            sites: components["schemas"]["Membership"];
-            songs: components["schemas"]["Membership"];
-            tags: components["schemas"]["Membership"];
+            people: components["schemas"]["Membership"] | null;
+            photo_sets: components["schemas"]["Membership"] | null;
+            sites: components["schemas"]["Membership"] | null;
+            songs: components["schemas"]["Membership"] | null;
+            tags: components["schemas"]["Membership"] | null;
         };
         /** MergeCounted */
         MergeCounted: {
@@ -23468,6 +23487,12 @@ export interface components {
              * @default true
              */
             on_activity: boolean;
+            /**
+             * Paused
+             * @description Whether the work it queued waits because somebody paused it (its pass, a sub-task, or every task): queued, and it starts at Resume.
+             * @default false
+             */
+            paused: boolean;
             /**
              * Starts At
              * @description For Run during quiet hours, when the range opens; null when the work it landed on is not waiting for the range (already running, or pulled forward by a Run now).

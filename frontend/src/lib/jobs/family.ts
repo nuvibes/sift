@@ -211,13 +211,19 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 		const total = declared.total ?? 0;
 		const finished = Math.min(declared.done ?? 0, total);
 		const range = rangeOf(declared);
-		const idle = waiting === 0 && outstanding === 0 && !declared.time_unknown;
+		// Of what waits, the files nothing queued or on its way is about: they start when the task
+		// is run.
+		const forTask = Math.min(waiting, declared.waiting_for_task ?? 0);
+		/* Up to date is a pass with nothing it would start by itself: nothing queued or running,
+		   and of what waits only files that start when its task is run. What it left out, and
+		   those files, are said beside the state, never in its place. */
+		const idle = outstanding === 0 && waiting <= forTask && !declared.time_unknown;
 		const { failed, why } = failureOf(declared, { on, ready, outstanding });
 		const { leftOutOf, leftOut, when } = aroundOf(family, declared, around);
 		const how = { on, ready, outstanding, idle, failed, waiting, leftOut, when };
 		const time = timeLeft(
 			declared,
-			{ on, ready, idle, outstanding },
+			{ on, ready, idle, outstanding, forTask },
 			calculated(declared) ?? range
 		);
 		// The cell says only Calculating, whatever is being calculated: a reason in it would stand
@@ -356,7 +362,7 @@ function calculated(declared: NonNullable<JobsPage['families']>[string]): string
 /** When the work will be done, "it cannot start" included, then what waits and the read's pace. */
 function timeLeft(
 	declared: NonNullable<JobsPage['families']>[string],
-	how: { on: boolean; ready: boolean; idle: boolean; outstanding: number },
+	how: { on: boolean; ready: boolean; idle: boolean; outstanding: number; forTask: number },
 	range: string
 ): string {
 	if (!how.on) return CHANGE_IN_IMPORTING;
@@ -369,7 +375,9 @@ function timeLeft(
 	const timeless = held && !declared.time_unknown && !priced(declared);
 	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE || timeless;
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
-	let when = how.idle ? NOTHING_WAITING : (unknown ?? (quiet ? '' : range));
+	/* Files only a press starts are not "Nothing waiting": they wait, and the press is what for. */
+	const resting = how.forTask > 0 ? COPY.waiting(how.forTask, 'press') : null;
+	let when = how.idle ? (resting ?? NOTHING_WAITING) : (unknown ?? (quiet ? '' : range));
 	// What sets the pace is a line of the row's own (`Pass.pace`), never part of this cell.
 	if (declared.for_task)
 		when = when ? `${when.replace(/\.$/, '')}. ${declared.for_task}` : declared.for_task;
@@ -453,7 +461,7 @@ function nowWord(declared: JobsPage['families'][string], how: How): string {
 		return declared.reason.replace(/\.$/, '');
 	if (how.outstanding > 0) return inProgress(declared.running ?? 0);
 	if (how.failed > 0) return failedWord(how.failed);
-	if (how.idle) return how.leftOut > 0 ? COPY.leftOut(how.leftOut) : 'Up to date';
+	if (how.idle) return 'Up to date';
 	// Nothing queued: what waits, and what starts it ("48 waiting, runs as files arrive").
 	return COPY.waiting(how.waiting, how.when) ?? 'Not started';
 }
@@ -466,7 +474,7 @@ function nowTone(how: How & { reason: string | null }): PassTone {
 	   say the opposite of its own word. */
 	if (how.outstanding > 0 && how.reason && how.reason !== NOTHING_WAITING) return 'warn';
 	if (how.outstanding > 0) return 'accent';
-	if (how.failed > 0 || (how.idle && how.leftOut > 0)) return 'warn';
+	if (how.failed > 0) return 'warn';
 	if (how.idle) return 'good';
 	return how.reason && how.reason !== NOTHING_WAITING ? 'warn' : 'plain';
 }

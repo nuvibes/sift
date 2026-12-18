@@ -74,9 +74,14 @@ SELECT a.id AS asset_id,
        -- the scoped asset query never offers a concealed asset for the index to match against.
        -- Filtering at write time instead would mean the index disagreed with the tables it is a
        -- cache of, and would go stale the moment something was un-vaulted.
+       -- A guest's own collection is left out: its name is told to nobody but that guest, and one
+       -- index row answers every User.
        COALESCE((SELECT group_concat(c.name, ' ')
                    FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
-                  WHERE ci.asset_id = a.id), '') AS collections,
+                  WHERE ci.asset_id = a.id
+                    AND NOT EXISTS (SELECT 1 FROM users cu
+                                     WHERE cu.id = c.owner_id AND cu.role <> 'admin')), '')
+         AS collections,
        -- Written as a UNION subquery rather than `group_concat(DISTINCT pl.name)`, which is legal
        -- but cannot also take a separator: it would join with a comma where every other column
        -- here joins with a space, and adding the separator later is a syntax error rather than an

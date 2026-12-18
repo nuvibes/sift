@@ -50,6 +50,12 @@ interface EntityFilter {
 
 interface EntityVerbsContext {
 	isAdmin: boolean;
+	/**
+	 * Whether every row acted on is this account's to rename and delete, where the row says so (a
+	 * collection's `editable`): a guest's own, and never a guest's for an admin, who may only delete
+	 * that. Absent is the role's answer.
+	 */
+	editable?: boolean;
 	/** Whether the wall is showing hidden rows, so the verb says Unhide there. */
 	showingHidden?: boolean;
 	/** The rating everything being acted on shares, or null when they do not share one. */
@@ -140,10 +146,11 @@ function filterVerbs({ count = 1, handlers }: EntityVerbsContext): Verb[] {
 	];
 }
 
-/** Rename, an admin's: a name here is shared vocabulary. One at a time. */
-function renameVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
+/** Rename, an admin's: a name here is shared vocabulary. One at a time. A guest's own collection
+ * is theirs to rename, and nobody else's. */
+function renameVerbs({ isAdmin, editable = isAdmin, handlers }: EntityVerbsContext): Verb[] {
 	const verbs: Verb[] = [];
-	if (isAdmin && handlers.rename) {
+	if (editable && handlers.rename) {
 		verbs.push({
 			id: 'rename',
 			label: 'Rename',
@@ -314,9 +321,9 @@ function mergeVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
 	return verbs;
 }
 
-function deleteVerbs({ isAdmin, handlers }: EntityVerbsContext): Verb[] {
+function deleteVerbs({ isAdmin, editable = false, handlers }: EntityVerbsContext): Verb[] {
 	const verbs: Verb[] = [];
-	if (isAdmin && handlers.remove) {
+	if ((isAdmin || editable) && handlers.remove) {
 		verbs.push({
 			id: 'delete',
 			label: 'Delete',

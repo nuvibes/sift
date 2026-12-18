@@ -20,7 +20,9 @@ import { people as peopleStore } from '$lib/people/people.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /** Enough of a person to draw them as a face, name them and link to their page. */
-type PersonRef = Pick<components['schemas']['PersonView'], 'id' | 'name'> & CoverOf;
+type PersonRef = Pick<components['schemas']['PersonView'], 'id' | 'name'> &
+	Partial<Pick<components['schemas']['PersonView'], 'source' | 'source_name'>> &
+	CoverOf;
 
 /** A collection, photo set or song holding the file, with the fields that name its cover. */
 export type Membership = { kind: 'collection' | 'photo_set' | 'song' } & Pick<

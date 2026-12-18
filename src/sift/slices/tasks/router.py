@@ -14,13 +14,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import ConfigDict, Field
 
+from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import unlisted_job_types
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wire import Wire
-from sift.kernel.wiring import part_of
+from sift.kernel.wiring import part_of, part_or_none
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.tasks.parts import DryReport, NotAPart
 from sift.slices.tasks.service import (
@@ -214,6 +215,13 @@ class TaskStarted(Wire):
         description="The parts and folders a part run was for, in words; null for the whole task.",
     )
     dry: bool = Field(default=False, description="Whether what was queued is a dry run.")
+    paused: bool = Field(
+        default=False,
+        description=(
+            "Whether the work it queued waits because somebody paused it (its pass, a sub-task, "
+            "or every task): queued, and it starts at Resume."
+        ),
+    )
     on_activity: bool = Field(
         default=True,
         description=(
@@ -339,13 +347,15 @@ async def run_task(
     body: RunTask,
     viewer: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[TasksService, Depends(_service)],
+    request: Request,
 ) -> TaskStarted:
     """Run a task now, or queue it for when quiet hours open.
 
     A press always runs: the task's When and every switch over its work answer whether it starts
     on its OWN, and somebody pressing this has just answered that for themselves. Run during quiet hours
     waits for the range and pauses with it, whatever the task's When is. A second press queues a
-    second run, which is what pressing Run now twice means.
+    second run, which is what pressing Run now twice means. A pause is not a switch: work somebody
+    paused stays paused until they press Resume, so the press queues it and `paused` says it waits.
 
     `parts` and `locations` run part of it, each checked against what the task declares (a 400
     names what is wrong); `dry` queues its dry run instead, which changes nothing.
@@ -360,6 +370,7 @@ async def run_task(
     except TaskRefused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     task = get_schedule(task_id)
+    pool = part_or_none(request, wiring.POOL)
     return TaskStarted(
         job_ids=ids,
         starts_at=starts,
@@ -367,4 +378,5 @@ async def run_task(
         named=await service.described(task_id, only),
         dry=body.dry,
         on_activity=task is None or task.job_type not in unlisted_job_types(),
+        paused=pool is not None and await service.any_paused(ids, pool.holding.pause),
     )

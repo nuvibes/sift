@@ -306,6 +306,12 @@ class FamilyOfWork(Wire):
         description="How many files wait for their task's own run, in one sentence said after the "
         "time left, or null: while only files being imported run, the time left is theirs alone.",
     )
+    waiting_for_task: int = Field(
+        default=0,
+        description="Of `waiting`, the files nothing queued or on its way is about: none starts "
+        "until its task is run (Run now), whatever the task's When. A pass with nothing "
+        "outstanding and every waiting file among these starts nothing by itself.",
+    )
     failed: int = Field(
         default=0,
         description="This pass's failed runs in the Failed list that a person can still act on: "

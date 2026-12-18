@@ -509,34 +509,42 @@ async def random_asset(
     )
 
 
-@router.post("/assets/memberships", dependencies=[Depends(csrf_protect)])
+@router.post(
+    "/assets/memberships",
+    dependencies=[Depends(csrf_protect)],
+    response_model_exclude_none=True,
+)
 async def memberships_of_assets(
     body: MembershipAsk,
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[BrowseService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Memberships:
-    """What these files are already on, so a picker can draw a tick beside each row.
+    """What these files are already on, so a picker can tick each row: the collections this viewer
+    may add to and their own heart; the admin's lists to an admin alone, absent for anybody else.
 
     **This writes nothing.**
     """
     actionable = await access.actionable_of(viewer, body.asset_ids)
     asked = list(actionable.allowed)
     if not asked:
-        return Memberships()
+        return Memberships.empty(admin=viewer.is_admin)
 
     counted = await access.memberships_of(asked)
+    addable = await access.addable_collections(viewer, list(counted.collections))
     states = await service.state_for(viewer, asked)
     hearted = sum(1 for state in states.values() if state.favorite)
-    return Memberships(
-        people=_membership(counted.people, len(asked)),
-        sites=_membership(counted.sites, len(asked)),
-        collections=_membership(counted.collections, len(asked)),
-        photo_sets=_membership(counted.photo_sets, len(asked)),
-        tags=_membership(counted.tags, len(asked)),
-        songs=_membership(counted.songs, len(asked)),
-        favorite=_how_many(hearted, len(asked)),
+    lists = {"collections": {one: n for one, n in counted.collections.items() if one in addable}}
+    if viewer.is_admin:
+        lists |= {kind: getattr(counted, kind) for kind in _ADMINS_LISTS}
+    return Memberships.model_validate(
+        {kind: _membership(tally, len(asked)) for kind, tally in lists.items()}
+        | {"favorite": _how_many(hearted, len(asked))}
     )
+
+
+#: What only an admin adds files to, so only an admin's picker is told of them.
+_ADMINS_LISTS = ("people", "sites", "photo_sets", "tags", "songs")
 
 
 def _membership(counted: Mapping[str, int], asked: int) -> Membership:

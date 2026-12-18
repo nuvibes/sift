@@ -3,12 +3,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sift.kernel.access.constraints import (
     NO_FILTER,
     NO_NARROWING,
     AssetFilter,
     EntityNarrowing,
 )
+from sift.kernel.access.entity_facets import asks_guest_shelves
+from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.access.repository.core import RepositoryCore
 from sift.kernel.access.repository.entities import (
     ENTITY_SORT_SEEN,
@@ -28,7 +32,15 @@ from sift.kernel.access.repository.views import (
 from sift.kernel.access.repository.wall_collections import COLLECTION_BY_ID
 from sift.kernel.access.repository.walls import own_tags_of, plain_order
 from sift.kernel.access.viewer import Viewer
+from sift.kernel.db import in_clause
 from sift.kernel.paging import MAX_PAGE_SIZE
+
+#: The collections one viewer may add to, of a list of ids (`addable_collections`).
+_ADDABLE = (
+    "SELECT c.id FROM collections c"  # noqa: S608
+    " WHERE (CASE WHEN ? = 1 THEN NOT " + guest_shelf("c.id") + " ELSE c.owner_id = ? END)"
+    " AND c.id IN (?*)"
+)
 
 
 class CollectionReads(RepositoryCore):
@@ -61,6 +73,9 @@ class CollectionReads(RepositoryCore):
                 anywhere=anywhere,
                 limit=max(1, min(limit, MAX_PAGE_SIZE)),
                 asset_filter=asset_filter,
+                # Whose counts them, so an admin's panel can offer the row that shows them.
+                guest_shelves=asks_guest_shelves(narrowing, viewer)
+                or (viewer.is_admin and facet == "mine"),
             ),
         )
 
@@ -75,11 +90,16 @@ class CollectionReads(RepositoryCore):
         offset: int = 0,
         sort: str = ENTITY_SORT_SEEN,
         asset_filter: AssetFilter = NO_FILTER,
+        guest_shelves: bool = False,
     ) -> dict[str, object]:
         return {
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
             "list_empty": self._lists_empty_rows(viewer, asset_filter),
+            # A guest's own collection is on their wall from the moment it is made.
+            "own_empty": 1 if asset_filter is NO_FILTER else 0,
+            # A guest's own is told to nobody else; an admin sees them only on asking.
+            "guest_shelves": 1 if guest_shelves and viewer.is_admin else 0,
             # A wall narrowed to one tag also lists the rows carrying it. See `own_tags_of`.
             "own_tags": own_tags_of(asset_filter),
             "reveal": self._reveal_existence(viewer),
@@ -140,6 +160,7 @@ class CollectionReads(RepositoryCore):
             offset=offset,
             sort=sort,
             asset_filter=asset_filter,
+            guest_shelves=asks_guest_shelves(narrowing, viewer),
         )
         rows = await self._db.fetch_all(
             collections_query(
@@ -163,12 +184,25 @@ class CollectionReads(RepositoryCore):
         rows = await self._db.fetch_all(
             COLLECTION_BY_ID,
             self._unfiltered()
-            | self._collection_params(viewer, collection_id=collection_id, limit=1),
+            # An admin opens a guest's own by its id: asked for by name, which no list is.
+            | self._collection_params(
+                viewer, collection_id=collection_id, limit=1, guest_shelves=True
+            ),
         )
         if not rows:
             self._log_denied(viewer, collection_id)
             return None
         return _collection_from_row(rows[0])
+
+    async def addable_collections(self, viewer: Viewer, collection_ids: Sequence[str]) -> set[str]:
+        """Which of these collections this viewer may add to: an admin the library's own, a guest
+        only their own. What a picker's ticks are drawn against, so a tick names nothing else."""
+        wanted = [one for one in dict.fromkeys(collection_ids) if _is_object_id(one)]
+        if not wanted:
+            return set()
+        sql, values = in_clause(_ADDABLE, wanted)
+        rows = await self._db.fetch_all(sql, [int(viewer.is_admin), viewer.id, *values])
+        return {str(row["id"]) for row in rows}
 
     async def position_of_collection(
         self,
@@ -207,6 +241,7 @@ class CollectionReads(RepositoryCore):
                 limit=1,
                 sort=sort,
                 asset_filter=asset_filter,
+                guest_shelves=asks_guest_shelves(narrowing, viewer),
             )
             | {"position_of": collection_id},
         )

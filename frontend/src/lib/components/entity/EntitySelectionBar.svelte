@@ -20,6 +20,8 @@
 		pinned?: boolean;
 		/** Whether every picked row is already a favorite, so the row says Remove from favorites. */
 		favorite?: boolean;
+		/** Whether every picked row is this account's to rename and delete (`entityVerbs`). */
+		editable?: boolean;
 		/** One function per action this wall supports. The rest are simply not offered. */
 		handlers: EntityVerbHandlers;
 		/** The stash-boxes, for Auto-enrich's row per box, as the menus have. */
@@ -35,6 +37,7 @@
 		rating = null,
 		pinned = false,
 		favorite = false,
+		editable,
 		handlers,
 		enrichBoxes = []
 	}: Props = $props();
@@ -48,6 +51,7 @@
 				rating,
 				pinned,
 				favorite,
+				...(editable === undefined ? {} : { editable }),
 				handlers,
 				enrichBoxes,
 				count: selection.count

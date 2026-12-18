@@ -14,7 +14,7 @@ import { toasts } from '$lib/shell/toasts.svelte';
 export const AT_ONCE = 4;
 
 /** The folder holding this one, or nothing for a library folder's own top. */
-export type ParentOf = (id: string) => string | null | undefined;
+type ParentOf = (id: string) => string | null | undefined;
 
 /** Every folder above this one, nearest first. */
 function above(id: string, parentOf: ParentOf): string[] {
@@ -90,7 +90,7 @@ interface Said {
 }
 
 /** The one toast a press over several folders earns, whatever came of it. */
-export function tellOnce(settled: Settled, said: Said, nameOf: (id: string) => string): void {
+function tellOnce(settled: Settled, said: Said, nameOf: (id: string) => string): void {
 	const { done, failed } = settled;
 	if (failed.length === 0) {
 		toasts.show(said.went(done.length), { tone: 'success' });
@@ -106,7 +106,7 @@ export function tellOnce(settled: Settled, said: Said, nameOf: (id: string) => s
 }
 
 /** Where a picked folder is: its library folder, and whether it is that library folder's top. */
-export interface FolderPlace {
+interface FolderPlace {
 	rootId: string;
 	top: boolean;
 }

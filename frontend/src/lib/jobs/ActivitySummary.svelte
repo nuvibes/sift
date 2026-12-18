@@ -198,9 +198,9 @@
 				{#snippet lineActions()}
 					<span class="row-actions">
 						{#if pressesOf(one).length > 0}
-							<Button tone="link" size="small" onclick={() => void runNow(one)}
-								>{COPY.runNow}</Button
-							>
+							<Button tone="link" size="small" onclick={() => void runNow(one)}>
+								{COPY.runNow}
+							</Button>
 						{/if}
 						{#if line.kind === 'pass'}
 							{@render holdAndCancel(
@@ -218,9 +218,9 @@
 				{#snippet lineCard()}
 					<span class="card">
 						<span class="card-head">{@render title()}{@render lineActions()}</span>
-						<span class="card-facts"
-							>{@render nowWord()}{@render timeLeft()}{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}</span
-						>
+						<span class="card-facts">
+							{@render nowWord()}{@render timeLeft()}{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}
+						</span>
 						{#if line.kind === 'pass'}{@render passBar()}{/if}
 						{#if line.kind === 'pass' && line.pass.pace}{@render paceLine()}{/if}
 					</span>
@@ -233,23 +233,30 @@
 				<!-- On the app's tooltip as well, as a column can cut the pill's words short; a failed
 			     pass's hover says why, and pressed it opens the failed ones below. -->
 				{#snippet nowWord()}
-					{#if line.kind === 'pass' && line.pass.why}
-						<Tooltip label={COPY.failedWhy(line.pass.why)} stretch>
-							<Button tone="quiet" onclick={showFailed}
-								><Badge state={nowState(one.tone)} label={one.now} /></Button
+					<span class="now-cell">
+						{#if line.kind === 'pass' && line.pass.why}
+							<Tooltip label={COPY.failedWhy(line.pass.why)} stretch>
+								<Button tone="quiet" onclick={showFailed}>
+									<Badge state={nowState(one.tone)} label={one.now} />
+								</Button>
+							</Tooltip>
+						{:else}
+							<Tooltip label={one.now} stretch>
+								<Badge state={nowState(one.tone)} label={one.now} />
+							</Tooltip>
+						{/if}
+						<!-- What its products left out, beside the state and never in its place: a
+						     quieter chip that opens those files with why. -->
+						{#if line.kind === 'pass' && line.pass.leftOut > 0}
+							<TasksLeftOut
+								products={leftOut.named(line.pass.leftOutOf)}
+								title={one.title}
+								tone="quiet"
 							>
-						</Tooltip>
-					{:else if line.kind === 'pass' && line.pass.leftOut > 0}
-						<TasksLeftOut
-							products={leftOut.named(line.pass.leftOutOf)}
-							title={one.title}
-							tone="quiet"><Badge state={nowState(one.tone)} label={one.now} /></TasksLeftOut
-						>
-					{:else}
-						<Tooltip label={one.now} stretch
-							><Badge state={nowState(one.tone)} label={one.now} /></Tooltip
-						>
-					{/if}
+								<Badge state="queued" label={COPY.leftOut(line.pass.leftOut)} />
+							</TasksLeftOut>
+						{/if}
+					</span>
 				{/snippet}
 				<!-- An estimate, or the reason there is not going to be one: "it cannot start" is an
 			     answer to "when will it be done". A switched-off pass links to where it is
@@ -284,9 +291,9 @@
 					{#if line.kind === 'chore' && line.chore.why}
 						<span class="pass-last">
 							<Tooltip label={COPY.failedWhy(line.chore.why)}>
-								<Button tone="link" size="small" class="failed-run" onclick={showFailed}
-									>{line.chore.last}</Button
-								>
+								<Button tone="link" size="small" class="failed-run" onclick={showFailed}>
+									{line.chore.last}
+								</Button>
 							</Tooltip>
 						</span>
 					{:else if line.kind === 'chore'}<span class="pass-last">{line.chore.last}</span>{/if}
@@ -357,6 +364,14 @@
 	}
 
 	/* Words, so left: right-aligned sentences of different lengths have a ragged left edge. */
+	/* The state's chip, and beside it the quieter one for what was left out. */
+	.now-cell {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-inline-size: 0;
+	}
+
 	.pass-eta {
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);

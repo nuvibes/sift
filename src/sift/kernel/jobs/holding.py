@@ -25,6 +25,15 @@ class Pause:
     types: frozenset[str] = frozenset()
     products: frozenset[str] = frozenset()
 
+    def holds(self, job_type: str, products: Collection[str] = ()) -> bool:
+        """Whether a waiting job of this type, making these products, is held: the whole queue, its
+        type, or every product it makes paused."""
+        return (
+            self.everything
+            or job_type in self.types
+            or (bool(products) and set(products) <= self.products)
+        )
+
 
 class Holding:
     """The pool's pause: which types are held, whether everything is, and the caps that follow.

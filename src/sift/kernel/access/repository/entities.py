@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from sift.kernel.access.constraints import ENTITY_FACETS, EntityFacet
+from sift.kernel.access.filter_parts import foreign_shelf
 from sift.kernel.access.loop_reach import loop_id_shown
 from sift.kernel.access.repository.wall_collections import _COLLECTIONS, _COLLECTIONS_STORED
 from sift.kernel.access.repository.wall_collections import (
@@ -466,6 +467,8 @@ counted(id, kind, n) AS (
      ELSE 1 END)
      -- And whose Loop it is (`loop_reach`): another User's is never counted for this viewer.
      AND (r.kind != 'loop' OR {{REACHED_LOOP_SHOWN}})
+     -- Nor another guest's own collection, which nobody else is told of.
+     AND (r.kind != 'collection' OR NOT {{FOREIGN_REACHED}})
    GROUP BY r.id, r.kind
 ),
 -- The partners READ OFF ONE ROW: every other cell of every card but a site's.
@@ -543,6 +546,33 @@ taken(id, kind, n) AS (
      AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
      AND NOT {{PAIRED_LOOP_SHOWN}}
    GROUP BY s.id
+  UNION ALL
+  -- ...and a guest's own collections, which the stored totals count for everybody who may see a
+  -- file in one, taken back off for everybody but that guest, an admin included. A pair is stored in
+  -- one order, so both are walked; one finds nothing. One this viewer hid is already off above.
+  SELECT s.id, 'collection', -COUNT(*)
+    FROM page s
+    CROSS JOIN viewer_pair_counts p
+      ON p.user_id = :viewer AND p.kind_a = :kind AND p.id_a = s.id AND p.kind_b = 'collection'
+   WHERE :kind != 'site'
+     AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
+     AND {{FOREIGN_B}}
+     AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM collection_user_state h
+                                            WHERE h.collection_id = p.id_b AND h.user_id = :viewer
+                                              AND h.hidden = 1))
+   GROUP BY s.id
+  UNION ALL
+  SELECT s.id, 'collection', -COUNT(*)
+    FROM page s
+    CROSS JOIN viewer_pair_counts p
+      ON p.user_id = :viewer AND p.kind_b = :kind AND p.id_b = s.id AND p.kind_a = 'collection'
+   WHERE :kind != 'site'
+     AND CASE WHEN :reveal = 1 THEN p.permitted ELSE p.permitted - p.concealed END > 0
+     AND {{FOREIGN_A}}
+     AND (:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM collection_user_state h
+                                            WHERE h.collection_id = p.id_a AND h.user_id = :viewer
+                                              AND h.hidden = 1))
+   GROUP BY s.id
 ),
 -- THE SITES THAT ARE PART OF A SITE CARD: its network mark, and the number its Sites tab carries.
 --
@@ -581,6 +611,9 @@ SELECT id, kind, SUM(n) AS n
     PAIRED_LOOP_SHOWN=loop_id_shown("p.id_b"),
     REACHED_LOOP_SHOWN=loop_id_shown("r.partner"),
     TAG_LOOP_SHOWN=loop_id_shown("lt.loop_id"),
+    FOREIGN_REACHED=foreign_shelf("r.partner"),
+    FOREIGN_A=foreign_shelf("p.id_a"),
+    FOREIGN_B=foreign_shelf("p.id_b"),
     OWN_PERSON=tag_shows("person", "ot.person_id"),
     OWN_SITE=tag_shows("site", "ot.site_id"),
     OWN_COLLECTION=tag_shows("collection", "ot.collection_id"),

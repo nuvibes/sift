@@ -181,6 +181,8 @@ touching(asset_id, object_type, object_id, name) AS (
   SELECT ci.asset_id, 'collection', c.id, c.name FROM collections c
     JOIN collection_items ci ON ci.collection_id = c.id
     JOIN wanted w ON w.asset_id = ci.asset_id
+   -- A guest's own collection is no reason a file reaches anybody: no grant can name one.
+   WHERE NOT EXISTS (SELECT 1 FROM users cu WHERE cu.id = c.owner_id AND cu.role <> 'admin')
   UNION ALL
   SELECT DISTINCT aa.asset_id, 'site', pl.id, pl.name
     FROM asset_usernames aa

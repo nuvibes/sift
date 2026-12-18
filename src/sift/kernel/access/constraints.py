@@ -36,6 +36,7 @@ from sift.kernel.access.filter_parts import KEPT_FROM_SWAPS_HERE as KEPT_FROM_SW
 from sift.kernel.access.filter_parts import KEPT_LOCAL_FILES as KEPT_LOCAL_FILES
 from sift.kernel.access.filter_parts import KEPT_LOCAL_HERE as KEPT_LOCAL_HERE
 from sift.kernel.access.filter_parts import ConstraintError as ConstraintError
+from sift.kernel.access.filter_parts import guest_owner
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.tag_tree import TAGS_UNDER
@@ -171,7 +172,12 @@ PRESENCE_LINKS = {
     "tags": ("asset_tags pl", "tag"),
     "people": ("asset_people pl", "person"),
     "sites": ("asset_usernames pl JOIN usernames pu ON pu.id = pl.username_id", "site"),
-    "collections": ("collection_items pl", "collection"),
+    # In a collection the library shares: a guest's own is nobody else's to count.
+    "collections": (
+        "collection_items pl JOIN collections plc ON plc.id = pl.collection_id"
+        " AND NOT " + guest_owner("plc.owner_id"),
+        "collection",
+    ),
     "photo_sets": ("photo_set_items pl", "photo_set"),
     "songs": ("song_files pl", "song"),
 }

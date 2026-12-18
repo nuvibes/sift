@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
-import { signInAsAdmin } from './admin';
-import { csrfOf } from './seed';
+import { signInAsAdmin, signInByForm } from './admin';
+import { csrfOf, removePhotos, seedPhotos } from './seed';
 
 /* A guest is never offered a control the server will refuse them, menus included. The walls
  * are filled by intercepting the lists: an empty wall offers nothing and would pass unchecked. */
@@ -231,5 +231,100 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 	} finally {
 		await guestsMayChange(false);
 		await theirs.close();
+	}
+});
+
+/* A guest's own collection: made from Add to on a file they are shown, ticked, on their own
+ * Collections page, and told to nobody else; the admin sees it only on asking. */
+test("a guest's own collection is theirs alone", async ({ page, browser }) => {
+	test.setTimeout(180_000);
+	const stem = `e2e-shelf-${Date.now()}`;
+	const shelf = `${stem}-mine`;
+	const owners = [`${stem}-a`, `${stem}-b`];
+	await signInAsAdmin(page);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const seeded = await seedPhotos(page, stem, 1);
+	const ids: string[] = [];
+	const asAdmin = async (method: 'post' | 'put' | 'delete', url: string, data?: object) => {
+		const answer = await page.request[method](url, {
+			headers: { 'x-csrf-token': await csrfOf(page) },
+			...(data ? { data } : {})
+		});
+		expect(answer.ok(), `${url}: ${await answer.text()}`).toBeTruthy();
+		return answer;
+	};
+	try {
+		for (const username of owners) {
+			const made = await asAdmin('post', '/api/auth/users', {
+				username,
+				password: GUEST_PASSWORD
+			});
+			const id = String((await made.json()).id);
+			ids.push(id);
+			await asAdmin('put', '/api/sharing', {
+				object_type: 'item',
+				object_id: seeded.assetIds[0],
+				subject_user_id: id,
+				effect: 'share'
+			});
+		}
+
+		const guestPage = async (username: string): Promise<Page> => {
+			const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+			const guest = await context.newPage();
+			await guest.goto('/login');
+			await signInByForm(guest, username, GUEST_PASSWORD);
+			await expect(guest).toHaveURL(/\/browse/);
+			return guest;
+		};
+		const collectionFlyout = async (guest: Page) => {
+			await guest.goto('/browse');
+			await guest.locator('.tile').first().click({ button: 'right' });
+			await guest.getByRole('menuitem', { name: 'Add to' }).hover();
+			await guest.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
+			const narrow = guest.getByLabel('Filter the collections list');
+			await expect(narrow).toBeVisible();
+			return narrow;
+		};
+
+		// The first guest makes it from the picker, and the file is ticked on it.
+		const first = await guestPage(owners[0]);
+		await (await collectionFlyout(first)).fill(shelf);
+		await first.getByRole('menuitem', { name: `Create ${shelf}` }).click();
+		await expect(first.getByRole('menu')).toHaveCount(0);
+		await collectionFlyout(first);
+		await expect(first.getByRole('menuitemcheckbox', { name: shelf })).toBeChecked();
+		await first.keyboard.press('Escape');
+		await first.goto('/collections');
+		await expect(first.getByText(shelf)).toBeVisible();
+		await first.context().close();
+
+		// The second guest, shown the same file, sees nothing of it.
+		const second = await guestPage(owners[1]);
+		await second.goto('/collections');
+		await expect(second.locator('h1').first()).toBeVisible();
+		await expect(second.getByText(shelf)).toHaveCount(0);
+		await collectionFlyout(second);
+		await expect(second.getByText(shelf)).toHaveCount(0);
+		await second.context().close();
+
+		// The admin: not by default; on asking, with the guest's Username, to delete but not rename.
+		await page.goto('/collections');
+		await expect(page.locator('h1').first()).toBeVisible();
+		await expect(page.getByText(shelf)).toHaveCount(0);
+		await page.getByRole('button', { name: 'Filter', exact: true }).click();
+		await page.getByText("Guests' collections").first().click();
+		await page.keyboard.press('Escape');
+		const card = page.locator('.card').filter({ hasText: shelf });
+		await expect(card).toBeVisible();
+		await expect(card).toContainText(owners[0]);
+		await card.click({ button: 'right' });
+		const menu = page.getByRole('menu');
+		await expect(menu.getByRole('menuitem', { name: /Delete/ })).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: /Rename/ })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+	} finally {
+		for (const id of ids) await asAdmin('delete', `/api/auth/users/${id}`);
+		await removePhotos(page, seeded);
 	}
 });

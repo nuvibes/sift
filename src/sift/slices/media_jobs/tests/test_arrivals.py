@@ -147,3 +147,26 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
     for row in (idle, pressed, running):
         assert row.for_task is None and row.time_unknown is None
     assert idle.quick_seconds == int(2727 * 0.2)
+
+
+async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(
+    temp_db: Database,
+) -> None:
+    """Files no live job is about wait for their task's own run, running or not: a pass with
+    nothing outstanding and every waiting file among those starts nothing by itself."""
+    register_handler("facing", _nothing, name="Facing", family=Family.IDENTIFY, by_itself=True)
+    book = await _ledger(temp_db)
+
+    resting = await _identify(book, 47, 0, standing={"facing": 47}, arriving={})
+    arriving = await _identify(
+        book, 83, 0, standing={"facing": 47}, arriving={"facing": {"video": 36}}
+    )
+    running = await _identify(
+        book, 2727, 24, standing={"facing": STANDING}, arriving={"facing": {"video": 36}}
+    )
+    nothing = await _identify(book, 0, 0, standing={}, arriving={})
+
+    assert (resting.waiting, resting.waiting_for_task) == (47, 47)
+    assert (arriving.waiting, arriving.waiting_for_task) == (83, 47)
+    assert running.waiting_for_task == STANDING
+    assert nothing.waiting_for_task == 0

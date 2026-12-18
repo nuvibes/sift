@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel.access.filter_parts import foreign_owner
 from sift.kernel.access.repository.walls import (
     _NOTHING,
     _cut,
@@ -145,6 +146,9 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
        COALESCE(w.item_count, 0) AS item_count,
        -- The size of exactly the files that number counts, off the same tally.
        COALESCE(w.size_bytes, 0) AS size_bytes,
+       -- Whose it is, where it is a guest's own and the viewer is an admin who asked for those.
+       CASE WHEN {{FOREIGN}} THEN (SELECT gn.username FROM users gn WHERE gn.id = c.owner_id)
+            END AS guest_owner,
        -- The scoped total, over the whole result rather than over the page. See the tag query.
        COUNT(*) OVER () AS total_count
   FROM collections c
@@ -160,8 +164,12 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
    AND (:prefix = '' OR (CASE WHEN {{SHOWN}} THEN c.name LIKE :like ESCAPE '\\' ELSE 0 END))
    AND (:reveal_named = 1 OR COALESCE(h.hidden, 0) = 0)
    AND (:list_empty = 1 OR COALESCE(n.item_count, 0) > 0
+        -- ...or a guest's own, empty or not, where nothing narrows the wall to files...
+        OR (:own_empty = 1 AND c.owner_id = :viewer)
         -- ...or, on a wall narrowed to one tag and nothing else, the tag on the row ITSELF.
         {{OWN_TAG}})
+   -- A guest's own collection is told to that guest alone, and to an admin who asked for those.
+   AND (:guest_shelves = 1 OR NOT {{FOREIGN}})
    -- A LOCKED TILE matches no typed word: a box that finds a padlock has said the name. See
    -- `_LOCKED_TILE`, where the rule is written out.
    AND NOT ({{LOCKED}} AND :prefix <> '')
@@ -202,13 +210,32 @@ SELECT c.id, CASE WHEN {{LOCKED}} THEN '' ELSE c.name END AS name,
     LOCKED=locked_tile("collection", "c"),
     SHOWN=shown("collection", "c"),
     OWN_TAG=carries_own_tag("collection_tags", "collection_id", "collection", "c.id"),
+    FOREIGN=foreign_owner("c.owner_id"),
 )
 _COLLECTIONS_HEAD, _COLLECTIONS_ACCESS = _cut(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
 #: The collections wall in pieces.
 _COLLECTIONS = _wall(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
 COLLECTIONS_POSITION = _position(_COLLECTIONS)
 _COLLECTIONS_STORED = _with_stored_counts(_VISIBLE_COLLECTIONS, "_VISIBLE_COLLECTIONS")
-#: The plain wall: its total off the stored totals (`plain_total`).
+#: What the plain wall's stored total is put right by. The stored totals count every collection
+#: with a file this viewer may see, so another guest's own comes off unless an admin asked for
+#: those, and the viewer's own with nothing they may see goes on. Each is a seek by whose it is,
+#: over the guests' collections alone, never the library's files.
+_GUEST_SHELVES_TOTAL = splice(
+    """
+     - CASE WHEN :guest_shelves = 1 THEN 0 ELSE (
+         SELECT COUNT(*) FROM users gu CROSS JOIN collections gc ON gc.owner_id = gu.id
+          WHERE gu.role <> 'admin' AND gu.id <> :viewer AND {{COUNTED_GC}}) END
+     + CASE WHEN :list_empty = 1 OR :own_empty = 0 THEN 0 ELSE (
+         SELECT COUNT(*) FROM collections gc
+          WHERE gc.owner_id = :viewer AND NOT {{HAS_FILES}} AND {{NOT_HIDDEN}}) END""",
+    COUNTED_GC="(:list_empty = 1 OR {{HAS_FILES}}) AND {{NOT_HIDDEN}}",
+    HAS_FILES="EXISTS (SELECT 1 FROM viewer_entity_counts gn"
+    " WHERE gn.user_id = :viewer AND gn.kind = 'collection' AND gn.object_id = gc.id"
+    " AND gn.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE gn.concealed END > 0)",
+    NOT_HIDDEN="(:reveal_named = 1 OR NOT EXISTS (SELECT 1 FROM collection_user_state gh"
+    " WHERE gh.user_id = :viewer AND gh.collection_id = gc.id AND gh.hidden = 1))",
+)
 _COLLECTIONS_PLAIN = ordered(
     plain_total(
         _COLLECTIONS_STORED,
@@ -217,6 +244,7 @@ _COLLECTIONS_PLAIN = ordered(
         "collections",
         hidden_by("collection_user_state", "collection_id"),
         "collection_user_state",
+        adjust=_GUEST_SHELVES_TOTAL,
     ),
     "_COLLECTIONS_PLAIN",
 )

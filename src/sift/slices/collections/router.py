@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Endpoints for collections.
 
-A collection is shared, so editing one is admin-only; every read is scoped, numbers included;
-every refusal is the 404 an unknown id gets; and adding a file moves nothing on disk.
+An admin edits the library's collections and a guest only their own, which nobody else is told
+of; every read is scoped, numbers included; every refusal is the 404 an unknown id gets; and adding
+a file moves nothing on disk.
 """
 
 from __future__ import annotations
@@ -77,6 +78,8 @@ from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.collections.models import (
+    GUEST_MOST_COLLECTIONS,
+    GUEST_MOST_ITEMS,
     MAX_COLLECTION_NAME,
     CollectionContents,
     CollectionItem,
@@ -111,8 +114,20 @@ def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
 
 
+def _edits(viewer: Viewer, collection: CollectionView) -> bool:
+    """Whether this viewer may change it: an admin the library's own, a guest only their own. A
+    guest's own reaches an admin with its guest's Username, and only to be opened or deleted."""
+    if viewer.is_admin:
+        return collection.guest_owner is None
+    return collection.owner_id == viewer.id
+
+
 def _view(
-    collection: CollectionView, mark: GrantMark | None = None, *, art: str
+    collection: CollectionView,
+    mark: GrantMark | None = None,
+    *,
+    art: str,
+    viewer: Viewer,
 ) -> CollectionSummary:
     return CollectionSummary(
         id=collection.id,
@@ -131,6 +146,8 @@ def _view(
         pinned=collection.pinned,
         rating=collection.rating,
         locked=collection.locked,
+        editable=_edits(viewer, collection),
+        guest_owner=collection.guest_owner,
     )
 
 
@@ -163,6 +180,21 @@ async def _require_collection(
     if collection is None:
         raise _missing()
     return collection
+
+
+async def _require_editable(
+    access: Repository, viewer: Viewer, collection_id: str
+) -> CollectionView:
+    """The collection, if this viewer may change it (`_edits`), else the same 404: a guest is told
+    nothing of an admin's collection they may not change that they are not already shown."""
+    collection = await _require_collection(access, viewer, collection_id)
+    if not _edits(viewer, collection):
+        raise _missing()
+    return collection
+
+
+def _refused(sentence: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, sentence)
 
 
 class CollectionsNarrowing:
@@ -251,7 +283,10 @@ async def list_collections(
     return CollectionList(
         items=[
             _view(
-                collection, marks.get(collection.id), art=face_version(viewer.cache_stamp)
+                collection,
+                marks.get(collection.id),
+                art=face_version(viewer.cache_stamp),
+                viewer=viewer,
             ).model_copy(update={"counts": counts.get(collection.id, {})})
             for collection in page.items
         ],
@@ -308,11 +343,16 @@ async def collection_facets(
 async def create_collection(
     body: CollectionWrite,
     service: Annotated[CollectionService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> CollectionSummary:
-    """Make an empty collection; names are not unique."""
+    """Make an empty collection; names are not unique. A guest's is their own, told to nobody else
+    and to an admin only on asking, and a guest makes at most `GUEST_MOST_COLLECTIONS`."""
+    if not viewer.is_admin and await service.owned_by(viewer.id) >= GUEST_MOST_COLLECTIONS:
+        raise _refused(
+            f"You have {GUEST_MOST_COLLECTIONS:,} collections, the most a guest can make."
+        )
     collection = await service.create(body.name, owner_id=viewer.id, actor=Actor.user(viewer.id))
-    return CollectionSummary(id=collection.id, name=collection.name)
+    return CollectionSummary(id=collection.id, name=collection.name, editable=True)
 
 
 @router.get("/collections/{collection_id}")
@@ -323,7 +363,7 @@ async def get_collection(
 ) -> CollectionSummary:
     """One collection's own row: its name, cover, scoped count and this user's O tally."""
     found = await _require_collection(access, viewer, collection_id)
-    return _view(found, art=face_version(viewer.cache_stamp)).model_copy(
+    return _view(found, art=face_version(viewer.cache_stamp), viewer=viewer).model_copy(
         update={"o_count": await access.o_count_of_collection(viewer, found.id)}
     )
 
@@ -388,10 +428,10 @@ async def update_collection(
     service: Annotated[CollectionService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> CollectionSummary:
     """Rename a collection; the count and cover in the answer are read back, scoped."""
-    await _require_collection(access, viewer, collection_id)
+    await _require_editable(access, viewer, collection_id)
     if await service.rename(collection_id, body.name, actor=Actor.user(viewer.id)) is None:
         raise _missing()  # pragma: no cover (resolved above, so the row is there)
     visible = await access.visible_collection(viewer, collection_id)
@@ -401,7 +441,9 @@ async def update_collection(
     await reindexer.queue_many(await service.members(collection_id))
     # With the mark: the screen swaps its row for this reply.
     marks = await access.visible_marks(viewer, ObjectType.COLLECTION, [collection_id])
-    return _view(visible, marks.get(collection_id), art=face_version(viewer.cache_stamp))
+    return _view(
+        visible, marks.get(collection_id), art=face_version(viewer.cache_stamp), viewer=viewer
+    )
 
 
 @router.put("/collections/{collection_id}/favorite", dependencies=[Depends(csrf_protect)])
@@ -481,10 +523,13 @@ async def delete_collection(
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     forgets: Annotated[ForgetGoneSeam, Depends(wiring.forget_gone)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Response:
-    """Delete a collection, its membership rows, and every grant that named it; never a file."""
+    """Delete a collection, its membership rows, and every grant that named it; never a file. A
+    guest deletes their own; an admin the library's, and a guest's own it opened by asking."""
     shelf = await _require_collection(access, viewer, collection_id)
+    if not viewer.is_admin and shelf.owner_id != viewer.id:
+        raise _missing()
     held = await service.delete(collection_id, actor=Actor.user(viewer.id))
     if held is None:
         raise _missing()  # pragma: no cover (resolved above, so the row is there)
@@ -564,15 +609,18 @@ async def edit_items(
     service: Annotated[CollectionService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> BulkWriteDone:
-    """Add to or remove from a collection, moving no file; unresolved files are counted."""
-    await _require_collection(access, viewer, collection_id)
+    """Add to or remove from a collection, moving no file; unresolved files are counted. Only files
+    this viewer is shown: any other id is counted as one that does not exist."""
+    await _require_editable(access, viewer, collection_id)
 
     try:
         actionable = await access.actionable_of(viewer, body.asset_ids)
         wanted = list(actionable.allowed)
         changed = 0
+        if wanted and body.action == "add" and not viewer.is_admin:
+            await _within_guest_cap(service, collection_id, wanted)
         if wanted:
             changed = (
                 await service.add(collection_id, wanted, actor=Actor.user(viewer.id))
@@ -584,6 +632,15 @@ async def edit_items(
         return BulkWriteDone.after(actionable, changed)
     except IntegrityError:
         raise _missing() from None
+
+
+async def _within_guest_cap(
+    service: CollectionService, collection_id: str, wanted: list[str]
+) -> None:
+    """A guest's collection holds at most `GUEST_MOST_ITEMS` files; an add past it is refused
+    whole, so what lands never depends on the order the files were named in."""
+    if await service.size_after_adding(collection_id, wanted) > GUEST_MOST_ITEMS:
+        raise _refused(f"A guest's collection holds at most {GUEST_MOST_ITEMS:,} files.")
 
 
 @router.get("/collections/{collection_id}/cover")
@@ -608,7 +665,7 @@ async def _collection_now(
     visible = await access.visible_collection(viewer, collection_id)
     if visible is None:
         raise _missing()  # pragma: no cover (resolved above, and this edit cannot conceal it)
-    return _view(visible, art=face_version(viewer.cache_stamp))
+    return _view(visible, art=face_version(viewer.cache_stamp), viewer=viewer)
 
 
 @router.put("/collections/{collection_id}/cover", dependencies=[Depends(csrf_protect)])
@@ -619,10 +676,10 @@ async def set_cover(
     access: Annotated[Repository, Depends(wiring.access)],
     stills: Annotated[StillSeam, Depends(wiring.stills)],
     pictures: Annotated[CoverPictures, Depends(wiring.cover_pictures)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> CollectionSummary:
     """Wear one of its items as the cover, at a moment, or null; it must be in it and visible."""
-    await _require_collection(access, viewer, collection_id)
+    await _require_editable(access, viewer, collection_id)
     if body.asset_id is not None:
         resolved = await require_reachable(access, viewer, body.asset_id, _missing)
         if not await service.holds(collection_id, resolved):
@@ -661,7 +718,7 @@ async def upload_collection_cover(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> CollectionSummary:
     """A picture from outside the library as this shelf's cover, so no membership check."""
-    await _require_collection(access, viewer, collection_id)
+    await _require_editable(access, viewer, collection_id)
     before = await service.chosen_cover(collection_id)
     await receive_cover(
         pictures,
@@ -707,7 +764,7 @@ async def tag_collection(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> list[TagOnCollection]:
     """Put a tag on a collection, or take it off; admin-only, as tags are shared vocabulary."""
-    await _require_collection(access, viewer, collection_id)
+    await _require_editable(access, viewer, collection_id)
     await service.tag(collection_id, body.tag_id, add=body.add)
     return [
         TagOnCollection(id=row["id"], name=row["name"])

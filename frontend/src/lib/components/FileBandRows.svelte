@@ -13,6 +13,8 @@
 	import { pageOf } from '$lib/entity/related.svelte';
 	import { filingName, filingRemovalLabel, type Filing } from '$lib/library/filings';
 	import { session } from '$lib/shell/session.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import { nameOrigin } from '$lib/people/origin';
 	import type { FileBand, Membership } from './file-band.svelte';
 
 	interface Props {
@@ -38,6 +40,7 @@
 			<!-- Who is in this, as the People screen draws them. -->
 			<EntityRow icon="person" label="People">
 				{#each band.people as person (person.id)}
+					{@const origin = nameOrigin(person)}
 					<div class="slot">
 						<!-- Right-click is the way in that needs no small target. -->
 						<ContextMenu label="{person.name} on this file" triggerClass="trigger">
@@ -51,7 +54,13 @@
 								{/if}
 							{/snippet}
 							<!-- The hover card; the link still goes to the person's page. -->
-							<EntityPreview kind="person" id={person.id} name={person.name} cover={person}>
+							<EntityPreview
+								kind="person"
+								id={person.id}
+								name={person.name}
+								cover={person}
+								onThisFile={origin}
+							>
 								{#snippet children({ props })}
 									<!-- The shared chip, its cross outside the pressable body; the person's cover at the
 								     address every wall uses; the preview's listeners on a wrapper. -->
@@ -66,8 +75,15 @@
 												what: person.name,
 												where: pageOf('person', person.id)
 											}}
+											label={origin ? `${person.name}, ${origin.label}` : undefined}
 										>
 											{person.name}
+											<!-- A name no face on this file gave: its origin's glyph, said in the card. -->
+											{#snippet trail()}
+												{#if origin}<span class="origin">
+														<Icon name={origin.icon} size={14} />
+													</span>{/if}
+											{/snippet}
 										</Chip>
 									</span>
 								{/snippet}
@@ -192,6 +208,12 @@
 </Fold>
 
 <style>
+	/* A name no face on the file gave: its origin, quieter than the name. */
+	.origin {
+		display: inline-flex;
+		color: var(--sift-ink-3);
+	}
+
 	/* The rows, stacked under the heading, which owns the gap above them; each row is `EntityRow`'s. */
 	.entities {
 		display: flex;

@@ -234,6 +234,7 @@ function page(
 						time_unknown: null,
 						pace: null,
 						for_task: null,
+						waiting_for_task: 0,
 						failed: 0,
 						last_error: null,
 						running: 0,
@@ -517,7 +518,42 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(one.now).toBe('48 waiting, runs as files are imported');
 	});
 
-	it('says a pass up to date but for the files its products left out, which open', () => {
+	it('says Up to date over files only a press starts, and says them where the time goes', () => {
+		/* Smart Search with 47 files nothing is queued or on its way for: they start only when its
+		   task is run, so the pass has nothing to start by itself. */
+		const rest = (waiting: number, forTask: number, outstanding = 0) =>
+			passes(
+				page(
+					{
+						semantic: {
+							label: 'Smart Search',
+							outstanding,
+							waiting,
+							waiting_for_task: forTask,
+							done: 228_523,
+							total: 228_570
+						} as Partial<Family>
+					},
+					{}
+				),
+				{ whens: { 'smart-search': 'work' } }
+			)[0];
+
+		const resting = rest(47, 47);
+		expect([resting.now, nowState(resting.tone), resting.when]).toEqual([
+			'Up to date',
+			'done',
+			'47 waiting, runs only when you press it'
+		]);
+		// Files on their way (being imported) still start by themselves: the state says so.
+		expect(rest(83, 47).now).toBe('83 waiting');
+		// Work queued or running is in progress, whatever of it waits for its task.
+		expect(rest(94, 6, 88).now).toBe('In progress');
+		expect(rest(6, 6, 3).when).not.toMatch(/waiting|Nothing/);
+		expect(rest(0, 0).when).toBe(NOTHING_WAITING);
+	});
+
+	it('says a pass up to date and, beside it, the files its products left out', () => {
 		const done = (leftOut: Record<string, number>) =>
 			passes(
 				page(
@@ -527,9 +563,12 @@ describe('the bar, which is done over what wants doing', () => {
 				{ leftOut }
 			)[0];
 		const one = done({ faces: 1, watermarks: 0, meaning: 4 });
-		expect([one.now, one.leftOut, one.leftOutOf]).toEqual(['1 left out', 1, ['faces']]);
-		expect(nowState(one.tone)).toBe('blocked');
-		expect(done({ faces: 2, watermarks: 1 }).now).toBe('3 left out');
+		expect([one.now, one.leftOut, one.leftOutOf]).toEqual(['Up to date', 1, ['faces']]);
+		expect(nowState(one.tone)).toBe('done');
+		expect([
+			done({ faces: 2, watermarks: 1 }).now,
+			done({ faces: 2, watermarks: 1 }).leftOut
+		]).toEqual(['Up to date', 3]);
 		expect(done({}).now).toBe('Up to date');
 	});
 

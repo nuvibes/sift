@@ -24,6 +24,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.failure_words import in_plain_words
 from sift.kernel.jobs.families import LONG_PASSES, Family
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Ledger, RunRecord
 from sift.kernel.jobs.queue import LiveProducts
 from sift.kernel.jobs.quiet_hours import (
@@ -607,6 +608,19 @@ class TasksService:
             # A plan that could not be worked out says why; asking again would say it again.
             max_attempts=1,
         )
+
+    async def any_paused(self, ids: Sequence[str], pause: Pause) -> bool:
+        """Whether any row a press landed on waits for somebody's Resume, answered from the rows: a
+        run already going is not held by a pause pressed after it started."""
+        for job_id in ids:
+            row = await self._queue.get(job_id)
+            if row is None or row.state is not JobState.QUEUED:
+                continue
+            products = (row.payload or {}).get("products")
+            made = [str(one) for one in products] if isinstance(products, list) else []
+            if pause.holds(row.type, made):
+                return True
+        return False
 
     async def _any_waits_for_quiet_hours(self, ids: list[str]) -> bool:
         """Whether any row a press landed on waits for quiet hours, answered from the rows."""

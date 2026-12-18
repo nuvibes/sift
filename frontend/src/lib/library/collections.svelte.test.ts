@@ -42,6 +42,8 @@ function shelf(overrides: Partial<Collection> = {}): Collection {
 		art: null,
 		vault: false,
 		item_count: 4,
+		editable: false,
+		guest_owner: null,
 		/* Nought on a wall row: the tally is filled only by the route that answers about ONE
 		   collection, so a list's rows carry the field at its default. */
 		o_count: 0,

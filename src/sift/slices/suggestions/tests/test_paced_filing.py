@@ -35,7 +35,7 @@ async def test_a_folder_filed_silently_is_written_a_page_per_write_and_recorded_
         await add_file(library, f"Nadia Vance/clip{index}.mp4")
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
-        (SOMEBODY_KNOWN, "Someone"),
+        (SOMEBODY_KNOWN, "Nadia Vance"),
     )
     await name_folders()
     faces.looked = {"Nadia Vance": (5, 5)}

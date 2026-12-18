@@ -124,7 +124,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 29
+VERSION = 30
 
 
 def register_counted(new: Counted, *, component: str) -> None:
@@ -572,7 +572,10 @@ def _built() -> _Built:
     pair_rows = " UNION ALL ".join(_each_pair(_PAIR_COUNT_ROWS_ONE, pairs))
     fill_pairs = _filled(_FILL_PAIR_COUNTS, ROWS=pair_rows)
     recompute = _recompute_for(kinds, pairs, fill, fill_pairs, fill_things)
-    triggers = tuple(visibility_triggers.build(recompute, kinds))
+    triggers = (
+        *visibility_triggers.build(recompute, kinds),
+        *visibility_panel.SHELVES_EMPTIED_FIRST,
+    )
     version_13_triggers = tuple(
         visibility_triggers.build(replace(recompute, version_13=True), kinds)
     )
@@ -796,7 +799,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
     and not including `before`. The counts by kind of file are marked unfilled before any step
     that fills counts, unless a rebuild below makes them whole.
 
-    A version whose only change was the triggers' text has no step of its own (21, 24 and 26):
+    A version whose only change was the triggers' text has no step of its own (21, 24, 26, 30):
     every step that ends below 28 writes the triggers as they are now, so the last of them leaves
     each library with the same triggers."""
     by = visibility_by_media

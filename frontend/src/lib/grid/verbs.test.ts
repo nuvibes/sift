@@ -243,7 +243,7 @@ describe('the declared verbs reach both surfaces', () => {
 		expect(verbsFor({ canMove: false }).map((verb) => verb.id)).not.toContain('move');
 	});
 
-	/** The heart, wherever it is: inside the group for an admin, on its own for a guest. */
+	/** The heart, inside the Add to group for anybody. */
 	function heartOf(overrides: Partial<Parameters<typeof fileVerbs>[0]> = {}): Verb | undefined {
 		return flatVerbs(verbsFor(overrides)).find((verb) => verb.id === 'favorite');
 	}
@@ -276,14 +276,19 @@ describe('the declared verbs reach both surfaces', () => {
 		expect(flatVerbs(verbsFor()).find((verb) => verb.id === 'assign')?.label).toBe('Add to Person');
 	});
 
-	it('gives a guest the heart on its own, outside the group', () => {
-		// Everything else in that group is shared vocabulary: what it changes is what everybody
-		// else's screens return. The heart is not: it changes one account's own screen.
+	it('gives a guest an Add to of their own collections and their favorites, and nothing else', () => {
+		// A guest puts files on collections of their own and on their own heart. Every other row of
+		// the group changes what everybody else's screens return, so those rows are not drawn at all.
 		const asGuest = verbsFor({ isAdmin: false });
-		expect(asGuest.map((verb) => verb.id)).toContain('favorite');
-		expect(asGuest.map((verb) => verb.id)).not.toContain('add');
-		// On its own, with no door before it, its words are the whole instruction.
-		expect(asGuest.find((verb) => verb.id === 'favorite')?.label).toBe('Add to favorites');
+		const add = asGuest.find((verb) => verb.id === 'add');
+		expect(add?.children?.map((child) => child.id)).toEqual(['collect', 'favorite']);
+		expect(add?.children?.[0].pick).toBe(PICK);
+		expect(asGuest.map((verb) => verb.id)).not.toContain('favorite');
+		// Inside the group the row names the place, as an admin's does.
+		expect(heartOf({ isAdmin: false })?.label).toBe('Favorites');
+		expect(flatVerbs(asGuest).find((verb) => verb.id === 'collect')?.label).toBe(
+			'Add to Collection'
+		);
 	});
 
 	it('calls it Trim over a clip and Modify over a photograph', () => {

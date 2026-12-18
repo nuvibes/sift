@@ -11,6 +11,7 @@ filled after start-up (`visibility_by_media.BY_THING`); a column reads them only
 
 from __future__ import annotations
 
+from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.access.sites import SITE_REACH
 
 #: How each thing is reached from a file: the tables joined, the file and the thing.
@@ -55,7 +56,12 @@ _COLUMNS: dict[str, tuple[str, str, str]] = {
     "has_people": (" JOIN asset_people bch ON bch.asset_id = {file}", "'any'", ""),
     "has_tags": (" JOIN asset_tags bch ON bch.asset_id = {file}", "'any'", ""),
     "has_sites": (" JOIN asset_usernames bch ON bch.asset_id = {file}", "'any'", ""),
-    "has_collections": (" JOIN collection_items bch ON bch.asset_id = {file}", "'any'", ""),
+    # A guest's own collection is counted by nobody (`visibility_panel`).
+    "has_collections": (
+        " JOIN collection_items bch ON bch.asset_id = {file}",
+        "'any'",
+        " WHERE NOT " + guest_shelf("bch.collection_id"),
+    ),
 }
 
 #: The columns kept under each thing. Not a Site's Has row of Sites, nor a person's of people:

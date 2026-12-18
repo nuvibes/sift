@@ -194,6 +194,19 @@ _RELEASE_DEFAULT = (
     " AND {{IS_DEFAULT}}"
 )
 
+_A_COPY_OF_OLD = (
+    "EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = OLD.asset_id"
+    " AND l.status = 'present')"
+)
+
+#: The rule's picks whose file has no copy left to read, let go so `_lost` picks again.
+_LET_GO_ABSENT = (
+    "UPDATE {{TABLE}} SET cover_asset_id = NULL, cover_by_default = NULL"
+    " WHERE {{TABLE}}.cover_asset_id IS NOT NULL AND {{IS_DEFAULT}} AND NOT EXISTS"
+    " (SELECT 1 FROM asset_locations l WHERE l.asset_id = {{TABLE}}.cover_asset_id"
+    " AND l.status = 'present') RETURNING id"
+)
+
 _IS_DEFAULT = (
     "{{ROW}}.cover_by_default IS NOT NULL AND {{ROW}}.cover_asset_id = {{ROW}}.cover_by_default"
     " AND {{ROW}}.cover_upload_id IS NULL AND {{ROW}}.cover_at_ms IS NULL"
@@ -364,6 +377,39 @@ def _hidden_triggers() -> dict[str, str]:
     return triggers
 
 
+def _gone_triggers() -> dict[str, str]:
+    """The pick's last copy went (its folder removed, or the file missing): `_lost` picks again."""
+    triggers: dict[str, str] = {}
+    gone = tuple(
+        splice(
+            _RELEASE_DEFAULT,
+            TABLE=kind.table,
+            WHO=f"{kind.table}.id IN ({splice(kind.entities_of_file, FILE='OLD.asset_id')})",
+            IS_DEFAULT=_is_default(kind.covered, kind.table),
+        )
+        for kind in _KINDS
+    )
+    triggers[_PREFIX + "copy_gone"] = _trigger(
+        _PREFIX + "copy_gone",
+        "DELETE",
+        "asset_locations",
+        gone,
+        when="OLD.status = 'present' AND NOT " + _A_COPY_OF_OLD,
+    )
+    triggers[_PREFIX + "copy_lost"] = _trigger(
+        _PREFIX + "copy_lost",
+        "UPDATE OF status, asset_id",
+        "asset_locations",
+        gone,
+        when=(
+            "OLD.status = 'present'"
+            " AND (NEW.status IS NOT 'present' OR NEW.asset_id IS NOT OLD.asset_id)"
+            " AND NOT " + _A_COPY_OF_OLD
+        ),
+    )
+    return triggers
+
+
 def _statements(hidden: bool = True) -> _Statements:
     """Everything, composed with or without reading who keeps a file in Hidden (`_reads_hidden`)."""
     triggers: dict[str, str] = {}
@@ -407,6 +453,7 @@ def _statements(hidden: bool = True) -> _Statements:
             " AND (OLD.status IS NOT 'present' OR NEW.asset_id IS NOT OLD.asset_id)"
         ),
     )
+    triggers.update(_gone_triggers())
     triggers[_PREFIX + "kind_moved"] = _trigger(
         _PREFIX + "kind_moved",
         "UPDATE OF media_type",
@@ -774,8 +821,22 @@ async def keep_true(connection: Connection) -> None:
             await connection.execute(statement)
         await _make_triggers(connection)
         await fill_every_empty(connection)
+        await let_go_of_absent_picks(connection)
     # What a write that went round the hook (a migration's own connection) left recorded.
     await pick_again_once(connection)
+
+
+async def let_go_of_absent_picks(connection: Connection) -> dict[str, int]:
+    """Every pick of the rule whose file has no copy left, picked again from what is there or
+    given its letter; a chosen cover stays. Logged, not recorded."""
+    moved: dict[str, int] = {}
+    for kind in _KINDS:
+        statement = splice(
+            _LET_GO_ABSENT, TABLE=kind.table, IS_DEFAULT=_is_default(kind.covered, kind.table)
+        )
+        moved[kind.word] = len(list(await connection.execute_fetchall(statement)))
+    log.info("covers.default.absent_let_go", **moved)
+    return moved
 
 
 register_schema_invariant("catalog_default_covers", keep_true)

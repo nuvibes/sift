@@ -32,12 +32,13 @@
 		}
 	}
 
-	/* A queue that cannot be read is not matching: a mark that never goes is worse than none. */
+	/* A queue that cannot be read is not matching: a mark that never goes is worse than none. Nor
+	 * is a task somebody paused, which waits until Resume however long that is. */
 	async function stillMatching(): Promise<boolean> {
 		try {
 			for (const type of ['face_agree', 'face_rematch']) {
 				const page = await api.get<JobsPage>('/jobs', { query: { type, limit: 5 } });
-				if (page.jobs.some((one) => !isFinished(one.state))) return true;
+				if (page.jobs.some((one) => !isFinished(one.state) && one.state !== 'paused')) return true;
 			}
 			return false;
 		} catch {
@@ -153,9 +154,9 @@
 					label="Faces Sift named without asking. Agree to each one from its card."
 					placement="bottom"
 				>
-					<a class="number" href={matches}
-						>Sift recognized {found.matched.toLocaleString()} as {asWhom}</a
-					>
+					<a class="number" href={matches}>
+						Sift recognized {found.matched.toLocaleString()} as {asWhom}
+					</a>
 				</Tooltip>
 			</p>
 		{/if}

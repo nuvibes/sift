@@ -16,6 +16,10 @@ MAX_COLLECTION_NAME = 120
 #: Bounded: the write loop holds the one write lock while it runs.
 MAX_BULK_ITEMS = 500
 
+#: How many collections a guest may make, and how many files one of theirs may hold.
+GUEST_MOST_COLLECTIONS = 200
+GUEST_MOST_ITEMS = 10_000
+
 
 class CollectionSummary(Wire):
     """One collection; an unseen cover is reported as none, so it is never published."""
@@ -38,6 +42,11 @@ class CollectionSummary(Wire):
     shared: bool = False
     restricted: bool = False
     locked: bool = False
+    #: Whether this viewer may rename it, fill it or empty it: an admin the library's own, a guest
+    #: only their own.
+    editable: bool = False
+    #: The Username of the guest whose own it is, sent only to an admin who asked for those.
+    guest_owner: str | None = None
 
 
 class CollectionList(Wire):

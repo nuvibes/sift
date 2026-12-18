@@ -161,7 +161,10 @@ ROWS: dict[tuple[str, str], Case] = {
     # What a field IS, never a value, so there is nothing to scope.
     ("GET", "/api/records/fields"): Case(Policy.AUTHENTICATED),
     ("GET", "/api/collections"): Case(Policy.AUTHENTICATED),
-    ("POST", "/api/collections"): Case(Policy.ADMIN),
+    # A guest makes collections of their own, told to nobody else; the writes below are refused
+    # them on the seeded one, an admin's, as on one that does not exist. Their own they may fill,
+    # rename and delete: the collections slice's own tests ask that of a guest's shelf.
+    ("POST", "/api/collections"): Case(Policy.AUTHENTICATED),
     ("GET", "/api/collections/{collection_id}"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
@@ -178,8 +181,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/collections/{collection_id}/made-by"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
+    # A body, so a guest reaches the check that refuses them an admin's collection.
     ("PUT", "/api/collections/{collection_id}"): Case(
-        Policy.ADMIN, params={"collection_id": A_COLLECTION}
+        Policy.ADMIN, params={"collection_id": A_COLLECTION}, body={"name": "renamed"}
     ),
     ("PUT", "/api/collections/{collection_id}/vault"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
@@ -203,14 +207,16 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
     ("POST", "/api/collections/{collection_id}/items"): Case(
-        Policy.ADMIN, params={"collection_id": A_COLLECTION}
+        Policy.ADMIN,
+        params={"collection_id": A_COLLECTION},
+        body={"asset_ids": [AN_ASSET], "action": "add"},
     ),
     # For the reason written on the person's cover.
     ("GET", "/api/collections/{collection_id}/cover"): Case(
         Policy.AUTHENTICATED, params={"collection_id": A_COLLECTION}
     ),
     ("PUT", "/api/collections/{collection_id}/cover"): Case(
-        Policy.ADMIN, params={"collection_id": A_COLLECTION}
+        Policy.ADMIN, params={"collection_id": A_COLLECTION}, body={}
     ),
     ("POST", "/api/collections/{collection_id}/cover-picture"): Case(
         Policy.ADMIN, params={"collection_id": A_COLLECTION}

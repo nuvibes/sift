@@ -75,17 +75,38 @@ class TestDominance:
 
 class TestTheRungs:
     def test_a_named_group_attributes_with_nothing_asked(self) -> None:
-        verdict = decide(
+        faces = FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8})
+        for reading, named_by in ((Reading(), []), (Reading(name="nadia vance"), ["person-1"])):
+            verdict = decide(
+                reading, faces, files=10, named_by=named_by, looking=True, rejected=False
+            )
+            assert verdict.action is Action.ATTRIBUTE
+            assert verdict.evidence is Evidence.NAMED_GROUP
+            assert verdict.person_id == "person-1"
+
+    def test_a_folder_named_for_somebody_else_is_not_given_to_the_faces_in_it(self) -> None:
+        """The folder's own name is another person's: unknown here, it files nobody silently;
+        known, the name decides (rung 2); a name refused as a person says nothing either way."""
+        faces = FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8})
+        unknown = decide(
+            Reading(name="nadia vance"), faces, files=10, named_by=[], looking=True, rejected=False
+        )
+        known = decide(
             Reading(name="nadia vance"),
-            FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8}),
+            faces,
             files=10,
-            named_by=[],
+            named_by=["person-9"],
             looking=True,
             rejected=False,
         )
-        assert verdict.action is Action.ATTRIBUTE
-        assert verdict.evidence is Evidence.NAMED_GROUP
-        assert verdict.person_id == "person-1"
+        refused = decide(
+            Reading(name="summer trip"), faces, files=10, named_by=[], looking=True, rejected=True
+        )
+        assert unknown.action is not Action.ATTRIBUTE
+        assert known.evidence is Evidence.KNOWN_NAME
+        assert known.person_id == "person-9"
+        assert refused.evidence is Evidence.NAMED_GROUP
+        assert refused.person_id == "person-1"
 
     def test_a_folder_holding_somebody_elses_own_folder_is_not_given_away_by_its_faces(
         self,

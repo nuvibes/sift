@@ -33,6 +33,7 @@
 		type Maker
 	} from '$lib/entity/enrich.svelte';
 	import type { components } from '$lib/api/schema';
+	import type { NameOrigin } from '$lib/people/origin';
 	import {
 		loadCounts,
 		pageOf,
@@ -47,10 +48,12 @@
 		name: string;
 		/** Names the cover on its address so the picture may be kept (`CoverOf`). */
 		cover?: CoverOf;
+		/** How the name came to be on the file the card is opened from, where a pass put it. */
+		onThisFile?: NameOrigin | null;
 		children: import('svelte').Snippet<[{ props: Record<string, unknown> }]>;
 	}
 
-	let { kind, id, name, cover, children }: Props = $props();
+	let { kind, id, name, cover, onThisFile = null, children }: Props = $props();
 
 	const href = $derived(pageOf(kind, id));
 	const picture = $derived(entityPicture(kind, id, name, cover));
@@ -154,9 +157,9 @@
 					<!-- The PMV-creator mark, where it sits on their own page. -->
 					{#if pmvCreator}
 						<Tooltip label="PMV creator" placement="top">
-							<span class="verified"
-								><Icon name="cinematic_blur" size={16} label="PMV creator" /></span
-							>
+							<span class="verified">
+								<Icon name="cinematic_blur" size={16} label="PMV creator" />
+							</span>
 						</Tooltip>
 					{/if}
 					<EnrichmentMarks
@@ -180,6 +183,13 @@
 							/>
 						{/if}
 						<span>{madeBySaid(madeBy)}</span>
+					</p>
+				{/if}
+				{#if onThisFile}
+					<!-- Not a face on the file: what put the name there. -->
+					<p class="made-by">
+						<Icon name={onThisFile.icon} size={16} />
+						<span>On this file: {onThisFile.label}</span>
 					</p>
 				{/if}
 			</div>

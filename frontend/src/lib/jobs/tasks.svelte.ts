@@ -206,6 +206,9 @@ async function press(id: string, at: At, only: Only): Promise<Said | null> {
 		const queued = started.job_ids.length > 0;
 		if (started.dry) return says(COPY.when.dryStarted, queued);
 		if (!queued) return says(COPY.when.nothingToDo, false);
+		/* A pause holds until its Resume, whatever presses Run now, so the press says where the run
+		   waits rather than "Started" over work that does not start. */
+		if (started.paused) return says(inActivity(COPY.when.paused), true);
 		if (started.named) return says(inActivity(COPY.when.startedPart(started.named)), true);
 		/* No hour for Run during quiet hours is the server saying the run it landed on is not
 		   waiting for the range (it was already running, or a Run now had pulled it forward), so

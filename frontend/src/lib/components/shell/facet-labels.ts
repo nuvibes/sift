@@ -128,7 +128,8 @@ const LABELS: Record<string, Record<string, string>> = {
 	pmv: { yes: 'PMV creator', no: 'Not a PMV creator' },
 	usernames: { yes: 'Has usernames', no: 'No usernames' },
 	// A shelf somebody else made is here because it was SHARED, which is the fact worth reading.
-	mine: { yes: 'Mine', no: 'Shared with me' }
+	// A guest's own collections are counted for an admin only, and listed only on picking them.
+	mine: { yes: 'Mine', no: 'Shared with me', guests: "Guests' collections" }
 };
 
 // A stash-box's enum words (`BLONDE`), title-cased only per facet: a tag is a chosen name.

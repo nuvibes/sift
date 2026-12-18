@@ -184,6 +184,24 @@ function barWords(): string {
 		.trim();
 }
 
+/** The heart, inside the bar's Add to: the door opens on pointerdown (`MenuButton.svelte.test.ts`). */
+async function favorite(): Promise<void> {
+	barButton('Add to').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+	flushSync();
+	const heart = await vi.waitFor(
+		() => {
+			const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+				(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === 'Favorites'
+			);
+			if (!found) throw new Error('no Favorites row in Add to');
+			return found;
+		},
+		{ timeout: 5000 }
+	);
+	heart.click();
+	flushSync();
+}
+
 /** Press the bar's offer and wait until the whole question has actually been read. */
 async function pickTheWholeQuery(): Promise<void> {
 	barButton('Select').click();
@@ -211,7 +229,7 @@ describe('picking the whole question and then acting on it', () => {
 
 		await pickTheWholeQuery();
 
-		barButton('Add to favorites').click();
+		await favorite();
 		await vi.waitFor(() => {
 			flushSync();
 			if (asked.favorited.flat().length < MOST_SELECTED) throw new Error('not all sent yet');
@@ -234,7 +252,7 @@ describe('picking the whole question and then acting on it', () => {
 		pickOne();
 		await pickTheWholeQuery();
 
-		barButton('Add to favorites').click();
+		await favorite();
 		await vi.waitFor(() => {
 			flushSync();
 			if (asked.favorited.flat().length < MOST_SELECTED) throw new Error('not all sent yet');
@@ -254,7 +272,7 @@ describe('picking the whole question and then acting on it', () => {
 		pickOne();
 		await pickTheWholeQuery();
 
-		barButton('Add to favorites').click();
+		await favorite();
 		await vi.waitFor(() => {
 			flushSync();
 			if (asked.favorited.flat().length < MOST_SELECTED) throw new Error('not all sent yet');
@@ -273,7 +291,7 @@ describe('picking the whole question and then acting on it', () => {
 		await grid();
 		pickOne();
 
-		barButton('Add to favorites').click();
+		await favorite();
 		await settle();
 
 		expect(asked.favorited.flat()).toEqual(['a0']);

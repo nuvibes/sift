@@ -348,11 +348,14 @@ HIDDEN_SITES = (
 )
 
 
-def plain_total(stored: str, name: str, kind: str, table: str, hidden: str, state: str) -> str:
+def plain_total(
+    stored: str, name: str, kind: str, table: str, hidden: str, state: str, adjust: str = ""
+) -> str:
     """The unfiltered wall with its total read off `viewer_wall_totals`: the form for a wall that
-    nothing narrows (no filter, no typed word, no id), whose rows are exactly the counted ones."""
+    nothing narrows (no filter, no typed word, no id), whose rows are exactly the counted ones,
+    `adjust` added for any the wall keeps or drops beside the count."""
     total = _STORED_TOTAL.format(table=table, kind=kind, hidden=hidden, state=state)
-    return _one_seam(stored, name, _WINDOW_TOTAL, total)
+    return _one_seam(stored, name, _WINDOW_TOTAL, f"({total}{adjust})" if adjust else total)
 
 
 def plain_order(params: dict[str, object], *scoping: str) -> str | None:

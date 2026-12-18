@@ -130,9 +130,14 @@ def decide(
     """
     # 1. A face group somebody has already named accounts for this folder. It writes a whole
     # subtree, so never for a folder holding somebody else's own folder, nor one whose own name says
-    # whose it is.
+    # whose it is, nor one whose own name is somebody else's, known here or not.
     already_named = None if by_name_only else dominant(faces.named, with_faces=faces.with_faces)
-    if already_named is not None and not set(owned_inside) - {already_named}:
+    named_otherwise = bool(reading.name) and not rejected and already_named not in named_by
+    if (
+        already_named is not None
+        and not named_otherwise
+        and not set(owned_inside) - {already_named}
+    ):
         return Verdict(
             action=Action.ATTRIBUTE, evidence=Evidence.NAMED_GROUP, person_id=already_named
         )

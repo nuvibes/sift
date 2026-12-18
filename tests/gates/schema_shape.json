@@ -15,7 +15,7 @@
     "importing": 1,
     "user_state": 9,
     "music": 6,
-    "visibility": 29,
+    "visibility": 30,
     "player": 7,
     "theater": 8,
     "ledger": 8,
@@ -3621,6 +3621,8 @@
     "default_cover_collection_unfiled": "collection_items",
     "default_cover_copy_arrived": "asset_locations",
     "default_cover_copy_back": "asset_locations",
+    "default_cover_copy_gone": "asset_locations",
+    "default_cover_copy_lost": "asset_locations",
     "default_cover_hidden_gone": "viewer_assets",
     "default_cover_hidden_moved": "viewer_assets",
     "default_cover_hidden_new": "viewer_assets",
@@ -3878,6 +3880,7 @@
     "vis_collection_user_state_delete": "collection_user_state",
     "vis_collection_user_state_insert": "collection_user_state",
     "vis_collection_user_state_update": "collection_user_state",
+    "vis_collections_emptied_first": "collections",
     "vis_face_tracks_delete": "face_tracks",
     "vis_face_tracks_delete_before": "face_tracks",
     "vis_face_tracks_insert": "face_tracks",
@@ -3969,6 +3972,7 @@
     "vis_usernames_site_before": "usernames",
     "vis_users_insert": "users",
     "vis_users_role": "users",
+    "vis_users_shelves_emptied_first": "users",
     "vis_viewer_entity_counts_emptied": "viewer_entity_counts",
     "vis_viewer_pair_counts_emptied": "viewer_pair_counts",
     "vis_wall_totals_delete": "viewer_entity_counts",
@@ -4105,7 +4109,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "478c27829d443072b8bc20fd24d6211de9c7fe84767572ff77c815fc4787126a"
+        "digest": "96384c85e68c2788fccb2abcdc11c3b4bd1fb05bbbc5fbe70769517fdae26d09"
       }
     ]
   }

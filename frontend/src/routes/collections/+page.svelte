@@ -368,7 +368,9 @@
 				coverAtMs={collection.cover_at_ms}
 				coverFrame={collection.cover_frame}
 				art={collection.art}
-				detail={filesSized(collection.item_count, sizeOf(collection))}
+				detail={collection.guest_owner
+					? `${collection.guest_owner}: ${filesSized(collection.item_count, sizeOf(collection))}`
+					: filesSized(collection.item_count, sizeOf(collection))}
 				shared={collection.shared}
 				restricted={collection.restricted}
 				hidden={collection.vault}
@@ -394,6 +396,9 @@
 						verbs={menuVerbs(
 							entityVerbs({
 								isAdmin: session.isAdmin,
+								editable: targetIds(collection.id).every(
+									(id) => shown.find((one) => one.id === id)?.editable === true
+								),
 								count: targetIds(collection.id).length,
 								showingHidden: verbs.allHidden(targetIds(collection.id)),
 								pinned: verbs.allPinned(targetIds(collection.id)),
@@ -420,6 +425,7 @@
 			pinned={verbs.allPinned(pickedIds)}
 			favorite={verbs.allFavorite(pickedIds)}
 			rating={verbs.sharedRating(pickedIds)}
+			editable={pickedIds.every((id) => shown.find((one) => one.id === id)?.editable === true)}
 			handlers={verbs.handlers}
 		/>
 	{/snippet}

@@ -47,6 +47,12 @@ class InertGrant(SharingError):
 
 _USER_ROLE = "SELECT role FROM users WHERE id = ?"
 
+#: A collection a guest made for themselves: nobody else's to be given, so no grant names one.
+_GUEST_SHELF = (
+    "SELECT 1 FROM collections c JOIN users u ON u.id = c.owner_id"
+    " WHERE c.id = ? AND u.role <> 'admin'"
+)
+
 _WORDS: dict[ObjectType, str] = {
     ObjectType.ITEM: "file",
     ObjectType.FOLDER: "folder",
@@ -143,6 +149,10 @@ class SharingService:
         """Make one grant, replacing the opposite effect, and hand back the whole panel."""
         await self._require_guest(subject_user_id)
         await self._require_object(object_type, object_id)
+        if object_type is ObjectType.COLLECTION and (
+            await self._db.fetch_one(_GUEST_SHELF, (object_id,)) is not None
+        ):
+            raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
         made = await self._recording(viewer, "shared", object_type, object_id, subject_user_id)
         await self._db.execute(visibility_settled.MAY_DEFER)

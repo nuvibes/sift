@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
 from sift.kernel.access import visibility_tables as vt
+from sift.kernel.access.filter_parts import guest_shelf
 
 if TYPE_CHECKING:
     from sift.kernel.access.visibility import Counted, _Recompute
@@ -34,6 +35,28 @@ _HAS: tuple[tuple[str, str, tuple[tuple[str, ...], ...]], ...] = (
     ("collections", "collection_items", (("collection_id", "asset_id"),)),
     ("photo_sets", "photo_set_items", (("photo_set_id", "asset_id"),)),
     ("songs", "song_files", (("asset_id",),)),
+)
+
+#: The memberships a Has row leaves out: a guest's own collection, which the library's counts
+#: never include, as `collections:any` reads it.
+_COUNTED_ONLY = {"collections": " WHERE NOT " + guest_shelf("hm.collection_id")}
+
+#: A guest's own collection is emptied before its row or its guest goes: the Has row above reads
+#: whose it is, and a cascade has deleted both by the time the memberships go.
+SHELVES_EMPTIED_FIRST: tuple[tuple[str, str, str], ...] = (
+    (
+        "vis_collections_emptied_first",
+        "collections",
+        "CREATE TRIGGER IF NOT EXISTS vis_collections_emptied_first BEFORE DELETE ON collections"
+        " BEGIN DELETE FROM collection_items WHERE collection_id = OLD.id; END",
+    ),
+    (
+        "vis_users_shelves_emptied_first",
+        "users",
+        "CREATE TRIGGER IF NOT EXISTS vis_users_shelves_emptied_first BEFORE DELETE ON users"
+        " BEGIN DELETE FROM collection_items"
+        " WHERE collection_id IN (SELECT id FROM collections WHERE owner_id = OLD.id); END",
+    ),
 )
 
 _EVERY_USER_IN_FOLDER = (
@@ -91,7 +114,11 @@ def kinds() -> tuple[Counted, ...]:
         *(
             Counted(
                 "has_" + dimension,
-                "(SELECT hm.asset_id, 'any' AS present FROM " + table + " hm)",  # noqa: S608
+                "(SELECT hm.asset_id, 'any' AS present FROM "  # noqa: S608
+                + table
+                + " hm"
+                + _COUNTED_ONLY.get(dimension, "")
+                + ")",
                 "present",
                 table,
                 keys=keys,
