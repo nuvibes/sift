@@ -55,9 +55,11 @@ CARD_LEVELS = (1, 2, 3, 4, 6, 8)
 #: The least one reading of a width lasts: a few previews each, so a batch's ends are a small part.
 CARD_READING_SECONDS = 6.0
 
-#: A batch of previews lasts about this long on any card: each preview is cut from as many of its
+#: A pass of previews lasts about this long on any card: each preview is cut from as many of its
 #: pieces (`sampling.preview_segments`) as this card builds in it, between `CARD_FEWEST_PIECES` and
-#: the whole preview, so a slow card reads in as few seconds as a fast one. Whole pieces, each its
+#: the whole preview, so a slow card reads in as few seconds as a fast one. A pass builds every
+#: video the same number of times (`_CardRun.work`), so every reading at every width holds the same
+#: work and only how many previews run together differs. Whole pieces, each its
 #: own seeked input as in a real preview, spread across the clip as a preview's are: a frame count cut
 #: at the output would still open every piece's input and decoder, so a short batch would weigh
 #: those openings above the frames, unlike a preview. The first batch takes `CARD_FIRST_PIECES`.
@@ -455,8 +457,15 @@ class _CardRun:
                 return min(whole, CARD_FIRST_PIECES)
             width = max(narrower)
             known = self.piece_seconds[width] * at_once / width
-        wanted = round(CARD_UNIT_SECONDS / known) if known > 0 else whole
+        per_pass = known * self.batches_for(at_once)
+        wanted = round(CARD_UNIT_SECONDS / per_pass) if per_pass > 0 else whole
         return max(min(whole, CARD_FEWEST_PIECES), min(whole, wanted))
+
+    def batches_for(self, at_once: int) -> int:
+        """How many batches of `at_once` build every video the same number of times: the least
+        common multiple of the two, in batches."""
+        count = max(1, len(self.videos))
+        return math.lcm(count, at_once) // at_once
 
     def _videos_for(self, at_once: int) -> list[Video]:
         """The next `at_once` videos in turn, so every one is built from across a run."""
@@ -509,18 +518,28 @@ class _CardRun:
         )
 
     async def work(self, at_once: int) -> tuple[float, float]:
+        """One pass at `at_once`: batches of that many previews, from the first video on, until
+        every video was built the same number of times. Every pass at every width holds the same
+        videos, so a reading differs from another only by how many previews ran together, never by
+        which videos it happened to draw."""
         pieces = self.pieces_for(at_once)
-        level = await self.run(at_once, pieces)
-        self.piece_seconds[at_once] = level.seconds / pieces
-        # Counted in whole previews' worth of pieces, so a reading reads the same on any batch.
-        worth = self.worth(self.last_videos, pieces, level.finished)
-        level = replace(level, finished_worth=worth)
-        self.runs.setdefault(at_once, []).append(level)
-        if level.finished < at_once:
-            raise choosing.Unfit(PREVIEWS_FAILED)
-        if not level.responsive:
-            raise choosing.Unfit(FELL_BEHIND)
-        return worth, level.seconds
+        batches = self.batches_for(at_once)
+        self.turn = 0
+        worth = seconds = 0.0
+        for _ in range(batches):
+            level = await self.run(at_once, pieces)
+            # Counted in whole previews' worth of pieces, so a reading reads the same on any batch.
+            share = self.worth(self.last_videos, pieces, level.finished)
+            level = replace(level, finished_worth=share)
+            self.runs.setdefault(at_once, []).append(level)
+            if level.finished < at_once:
+                raise choosing.Unfit(PREVIEWS_FAILED)
+            if not level.responsive:
+                raise choosing.Unfit(FELL_BEHIND)
+            worth += share
+            seconds += level.seconds
+        self.piece_seconds[at_once] = seconds / pieces / batches
+        return worth, seconds
 
 
 def _card_level(figure: choosing.Figure, runs: Sequence[CardLevel]) -> CardLevel:

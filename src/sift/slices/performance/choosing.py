@@ -38,6 +38,10 @@ NONE_FIT = "none_fit"
 TIE = "tie"
 """The candidates still standing read within `NEAR_LEADER` of each other, so which one runs
 decides nothing worth more readings: the smallest of them, or the kept one."""
+SMALLER = "smaller"
+"""The smaller wins: a candidate read once sat within the spread of the one proven, or a smaller
+one read within `NEAR_LEADER` of the best and nothing was proven better than it. More at the same
+time costs for nothing, so the smaller one runs."""
 
 #: A candidate the leader beats by more than this, past the spread of both, has clearly lost and is
 #: not read again.
@@ -130,6 +134,8 @@ class Choice:
     warmups: int = 0
     standing: tuple[int, ...] = ()
     """The fit candidates no other was proven to beat: where the choice could still be."""
+    leaning: int | None = None
+    """Where nothing is sure, what the smaller-wins rule picks from every candidate read (`lean`)."""
 
     @property
     def sure(self) -> bool:
@@ -155,6 +161,8 @@ class Choice:
             own = self.figure(held)
             if own is None or not own.readings or own.middle >= floor:
                 return held, False
+        if self.leaning is not None:
+            return self.leaning, False
         near = next(
             one
             for one in sorted(read, key=lambda one: one.candidate)
@@ -257,6 +265,77 @@ def tied(figures: Sequence[Figure], *, least_readings: int, kept: int | None = N
     if kept is not None and any(one.candidate == kept for one in fit):
         return kept
     return fit[0].candidate
+
+
+def _beats_once(larger: Figure, value: float, *, worth: float) -> bool:
+    """Whether `larger`, read repeatedly, beats a candidate read once at `value`: that reading
+    under its spread, and the gain worth having."""
+    return math.isfinite(larger.half) and value < larger.low and larger.middle > value * (1 + worth)
+
+
+def lean(figures: Sequence[Figure], once: Mapping[int, float], *, worth: float) -> int | None:
+    """The smaller-wins answer from every candidate read, repeatedly (`figures`) or once (`once`):
+    the smallest whose reading is within `NEAR_LEADER` of the best repeated one and that no
+    repeated candidate beats past the spread. Which candidates happened to be read again changes
+    nothing but how sure it is. None where nothing was read."""
+    read = [one for one in figures if one.unfit is None and one.readings]
+    if not read and not once:
+        return None
+    best = max((one.middle for one in read), default=max(once.values(), default=0.0))
+    floor = (1 - NEAR_LEADER) * best
+    options: list[tuple[int, float, Figure | None]] = [
+        (one.candidate, one.middle, one) for one in read
+    ]
+    options += [(candidate, value, None) for candidate, value in once.items()]
+    for candidate, value, own in sorted(options, key=lambda option: option[0]):
+        if value < floor:
+            continue
+        beaten = any(
+            beats(other, own, worth=worth)
+            if own is not None
+            else _beats_once(other, value, worth=worth)
+            for other in read
+            if other.candidate != candidate
+        )
+        if not beaten:
+            return candidate
+    return max(read, key=lambda one: one.middle).candidate if read else None
+
+
+def verdict(
+    figures: Sequence[Figure],
+    once: Mapping[int, float],
+    *,
+    least_readings: int,
+    worth: float,
+    tolerance: float,
+    kept: int | None = None,
+) -> tuple[int | None, str, int | None]:
+    """The choice the figures prove, with the candidates read only once (`once`) held to the same
+    rule: none may sit within the spread of the choice unless the smaller wins it. With why, and
+    the smaller-wins answer (`lean`) for where nothing is sure."""
+    chosen, why = decide(
+        figures, least_readings=least_readings, worth=worth, tolerance=tolerance, kept=kept
+    )
+    if chosen is None and why == TOO_CLOSE:
+        even = tied(figures, least_readings=least_readings, kept=kept)
+        if even is not None:
+            chosen, why = even, TIE
+    leaning = lean(figures, once, worth=worth)
+    if chosen is None or why == KEPT:
+        return chosen, why, leaning if chosen is None else chosen
+    own = next(one for one in figures if one.candidate == chosen)
+    if leaning is not None and leaning < chosen:
+        return leaning, SMALLER, leaning
+    for candidate, value in once.items():
+        # A larger one read once above the spread may be better; a smaller one within it may do
+        # as well: neither is proven, so nothing is sure.
+        larger_above = candidate > chosen and value > max(own.high, own.middle * (1 + worth))
+        if larger_above or (candidate < chosen and value >= own.low):
+            return None, TOO_CLOSE, leaning
+        if candidate > chosen and own.low <= value:
+            why = SMALLER
+    return chosen, why, chosen
 
 
 def decide(
@@ -575,27 +654,35 @@ class _Choosing:
         ]
         return [one for one in fit if one in self.focus] if self.focus else fit
 
-    def decided(self) -> tuple[int | None, str]:
+    def once(self) -> dict[int, float]:
+        """The climb's single readings of the fit candidates not read again since."""
+        live = self.live()
+        fit = [one for one in self.ordered if one not in self.taking.unfit]
+        return {
+            one: value
+            for one, value in self.climbed.items()
+            if one in fit and one not in live and one not in self.lost
+        }
+
+    def decided(self) -> tuple[int | None, str, int | None]:
+        """The choice, why, and the smaller-wins answer for where nothing is sure."""
         if not self.live():
-            return None, NONE_FIT
+            return None, NONE_FIT, None
         figures = self.taking.figures(self.live())
         if far_apart(figures):
-            return max(figures, key=lambda one: one.middle).candidate, CLEAR
+            best = max(figures, key=lambda one: one.middle).candidate
+            return best, CLEAR, best
         if len(figures) == 1 and self.lost and len(figures[0].readings) >= self.min_rounds:
             # Every other candidate clearly lost to this one.
-            return figures[0].candidate, CLEAR
-        chosen, why = decide(
+            return figures[0].candidate, CLEAR, figures[0].candidate
+        return verdict(
             figures,
+            self.once(),
             least_readings=self.min_rounds,
             worth=self.worth,
             tolerance=self.tolerance,
             kept=self.kept,
         )
-        if chosen is None and why == TOO_CLOSE:
-            even = tied(figures, least_readings=self.min_rounds, kept=self.kept)
-            if even is not None:
-                return even, TIE
-        return chosen, why
 
     def _climbing(self, rounds: int) -> bool:
         return self.climb is not None and rounds == 0 and not self.earlier
@@ -622,14 +709,18 @@ class _Choosing:
             # Only the best of the climb and its neighbours from here on.
             read = sorted(this)
             best = read.index(max(read, key=lambda at: this[at]))
-            self.focus[:] = read[max(0, best - 1) : best + 2][: self.near]
+            focus = read[max(0, best - 1) : best + 2][: self.near]
+            # And the smallest that read near the best, so the smaller-wins rule has its readings.
+            floor = (1 - NEAR_LEADER) * this[read[best]]
+            near = next(at for at in read if this[at] >= floor)
+            self.focus[:] = sorted({near, *focus})
             self.climbed.update(this)
         return out
 
     def result(self, rounds: int, started: float, warmups: int) -> Choice:
         """The choice the readings make, with every candidate's figure."""
         taking = self.taking
-        chosen, why = self.decided()
+        chosen, why, leaning = self.decided()
         if chosen is None and why == OUT_OF_TIME and taking.busy_last:
             why = BUSY
         figures = tuple(
@@ -649,6 +740,7 @@ class _Choosing:
             seconds=taking.clock() - started,
             warmups=warmups + taking.dropped,
             standing=standing(taking.figures(self.live()), worth=self.worth) if self.live() else (),
+            leaning=leaning,
         )
 
 

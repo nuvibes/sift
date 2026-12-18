@@ -568,7 +568,7 @@ async def test_a_kept_size_never_compared_stays_where_nothing_was_proven() -> No
         2,
     }
     assert choice.settled(8, kept=True) == (8, False)
-    assert choice.settled(8) == (2, False), "a default, not kept: the best reading of a flat card"
+    assert choice.settled(8) == (1, False), "a default, not kept: on a flat card the smaller wins"
 
 
 async def test_a_card_cold_after_the_processors_turn_is_timed_warm(database: Database) -> None:

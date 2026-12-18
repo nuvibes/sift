@@ -104,6 +104,12 @@ def how_sure(
                 f"and the numbers still in the running did the same work within {margin}%, so the "
                 f"smallest of them runs."
             )
+        if why == choosing.SMALLER:
+            return (
+                f" Sift is sure of this: each number was read {rounds} times in turn{between}, and "
+                f"no larger number did better by more than the readings spread, so the smaller "
+                f"one runs: more at the same time would cost more for nothing."
+            )
         return (
             f" Sift is sure of this: each number was read {rounds} times in turn{between}, and "
             f"nothing wider did better by more than the readings spread."

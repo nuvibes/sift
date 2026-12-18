@@ -4,6 +4,7 @@ ladder and its stops, a width whose encodes fail, and the previews it advises.""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -305,6 +306,31 @@ def test_a_batch_is_sized_from_its_width_s_last_batch_or_a_narrower_one_s() -> N
     assert run.pieces_for(2) == max(me.CARD_FEWEST_PIECES, 4)
     run.piece_seconds[2] = 10.0
     assert run.pieces_for(2) == me.CARD_FEWEST_PIECES, "never fewer than the fewest"
+
+
+@pytest.mark.parametrize("at_once", [1, 2, 3, 4, 6, 8])
+async def test_every_pass_at_every_width_builds_the_same_videos(
+    tmp_path: Path, at_once: int
+) -> None:
+    """The cause of the card's wide spreads: a reading drew whichever videos came next, so a narrow
+    width read a different few each time. Now a pass builds every video the same number of times,
+    from the first, at every width."""
+    built: list[Path] = []
+
+    async def encode(**kwargs: Any) -> bool:
+        built.append(kwargs["source"])
+        return True
+
+    videos = tuple(me.Video(tmp_path / f"{n}.mkv", 30_000) for n in range(8))
+    run = me._CardRun(encode, lambda: 0.0, lambda: 0.0, lambda: 0, Quiet, lambda: 0.0, videos)
+    for left_at in (0, 5):
+        # Where a pass cut short by a failure left the turn: the next still starts from the first.
+        built.clear()
+        run.turn = left_at
+        await run.work(at_once)
+        counts = {video.path: built.count(video.path) for video in videos}
+        assert len(set(counts.values())) == 1 and built[0] == videos[0].path
+        assert len(built) == math.lcm(8, at_once)
 
 
 async def test_the_previews_are_built_from_the_library_s_videos_in_turn(tmp_path: Path) -> None:
