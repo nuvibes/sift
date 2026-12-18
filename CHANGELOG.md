@@ -190,7 +190,7 @@ version's section, dated, when that version is published.
 
 - `2660ea8de` **A folder named for one person is no longer filed under somebody else because their
   faces were matched in it.** The folder's own name decides, or Sift asks.
-- `pending` **Names given that way earlier can be taken back with one console step.** Close Sift,
+- `a8b07b281` **Names given that way earlier can be taken back with one console step.** Close Sift,
   run `python -m sift.wiring.folder_names` to see what it would remove, then run it again with
   `--apply`. It refuses a library that Sift has open. A name stays where that person's face is on
   the file or in its archive. Each folder gets one History line with an Undo.
