@@ -206,7 +206,7 @@ async def test_the_report_is_plain_text_a_person_can_paste(ledger: Ledger) -> No
     assert "Machine: a box" in text
     assert "Settings: jobs together 8, network share reads 2" in text
     assert "1 image (3 MB)" in text and "1 video (2.0 GB)" in text
-    assert "Jobs: 2 done, 0 failed" in text
+    assert "Tasks: 2 done, 0 failed" in text
     assert "probe.fingerprint: 4 s over 1, 4.00 s each" in text
 
 
@@ -1014,7 +1014,7 @@ async def test_a_runs_report_says_what_its_failed_jobs_ended_with(ledger: Ledger
     (run,) = await ledger.recent(limit=1)
     said = report_text(run).splitlines()
 
-    assert said[said.index("Jobs: 0 done, 4 failed") + 1 :][:2] == [
+    assert said[said.index("Tasks: 0 done, 4 failed") + 1 :][:2] == [
         "Why 2 failed: A file it needed wasn't there. It may have been moved or deleted, or its"
         " drive isn't connected.",
         "Why 1 failed: A folder stopped answering partway through the scan. Scan it again once"
@@ -1051,7 +1051,7 @@ async def test_a_done_scan_that_left_a_folder_unread_says_so_in_its_report(
     (record,) = await ledger.recent(limit=1)
     said = report_text(record).splitlines()
 
-    assert said[said.index("Jobs: 2 done, 0 failed") + 1 :][:2] == [
+    assert said[said.index("Tasks: 2 done, 0 failed") + 1 :][:2] == [
         f"Ended with: {unread}",
         "Pace: 2.0 jobs/min",
     ]

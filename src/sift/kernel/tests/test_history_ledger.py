@@ -186,7 +186,7 @@ async def test_an_edit_past_three_fields_counts_them_and_lists_every_one_under_t
         "title",
         "details",
         "release date",
-        "site code",
+        "Site code",
         "notes",
     ]
     assert {one.kind for one in group.links} == {"field"}

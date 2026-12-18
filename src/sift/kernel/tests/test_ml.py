@@ -127,9 +127,9 @@ def test_asking_for_a_card_this_machine_does_not_have_fails_loudly() -> None:
 
     message = str(failure.value)
     assert "NVIDIA" in message
-    assert "driver has to be installed and working" in message
+    assert "install its driver and check that it works" in message
     # The other half's answer must not appear here, or the two failures read as one.
-    assert "processor-only version" not in message
+    assert "Sift can fetch it" not in message
 
 
 def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
@@ -331,7 +331,7 @@ async def test_a_file_that_is_not_the_model_described_is_refused(
     wrong = tmp_path / "wrong.onnx"
     wrong.write_bytes(b"something else entirely")
 
-    with pytest.raises(WeightError, match=r"not the .* model"):
+    with pytest.raises(WeightError, match=r"isn't the .* model"):
         await store.install_from_file(weight, wrong)
 
     assert store.installed(weight) is False
@@ -365,7 +365,7 @@ async def test_an_archive_without_the_named_model_in_it_is_refused(
         bundle.writestr("something-else.onnx", b"nope")
     weight = make_weight(b"the model inside", member="wanted.onnx")
 
-    with pytest.raises(WeightError, match="does not contain"):
+    with pytest.raises(WeightError, match="doesn't contain"):
         await store.install_from_file(weight, archive)
 
 
@@ -388,7 +388,7 @@ async def test_a_file_named_as_an_archive_that_is_not_one_is_copied_whole(
 
 
 def test_a_model_that_has_not_been_installed_is_reported_as_such(store: WeightStore) -> None:
-    with pytest.raises(WeightError, match="not been installed"):
+    with pytest.raises(WeightError, match="hasn't been installed"):
         store.verify(make_weight(b"payload"))
 
 
@@ -405,7 +405,7 @@ async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
 
     store.path_of(weight).write_bytes(payload[:-20])
 
-    with pytest.raises(WeightError, match="not the one Sift expects"):
+    with pytest.raises(WeightError, match="isn't the one Sift expects"):
         store.verify(weight)
 
 
@@ -631,7 +631,7 @@ async def test_a_model_is_verified_before_it_is_loaded_and_loaded_only_once(
 
 def test_a_model_cannot_be_loaded_before_it_has_been_obtained(store: WeightStore) -> None:
     """No model ships with Sift, so this is the ordinary state of a fresh install."""
-    with pytest.raises(WeightError, match="not been installed"):
+    with pytest.raises(WeightError, match="hasn't been installed"):
         Runner(store, machine()).load(make_weight(b"payload"))
 
 
@@ -719,9 +719,7 @@ async def test_a_card_that_cannot_open_a_model_is_named_and_the_processor_is_not
     monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [CUDA, CPU])
     weight = await _installed(tmp_path, store)
 
-    with pytest.raises(
-        DeviceUnavailable, match=r"could not open a model .*driver version"
-    ) as named:
+    with pytest.raises(DeviceUnavailable, match=r"couldn't open a model .*driver version") as named:
         Runner(store, machine(cuda=True), device="nvidia").load(weight)
     assert isinstance(named.value.__cause__, RuntimeError)
 
@@ -1200,7 +1198,7 @@ def test_automatic_is_never_refused_and_never_imports_the_runtime() -> None:
 
 
 def test_an_amd_card_missing_from_the_machine_fails_loudly() -> None:
-    with pytest.raises(DeviceUnavailable, match="an AMD GPU, and none is visible"):
+    with pytest.raises(DeviceUnavailable, match="an AMD GPU, and Sift can't see one"):
         resolve_provider("amd", amd_machine(card=None), [DML, CPU])
 
 

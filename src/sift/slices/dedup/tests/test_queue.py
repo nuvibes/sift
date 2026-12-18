@@ -244,7 +244,7 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
         "one.jpg and two.png are different",
         "two.png and one.jpg are different",
     }
-    assert "will not be raised again" in written[0].detail
+    assert "won't be raised again" in written[0].detail
 
 
 async def test_undoing_a_dismissal_puts_the_whole_group_back_in_the_queue(
@@ -335,7 +335,7 @@ async def test_undo_refuses_a_decision_that_deleted_a_file(
     called = {first: "one.jpg", second: "two.png"}
     kept, gone = group.ids[0], group.ids[1]
     assert written[0].title == f"Kept {called[kept]}, deleted {called[gone]}"
-    assert "cannot be undone" in written[0].detail
+    assert "can't be undone" in written[0].detail
     assert await panel.reverse(admin, written[0].id, written[0].payload) is False
 
 
@@ -636,7 +636,7 @@ async def test_letting_a_copy_go_is_written_into_the_record(
     (written,) = (await recorded.recent(limit=10, offset=0))[0]
     assert written.queue == RECLAIM_QUEUE
     assert doomed.rel_path in written.detail
-    assert "cannot be undone" in written.detail
+    assert "can't be undone" in written.detail
     assert "1 other place" in written.detail
 
 

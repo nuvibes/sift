@@ -106,7 +106,7 @@ def test_a_checkout_with_no_client_says_so_and_does_not_look_like_a_refusal(
     response = http.get("/browse")
 
     assert response.status_code == 503, "an unbuilt client must not answer like a refusal"
-    assert "not built" in response.text
+    assert "isn't built" in response.text
     assert "/api" in response.text  # and it says where the working half is
 
 

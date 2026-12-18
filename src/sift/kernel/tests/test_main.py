@@ -397,7 +397,7 @@ def test_an_address_that_is_only_the_word_api_inside_something_else_is_a_page(
     assert answer.status_code != 404
     assert answer.headers["content-type"].split(";")[0] in ("text/html", "application/json")
     if answer.headers["content-type"].startswith("application/json"):
-        assert "not built" in answer.json()["detail"]
+        assert "isn't built" in answer.json()["detail"]
 
 
 def test_a_checkout_with_no_client_says_so_rather_than_refusing(
@@ -411,7 +411,7 @@ def test_a_checkout_with_no_client_says_so_rather_than_refusing(
     answer = client.get("/browse")
 
     assert answer.status_code == 503
-    assert "not built" in answer.json()["detail"]
+    assert "isn't built" in answer.json()["detail"]
     assert "/api" in answer.json()["detail"]
 
 

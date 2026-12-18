@@ -6,7 +6,8 @@ import type { Searchable } from './search';
 export const COPY = {
 	lede: 'How long you stay signed in, what Hidden hides, and when Sift locks.',
 	hidden: {
-		help: 'Keep files out of your lists, counts and search until you enter your PIN, without moving or encrypting them.',
+		/* Always drawn, never folded: Hidden hides, it does not encrypt. */
+		help: "Hidden files aren't encrypted or moved, only kept out of your lists, counts and search until you enter your PIN.",
 		more: 'Hidden guards against someone looking at your screen, not against other users.'
 	},
 	siftLock: {

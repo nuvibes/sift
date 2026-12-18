@@ -271,7 +271,7 @@ def test_a_box_counts_a_filing_whose_site_is_gone_and_lists_only_what_has_a_page
 
     said = _by_the_box(box, [named, filed])
 
-    assert said.pieces == say.recognized("StashDB", None, [say.people(1), "the site"])
+    assert said.pieces == say.recognized("StashDB", None, [say.people(1), "the Site"])
     assert [(group.kind, [one.id for one in group.links]) for group in said.detail] == [
         ("person", [PERSON])
     ]

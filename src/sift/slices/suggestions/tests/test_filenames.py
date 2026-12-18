@@ -670,7 +670,7 @@ class TestFilingFromANumberAlone:
         assert await recording.file_from_filenames() == 1
         rows = await temp_db.fetch_all(_RECEIPTS)
         assert [str(row["title"]) for row in rows] == [
-            "Filed under orla_fennimore on Instagram from the file's name"
+            "Sift filed it under orla_fennimore on Instagram from the file's name"
         ]
 
     async def test_two_numbers_on_one_site_are_not_one_disputed_handle(
@@ -758,7 +758,7 @@ class TestTheRecordAndTakingItBack:
         # Nobody decided it, and the column says so rather than naming whoever was signed in.
         assert [row["user_id"] for row in rows] == [None] * 4
         assert {str(row["title"]) for row in rows} == {
-            "Filed under orla_fennimore on Instagram from the file's name"
+            "Sift filed it under orla_fennimore on Instagram from the file's name"
         }
         # Each names ONE file, and between them they name all four: a receipt that named its own
         # file plus somebody else's would undo two files from one press.

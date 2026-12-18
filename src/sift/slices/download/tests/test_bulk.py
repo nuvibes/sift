@@ -177,7 +177,7 @@ async def test_a_listing_tool_that_will_not_run_still_answers_with_a_sentence(
     monkeypatch.setattr(subproc, "run", will_not_run)
     with pytest.raises(bulk.BulkRefused) as refusal:
         await bulk.find_items(_PLAYLIST)
-    assert "could not ask" in str(refusal.value)
+    assert "couldn't ask" in str(refusal.value)
 
 
 async def test_a_listing_the_proxy_refused_says_so_and_not_that_the_site_refused(

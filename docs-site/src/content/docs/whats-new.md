@@ -179,7 +179,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Library and scanning**
 
-- `pending` **A folder that is still being scanned says so.** Its folders show in Settings as
+- `20135b30f` **A folder that is still being scanned says so.** Its folders show in Settings as
   they're found, instead of "No folders inside this one."
 - `2bc16c2ae` **Folders that looked empty show their files again.** A scan that couldn't read a
   folder on a network share could lose track of its files.
@@ -192,7 +192,7 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **People and faces**
 
-- `pending` **People and tags under Show each in App History ask for a picture only when they have
+- `20135b30f` **People and tags under Show each in App History ask for a picture only when they have
   one.** Each one without a cover used to add an error to the console. A person deleted since is
   struck through, as a deleted file is.
 - `2660ea8de` **A folder named for one person is no longer filed under somebody else because their
@@ -229,18 +229,18 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Tasks and the Sift app**
 
-- `pending` **Settings menus explain each choice under its name.** How Hidden hides files, Video
+- `20135b30f` **Settings menus explain each choice under its name.** How Hidden hides files, Video
   quality, the Faces choices, the stash-box rules and others say what each choice does, and the
   settings pages of the docs say the same.
-- `pending` **Enter saves in every one-line box that has a button to press.** It never answers a
+- `20135b30f` **Enter saves in every one-line box that has a button to press.** It never answers a
   question about deleting something.
-- `pending` **The Status column on Tasks and Activity stays inside its column**, on a wide window,
+- `20135b30f` **The Status column on Tasks and Activity stays inside its column**, on a wide window,
   a narrow one and a phone.
-- `pending` **A task you paused part by part says Paused.** It used to say it was waiting for Scan,
+- `20135b30f` **A task you paused part by part says Paused.** It used to say it was waiting for Scan,
   Generate and Fingerprint.
-- `pending` **Time left no longer counts paused tasks.** A paused task made other tasks' time left
+- `20135b30f` **Time left no longer counts paused tasks.** A paused task made other tasks' time left
   look days longer.
-- `pending` **Generate on Tasks counts files, not pictures.** A video waiting for its preview and
+- `20135b30f` **Generate on Tasks counts files, not pictures.** A video waiting for its preview and
   its strip used to count as two files.
 - `40a13d27d` **Pause all tasks survives a restart.** It lasts until you press Resume.
 - `2bc16c2ae` **Identify picks up files that arrive while it runs.**
@@ -263,9 +263,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 **Security and guests**
 
-- `pending` **A guest's first page opens.** It could fail while their counts were being refreshed.
-- `pending` **A guest's screens no longer ask for what only an admin may see.**
-- `pending` **A guest who reaches a Collection limit is told which one**, when making a Collection
+- `20135b30f` **A guest's first page opens.** It could fail while their counts were being refreshed.
+- `20135b30f` **A guest's screens no longer ask for what only an admin may see.**
+- `20135b30f` **A guest who reaches a Collection limit is told which one**, when making a Collection
   or adding files to one.
 - `a2b1c36cb` **Guests no longer see private details.** Folder locations, admin notes, and names
   from files you didn't share stay hidden.

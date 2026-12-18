@@ -148,7 +148,7 @@ def test_a_file_nobody_has_read_is_answered_as_unread_and_the_read_is_queued(
     plan = _plan(client, asset_id, NO_MATROSKA)
 
     assert plan["route"] == "unread"
-    assert "not read" in str(plan["reason"])
+    assert "hasn't read" in str(plan["reason"])
     assert plan["qualities"] == []
     assert _reads_queued_for(client, asset_id) == 1
 
@@ -229,7 +229,7 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     plan = _plan(client, asset_id, NO_MATROSKA)
 
     assert plan["route"] == "unread"
-    assert "could not read this file" in str(plan["reason"])
+    assert "couldn't read this file" in str(plan["reason"])
     assert _reads_queued_for(client, asset_id) == 0
 
 

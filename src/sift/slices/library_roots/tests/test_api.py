@@ -1310,7 +1310,7 @@ def test_deleting_a_quarantined_file_is_written_into_the_record(client: TestClie
     (written,) = _decided(client)
     assert written["queue"] == "quarantine"
     assert "abc-moved.bin" in written["detail"]
-    assert "cannot be undone" in written["detail"]
+    assert "can't be undone" in written["detail"]
 
 
 def test_a_delete_that_found_nothing_writes_no_record(client: TestClient) -> None:

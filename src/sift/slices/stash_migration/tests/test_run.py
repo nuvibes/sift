@@ -634,7 +634,7 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
     assert said.endswith("The list is below.")
     assert (
         " 1 file and 1 picture this library doesn't have yet wait, with 1 marker, 1 Person,"
-        " 1 Site and 1 Tag on them. Each comes across on its own once its file is in Sift."
+        " 1 Site and 1 Tag on them. Sift brings each across once its file is in Sift."
     ) in said
     # The screen's list: every waiting scene by name and by Stash's path, with what waits on it.
     assert read["waiting"] == 2 and page["total"] == 2 and len(page["rows"]) == 1

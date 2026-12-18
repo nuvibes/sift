@@ -142,7 +142,7 @@ def test_a_machine_with_no_card_is_refused_the_download(client: TestClient) -> N
     answer = _as(client, "admin").post("/api/performance/accelerator")
 
     assert answer.status_code == 409
-    assert "can't see a graphics card" in answer.json()["detail"]
+    assert "can't see a GPU" in answer.json()["detail"]
 
 
 def test_a_download_hands_back_the_job_doing_it(client: TestClient) -> None:
@@ -174,7 +174,7 @@ def test_testing_the_card_says_what_is_wrong_rather_than_only_that_it_failed(
     body = _as(client, "admin").post("/api/performance/accelerator/test").json()
 
     assert body["works"] is False
-    assert "not installed" in body["problem"]
+    assert "isn't installed" in body["problem"]
 
 
 def test_removing_it_when_there_is_nothing_to_remove_is_not_an_error(client: TestClient) -> None:

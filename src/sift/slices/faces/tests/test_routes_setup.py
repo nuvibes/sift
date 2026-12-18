@@ -1026,7 +1026,7 @@ def test_a_path_that_is_not_a_folder_is_refused_in_words(
     )
 
     assert answer.status_code == 400
-    assert "cannot find the folder" in answer.json()["detail"]
+    assert "can't find the folder" in answer.json()["detail"]
 
 
 def test_the_path_door_is_an_admins_and_needs_recognition_on(

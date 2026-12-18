@@ -56,7 +56,7 @@ def test_asking_for_a_card_this_machine_does_not_have_fails_loudly() -> None:
     message = str(failure.value)
     assert "NVIDIA" in message
     # No card: nothing to fetch, so no install is offered.
-    assert "Set the device back to the processor" in message
+    assert "set the device back to CPU" in message
 
 
 def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
@@ -83,7 +83,7 @@ def test_a_model_cannot_be_loaded_before_it_has_been_obtained(
     """No model ships with Sift, so this is the ordinary state of a fresh install."""
     runner = Runner(settings, machine())
 
-    with pytest.raises(WeightError, match="not been installed"):
+    with pytest.raises(WeightError, match="hasn't been installed"):
         runner.load(CATALOG["accurate.detector"])
 
 

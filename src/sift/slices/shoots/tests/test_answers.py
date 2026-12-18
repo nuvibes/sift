@@ -592,7 +592,7 @@ async def test_naming_the_rest_where_every_picture_carries_somebody_says_so(
         service, store = _service(database, index=_Index(()))
         await service.find()
 
-        with pytest.raises(ShootError, match="already carries somebody"):
+        with pytest.raises(ShootError, match="already has a person named"):
             await service.name_the_rest(_VIEWER, await _proposal(store))
     finally:
         await database.close()

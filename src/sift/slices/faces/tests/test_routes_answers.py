@@ -1201,7 +1201,7 @@ def test_a_sweep_is_refused_when_the_device_it_would_run_on_is_not_there(
     answer = client.post("/api/faces/scan")
 
     assert answer.status_code == 409
-    assert "graphics card" in answer.json()["detail"]
+    assert "NVIDIA GPU" in answer.json()["detail"]
 
 
 def test_a_rebuild_is_refused_when_the_device_it_would_run_on_is_not_there(
@@ -1220,7 +1220,7 @@ def test_a_rebuild_is_refused_when_the_device_it_would_run_on_is_not_there(
     answer = client.post("/api/faces/regroup")
 
     assert answer.status_code == 409
-    assert "graphics card" in answer.json()["detail"]
+    assert "NVIDIA GPU" in answer.json()["detail"]
 
 
 # --- the group a face is waiting in ------------------------------------------------------------

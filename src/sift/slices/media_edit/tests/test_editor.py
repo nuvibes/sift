@@ -357,7 +357,7 @@ async def test_a_picture_nobody_has_measured_yet_says_to_come_back(
         original.asset.id, asking(operation=Operation.RESIZE, width=400), viewer=admin
     )
     assert answer.allowed is False
-    assert "not measured" in (answer.reason or "")
+    assert "hasn't measured" in (answer.reason or "")
 
 
 async def test_a_clip_that_runs_past_the_end_is_refused(
@@ -411,7 +411,7 @@ async def test_a_video_nobody_has_measured_yet_says_to_come_back(
         viewer=admin,
     )
     assert answer.allowed is False
-    assert "not measured" in (answer.reason or "")
+    assert "hasn't measured" in (answer.reason or "")
 
 
 # --- what the answer says about what will come out --------------------------------------------------
@@ -1091,7 +1091,7 @@ async def test_a_typed_name_is_used_and_keeps_the_extension_the_copy_really_has(
     ("typed", "complaint"),
     [
         ("holiday/clip", "slash"),
-        ("..", "not a file name"),
+        ("..", "isn't a file name"),
         ("   ", "Give the file a name"),
         # Short enough to be a name on its own and too long once the extension is on it, which
         # is why the whole thing is checked as well as the stem.

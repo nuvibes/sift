@@ -178,7 +178,7 @@ def test_deleting_from_disk_on_a_read_only_root_is_a_conflict_not_a_refusal(
     response = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 
     assert response.status_code == 409
-    assert "not allowed to write" in response.json()["detail"]
+    assert "isn't allowed to write" in response.json()["detail"]
     assert (library / "clip.mp4").exists()
 
 

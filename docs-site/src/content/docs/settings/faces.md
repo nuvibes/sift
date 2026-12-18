@@ -38,9 +38,9 @@ The first rows, with no heading, hold the switch, how thorough Sift is, when it 
 
 ### Recognize faces in your library
 
-Find the faces in your library and group the ones that look alike, so you name a person once.
+Find and group the faces in your library so you name a person once, and faces never leave this device.
 
-Faces never leave this device. Sift ships no face models. When you choose Download the models, Sift downloads the default set, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
+Sift ships no face models. When you choose Download the models, Sift downloads the default set, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
 
 - **Path**: [Settings > Faces > Recognize faces in your library](/settings/faces#faces.enabled)
 - **Default**: Off

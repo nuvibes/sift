@@ -81,7 +81,7 @@ def test_downloads_cannot_be_pointed_at_a_folder_that_is_not_there(client: TestC
     )
 
     assert answer.status_code == 400
-    assert "not there any more" in answer.json()["detail"]
+    assert "isn't there any more" in answer.json()["detail"]
 
 
 def test_downloads_cannot_be_pointed_into_a_folder_sift_cannot_write_in(
@@ -99,7 +99,7 @@ def test_downloads_cannot_be_pointed_into_a_folder_sift_cannot_write_in(
     )
 
     assert answer.status_code == 400
-    assert "not allowed to write" in answer.json()["detail"]
+    assert "isn't allowed to write" in answer.json()["detail"]
 
 
 def test_downloads_cannot_be_pointed_at_a_folder_whose_library_went_in_between(
@@ -126,7 +126,7 @@ def test_downloads_cannot_be_pointed_at_a_folder_whose_library_went_in_between(
     )
 
     assert answer.status_code == 400
-    assert "not there any more" in answer.json()["detail"]
+    assert "isn't there any more" in answer.json()["detail"]
 
 
 def test_downloads_can_be_pointed_at_a_folder_sift_may_write_in(

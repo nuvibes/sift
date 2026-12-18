@@ -377,8 +377,23 @@
 		fitted = `${Math.floor(((room - below) * 9) / 16)}px`;
 	}
 
+	/* Keyed on the deck, not the answer: a reload of the same recap is not a deck opening. The
+	   header's type moves the card's top as it loads, so the fit is taken again once it is in, and
+	   any later fit then agrees with it. */
+	const deck = $derived(recap?.id);
 	$effect(() => {
-		if (recap && list && controls) untrack(fit);
+		if (deck === undefined || !list || !controls) return;
+		untrack(fit);
+		let gone = false;
+		/* Not every document has a font set (a test's does not). */
+		if ('fonts' in document) {
+			void document.fonts.ready.then(() => {
+				if (!gone) fit();
+			});
+		}
+		return () => {
+			gone = true;
+		};
 	});
 
 	/* Answers are numbered so a slow one for an address already left cannot land on the next. */
@@ -523,17 +538,19 @@
 						/>
 					</Tooltip>
 					<Tooltip label="Remove people and files this card names from this recap">
-						<Button tone="ghost" disabled={namedOn(at).length === 0 || taking} onclick={openLeave}
-							>Leave out</Button
-						>
+						<Button tone="ghost" disabled={namedOn(at).length === 0 || taking} onclick={openLeave}>
+							Leave out
+						</Button>
 					</Tooltip>
 					<Tooltip label="A picture of this card, where your screenshots go">
 						<Button
 							icon="save"
 							tone="ghost"
 							disabled={!savable(recap.cards[at]) || taking}
-							onclick={() => void take()}>Save as picture</Button
+							onclick={() => void take()}
 						>
+							Save as picture
+						</Button>
 					</Tooltip>
 					<Tooltip label={INSIGHTS_WORDS.later}>
 						<Button
@@ -565,22 +582,25 @@
 						tone="ghost"
 						disabled={picked.length === 0 || taking || filming !== null}
 						onclick={() => void takeAll()}
-						>{picked.length === savables.length
-							? 'Save all as pictures'
-							: `Save ${picked.length} as pictures`}</Button
 					>
+						{picked.length === savables.length
+							? 'Save all as pictures'
+							: `Save ${picked.length} as pictures`}
+					</Button>
 					{#if filmed(recap.period)}
 						<Button
 							icon="save"
 							tone="ghost"
 							disabled={savables.length === 0 || taking || filming !== null}
-							onclick={() => void film()}>Save as video</Button
+							onclick={() => void film()}
 						>
+							Save as video
+						</Button>
 					{/if}
 					{#if keeps}
-						<Button icon="bookmark_add" tone="ghost" onclick={() => void openKeep()}
-							>Keep as Collections</Button
-						>
+						<Button icon="bookmark_add" tone="ghost" onclick={() => void openKeep()}>
+							Keep as Collections
+						</Button>
 					{/if}
 				</div>
 				{#if leftOut > 0}
@@ -658,9 +678,9 @@
 					</ul>
 				{/snippet}
 				{#snippet footer()}
-					<Button disabled={keepTicks.size === 0 || keeping} onclick={() => void keep()}
-						>Keep</Button
-					>
+					<Button disabled={keepTicks.size === 0 || keeping} onclick={() => void keep()}>
+						Keep
+					</Button>
 				{/snippet}
 			</Modal>
 

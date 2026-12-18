@@ -377,7 +377,11 @@
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
 		align-items: center;
-		/* The row's own inset, so a line under the cells starts where they do. */
+	}
+
+	/* The row's own inset, so a line under the cells starts where they do. Not on `.line`: the
+	 * row inside it carries its own, and the two would add up. */
+	.expansion {
 		padding-inline: var(--space-3);
 	}
 

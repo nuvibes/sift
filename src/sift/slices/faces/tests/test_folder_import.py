@@ -239,7 +239,7 @@ def test_models_gone_part_way_end_the_import_for_good_and_keep_who_landed(tmp_pa
     faces = Faces(scratch=tmp_path, unmodelled="Wren Halloway")
     asked: list[object] = []
 
-    with pytest.raises(JobFailedPermanently, match="detector model has not been installed"):
+    with pytest.raises(JobFailedPermanently, match="detector model hasn't been installed"):
         run(context, faces, asked)
 
     assert faces.read == ["Ada Lumen", "Wren Halloway"]

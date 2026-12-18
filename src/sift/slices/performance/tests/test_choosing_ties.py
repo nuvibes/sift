@@ -108,7 +108,7 @@ def test_the_smaller_wins_rule_reads_every_width() -> None:
 
 def test_the_screen_says_the_smaller_won() -> None:
     said = how_sure(SMALLER, sure=True, rounds=3, low=1.7, high=1.8, unit="previews a second")
-    assert "so the smaller one runs" in said
+    assert "So the smaller one runs" in said
 
 
 async def test_after_a_climb_the_smallest_near_the_best_is_read_again_and_runs() -> None:

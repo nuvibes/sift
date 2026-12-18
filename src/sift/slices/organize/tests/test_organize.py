@@ -485,7 +485,7 @@ def test_the_name_check_refuses_a_drive_qualified_name_in_its_own_words() -> Non
     operation is safe if either holds, which is the point of having both, and it also means a
     test that only goes through the operation cannot tell whether this one still works.
     """
-    with pytest.raises(OrganizeRefused, match="not a file name Sift can store"):
+    with pytest.raises(OrganizeRefused, match="isn't a file name Sift can store"):
         check_filename("C:clip.mp4")
 
 

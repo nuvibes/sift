@@ -248,7 +248,7 @@ async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: An
 
     assert readiness.ready is False
     assert readiness.problem is not None
-    assert "graphics card" in readiness.problem
+    assert "NVIDIA GPU" in readiness.problem
 
 
 async def test_a_card_that_died_underneath_a_session_is_named_until_a_restart(
@@ -663,7 +663,7 @@ async def test_a_model_can_be_installed_from_a_file_the_operator_already_has(
     source = tmp_path / "vocabulary.model"
     source.write_bytes(b"not the real vocabulary")
 
-    with pytest.raises(WeightError, match=r"not the .* Sift expects"):
+    with pytest.raises(WeightError, match=r"isn't the .* Sift expects"):
         await service.install_from_file("vocabulary", source)
 
     assert not semantic_weights.store(service.settings).installed(

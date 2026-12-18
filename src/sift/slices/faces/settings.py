@@ -138,13 +138,14 @@ def _register_the_switch() -> None:
         # Long on purpose: the one switch that starts measuring faces names what it downloads
         # and how much, the figure computed from the catalog (the archives that come down).
         disclosure=(
-            "Faces never leave this device. Sift ships no face models. When you choose Download "
-            "the models, Sift downloads the default set, InsightFace buffalo, from the insightface "
-            f"project on GitHub. The download is about {_DEFAULT_DOWNLOAD_MB} MB."
+            "Sift ships no face models. When you choose Download the models, Sift downloads the "
+            "default set, InsightFace buffalo, from the insightface project on GitHub. The download "
+            f"is about {_DEFAULT_DOWNLOAD_MB} MB."
         ),
+        # The promise stays in the help, which is always drawn: it is what decides the switch.
         help=(
-            "Find the faces in your library and group the ones that look alike, so you name a "
-            "person once."
+            "Find and group the faces in your library so you name a person once, and faces never "
+            "leave this device."
         ),
         # Off until somebody says yes, here on the Identify pane: never being asked decides nothing.
     )

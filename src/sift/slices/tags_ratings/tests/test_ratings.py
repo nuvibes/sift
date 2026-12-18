@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.reach import OUT_OF_REACH
 from sift.slices.tags_ratings.tests.conftest import (
     NEVER_EXISTED,
     Library,
@@ -372,7 +373,7 @@ def test_a_file_the_caller_cannot_reach_is_skipped_rather_than_failing_the_call(
     body = done.json()
     assert (body["changed"], body["skipped"]) == (1, 1)
     assert body["vault_locked"] is False
-    assert body["reason"] and "could not find" in body["reason"].lower()
+    assert body["reason"] == OUT_OF_REACH
     assert _seen(client, library.shared)["favorite"] is True
 
 

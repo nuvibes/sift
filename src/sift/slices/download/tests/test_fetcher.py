@@ -427,7 +427,7 @@ async def test_a_host_that_is_struggling_is_retried_and_says_the_code(tmp_path: 
         )
     assert not isinstance(caught.value, NothingFound)
     assert caught.value.code == "http-503"
-    assert "try again later" in str(caught.value)
+    assert "Try again later" in str(caught.value)
 
 
 async def test_a_dropped_connection_mid_stream_is_a_fetch_failure(tmp_path: Path) -> None:
