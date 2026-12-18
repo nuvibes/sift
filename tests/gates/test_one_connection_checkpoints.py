@@ -28,6 +28,10 @@ WRITER = ("kernel/db.py", "Database._open")
 #: Read-write connections to a file no open library is using, with the reason.
 OTHER_FILES = {
     ("kernel/db_library.py", "execute_blocking"): "a library being made, before any start opens it",
+    (
+        "kernel/db_library.py",
+        "held_open",
+    ): "asks for the exclusive lock only, granted when nothing has it open",
     ("slices/backup/service.py", "drop_manifest"): "a restored file before it becomes a library",
     ("testing/statement_ledger.py", "named"): "the ledger's synthetic library, before its start",
     ("slices/backup/service.py", "BackupService._stamp"): "the snapshot this backup just made",

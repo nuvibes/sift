@@ -675,7 +675,7 @@ _cov_diagnostics() { _cov src/sift/kernel/tests/test_diagnostics.py --cov=sift.k
 # The library's shape, read for nobody. It is where the arithmetic over the whole library happens,
 # so a wrong answer here is a per-folder number that is quietly somebody else's, and nothing on
 # any screen would show it, because a pass runs for nobody and writes what it concluded.
-_cov_tree() { _cov src/sift/kernel/tests/test_tree.py --cov=sift.kernel.content.tree; }
+_cov_tree() { _cov src/sift/kernel/tests/test_tree.py src/sift/kernel/tests/test_folder_given.py --cov=sift.kernel.content.tree --cov=sift.kernel.content.folder_given; }
 # The module every other one imports through, which is the only reason it holds code at all. What
 # is in it is two process-wide settings that have to be in place before anything else loads: the
 # numeric pools pinned, without which a process cannot reliably start another program, and the
@@ -829,6 +829,7 @@ _cov_main() {
     src/sift/kernel/tests/test_main_wiring_beat.py src/sift/kernel/tests/test_main_wiring_passes.py \
     src/sift/kernel/tests/test_main_wiring_tasks.py src/sift/kernel/tests/test_main_wiring_dry_runs.py \
     src/sift/kernel/tests/test_main_wiring_stash_doors.py src/sift/kernel/tests/test_main_wiring_held_off.py \
+    src/sift/kernel/tests/test_main_wiring_folder_names.py \
     src/sift/kernel/tests/test_boot_after_ready.py \
     src/sift/kernel/tests/test_library_preflight.py \
     src/sift/kernel/tests/test_job_schedules.py \

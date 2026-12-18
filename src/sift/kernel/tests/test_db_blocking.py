@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from sift.kernel.db import execute_blocking, fetch_blocking
+from sift.kernel.db_library import held_open
 
 
 def test_a_blocking_write_is_committed_before_it_returns(tmp_path: Path) -> None:
@@ -53,3 +54,20 @@ def test_a_blocking_read_answers_plain_tuples_and_cannot_write(tmp_path: Path) -
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
         fetch_blocking(database, "INSERT INTO t VALUES (2, 'two')")
     assert fetch_blocking(database, "SELECT COUNT(*) FROM t") == [(1,)]
+
+
+def test_a_library_another_connection_has_open_reads_as_held_open(tmp_path: Path) -> None:
+    """An idle connection counts, as a running Sift between two requests does; closing it frees
+    the file, and the check itself leaves nothing held."""
+    database = tmp_path / "library.sqlite3"
+    assert not held_open(database)
+    execute_blocking(database, "CREATE TABLE t (x INTEGER)")
+    running = sqlite3.connect(database)
+    try:
+        running.execute("PRAGMA journal_mode=WAL")
+        running.execute("SELECT COUNT(*) FROM t").fetchall()
+        assert held_open(database)
+    finally:
+        running.close()
+    assert not held_open(database)
+    assert not held_open(database)

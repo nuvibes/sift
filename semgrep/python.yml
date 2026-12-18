@@ -256,6 +256,9 @@ rules:
         # a human at a terminal; routing that through the structured JSON logger would make it
         # unreadable, and none of it runs inside the served application.
         - "src/sift/slices/auth/admin_cli.py"
+        # The same for the console step that takes back folder-given names: its output is the plan
+        # a person reads at a terminal before saying --apply, and it runs with Sift stopped.
+        - "src/sift/wiring/folder_names.py"
         # A fixture builder run by hand: it lays a Stash copy out on disk and prints where.
         - "src/sift/slices/stash_migration/tests/stash_on_disk.py"
     patterns:

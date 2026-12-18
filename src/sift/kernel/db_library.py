@@ -207,6 +207,26 @@ def adopt_database(source: Path, data_dir: Path) -> Path:
     return target
 
 
+def held_open(database: Path) -> bool:
+    """Whether another connection has this database open, as a running Sift does.
+
+    An exclusive lock is refused while any other connection is open, idle ones included, and
+    is let go at once when it is granted. A file that does not exist is not open."""
+    if not database.is_file():
+        return False
+    connection = sqlite3.connect(database, timeout=0)
+    try:
+        connection.execute("PRAGMA locking_mode=EXCLUSIVE")
+        connection.execute("BEGIN EXCLUSIVE")
+        connection.execute("SELECT COUNT(*) FROM sqlite_master").fetchall()
+        connection.execute("COMMIT")
+    except sqlite3.OperationalError:
+        return True
+    finally:
+        connection.close()
+    return False
+
+
 def execute_blocking(database: Path, statement: str, params: tuple[object, ...] = ()) -> None:
     """One write statement on a database FILE, committed, blocking: for the library switcher,
     before any `Database` has opened it."""
