@@ -118,7 +118,7 @@ def _spelling(label: str) -> str:
 FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(Field.TAGS, "Tags", "Anything you have tagged", "tags:beach"),
     FilterHelp(Field.PEOPLE, "People", "Someone in it", "people:alex"),
-    FilterHelp(Field.SITES, "Sites", "The site it came from", "sites:youtube"),
+    FilterHelp(Field.SITES, "Sites", "The Site it came from", "sites:youtube"),
     FilterHelp(Field.COLLECTIONS, "Collections", "A collection you made", "collections:summer"),
     FilterHelp(
         Field.PHOTO_SETS,
@@ -156,7 +156,7 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(Field.VCODEC, "Video codec", "How the picture is encoded", "vcodec:h264"),
     FilterHelp(Field.ACODEC, "Audio codec", "How the sound is, or none", "acodec:none"),
     FilterHelp(Field.TITLE, "Title", "The name it was given", "title:holiday"),
-    FilterHelp(Field.MUSIC, "Music", "The track it is set to", 'music:"night drive"'),
+    FilterHelp(Field.MUSIC, "Music", "The track it's set to", 'music:"night drive"'),
     # Quoted, and it is the only example here that needs to be. Every other filter takes a
     # single word; a track name is usually several, and unquoted `music:night drive` parses as
     # `music:night` with a stray `drive` as free text, which filters to nothing and looks like
@@ -176,8 +176,8 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.ENRICHED,
         "Enriched by",
-        "A stash-box, AcoustID, or something Sift read: a face, a folder name, a file name,"
-        " a watermark",
+        "A stash-box, AcoustID, or something Sift read, such as a face, a folder name, a file"
+        " name or a watermark",
         "enriched:stash",
     ),
     FilterHelp(

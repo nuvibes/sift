@@ -60,12 +60,12 @@ MAX_WORKER_CONCURRENCY = 64
 #: still boots, never read, and named once at startup.
 RETIRED_VARIABLES: dict[str, str] = {
     "SIFT_PUBLIC_BASE_URL": (
-        "it never did anything: every address Sift builds is relative, so a proxy in front needs "
-        "no telling. Nothing replaces it"
+        "it never did anything, because every address Sift builds is relative and a proxy in "
+        "front needs no telling. Nothing replaces it"
     ),
     "SIFT_SESSION_TTL_SECONDS": (
-        "how long a sign-in lasts is a setting now, on the Privacy screen, in days. A number that "
-        "can only be reached by editing a file is not a choice on an application somebody installs"
+        "how long a sign-in lasts is a setting now, on the Privacy screen, in days. A number you "
+        "can reach only by editing a file isn't a real choice in an app you install"
     ),
 }
 
@@ -400,7 +400,7 @@ class Settings(BaseSettings):
                 f"{', '.join(unknown)} is not a setting Sift recognizes. Check it for a typo. "
                 f"The settings are: {', '.join(sorted(known))}."
                 if len(unknown) == 1
-                else f"These are not settings Sift recognizes. Check them for typos: "
+                else f"These aren't settings Sift recognizes. Check them for typos: "
                 f"{', '.join(unknown)}. The settings are: {', '.join(sorted(known))}."
             )
         return data
@@ -412,7 +412,7 @@ class Settings(BaseSettings):
         level = str(value).upper()
         if level not in allowed:
             raise ValueError(
-                f"SIFT_LOG_LEVEL is '{value}', which is not a log level. "
+                f"SIFT_LOG_LEVEL is '{value}', which isn't a log level. "
                 f"Use one of: {', '.join(sorted(allowed))}."
             )
         return level
@@ -449,7 +449,7 @@ def ensure_directories(settings: Settings) -> None:
             directory.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise ConfigError(
-                f"Sift cannot create the directory {directory} ({exc.strerror}).\n"
+                f"Sift can't create the folder {directory} ({exc.strerror}).\n"
                 "Check that the drive or network folder it's on is connected, and that you're "
                 "allowed to write to it."
             ) from exc
@@ -459,9 +459,9 @@ def ensure_directories(settings: Settings) -> None:
                 pass
         except OSError as exc:
             raise ConfigError(
-                f"Sift can see the directory {directory} but cannot write to it "
+                f"Sift can see the folder {directory} but can't write to it "
                 f"({exc.strerror}).\n"
-                "It is most likely mounted read-only, out of space, or owned by a different "
+                "It's most likely mounted read-only, out of space, or owned by a different "
                 "user than the one Sift runs as."
             ) from exc
 
@@ -499,7 +499,7 @@ def get_settings() -> Settings:
         return Settings()
     except ValidationError as exc:
         raise ConfigError(
-            "Sift could not start because a setting is wrong.\n\n"
+            "Sift couldn't start because a setting is wrong.\n\n"
             f"{_explain(exc)}\n\n"
             "These come from your .env file, or from the environment Sift was started in."
         ) from exc

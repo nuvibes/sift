@@ -610,7 +610,7 @@ async def list_jobs(
     if fold and parent_id is not None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "fold pages families and cannot be filtered by parent_id",
+            "fold pages families and can't be filtered by parent_id",
         )
     async with one_reading():
         return await _page(
@@ -675,7 +675,7 @@ async def retry_job(
     """Put a failed job back in the queue, its attempts reset; 404 for one that is not there or
     cannot be retried."""
     if not await queue.retry(job_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no job to retry")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no task to retry")
 
 
 class Retried(Wire):
@@ -889,7 +889,7 @@ async def cancel_job(
         job_id, on_canceled=None if ledger is None else ledger.stopped_by_hand
     )
     if not canceled:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no job to cancel")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no task to cancel")
 
 
 # What runs on a clock is `/api/tasks` (`slices/tasks/router.py`), not here.

@@ -186,22 +186,22 @@ def _listener_sections(listener: Listener) -> str:
 _MUST_CONTAIN: tuple[tuple[str, str], ...] = (
     (
         "[interface]",
-        "The file is missing its [Interface] section, so it is not a whole configuration \u2014 "
+        "The file is missing its [Interface] section, so it isn't a whole configuration \u2014 "
         "copy the file from your provider again, all of it.",
     ),
     (
         "privatekey",
-        "The file has no PrivateKey line. That is the part that identifies you to the provider, so "
-        "a configuration without it cannot connect \u2014 copy the file again, all of it.",
+        "The file has no PrivateKey line. That's the part that identifies you to the provider, so "
+        "a configuration without it can't connect \u2014 copy the file again, all of it.",
     ),
     (
         "[peer]",
-        "The file is missing its [Peer] section, the part that says which server to connect to. "
+        "The file is missing its [Peer] section, the part that says which VPN server to connect to. "
         "Copy the whole file again.",
     ),
     (
         "endpoint",
-        "The file has no Endpoint line, so there is no server address to connect to \u2014 copy "
+        "The file has no Endpoint line, so there's no VPN server address to connect to \u2014 copy "
         "the file again, all of it.",
     ),
 )
@@ -251,7 +251,7 @@ def _check_no_listeners(flattened: str, config: str) -> None:
             raise TunnelConfigInvalid(
                 f"That file does more than connect (its {heading} section). Sift adds the one "
                 "proxy it needs, which only Sift can reach. Anything else in the file would carry "
-                "other traffic on your network, through the account that pays for the tunnel. Use the plain WireGuard configuration from your provider, with "
+                "other traffic on your network, through the subscription that pays for the tunnel. Use the plain WireGuard configuration from your provider, with "
                 "nothing but its [Interface] and [Peer] sections."
             )
 
@@ -309,7 +309,7 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
             if not await asyncio.to_thread(_client_is_present):
                 raise TunnelConfigInvalid(_NO_CLIENT) from exc
             raise TunnelConfigInvalid(
-                "The tunnel could not be checked. Try saving it again."
+                "The tunnel couldn't be checked. Try saving it again."
             ) from exc
     if result.returncode != 0:
         # The client's own words name the line it choked on; logged, never shown.
@@ -446,8 +446,8 @@ class TunnelProcess:
             return False
         said = f" The client said: {self._client_said}" if self._client_said else ""
         raise TunnelError(
-            f"The tunnel {self._spec.name} did not connect. Check that its configuration is "
-            f"current and that the machine can reach the internet.{said}"
+            f"The tunnel {self._spec.name} didn't connect. Check that its configuration is "
+            f"current and that the computer running Sift can reach the internet.{said}"
         )
 
     def _token(self) -> str:
@@ -480,8 +480,8 @@ class TunnelProcess:
 
     def _not_available(self) -> TunnelError:
         return TunnelError(
-            f"The tunnel {self._spec.name} is not available, so nothing was sent. "
-            "Turn the tunnel on, or route this site directly."
+            f"The tunnel {self._spec.name} isn't available, so nothing was sent. "
+            "Turn the tunnel on, or route this Site directly."
         )
 
     def _open_client_log(self) -> IO[bytes]:

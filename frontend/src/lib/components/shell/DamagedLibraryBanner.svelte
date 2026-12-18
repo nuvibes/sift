@@ -20,9 +20,9 @@
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
 			`Repairing the library: ${step}.${left === null ? '' : ` ${left} left.`} Sift saves nothing until it's done.`,
-		done: 'The library is repaired. Sift is starting again; this page comes back by itself.',
+		done: 'The library is repaired. Sift is starting again, and this page comes back by itself.',
 		failed:
-			"The repair didn't finish, and nothing was changed: the library is as it was. Restore a saved backup from Settings > Backup and restore.",
+			"The repair didn't finish, so nothing was changed. Restore a saved backup from Settings > Backup and restore.",
 		steps: {
 			copying: 'copying it',
 			rebuilding: 'rebuilding it',

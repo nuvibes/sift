@@ -558,7 +558,7 @@
 							<Tooltip
 								label={paused
 									? 'Paused \u2014 what is running finishes, nothing new starts'
-									: "Hold back anything that hasn't started; what is running finishes"}
+									: "Hold back anything that hasn't started, and let what is running finish"}
 							>
 								<Button
 									icon={paused ? 'play_arrow' : 'pause'}

@@ -99,7 +99,7 @@ def _missing() -> HTTPException:
 
 def _taken(name: str) -> HTTPException:
     """A name already in use. A 409 discloses nothing: anybody listing tags reads the names."""
-    return HTTPException(status.HTTP_409_CONFLICT, f"there is already a tag called '{name}'")
+    return HTTPException(status.HTTP_409_CONFLICT, f"there's already a tag called '{name}'")
 
 
 def _loop() -> HTTPException:

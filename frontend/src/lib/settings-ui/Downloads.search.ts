@@ -14,7 +14,7 @@ export const COPY = {
 	more: {
 		label: 'More settings',
 		title: 'More settings',
-		help: 'How many downloads run at the same time, the speed limit and the wait between requests. It also sets retries, the wait after a rate limit, and how long Sift waits on a download that stopped responding.',
+		help: 'Set downloads at the same time, speed limit, retries and every wait, including after rate limits and stalls.',
 		open: 'Edit'
 	},
 	cannotLoad: "Couldn't load these settings. The rest of the screen still works.",

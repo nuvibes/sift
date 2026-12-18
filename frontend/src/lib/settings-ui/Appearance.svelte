@@ -40,9 +40,9 @@
 	/* In the words of movement rather than "animation", a word that reads as a kind of file (a
 	   GIF, as every screen calls it). */
 	const MOTION_OPTIONS = [
-		{ value: 'full', label: 'Full motion' },
-		{ value: 'system', label: 'Follow Windows' },
-		{ value: 'reduce', label: 'Reduced motion' }
+		{ value: 'full', label: 'Full motion', note: 'Things slide and fade' },
+		{ value: 'system', label: 'Follow Windows', note: "This device's own motion setting decides" },
+		{ value: 'reduce', label: 'Reduced motion', note: 'Things fade, but nothing slides' }
 	];
 	import { session } from '$lib/shell/session.svelte';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
@@ -234,7 +234,7 @@
 		<LabelledRow
 			label="Movement"
 			help={motion.reduced
-				? 'Motion is reduced. Things still fade, but nothing slides.'
+				? 'Motion is reduced, so things still fade but nothing slides.'
 				: 'Things slide and fade as they open and close.'}
 		>
 			<Select
@@ -302,9 +302,9 @@
 	<section class="block">
 		<SectionHeading>Sidebar</SectionHeading>
 		<p class="note">
-			Choose which pages the sidebar shows, and their order. Drag a row by its grip to move it; rows
-			below the line sit at the bottom of the sidebar. You can also rearrange the sidebar itself:
-			hold a row down, or right-click it and choose Rearrange.
+			Choose which pages the sidebar shows, and their order. Drag a row by its grip to move it, and
+			rows below the line sit at the bottom of the sidebar. You can also rearrange the sidebar
+			itself: hold a row down, or right-click it and choose Rearrange.
 		</p>
 		<p class="note">Saved in this browser only, so each device can have its own arrangement.</p>
 

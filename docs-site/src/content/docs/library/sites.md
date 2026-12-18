@@ -11,71 +11,37 @@ Sift downloads from a Site with yt-dlp and gallery-dl. A Site can download throu
 
 ## The Sites wall
 
-Each card shows the Site's logo, how many files came from it and how much room those take. The marks under it count the people, Photo Sets, Collections and tags its files are in. Click a card to open the Site's page.
+Each card shows the Site's logo, how many files came from it and how much room those take. Its marks count the people, Photo Sets, Collections and tags its files are in.
 
 The logos come from a pack that ships with Sift, with one for each of hundreds of Sites, found by the Site's address. Sift never downloads a logo from a Site while you use it, so drawing this wall tells no Site what is in your library. A Site the pack doesn't have shows its first letter until you choose a picture.
 
-**Search Sites** finds a Site by its name or any of its aliases. **Add Site** makes a Site with a name and, if you like, a picture.
+**Search Sites** finds a Site by its name or any of its aliases. **Add Site** makes a Site with a name and an optional picture.
 
-**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more orders add up every file under each one. **Largest in total** and **Smallest in total** go by size, and **Longest in total** and **Shortest in total** by length.
+**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each Site: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
 
-**Filter** opens columns about the Sites:
-
-- **Network**: the network a Site belongs to.
-- **Tags**: the tags on the Site, not on its files.
-- **Enriched by**: which stash-box filled in the Site, or **Not enriched**.
-- **Usernames**: whether the Site has usernames.
-- **Has a cover photo**: whether the Site has a cover.
-- **Created by**: what made the Site: you, a stash-box, or Sift automatically from a folder, a download or a swap.
-- **Sharing status**: who the Site is shared with. Only an admin sees this column.
-- **Stash-box disagreements**: Sites whose stash-boxes give different answers. Only an admin sees this column.
+**Filter** works as it does on [People](/library/people/#the-people-wall). The Sites' own columns include **Network**, the network a Site belongs to, and **Usernames**, whether the Site has any.
 
 ## A Site's menu on the wall
 
-Right-click a card, or select several, to open the menu:
-
-- **Add to filter**: opens Browse on the Site's files, keeping any filter you already have there. With several Sites picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
-- **Add to**: holds **Tag**, which puts a tag on the Site, and **Favorites**.
-- **Pin** or **Unpin**: keeps the Site at the top of the wall, or takes it off.
-- **Rating**: gives the Site stars.
-- **Merge**: folds the Sites you picked into one. You choose which one stays.
-- **Rename**: gives the Site another name.
-- **Auto-enrich**: asks the stash-boxes about the Site and keeps an exact match. Its rows choose **All stash-boxes** or one box.
-- **Enrich**: shows what the stash-boxes answer, so you choose the match yourself.
-- **Don't enrich** or **Allow enrichment**: keeps the Site from being sent to any stash-box, or lets Sift ask about it again.
-- **Hide** or **Unhide**: moves the Site into Hidden for you, or brings it back.
-- **Share**: chooses the Users who see the Site.
-- **Visibility**: shows who can reach the Site, and through what.
-- **Delete**: forgets the Site and where its files came from. The people and the files stay.
-
-Only an admin sees Add to's Tag, Merge, Rename, the three stash-box rows, Share, Visibility and Delete.
+Right-click a card, or select several, to open the menu. It has the same rows as a person's menu on [People](/library/people/#a-persons-menu-on-the-wall). **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Add to**, **Rename**, **Auto-enrich**, **Enrich**, **Don't enrich** or **Allow enrichment**, **Hide** or **Unhide**, and **Share** work as they do there. **Delete** forgets the Site and where its files came from, and the people and the files stay.
 
 ## A Site's page
 
-The page opens with the Site's logo or cover, how many files and people it has, and the line **Created by**. **Created by Sift, from a mirror folder** means Sift made the Site from a folder named for one username on it, such as `cassialynn (Instagram)`.
+The page opens with the Site's logo or cover, how many files and people it has, and **Created by**. **Created by Sift, from a mirror folder** means Sift made the Site from a folder named for one username on it, such as `cassialynn (Instagram)`.
 
-**More** opens the whole record, and **Edit** turns it into a form. A Site's record holds its **Name**, **Links**, **Details**, **Tags** and **Aliases**. **Part of** names the network it belongs to, and **Stash-boxes** the stash-box entries it's linked to.
+**More** opens the whole record, and **Edit** turns it into a form. **Part of** names the network the Site belongs to, and **Stash-boxes** the stash-box entries it's linked to.
 
-The tabs each show one side of the Site: **Files**, **Photo Sets**, **Loops**, **Sites**, **People**, **Tags**, **Collections**, **Music** and **History**. **Sites** shows the Sites that are part of this one, when it's a network.
+The tabs are **Files**, **Photo Sets**, **Loops**, **Sites**, **People**, **Tags**, **Collections**, **Music** and **History**. **Sites** shows the Sites that are part of this one, when it's a network.
 
 ## Usernames
 
-A username is a person's name on one Site, so the same name on two Sites is two usernames. A username has no page of its own: it stands on its Site's **People** tab, under the person it belongs to.
+A username is a person's name on one Site, so the same name on two Sites is two usernames. A username has no page of its own. It stands on its Site's **People** tab, under the person it belongs to, with a line such as **junopellerin posted 6 files**. A username that belongs to nobody yet stands as a card of its own after the people.
 
-Each person on the **People** tab shows how many files came from this Site. Under it, a line for each username says, for example, **junopellerin posted 6 files**. A username that belongs to nobody yet stands as a card of its own after the people.
-
-When you download from a Site, the username in the link is added too. [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) decides whether Sift also makes a person for it.
+When you download from a Site, Sift adds the username in the link too. [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames) decides whether Sift also makes a person for it.
 
 ## Options
 
-**Options** at the top of a Site's page holds:
-
-- **Auto-enrich** and **Enrich**: ask the stash-boxes about this Site, as on the wall.
-- **Don't enrich** or **Allow enrichment**: keeps this Site away from every stash-box, or lets Sift ask about it again.
-- **Sharing**: chooses the Users who see this Site.
-- **Visibility**: shows who can reach this Site, and through what.
-- **Merge into&hellip;**: folds this Site into another one you pick. Its files, usernames, aliases and links move across, and the Sites published under it move to the other one. A merge can't be undone.
-- **Delete**: deletes the Site, as on the wall.
+**Options** at the top of a Site's page holds the stash-box rows, **Sharing**, **Visibility** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
 
 ## Tunnels and cookies
 

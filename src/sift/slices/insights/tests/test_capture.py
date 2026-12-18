@@ -368,14 +368,15 @@ def test_every_place_a_client_can_name_is_one_the_server_knows() -> None:
 
 def test_the_history_switch_says_the_record_stays_where_sift_runs() -> None:
     """Read on a phone, "this device" is the phone, and the record is never there: it is kept by
-    the Sift the phone is talking to. The help names that device instead."""
+    the Sift the phone is talking to. The detail names that computer instead."""
     import sift.slices.insights  # noqa: F401  registers the switch
     from sift.kernel.settings_registry import get_registered
 
     switch = get_registered(RECORD_KEY)
     assert switch is not None
-    assert "the device Sift runs on" in switch.help
-    assert "this device" not in switch.help
+    assert switch.disclosure is not None
+    assert "the computer running Sift" in switch.disclosure
+    assert "this device" not in switch.help + switch.disclosure
 
 
 async def test_one_person_can_write_only_so_many_visits(

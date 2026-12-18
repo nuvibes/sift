@@ -235,13 +235,13 @@
 				{#snippet nowWord()}
 					<span class="now-cell">
 						{#if line.kind === 'pass' && line.pass.why}
-							<Tooltip label={COPY.failedWhy(line.pass.why)} stretch>
+							<Tooltip label={COPY.failedWhy(line.pass.why)} shrinks>
 								<Button tone="quiet" onclick={showFailed}>
 									<Badge state={nowState(one.tone)} label={one.now} />
 								</Button>
 							</Tooltip>
 						{:else}
-							<Tooltip label={one.now} stretch>
+							<Tooltip label={one.now} shrinks>
 								<Badge state={nowState(one.tone)} label={one.now} />
 							</Tooltip>
 						{/if}
@@ -355,9 +355,11 @@
 		text-underline-offset: 0.15em;
 	}
 
-	/* The row's own line under its cells: what sets its pace, quiet, and clear of the next row. */
+	/* The row's own line under its cells: what sets its pace, quiet, and clear of the next row,
+	   under the Status column to the row's end rather than under the name. */
 	.pass-pace {
 		display: block;
+		grid-column: 2 / -1;
 		padding-block-end: var(--space-2);
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
@@ -367,9 +369,21 @@
 	/* The state's chip, and beside it the quieter one for what was left out. */
 	.now-cell {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+		row-gap: var(--space-1);
 		min-inline-size: 0;
+	}
+
+	/* The state gives way, cut with an ellipsis and whole on its hover; the left-out chip never
+	   does, and goes under the state where both do not fit, never into the next column. */
+	.now-cell > :global(.wrap) {
+		max-inline-size: 100%;
+	}
+
+	.now-cell > :global(.btn) {
+		flex: none;
 	}
 
 	.pass-eta {

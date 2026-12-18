@@ -1,12 +1,12 @@
-Smart Search lets you search your library in your own words, and for files that look like another. To open its settings, go to [Settings > Smart Search](/settings/semantic).
+Use Smart Search to see how many files are described, and to choose its models and what they run on. To open its settings, go to [Settings > Smart Search](/settings/semantic).
 
-Come here to see how many files Sift has described, or to choose the models and what they run on. Sift describes your files with SigLIP 2, on your computer.
+SigLIP 2 describes your files on the computer running Sift.
 
 ![The Smart Search pane in Settings](../../../assets/screens/settings-semantic.jpg)
 
 ## On this pane
 
-The first rows have no heading: the switch, how many files are described, when it runs, and **More settings**. The switch is turned on and off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
+The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
 
 - **Start over**: delete every description Sift made.
 

@@ -436,6 +436,28 @@ class PersonSuggestion:
 
 
 @dataclass(frozen=True, slots=True)
+class ShownCover:
+    """A row this viewer may be shown, with nothing but its cover, gated as its wall gates it: what
+    a chip needs to know whether it has a picture to ask for, and which (`covers_by_ids`)."""
+
+    id: str
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+
+
+def _shown_cover(row: Row) -> ShownCover:
+    return ShownCover(
+        id=row["id"],
+        cover_asset_id=row["cover_asset_id"],
+        cover_upload_id=row["cover_upload_id"],
+        cover_at_ms=row["cover_at_ms"],
+        cover_frame=_frame(row),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class UsernameSuggestion:
     """One username on one site, and what the viewer can see under it. `person_id` is who it belongs
     to, None until somebody says."""

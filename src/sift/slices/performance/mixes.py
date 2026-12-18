@@ -161,8 +161,8 @@ class Search:
         moved = [one for one in self.tried if one.kept and one is not first]
         if moved:
             said.append(
-                f"Changing {_listed([one.step for one in moved])} got more done, so Sift settled "
-                f"on {self.settled.described()}."
+                f"Changing {_listed([one.step for one in moved])} got more done, so Sift chose "
+                f"{self.settled.described()}."
             )
         else:
             others = [one for one in self.tried if one.step and one is not first]

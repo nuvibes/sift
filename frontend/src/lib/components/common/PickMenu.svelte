@@ -21,6 +21,8 @@
 
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
+	import { ApiError } from '$lib/api/client';
+	import { toasts } from '$lib/shell/toasts.svelte';
 	/* DRESSED BY: .item, .arrow, .ui-menu. `ContextMenuItem` and `ContextMenu` own the row, its
 	chevron and the surface; only this file's own parts are dressed here. */
 	/* WHY NOT BITS-UI, MORE OF IT: everything that behaves IS the library. The row that opens out,
@@ -313,6 +315,14 @@
 		try {
 			const made = await oncreate(name);
 			if (made) choose(made);
+		} catch (failure) {
+			/* A refused create is said, in the server's words where it gave any (`PickDialog`). */
+			toasts.show(
+				failure instanceof ApiError && failure.detail
+					? failure.detail
+					: `${name} couldn't be created`,
+				{ tone: 'error' }
+			);
 		} finally {
 			making = false;
 		}
@@ -392,9 +402,9 @@
 	{#if recentIds.has(choice.id)}
 		<!-- Picked lately, said on hover. -->
 		<Tooltip label="Chosen recently">
-			<span class="recent" role="img" aria-label="Chosen recently"
-				><Icon name="history" size={14} /></span
-			>
+			<span class="recent" role="img" aria-label="Chosen recently">
+				<Icon name="history" size={14} />
+			</span>
 		</Tooltip>
 	{/if}
 	<!-- Whatever the caller knows about this choice that the name does not say. See `hint`. -->

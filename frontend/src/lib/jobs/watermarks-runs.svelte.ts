@@ -7,7 +7,7 @@ class ModelFetch extends ModelFetchWatch {
 	constructor() {
 		super(FETCHING_MODELS, async () => {
 			const state = await watermarkStatus().catch(() => null);
-			return state?.ready ? 'The models are on this machine. Sift can read watermarks now.' : null;
+			return state?.ready ? 'The models are downloaded. Sift can read watermarks now.' : null;
 		});
 	}
 }

@@ -51,7 +51,7 @@ class FetchFailed(DownloadError):
 
 
 class NoAnswer(FetchFailed):
-    """The Site went quiet past Stopped responding for; final, since a retry waits the same."""
+    """The Site went quiet past Give up after no response for; final, since a retry waits the same."""
 
 
 NO_ANSWER_MESSAGE = (

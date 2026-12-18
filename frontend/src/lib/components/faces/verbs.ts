@@ -12,7 +12,7 @@ export const DISCARD_ICON: IconName = 'remove';
 
 /** One sentence each, for the card's tooltip and the question each press asks; keyed by id. */
 export const ONE_FACE_SAYS: Readonly<Record<'set-aside' | 'remove', string>> = {
-	'set-aside': 'Move this face to Discarded. It stays listed there and can be restored.',
+	'set-aside': 'Move this face to Discarded. It stays listed there, and you can restore it.',
 	remove: 'Delete this face from the file permanently. The file itself is untouched.'
 };
 

@@ -85,7 +85,7 @@ AWAY_SECONDS: Final = 600.0
 #: How often Sift looks for that moment, and for a reason to stop the run it started.
 LOOK_SECONDS: Final = 5.0
 
-FOLDER_ADDED: Final = "Sift stopped the full benchmark so your new folder's files can be imported."
+FOLDER_ADDED: Final = "Sift stopped the full benchmark to import the files in your new folder."
 ASKED_FOR: Final = "Sift stopped the full benchmark so the task you asked for can run."
 IN_USE: Final = "Sift stopped the full benchmark because this device is in use."
 PLAYING: Final = "Sift stopped the full benchmark because a video is playing in Sift."

@@ -66,12 +66,9 @@
 	"vocabulary": {
 		"retired_words": {
 			"lib/design/icon-uses-more.ts": 3,
-			"lib/design/icon-uses.ts": 17,
-			"lib/jobs/semantic-runs.svelte.ts": 1,
-			"lib/jobs/watermarks-runs.svelte.ts": 1,
+			"lib/design/icon-uses.ts": 14,
 			"lib/settings-ui/tunnels-state.svelte.ts": 2,
-			"routes/+layout.svelte": 1,
-			"routes/connect/+page.svelte": 2
+			"routes/+layout.svelte": 1
 		},
 		"insider_phrases": {
 			"lib/components/entity/MergeEntities.svelte": 1,
@@ -79,7 +76,6 @@
 			"lib/components/faces/PileDetail.svelte": 2,
 			"lib/components/FacesInThis.svelte": 1,
 			"lib/components/record/LinkToStashBox.svelte": 1,
-			"lib/components/VisibilityDialog.svelte": 1,
 			"lib/design/fixtures.svelte.ts": 2,
 			"lib/design/icon-uses-more.ts": 11,
 			"lib/design/icon-uses.ts": 8,
@@ -87,7 +83,7 @@
 			"lib/library/FolderExplorer.svelte": 2
 		},
 		"contractions": {
-			"lib/design/icon-uses-more.ts": 10,
+			"lib/design/icon-uses-more.ts": 9,
 			"lib/design/icon-uses.ts": 18,
 			"lib/library/AddFolder.svelte": 3,
 			"lib/library/FolderExplorer.svelte": 2,
@@ -151,7 +147,9 @@
 			"lib/settings-ui/NameTemplateField.svelte": 4,
 			"lib/settings-ui/NetworkSharing.svelte": 4,
 			"lib/shell/shortcuts.ts": 17
-		}
+		},
+		"row_errors": {},
+		"row_warnings": {}
 	},
 	"button-glyphs": {
 		"glyphedNavigations": 0

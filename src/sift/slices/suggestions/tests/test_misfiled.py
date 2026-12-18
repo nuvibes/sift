@@ -77,7 +77,7 @@ class TestTheRule:
         given = claim("Media", "Juno Pell", names=("Juno Pell",))
         assert misfiled(given, HERS, ("Pell Arden",))
         # Nor is a shared particle, or a folder that only begins like her.
-        assert misfiled(claim("Media", "Ava Lin", names=("Ava Lin",)), HERS, ("Ada Lin",))
+        assert misfiled(claim("Media", "Ava Lin", names=("Ava Lin",)), HERS, ("Al Lin",))
         assert misfiled(
             claim("Media", "Orla Fennimore", names=("Orla Fennimore",)), HERS, ("Orla",)
         )
@@ -85,7 +85,7 @@ class TestTheRule:
     def test_the_pieces_of_the_rule(self) -> None:
         assert squashed("orla_fennimore") == squashed("Orla Fennimore") == "orlafennimore"
         assert account_shaped("harlowquin") and not account_shaped("Harlow Quin")
-        assert not same_person_written(("Ada Lin",), ("", "Ava Lin"))
+        assert not same_person_written(("Al Lin",), ("", "Ava Lin"))
         assert same_person_written(("Nadia Vance",), ("Media", "nadiavance2"))
         assert written_inside("babenadiavance", ("Nadia Vance",))
         assert not written_inside("nadia", ("Nadia Vance", "Nadia"))
@@ -184,7 +184,7 @@ async def world(
         await store.remember_folder_person_on(
             connection, folder_id=made.folder, person_id=made.nadia
         )
-        await add_alias_on(connection, person_id=made.pair, alias="The Kastellans")
+        await add_alias_on(connection, person_id=made.pair, alias="the Kastellans")
     return made
 
 

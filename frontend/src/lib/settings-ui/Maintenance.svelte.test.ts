@@ -186,15 +186,15 @@ describe('the rows that delete', () => {
 		expect(document.body.textContent).not.toContain('Nothing to delete');
 	});
 
-	it('keep a long description to two sentences, the rest under More about this', async () => {
+	it('keep a long description to one sentence, the rest under More about this', async () => {
 		await groups();
 		const stale = [...document.querySelectorAll<HTMLElement>('.row')].find(
 			(one) => one.querySelector('.name')?.textContent === 'Stale previews'
 		);
-		expect(stale?.querySelector('.help')?.textContent).toBe('Out of date. Nothing reads them.');
+		expect(stale?.querySelector('.help')?.textContent).toBe('Out of date.');
 		const more = stale?.querySelector('details');
 		expect(more?.querySelector('summary')?.textContent).toBe('More about this');
-		expect(more?.textContent).toContain('Sift made them for an older setting. Removing them');
+		expect(more?.textContent).toContain('Nothing reads them. Sift made them for an older setting.');
 	});
 
 	it('keeps how long quarantined files are kept, and no When for the sweep', async () => {

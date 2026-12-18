@@ -338,7 +338,7 @@ async def update_site(
 
 def _site_name_taken(name: str) -> HTTPException:
     """Another Site already carries this name (names are unique without regard to case)."""
-    return HTTPException(status.HTTP_409_CONFLICT, f"there is already a site called '{name}'")
+    return HTTPException(status.HTTP_409_CONFLICT, f"there's already a Site called '{name}'")
 
 
 def _one_site_name(name: str) -> str:

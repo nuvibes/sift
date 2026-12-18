@@ -132,11 +132,11 @@ class WasOn:
 #: the next scan would bring the picture back.
 INSIDE_AN_ARCHIVE: Final = (
     "That picture is inside a ZIP file, and Sift doesn't change ZIP files, so it can't be deleted "
-    "from disk. Remove it from Sift instead: it stays out of Sift, and the ZIP file stays as it is."
+    "from disk. Remove it from Sift instead. It stays out of Sift, and the ZIP file stays as it is."
 )
 INSIDE_AN_ARCHIVE_MANY: Final = (
     "Those pictures are inside a ZIP file, and Sift doesn't change ZIP files, so they can't be "
-    "deleted from disk. Remove them from Sift instead: they stay out of Sift, and the ZIP file "
+    "deleted from disk. Remove them from Sift instead. They stay out of Sift, and the ZIP file "
     "stays as it is."
 )
 
@@ -619,16 +619,16 @@ class Deleter:
         """
         # Seen before allowed, as in `remove`.
         if await self._access.get_folder(actor, folder_id) is None:
-            raise NotFound("There is no such folder.")
+            raise NotFound("There's no such folder.")
         if not actor.is_admin:
             raise NotAllowed("Only an admin can delete a folder.")
 
         folder = await self._library.get_folder(folder_id)
         if folder is None:
-            raise NotFound("There is no such folder.")
+            raise NotFound("There's no such folder.")
         if folder.parent_id is None:
             raise DeleteRefused(
-                "That is one of your library folders. Sift can stop reading it, on the Folders "
+                "That's one of your library folders. Sift can stop reading it, on the Folders "
                 "screen, which leaves every file exactly where it is."
             )
 
@@ -725,8 +725,8 @@ class Deleter:
                     continue
                 if await self._access.open_asset(actor, location.asset_id) is None:
                     raise DeleteRefused(
-                        "There is something in that folder that is hidden from you. Unlock the "
-                        "vault and try again, so nothing is deleted that you were not shown."
+                        "Something in that folder is hidden from you. Unlock the vault and try "
+                        "again, so nothing is deleted that you weren't shown."
                     )
                 wanted.append((location, await self._writable_path(location)))
         return wanted

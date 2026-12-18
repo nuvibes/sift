@@ -70,7 +70,8 @@ register_setting(
     default="side_by_side_by_side",
     section="Theater",
     label="Default layout when Theater opens",
-    help="You can choose another from the wall itself.",
+    help="Choose the layout Theater opens with.",
+    disclosure="You can choose another from the wall itself.",
     # What the picker OFFERS, which is a shorter list than what the server accepts. See
     # `LAYOUT_CELLS`, which still answers to the names retired walls are filed under.
     choices=_OFFERED,
@@ -90,7 +91,7 @@ register_setting(
     default=False,
     section="Theater",
     label="Start playing when Theater opens",
-    help=("Every cell starts as soon as Theater opens."),
+    help="Start every cell as soon as Theater opens.",
 )
 
 register_setting(
@@ -102,7 +103,7 @@ register_setting(
     label="Play the next file after",
     automatic_label="No timer",
     disclosure="Leave it empty to wait for each file to end.",
-    help=("How long a cell shows one file before it plays the next, finished or not."),
+    help="Choose how long a cell shows one file before it plays the next, finished or not.",
     minimum=0,
     maximum=MAX_TIMER_SECONDS,
     unit="sec",
@@ -117,9 +118,9 @@ register_setting(
     section="Theater",
     label="Pick up where you left off",
     help=(
-        "Coming back to Theater, or reloading the page, brings back the layout and what each "
-        "cell was playing. It's forgotten when the window is closed."
+        "Bring back the layout and what each cell was playing when you return to Theater or reload."
     ),
+    disclosure="It's forgotten when the window is closed.",
 )
 
 __all__ = [

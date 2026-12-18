@@ -117,7 +117,7 @@ def test_an_id_this_library_never_received_is_searched_by_the_name_stash_kept() 
 def test_an_id_with_no_name_here_or_in_stash_keeps_the_filter_out() -> None:
     """A part that names nothing a search can spell would widen the filter, so it is refused."""
     said = _said("SCENES", {"performers": {"modifier": "INCLUDES", "value": [99]}})
-    assert (said.query, said.why) == ("", "performers Sift cannot name")
+    assert (said.query, said.why) == ("", "performers Sift can't name")
 
 
 def test_whether_a_file_has_any_at_all_is_said_in_the_query_words() -> None:

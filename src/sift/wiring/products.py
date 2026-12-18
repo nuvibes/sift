@@ -321,7 +321,7 @@ def _register_music(
     #
     # THE SERVICE IS HANDED THE PRESS'S ANSWER (`wanted`), because every one of its questions is
     # asked for a press: the Build's count and page, a file's Run task, the card's count and the
-    # job those start. The music task is "Only when I press it" out of the box, and asked the
+    # job those start. The music task is "Only when you press it" out of the box, and asked the
     # arrival way every one of those would answer off: the Build would count nothing, the card
     # would never appear and a pressed job would return without reading. The scan's follow-on reaches the same
     # job and is kept from reading by `CLAIM_ONLY`, not by the switch.

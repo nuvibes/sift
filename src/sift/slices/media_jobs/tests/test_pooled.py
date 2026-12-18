@@ -571,6 +571,40 @@ def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
     assert pooled._bounds(rows, figs, (), ledger, workers=1) == {}, "nothing finished: no rate"
 
 
+def test_a_paused_pass_goes_before_no_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Generate 600 worker seconds left on 60 files, settled at 10 a file, beside Identify's 120
+    files and Smart Search's 2,400. Paused, Identify takes no worker until its Resume: Generate's
+    latest is not 1,200 worker seconds later for it, priced at Generate's cost or its own."""
+    monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
+    minute = time.monotonic() // 60 - 2
+    busy = [[minute, 60.0, 0.0, 0.0, 3600.0, 0.0]]
+
+    def throughput(family: Family) -> SimpleNamespace:
+        found = time_left.Throughput()
+        if family is Family.GENERATE:
+            found._minutes.extend(busy)
+        return SimpleNamespace(worked_over=lambda now, over: found.worked_over(now, over))
+
+    ledger: Any = SimpleNamespace(throughput=throughput, rate=lambda family, of: None)
+    rows = {
+        Family.GENERATE: _row("Generate", ["thumbnail"], 60, outstanding=60),
+        Family.IDENTIFY: _row("Identify", ["face_scan"], 120, outstanding=120),
+        Family.SEMANTIC: _row("Smart Search", ["semantic_describe"], 2400, outstanding=1),
+    }
+    figs = {
+        Family.GENERATE: pooled.Priced(50.0, False, work=600.0, files=60),
+        Family.IDENTIFY: pooled.Priced(None, False, work=1200.0, files=120),
+        Family.SEMANTIC: pooled.Priced(None, False, files=2400),
+    }
+    rate = 3600.0 / (time.monotonic() - minute * 60)
+    every = pooled._bounds(rows, figs, (), ledger, {Family.GENERATE}, workers=1)
+    assert every[Family.GENERATE] == pytest.approx((600 / rate, 25_800 / rate), rel=1e-3)
+    rows[Family.IDENTIFY] = rows[Family.IDENTIFY].model_copy(update={"paused": True})
+    for settled in ({Family.GENERATE}, {Family.GENERATE, Family.IDENTIFY}):
+        found = pooled._bounds(rows, figs, (), ledger, settled, workers=1)
+        assert found[Family.GENERATE] == pytest.approx((600 / rate, 24_600 / rate), rel=1e-3)
+
+
 def test_the_pool_is_the_bound_only_while_no_worker_sat_idle() -> None:
     """Six workers busy over ten minutes make it the bound; it stays while no worker sat idle a
     whole minute, that ends it, and ten busy minutes bring it back."""

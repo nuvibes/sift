@@ -1,7 +1,7 @@
-# Apple Style Guide, once: "Don't use when you mean after." A warning, because once also means
-# one time ("Sift downloads the models once"), which is right.
+# "Once" is not used to mean "after". A warning, because once also means one time ("Sift
+# downloads the models once"), which is right.
 extends: existence
-message: "If '%s' means after, write after (Apple Style Guide, once)."
+message: "If '%s' means after, write after."
 level: warning
 ignorecase: false
 raw:

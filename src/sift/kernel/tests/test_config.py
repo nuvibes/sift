@@ -289,7 +289,7 @@ def test_ensure_directories_fails_loudly_on_a_read_only_cache(tmp_path: Path) ->
     settings = _settings(tmp_path, cache_dir=cache)
 
     try:
-        with pytest.raises(ConfigError, match="cannot write"):
+        with pytest.raises(ConfigError, match="can't write"):
             ensure_directories(settings)
     finally:
         cache.chmod(stat.S_IRWXU)
@@ -307,7 +307,7 @@ def test_an_undirectable_write_stops_the_boot_on_any_platform(
 
     monkeypatch.setattr("sift.kernel.config.tempfile.NamedTemporaryFile", refuse)
 
-    with pytest.raises(ConfigError, match="cannot write"):
+    with pytest.raises(ConfigError, match="can't write"):
         ensure_directories(settings)
 
 
@@ -325,7 +325,7 @@ def test_an_uncreatable_directory_stops_the_boot_on_any_platform(
 
     monkeypatch.setattr(Path, "mkdir", refuse)
 
-    with pytest.raises(ConfigError, match="cannot create the directory"):
+    with pytest.raises(ConfigError, match="can't create the folder"):
         ensure_directories(settings)
 
 
@@ -415,7 +415,7 @@ def test_a_directory_that_cannot_be_made_stops_the_boot_and_says_where_to_look(
     settings = _settings(tmp_path, cache_dir=blocked / "cache")
 
     try:
-        with pytest.raises(ConfigError, match="cannot create the directory"):
+        with pytest.raises(ConfigError, match="can't create the folder"):
             ensure_directories(settings)
     finally:
         blocked.chmod(stat.S_IRWXU)
@@ -436,7 +436,7 @@ def test_a_directory_the_machine_refuses_to_make_stops_the_boot_on_any_platform(
 
     monkeypatch.setattr(Path, "mkdir", refuse)
 
-    with pytest.raises(ConfigError, match="cannot create the directory"):
+    with pytest.raises(ConfigError, match="can't create the folder"):
         ensure_directories(settings)
 
 

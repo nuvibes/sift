@@ -165,7 +165,7 @@ class CompressService:
                 skip_reason=(
                     "A photograph is resized rather than compressed \u2014 open it and use the editor."
                     if asset.media_type == _IMAGE
-                    else "Sift cannot compress this kind of file."
+                    else "Sift can't compress this kind of file."
                 ),
             )
 
@@ -177,7 +177,7 @@ class CompressService:
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
-                skip_reason="Sift cannot find that file where it expects it to be.",
+                skip_reason="Sift can't find that file where it expects it to be.",
             )
         filename = locations[0].filename
         root_id = locations[0].root_id
@@ -257,7 +257,7 @@ class CompressService:
         if not viewer.is_admin:
             raise NotAllowed("Only an admin can compress files.")
         if asset.media_type not in COMPRESSIBLE:
-            raise Refused("There is nothing to sample on this kind of file.")
+            raise Refused("There's nothing to sample on this kind of file.")
 
         target = await self.resolve_target(request)
         job_id = await self._queue.enqueue(

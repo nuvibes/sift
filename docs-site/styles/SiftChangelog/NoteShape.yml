@@ -1,0 +1,7 @@
+# A note is one bold sentence and at most two plain ones.
+extends: occurrence
+message: "This note has more than three sentences: one bold, at most two plain."
+level: error
+scope: list
+max: 3
+token: '(?<![0-9])[.!?](?:\s|$)'

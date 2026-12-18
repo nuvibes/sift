@@ -156,13 +156,14 @@
 			id="tasks.quiet-hours"
 			label={COPY.quiet.heading}
 			help={COPY.quiet.help}
+			disclosure={COPY.quiet.more}
 			foot={quietNow ? quietState : undefined}
 		>
 			<div class="quiet-hours">
 				<span class="range">{range}</span>
-				<Button icon="edit" onclick={openQuiet} aria-label={COPY.quiet.edit}
-					>{COPY.quiet.editShort}</Button
-				>
+				<Button icon="edit" onclick={openQuiet} aria-label={COPY.quiet.edit}>
+					{COPY.quiet.editShort}
+				</Button>
 			</div>
 		</LabelledRow>
 	</SettingGroup>

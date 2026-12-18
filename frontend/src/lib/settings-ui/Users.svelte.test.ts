@@ -113,7 +113,7 @@ describe('what the screen says about a new guest', () => {
 		await show([ADMIN]);
 
 		expect(text()).toContain('first password');
-		expect(text()).toContain('change it');
+		expect(text()).toContain('change their password');
 	});
 
 	it('says plainly that no email is involved', async () => {

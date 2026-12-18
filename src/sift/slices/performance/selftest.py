@@ -175,8 +175,8 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
     elif measurement.at_ceiling:
         found = (
             f"Measured: this device was still finishing more work at {measured} encodes at the same time, "
-            f"which is as wide as the test goes \u2014 nothing wider was tried, so {measured} is "
-            f"the most this run can show rather than the point where it stopped helping."
+            f"the widest the test goes. Nothing wider was tried, so {measured} is the most this "
+            f"run can show, not the point where more stopped helping."
         )
     else:
         found = (
@@ -198,8 +198,7 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
     if generation < measured:
         preview_reason = (
             f"{found} The cap is the task count above rather than {measured}, because building a "
-            f"preview is one of those tasks \u2014 a cap above the task count could never come into "
-            f"effect."
+            f"preview is one of those tasks. A cap above the task count would never take effect."
         )
     else:
         preview_reason = (

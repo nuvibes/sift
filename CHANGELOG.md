@@ -177,6 +177,8 @@ version's section, dated, when that version is published.
 
 **Library and scanning**
 
+- `pending` **A folder that is still being scanned says so.** Its folders show in Settings as
+  they're found, instead of "No folders inside this one."
 - `2bc16c2ae` **Folders that looked empty show their files again.** A scan that couldn't read a
   folder on a network share could lose track of its files.
 - `2bc16c2ae` **A scan no longer drops folders it couldn't read.**
@@ -188,16 +190,19 @@ version's section, dated, when that version is published.
 
 **People and faces**
 
+- `pending` **People and tags under Show each in App History ask for a picture only when they have
+  one.** Each one without a cover used to add an error to the console. A person deleted since is
+  struck through, as a deleted file is.
 - `2660ea8de` **A folder named for one person is no longer filed under somebody else because their
   faces were matched in it.** The folder's own name decides, or Sift asks.
 - `a8b07b281` **Names given that way earlier can be taken back with one console step.** Close Sift,
   run `python -m sift.wiring.folder_names` to see what it would remove, then run it again with
-  `--apply`. It refuses a library that Sift has open. A name stays where that person's face is on
-  the file or in its archive. Each folder gets one History line with an Undo.
+  `--apply`, which refuses a library that Sift has open. A name stays where that person's face is on
+  the file or in its archive, and each folder gets one History line with an Undo.
 - `2660ea8de` **The working mark after a Yes to faces goes when re-matching is paused.** It used to
   spin until the paused task was resumed.
-- `2660ea8de` **A name on a file says where it came from.** A name that a folder, a file name or a
-  stash-box put there carries that origin's mark on its chip, and its card says it.
+- `2660ea8de` **A name on a file shows where it came from.** A name that a folder, a file name or a
+  stash-box put there carries that origin's mark on its chip and on its card.
 - `2660ea8de` **A person whose cover file is gone gets a new cover.** Sift picks their next picture
   that is still there, or shows the letter.
 
@@ -222,16 +227,29 @@ version's section, dated, when that version is published.
 
 **Tasks and the Sift app**
 
+- `pending` **Settings menus explain each choice under its name.** How Hidden hides files, Video
+  quality, the Faces choices, the stash-box rules and others say what each choice does, and the
+  settings pages of the docs say the same.
+- `pending` **Enter saves in every one-line box that has a button to press.** It never answers a
+  question about deleting something.
+- `pending` **The Status column on Tasks and Activity stays inside its column**, on a wide window,
+  a narrow one and a phone.
+- `pending` **A task you paused part by part says Paused.** It used to say it was waiting for Scan,
+  Generate and Fingerprint.
+- `pending` **Time left no longer counts paused tasks.** A paused task made other tasks' time left
+  look days longer.
+- `pending` **Generate on Tasks counts files, not pictures.** A video waiting for its preview and
+  its strip used to count as two files.
 - `40a13d27d` **Pause all tasks survives a restart.** It lasts until you press Resume.
 - `2bc16c2ae` **Identify picks up files that arrive while it runs.**
 - `920a557d8` **The app waits for a long first start.** It used to say "Sift has stopped" while it
   was still checking a large library.
 - `9a6a3b365` **Organize shows the real number waiting.** Two of its cards stopped at 5,000.
 - `2660ea8de` **Run now on a paused task says it's paused.** The run is queued and starts when you
-  press Resume in Activity; it used to say "Started" and then not start.
-- `2660ea8de` **A task with nothing left to do says Up to date.** Files it left out are counted
-  in a quieter chip beside it, which still opens them with why, and files that start only when
-  you press Run now are said in the time left.
+  press Resume in Activity. It used to say "Started" and then not start.
+- `2660ea8de` **A task with nothing left to do says Up to date.** Files it left out are counted in a
+  quieter chip beside it, which still opens them with the reason. The time left counts files that
+  start only when you press Run now.
 
 **Theater, swaps and cookies**
 
@@ -243,6 +261,10 @@ version's section, dated, when that version is published.
 
 **Security and guests**
 
+- `pending` **A guest's first page opens.** It could fail while their counts were being refreshed.
+- `pending` **A guest's screens no longer ask for what only an admin may see.**
+- `pending` **A guest who reaches a Collection limit is told which one**, when making a Collection
+  or adding files to one.
 - `a2b1c36cb` **Guests no longer see private details.** Folder locations, admin notes, and names
   from files you didn't share stay hidden.
 - `35de643cf` **Guests who can't save files can't drag them out either.**
@@ -292,7 +314,7 @@ Still slower than a second:
 - Hiding a whole library folder of a quarter of a million files: about 1.5 s.
 - A search of one or two letters alone: about 1.2 s.
 - The filter panel's fifth page: about 1.5 s.
-- Insights' recaps while Hidden is locked: they settle about 2 s after a hide.
+- Insights' recaps while Hidden is locked, which settle about 2 s after a hide.
 - The first search by what things look like, in the seconds after a start.
 - Generate's Time left says Calculating while previews or sprites have no pace of their own.
 - Merging two people with 10,000 files each holds saves for about 1.5 s.

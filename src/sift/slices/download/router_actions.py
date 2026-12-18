@@ -87,7 +87,7 @@ async def pause_download(
 ) -> None:
     """Stop a running or waiting download, keeping what arrived; refused when it is not running."""
     if not await service.pause(download_id, by=viewer.id):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This download is not running")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This download isn't running")
 
 
 @router.post(
@@ -102,7 +102,7 @@ async def resume_download(
 ) -> None:
     """Start a paused download again from what it had, in its place; refused when not paused."""
     if not await service.resume(download_id, by=viewer.id):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This download is not paused")
+        raise HTTPException(status.HTTP_409_CONFLICT, "This download isn't paused")
 
 
 @router.post(
@@ -117,7 +117,7 @@ async def restore_download(
 ) -> None:
     """Put a removed download back in the list; 404 for a row that was not removed."""
     if not await service.restore(download_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This download is not one that was removed")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This download isn't one that was removed")
 
 
 @router.post(

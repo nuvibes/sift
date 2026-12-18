@@ -295,7 +295,7 @@
 	 */
 	const verbs = $derived(
 		pileVerbs({
-			nameElsewhere: 'Name a group from its own card',
+			nameElsewhere: 'Name a group from its card',
 			setAside: (ids) => void actOn(ids),
 			restore: (ids) => void actOn(ids),
 			remove: (ids) => ((acting = ids), (removeManyOpen = true))
@@ -478,7 +478,7 @@
 	<Empty scope="block">
 		{status === 'open'
 			? "Nothing is waiting. Faces that Sift can't place appear here, grouped, so naming somebody is one question rather than hundreds."
-			: 'Nothing has been discarded. A group you put here stays listed and can be restored.'}
+			: 'Nothing has been discarded. A group you put here stays listed, and you can restore it.'}
 	</Empty>
 {:else}
 	<CardWall cards={handed ? measure : paging.cards}>
@@ -602,7 +602,7 @@
 <ConfirmDialog
 	bind:open={confirmOpen}
 	title="Discard this group?"
-	consequence={'It moves to Discarded, where it stays listed and can be restored with its ' +
+	consequence={'It moves to Discarded, where it stays listed and you can restore it with its ' +
 		'faces. Nothing is deleted and no file is touched.'}
 	confirmLabel="Discard"
 	onconfirm={() => {

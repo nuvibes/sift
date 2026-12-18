@@ -21,8 +21,8 @@ import { SEARCHABLE as WATERMARKS } from './Watermarks.search';
 
 describe('writing and reading a path', () => {
 	it('writes the crumbs after Settings, joined the way a person writes them', () => {
-		expect(pathOf(['Privacy', 'Auto-lock', 'Lock Hidden when you switch away'])).toBe(
-			'Settings > Privacy > Auto-lock > Lock Hidden when you switch away'
+		expect(pathOf(['Privacy', 'Auto-lock', 'Lock Hidden when you leave Sift'])).toBe(
+			'Settings > Privacy > Auto-lock > Lock Hidden when you leave Sift'
 		);
 		expect(pathOf(['Importing', undefined, ' ', 'Folders'])).toBe('Settings > Importing > Folders');
 	});
@@ -56,7 +56,7 @@ const SECTIONS: SettingsSection[] = [
 ];
 
 const INDEX: Searchable[] = [
-	{ name: 'Lock Hidden when you switch away', section: 'privacy', key: 'privacy.lock_on_blur' },
+	{ name: 'Lock Hidden when you leave Sift', section: 'privacy', key: 'privacy.lock_on_blur' },
 	{ name: 'Download the models again', section: 'semantic', key: 'semantic.models' },
 	{ name: 'More settings', section: 'semantic', key: 'semantic.more' },
 	{ name: 'Folders', section: 'editing', key: 'editing.folders' }
@@ -64,7 +64,7 @@ const INDEX: Searchable[] = [
 
 describe('the search box reading a path backwards', () => {
 	it('lands on the row a path names, through its group', () => {
-		const crumbs = crumbsOf('Settings > Privacy > Auto-lock > Lock Hidden when you switch away');
+		const crumbs = crumbsOf('Settings > Privacy > Auto-lock > Lock Hidden when you leave Sift');
 		expect(landing(INDEX, SECTIONS, crumbs!)).toEqual({ section: SECTIONS[0], entry: INDEX[0] });
 	});
 
@@ -175,8 +175,8 @@ describe('the copy button beside a settings name', () => {
 		const host = draw();
 		expect(await copyBeside(host, 'Smart Search')).toBe('Settings > Smart Search');
 		expect(await copyBeside(host, 'Auto-lock')).toBe('Settings > Smart Search > Auto-lock');
-		expect(await copyBeside(host, 'Lock Hidden when you switch away')).toBe(
-			'Settings > Smart Search > Auto-lock > Lock Hidden when you switch away'
+		expect(await copyBeside(host, 'Lock Hidden when you leave Sift')).toBe(
+			'Settings > Smart Search > Auto-lock > Lock Hidden when you leave Sift'
 		);
 	});
 

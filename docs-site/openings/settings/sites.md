@@ -1,6 +1,4 @@
-Sites and Tunnels is where you give Sift the cookies and tunnels it downloads with. To open it, go to [Settings > Sites and Tunnels](/settings/sites).
-
-Come here to sign Sift in to a Site with your browser's cookies, or to send a Site's downloads through a tunnel. Sift supports WireGuard tunnels and runs each one with its tunnel client, wireproxy.
+Use Sites and Tunnels to give Sift your browser's cookies for a Site, or to send a Site's downloads through a WireGuard tunnel. To open it, go to [Settings > Sites and Tunnels](/settings/sites).
 
 ![The Sites and Tunnels pane in Settings](../../../assets/screens/settings-sites.jpg)
 
@@ -20,5 +18,5 @@ The pane draws these groups, in this order:
 - **Routing only**: not officially supported, but usually works through a tunnel you added.
 - **One link at a time**: a single link works, but not a whole profile or channel.
 - **Required**: nothing downloads until cookies are added.
-- **Partial**: public content downloads without cookies; some needs them.
+- **Partial**: public content downloads without cookies, and some needs them.
 - **Not required**: everything downloads without cookies.

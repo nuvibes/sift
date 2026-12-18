@@ -29,7 +29,7 @@
 		{ "word": "Quiet hours", "means": "the hours heavy tasks wait for; never Tonight, Overnight" },
 		{ "word": "eco mode", "means": "background tasks keeping to a share of this device while somebody is working or other programs are busy, the leaf its sign; lower case; never stepping back, using less, the step back" },
 		{ "word": "turbo mode", "means": "background tasks using all of this device although somebody is working, because a person pressed for it, the bolt its sign; lower case; never the full amount, full power, boost" },
-		{ "word": "this device", "means": "the machine Sift runs on; never this computer, this machine, server" },
+		{ "word": "this device", "means": "the machine Sift runs on, said to a reader who is on it; to one who is not, the computer running Sift; never this computer, this machine, server (machine_names holds the rest)" },
 		{ "word": "your device", "means": "the viewer's phone or tablet" },
 		{ "word": "CPU", "means": "never processor" },
 		{ "word": "GPU", "means": "never graphics card" },
@@ -608,5 +608,147 @@
 		{ "pattern": "(?:^|[.!?]\\s+)[A-Z][\\w-]*(?: [\\w-]+)? means [\\w-]+(?: [\\w-]+)?[.!]", "case": true, "instead": "what happens, said in full: A guest set to Restricted never sees this", "example": "Restricted means never. Nothing shared later undoes it." },
 		{ "pattern": "\\bthem\\b[^.!?;:]{0,40}\\bthem\\b", "instead": "name one of the two: Searching for any of them finds this person", "example": "Other names they are known by. Any of them finds them." },
 		{ "pattern": "(?:[^\\s.!?]+\\s+){25,}[^\\s.!?]+", "instead": "two sentences: one idea each, 25 words at most", "example": "Sift creates a library in the same location as this one with the folders it matched and opens it and Stash comes across once that library's first scan finishes so its files are there to fill in when you open it." }
-	]
+	],
+
+	"_copy_rules_why": "The copy rules: how a sentence on a screen, in the docs or in the changelog is written. Each list below is one rule, read by Vale over every page and over the client's and the server's copy (scripts/check_copy.py writes that copy out for it). copy_rules names each list's level and message. An error is a fault with no exceptions; a warning is usually a fault; a suggestion is a habit to look at and never fails anything. Errors and warnings are held at zero everywhere: one anywhere fails scripts/check_copy.py. Every entry carries an example it MUST match and a passes sentence it must NOT, and both readers and Vale prove both.",
+	"copy_rules": {
+		"second_person": { "vale": "You", "level": "error", "message": "Speak to the reader as you: rewrite '%s'." },
+		"machine_names": { "vale": "MachineNames", "level": "error", "message": "Write this device (you are on it) or the computer running Sift (you are not), not '%s'." },
+		"fluff": { "vale": "Fluff", "level": "error", "message": "'%s' adds length and no fact. Leave it out, or say the fact." },
+		"hedging": { "vale": "Hedging", "level": "warning", "message": "'%s' hedges. Say when it happens, or say it plainly." },
+		"personified": { "vale": "Personified", "level": "warning", "message": "'%s' gives a thing a voice. Write what is shown, or what happens." },
+		"semicolons": { "vale": "Semicolons", "level": "warning", "message": "Write two sentences instead of joining them with a semicolon ('%s')." },
+		"colon_asides": { "vale": "ColonAsides", "level": "warning", "scope": "~strong", "message": "Split at the colon in '%s': two sentences, or one without the aside." },
+		"tics": { "vale": "Tics", "level": "suggestion", "message": "'%s' is one of Sift's habits. Read the sentence without it." },
+		"roles": { "vale": "Roles", "level": "suggestion", "message": "If the reader is this person, write you instead of '%s'." }
+	},
+	"second_person": [
+		{ "pattern": "\\bthe (?:reader|end user|person using Sift|person running Sift)\\b", "example": "The reader sees the total.", "passes": "You see the total." },
+		{ "pattern": "\\busers (?:can|may|will|should|must|need|get|see|have)\\b", "case": true, "example": "Only users can change it.", "passes": "Users can sign in once you add them." },
+		{ "pattern": "\\ba person (?:who|can|may) (?:uses?|opens?|wants?|needs?)\\b", "example": "A person who opens it sees the list.", "passes": "Anyone you share with sees the list." },
+		{ "pattern": "\\blet(?:['\\u2019]s| us)\\b", "example": "Let's add a folder.", "passes": "Add a folder." },
+		{ "pattern": "\\b(?:can|must|should|has to|have to|needs? to) be (?:changed|turned|opened|found|used|added|removed|deleted|chosen|selected|moved|renamed|edited|seen|shown|hidden|reached|started|stopped|restored|created|shared|saved|downloaded|imported|exported|entered|typed|pressed|clicked|switched|picked|done|set)\\b", "example": "The folder can be changed in Settings.", "passes": "You can change the folder in Settings. It can't be undone." },
+		{ "pattern": "\\b(?:is|are) (?:done|changed|chosen|turned on|turned off|set) (?:in|from|on|under|with) (?:the |your )?(?:Settings|Sift app|app)\\b", "example": "The theme is changed in Settings.", "passes": "You change the theme in Settings." },
+		{ "pattern": "\\bit(?: is|['\\u2019]s) (?:possible|recommended|advised|best|necessary) to\\b", "example": "It is possible to add more.", "passes": "You can add more." },
+		{ "pattern": "\\b(?:Sift|it|this|that|which) (?:lets|allows|enables|helps) you(?: to)?\\b", "example": "Sift lets you browse your folders.", "passes": "You can browse your folders." },
+		{ "pattern": "\\b(?:Sift|it) gives you (?:the (?:ability|option|chance) to|a way to)\\b", "example": "Sift gives you a way to sort them.", "passes": "You can sort them." },
+		{ "pattern": "\\b(?:Sift|it) makes it (?:easy|easier|simple|possible) (?:for you )?to\\b", "example": "Sift makes it easy to share.", "passes": "You can share a file." },
+		{ "pattern": "\\bis (?:designed|intended) to\\b", "example": "This page is designed to help.", "passes": "This page shows every task." }
+	],
+	"machine_names": [
+		{ "pattern": "\\bthat computer\\b", "example": "Open Sift on that computer.", "passes": "Open Sift on the computer running Sift." },
+		{ "pattern": "\\byour computer\\b", "example": "Files stay on your computer.", "passes": "Files stay on this device." },
+		{ "pattern": "\\bthe computer (?:your library is on|Sift runs on|that holds it)\\b", "example": "Sign in on the computer your library is on.", "passes": "Sign in on the computer running Sift." },
+		{ "pattern": "\\bthe device Sift runs on\\b", "example": "Free space on the device Sift runs on", "passes": "Free space on this device" },
+		{ "pattern": "\\bthe PC\\b", "case": true, "example": "Restart the PC.", "passes": "Restart the computer running Sift." },
+		{ "pattern": "\\bthis machine\\b", "example": "Free space on this machine", "passes": "Free space on this device" }
+	],
+	"fluff": [
+		{ "pattern": "\\b(?:feature-rich|full-featured|fully-featured|powerful|robust|seamless(?:ly)?|intelligent|cutting-edge|state-of-the-art|next-generation|world-class|best-in-class|blazing(?:ly)?(?: fast)?|lightning-fast|sleek|elegant|intuitive|user-friendly|effortless(?:ly)?|hassle-free|comprehensive)\\b", "example": "a feature-rich media manager", "passes": "a media manager for your photo and video folders" },
+		{ "pattern": "\\b(?:basically|essentially|literally|obviously|clearly|of course|needless to say|naturally)\\b", "example": "It basically skips the file.", "passes": "It skips the file." },
+		{ "pattern": "(?<=[a-z,] )(?:very(?! (?:high|low|large|small|same)\\b)|extremely|incredibly|highly|truly|quite)(?= [a-z]+)", "example": "It runs very slowly on a laptop.", "passes": "Pick very large for a wall screen." },
+		{ "pattern": "\\bin order to\\b", "example": "in order to save space", "passes": "to save space" },
+		{ "pattern": "\\b(?:a (?:wide )?(?:variety|host|wealth|plethora) of|a wide range of|numerous|myriad)\\b", "example": "a wide range of formats", "passes": "twelve formats" },
+		{ "pattern": "\\b(?:please note(?: that)?|note that|keep in mind(?: that)?|bear in mind(?: that)?|it(?:['\\u2019]s| is) (?:worth noting|important to note|worth mentioning)(?: that)?|be aware that|as mentioned(?: above| earlier)?|as you (?:can see|might expect|may know))\\b", "example": "Note that the file stays.", "passes": "The file stays." },
+		{ "pattern": "\\b(?:utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|ing))\\b", "example": "It utilizes the GPU.", "passes": "It uses the GPU." },
+		{ "pattern": "(?:^|[.!?] )Whether you(?:['\\u2019]re| are)\\b[^.]{0,60}\\bor\\b", "example": "Whether you're at home or away, it works.", "passes": "It works at home and away." },
+		{ "pattern": "\\b(?:especially|particularly) (?:useful|handy|helpful|great|good)\\b", "example": "It is especially useful for clips.", "passes": "It trims clips." },
+		{ "pattern": "\\b(?:easy|simple|straightforward|quick) (?:to use|way to)\\b", "example": "A quick way to tag files.", "passes": "Tag files from the grid." },
+		{ "pattern": "(?<![*])\\b(?:and (?:much |so much )?more(?=[.!])|and beyond|to name a few)", "example": "Photos, videos and much more.", "passes": "Photos and videos." },
+		{ "pattern": "\\blittle to no\\b", "example": "little to no effort", "passes": "no effort" },
+		{ "pattern": "\\bnot (?:just|only|merely|simply)\\b[^.]{0,80}\\b(?:but|it['\\u2019]s|it is)\\b", "example": "It's not just a player, it's a library.", "passes": "It plays your files and keeps them in order." },
+		{ "pattern": "\\b(?:isn['\\u2019]t|aren['\\u2019]t|is not|are not) (?:just|merely|simply)\\b", "example": "It isn't just a player.", "passes": "It plays your files." },
+		{ "pattern": "\\b(?:more|less) than just\\b", "example": "More than just a player.", "passes": "A player and a library." },
+		{ "pattern": "\\b(?:the|that['\\u2019]s the|here['\\u2019]s the) (?:result|upshot|point|catch|trade-?off|takeaway|bottom line|short version|key|idea|good news|bad news|difference)(?: is)?:", "example": "The catch: it takes an hour.", "passes": "It takes an hour." },
+		{ "pattern": "\\b(?:in other words|put simply|simply put|in short|in essence|at its core|at the end of the day|that said|that being said|with that in mind|all in all|in summary|in conclusion|to sum up|long story short)\\b", "example": "In other words, it waits.", "passes": "It waits." },
+		{ "pattern": "\\b(?:this|which) (?:means|ensures|guarantees) that\\b|(?:^|[.!?] )This (?:means|ensures)\\b|\\bwhat this means is\\b", "example": "This means that the file stays.", "passes": "The file stays." },
+		{ "pattern": "\\b(?:here['\\u2019]s|here is) (?:how|what|why|the thing)\\b", "example": "Here's how it works.", "passes": "It works in two steps." },
+		{ "pattern": "\\b(?:when it comes to|in terms of|with regard to|with respect to)\\b", "example": "When it comes to speed, it wins.", "passes": "It is faster." },
+		{ "pattern": "\\b(?:dive|delve|deep dive)(?:s|d)? into\\b", "example": "Dive into your library.", "passes": "Open your library." },
+		{ "pattern": "\\b(?:plays? a (?:key|vital|crucial|important|central) role|serves as a|acts as a|is a testament to)\\b", "example": "It serves as a backup.", "passes": "It is a backup." },
+		{ "pattern": "\\bensur(?:e|es|ing) (?:that )?(?:a |an |the |your )?(?:smooth|seamless|consistent|optimal|reliable)\\b", "example": "It ensures a smooth start.", "passes": "It starts in a second." },
+		{ "pattern": "\\b(?:streamlin(?:e|es|ed|ing)|empower(?:s|ed|ing)?|unlock(?:s|ed|ing)? the (?:power|potential)|foster(?:s|ed|ing)?|tailored to your)\\b", "example": "It streamlines your library.", "passes": "It sorts your library." },
+		{ "pattern": "\\b(?:rest assured|no need to worry|don['\\u2019]t worry|you['\\u2019]re all set|and that['\\u2019]s it|that['\\u2019]s all there is to it|it['\\u2019]s that simple)\\b", "example": "Rest assured, nothing is lost.", "passes": "Nothing is lost." }
+	],
+	"hedging": [
+		{ "pattern": "\\bshould (?:be able to|work|just work|now)\\b", "example": "It should work now.", "passes": "It works now." },
+		{ "pattern": "\\b(?:might|may) (?:want|wish|need) to\\b", "example": "You may want to restart.", "passes": "Restart Sift." },
+		{ "pattern": "\\bin (?:most|many|some) cases\\b", "example": "In most cases it is fast.", "passes": "It is fast." },
+		{ "pattern": "\\b(?:typically|generally|normally|arguably|presumably|supposedly|perhaps|probably|possibly|maybe)\\b", "example": "It is probably done.", "passes": "It is done." },
+		{ "pattern": "\\btends? to\\b", "example": "It tends to lag.", "passes": "It lags on a laptop." },
+		{ "pattern": "\\bmore or less\\b", "example": "It is more or less done.", "passes": "It is done." },
+		{ "pattern": "\\bas (?:needed|appropriate|necessary)\\b", "example": "Adjust as needed.", "passes": "Adjust the size." },
+		{ "pattern": "\\bif (?:needed|necessary|desired|you (?:wish|like|prefer))\\b", "example": "Add one if needed.", "passes": "Add one." },
+		{ "pattern": "\\bfeel free to\\b", "example": "Feel free to add more.", "passes": "Add more." }
+	],
+	"personified": [
+		{ "pattern": "\\b(?:[Tt]he|[Aa]|[Ee]ach|[Ee]very|[Tt]hat|[Tt]his|[Ii]ts) (?:[A-Za-z-]+ ){0,2}(?:page|pane|screen|row|button|dialog|sheet|bar|card|tile|chip|message|line|list|menu|window|box|Site|file|folder|setting|section|tab|log|receipt|number|count) (?:says|tells you|knows|wants|decides|thinks|remembers|forgets|promises|speaks)\\b", "case": true, "example": "The bar says how many files you selected.", "passes": "The bar shows how many files you selected." }
+	],
+	"semicolons": [
+		{ "pattern": "\\w+; \\w+", "example": "It stops at 1080p; best available gets 4K.", "passes": "It stops at 1080p. Best available gets 4K." }
+	],
+	"colon_asides": [
+		{ "pattern": "(?<=[a-z,] )[a-z]{3,}: (?:it|that|this|they|there|so|and|but|a|an|the|its|nothing|each|every|one|only|you|your|Sift)\\b", "case": true, "example": "Send it privately: the link works once.", "passes": "Send it privately. The link works once." }
+	],
+	"tics": [
+		{ "pattern": "\\b(?:its|their|your) own\\b", "example": "the delete sheet's box, its own", "passes": "the box on the delete sheet" },
+		{ "pattern": "\\b(?:either way|at all|the whole|straight away|to begin with|in the first place|as it is)\\b", "example": "It waits either way.", "passes": "It waits." },
+		{ "pattern": "\\bcarr(?:y|ies|ied) on\\b", "example": "The scan carries on.", "passes": "The scan continues." }
+	],
+	"roles": [
+		{ "pattern": "\\b(?:the|an|your) admin (?:can|may|must|should|needs? to|has to|chooses|sets|decides|creates|adds|sees)\\b", "example": "An admin can add a guest.", "passes": "You can add a guest." },
+		{ "pattern": "\\b(?:a|the) guest (?:can|may|must|should|needs? to|has to|chooses|sets|sees)\\b", "example": "A guest can see it.", "passes": "Guests see it." }
+	],
+
+	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: six words at most, no closing stop, no Enable or Turn on. Help is ONE sentence of 20 words at most that starts with what you do; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
+	"row_shape": {
+		"label_words": 6,
+		"_labels_allowed_longer_why": "Registered settings whose label may pass label_words, each carrying meaning a shorter label would leave to its help: both halves of making people from facial fingerprints, and both step backs. Keyed by setting, with the label as the screen draws it; the settings gate proves each label is still the registry's, and scripts/check_copy.py leaves these labels' length alone. Held until the admin decides each.",
+		"labels_allowed_longer": {
+			"faces.people_from_files": "Create people from these fingerprints as their faces are recognized",
+			"performance.step_back_while_used": "Use less system resources while you're working",
+			"performance.step_back_while_busy": "Use less system resources while other programs are busy"
+		},
+		"help_words": 20,
+		"help_sentences": 1,
+		"word": "[A-Za-z0-9][A-Za-z0-9'\\u2019./+-]*",
+		"sentence_end": "[.!?](?:\\s|$)",
+		"pane_files": "lib/settings-ui/",
+		"label_kinds": ["attribute:label", "field:label"],
+		"help_kinds": ["attribute:help", "field:help", "return:help"],
+		"levels": {
+			"label_words": "error",
+			"label_sentence": "error",
+			"label_opening": "error",
+			"person": "error",
+			"help_words": "error",
+			"help_sentences": "error",
+			"help_opening": "warning",
+			"help_negation": "suggestion"
+		},
+		"label_opening": [
+			{ "pattern": "^(?:Enable|Disable|Turn on|Turn off|Toggle|Activate|Whether to|Option to|Setting for)\\b", "case": true, "example": "Enable sounds", "passes": "Sounds" }
+		],
+		"person": [
+			{ "pattern": "\\b[Mm](?:y|ine)\\b", "case": true, "example": "Hide my profile folder in paths", "passes": "Hide your profile folder in paths" }
+		],
+		"help_opening": [
+			{ "pattern": "^(?:When|While|If) (?:this is |it['\\u2019]s |it is |turned )?(?:on|off)\\b", "case": true, "example": "When off, opening Sift again leaves Hidden as it was.", "passes": "Lock Hidden each time you open Sift." },
+			{ "pattern": "^(?:Whether|This (?:setting|option|switch|controls|lets|is)|Controls whether|Determines|Specifies|Allows you to|Lets you|Enables|Use this)\\b", "case": true, "example": "Whether Sift plays sounds.", "passes": "Play a sound when a download finishes." },
+			{ "pattern": "^Sift (?:will|can|does|uses|keeps|shows|saves|checks|looks|waits|skips|adds|creates|generates|notes|asks|closes|starts|deletes)\\b", "case": true, "example": "Sift skips a link it has already downloaded.", "passes": "Skip links you already downloaded." }
+		],
+		"help_negation": [
+			{ "pattern": "\\bnothing (?:is|gets|was|will be|else) \\w+|\\bnever \\w+|\\b(?:doesn['\\u2019]t|don['\\u2019]t|won['\\u2019]t) (?:move|delete|change|touch|affect|remove|ask)\\b|\\b(?:isn['\\u2019]t|aren['\\u2019]t) (?:moved|deleted|changed|touched|affected|removed|a lock)\\b|\\bwithout (?:asking|moving|deleting|changing)\\b", "example": "Sorts the grid, and nothing is moved or deleted.", "passes": "Sort the grid by date." }
+		],
+		"examples": [
+			{ "kind": "label", "text": "Keep playing when the popout follows a link", "faults": ["label_words"] },
+			{ "kind": "label", "text": "Hide my profile folder in paths", "faults": ["person"] },
+			{ "kind": "label", "text": "Enable sounds.", "faults": ["label_sentence", "label_opening"] },
+			{ "kind": "label", "text": "Give up after no response for", "faults": [] },
+			{ "kind": "help", "text": "When off, opening Sift again leaves Hidden as it was. Restarting Sift always locks it.", "faults": ["help_sentences", "help_opening"] },
+			{ "kind": "help", "text": "Ask once more before a file is deleted from your disk, so a slip of the mouse on the delete sheet never costs you a file you meant to keep.", "faults": ["help_words", "help_negation"] },
+			{ "kind": "help", "text": "Lock Hidden when you switch to another tab, window or app, or your screen locks.", "faults": [] },
+			{ "kind": "help", "text": "It is about 1.3 GB and is fetched once.", "faults": [] }
+		]
+	}
 }

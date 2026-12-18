@@ -127,7 +127,7 @@ describe('what the panel is about', () => {
 	it('says what hiding IS, because a crossed-out eye reads as the opposite', async () => {
 		await open([source()]);
 
-		expect(text()).toContain('Hidden is about your own screen');
+		expect(text()).toContain('Hidden is about your screen');
 		expect(text()).toContain('Nobody else is affected');
 	});
 

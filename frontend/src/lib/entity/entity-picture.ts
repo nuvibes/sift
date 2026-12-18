@@ -22,7 +22,27 @@ export type CoverOf = Partial<
 	Partial<Pick<components['schemas']['SiteView'], 'icon'>>;
 
 /** A chip's picture: the cover, the mark behind it and the name behind that. */
-type EntityPicture = ChipPicture;
+type EntityPicture = ChipPicture & { src: string };
+
+/** What a History link says of its picture: its cover columns, and whether it has one at all
+ * (`pictured`), absent where they were not read. */
+export type LinkCover = CoverOf & { pictured?: boolean | null };
+
+/** A History chip's picture: its cover where the link says it has one, the letter alone where it
+ * says it has none, so nothing is asked that would answer 404, and asked for as before where the
+ * link was not told. */
+export function linkPicture(
+	kind: EntityKind,
+	id: string,
+	name: string,
+	link: LinkCover
+): ChipPicture {
+	if (link.pictured === false) {
+		const glyph = glyphOf(kind);
+		return { src: null, instead: null, name, ...(glyph ? { glyph } : {}) };
+	}
+	return entityPicture(kind, id, name, link.pictured ? link : undefined);
+}
 
 /** What a kind of thing is drawn as where nobody chose it a picture, when that is not its letter. */
 export function glyphOf(kind: EntityKind): IconName | undefined {

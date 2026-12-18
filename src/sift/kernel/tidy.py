@@ -292,7 +292,7 @@ class StrandedAssets:
         "Sift still holds a record of these, but every folder they were in has been "
         "removed from your library, so there's nothing left to open. Removing them takes "
         "their tags, ratings, people and favorites with them, permanently. If a drive is "
-        "simply unplugged, plug it back in first \u2014 these will disappear on their own. A "
+        "unplugged, plug it back in first \u2014 these will disappear on their own. A "
         f"folder removed in the last {STRANDED_KEEP_DAYS} days isn't counted here: adding it "
         "back brings everything with it, and this waits for that."
     )
@@ -429,7 +429,7 @@ class SettledFailures:
 
     name = "settled-failures"
     costly = False
-    title = "Jobs that won't be retried"
+    title = "Tasks that won't be retried"
     noun = "job"
     nouns = "jobs"
     detail = (

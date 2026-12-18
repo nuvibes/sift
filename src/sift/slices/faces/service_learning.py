@@ -208,7 +208,7 @@ class LearningMixin(GroupingMixin):
                         title=f"Sift took {many} it recognized as {name} out of their reference "
                         "pictures",
                         detail="Sift keeps no more of its own picks of a person than the faces "
-                        "you confirmed of them. The faces keep the name; no file is touched.",
+                        "you confirmed of them. The faces keep the name, and no file is touched.",
                         payload=json.dumps({"person_id": person_id, "references": list(taken)}),
                         subjects=[Subject(kind="person", id=person_id)],
                     )

@@ -265,7 +265,7 @@ async def sign_out_user(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
     except NotAGuestUser as exc:
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
+            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
         ) from exc
 
 
@@ -315,7 +315,7 @@ async def make_invite(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
     except NotAGuestUser as exc:
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
+            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
         ) from exc
     return InviteResponse(token=made.token, expires_at=made.expires_at)
 
@@ -336,7 +336,7 @@ async def cancel_invite(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user") from exc
     except NotAGuestUser as exc:
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "only guest users can be managed here"
+            status.HTTP_403_FORBIDDEN, "you can only manage guest users here"
         ) from exc
 
 

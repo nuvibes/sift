@@ -19,7 +19,7 @@ pytestmark = [pytest.mark.regression]
 def test_hiding_the_profile_folder_is_described_as_a_blur() -> None:
     setting = get_registered(HIDE_ACCOUNT_NAME_KEY)
     assert setting is not None
-    assert "blurred" in setting.help
+    assert "Blur" in setting.help
     assert REDACTED not in setting.help
     assert setting.disclosure is not None
     assert "network share" in setting.disclosure

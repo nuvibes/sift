@@ -68,12 +68,12 @@ register_setting(
     label="Keep search history for",
     automatic_label="Forever",
     disclosure=(
-        "Only you can see your search history, and Sift's log never records a search. Leave it "
-        "empty to keep it until you clear it yourself."
+        "Sift saves each search you run, so it can show how you use your library. Only you can "
+        "see your search history, and Sift's log never records a search."
     ),
     help=(
-        "Sift saves each search you run, so it can show how you use your library. Set a number "
-        "of days to delete older searches."
+        "Delete your searches after this many days, or leave it empty to keep every search until "
+        "you clear it."
     ),
 )
 
@@ -84,7 +84,7 @@ register_schedule(
     ScheduledTask(
         id="search-records-prune",
         title="Delete old search history",
-        explain="Deletes searches from your search history once they are older than the limit set in Privacy.",
+        explain="Deletes searches older than the limit you set in Privacy.",
         setting_keys=(jobs.KEEP_DAYS_KEY,),
         job_type=SEARCH_EVENTS_PRUNE,
         when_default=WHEN_QUIET,

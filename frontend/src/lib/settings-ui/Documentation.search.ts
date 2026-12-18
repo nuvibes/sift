@@ -12,7 +12,7 @@ export const SEARCHABLE: Searchable[] = [
 	{
 		name: 'Documentation',
 		section: 'documentation',
-		help: 'How to use Sift, with a page for every screen and setting. It needs no internet.',
+		help: 'Read how to use Sift, with a page for every screen and setting, without needing the internet.',
 		keywords: 'docs help guide manual how to instructions read learn pages get started offline'
 	}
 ];

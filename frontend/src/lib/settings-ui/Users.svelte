@@ -16,6 +16,7 @@
 		Note,
 		PasswordInput,
 		PasswordStrength,
+		MoreAbout,
 		Problem,
 		TextInput
 	} from '$lib/components/common';
@@ -368,8 +369,9 @@
 	{:else}
 		<SettingGroup
 			heading="New guest"
-			help="You choose their first password and tell them what it is. An invite link from their row lets them choose their own instead. Sift sends no email. They can change it themselves later."
+			help="Choose their first password and tell them, or send an invite link from their row so they choose their own."
 		>
+			<MoreAbout text="Sift sends no email. They can change their password themselves later." />
 			<FormCard onsubmit={create}>
 				<FieldRow label="Username" error={nameError}>
 					{#snippet control({ id, describedBy, invalid })}
@@ -507,7 +509,7 @@
 		{#if renaming}
 			<SettingGroup
 				heading="Rename {renaming.username}"
-				help="Only the username changes. They stay signed in and see the same things."
+				help="Change only the username, while they stay signed in and see the same things."
 			>
 				<FormCard onsubmit={rename}>
 					<FieldRow label="Username" error={renameError}>
@@ -535,7 +537,7 @@
 		{#if resetting}
 			<SettingGroup
 				heading="New password for {resetting.username}"
-				help="You don't need their old password. They are signed out everywhere and need the new one to sign in again."
+				help="Set a new password without their old one, signing them out everywhere until they use it."
 			>
 				<FormCard onsubmit={resetTheirPassword}>
 					<FieldRow label="New password" error={resetError}>
@@ -573,7 +575,8 @@
 		<SettingGroup heading="Your account">
 			<FactRow
 				label="Signed in as"
-				help="Change your own password in Profile. If you lose it, you must run a recovery command on this device, because there's no reset email."
+				help="Change your own password in Profile, and if you lose it, run a recovery command on the computer running Sift."
+				disclosure="There's no reset email."
 				fact={session.viewer?.username ?? ''}
 			/>
 		</SettingGroup>

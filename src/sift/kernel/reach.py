@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sift.kernel.access import Actionable, Repository, Viewer
 from sift.kernel.wire import Wire
 
-VAULT_LOCKED = "It is in your vault. Unlock the vault to include it."
+VAULT_LOCKED = "It's in your vault. Unlock the vault to include it."
 """Why an item was left out, when the reason is the viewer's own locked vault.
 
 One sentence, here, because seven routes and one screen have to say the same thing about the same
@@ -24,7 +24,7 @@ for why both are sent rather than the screen inflecting one.
 VAULT_LOCKED_MANY = "They are in your vault. Unlock the vault to include them."
 """The same refusal, about more than one item."""
 
-OUT_OF_REACH = "Sift could not find the file."
+OUT_OF_REACH = "Sift couldn't find the file."
 """Why an item was left out, for every reason that is not the vault.
 
 Deliberately one sentence for two situations (a file that is not there, and a file belonging to
@@ -42,10 +42,10 @@ these, here, and every service imports it.
 Singular; `OUT_OF_REACH_MANY` is its plural. See `BulkWriteDone.reason`.
 """
 
-OUT_OF_REACH_MANY = "Sift could not find the files."
+OUT_OF_REACH_MANY = "Sift couldn't find the files."
 """The same refusal, about more than one file."""
 
-KEPT_LOCAL_LEFT_OUT = "It is kept local \u2014 nothing about it leaves this machine."
+KEPT_LOCAL_LEFT_OUT = "It's kept local \u2014 nothing about it leaves the computer running Sift."
 """Why a file was left out of a question to a stash-box: somebody said "Do not enrich".
 
 Here beside the other two reasons because it answers in the same place and the same shape (a
@@ -60,7 +60,9 @@ Site, a person or a tag that is kept local is kept local too, and "Allow enrichm
 send somebody to a row that changes nothing.
 """
 
-KEPT_LOCAL_LEFT_OUT_MANY = "They are kept local \u2014 nothing about them leaves this machine."
+KEPT_LOCAL_LEFT_OUT_MANY = (
+    "They're kept local \u2014 nothing about them leaves the computer running Sift."
+)
 """The same reason, about more than one file."""
 
 

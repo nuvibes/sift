@@ -51,7 +51,7 @@ class TaggerQueue:
     band = Band.CLEANUP
     group = STASH_GROUP
     group_title = "Files a stash-box recognized"
-    purpose = "Check what a stash-box knows about your files before it is saved."
+    purpose = "Check what a stash-box found about your files before it's saved."
     reversible = True
 
     def __init__(
@@ -83,7 +83,7 @@ class TaggerQueue:
             verb="files to review",
             verb_one="file to review",
             decision=(
-                "Review what a stash-box found for each file where the match wasn't certain; "
+                "Review what a stash-box found for each file where the match wasn't certain. "
                 "Auto-enrich adds exact matches automatically. Its details appear beside yours, and "
                 "nothing is saved until you confirm. You can confirm a whole page in one go."
             ),

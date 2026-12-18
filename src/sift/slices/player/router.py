@@ -307,7 +307,7 @@ async def _unread(
             said = (
                 given_up.reason if viewer.is_admin else why_left_out(given_up.code, given_up.reason)
             )
-            plan = replace(plan, reason=f"Sift could not read this file: {said}")
+            plan = replace(plan, reason=f"Sift couldn't read this file: {said}")
         else:
             await _read(request, asset.id)
     return plan

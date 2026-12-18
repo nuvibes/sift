@@ -91,14 +91,14 @@ async def set_site_options(
 ) -> None:
     """Give a Site, or everything, its naming rule, destination and downloader."""
     if scope != OPTIONS_DEFAULT and not any(record.key == scope for record in SITES):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no site by that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no Site by that name.")
     _refuse_a_creator_nobody_fills(scope, body.naming)
     if body.dest_folder_id is not None:
         await _check_downloads_can_land_there(library, body.dest_folder_id)
     # A tool name nothing runs would be stored, shown back and ignored.
     if body.downloader is not None and not is_a_downloader(body.downloader):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Sift does not have a downloader by that name."
+            status.HTTP_400_BAD_REQUEST, "Sift doesn't have a downloader by that name."
         )
     held = await store.held(scope)
     await store.set(
@@ -140,10 +140,10 @@ async def _check_downloads_can_land_there(library: LibraryStore, folder_id: str)
     """That the folder exists and its library was handed over read-write."""
     folder = await library.get_folder(folder_id)
     if folder is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder is not there any more.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder isn't there any more.")
     root = await library.get_root(folder.root_id)
     if root is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder is not there any more.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder isn't there any more.")
     try:
         await check_folder_may_change(Path(root.abs_path) / folder.rel_path)
     except LibraryWriteRefused as refusal:
@@ -165,7 +165,7 @@ async def clear_site_options(
     if scope == OPTIONS_DEFAULT:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "The default cannot be cleared. Set it to something instead.",
+            "You can't clear the default. Set it to something else instead.",
         )
     held = await store.held(scope)
     await store.clear(

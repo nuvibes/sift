@@ -155,18 +155,18 @@ class WeightStore:
         """Prove an installed file is the expected model before every load; a truncated one lies."""
         path = self.path_of(weight)
         if not path.is_file():
-            raise WeightError(f"the {weight.role} model has not been installed yet")
+            raise WeightError(f"the {weight.role} model hasn't been installed yet")
         actual = digest_of(path)
         if actual != weight.digest:
             raise WeightError(
-                f"the {weight.role} model on disk is not the one Sift expects. Delete "
-                f"{path.name} and fetch it again."
+                f"the {weight.role} model on disk isn't the one Sift expects. Delete "
+                f"{path.name} and download it again."
             )
 
     async def install_from_file(self, weight: Weight, source: Path) -> None:
         """Take a model from a file already on the machine, checked against the same digest."""
         if not await asyncio.to_thread(source.is_file):
-            raise WeightError(f"there is no file at {source}")
+            raise WeightError(f"there's no file at {source}")
         await asyncio.to_thread(self._install_local, weight, source)
         log.info("ml.weight.installed", namespace=self._namespace, weight=weight.id, source="file")
 
@@ -235,7 +235,7 @@ class WeightStore:
         if actual != weight.digest:
             staged.unlink(missing_ok=True)
             raise WeightError(
-                f"that file is not the {weight.role} model Sift expects. It may be the wrong "
+                f"that file isn't the {weight.role} model Sift expects. It may be the wrong "
                 "model, or it may have been damaged in transit."
             )
         staged.replace(destination)
@@ -249,7 +249,7 @@ def _extract(archive: Path, weight: Weight, destination: Path) -> None:
             info = bundle.getinfo(member_name)
         except KeyError:
             raise WeightError(
-                f"that archive does not contain {weight.archive_member}, so it is not the "
+                f"that archive doesn't contain {weight.archive_member}, so it isn't the "
                 f"{weight.role} model Sift expects."
             ) from None
         with bundle.open(info) as member, destination.open("wb") as out:

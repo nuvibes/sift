@@ -421,7 +421,7 @@ it('names the People the starters count, each opening that person, folded under 
 	]);
 });
 
-it("keeps the starters' help to two sentences, the rest under More about this", async () => {
+it("keeps the starters' help to one sentence, the rest under More about this", async () => {
 	mocks.startersOffer.mockResolvedValue({ people: 500 });
 	await draw(true, {});
 
@@ -431,7 +431,7 @@ it("keeps the starters' help to two sentences, the rest under More about this", 
 		return found!;
 	});
 	const help = row.querySelector('.help')?.textContent ?? '';
-	expect(help.split('. ')).toHaveLength(2);
+	expect(help.split('. ')).toHaveLength(1);
 	expect(help).not.toContain('\u2014');
 	expect(row.querySelector('details')?.textContent).toContain(
 		'never names a face from a starter without you'
@@ -487,7 +487,7 @@ it('offers to download the models AGAIN once they are here, and asks for a force
 	flushSync();
 
 	const row = host.querySelector('[id="faces.models"]');
-	expect(row?.textContent).toContain('Download them again only if a file is damaged');
+	expect(row?.textContent).toContain('Download the models again only if a file is damaged');
 	const press = row?.querySelector<HTMLButtonElement>('.control button');
 	/* The row names what is downloaded, so the press is the verb alone; its accessible name keeps both. */
 	expect(wordsOn(press)).toBe('Download');
@@ -579,9 +579,7 @@ it('calls them facial fingerprints, never a pack, and says how many it can recog
 	expect(group.textContent).toContain('Facial fingerprints');
 	expect(group.textContent).toContain('Sift can recognize 2 people.');
 	expect(group.textContent).toContain("Export your library's facial fingerprints");
-	expect(group.textContent).toContain(
-		'Add people Sift can recognize from a facial fingerprints file to your library'
-	);
+	expect(group.textContent).toContain('Import a facial fingerprints file');
 	expect(host.textContent).not.toMatch(/\bpacks?\b/i);
 });
 

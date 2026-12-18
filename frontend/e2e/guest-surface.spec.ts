@@ -154,6 +154,43 @@ test('a guest is offered nothing the server would refuse them', async ({ page, b
 	}
 });
 
+test('a guest asks for nothing the server refuses them, on any screen', async ({
+	page,
+	browser
+}) => {
+	await ensureGuest(page);
+
+	const theirs = await browser.newContext();
+	const guest = await theirs.newPage();
+	const said: string[] = [];
+	guest.on('console', (message) => {
+		if (message.type() === 'error') said.push(`console: ${message.text()}`);
+	});
+	guest.on('pageerror', (error) => said.push(`pageerror: ${error.message}`));
+	guest.on('response', (response) => {
+		if (response.status() >= 400) said.push(`${response.status()} ${response.url()}`);
+	});
+	try {
+		await guest.goto('/login');
+		await guest.getByLabel('Username').fill(GUEST);
+		await guest.getByLabel('Password', { exact: true }).fill(GUEST_PASSWORD);
+		await guest.getByRole('button', { name: 'Sign in' }).click();
+		await expect(guest).toHaveURL(/\/browse/);
+		// The sign-in page's own question about who is signed in is asked before anybody is.
+		said.length = 0;
+
+		for (const where of REACHABLE) {
+			await guest.goto(where);
+			await expect(guest.locator('h1').first()).toBeVisible();
+			// Long enough for a screen's first reads and anything that follows them.
+			await guest.waitForTimeout(1500);
+		}
+		expect(said, said.join('\n')).toEqual([]);
+	} finally {
+		await theirs.close();
+	}
+});
+
 test('and nothing appears in a right-click menu either', async ({ page, browser }) => {
 	// Rename and Delete can hide a right-click away.
 	await ensureGuest(page);

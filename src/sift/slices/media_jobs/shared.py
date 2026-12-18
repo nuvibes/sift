@@ -127,8 +127,8 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
 ROOM_FLOOR = 1024**3
 
 _NO_ROOM = (
-    "Waiting for space: the disk Sift keeps its pictures on has less than 1 GB free. "
-    "Free some space and it carries on."
+    "Waiting for space, because the disk Sift keeps its pictures on has less than 1 GB free. "
+    "Free some space and it continues."
 )
 
 

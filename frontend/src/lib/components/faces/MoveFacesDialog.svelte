@@ -60,7 +60,7 @@
 <ConfirmDialog
 	bind:open
 	title={`Where should ${noun} go?`}
-	consequence="They keep their pictures either way. A group you arrange by hand stays as you left it: grouping them again won't take it apart, and neither will scanning those files again."
+	consequence="They keep their pictures. A group you arrange by hand stays as you left it: grouping them again won't take it apart, and neither will scanning those files again."
 	confirmLabel="Move them"
 	destructive={false}
 	onconfirm={() => chosen !== undefined && onmove(chosen)}

@@ -177,10 +177,10 @@ def test_one_unknown_asset_is_skipped_and_the_rest_are_assigned(
     assert response.json() == {
         "changed": 1,
         "skipped": 1,
-        "reason": "Sift could not find the file.",
+        "reason": "Sift couldn't find the file.",
         # And the same refusal worded for more than one, which the screen picks between using a
         # count only it knows. See `kernel.reach.BulkWriteDone.reason`.
-        "reason_many": "Sift could not find the files.",
+        "reason_many": "Sift couldn't find the files.",
         # Not the vault: a made-up id is out of reach for a reason no PIN would fix, and offering
         # to unlock for it would be an offer that changes nothing.
         "vault_locked": False,
@@ -213,8 +213,8 @@ def test_a_selection_where_NOTHING_can_be_reached_writes_nothing_and_says_so(
     assert response.json() == {
         "changed": 0,
         "skipped": 1,
-        "reason": "Sift could not find the file.",
-        "reason_many": "Sift could not find the files.",
+        "reason": "Sift couldn't find the file.",
+        "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []

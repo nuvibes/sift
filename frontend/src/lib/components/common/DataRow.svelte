@@ -377,6 +377,8 @@
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
 		align-items: center;
+		/* The row's own inset, so a line under the cells starts where they do. */
+		padding-inline: var(--space-3);
 	}
 
 	/* An expansion spans the row unless placed. */

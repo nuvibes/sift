@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* What a downloaded file is called: the box, the ready-made patterns, the tokens you press,
 	 * and a worked example from the server that will do the naming. */
-	import { Chip, Select, TextInput } from '$lib/components/common';
+	import { Chip, onEnter, Select, TextInput } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
@@ -186,6 +186,7 @@
 		placeholder={keeps ? COPY.keep : shipped}
 		spellcheck="false"
 		onblur={settle}
+		onkeydown={onEnter(settle)}
 	/>
 </LabelledRow>
 

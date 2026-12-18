@@ -36,7 +36,7 @@
 	>
 		<LabelledRow
 			label={LINKS_OPEN_IN.name}
-			help="Default browser is the one Windows opens links with. This changes it for Sift only."
+			help="Choose a browser for Sift's links only, where Default browser is the one Windows opens links with."
 		>
 			<Select
 				label={LINKS_OPEN_IN.name}

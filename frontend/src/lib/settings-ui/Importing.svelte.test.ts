@@ -106,7 +106,7 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'In quiet hours' },
-			{ value: 'press', label: 'Only when I press it' }
+			{ value: 'press', label: 'Only when you press it' }
 		],
 		on: true,
 		cadence: 'In quiet hours',

@@ -286,14 +286,14 @@ async def test_a_stash_boxs_line_says_what_it_wrote_and_lists_it(
     box = said_of(events, "enriched")
     assert (
         box.what
-        == "StashDB recognized this file, a certain match, and wrote 2 people, the site and 2 tags"
+        == "StashDB recognized this file, a certain match, and wrote 2 people, the Site and 2 tags"
     )
     # THREE GROUPS, in the sentence's own order, each headed by the phrase the sentence used for it:
     # run together they would be five names with nothing saying which is a person and which a
     # tag.
     assert [(one.kind, one.words) for one in box.detail] == [
         ("person", "2 people"),
-        ("site", "the site"),
+        ("site", "the Site"),
         ("tag", "2 tags"),
     ]
     assert [[link.name for link in one.links] for one in box.detail] == [
@@ -323,11 +323,11 @@ async def test_a_filing_with_no_site_left_is_counted_and_has_no_group_to_open_to
     box = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "enriched")
 
     assert (
-        box.what == "StashDB recognized this file, a certain match, and wrote 1 person and the site"
+        box.what == "StashDB recognized this file, a certain match, and wrote 1 person and the Site"
     )
     assert [(one.kind, one.words) for one in box.detail] == [
         ("person", "1 person"),
-        ("site", "the site"),
+        ("site", "the Site"),
     ]
 
 
@@ -343,7 +343,7 @@ async def test_a_filing_with_no_handle_and_no_site_left_is_counted_and_opens_to_
 
     box = said_of(list(await history_of_asset(temp_db, access, actors.admin, ASSET)), "enriched")
 
-    assert box.what.endswith("and wrote 1 person and the site")
+    assert box.what.endswith("and wrote 1 person and the Site")
     assert [(one.kind, one.words) for one in box.detail] == [("person", "1 person")]
 
 

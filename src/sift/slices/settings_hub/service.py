@@ -362,7 +362,7 @@ class SettingsService:
                 planned.append((key, None))
                 continue
             if not holds(value):
-                raise SettingError(f"{key!r} was not given something it can hold")
+                raise SettingError(f"{key!r} wasn't given something it can hold.")
             planned.append((key, value))
 
         async with telling(self._db, Audience.of_user(viewer.id), About.SETTINGS) as connection:

@@ -740,7 +740,7 @@ async def test_checking_the_key_says_why_it_cannot_be_checked_and_otherwise_asks
         assert locked[0] is False and "locked because Sift restarted" in locked[1]
         assert await lookup.check(bytes(32)) == (
             False,
-            "The AcoustID key cannot be read. Delete it and enter it again.",
+            "Sift can't read the AcoustID key. Delete it and enter it again.",
         )
         assert client.checked == []
 

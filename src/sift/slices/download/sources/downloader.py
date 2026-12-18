@@ -643,12 +643,12 @@ class Downloader:
 
     def _unsupported_message(self, url: str) -> str:
         return (
-            f"Sift cannot download from {self._site(url)}. None of the downloaders Sift includes "
+            f"Sift can't download from {self._site(url)}. None of the downloaders Sift includes "
             "support it."
         )
 
     def _generic_message(self, url: str) -> str:
-        return f"The download from {self._site(url)} did not finish. Try again in a few minutes."
+        return f"The download from {self._site(url)} didn't finish. Try again in a few minutes."
 
 
 #: How much of one run's diagnostics the detailed log keeps, from each end.

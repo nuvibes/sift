@@ -84,7 +84,7 @@ def test_help_text_is_required() -> None:
 
 
 def test_an_unknown_section_is_refused() -> None:
-    with pytest.raises(SettingError, match="not one of"):
+    with pytest.raises(SettingError, match="isn't one of"):
         _register(section="Nonsense")
 
 
@@ -184,8 +184,65 @@ def test_a_name_for_every_choice_means_the_same_number_of_them() -> None:
 def test_names_for_choices_that_do_not_exist_are_refused() -> None:
     """The other way round, and it is the shape a setting takes on its way to becoming a menu:
     somebody writes the names first and never adds the values."""
-    with pytest.raises(SettingError, match="names choices it does not have"):
+    with pytest.raises(SettingError, match="names choices it doesn't have"):
         _register(key="test.nochoices", default="a", choices=None, choice_labels=["A", "B"])
+
+
+def test_notes_are_kept_in_the_order_of_the_choices_with_none_where_unexplained() -> None:
+    """The menu draws the second line beside the option it belongs to, so the wire carries them
+    aligned, whatever order the declaration wrote them in."""
+    _register(
+        key="test.noted",
+        default="a",
+        choices=["a", "b", "c"],
+        choice_labels=["A", "B", "C"],
+        choice_notes={"c": "Third", "a": "First"},
+    )
+    setting = get_registered("test.noted")
+    assert setting is not None
+    assert setting.choice_notes == ("First", None, "Third")
+    assert setting.metadata()["choice_notes"] == ["First", None, "Third"]
+
+
+def test_a_setting_without_notes_sends_none() -> None:
+    _register(key="test.plain")
+    setting = get_registered("test.plain")
+    assert setting is not None
+    assert "choice_notes" not in setting.metadata()
+
+
+def test_a_note_for_a_choice_the_setting_lacks_is_refused() -> None:
+    """A note keyed by a stale or misspelt value would explain nothing and never be drawn."""
+    with pytest.raises(SettingError, match="explains 'z', which isn't one of its choices"):
+        _register(key="test.stale", choice_notes={"z": "Gone"})
+
+
+def test_a_note_matches_its_choice_by_type_as_well_as_value() -> None:
+    """`True == 1`, so a loose match would let a note land on the wrong option."""
+    with pytest.raises(SettingError, match="isn't one of its choices"):
+        _register(
+            key="test.typed",
+            default=1,
+            choices=[1, 2],
+            choice_labels=["One", "Two"],
+            choice_notes={True: "Yes"},
+        )
+
+
+def test_a_blank_note_is_refused() -> None:
+    with pytest.raises(SettingError, match="blank note for 'b'"):
+        _register(key="test.blanknote", choice_notes={"b": "  "})
+
+
+def test_notes_without_choices_are_refused() -> None:
+    with pytest.raises(SettingError, match="explains choices it doesn't have"):
+        _register(
+            key="test.notesonly",
+            default="a",
+            choices=None,
+            choice_labels=None,
+            choice_notes={"a": "A note"},
+        )
 
 
 def test_a_default_that_fails_its_own_validator_is_refused() -> None:
@@ -362,7 +419,7 @@ def test_a_removed_key_keeps_its_last_label_and_cannot_come_back() -> None:
     removed = get_removed("test.gone")
     assert removed is not None and removed.label == "Offer to measure this machine"
     assert get_removed("test.never") is None
-    with pytest.raises(SettingError, match="removed and cannot be declared again"):
+    with pytest.raises(SettingError, match="removed and can't be declared again"):
         _register(key="test.gone")
     with pytest.raises(SettingError, match="removed twice"):
         remove_setting("test.gone", label="Again", why="again")

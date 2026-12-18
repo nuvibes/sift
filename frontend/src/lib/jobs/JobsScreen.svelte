@@ -478,8 +478,10 @@
 				<a
 					class="what opens"
 					href="/asset/{opened}"
-					onclick={(event) => openAssetInstead(event, opened)}>{subjectOf(job)}</a
+					onclick={(event) => openAssetInstead(event, opened)}
 				>
+					{subjectOf(job)}
+				</a>
 			{:else}
 				<span class="what">{subjectOf(job)}</span>
 			{/if}
@@ -618,7 +620,7 @@
 		     row's actions stand at its end, rather than alone above the list. -->
 		<!-- Every bulk action behind one door, each naming its pile and number; always drawn, as it
 		     always holds at least the density row. -->
-		<MenuButton label="What can be done with these tasks" words="Options">
+		<MenuButton label="What you can do with these tasks" words="Options">
 			<!-- Four parts: the whole queue's pause, what to do with a pile, how the rows are drawn,
 			     and the two that throw rows away, last and below their own line. -->
 			<ContextMenuGroup>

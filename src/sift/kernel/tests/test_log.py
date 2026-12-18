@@ -440,8 +440,8 @@ def test_the_handle_reveals_nothing() -> None:
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (PermissionError("/srv/library/one.mp4"), "You do not have access to that."),
-        (FileNotFoundError("/srv/library/one.mp4"), "That is no longer available."),
+        (PermissionError("/srv/library/one.mp4"), "You don't have access to that."),
+        (FileNotFoundError("/srv/library/one.mp4"), "That's no longer available."),
         (TimeoutError("waited 30s for ffprobe"), "That took too long. Try again."),
         (RuntimeError("SELECT * FROM users WHERE id = 'u1'"), "Something went wrong."),
     ],

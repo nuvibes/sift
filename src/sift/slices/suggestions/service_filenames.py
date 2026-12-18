@@ -77,10 +77,12 @@ def _filed_sentence(filing: Filing) -> str:
     if number is None or number.via is None:
         # THE KERNEL'S OWN PHRASE for this pass, so the naming, the filing and the arrival line say
         # one pass one way.
-        return f"Filed under {said} from the file's name"
+        return f"Sift filed it under {said} from the file's name"
     # "ID", the one word the screen uses for the Site's number, never "username number", "no."
     # or "the Site's own number".
-    carries = f"Filed under {said}: the file's name carries ID {filing.where.number}"
+    carries = (
+        f"Sift filed it under {said}, because the file's name carries ID {filing.where.number}"
+    )
     if number.agreed is None:
         return f"{carries}, which you typed onto the username"
     return (

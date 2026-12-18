@@ -240,7 +240,7 @@ class _DryRuns:
             return tasks.Plan(
                 files=0,
                 refusals=(
-                    "Nothing has been described for Smart Search yet, so there is nothing to "
+                    "Nothing has been described for Smart Search yet, so there's nothing to "
                     "compare.",
                 ),
             )
@@ -320,7 +320,7 @@ class _DryRuns:
             lines=(
                 tasks.PlanLine("Files to ask about", planned.files),
                 # Said beside it, and never asked again: AcoustID answered these already.
-                tasks.PlanLine("Files AcoustID did not know", await lookups.not_known()),
+                tasks.PlanLine("Files AcoustID didn't know", await lookups.not_known()),
             ),
             names=await self.files_named(viewer, planned.first) if planned.files else (),
             nameable=planned.files,

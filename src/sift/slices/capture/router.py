@@ -103,7 +103,7 @@ async def import_url(
     """Hand a link to the downloader. It fetches the original and imports it; watch the download."""
     if not usable_source_url(body.url):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "That does not look like a link Sift can download."
+            status.HTTP_400_BAD_REQUEST, "That doesn't look like a link Sift can download."
         )
     download_id = await _submit_download(
         request, url=body.url, dest_folder_id=body.dest_folder_id, requested_by=viewer.id
@@ -161,7 +161,7 @@ async def _submit_download(
     downloader = _downloader(request)
     if downloader is None:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Downloading from a link is not available."
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Downloading from a link isn't available."
         )
     try:
         destination = await _service(request).resolve_destination(dest_folder_id)

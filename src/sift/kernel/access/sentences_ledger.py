@@ -196,7 +196,7 @@ FIELD_WORDS: Mapping[str, str] = {
     "details": "the details",
     "release_date": "the release date",
     "production_date": "the production date",
-    "site_code": "the site code",
+    "site_code": "the Site code",
     "music": "the music",
     "download_url": "the download address",
     "links": "the links",

@@ -196,7 +196,7 @@
 			if (ids.length === 0) return;
 			verb.run?.(ids);
 		} catch {
-			toasts.show("The whole group couldn't be read. Try again in a moment.", { tone: 'error' });
+			toasts.show("The group couldn't be read. Try again in a moment.", { tone: 'error' });
 		}
 	}
 
@@ -535,8 +535,10 @@
 						tone="primary"
 						icon="add"
 						disabled={busy}
-						onclick={() => void makeFromFingerprints(asked)}>Create a person</Button
+						onclick={() => void makeFromFingerprints(asked)}
 					>
+						Create a person
+					</Button>
 				{/if}
 			</div>
 		{/if}
@@ -660,8 +662,8 @@
 <ConfirmDialog
 	bind:open={confirmAside}
 	title="Discard these?"
-	consequence={'They move to Discarded as a group of their own, where they stay listed and can be ' +
-		'restored. The rest of this group is left where it is. Nothing is deleted and no file ' +
+	consequence={'They move to Discarded as a group of their own, where they stay listed and you can ' +
+		'restore them. The rest of this group is left where it is. Nothing is deleted and no file ' +
 		'is touched.'}
 	confirmLabel="Discard"
 	onconfirm={() => void setAside()}

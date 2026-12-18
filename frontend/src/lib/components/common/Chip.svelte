@@ -38,7 +38,9 @@
 	export type ChipTone = 'neutral' | 'quiet' | 'outline' | 'accent' | 'state';
 
 	/** A picture at the chip's head at its inner height; adds the `name` Avatar needs. */
-	export interface ChipPicture extends ChoicePicture {
+	export interface ChipPicture extends Omit<ChoicePicture, 'src'> {
+		/** Where the picture is, or null where there is none to ask for: the letter alone. */
+		src: string | null;
 		/** Whose it is. The fallback letter and its tint come from this. See `Avatar.name`. */
 		name: string;
 		/** A glyph in the letter's place when nothing loads. */

@@ -260,7 +260,7 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		screen: 'routes/settings/[[section]]/+page.svelte',
 		file: 'lib/settings-ui/SettingsPane.svelte',
 		shows: [],
-		why: 'the frame; each section has its own row'
+		why: 'the frame, and each section has a row'
 	},
 	{
 		screen: 'routes/setup/+page.svelte',

@@ -63,8 +63,33 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  *   spelling: PatternEntry[],
  *   typography: PatternEntry[],
  *   paths: PatternEntry[],
- *   lower_case_names: PatternEntry[]
+ *   lower_case_names: PatternEntry[],
+ *   copy_rules: Record<string, { vale: string, level: string, message: string }>,
+ *   row_shape: RowShape
  * }} Vocabulary
+ */
+
+/**
+ * A settings row's shape (`row_shape`): the limits, which copy kinds are a label or a help under
+ * `pane_files`, each fault's level, the pattern lists, and the examples both readers prove.
+ *
+ * @typedef {{
+ *   label_words: number,
+ *   labels_allowed_longer: Record<string, string>,
+ *   help_words: number,
+ *   help_sentences: number,
+ *   word: string,
+ *   sentence_end: string,
+ *   pane_files: string,
+ *   label_kinds: string[],
+ *   help_kinds: string[],
+ *   levels: Record<string, string>,
+ *   label_opening: PatternEntry[],
+ *   person: PatternEntry[],
+ *   help_opening: PatternEntry[],
+ *   help_negation: PatternEntry[],
+ *   examples: { kind: 'label' | 'help', text: string, faults: string[] }[]
+ * }} RowShape
  */
 
 /** @typedef {{ pattern: RegExp, instead: string }} Rule One check's rule, compiled. */
@@ -315,8 +340,107 @@ export function everyExample() {
 			where: `verbs.replaces: ${entry.pattern}`,
 			pattern: compilePattern(entry),
 			example: entry.example
+		})),
+		...copyRuleEntries().map(({ where, entry }) => ({
+			where: `${where}: ${entry.pattern}`,
+			pattern: compilePattern(entry),
+			example: entry.example
 		}))
 	];
+}
+
+/*
+ * THE COPY RULES AND A SETTINGS ROW'S SHAPE (`copy_rules`, `row_shape` in `vocabulary.json`).
+ * Vale reads the copy rules over the whole tree (`scripts/check_copy.py`); this side proves their
+ * examples, and reads a row's shape over the rows a pane draws itself, the same rule
+ * `tests/gates/vocabulary.py` `row_faults` holds over the registry.
+ */
+
+/** The pattern lists inside `row_shape`, each one fault. */
+const ROW_PATTERN_LISTS = ['label_opening', 'person', 'help_opening', 'help_negation'];
+
+/**
+ * Every entry of every copy rule and of `row_shape`'s pattern lists, with where it is written.
+ *
+ * @returns {{ where: string, entry: PatternEntry & { passes: string } }[]}
+ */
+function copyRuleEntries() {
+	const data = /** @type {any} */ (loadVocabulary());
+	return [
+		...Object.keys(data.copy_rules).flatMap((name) =>
+			data[name].map((/** @type {any} */ entry) => ({ where: name, entry }))
+		),
+		...ROW_PATTERN_LISTS.flatMap((name) =>
+			data.row_shape[name].map((/** @type {any} */ entry) => ({
+				where: `row_shape.${name}`,
+				entry
+			}))
+		)
+	];
+}
+
+/** Every copy rule entry with the sentence it must NOT match. */
+export function everyPass() {
+	return copyRuleEntries().map(({ where, entry }) => ({
+		where: `${where}: ${entry.pattern}`,
+		pattern: compilePattern(entry),
+		passes: entry.passes
+	}));
+}
+
+/**
+ * The faults of one label (`kind` "label") or help ("help"), by their `row_shape.levels` name.
+ *
+ * @param {'label' | 'help'} kind
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function rowFaults(kind, text) {
+	const shape = /** @type {any} */ (loadVocabulary()).row_shape;
+	const words = (text.match(new RegExp(shape.word, 'g')) ?? []).length;
+	/** @param {string} name */
+	const hits = (name) =>
+		shape[name].some((/** @type {PatternEntry} */ entry) => {
+			const pattern = compilePattern(entry);
+			return pattern.test(text);
+		});
+	const found = [];
+	if (kind === 'label') {
+		if (words > shape.label_words) found.push('label_words');
+		if (/[.?!]$/.test(text.trimEnd())) found.push('label_sentence');
+		if (hits('label_opening')) found.push('label_opening');
+	} else {
+		if (words > shape.help_words) found.push('help_words');
+		const ends = (text.trim().match(new RegExp(shape.sentence_end, 'g')) ?? []).length;
+		if (ends > shape.help_sentences) found.push('help_sentences');
+		if (hits('help_opening')) found.push('help_opening');
+		if (hits('help_negation')) found.push('help_negation');
+	}
+	if (hits('person')) found.push('person');
+	return found;
+}
+
+/**
+ * Whether one copy string is a settings row's label or help a pane draws itself, and which.
+ *
+ * @param {string} file the path under `src`
+ * @param {string} kind what `copy.js` found it by
+ * @param {boolean} [control] whether it names what a control does (a menu row, a button): a verb,
+ *   so never a row's label
+ * @returns {'label' | 'help' | null}
+ */
+export function rowKind(file, kind, control = false) {
+	const shape = /** @type {any} */ (loadVocabulary()).row_shape;
+	if (control || !file.startsWith(shape.pane_files)) return null;
+	if (shape.label_kinds.includes(kind)) return 'label';
+	if (shape.help_kinds.includes(kind)) return 'help';
+	return null;
+}
+
+/** The faults of a row that count against a file: every one but a suggestion. */
+export function rowFaultsCounted() {
+	const levels = /** @type {any} */ (loadVocabulary()).row_shape.levels;
+	return Object.keys(levels).filter((fault) => levels[fault] !== 'suggestion');
 }
 
 /*

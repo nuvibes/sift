@@ -36,11 +36,22 @@ substitution replaced by a space, because what it substitutes is data, not words
 6. **A saved decision title** (`history_copy`): the `title` and `detail` a receipt writer saves,
    which a decision card and a History line fall back to for a row that recorded nothing else.
    Found by the rules above; `history_copy` is where they are gathered for the History word table.
+7. **A sentence anywhere else** (`prose_shaped`): a string that starts with a capital and is mostly
+   lower-case words, three or more, wherever it sits: a returned sentence, a sentence a helper
+   builds, a raised refusal of any class Sift defines, a CLI's answer. Code rarely holds a sentence
+   like that for any reader but a person, so it is read as copy unless it is ruled out below.
+
+`what=` and `reason=` name a sweep, a key or a sentence depending on the call, so only a value that
+starts with a capital and reads as a sentence is copy there, in a call or inside an assignment.
 
 A dict's KEYS are never read, by any rule: a key is what a table is looked up by, not what it says.
 
-Never read: docstrings, comments, and anything handed to a log call or `print`: a log line is for
-whoever reads the log, and its words are not the interface's.
+Never read: docstrings, comments, anything handed to a log call or `print` (a log line is for
+whoever reads the log), a `description=` (the API's documentation, read by a developer tool), a
+`seen=` (the evidence a Site's catalog entry keeps of what a tool said, in the tool's words), and
+the message of a builtin or internal exception (`BUILTIN_EXCEPTIONS`, `INTERNAL_EXCEPTIONS`): a
+programming error. Whether one of those reaches a screen depends on who catches it, so
+`unplaced` lists the sentence-shaped ones for a person to judge.
 
 ## What it cannot see
 
@@ -86,6 +97,7 @@ COPY_ARGUMENTS = DISPLAY_ARGUMENTS | frozenset(
         "automatic_label",
         "choice_labels",
         "cookies_why",
+        "content",
         "counts",
         "decision",
         "disclosure",
@@ -93,14 +105,18 @@ COPY_ARGUMENTS = DISPLAY_ARGUMENTS | frozenset(
         "done",
         "empty",
         "explain",
+        "folder_help",
+        "folder_label",
         "failed",
         "group_title",
         "heading",
         "lead",
         "meaning",
         "note",
+        "named",
         "noun",
         "problem",
+        "purpose",
         "question",
         "refusal",
         "section",
@@ -110,9 +126,25 @@ COPY_ARGUMENTS = DISPLAY_ARGUMENTS | frozenset(
         "verb",
         "verb_one",
         "what",
+        "when_help",
+        "when_label",
         "why",
     }
 )
+
+#: Keyword arguments given a table whose VALUES are read by a person and whose keys are what they
+#: are looked up by: a setting's note under each of its choices, keyed by the choice.
+COPY_TABLE_ARGUMENTS = frozenset({"choice_notes"})
+
+#: Arguments that name a sweep, a key or a sentence, depending on the call: read only as a sentence.
+SENTENCE_ONLY_ARGUMENTS = frozenset({"what", "reason"})
+
+#: Never a screen's words: the API's own documentation (`description=`, read by a developer tool) and
+#: the evidence a Site's catalog entry keeps of what a tool said (`seen=`, the tool's words).
+NOT_COPY_ARGUMENTS = frozenset({"description", "seen"})
+
+#: Calls whose first argument is a line a person reads: a dry run's line, a skip or a milestone.
+SENTENCE_CALLS = frozenset({"PlanLine", "Skipped", "Reached", "say"})
 
 #: Names an assignment gives to copy, whatever their case: a tidying's `title` and `detail`.
 COPY_NAMES = frozenset({"title", "detail", "label", "help", "group_title", "question", "check"})
@@ -326,12 +358,12 @@ INTERNAL_EXCEPTIONS = frozenset(
         "AccessError",
         "AlignmentError",
         "ConstraintError",
+        "DatabaseError",
         "FFmpegError",
         "FieldError",
         "LedgerError",
         "MigrationError",
         "ScheduleError",
-        "SettingError",
         "SubprocessError",
         "WebpError",
     }
@@ -339,8 +371,8 @@ INTERNAL_EXCEPTIONS = frozenset(
 
 #: A domain exception's name, or a class built to carry a sentence.
 _REFUSAL = re.compile(
-    r"^(?:HTTPException|Not[A-Z]\w*|No[A-Z]\w*|TooMany\w*|\w+(?:Refused|Rejected|Error|NotFound"
-    r"|NotAllowed|Invalid|Missing|Report|Unavailable|Conflict|Taken))$"
+    r"^(?:HTTPException|Not[A-Z]\w*|No[A-Z]\w*|TooMany\w*|\w*(?:Refused|Rejected|Error|NotFound"
+    r"|NotAllowed|Invalid|Missing|Report|Unavailable|Conflict|Taken)|_?[Rr]efused?|_bad|_?[Aa]nswer)$"
 )
 
 #: Calls whose arguments are for a log, not a screen.
@@ -383,6 +415,26 @@ def sentence_shaped(text: str) -> bool:
 _A_LETTER = re.compile(r"[A-Za-z]")
 
 
+#: SQL written in mid-statement, which no sentence holds in capitals.
+_SQL_WORDS = re.compile(
+    r"\b(?:SELECT|FROM|WHERE|AS|THEN|END|JOIN|NULL|COALESCE|EXISTS|CASE|WHEN)\b"
+)
+_LETTERS = re.compile(r"[A-Za-z']+")
+
+
+def prose_shaped(text: str) -> bool:
+    """Whether a string reads as a sentence for a person wherever it sits: a capital first, three
+    words or more, most of them lower case, and no SQL."""
+    words = _LETTERS.findall(text)
+    return (
+        sentence_shaped(text)
+        and text.lstrip()[:1].isupper()
+        and len(words) >= 3
+        and sum(word.islower() for word in words) >= 0.6 * len(words)
+        and not _SQL_WORDS.search(text)
+    )
+
+
 def word_shaped(text: str) -> bool:
     """Whether a string is words of ANY length (one word included) rather than code or SQL.
 
@@ -410,6 +462,13 @@ def _words_in(node: ast.AST) -> Iterator[tuple[int, str]]:
     while stack:
         current = stack.pop()
         if isinstance(current, ast.Compare | ast.Subscript):
+            continue
+        if isinstance(current, ast.keyword) and current.arg in NOT_COPY_ARGUMENTS:
+            continue
+        if isinstance(current, ast.keyword) and current.arg in SENTENCE_ONLY_ARGUMENTS:
+            text = _text_of(current.value)
+            if text is not None and prose_shaped(text):
+                yield current.value.lineno, text
             continue
         if isinstance(current, ast.expr):
             text = _text_of(current)
@@ -512,8 +571,19 @@ def copy_in(source: str, where: str) -> list[Copy]:
                 if keyword.arg in COPY_ARGUMENTS or (
                     keyword.arg == "name" and callee == "register_handler"
                 ):
+                    only_sentences = keyword.arg in SENTENCE_ONLY_ARGUMENTS
                     for line, text in _strings_in(keyword.value):
+                        if not only_sentences or prose_shaped(text):
+                            emit(line, text, keyword.arg)
+                elif keyword.arg in COPY_TABLE_ARGUMENTS:
+                    for line, text in _words_in(keyword.value):
                         emit(line, text, keyword.arg)
+            if callee in SENTENCE_CALLS:
+                for line, text in _strings_in(node.args[0]) if node.args else ():
+                    emit(line, text, f"call:{callee}")
+            if _is_warnings_append(node):
+                for line, text in _strings_in(node.args[0]):
+                    emit(line, text, "warning")
             if (
                 _REFUSAL.match(callee)
                 and callee not in BUILTIN_EXCEPTIONS
@@ -540,6 +610,9 @@ def copy_in(source: str, where: str) -> list[Copy]:
     for line, text, via in _notes_in(tree, skip):
         if sentence_shaped(text):
             emit(line, text, via)
+
+    for line, text in _prose_in(tree, skip | _programming_errors(tree)):
+        emit(line, text, "prose")
 
     if is_history_module(where):
         for node in ast.walk(tree):
@@ -592,6 +665,73 @@ def copy_in(source: str, where: str) -> list[Copy]:
             if written is not None and sentence_shaped(written):
                 emit(node.lineno, written, "module")
     return sorted(found, key=lambda one: (one.line, one.text))
+
+
+def _is_warnings_append(call: ast.Call) -> bool:
+    """`warnings.append("...")`: a list of warnings a screen draws (the hardware report)."""
+    function = call.func
+    return (
+        isinstance(function, ast.Attribute)
+        and function.attr == "append"
+        and isinstance(function.value, ast.Name)
+        and function.value.id == "warnings"
+        and bool(call.args)
+    )
+
+
+def _programming_errors(tree: ast.AST) -> set[int]:
+    """Every node inside a builtin or internal exception's call, or a `description=`."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _callee(node) in BUILTIN_EXCEPTIONS | INTERNAL_EXCEPTIONS:
+            found.update(id(inner) for inner in ast.walk(node))
+        if isinstance(node, ast.keyword) and node.arg in NOT_COPY_ARGUMENTS:
+            found.update(id(inner) for inner in ast.walk(node))
+    return found
+
+
+def _excluded(tree: ast.AST) -> set[int]:
+    """A dict's keys, what a comparison compares and what a subscript looks up, and the literal
+    pieces of an f-string: never words on their own."""
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            found.update(id(key) for key in node.keys if key is not None)
+        elif isinstance(node, ast.Compare):
+            found.update(id(inner) for inner in ast.walk(node))
+        elif isinstance(node, ast.Subscript):
+            found.update(id(inner) for inner in ast.walk(node.slice))
+        elif isinstance(node, ast.JoinedStr):
+            found.update(id(part) for part in node.values)
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant | ast.JoinedStr):
+            found.add(id(node.value))  # a field's docstring: a bare string statement
+    return found
+
+
+def _prose_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str]]:
+    """Rule 7: every prose-shaped string not ruled out."""
+    excluded = skip | _excluded(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant | ast.JoinedStr) and id(node) not in excluded:
+            text = _text_of(node)
+            if text is not None and prose_shaped(text):
+                yield node.lineno, text
+
+
+def unplaced(source: str) -> list[tuple[int, str, str]]:
+    """`(line, text, exception)`: the prose a builtin or internal exception carries, which reaches a
+    screen only if something catches it and shows it. Listed for a person, never counted."""
+    tree = ast.parse(source)
+    skip = _docstrings(tree) | _log_subtrees(tree) | _excluded(tree)
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _callee(node) in BUILTIN_EXCEPTIONS | INTERNAL_EXCEPTIONS:
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.Constant | ast.JoinedStr) and id(inner) not in skip:
+                    text = _text_of(inner)
+                    if text is not None and prose_shaped(text):
+                        found.append((inner.lineno, text, _callee(node)))
+    return found
 
 
 def _notes_in(tree: ast.Module, skip: set[int]) -> Iterator[tuple[int, str, str]]:

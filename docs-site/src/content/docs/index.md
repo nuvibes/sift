@@ -1,8 +1,8 @@
 ---
 title: Documentation
-description: Sift is a feature-rich, intelligent media manager that lets you browse, download, watch, and organize your content.
+description: Sift is a media manager for your photo and video folders.
 template: splash
-about: Sift is a feature-rich, intelligent media manager that lets you browse, download, watch, and organize your content. It's especially useful for bringing together disorganized collections with little to no structure, through enrichment like facial recognition and automatic metadata tagging. Its split-screen player, Theater, plays up to four videos at the same time in a choice of layouts. Sift is in early development, so expect rough edges and changes between releases.
+about: Sift is a media manager for your photo and video folders. You can browse, download, watch and organize them in one place. It recognizes faces, reads watermarks and looks up details, so a collection with no structure gets some. Theater plays up to four videos side by side. Sift is in early development, so expect rough edges and changes between releases.
 hero:
   title: Sift
   tagline: Browse. Download. Watch. Organize.

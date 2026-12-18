@@ -200,10 +200,10 @@ describe('in the desktop client', () => {
 		const where = render();
 
 		const words = (where.textContent ?? '').replace(/\s+/g, ' ');
-		expect(words).toContain('do everything the Sift app on that computer can');
+		expect(words).toContain('do everything the Sift app can do on the computer running Sift');
 		expect(words).toContain('a restart');
 		expect(words).toContain(
-			"The one exception is Windows' own permission prompt, which is approved on the computer running Sift."
+			'The one exception is the Windows permission prompt, which you approve there.'
 		);
 	});
 });

@@ -5,7 +5,15 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'How long you stay signed in, what Hidden hides, and when Sift locks.',
-	/** The block holding "Hide my profile folder in paths": how a file's full location reads. */
+	hidden: {
+		help: 'Keep files out of your lists, counts and search until you enter your PIN, without moving or encrypting them.',
+		more: 'Hidden guards against someone looking at your screen, not against other users.'
+	},
+	siftLock: {
+		help: 'Lock the whole app, in every tab, until you unlock it, which locks Hidden too.',
+		more: 'Locking Hidden only hides your hidden files.'
+	},
+	/** The block holding "Hide your profile folder in paths": how a file's full location reads. */
 	locations: {
 		heading: 'File locations'
 	},
@@ -18,7 +26,7 @@ export const COPY = {
 		heading: 'Your history',
 		clear: {
 			label: 'Clear your history',
-			help: "Deletes Sift's record of what you've watched, the pages you've opened and what you've searched for. Your files, ratings, tags and saved searches stay.",
+			help: "Delete Sift's record of what you watched, opened and searched for, keeping your files, ratings, tags and saved searches.",
 			action: 'Clear',
 			link: 'Clear your history',
 			title: 'Clear your history?',
@@ -33,7 +41,7 @@ export const COPY = {
 	   naming both. */
 	everyone: {
 		label: 'Sign everyone out',
-		help: "Signs out every browser and device but this one, and stops invite links that haven't been used.",
+		help: "Sign out every browser and device but this one, and stop invite links that haven't been used.",
 		action: 'Sign out',
 		title: 'Sign everyone out?',
 		consequence:
@@ -46,7 +54,7 @@ export const COPY = {
 	   which keeps every save and says who saved what. */
 	saved: {
 		label: 'Copies saved to a device',
-		help: 'Every copy saved to a device is listed in Tasks and Activity, under App History.',
+		help: 'See every copy saved to a device in Tasks and Activity, under App History.',
 		link: 'Show the copies saved to a device',
 		open: 'Open'
 	}
@@ -54,7 +62,7 @@ export const COPY = {
 
 export const FAILED = {
 	name: 'Failed sign-ins',
-	help: 'Sign-ins refused in the last 7 days, for any username.',
+	help: 'See the sign-ins refused in the last 7 days, for any username.',
 	count: (tries: number, outside: number) =>
 		tries === 0
 			? 'None'
@@ -62,7 +70,7 @@ export const FAILED = {
 				? `${tries}`
 				: `${tries}, ${outside} from outside your network`,
 	last: (ago: string) =>
-		`Sign-ins refused in the last 7 days, for any username. The last was ${ago}.`,
+		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
 	passwordKnown: (tries: number) =>
 		`${tries} of these had the right password but not the code. If that wasn't you or a guest, change the password.`,
 	unread: "Failed sign-ins couldn't be loaded. Reload the page to try again."

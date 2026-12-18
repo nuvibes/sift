@@ -325,9 +325,9 @@ describe('the sections that moved', () => {
 	it('finds the confirmations and network sharing on General', () => {
 		const lands = (typed: string) => grouped(EVERYTHING, ALL, typed).map((one) => one.section.id);
 		expect(lands('ask before deleting from disk')[0]).toBe('general');
-		expect(lands('share this library on my network')[0]).toBe('general');
+		expect(lands('share this library on your network')[0]).toBe('general');
 		expect(lands('ask before deleting from disk')).not.toContain('editing');
-		expect(lands('share this library on my network')).not.toContain('privacy');
+		expect(lands('share this library on your network')).not.toContain('privacy');
 	});
 });
 

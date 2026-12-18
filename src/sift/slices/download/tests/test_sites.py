@@ -155,7 +155,7 @@ def test_turbovid_521_is_the_server_being_down_and_is_retried() -> None:
     assert type(failure) is DownloadError
     assert failure.code == "http-521"
     assert str(failure) == (
-        "TurboVid answered 521: the Site behind the network is down; try again later."
+        "TurboVid answered 521: the Site behind the network is down. Try again later."
     )
 
 

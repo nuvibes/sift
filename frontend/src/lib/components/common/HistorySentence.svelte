@@ -55,7 +55,7 @@
 		type HistoryLink,
 		type HistoryPiece
 	} from './history';
-	import { entityPicture } from '$lib/entity/entity-picture';
+	import { linkPicture } from '$lib/entity/entity-picture';
 	import { counted } from '$lib/entity/entity-counts';
 	/* A line naming a setting ("You changed Log detail") links to its row, and the link opens the
 	   settings panel the way every settings link in the app does (`SettingLink`) rather than as a
@@ -131,11 +131,15 @@
 	let opened = $state(false);
 </script>
 
-<!-- A thing inside a "Show each" group, as the chip the file dialog's band draws it as. -->
+<!-- A thing inside a "Show each" group, as the chip the file dialog's band draws it as. Its
+     picture is asked for only where the link says there is one; a thing that has gone shows its
+     letter. -->
 {#snippet entry(one: HistoryLink)}
 	{@const href = hrefOf(one)}
 	{@const kind = entityKindOf(one.kind)}
-	{@const picture = kind ? entityPicture(kind, one.id, one.name) : undefined}
+	{@const picture = kind
+		? linkPicture(kind, one.id, one.name, one.gone ? { pictured: false } : one)
+		: undefined}
 	{#if one.kind === 'asset' && href && !one.gone}
 		<Chip tone="quiet" {picture}><AssetLink id={one.id}>{one.name}</AssetLink></Chip>
 	{:else if href && !one.gone}
@@ -154,13 +158,20 @@
 					tone="link"
 					size="small"
 					aria-expanded="false"
-					onclick={() => (opened = true)}>{piece.text}</Button
-				>{/if}{:else if piece.kind !== null && piece.gone}<s class="gone">{piece.text}</s
-			>{:else if piece.kind === 'asset' && href}<AssetLink id={piece.id ?? ''}
-				>{piece.text}</AssetLink
-			>{:else if href}<a class="named" {href} onclick={(event) => followSetting(event, href)}
-				>{piece.text}</a
-			>{:else}{piece.text}{/if}{/each}{/snippet}
+					onclick={() => (opened = true)}
+				>
+					{piece.text}
+				</Button>{/if}{:else if piece.kind !== null && piece.gone}<s class="gone">
+				{piece.text}
+			</s>{:else if piece.kind === 'asset' && href}<AssetLink id={piece.id ?? ''}>
+				{piece.text}
+			</AssetLink>{:else if href}<a
+				class="named"
+				{href}
+				onclick={(event) => followSetting(event, href)}
+			>
+				{piece.text}
+			</a>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <span class="line" class:quiet>{@render runs(drawn)}</span>
 {#if detail.length > 0}
@@ -189,9 +200,9 @@
 		{/each}
 		{#if left > 0}
 			<div class="group">
-				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore()}
-					>Show {counted(Math.min(left, FILES_PAGE))} more of {counted(left)}</Button
-				>
+				<Button size="small" tone="quiet" busy={reading} onclick={() => void readMore()}>
+					Show {counted(Math.min(left, FILES_PAGE))} more of {counted(left)}
+				</Button>
 			</div>
 		{/if}
 	</details>
@@ -199,9 +210,9 @@
 {#if away && !quiet}
 	<!-- Somebody else's page, so a new tab: `noopener` so it cannot reach back into this one,
 	     `noreferrer` so the address of this library is not handed to the box. -->
-	<a class="away" href={webHref(away.href)} target="_blank" rel="noopener noreferrer external"
-		>{away.label}</a
-	>
+	<a class="away" href={webHref(away.href)} target="_blank" rel="noopener noreferrer external">
+		{away.label}
+	</a>
 {/if}
 
 <style>

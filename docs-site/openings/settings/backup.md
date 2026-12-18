@@ -1,6 +1,6 @@
-Backup and restore is where you save your Sift library to one file, choose automatic backups, and open other libraries. To open it, go to [Settings > Backup and restore](/settings/backup).
+Use Backup and restore to save your library to one file before a big change, to restore a backup, or to open another library. To open it, go to [Settings > Backup and restore](/settings/backup).
 
-Come here to save a backup before a big change, or to restore one. A backup holds your tags, ratings, People, collections, settings and confirmed faces, never your media files.
+A backup holds your tags, ratings, People, collections, settings and confirmed faces, never your media files.
 
 ![The Backup and restore pane in Settings](../../../assets/screens/settings-backup.jpg)
 

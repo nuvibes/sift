@@ -158,7 +158,9 @@ describe('what an answer says', () => {
 		expect(changeSaid({ outcome: 'changed', state: 'required' })).toBe(
 			'Signing is required again.'
 		);
-		expect(changeSaid({ outcome: 'changed', state: 'not_required' })).toContain('restart the PC');
+		expect(changeSaid({ outcome: 'changed', state: 'not_required' })).toContain(
+			'restart the computer running Sift'
+		);
 		for (const outcome of ['refused', 'canceled', 'unavailable'] as const) {
 			expect(changeSaid({ outcome, state: 'not_required' })).toBe(COPY.nothingChanged);
 		}

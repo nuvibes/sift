@@ -357,7 +357,7 @@ async def test_rearranging_is_refused_in_a_library_the_filesystem_will_not_let_s
     assert shoot is not None
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
 
-    with pytest.raises(LibraryWriteRefused, match="not allowed to write"):
+    with pytest.raises(LibraryWriteRefused, match="allowed to write"):
         await service.move_folder(
             folder_id=shoot.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )

@@ -348,7 +348,7 @@ class ShootService:
         if proposal is None:
             raise NotFound("that shoot isn't one Sift is still asking about")
         if not proposal.unnamed_ids:
-            raise ShootError("every picture of that shoot already carries somebody")
+            raise ShootError("every picture of that shoot already has a person named")
         allowed = await self._access.visible_of(viewer, proposal.unnamed_ids)
         wanted = [one for one in proposal.unnamed_ids if one in allowed]
         if len(wanted) != len(proposal.unnamed_ids):

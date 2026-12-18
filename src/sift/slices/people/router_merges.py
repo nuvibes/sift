@@ -57,7 +57,7 @@ async def merge_several(
     await _require_person(service, viewer, body.into)
     going = [one for one in dict.fromkeys(body.people) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that is the same person")
+        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same person")
     for one in going:
         await _require_person(service, viewer, one)
     weighed = await merge_many(
@@ -87,7 +87,7 @@ async def weigh_several(
     await _require_person(service, viewer, body.into)
     going = [one for one in dict.fromkeys(body.people) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that is the same person")
+        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same person")
     for one in going:
         await _require_person(service, viewer, one)
     weighed = await weigh_many(
@@ -110,7 +110,7 @@ def _sites_going(body: MergeSeveralSites) -> list[str]:
     """The set, with the survivor dropped rather than refused."""
     going = [one for one in dict.fromkeys(body.sites) if one != body.into]
     if not going:
-        raise HTTPException(status.HTTP_409_CONFLICT, "that is the same site")
+        raise HTTPException(status.HTTP_409_CONFLICT, "that's the same Site")
     return going
 
 
@@ -162,7 +162,7 @@ async def merge_several_sites(
     except BothHaveALogin as both:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Both of these sites have cookies saved, and only one can be kept. "
+            "Both of these Sites have cookies saved, and only one can be kept. "
             "Remove one of the two logins first, then merge them.",
         ) from both
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)

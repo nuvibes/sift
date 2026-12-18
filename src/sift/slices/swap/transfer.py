@@ -689,7 +689,7 @@ async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
             if await asyncio.to_thread(_measure, destination) >= limit:
                 raise CannotStrip("this video unpacks to far more than its size")
         else:
-            raise CannotStrip("Sift cannot remove this file's details without changing it")
+            raise CannotStrip("Sift can't remove this file's details without changing it")
         # The kernel's word on what a place is, asked of the copy about to leave: the strip above
         # keeps only what drawing needs, and this is the door every copy Sift sends goes through,
         # so a place the strip ever came to keep is refused here rather than sent.

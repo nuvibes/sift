@@ -127,7 +127,7 @@
 {:else}
 	<DoorCard
 		heading="This screen belongs to the Sift app"
-		explain="It's where the desktop app asks which folder Sift keeps its own database and cache in."
+		explain="It's where the desktop app asks which folder Sift keeps its database and cache in."
 	>
 		<Note>
 			You're looking at a Sift that's already running, so this question has been answered. To see

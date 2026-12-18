@@ -50,7 +50,7 @@ async def test_a_folder_sift_cannot_write_to_is_refused_in_a_sentence(
     mode = managed.path.stat().st_mode
     os.chmod(managed.path, 0o500)
     try:
-        with pytest.raises(OrganizeRefused, match="not allowed to write"):
+        with pytest.raises(OrganizeRefused, match="allowed to write"):
             await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
         assert (managed.path / "clip.mp4").exists()
     finally:
@@ -77,7 +77,7 @@ async def test_a_destination_folder_sift_cannot_write_to_is_refused_before_anyth
     mode = shut.stat().st_mode
     os.chmod(shut, 0o500)
     try:
-        with pytest.raises(OrganizeRefused, match="not allowed to write"):
+        with pytest.raises(OrganizeRefused, match="allowed to write"):
             await organizer.move(added.asset.id, folder_id=destination.id, actor=admin)
     finally:
         os.chmod(shut, mode)
@@ -243,7 +243,7 @@ async def test_a_folder_the_write_door_refuses_is_a_sentence_rather_than_a_faile
 
     monkeypatch.setattr(organize_service, "check_folder_may_change", refuse)
 
-    with pytest.raises(OrganizeRefused, match="not allowed to write"):
+    with pytest.raises(OrganizeRefused, match="allowed to write"):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert (managed.path / "clip.mp4").exists(), "the file was renamed anyway"

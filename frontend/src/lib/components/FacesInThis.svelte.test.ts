@@ -559,7 +559,7 @@ describe('discarding or deleting a face', () => {
 	 * off the bubble actually drawn.
 	 */
 	it.each([
-		['Discard', 'Move this face to Discarded. It stays listed there and can be restored.'],
+		['Discard', 'Move this face to Discarded. It stays listed there, and you can restore it.'],
 		['Delete', 'Delete this face from the file permanently. The file itself is untouched.']
 	])('says on %s what it will do, and asks in the same words', async (label, sentence) => {
 		await strip();

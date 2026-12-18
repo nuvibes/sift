@@ -264,7 +264,13 @@
 <section class="group">
 	<Problem message={problem} />
 
-	<LabelledRow id="downloads.default_folder" label={COPY.folder} help={COPY.folderHelp} besideField>
+	<LabelledRow
+		id="downloads.default_folder"
+		label={COPY.folder}
+		help={COPY.folderHelp}
+		disclosure={COPY.folderMore}
+		besideField
+	>
 		<div class="folder">
 			{#if movable.foldersRead === 'failed' && !problem}
 				<Problem message={COPY.cannotLoad} />

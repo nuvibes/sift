@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* The vault's settings: how it hides, and when it shuts by itself. */
 	import { onMount } from 'svelte';
-	import { ConfirmDialog, Problem } from '$lib/components/common';
+	import { ConfirmDialog, MoreAbout, Problem } from '$lib/components/common';
 	import { api } from '$lib/api/client';
 	import { showSettingsSection } from '$lib/settings-ui/settings-view';
 	import ActionRow from './ActionRow.svelte';
@@ -185,10 +185,7 @@
 			</SettingGroup>
 		{/if}
 
-		<SettingGroup
-			heading="Hidden"
-			help="Hidden removes files from your lists, counts and search until you unlock it with your PIN. It guards against someone looking at your screen, not against other users. Your files don't move and aren't encrypted."
-		>
+		<SettingGroup heading="Hidden" help={COPY.hidden.help}>
 			{@const entry = declarations.entry(CONCEALMENT_KEY)}
 			{#if entry}
 				<SettingRow
@@ -197,6 +194,7 @@
 					onchange={(next: unknown) => save(CONCEALMENT_KEY, next as Concealment)}
 				/>
 			{/if}
+			<MoreAbout text={COPY.hidden.more} />
 		</SettingGroup>
 
 		<!-- Four answers to one question (when should this shut by itself?), so they are a table
@@ -222,10 +220,7 @@
 			Sift always locks Hidden, whatever these settings say.
 		</p>
 
-		<SettingGroup
-			heading="Sift lock"
-			help="Locking Sift covers the whole app, in every tab, until you unlock it, and locks Hidden too. Locking Hidden only hides your hidden files."
-		>
+		<SettingGroup heading="Sift lock" help={COPY.siftLock.help}>
 			{@const enabledEntry = declarations.entry(APP_LOCK_ENABLED_KEY)}
 			{#if enabledEntry}
 				<SettingRow
@@ -244,6 +239,7 @@
 					onchange={(next: unknown) => saveAppLockMinutes(Number(next))}
 				/>
 			{/if}
+			<MoreAbout text={COPY.siftLock.more} />
 		</SettingGroup>
 
 		<!-- Everybody's own: whether Sift keeps the record of what they watch, open and search

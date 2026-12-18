@@ -508,7 +508,7 @@ test('and pressing the crossed-out eye opens Hidden rather than Sharing', async 
 	await page.locator('.tile-frame').first().hover();
 	await eye.click();
 
-	const panel = page.getByRole('dialog').filter({ hasText: 'Hidden is about your own screen' });
+	const panel = page.getByRole('dialog').filter({ hasText: 'Hidden is about your screen' });
 	await expect(panel).toBeVisible();
 	await expect(page.locator('.share-sheet')).toHaveCount(0);
 	await expect(page).not.toHaveURL(/\/asset\//);

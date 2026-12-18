@@ -314,19 +314,19 @@ async def lookup(
             raw = await read_capped(answer.content, MAX_ANSWER_BYTES + 1)
             status = answer.status
     except aiohttp.ClientError as failure:
-        raise AcoustIDUnreachable("Sift could not reach AcoustID.") from failure
+        raise AcoustIDUnreachable("Sift couldn't reach AcoustID.") from failure
     except TimeoutError as failure:
-        raise AcoustIDUnreachable("AcoustID did not answer in time.") from failure
+        raise AcoustIDUnreachable("AcoustID didn't answer in time.") from failure
     if len(raw) > MAX_ANSWER_BYTES:
         raise AcoustIDUnreachable("AcoustID sent more than an answer.")
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as failure:
         raise AcoustIDUnreachable(
-            f"AcoustID answered {status} with something that was not an answer."
+            f"AcoustID answered {status} with something that wasn't an answer."
         ) from failure
     if not isinstance(parsed, Mapping):
-        raise AcoustIDUnreachable("AcoustID sent something that was not an answer.")
+        raise AcoustIDUnreachable("AcoustID sent something that wasn't an answer.")
     return answer_of(parsed)
 
 
@@ -393,7 +393,7 @@ class AcoustIDClient:
         except AcoustIDUnreachable as failure:
             return False, str(failure)
         if not answer.results:
-            return False, "AcoustID answered but did not recognize its own example."
+            return False, "AcoustID answered but didn't recognize its own example."
         return True, "AcoustID accepted the key."
 
     @asynccontextmanager

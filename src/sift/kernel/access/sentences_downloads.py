@@ -66,7 +66,7 @@ FAILED_BECAUSE: Mapping[str, str] = {
     "cookies-refused": "{it} turned the saved cookies away",
     "wall-age": "{it} wants proof of age",
     "wall-region": "{it} does not show this in your region",
-    "unsupported": "Sift cannot download from {it} yet",
+    "unsupported": "Sift can't download from {it} yet",
     "no-answer": "{it} stopped responding",
 }
 
@@ -78,7 +78,7 @@ def failed_because(payload: Mapping[str, object], *, site_named: bool) -> str:
     code = non_empty_str(payload.get("code"))
     if code is None:
         return ""
-    it = "it" if site_named else "the site"
+    it = "it" if site_named else "the Site"
     status = re.fullmatch(r"http-(\d{3})", code)
     if status is not None:
         number = int(status.group(1))
@@ -124,7 +124,7 @@ def download_line(
 # `wall-login` and `login-failed` are the downloader's codes, and the line they produce says cookies.
 
 #: The site a failure is about, when the row does not know which site it was.
-A_SITE = "The site"
+A_SITE = "The Site"
 
 #: What a site says when cookies it was given come back refused: one sentence under two keys, for
 #: two ways the downloader learns one conclusion.
@@ -142,11 +142,11 @@ DOWNLOAD_SAID: Mapping[str, str] = {
     "http-401": "{site} answered 401 Unauthorized: it shows this only when signed in",
     # Two walls that want opposite things: an age gate is lifted by a jar from a signed-in browser,
     # a region block only by going out somewhere else. Each says which.
-    "wall-age": "{site} wants proof of age; cookies from a signed-in browser help",
-    "wall-region": "{site} does not show this here; a tunnel gets past it",
+    "wall-age": "{site} wants proof of age. Cookies from a signed-in browser help",
+    "wall-region": "{site} doesn't show this here. A tunnel gets past it",
     # A verdict about SIFT, not the site: a line saying the site refused would send somebody to
     # fix a site that is not broken.
-    "unsupported": "Sift cannot download from {site} yet",
+    "unsupported": "Sift can't download from {site} yet",
     # Gone. Both statuses, because a site that has removed a post answers whichever it prefers and
     # the difference is nothing a person can act on.
     "http-404": "{site} answered 404 Not Found: the post is not there",
@@ -181,7 +181,7 @@ STALE_FAILURES: Mapping[str, str] = {
     (
         r"The download did not finish\. This is often temporary -- try it again in a little"
         r" while\."
-    ): "The download did not finish. Try again in a few minutes.",
+    ): "The download didn't finish. Try again in a few minutes.",
     (
         r"(?P<site>.+) needs you to be logged in\. Add a Platform Connection for it, then try the"
         r" download again\."
@@ -192,7 +192,7 @@ STALE_FAILURES: Mapping[str, str] = {
     (
         r"Sift cannot download from (?P<site>.+) -- it is not a site any of its downloaders"
         r" support\."
-    ): "Sift cannot download from {site}. None of the downloaders Sift includes support it.",
+    ): "Sift can't download from {site}. None of the downloaders Sift includes support it.",
 }
 
 

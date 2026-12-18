@@ -153,7 +153,8 @@ def _bounds(
     who goes first: no share is guessed. The read claims first and a pass is not done before it,
     so its work comes before every pass's; it keeps its own pricing. A pass alone on the pool has
     no bounds: `_seconds` prices it closer. A pass not `settled` adds its files at this pass's
-    cost a task, its own cost not yet known."""
+    cost a task, its own cost not yet known. A paused pass goes before none: it takes no worker
+    until its Resume, and a pass is not slower for work nobody lets run."""
     now = time.monotonic()
     rate = _pool_rate(ledger, now, POOL_OVER)
     if rate <= 0 or not _pool_is_the_bound(ledger, now, workers):
@@ -170,7 +171,7 @@ def _bounds(
         others = sum(
             (figs[other].files or 0) * each if other not in settled and each else theirs
             for other, theirs in work.items()
-            if other is not one
+            if other is not one and not rows[other].paused
         )
         if left > 0 and others > 0:
             found[one] = ((first + left) / rate, (first + left + others) / rate)

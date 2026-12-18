@@ -383,7 +383,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 		'Backups Sift leaves alone'
 	);
 	expect(host.textContent).toContain(
-		"Sift never deletes these by itself: you saved them, or their names don't say which library made them."
+		"Delete backups you saved, or whose names don't say which library made them, since Sift never deletes these itself."
 	);
 	expect(host.textContent).toContain('sift-backup-20260918-030012-0.1.198.zip');
 	expect(host.textContent).toContain('393 MB');
@@ -396,7 +396,7 @@ it('lists the backups no rule deletes, each with its size and a Delete behind a 
 	flushSync();
 	expect(deleteUnmarked).not.toHaveBeenCalled();
 	expect(document.body.textContent).toContain(
-		"sift-backup-20260918-030012-0.1.198.zip is deleted permanently: the backup folder's drive has no Recycle Bin."
+		"sift-backup-20260918-030012-0.1.198.zip is deleted permanently, because the backup folder's drive has no Recycle Bin."
 	);
 });
 

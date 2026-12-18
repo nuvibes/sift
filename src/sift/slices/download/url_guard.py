@@ -88,7 +88,7 @@ def _resolve(host: str) -> list[str]:
         if exc.errno in _FOR_NOW or not _has_a_route():
             raise LookupFailedForNow(LOOKUP_FAILED_FOR_NOW) from exc
         raise UrlRejected(
-            "That address could not be found. Check it and try again.", reason="unresolvable"
+            "That address couldn't be found. Check it and try again.", reason="unresolvable"
         ) from exc
     return [str(info[4][0]) for info in infos]
 
@@ -98,18 +98,18 @@ def _check_address(url: str, *, here: bool = True) -> None:
     parts = urlsplit(url)
     scheme = parts.scheme.lower()
     if scheme not in SAFE_SCHEMES:
-        _refuse(url, "scheme", "Only http and https links can be downloaded.")
+        _refuse(url, "scheme", "Sift downloads only http and https links.")
 
     host = parts.hostname
     if not host:
-        _refuse(url, "no_host", "That does not look like a web address.")
+        _refuse(url, "no_host", "That doesn't look like a web address.")
 
     for address in _resolve(host) if here else _named_here(host):
         if not address_is_public(address):
             _refuse(
                 url,
                 "private_address",
-                "That link points to a private or local address, which cannot be downloaded.",
+                "That link points to a private or local address, which Sift can't download.",
             )
 
 

@@ -9,7 +9,7 @@ import type { WatermarkStatus } from '$lib/library/watermarks.svelte';
 /** The feature itself: the switch, where it stands, and when it runs. */
 const READ_WATERMARKS = {
 	name: 'Read watermarks',
-	help: 'Checks your files for a Site watermark, so the Sites on your files stay up to date.'
+	help: 'Check your files for a Site watermark, so the Sites on your files stay up to date.'
 };
 
 /** Deleting what the scan found, so the next scan checks every file again. */
@@ -35,24 +35,24 @@ export const COPY = {
 	about: 'Sift scans a file again only if its contents change.',
 	more: {
 		label: 'More settings',
-		help: 'What Sift runs the scan on, and a fresh copy of the models.',
+		help: 'Choose what Sift runs the scan on, or download a fresh copy of the models.',
 		action: 'Edit'
 	},
 	models: {
 		heading: 'Models',
-		help: "Sift doesn't include the models. It downloads them once, from their publisher.",
+		help: 'Download the models once, from their publisher.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
-		againHelp: 'The models are on this device. Download them again only if a file is damaged.',
+		againHelp: 'Download the models again only if a file is damaged.',
 		couldNotStart:
 			"Couldn't start the download. Check that this device is connected to the internet."
 	},
 	forget: {
-		help: 'Deletes the watermark results, so the next scan checks every file again.',
+		help: 'Delete the watermark results, so the next scan checks every file again.',
 		action: 'Delete results'
 	}
 } as const;

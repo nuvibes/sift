@@ -46,7 +46,7 @@ const REAL_MP4 = readFileSync(
 
 const TRANSCODE: Plan = {
 	route: 'transcode',
-	reason: 'Your browser cannot play HEVC, so it is being converted as you watch.',
+	reason: "Your browser can't play HEVC, so it's being converted as you watch.",
 	url: '/api/assets/p1/hls/index.m3u8',
 	scale_height: null,
 	projected_realtime: 3.2,
@@ -182,7 +182,7 @@ test('a file that would stall says so instead of spinning, and offers to try any
 		streamable: false,
 		projected_realtime: 0.6,
 		reason:
-			'Your browser cannot play AV1, and this machine cannot convert it fast enough to play ' +
+			"Your browser can't play AV1, and the computer running Sift can't convert it fast enough to play " +
 			'smoothly \u2014 it would keep pausing to catch up. You can try anyway.'
 	});
 
@@ -205,15 +205,15 @@ test('the player says when a file is being converted', async ({ page }) => {
 		...TRANSCODE,
 		scale_height: 1080,
 		reason:
-			'Your browser cannot play HEVC. This machine cannot convert it at full size fast enough ' +
-			'to play smoothly, so it is being reduced to 1080p.'
+			"Your browser can't play HEVC. The computer running Sift can't convert it at full size fast " +
+			"enough to play smoothly, so it's being reduced to 1080p."
 	});
 
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
 
 	await page.getByRole('button', { name: 'Why this file is being converted' }).hover();
-	await expect(page.getByText('it is being reduced to 1080p')).toBeVisible();
+	await expect(page.getByText("it's being reduced to 1080p")).toBeVisible();
 });
 
 test('a real browser tells a bare mp4 apart from one with a codec (the direct-play premise)', async ({

@@ -493,7 +493,7 @@
 		if (said.left_behind) {
 			// A partial run said out loud: the directory stays for what Sift does not index.
 			toasts.show(
-				`Deleted ${said.files === 1 ? 'one file' : `${said.files.toLocaleString()} files`} from ${folder.name}. It's still on your disk: it holds something Sift doesn't index.`,
+				`Deleted ${said.files === 1 ? 'one file' : `${said.files.toLocaleString()} files`} from ${folder.name}. It's still on your disk because it holds something Sift doesn't index.`,
 				{ tone: 'info' }
 			);
 		} else {

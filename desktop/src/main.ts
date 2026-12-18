@@ -388,7 +388,7 @@ async function moveFolders(
 	if (backend === null) {
 		return {
 			ok: false,
-			reason: 'Sift is not running its own library on this device.'
+			reason: 'Sift is not running a library on this device.'
 		};
 	}
 	await backend.stop();
@@ -416,7 +416,7 @@ async function moveFolders(
 
 const NOT_RUNNING_HERE: Settled = {
 	ok: false,
-	refusal: 'Sift is not running its own library on this computer.'
+	refusal: 'The Sift app there is not running a library.'
 };
 
 /** What the last move asked from another computer came to; this launch only. */
@@ -697,7 +697,7 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running its own library on this device.'
+			refusal: 'Sift is not running a library on this device.'
 		};
 	}
 	const report = await inspectDatabase(plan.source);
@@ -724,8 +724,8 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 			'It copies the database into that folder and opens the copy. The file you chose is not ' +
 			'changed.' +
 			(older
-				? ' The copy was last opened by an older Sift, so opening it upgrades it in one ' +
-					'direction; that Sift will not read it afterwards. Sift backs it up first.'
+				? ' The copy was last opened by an older Sift, so opening it upgrades it, and the ' +
+					'older Sift cannot read it afterwards. Sift backs it up first.'
 				: ''),
 		buttons: [older ? 'Upgrade and open' : 'Create folder and open', 'Cancel'],
 		defaultId: MAKE,
@@ -761,7 +761,7 @@ async function switchTo(
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running its own library on this device.'
+			refusal: 'Sift is not running a library on this device.'
 		};
 	}
 	const open = locations(settings);
@@ -777,7 +777,7 @@ async function restartOn(target: DataLocations): Promise<Settled> {
 	if (backend === null) {
 		return {
 			ok: false,
-			refusal: 'Sift is not running its own library on this device.'
+			refusal: 'Sift is not running a library on this device.'
 		};
 	}
 	await backend.stop();

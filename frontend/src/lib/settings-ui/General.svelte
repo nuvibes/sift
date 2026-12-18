@@ -2,7 +2,7 @@
 	/* General: what the application does on THIS device, and the choices about the whole app
 	 * that belong to no one feature. */
 	import { onMount } from 'svelte';
-	import { Note, Problem, Switch } from '$lib/components/common';
+	import { MoreAbout, Note, Problem, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { bridge } from '$lib/bridge';
 	import {
@@ -205,6 +205,7 @@
 		label={COPY.askDelete.name}
 		help={COPY.askDelete.help}
 		helpId="general-delete-ask-help"
+		disclosure={COPY.askDelete.more}
 	>
 		<Switch
 			label={COPY.askDelete.name}
@@ -222,6 +223,7 @@
 		label={COPY.askRemove.name}
 		help={COPY.askRemove.help}
 		helpId="general-remove-ask-help"
+		disclosure={COPY.askRemove.more}
 	>
 		<Switch
 			label={COPY.askRemove.name}
@@ -294,7 +296,9 @@
 			busy={forgetting}
 			disabled={forgetting}
 			onclick={() => void forget()}
-		/>
+		>
+			<MoreAbout text={COPY.again.more} />
+		</ActionRow>
 		{#if offersRestart}
 			<ActionRow
 				id="general.restart"

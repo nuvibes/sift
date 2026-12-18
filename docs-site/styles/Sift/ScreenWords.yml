@@ -6,7 +6,7 @@ ignorecase: true
 nonword: true
 swap:
   '(?:[^\s.!?]+\s+){25,}[^\s.!?]+': 'two sentences: one idea each, 25 words at most'
-  '(?<!VPN )(?<!proxy )(?<!WireGuard )\bservers?\b': 'your computer, or the computer Sift runs on (a VPN or proxy server keeps its word)'
+  '(?<!VPN )(?<!proxy )(?<!WireGuard )\bservers?\b': 'this device (a VPN or proxy server keeps its word)'
   '(?<![-=<>!])(?:->|<-|=>)(?![-=<>])': 'the arrow character (\u2192 or \u2190 in a script, &rarr; or &larr; in markup)'
   '(?<=\S)\.\.\.(?!\.)': 'the ellipsis character (\u2026 in a script, &hellip; in markup)'
   '\b(?:actually|really|simply|quietly)\b': 'leave it out'
@@ -121,11 +121,11 @@ swap:
   '\bstudio\b': 'Site'
   '\bstudios\b': 'Site'
   '\btak(?:e|es|en|ing) (?:it |them |this |that )?out\b': 'the act''s own verb: Remove, Send, Export, Share'
-  '\bthe machine\b': 'your computer, or the computer Sift runs on'
+  '\bthe machine\b': 'this device'
   '\bthe user\b': 'you'
   '\btheatres?\b': 'theater'
   '\bthem\b[^.!?;:]{0,40}\bthem\b': 'name one of the two: Searching for any of them finds this person'
-  '\bthis (?:computer|machine)\b': 'your computer, or the computer Sift runs on'
+  '\bthis (?:computer|machine)\b': 'this device'
   '\btwins?\b': 'duplicate'
   '\bunder the hood\b': 'say what happens'
   '\busual\ browser\b': 'Default browser'

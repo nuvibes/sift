@@ -38,13 +38,13 @@ export const COPY = {
 	more: {
 		label: 'More settings',
 		title: 'More settings',
-		help: 'Which connection Sift uses to reach AcoustID.',
+		help: 'Choose which connection Sift uses to reach AcoustID.',
 		open: 'Edit'
 	},
 	key: {
 		label: 'AcoustID key',
 		/* Said while there is no key: what to type, and what happens to it. */
-		help: 'Your AcoustID application key. Sift encrypts it and never shows it again.',
+		help: 'Enter your AcoustID application key, which Sift encrypts and never shows again.',
 		save: 'Save',
 		/* Said once there is one. The key itself is never on this screen. */
 		kept: 'Sift keeps it encrypted and never shows it.',
@@ -59,7 +59,7 @@ export const COPY = {
 	},
 	test: {
 		label: 'Test the key',
-		help: "Looks up AcoustID's own example with your key. Nothing from your library is sent.",
+		help: "Look up AcoustID's own example with your key, sending nothing from your library.",
 		action: 'Test',
 		/* The mark a stash-box's Test puts up when it answered, for the same answer. */
 		worked: 'Connected'

@@ -282,6 +282,22 @@ describe("the server's own words", () => {
 		expect(error.message).toBe("That request wasn't valid.");
 	});
 
+	it('are the message when the server marks them as said for a person', async () => {
+		const sentence = 'You have 200 collections, the most a guest can make.';
+		respondWith(409, { detail: sentence }, { 'Sift-Said': 'words' });
+
+		const error = await failure(api.post('/collections', { body: { name: 'x' } }));
+
+		expect(error.message).toBe(sentence);
+		expect(error.detail).toBe(sentence);
+	});
+
+	it('but never a 404, whatever it is marked', async () => {
+		respondWith(404, { detail: 'kept from you' }, { 'Sift-Said': 'words' });
+
+		expect((await failure(api.get(ANY_PATH))).message).toBe('Not found.');
+	});
+
 	it('are absent when the server sent none', async () => {
 		respondWith(400, { something: 'else' });
 

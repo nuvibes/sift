@@ -10,6 +10,7 @@ from sift.kernel.ml.runtime import (
     DEFAULT_DEVICE_SINCE,
     DEVICE_DISCLOSURE,
     DEVICE_LABELS,
+    DEVICE_NOTES,
     DEVICES,
     device_refusal,
 )
@@ -33,15 +34,13 @@ def register() -> None:
         default=False,
         section="Watermarks",
         label="Scan files for Site watermarks",
-        help=(
-            "Finds a Site's watermark printed on a file and adds that Site to the file. A "
-            "watermark shows where a copy came from, never who is in it."
-        ),
+        help="Find a Site's watermark printed on a file and add that Site to the file.",
         # Summed from `weights.py`, so it cannot drift from what is fetched.
         disclosure=(
-            "Sift ships no watermark models. When you choose Download the models, Sift downloads "
+            "A watermark shows where a copy came from, never who is in it. Sift ships no "
+            "watermark models. When you choose Download the models, Sift downloads "
             "the PP-OCRv4 mobile pair, published by Baidu as part of PaddleOCR, from Hugging Face. "
-            f"The download is about {_MEGABYTES} MB. The models recognize the Latin alphabet only, "
+            f"The download is about {_MEGABYTES} MB, and the models recognize the Latin alphabet only, "
             "so a watermark in another script isn't found."
         ),
     )
@@ -54,12 +53,10 @@ def register() -> None:
         label="Run watermark scans on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
+        choice_notes=DEVICE_NOTES,
         # Refused when picked, not inside a job; a validator would also rewrite the stored value.
         refuse=device_refusal(FEATURE),
-        help=(
-            "A GPU makes a scan about a fifth faster at most, because most of the time goes to "
-            "opening files. Automatic uses the GPU where Sift can use one, and the CPU otherwise."
-        ),
+        help=("Choose the GPU or the CPU for scans, which gain a fifth at most on a GPU."),
         disclosure=DEVICE_DISCLOSURE,
     )
     register_offer(

@@ -109,7 +109,8 @@ def test_the_site_wears_the_apps_default_theme() -> None:
     assert {name: value for name, value in docs.items() if defaults.get(name) != value} == {}
 
 
-def test_the_vocabulary_offers_the_docs_their_second_person_word() -> None:
+def test_the_vocabulary_offers_the_docs_the_screens_word() -> None:
+    """The docs say "this device" where the reader is on it, as the screen does."""
     loose, _ = docs_vale_rules.swaps(
         {
             "wrong_words": [
@@ -119,7 +120,7 @@ def test_the_vocabulary_offers_the_docs_their_second_person_word() -> None:
             "banned_everywhere": {"entries": []},
         }
     )
-    assert loose[r"\bthe machine\b"] == "your computer, or the computer Sift runs on"
+    assert loose[r"\bthe machine\b"] == "this device"
     assert loose[r"\bMeasuring\ this\ device\b"] == "Benchmarking this device"
 
 

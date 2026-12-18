@@ -13,7 +13,7 @@ const FIRST_ICON_USES = {
 	cadence: {
 		what: 'Open audio player',
 		where:
-			'The player and the mini player, left of Open mini player. The player shrinks to the Audio player: a bar that keeps the sound and drops the picture.'
+			'The player and the mini player, left of Open mini player. The player shrinks to the Audio player, a bar that keeps the sound and drops the picture.'
 	},
 	hub: {
 		what: 'A network of Sites',
@@ -142,7 +142,8 @@ const FIRST_ICON_USES = {
 	},
 	shield_person: {
 		what: 'Privacy and Security',
-		where: 'The Settings section for the vault, hidden files and what leaves this machine.'
+		where:
+			'The Settings section for the vault, hidden files and what leaves the computer running Sift.'
 	},
 	supervised_user_circle: {
 		what: 'User Management',
@@ -151,7 +152,7 @@ const FIRST_ICON_USES = {
 	readiness_score: {
 		what: 'Performance',
 		where:
-			'The Settings section for how hard this machine is working and how well it is keeping up.'
+			'The Settings section for how hard the computer running Sift is working and how well it is keeping up.'
 	},
 	mop: {
 		what: 'Maintenance',
@@ -209,7 +210,7 @@ const FIRST_ICON_USES = {
 	auto_awesome: {
 		what: 'Search by meaning',
 		where:
-			"The spark on the search box and the Smart Search settings section. It isn't a magnifying glass: a plain search reads the words, and this one reads what they mean."
+			"The spark on the search box and the Smart Search settings section. It isn't a magnifying glass, because a plain search reads the words and this one reads what they mean."
 	},
 	music_note_2: {
 		what: 'A song, the piece of music a file is set to',
@@ -234,7 +235,7 @@ const FIRST_ICON_USES = {
 	person_search: {
 		what: 'Look for faces again',
 		where:
-			"Drawn nowhere: a file's three-dot menu reaches this act as Faces under Run task, Identify now, which wears the stage's glyph. Kept until the icon font is cut again."
+			"Drawn nowhere. A file's three-dot menu reaches this act as Faces under Run task, Identify now, which wears the stage's glyph. Kept until the icon font is cut again."
 	},
 	familiar_face_and_zone: {
 		what: 'Enriched by Sift, from a face',
@@ -259,7 +260,7 @@ const FIRST_ICON_USES = {
 	document_scanner: {
 		what: "Enriched by Sift, from the file's own name",
 		where:
-			"The mark on the Enriched by facet's filename row, and on the Enriched from filenames card. Sift read the Site's own signature in the filename and filed the file under that username. It's a page under a reader, not a pen: this pass renames nothing. The name was read, not written."
+			"The mark on the Enriched by facet's filename row, and on the Enriched from filenames card. Sift read the Site's own signature in the filename and filed the file under that username. It's a page under a reader, not a pen, because this pass renames nothing. The name was read, not written."
 	},
 	error_med: {
 		what: 'Generate: make the pictures and fingerprints that are missing',
@@ -292,7 +293,7 @@ const FIRST_ICON_USES = {
 	group_off: {
 		what: 'Restricted',
 		where:
-			'The state, wherever it is shown rather than set: the group glyph with a line through it.'
+			'The state, wherever it is shown rather than set, drawn as the group glyph with a line through it.'
 	},
 	cached: {
 		what: 'Look again',
@@ -349,7 +350,7 @@ const FIRST_ICON_USES = {
 	},
 	close: {
 		what: 'Close, clear, remove',
-		where: 'Every dismiss: a dialog, the player, a chip being taken off, a selection being cleared.'
+		where: 'Closing a dialog or the player, taking a chip off, and clearing a selection.'
 	},
 	box: {
 		what: 'A collection',
@@ -359,7 +360,7 @@ const FIRST_ICON_USES = {
 	content_copy: {
 		what: 'Copy this',
 		where:
-			'Copying a link to a file, what this machine is out of Performance, a password, a bug report and a duplicated library.'
+			'Copying a link to a file, the details of the computer running Sift from Performance, a password, a bug report and a duplicated library.'
 	},
 	content_paste: {
 		what: 'Take what is on the clipboard',

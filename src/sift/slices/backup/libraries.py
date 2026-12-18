@@ -565,7 +565,7 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         chosen = next((one for one in known if one.id == library), None)
         if chosen is None:
-            raise UnknownLibrary("Sift does not know that library. Read the list again.")
+            raise UnknownLibrary("Sift doesn't know that library. Read the list again.")
         if chosen is known[0]:
             return False
         self._require_supervisor()
@@ -826,7 +826,7 @@ class LibrariesService:
             known = await asyncio.to_thread(self._known)
             found = next((one for one in known if one.id == library), None)
             if found is None:
-                raise UnknownLibrary("Sift does not know that library. Read the list again.")
+                raise UnknownLibrary("Sift doesn't know that library. Read the list again.")
             chosen = {"data_dir": str(found.data_dir), "cache_dir": str(found.cache_dir)}
 
         def write() -> None:
@@ -844,7 +844,7 @@ class LibrariesService:
             known = await asyncio.to_thread(self._known)
             chosen = next((one for one in known if one.id == library), None)
             if chosen is None:
-                raise UnknownLibrary("Sift does not know that library. Read the list again.")
+                raise UnknownLibrary("Sift doesn't know that library. Read the list again.")
             if chosen is known[0]:
                 raise NotDeletable(
                     "Sift can't delete the library it has open. Open another library first."
@@ -871,7 +871,7 @@ class LibrariesService:
         known = await asyncio.to_thread(self._known)
         chosen = next((one for one in known if one.id == library), None)
         if chosen is None:
-            raise UnknownLibrary("Sift does not know that library. Read the list again.")
+            raise UnknownLibrary("Sift doesn't know that library. Read the list again.")
         if chosen is known[0] or chosen.in_folder:
             raise NotDeletable(
                 "Only a library kept in a folder of its own can be taken off the list."
@@ -979,7 +979,7 @@ def _no_room(need: int) -> str:
     """The refusal for a drive without room, with the size in the unit somebody reads."""
     gigabytes = (need + ROOM_TO_SPARE) / 1024**3
     return (
-        f"There is not enough free space for the copy. It needs about {gigabytes:.1f} GB on the "
+        f"There isn't enough free space for the copy. It needs about {gigabytes:.1f} GB on the "
         "drive your libraries are on. Free some space, or leave out the pictures Sift made."
     )
 

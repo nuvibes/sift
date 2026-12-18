@@ -228,7 +228,7 @@ def test_the_warning_says_what_is_lost_before_anything_happens(
 
     said = capsys.readouterr().out
     assert "kate" in said
-    assert "saved site logins will be lost" in said
+    assert "saved Site logins will be lost" in said
 
 
 def test_anything_other_than_the_word_cancels(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -255,7 +255,7 @@ def test_two_different_passwords_are_refused(monkeypatch: pytest.MonkeyPatch) ->
     user out for good rather than merely being wrong."""
     answers = iter([PASSWORD_TWO, PASSWORD_TWO + "x"])
     monkeypatch.setattr("getpass.getpass", lambda *_: next(answers))
-    with pytest.raises(ResetError, match="did not match"):
+    with pytest.raises(ResetError, match="didn't match"):
         _prompt_new_password()
 
 

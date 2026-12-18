@@ -30,8 +30,8 @@ def register() -> None:
             "ID to a username yourself, and nothing already added is undone."
         ),
         help=(
-            "When a file is named with a Site's ID for a username, Sift looks in the photo's "
-            "details for the name."
+            "Look in a photo's details for the name when a file is named with a Site's ID for a "
+            "username."
         ),
     )
     register_setting(
@@ -39,14 +39,14 @@ def register() -> None:
         scope="app",
         default=True,
         section="Importing",
-        # The gate allows six words of label and thirty-four of help.
+        # The gate allows six words of label and twenty of help.
         label="Add usernames from filenames",
         disclosure=(
             "When off, Sift ignores filenames, and Sites and usernames already added stay. It uses "
             "only the name, so it adds almost no time to a scan, and it never adds People."
         ),
         help=(
-            "When a filename shows the Site and username a file came from, as downloaders name "
-            "them, Sift adds that Site and username to the file."
+            "Add the Site and username to a file when its name shows them, as downloaders name "
+            "files."
         ),
     )

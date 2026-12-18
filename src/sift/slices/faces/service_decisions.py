@@ -594,7 +594,7 @@ class DecisionsMixin(PicturesMixin):
         # "Discarded", the word on the button and the tab.
         title = f"A group of {many} discarded" if ignored else f"A group of {many} restored"
         detail = (
-            f"{many} from that group will not be offered again. Nothing was deleted and no file "
+            f"{many} from that group won't be offered again. Nothing was deleted and no file "
             "was touched."
             if ignored
             else f"{many} are back among the groups waiting for a name."

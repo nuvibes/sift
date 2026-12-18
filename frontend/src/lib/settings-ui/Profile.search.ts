@@ -36,8 +36,8 @@ export const WHO = {
 export const SIGN_OUT = {
 	name: 'Sign out',
 	row: 'Sign out of this browser',
-	help: "Signs this browser out. Anywhere else you're signed in isn't affected.",
-	helpGuest: 'Signs you out on this browser.',
+	help: 'Sign out of this browser only, staying signed in everywhere else.',
+	helpGuest: 'Sign out of this browser.',
 	action: 'Sign out'
 };
 
@@ -46,9 +46,9 @@ export const CODES = {
 	name: 'Sign-in codes',
 	help: 'Ask for a code from an authenticator app as well as your password.',
 	ledeOff:
-		"When this is on, signing in from outside your network asks for a code from an authenticator app as well as your password. The code changes every 30 seconds, so a password alone isn't enough.",
+		"Enter a code from an authenticator app as well as your password when you sign in from outside your network. The code changes every 30 seconds, so a password alone isn't enough.",
 	ledeOffAdmin:
-		"When this is on, signing in from outside your network asks for a code from an authenticator app as well as your password. Until it is on, an admin can't sign in from outside your network at all.",
+		"Enter a code from an authenticator app as well as your password when you sign in from outside your network. Until you turn this on, you can't sign in from outside your network at all.",
 	ledeOn:
 		'Signing in from outside your network asks for a code from your authenticator app as well as your password.',
 	scan: 'Scan this with your authenticator app, or type the key into it. Then type the code the app shows.',
@@ -62,7 +62,7 @@ export const CODES = {
 /* Every session of yours that is still signed in. */
 export const DEVICES = {
 	name: "Where you're signed in",
-	help: "Every device signed in as you. Sign out any you don't recognize.",
+	help: "See every device signed in as you, and sign out any you don't recognize.",
 	kinds: {
 		app: 'Sift app',
 		computer: 'Computer',

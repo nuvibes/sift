@@ -295,7 +295,7 @@ def test_recognition_runs_as_files_arrive_once_somebody_turns_it_on() -> None:
 
 
 def test_the_switch_stands_beside_the_when_and_is_never_read_through_it() -> None:
-    """Off is a refusal: nothing runs, a press included. Read through the When, "Only when I press
+    """Off is a refusal: nothing runs, a press included. Read through the When, "Only when you press
     it" would read as off and take the feature away from somebody who only wants to press."""
     declared = get_registered(face_settings.ENABLED_KEY)
 
@@ -308,7 +308,8 @@ def test_the_effort_sentence_says_how_often_a_pass_looks() -> None:
     and the dial's own ratios are the words "half" and "three times"."""
     declared = get_registered(face_settings.EFFORT_KEY)
     assert declared is not None and declared.disclosure is not None
-    said = declared.disclosure
+    notes = dict(zip(declared.choices or (), declared.choice_notes or (), strict=True))
+    said = " ".join([declared.disclosure, *(f"{name}: {note}" for name, note in notes.items())])
     balanced = face_settings.EFFORT_LEVELS["balanced"][1]
     fast = face_settings.EFFORT_LEVELS["fast"][1]
 
@@ -321,10 +322,11 @@ def test_the_effort_sentence_says_how_often_a_pass_looks() -> None:
     assert "30 times through anything longer" in said
     assert fast == balanced / 2
     assert len(face_frames(20_000, density=fast)) == 10
-    assert "Fast looks half as often" in said
+    assert "fast: Looks half as often as Balanced" in said
+    assert "balanced: Looks up to 30 times through each video" in said
     assert face_settings.DEEP_FACTOR == 3.0
     assert len(face_frames(3_600_000, density=face_settings.DEEP_FACTOR)) == 60
-    assert "Deep looks three times as often, up to 60 times" in said
+    assert "deep: Looks three times as often, up to 60 times" in said
     assert "moment" not in f"{said} {declared.help}"
 
 

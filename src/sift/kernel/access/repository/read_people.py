@@ -27,13 +27,16 @@ from sift.kernel.access.repository.views import (
     FacetCount,
     PeoplePage,
     PersonSuggestion,
+    ShownCover,
     _is_object_id,
     _like_anywhere,
     _like_prefix,
+    _shown_cover,
     _suggested,
 )
 from sift.kernel.access.repository.walls import (
     _one_seam,
+    covers_by_ids,
     only_values_of,
     own_tags_of,
     plain_order,
@@ -63,6 +66,9 @@ _PEOPLE_BY_IDS = _one_seam(
     "AND (:person_ids IS NULL OR p.id IN (SELECT value FROM json_each(:person_ids)))",
     "AND p.id IN (SELECT value FROM json_each(:person_ids))",
 )
+
+#: The same people by id with their covers and nothing else: what a chip asks (`covers_by_ids`).
+_PEOPLE_COVERS_BY_IDS = covers_by_ids(_PEOPLE_BY_IDS, "_PEOPLE_BY_IDS")
 
 #: Everybody with reference faces this viewer may be shown, as the unfiltered wall reads them, one
 #: page in the order of their names; beside each row how many match and how many of those may
@@ -327,6 +333,26 @@ class PeopleReads(RepositoryCore):
             for row in rows:
                 one = _suggested(row)
                 found[one.id] = one
+        return found
+
+    async def people_covers(
+        self, viewer: Viewer, person_ids: Sequence[str]
+    ) -> dict[str, ShownCover]:
+        """The covers of the people among these ids that this viewer may be shown, keyed by id:
+        `visible_people` with nothing read but the cover, for a chip that only asks whether it has
+        a picture. Absent is "not allowed" and "not there" alike."""
+        wanted = sorted(set(person_ids))
+        found: dict[str, ShownCover] = {}
+        for start in range(0, len(wanted), MAX_PAGE_SIZE):
+            chunk = wanted[start : start + MAX_PAGE_SIZE]
+            rows = await self._db.fetch_all(
+                _PEOPLE_COVERS_BY_IDS,
+                self._unfiltered()
+                | self._person_params(
+                    viewer, person_id=None, person_ids=json.dumps(chunk), limit=len(chunk)
+                ),
+            )
+            found.update((one.id, one) for one in map(_shown_cover, rows))
         return found
 
     async def known_people_page(

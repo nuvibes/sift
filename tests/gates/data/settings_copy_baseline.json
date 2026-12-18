@@ -1,0 +1,4 @@
+{
+ "_note": "Each registered setting's row faults (row_shape in vocabulary.json). May only shrink. Record with: python -m tests.gates.test_settings_copy_reads_like_settings_copy --record",
+ "faults": {}
+}

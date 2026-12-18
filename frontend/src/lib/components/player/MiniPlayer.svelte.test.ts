@@ -206,7 +206,7 @@ describe('a clip in the panel', () => {
 		served.plan = {
 			...served.plan,
 			route: 'transcode',
-			reason: 'Your browser cannot play VP9, so it is being converted as you watch.'
+			reason: "Your browser can't play VP9, so it's being converted as you watch."
 		};
 		await show({ id: 'asset-1', mediaType: 'video' });
 

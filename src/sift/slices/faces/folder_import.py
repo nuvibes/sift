@@ -108,7 +108,7 @@ async def _listing_of(root: Path) -> FolderListing:
         listing = await asyncio.to_thread(read_folder, root)
     except OSError as error:
         raise JobFailedPermanently(
-            f"Sift couldn't read the folder {root}. Check that it is still there."
+            f"Sift couldn't read the folder {root}. Check that it's still there."
         ) from error
     refused = over_the_caps(listing)
     if refused:
@@ -214,7 +214,7 @@ async def import_folder(
     try:
         if not await service.enabled():
             raise JobFailedPermanently(
-                "Face recognition is switched off, so the folder was not imported."
+                "Face recognition is switched off, so the folder wasn't imported."
             )
         root = await _folder_of(context, service)
         await context.set_note(READING)

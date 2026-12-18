@@ -164,7 +164,7 @@ def check_name(name: str) -> str:
     if len(cleaned) > MAX_NAME_LENGTH:
         raise LibraryError(f"That name is too long. Keep it under {MAX_NAME_LENGTH} characters.")
     if "\x00" in cleaned or "\n" in cleaned:
-        raise LibraryError("A name cannot contain line breaks.")
+        raise LibraryError("A name can't contain line breaks.")
     return cleaned
 
 
@@ -178,7 +178,7 @@ def resolve_directory(candidate: Path) -> Path:
     try:
         resolved = candidate.resolve(strict=True)
     except OSError as exc:
-        raise NotAFolder(f"Sift cannot find the folder '{candidate}' ({exc.strerror}).") from exc
+        raise NotAFolder(f"Sift can't find the folder '{candidate}' ({exc.strerror}).") from exc
 
     if not resolved.is_dir():
         raise NotAFolder(
@@ -186,7 +186,7 @@ def resolve_directory(candidate: Path) -> Path:
         )
     if not os.access(resolved, os.R_OK | os.X_OK):
         raise NotAFolder(
-            f"Sift is not allowed to read the folder '{candidate}'. Check who owns it and who may "
+            f"Sift isn't allowed to read the folder '{candidate}'. Check who owns it and who may "
             "read it. If Sift is running in a container, check that the folder is mounted into it."
         )
     return resolved
@@ -202,7 +202,7 @@ def check_not_reserved(candidate: Path, settings: Settings) -> None:
             continue
         if overlaps(candidate, resolved):
             raise ReservedPath(
-                "Sift keeps its own files in that folder, so it cannot also be a library folder. "
+                "Sift keeps its own files in that folder, so it can't also be a library folder. "
                 "Pick a folder that holds only your media."
             )
 
@@ -216,14 +216,14 @@ def check_folder_writable(candidate: Path) -> None:
         _refuse_absent(writability(candidate))
         raise NotWritable(
             "This folder is read-only, so nothing can change anything in it \u2014 not Sift, and "
-            "not any other program. That is decided by the disk it is on, or by the way it was "
-            "handed over, and it cannot be changed from inside Sift."
+            "not any other program. The disk it's on, or the way it was shared, decides that, "
+            "and you can't change it from inside Sift."
         )
     if not is_writable(candidate):
         _refuse_absent(writability(candidate))
         raise NotWritable(
-            "Sift is not allowed to write in this folder, so it cannot delete or organize "
-            "anything in it. Check who owns the folder and that Sift's account may write to it."
+            "Sift isn't allowed to write in this folder, so it can't delete or organize "
+            "anything in it. Check who owns the folder and that Sift may write to it."
         )
 
 
@@ -236,8 +236,8 @@ def _refuse_absent(found: Writability) -> None:
         )
     if found == "silent":
         raise FolderSilent(
-            "The drive this folder is on isn't answering, so nothing in it can be changed now. "
-            "Check that it is connected, then try again."
+            "The drive this folder is on isn't answering, so Sift can't change anything in it "
+            "now. Check that it's connected, then try again."
         )
 
 
@@ -526,7 +526,7 @@ class LibraryStore:
                 if overlaps(resolved, Path(str(row["abs_path"]))):
                     raise RootOverlap(
                         f"Sift is already watching that folder as part of '{row['name']}'. "
-                        "Library folders cannot sit inside one another, so add a folder that is "
+                        "Library folders can't sit inside one another, so add a folder that's "
                         f"outside '{row['name']}', or remove it first."
                     )
 
@@ -594,7 +594,7 @@ class LibraryStore:
                 if overlaps(resolved, Path(str(row["abs_path"]))):
                     raise RootOverlap(
                         f"Sift is already watching that folder as part of '{row['name']}'. "
-                        "Library folders cannot sit inside one another, so pick a folder that is "
+                        "Library folders can't sit inside one another, so pick a folder that's "
                         f"outside '{row['name']}'."
                     )
 

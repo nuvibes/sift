@@ -32,6 +32,8 @@ export { default as TimeField } from './TimeField.svelte';
 export { default as Empty } from './Empty.svelte';
 export { default as EntityRow } from './EntityRow.svelte';
 export { default as Field } from './Field.svelte';
+/* Enter in a one-line box on a page does the press beside it; a sheet's does without asking. */
+export { onEnter } from './enter-presses';
 export { default as FormCard } from './FormCard.svelte';
 /* A walk-into card about a hovered link; not Tooltip. */
 export { default as LinkPreview } from './LinkPreview.svelte';

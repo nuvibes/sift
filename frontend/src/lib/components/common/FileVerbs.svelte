@@ -448,7 +448,7 @@
 		if (!movable.possible) {
 			// Said, since the reason is a setting somebody can change.
 			toasts.show(
-				"Sift can't move files: every library folder is read-only to it. Give Sift write access to one first.",
+				"Sift can't move files because every library folder is read-only to it. Give Sift write access to one first.",
 				{
 					tone: 'error'
 				}

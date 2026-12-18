@@ -188,7 +188,7 @@ describe('the guest card', () => {
 			onopen: vi.fn()
 		});
 		expect(said(card)).toContain(
-			'Undone: 1,065 files removed from the library and deleted from disk. Removed with them: 1 person it created.'
+			'Undone: 1,065 files removed from the library and deleted from disk. 1 person the swap created went with them.'
 		);
 		expect(() => button(card, 'Undo this swap')).toThrow();
 		expect(() => button(card, 'Open the folder')).toThrow();
@@ -267,7 +267,7 @@ describe('the numbers agree with each other', () => {
 		expect(said(card)).toContain('And 971 files sent the other way, 8.7 GB, average 16 MB/s.');
 		expect(said(card)).toContain('average 1.0 MB/s');
 		expect(said(card)).toContain(
-			'Not taken 976 files received and not kept: it ended before they were added'
+			'Not taken 976 files received and not kept, because the swap ended before they were added'
 		);
 	});
 

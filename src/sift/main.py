@@ -235,8 +235,8 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Sift",
         description=(
-            "Sift is a feature-rich, intelligent media manager that lets you browse, download, "
-            "watch, and organize your content."
+            "Sift is a media manager for your photo and video folders. You can browse, "
+            "download, watch and organize them in one place."
         ),
         lifespan=lifespan,
         **docs_kwargs,  # type: ignore[arg-type]

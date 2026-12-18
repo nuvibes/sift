@@ -10,7 +10,7 @@ export const COPY = {
 	title: 'Remote',
 	emptyTitle: 'Nothing to control',
 	empty:
-		"Open a video or a Theater wall in Sift's app on your computer, signed in as you, and it shows up here. A browser tab shows up too once Let your phone control this browser is on in its Settings > Playback.",
+		'Open a video or a Theater wall in the Sift app, signed in as you, and it shows up here. A browser tab shows up too once Let your phone control this browser is on in its Settings > Playback.',
 	screens: 'Screens',
 	/* A browser tab holding a player or a wall back, because its own switch is off. */
 	notOffering:
@@ -58,9 +58,9 @@ export const COPY = {
 	timer: 'Move on after',
 	noTimer: 'No timer',
 	/* Why a control is dimmed; the first three are presses only the desk can make. */
-	fillAtTheDesk: 'Full screen needs a press on your computer',
-	screenshotAtTheDesk: 'Screenshots are taken on your computer',
-	statsAtTheDesk: 'Stats for nerds opens on your computer',
+	fillAtTheDesk: 'Full screen needs a press on that screen',
+	screenshotAtTheDesk: 'Screenshots are taken on that screen',
+	statsAtTheDesk: 'Stats for nerds opens on that screen',
 	notHere: 'Not available for what is showing'
 } as const;
 

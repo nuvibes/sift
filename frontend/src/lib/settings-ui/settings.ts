@@ -16,6 +16,8 @@ export interface SettingEntry {
 	choices?: unknown[];
 	/** What each of those choices is called on screen, in the same order. */
 	choice_labels?: string[];
+	/** A second line under each choice in the menu, in the same order; null where it has none. */
+	choice_notes?: (string | null)[];
 	minimum?: number;
 	maximum?: number;
 	/** The suffix a number is shown with. A unit of `%` is also what makes it a slider. */

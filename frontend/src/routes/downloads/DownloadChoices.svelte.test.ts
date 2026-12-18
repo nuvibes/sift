@@ -25,7 +25,7 @@ const SETTINGS = {
 		{
 			name: 'Downloads',
 			settings: [
-				{ key: 'download.remember', value: true, label: 'Skip links you have already downloaded' }
+				{ key: 'download.remember', value: true, label: 'Skip links you already downloaded' }
 			]
 		}
 	]

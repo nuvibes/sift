@@ -136,16 +136,16 @@ _EVERY_SITE = (
 
 
 def test_each_of_the_seven_says_on_its_row_that_it_applies_to_every_site() -> None:
-    """The row is where somebody learns what a setting reaches. "Every Site" is the promise the
-    gate in test_fetcher holds these seven to, so the words and the behavior cannot drift apart
-    unseen."""
+    """The row's folded detail is where somebody learns what a setting reaches. "Every Site" is
+    the promise the gate in test_fetcher holds these seven to, so the words and the behavior
+    cannot drift apart unseen."""
     import sift.slices.download  # noqa: F401 (registers the settings)
     from sift.kernel.settings_registry import get_registered
 
     for key in _EVERY_SITE:
         registered = get_registered(key)
         assert registered is not None, key
-        assert "every Site" in registered.help, key
+        assert "every Site" in (registered.disclosure or ""), key
     pace = get_registered(policy.PACE_MS_KEY)
     assert pace is not None
     assert pace.maximum == policy.PACE_MS_MAX

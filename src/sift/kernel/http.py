@@ -25,6 +25,16 @@ name for the same reason: the pair is what the browser and the server agree on, 
 across two homes is how one of them comes to be spelled twice.
 """
 
+SAID_HEADER_NAME = "Sift-Said"
+"""Marks a refusal whose `detail` is a finished sentence for the person who asked.
+
+Not every refusal's detail is: many name the fault for a log or a test. A refusal sent with
+`IN_WORDS` has the client show its sentence in place of the wording it keeps for the status.
+"""
+
+IN_WORDS = {SAID_HEADER_NAME: "words"}
+"""The headers of a refusal whose detail is said as it stands (`SAID_HEADER_NAME`)."""
+
 
 def origin_is_allowed(origin: str | None, host: str | None, allowed: tuple[str, ...]) -> bool:
     """Whether a socket handshake from this Origin may proceed; its only cross-site defence."""

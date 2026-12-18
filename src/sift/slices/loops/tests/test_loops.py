@@ -627,8 +627,8 @@ def test_a_mark_that_is_not_yours_is_skipped_and_the_rest_still_go(
     assert done.status_code == 200, done.text
     body = done.json()
     assert (body["changed"], body["skipped"]) == (1, 1)
-    assert body["reason"] == "Sift could not find the file."
-    assert body["reason_many"] == "Sift could not find the files."
+    assert body["reason"] == "Sift couldn't find the file."
+    assert body["reason_many"] == "Sift couldn't find the files."
     assert loop_ids(client) == []
 
 

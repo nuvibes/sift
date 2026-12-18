@@ -81,8 +81,8 @@
 			</div>
 		{/if}
 		<p class="not-kept">
-			Not kept: the file each cell is playing and its position, the loop marks, Quality, speed, the
-			volume, and which cell has the sound.
+			It doesn't keep the file each cell is playing or its position, the loop, Quality, speed, the
+			volume, or which cell has the sound.
 		</p>
 	</form>
 	{#snippet footer()}

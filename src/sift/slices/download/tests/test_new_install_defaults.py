@@ -33,9 +33,9 @@ def test_grouping_downloaded_galleries_is_no_setting_and_history_still_names_it(
 def test_the_timeout_says_it_is_about_a_download_that_stopped_responding() -> None:
     setting = get_registered(policy.TIMEOUT_KEY)
     assert setting is not None
-    assert setting.label == "Stopped responding for"
+    assert setting.label == "Give up after no response for"
     assert setting.default == 30
-    assert "stopped sending anything" in setting.help
+    assert "sends nothing" in setting.help
 
 
 def test_adding_creators_names_downloads_and_the_sites_it_reaches() -> None:
@@ -44,16 +44,19 @@ def test_adding_creators_names_downloads_and_the_sites_it_reaches() -> None:
     setting = get_registered(PEOPLE_FROM_USERNAMES_KEY)
     assert setting is not None
     assert "download" in setting.label.lower()
-    assert "PMV Haven" in setting.help
-    assert setting.disclosure is not None and "TikTok" in setting.disclosure
+    assert "creator's page" in setting.help
+    assert setting.disclosure is not None
+    assert "PMV Haven" in setting.disclosure and "TikTok" in setting.disclosure
 
 
 def test_video_quality_says_what_each_answer_picks_and_that_nothing_is_converted() -> None:
     setting = get_registered(policy.QUALITY_KEY)
     assert setting is not None
-    assert setting.disclosure is not None
-    for said in ("H.264", "AV1", "Nothing converts a download"):
-        assert said in setting.disclosure
+    assert setting.disclosure is not None and setting.choice_notes is not None
+    compatible, best = setting.choice_notes
+    assert compatible is not None and "H.264" in compatible and "1080p" in compatible
+    assert best is not None and "AV1" in best
+    assert "Nothing converts a download" in setting.disclosure
 
 
 def test_the_finished_message_setting_starts_off_and_offers_each_or_once_for_many() -> None:
@@ -67,3 +70,4 @@ def test_the_finished_message_setting_starts_off_and_offers_each_or_once_for_man
     assert list(setting.choices or []) == list(FINISHED_MESSAGE_CHOICES)
     assert list(setting.choice_labels or []) == ["Off", "Each download", "Once for many"]
     assert setting.disclosure is not None and "sound is a separate setting" in setting.disclosure
+    assert setting.choice_notes is not None and setting.choice_notes[0] is None

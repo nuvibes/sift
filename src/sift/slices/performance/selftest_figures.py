@@ -100,19 +100,19 @@ def how_sure(
         if why == choosing.TIE:
             margin = round((1 - NEAR_BEST) * 100)
             return (
-                f" Sift is sure of this: each number was read {rounds} times in turn{between}, "
-                f"and the numbers still in the running did the same work within {margin}%, so the "
+                f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
+                f"The numbers still in the running did the same work within {margin}%, so the "
                 f"smallest of them runs."
             )
         if why == choosing.SMALLER:
             return (
-                f" Sift is sure of this: each number was read {rounds} times in turn{between}, and "
-                f"no larger number did better by more than the readings spread, so the smaller "
-                f"one runs: more at the same time would cost more for nothing."
+                f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
+                f"No larger number did better by more than the readings spread. So the "
+                f"smaller one runs, because more at the same time would cost more for nothing."
             )
         return (
-            f" Sift is sure of this: each number was read {rounds} times in turn{between}, and "
-            f"nothing wider did better by more than the readings spread."
+            f" Sift is sure of this, because each number was read {rounds} times in turn{between}. "
+            f"Nothing wider did better by more than the readings spread."
         )
     return (
         f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. It keeps this until the "
@@ -280,9 +280,9 @@ class StorageCurve:
         if self.archived_share is None:
             return []
         said = [
-            f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives: "
-            "photos opened a second counts them in that share, each pulled out of its archive as "
-            "Sift reads it."
+            f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives. "
+            "Photos opened a second counts them in that share, each pulled out of its archive "
+            "as it's read."
         ]
         if self.archives_at is not None:
             wide, at_wide, half, at_half = self.archives_at
@@ -393,8 +393,8 @@ class Measurement:
         last = self.levels[-1] if self.levels else None
         if last is not None and not last.responsive:
             said.append(
-                f"Encoding more than {last.at_once} at the same time was not tried: at {last.at_once} "
-                f"Sift stopped keeping up."
+                f"Encoding more than {last.at_once} at the same time wasn't tried, because at "
+                f"{last.at_once} Sift stopped keeping up."
             )
         said += [f"On {one.name}, {one.unmeasured}" for one in self.storages if one.unmeasured]
         said += _busy("Encoding", self.levels)

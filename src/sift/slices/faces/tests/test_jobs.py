@@ -367,7 +367,7 @@ async def test_a_scan_whose_models_vanish_under_it_waits_too() -> None:
             run: str | None = None,
             again: bool = False,
         ) -> ScanStatus:
-            raise WeightError("the detector model has not been installed yet")
+            raise WeightError("the detector model hasn't been installed yet")
 
     service = Vanishing()
     context = Context(payload={"asset_id": "asset-1", "run": "the-run"})

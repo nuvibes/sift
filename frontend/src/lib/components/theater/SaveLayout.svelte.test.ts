@@ -74,7 +74,7 @@ it('shows what the wall on screen keeps, and what it does not', () => {
 	expect(sheet.textContent).toContain('1x3');
 	expect(sheet.querySelectorAll('.behaviour')).toHaveLength(3);
 	expect(sheet.querySelector('.behaviour')?.textContent).toContain('Video and GIF');
-	expect(sheet.textContent).toContain('Not kept:');
+	expect(sheet.textContent).toContain("It doesn't keep the file each cell is playing");
 });
 
 it('says Everything once for a cell drawing everything of every kind', () => {

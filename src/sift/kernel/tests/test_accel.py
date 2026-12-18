@@ -349,7 +349,7 @@ def test_a_library_folder_is_handed_to_windows_once_however_often_this_runs(
 async def test_the_card_is_not_claimed_to_work_when_nothing_is_installed(
     settings: Settings,
 ) -> None:
-    assert await accel.works(settings) == "The graphics-card runtime is not installed."
+    assert await accel.works(settings) == "The GPU runtime isn't installed."
 
 
 def test_a_machine_whose_runtime_already_drives_a_card_is_offered_nothing(
@@ -751,7 +751,7 @@ async def test_the_amd_card_is_proved_on_its_own_adapter(
         return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(accel, "run_once", run)
-    assert await dml.works(settings, 1) == "The GPU runtime is not installed."
+    assert await dml.works(settings, 1) == "The GPU runtime isn't installed."
     root = dml.directory(settings)
     root.mkdir(parents=True)
     (root / "ready.json").write_text("{}", encoding="utf-8")

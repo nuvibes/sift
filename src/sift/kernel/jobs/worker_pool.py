@@ -147,7 +147,7 @@ __all__ = [
     "unlisted_job_types",
 ]
 
-_NO_HANDLER = "this job's type no longer exists in this version of Sift"
+_NO_HANDLER = "this task's type no longer exists in this version of Sift"
 _WAITING_FOR_LOGIN = "waiting for someone to log in"
 
 _NO_WORKSPACES = (
@@ -156,7 +156,7 @@ _NO_WORKSPACES = (
     "WorkerPool; the composition root does this at boot (sift/wiring/workers.py)."
 )
 
-_PAUSED_MID_JOB = "stopped part way through because somebody paused it"
+_PAUSED_MID_JOB = "stopped partway through because it was paused"
 
 _NO_CAPABILITIES = (
     "this worker pool was built without system capabilities, so its handlers cannot reach the "

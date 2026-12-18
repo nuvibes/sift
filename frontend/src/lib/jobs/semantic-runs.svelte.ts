@@ -26,9 +26,7 @@ class ModelFetch extends ModelFetchWatch {
 		super(FETCHING_MODELS, async () => {
 			const state = await semanticStatus().catch(() => null);
 			void availability.refresh();
-			return state?.ready
-				? 'The models are on this machine. Sift can search by meaning now.'
-				: null;
+			return state?.ready ? 'The models are downloaded. Sift can search by meaning now.' : null;
 		});
 	}
 }

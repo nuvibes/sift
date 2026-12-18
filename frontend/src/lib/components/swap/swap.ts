@@ -55,7 +55,7 @@ export function forWords(device: string, name: string | null | undefined): strin
 
 /** Why Swap again still makes a token. */
 export const TOKEN_STILL_NEEDED =
-	'A new token is still needed: it carries the address and key of this one tunnel, and works once.';
+	'A new token is still needed. It carries the address and key of this one tunnel, and works once.';
 export type SwapJoined = components['schemas']['SwapJoined'];
 export type SwapTunnel = components['schemas']['SwapTunnel'];
 export type SwapDevice = components['schemas']['SwapDevice'];
@@ -456,7 +456,7 @@ export function endedWords(session: SwapSession): string {
 		case 'used':
 			return 'That token has been used already, so nothing was sent. Ask them to start a new swap.';
 		case 'disk full':
-			return 'The swap stopped: this device ran out of disk space. Free some space, then swap again.';
+			return 'The swap stopped because this device ran out of disk space. Free some space, then swap again.';
 		default:
 			return session.end_reason ? `The swap ended: ${session.end_reason}.` : 'The swap ended.';
 	}

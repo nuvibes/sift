@@ -588,7 +588,7 @@ describe('the mark saying this cell is being converted', () => {
 
 	it('is there while this cell is converting', () => {
 		const { cell } = show('video');
-		cell.plan = { ...PLAN, route: 'transcode', reason: 'Your browser cannot play H265.' };
+		cell.plan = { ...PLAN, route: 'transcode', reason: "Your browser can't play H265." };
 		flushSync();
 
 		expect(mark()).not.toBeNull();
@@ -598,10 +598,10 @@ describe('the mark saying this cell is being converted', () => {
 		// One decision, one explanation. A sentence written in the cell would be free to drift from
 		// the one the facts panel shows two lines below it.
 		const { cell } = show('video');
-		cell.plan = { ...PLAN, route: 'transcode', reason: 'Your browser cannot play H265.' };
+		cell.plan = { ...PLAN, route: 'transcode', reason: "Your browser can't play H265." };
 		flushSync();
 
-		expect(host.textContent).toContain('Your browser cannot play H265.');
+		expect(host.textContent).toContain("Your browser can't play H265.");
 	});
 
 	it('is absent on a cell playing the file as it is', () => {
@@ -621,13 +621,14 @@ describe('the mark saying this cell is being converted', () => {
 		cell.plan = {
 			...PLAN,
 			route: 'remux',
-			reason: 'Your browser cannot read this container, so you are watching a repackaged copy.'
+			reason:
+				"Your browser can't read this file's container, so it's playing from a repackaged copy."
 		};
 		cell.repair = null;
 		flushSync();
 
 		expect(mark()).not.toBeNull();
-		expect(host.textContent).toContain('watching a repackaged copy');
+		expect(host.textContent).toContain('playing from a repackaged copy');
 	});
 
 	it('IS there for a file whose sound is stored far from its picture', () => {
@@ -668,11 +669,11 @@ describe('the mark saying this cell is being converted', () => {
 
 	it('lets a CONVERSION win over the file, because it is what is happening now', () => {
 		const { cell } = show('video');
-		cell.plan = { ...PLAN, route: 'transcode', reason: 'Your browser cannot play H265.' };
+		cell.plan = { ...PLAN, route: 'transcode', reason: "Your browser can't play H265." };
 		cell.repair = 'repaired';
 		flushSync();
 
-		expect(host.textContent).toContain('Your browser cannot play H265.');
+		expect(host.textContent).toContain("Your browser can't play H265.");
 	});
 
 	it('is absent on a photograph', () => {

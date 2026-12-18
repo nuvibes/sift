@@ -269,7 +269,7 @@ def _parse(head: bytes) -> _Request:
     lines = head.decode("latin-1").split("\r\n")
     parts = lines[0].split(" ")
     if len(parts) != 3 or not parts[2].startswith("HTTP/1."):
-        raise _bad("That is not an HTTP request.")
+        raise _bad("That isn't an HTTP request.")
     method, target, version = parts
     headers: list[tuple[str, str]] = []
     for line in lines[1:]:
@@ -277,7 +277,7 @@ def _parse(head: bytes) -> _Request:
             continue
         name, colon, value = line.partition(":")
         if not colon or not name or name != name.strip():
-            raise _bad("A request header could not be read.")
+            raise _bad("A request header couldn't be read.")
         headers.append((name, value.strip()))
     if method == "CONNECT":
         where = urlsplit("//" + target)
@@ -288,7 +288,7 @@ def _parse(head: bytes) -> _Request:
     try:
         port = where.port
     except ValueError:
-        raise _bad("That port is not a port.") from None
+        raise _bad("That port isn't a port.") from None
     host = where.hostname
     if not host or (method == "CONNECT" and port is None):
         raise _bad("That request names no destination.")
@@ -345,12 +345,12 @@ def _response_head(head: bytes) -> bytes:
 def _body_length(request: _Request) -> int:
     """How many body bytes follow a plain request's head."""
     if request.header("transfer-encoding") is not None:
-        raise _Answer("501 Not Implemented", "A chunked request body is not proxied.")
+        raise _Answer("501 Not Implemented", "A chunked request body isn't proxied.")
     declared = request.header("content-length")
     if declared is None:
         return 0
     if not declared.isdigit():
-        raise _bad("That request's length is not a number.")
+        raise _bad("That request's length isn't a number.")
     return int(declared)
 
 
@@ -498,7 +498,7 @@ class ToolProxy:
             for listener in self._listeners.values():
                 if listener.port == port:
                     return listener.upstream.url if listener.upstream is not None else None
-        raise LookupError("That address is not one this proxy handed out.")
+        raise LookupError("That address isn't one this proxy handed out.")
 
     def close(self) -> None:
         """Stop every listener and connection, and the proxy's thread. The next use starts it again."""
@@ -671,7 +671,7 @@ class ToolProxy:
         try:
             addresses = await self._resolve(request.host, request.port)
         except (OSError, UnicodeError):
-            raise _Answer("502 Bad Gateway", "That address could not be found.") from None
+            raise _Answer("502 Bad Gateway", "That address couldn't be found.") from None
         self._judge(request, addresses)
         for address in addresses:
             try:
@@ -685,7 +685,7 @@ class ToolProxy:
                 route="direct",
             )
             return opened
-        raise _Answer("502 Bad Gateway", "That address could not be reached.")
+        raise _Answer("502 Bad Gateway", "That address couldn't be reached.")
 
     def _judge(self, request: _Request, addresses: list[str]) -> None:
         """Refuse unless every address is public: a client is free to connect to any of them."""
@@ -696,7 +696,7 @@ class ToolProxy:
         security_event("ssrf_blocked", reason=reason, destination=request.destination, via="tool")
         return _Answer(
             REFUSED_STATUS,
-            "Sift does not let a download reach this device or its private network.",
+            "Sift doesn't let a download reach this device or its private network.",
             Refusal(request.destination, reason),
         )
 
@@ -706,7 +706,7 @@ class ToolProxy:
         try:
             return await asyncio.wait_for(dial(address, port), CONNECT_TIMEOUT_SECONDS)
         except (OSError, TimeoutError):
-            raise _Answer("502 Bad Gateway", "That address could not be reached.") from None
+            raise _Answer("502 Bad Gateway", "That address couldn't be reached.") from None
 
     async def _connect_through(
         self,
@@ -726,10 +726,10 @@ class ToolProxy:
                 server_reader.readuntil(b"\r\n\r\n"), CONNECT_TIMEOUT_SECONDS
             )
         except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError):
-            raise _Answer("502 Bad Gateway", "The tunnel did not answer.") from None
+            raise _Answer("502 Bad Gateway", "The tunnel didn't answer.") from None
         status = head.split(b" ", 2)[1:2]
         if status != [b"200"]:
-            raise _Answer("502 Bad Gateway", "The tunnel could not reach that address.")
+            raise _Answer("502 Bad Gateway", "The tunnel couldn't reach that address.")
 
     # --- the record, from the proxy's loop ---
 

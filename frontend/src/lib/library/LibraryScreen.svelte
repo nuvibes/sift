@@ -54,7 +54,13 @@
 	import { Library, type Root } from '$lib/library/library.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import type { FolderNode } from '$lib/library/tree';
-	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		arrivals,
+		reloadOnLibraryChange,
+		settingChanges,
+		WalkingPace,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import { api } from '$lib/api/client';
 	import { fetchSettings, saveSettings, type SettingEntry } from '$lib/settings-ui/settings';
@@ -100,6 +106,22 @@
 
 	/* And again whenever a share or a restrict moves. */
 	reloadOnLibraryChange(() => void library.load());
+
+	/* A scan records a folder as it finds a file in it: while one is open out over a root still
+	   being scanned, the files arriving bring its folders in, at a walking pace. */
+	whenChanged(
+		arrivals,
+		new WalkingPace(() =>
+			library.roots.some((root) => root.scanning && opened.has(root.id))
+				? library.load()
+				: undefined
+		)
+	);
+
+	/** What an open root with no folders inside says: still being scanned, or truly none. */
+	const STILL_SCANNING =
+		"This folder is still being scanned. Its folders show here as they're found.";
+	const NOTHING_INSIDE = 'No folders inside this one.';
 
 	/* Adding a folder (the button and its dialog) is `AddFolder`, shared with the empty Browse
 	   wall of an install that has no folders yet. */
@@ -523,7 +545,7 @@
 							{#if opened.has(root.id)}
 								<div class="inside">
 									{#if insideRoot(root.id).length === 0}
-										<Empty scope="block">No folders inside this one.</Empty>
+										<Empty scope="block">{root.scanning ? STILL_SCANNING : NOTHING_INSIDE}</Empty>
 									{:else}
 										<!--
 											No dragging here, deliberately. Dragging a folder here to
@@ -717,7 +739,7 @@
 <ConfirmDialog
 	bind:open={removeOpen}
 	title={removing ? `Remove ${removing.name} from Sift?` : 'Remove this folder?'}
-	consequence="Sift forgets what is in it. Your files aren't touched, not moved and not deleted. Add the folder again within thirty days and everything comes back, tags and all; after that, Maintenance may throw the records away."
+	consequence="Sift forgets what is in it. Your files aren't touched, not moved and not deleted. Add the folder again within thirty days and everything comes back, tags and all. After that, Maintenance may throw the records away."
 	confirmLabel="Remove"
 	destructive={false}
 	onconfirm={confirmRemove}

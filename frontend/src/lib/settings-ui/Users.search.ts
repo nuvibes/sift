@@ -11,7 +11,7 @@ export const GUESTS = {
 /** The one-press guest, by the words on its row and in a search result alike. */
 export const RANDOM_GUEST = {
 	name: 'Create a random guest',
-	help: 'Sift picks a username and password. The password appears only once, so write it down.'
+	help: 'Let Sift pick a username and password, and write the password down, because it appears only once.'
 };
 
 export const SEARCHABLE: Searchable[] = [

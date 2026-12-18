@@ -39,8 +39,9 @@
 
 	onMount(() => {
 		void read();
-		// A press made on another screen, or before a reload or a restart, runs on.
-		void modelsWatch.resume();
+		// A press made on another screen, or before a reload or a restart, runs on. The queue is
+		// an admin's to see: a guest's Browse asks it nothing.
+		if (session.isAdmin) void modelsWatch.resume();
 	});
 
 	/* The press ended, however it ended: what is here and what is on changed. */
@@ -153,8 +154,8 @@
 		{#if running}
 			<ProgressBar value={modelsWatch.fraction * 100} label="Downloading the models" />
 			<p class="note">
-				{modelsWatch.note ?? modelsWatch.status}. You can leave this screen: the download carries
-				on, and each feature turns on once its model is in.
+				{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download keeps
+				going, and each feature turns on once its model is in.
 			</p>
 		{/if}
 

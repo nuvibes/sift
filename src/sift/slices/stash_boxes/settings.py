@@ -57,13 +57,10 @@ def _invent_switches() -> None:
             # Six words at most, as a settings label gets.
             label=f"Create new {_INVENT_LABEL[subject]}",
             disclosure=(
-                "Applies only to automatic lookups and to Auto-enrich. What you confirm yourself "
-                "always creates what you select."
+                "Applies only to automatic lookups and to Auto-enrich. When off, they are skipped. "
+                "What you confirm yourself always creates what you select."
             ),
-            help=(
-                f"When off, {_INVENT_LABEL[subject]} a stash-box names that your library doesn't "
-                "have are skipped."
-            ),
+            help=f"Add {_INVENT_LABEL[subject]} a stash-box names that aren't in your library yet.",
         )
 
 
@@ -114,6 +111,12 @@ STRATEGY_LABELS = (
     "Fill in what is missing",
     "Replace what is there",
 )
+#: What each does, as `kernel.enrichment.decide` does it: merge asks rather than overwrite.
+STRATEGY_NOTES = {
+    Strategy.IGNORE.value: "Nothing from a stash-box is written",
+    Strategy.MERGE.value: "Fills blanks and adds to lists, and asks before changing your value",
+    Strategy.OVERWRITE.value: "The stash-box's value replaces yours",
+}
 
 #: Subjects with per-field rules; no stash-box says anything about a collection or a photo set.
 ENRICHED: tuple[Subject, ...] = (Subject.PERSON, Subject.SITE, Subject.TAG, Subject.ASSET)
@@ -139,8 +142,8 @@ def _switches() -> None:
             "Your files are never sent."
         ),
         help=(
-            "Sift looks up your files on the stash-boxes you add, using your API key for each, and "
-            "fills in their details."
+            "Look up your files on the stash-boxes you add, using your API key for each, and fill "
+            "in their details."
         ),
         # Not asked at first run: nothing runs until a box is added.
     )
@@ -156,10 +159,7 @@ def _switches() -> None:
             "This decides only for lookups Sift starts by itself, such as for new files. Other "
             "matches wait in Organize either way."
         ),
-        help=(
-            "When an automatic lookup finds an exact match, Sift adds the details right away. "
-            "Other matches wait in Organize."
-        ),
+        help="Add the details right away when an automatic lookup finds an exact match.",
     )
     _record_switches()
 
@@ -176,10 +176,9 @@ def _record_switches() -> None:
         # Read by the browser only.
         read_by=ReadBy.CLIENT,
         disclosure=(
-            "The extra fields are ones only a stash-box fills in, like eye color and height. "
-            "Nothing is saved or deleted either way."
+            "When off, a record shows only its main fields. Nothing is saved or deleted either way."
         ),
-        help="When off, a record shows only its main fields.",
+        help="Show the extra fields only a stash-box fills in, like eye color and height.",
         default_since="0.1.218",
     )
     register_setting(
@@ -189,13 +188,14 @@ def _record_switches() -> None:
         section=SECTION,
         choices=_AUTO_BOX_WORDS,
         choice_labels=_AUTO_BOX_LABELS,
+        # The named boxes say what they are; only "every box" needs saying which.
+        choice_notes={"": "Every stash-box you've turned on"},
         label="Auto-enrich using",
         disclosure=(
             "Every stash-box you add stays on, and you can still search any of them yourself."
         ),
         help=(
-            "The stash-box Sift's automatic lookups use, and the one Auto-enrich uses when you don't "
-            "choose one."
+            "Choose the stash-box for automatic lookups, and for Auto-enrich when you don't choose one."
         ),
     )
     register_setting(
@@ -208,10 +208,10 @@ def _record_switches() -> None:
         maximum=600,
         unit="sec",
         disclosure=(
-            "Sift ignores a match whose length differs by more than this, so a different cut of "
-            "the same video isn't taken for yours."
+            "Two copies of the same video run for about the same time, so a different cut of the "
+            "same video isn't taken for yours."
         ),
-        help="Two copies of the same video run for about the same time.",
+        help="Ignore a match whose length differs from your file's by more than this.",
     )
 
 
@@ -229,8 +229,9 @@ def _rules() -> None:
                 label=one.label,
                 choices=STRATEGIES,
                 choice_labels=STRATEGY_LABELS,
-                # One short line the screen does not draw; `SharedQuestion` explains them all.
-                help=f"What Sift does when a stash-box has this for {_CALLED[subject]}.",
+                choice_notes=STRATEGY_NOTES,
+                # One short line the screen does not draw; the menu's notes explain the choices.
+                help=f"Choose what happens when a stash-box has this for {_CALLED[subject]}.",
             )
 
 

@@ -82,7 +82,7 @@ def _device_errors(onnxruntime: Any) -> tuple[type[BaseException], ...]:
 #: What each device needs, as the runtime names it; `cpu` is always there, so absent. In the
 #: order `auto` tries them: the NVIDIA runtime is the one proved on a card here.
 _DEVICES: dict[str, tuple[str, str]] = {
-    "nvidia": ("CUDAExecutionProvider", "an NVIDIA graphics card"),
+    "nvidia": ("CUDAExecutionProvider", "an NVIDIA GPU"),
     "amd": ("DmlExecutionProvider", "an AMD GPU"),
 }
 
@@ -103,10 +103,9 @@ DEFAULT_DEVICE = AUTO
 #: The release whose update made Automatic the default, for its line on History.
 DEFAULT_DEVICE_SINCE = "0.2.5"
 #: Each device setting's help line, shared so the three features say it alike.
-DEVICE_HELP = (
-    "Automatic uses the GPU where this device has one Sift can use, and the CPU otherwise. "
-    "You can't choose a GPU Sift can't reach."
-)
+DEVICE_HELP = "Choose whether the GPU or the CPU does the work."
+#: The second line under Automatic in the menu; the others say what they are.
+DEVICE_NOTES: dict[str, str] = {AUTO: "Any GPU Sift can reach, and the CPU otherwise"}
 
 #: Checked against each other at import, so no menu item fails only when picked.
 if set(_DEVICES) - set(_OFFERED):  # pragma: no cover - a declaration error, caught at import
@@ -124,19 +123,17 @@ _ANONYMOUS = "This feature"
 _WHERE_TO_TURN_IT_ON = "under GPU in Settings > Performance"
 
 DEVICE_DISCLOSURE = (
-    "Automatic uses the GPU once its runtime is here, and the CPU otherwise; a GPU built into "
-    "the CPU is never chosen by itself. If the GPU fails or runs out of memory, Sift carries on "
-    "with the CPU and says so. Sift ships only the CPU's runtime; it can download the GPU's "
-    f"{_WHERE_TO_TURN_IT_ON}: about 1.3 GB for an NVIDIA GPU, about 25 MB for an AMD GPU, kept "
-    "next to your libraries so an update doesn't remove it. It needs a current driver, and "
-    "nothing else installed by hand."
+    "Automatic uses the GPU once its runtime is here, never one built into the CPU. If the GPU "
+    "fails or runs out of memory, Sift carries on with the CPU and says so. Sift can download "
+    f"the GPU's runtime {_WHERE_TO_TURN_IT_ON}, about 1.3 GB for NVIDIA or 25 MB for AMD. It's "
+    "kept next to your libraries so an update doesn't remove it, and needs only a current driver."
 )
 
 
 def _unknown_device(device: str) -> str:
     return (
-        f"{device!r} is not a device Sift knows how to use. Choose the processor, or a "
-        f"supported card: {', '.join(sorted(_DEVICES))}."
+        f"{device!r} isn't a device Sift can use. Choose the CPU, or a supported GPU: "
+        f"{', '.join(sorted(_DEVICES))}."
     )
 
 
@@ -211,9 +208,9 @@ def resolve_provider(
 
     if not present(device, hardware):
         raise DeviceUnavailable(
-            f"{feature} was set to use {description}, and none is visible to Sift. If this "
-            "machine has one, its driver has to be installed and working. Set the device "
-            "back to the processor to carry on without it."
+            f"{feature} was set to use {description}, and Sift can't see one. If the computer "
+            "running Sift has one, install its driver and check that it works, or set the "
+            "device back to CPU."
         )
     refusal = why_unusable(device, available, feature=feature)
     if refusal is not None:
@@ -431,16 +428,16 @@ class Runner:
             if self._device == "cpu":
                 raise
             raise DeviceUnavailable(
-                f"{_DEVICES[self._device][1]} could not open a model ({error}). Set the device "
-                "to the processor, or check the card's driver."
+                f"{_DEVICES[self._device][1]} couldn't open a model ({error}). Set the device "
+                "to CPU, or check the GPU's driver."
             ) from error
         # Read back, never assumed: the first backend must be the one asked for.
         opened = tuple(session.get_providers())
         if not opened or opened[0] != providers[0]:
             raise DeviceUnavailable(
                 f"{_DEVICES.get(self._device, ('', self._device))[1]} was asked for and the model "
-                f"opened on {opened[0] if opened else 'nothing'} instead. Set the device to the "
-                "processor, or check the card's driver."
+                f"opened on {opened[0] if opened else 'nothing'} instead. Set the device to CPU, "
+                "or check the GPU's driver."
             )
         if self._device == "amd":
             batch_declared_wrongly(weight, session)
@@ -469,7 +466,7 @@ class Runner:
                 raise
             if len(blob) > 1 and refused_for_memory(str(error)):
                 raise OutOfMemory(
-                    f"The card had no memory for {len(blob)} rows at once ({error})."
+                    f"The GPU ran out of memory for {len(blob)} rows together ({error})."
                 ) from error
             self._broken = (
                 f"{_DEVICES.get(self._device, ('', self._device))[1]} stopped answering "

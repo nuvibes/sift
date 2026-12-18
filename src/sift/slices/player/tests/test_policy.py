@@ -80,7 +80,7 @@ def test_a_file_the_element_refused_is_converted_and_the_sentence_says_why() -> 
     )
     assert plan.route is policy.Route.TRANSCODE
     assert plan.reason.startswith(policy.FALLBACK_REFUSAL)
-    assert plan.reason.endswith("so it is being converted as you watch.")
+    assert plan.reason.endswith("so it's being converted as you watch.")
 
 
 def test_a_fallback_leaves_a_picture_and_an_unread_file_alone() -> None:
@@ -173,7 +173,7 @@ def test_a_codec_the_browser_lacks_is_named_even_in_a_container_it_refuses() -> 
         cpu_count=4,
     )
 
-    assert plan.reason.startswith("Your browser cannot play VP9")
+    assert plan.reason.startswith("Your browser can't play VP9")
     assert "container" not in plan.reason
 
 
@@ -182,7 +182,7 @@ def test_sound_the_browser_lacks_is_named_rather_than_the_picture() -> None:
         asset(acodec="ac3"), capabilities("h264", "aac", "mp4"), max_height=1080, cpu_count=4
     )
 
-    assert plan.reason.startswith("Your browser cannot play this file's sound (AC3)")
+    assert plan.reason.startswith("Your browser can't play this file's sound (AC3)")
     assert "H264" not in plan.reason
 
 
@@ -412,7 +412,7 @@ def test_a_file_sift_has_not_read_is_not_offered_a_plan() -> None:
     )
 
     assert plan.route is policy.Route.UNREAD
-    assert "not read" in plan.reason and "browser" not in plan.reason
+    assert "hasn't read" in plan.reason and "browser" not in plan.reason
     assert plan.scale_height is None and plan.projected_realtime is None
 
 
@@ -426,7 +426,7 @@ def test_an_unread_file_in_a_box_the_browser_opens_is_sent_as_it_is() -> None:
     )
 
     assert plan.route is policy.Route.DIRECT
-    assert "not read" in plan.reason
+    assert "hasn't read" in plan.reason
 
 
 def test_an_unread_picture_is_still_a_picture() -> None:
@@ -812,7 +812,7 @@ def test_a_repackaged_copy_names_the_container_the_file_is_stored_in() -> None:
     )
 
     assert plan.route is policy.Route.REMUX
-    assert plan.reason.startswith("Your browser cannot read this file's container (Matroska), so")
+    assert plan.reason.startswith("Your browser can't read this file's container (Matroska), so")
     assert "repackaged copy" in plan.reason
     # The interleave's copy names no container.
     repaired = policy.decide(

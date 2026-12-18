@@ -96,9 +96,9 @@
 </script>
 
 {#snippet press()}
-	<Button tone="secondary" size="small" icon="add" onclick={() => void openAdd()}
-		>Add a folder</Button
-	>
+	<Button tone="secondary" size="small" icon="add" onclick={() => void openAdd()}>
+		Add a folder
+	</Button>
 {/snippet}
 
 {#if offer}
@@ -142,7 +142,7 @@
 				{#if warnAtTop}
 					<p class="warn" role="alert">
 						{picker.scope === 'machine'
-							? 'These are the drives on the computer Sift runs on, not folders themselves. Click into one and pick a folder inside it.'
+							? 'These are drives, not folders. Click into one and pick a folder inside it.'
 							: 'This is the list of folders Sift already has, not a folder itself. Pick one of them, or click into it and pick a folder inside.'}
 					</p>
 				{/if}

@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Sift answers nobody outside your network until you give it a public address. You give it one in [Settings > Privacy and Security](/settings/privacy), under **Public address**. People then reach Sift through a tunnel or a proxy that you set up, and guests see only what you share with them.
+Sift answers nobody outside your network until you give it a public address. Set one in [Settings > Privacy and Security](/settings/privacy), under **Public address**. People then reach Sift through a tunnel or a proxy that you set up, and guests see only what you share with them.
 
 Anyone on the internet can reach a public address, so finish every step here before you share it.
 
@@ -18,8 +18,8 @@ Until your sign-in codes are on, your admin sign-in is refused from outside. The
 
 ## Set the address
 
-1. Set up a tunnel or a proxy on the computer Sift runs on. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5171`.
-2. In Sift on that computer, open [Settings > Privacy and Security](/settings/privacy).
+1. Set up a tunnel or a proxy on the computer running Sift. It serves Sift over HTTPS and hands each request to `http://127.0.0.1:5171`.
+2. In Sift on the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
 3. Under **Public address**, type the address, such as `sift.example.com`.
 
 Empty the box to close Sift to the outside immediately.
@@ -32,14 +32,14 @@ Sift tells Cloudflare to store nothing it sends, so Cloudflare keeps no copy of 
 
 Two things stay true with the cache off:
 
-- **Cloudflare can read everything sent through it.** It opens the encrypted connection and makes a new one to your computer.
+- **Cloudflare can read everything sent through it.** It opens the encrypted connection and makes a new one to the computer running Sift.
 - **Cloudflare's terms limit video.** Its Free, Pro and Business plans don't allow [video through a tunnel's public address](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/). Turning the cache off doesn't change that. Cloudflare may limit or redirect your address, so read its terms and decide for yourself.
 
 With a different proxy, turn off any cache it has.
 
 ## Invite a guest
 
-Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send it privately: the link works once, for a week, and the guest chooses their own password.
+Add a guest in [Settings > User Management](/settings/users). Then open the menu on their row, choose **Create invite link**, and click **Copy link**. Send it privately. The link works once, for a week, and the guest chooses their own password.
 
 A guest needs a username and a password only. Sift keeps no email address, no real name and no record of their internet address.
 
@@ -51,7 +51,7 @@ A guest sees the files you share and the names on them: people, tags, Sites, use
 
 ## See who tried
 
-[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many were refused in the last 7 days, and how many came from outside your network. It warns you when one had the right password but not the code. Change that password if it wasn't you or a guest.
+[Settings > Privacy and Security](/settings/privacy) shows **Failed sign-ins**: how many Sift refused in the last 7 days, and how many came from outside your network. It warns you when one had the right password but not the code. Change that password if it wasn't you or a guest.
 
 ## What changes when you're away
 

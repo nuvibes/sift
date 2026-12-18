@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Where a setting is, written the way a person reads it: `Settings > Privacy > Auto-lock > Lock
- * Hidden when you switch away`. */
+ * Hidden when you leave Sift`. */
 
 import { getContext, setContext } from 'svelte';
 

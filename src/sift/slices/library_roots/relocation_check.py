@@ -126,7 +126,7 @@ class FolderCheck:
             return (
                 f"{_files(self.sample_differs)} Sift opened at the new place "
                 f"{'hold' if self.sample_differs > 1 else 'holds'} something different from what "
-                "Sift knows, so this looks like another folder. Sift won't change its location."
+                "Sift has on record, so this looks like another folder. Sift won't change its location."
             )
         if self.known and self.same < self.known * FOUND_AT_LEAST:
             if self.same == 0:

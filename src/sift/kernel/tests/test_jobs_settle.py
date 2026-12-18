@@ -924,7 +924,7 @@ async def test_a_job_that_takes_the_process_down_every_time_eventually_fails(
     job = await job_queue.get(job_id)
     assert job is not None
     assert job.state is JobState.FAILED
-    assert job.error == "Sift was restarted while this job was running"
+    assert job.error == "Sift was restarted while this task was running"
 
 
 @pytest.mark.integration
@@ -980,7 +980,7 @@ async def test_a_hung_job_eventually_fails_rather_than_hanging_the_next_worker(
     job = await queue.get(job_id)
     assert job is not None
     assert job.state is JobState.FAILED
-    assert job.error == "the worker running this job stopped responding"
+    assert job.error == "the worker running this task stopped responding"
 
 
 @pytest.mark.integration

@@ -507,7 +507,7 @@ def _edit_args(source: Source, staged: Staged, *, request: _Edit, settings: Sett
     if any(step.operation in ON_MOVING for step in request.steps):
         moving = operations.moving_format_for(source.asset.mime)
         if moving is None:  # pragma: no cover - the service refuses this before anything is queued
-            raise ProductionFailed("Sift cannot cut a file in that container")
+            raise ProductionFailed("Sift can't cut a file in that container")
         cut = next(step for step in request.steps if step.operation in ON_MOVING)
         # A GIF rebuilds the picture and drops the sound, so it is not a cut.
         if cut.operation is Operation.GIF:
@@ -535,7 +535,7 @@ def _edit_args(source: Source, staged: Staged, *, request: _Edit, settings: Sett
 
     still = operations.still_format_for(source.asset.mime)
     if still is None:  # pragma: no cover - the service refuses this before anything is queued
-        raise ProductionFailed("Sift cannot save a picture in that format")
+        raise ProductionFailed("Sift can't save a picture in that format")
     return operations.still_args(
         source.path,
         staged.working,

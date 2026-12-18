@@ -325,7 +325,7 @@ async def test_find_shoots_refuses_with_nothing_described_and_otherwise_says_wha
     blank = SimpleNamespace(can_compare=False)
     refused = await _planners(store, shoots=_Plans(blank))["shoots"](EVERYTHING, VIEWER)
     assert refused.refusals == (
-        "Nothing has been described for Smart Search yet, so there is nothing to compare.",
+        "Nothing has been described for Smart Search yet, so there's nothing to compare.",
     )
 
     found = [SimpleNamespace(groups=[SimpleNamespace(asset_ids=["p1", "p2"])])]
@@ -450,7 +450,7 @@ async def test_song_names_says_what_it_would_send_to_acoustid_and_sends_nothing(
     assert planned.names == ("s1.mp4", "s2.mp4")
     assert [(line.label, line.count) for line in planned.lines] == [
         ("Files to ask about", 2),
-        ("Files AcoustID did not know", 4),
+        ("Files AcoustID didn't know", 4),
     ]
     idle = await _planners(store, songs=_Lookups(files=0))[music.LOOKUP_TASK](EVERYTHING, VIEWER)
     assert idle.names == ()

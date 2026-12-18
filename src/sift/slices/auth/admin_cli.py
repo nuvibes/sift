@@ -46,7 +46,7 @@ async def reset_password(database: Database, username: str, new_password: str) -
 
     row = await database.fetch_one(_USER_BY_USERNAME, (username,))
     if row is None:
-        raise ResetError(f"there is no user called {username!r}")
+        raise ResetError(f"there's no user called {username!r}")
     user_id = str(row["id"])
 
     hasher = Hasher(resolve_argon2_params(None))
@@ -89,8 +89,8 @@ def _confirm(who: str) -> bool:
     """Warn in plain words and read the confirmation; blocking, so the caller threads it."""
     sys.stdout.write(
         f"\nThis resets the password for {who!r}.\n\n"
-        "Your saved site logins will be lost: they are locked with your old password, which\n"
-        "this tool does not have. Everything else (your tags, ratings, people, collections\n"
+        "Your saved Site logins will be lost, because they are locked with your old password,\n"
+        "which this tool doesn't have. Everything else (your tags, ratings, people, collections\n"
         "and media) is kept.\n\n"
     )
     return input("Type 'reset' to continue: ").strip() == "reset"
@@ -100,7 +100,7 @@ def _prompt_new_password() -> str:
     first = getpass.getpass("New password: ")
     again = getpass.getpass("New password again: ")
     if first != again:
-        raise ResetError("the two passwords did not match")
+        raise ResetError("the two passwords didn't match")
     return first
 
 
@@ -128,7 +128,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="sift-admin", description="Sift administration.")
     sub = parser.add_subparsers(dest="command", required=True)
     reset = sub.add_parser("reset-password", help="reset a forgotten password")
-    reset.add_argument("--username", help="the user to reset (needed only if there are several)")
+    reset.add_argument("--username", help="which user to reset (needed only if there are several)")
     args = parser.parse_args()
 
     try:

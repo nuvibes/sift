@@ -59,8 +59,8 @@ _WORDS: dict[ObjectType, str] = {
     ObjectType.TAG: "tag",
     ObjectType.PERSON: "person",
     ObjectType.COLLECTION: "collection",
-    ObjectType.PHOTO_SET: "photo set",
-    ObjectType.SITE: "site",
+    ObjectType.PHOTO_SET: "Photo Set",
+    ObjectType.SITE: "Site",
     ObjectType.SONG: "song",
 }
 
@@ -269,7 +269,7 @@ class SharingService:
         """The user a grant is about to name, proved to be one a grant can mean something to."""
         row = await self._db.fetch_one(_USER_ROLE, (subject_user_id,))
         if row is None:
-            raise NoSuchSubject("there is no such user")
+            raise NoSuchSubject("there's no such user")
         if str(row["role"]) != "guest":
             raise SubjectNotAGuest("an admin already sees everything, so a grant would do nothing")
 

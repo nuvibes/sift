@@ -376,7 +376,7 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 async def works(settings: Settings) -> str | None:
     """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not installed(settings):
-        return "The graphics-card runtime is not installed."
+        return "The GPU runtime isn't installed."
 
     argv = [sys.executable, "-I", "-c", _PROOF, str(directory(settings)), _PROOF_MODEL]
     return await prove(argv, pin=PIN)
@@ -392,7 +392,7 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     except (SubprocessError, TimeoutError) as exc:
         why = str(exc) or "it did not answer in time"
         return (
-            "The card could not be tested: Sift could not run the check, or it did not answer "
+            "Sift couldn't test the GPU. It couldn't run the check, or the check didn't answer "
             f"within two minutes. That usually means the graphics driver is busy or has stopped "
             f"responding, and restarting the computer is what clears it. ({why})"
         )
@@ -403,7 +403,7 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     said = _readable(finished.stderr or finished.stdout)
     log.warning("ml.accel.proof_failed", detail="\n".join(said[-8:])[:800])
     return (
-        "The graphics-card runtime is installed but the card would not run a model. "
+        "The GPU runtime is installed but the GPU wouldn't run a model. "
         f"The reason it gave was: {_last_sentence(said)}"
     )
 

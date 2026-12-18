@@ -48,7 +48,7 @@ _FIRST_HOST_ONLY = frozenset({"cookie", "authorization", "proxy-authorization", 
 _PARTIAL_CONTENT = 206
 #: The site says there is nothing after the byte asked for, so what is on disk is the whole file.
 _NOTHING_PAST_THAT_POINT = 416
-_FETCH_FAILED_MESSAGE = "The download did not finish. Try again in a few minutes."
+_FETCH_FAILED_MESSAGE = "The download didn't finish. Try again in a few minutes."
 #: The answers that mean "ask again": the site is limiting requests, or had trouble of its own. Every
 #: other refusal is the same answer on the next attempt, so it is not asked again here.
 _TOO_MANY_REQUESTS = 429
@@ -181,7 +181,7 @@ def _asks_again(exc: BaseException) -> bool:
     """Whether a failed request is worth asking again immediately, the way the tools' `--retries` would.
 
     A refused or dropped connection costs nothing to ask again, so it is asked again up to the
-    retry count. A timeout is not here: each ask of one costs a whole Stopped responding for, so
+    retry count. A timeout is not here: each ask of one costs a whole Give up after no response for, so
     `_worth_one_more_wait` decides it on its own terms. A refusal that is not a 429 or a 5xx is the
     same answer next time, and a bad certificate is not a network blip.
     """

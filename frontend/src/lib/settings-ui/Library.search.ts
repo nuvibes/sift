@@ -4,7 +4,7 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	name: 'Change location',
-	help: 'Point library folders at a copy of their files on another drive or NAS. Your tags, ratings, People and everything else on every file stay.',
+	help: 'Point library folders at a copy of their files on another drive or NAS, keeping everything you added to them.',
 	lede: 'Copy the files to the new place first, with any tool, keeping their dates if it can. Sift never copies, moves or deletes your files: keep the old copy until Sift has scanned the new place.',
 	oldPlace: 'Old place',
 	oldHelp: 'Where the library folders are now, or the folder they all sit in.',

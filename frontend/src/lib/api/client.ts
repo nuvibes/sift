@@ -33,13 +33,25 @@ export class ApiError extends Error {
 	/** A sign-in refused for want of a code (`Sift-Code: asked`): the form asks for one. */
 	readonly codeAsked: boolean;
 
-	constructor(status: number, message: string, detail?: string, field?: string, codeAsked = false) {
+	/** Whether the message is the server's own sentence for the person (`Sift-Said: words`), so
+	 * a screen says it rather than a wording of its own. */
+	readonly said: boolean;
+
+	constructor(
+		status: number,
+		message: string,
+		detail?: string,
+		field?: string,
+		codeAsked = false,
+		said = false
+	) {
 		super(message);
 		this.name = 'ApiError';
 		this.status = status;
 		this.detail = detail;
 		this.field = field;
 		this.codeAsked = codeAsked;
+		this.said = said;
 	}
 }
 
@@ -48,6 +60,10 @@ const FIELD_HEADER = 'Sift-Field';
 
 /** Says a sign-in needs a code from an authenticator app. */
 const CODE_HEADER = 'Sift-Code';
+
+/** Says a refusal's detail is a finished sentence for the person, shown in place of the status's
+ * own wording. */
+const SAID_HEADER = 'Sift-Said';
 
 /** Says the password, given again, turns this refusal into a yes. */
 const ASKS_HEADER = 'Sift-Asks';
@@ -348,12 +364,18 @@ async function send<T>(
 async function refusalOf(response: Response): Promise<ApiError> {
 	if (endsTheSession(response)) onSessionEnded();
 	if (locksTheSession(response)) onSessionLocked();
+	const detail = await detailOf(response);
+	// A sentence the server wrote for the person (`Sift-Said: words`) is said as it stands.
+	// Never a 404's, which says nothing about why.
+	const said = response.headers?.get(SAID_HEADER) === 'words' && response.status !== 404;
+	const inWords = said && detail ? detail : undefined;
 	return new ApiError(
 		response.status,
-		messageFor(response.status),
-		await detailOf(response),
+		inWords ?? messageFor(response.status),
+		detail,
 		response.headers?.get(FIELD_HEADER) ?? undefined,
-		response.headers?.get(CODE_HEADER) === 'asked'
+		response.headers?.get(CODE_HEADER) === 'asked',
+		inWords !== undefined
 	);
 }
 

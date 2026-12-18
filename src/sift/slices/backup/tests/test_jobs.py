@@ -153,7 +153,7 @@ async def test_a_pressed_run_backs_up_whatever_the_schedule_says(
     preferences: SettingsService,
     actors: Actors,
 ) -> None:
-    """Run now on a backup set to Only when I press it is somebody asking for a backup now, and it
+    """Run now on a backup set to Only when you press it is somebody asking for a backup now, and it
     must not return having saved nothing."""
     await preferences.apply(actors.admin, {WHEN: "press", FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
@@ -313,7 +313,7 @@ async def test_changing_the_schedule_moves_the_waiting_run_and_off_takes_it_back
     actors: Actors,
 ) -> None:
     """Daily to weekly moves the waiting run, and Off does not leave it queued to wake up and log
-    "off". A change reschedules; Off (and Only when I press it) leaves nothing waiting."""
+    "off". A change reschedules; Off (and Only when you press it) leaves nothing waiting."""
     await turn_on(preferences, actors, elsewhere)
     register_handlers(service=backup, queue=queue)
     # One run that really ended now, through the queue: its settling places the next, a day on.

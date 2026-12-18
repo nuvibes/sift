@@ -242,7 +242,7 @@ class AskingBoxes(ConfiguredBoxes):
         """
         box = await self._unsealed(box_id, master_key)
         if box is None:
-            return "That stash-box is not configured, or its key cannot be read yet."
+            return "That stash-box isn't set up, or Sift can't read its key yet."
         try:
             await self._adapter.search(box, "sift connection check")
         except StashBoxUnreachable as failure:

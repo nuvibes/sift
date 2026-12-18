@@ -46,7 +46,7 @@ from sift.slices.download.sources.tuning import QUALITY_BEST, QUALITY_COMPATIBLE
 remove_setting(
     PHOTO_SETS_REMOVED_KEY,
     label="Group downloaded galleries into Photo Sets",
-    why="A gallery is files in a folder; a Photo Set is your own grouping.",
+    why="A gallery is files in a folder. A Photo Set is a grouping you choose.",
 )
 
 # Whether a download files itself under the person who posted it, inventing them when they are new.
@@ -63,10 +63,7 @@ register_setting(
         "Only on Sites where a username belongs to a person, such as PMV Haven, TikTok, Instagram "
         "and YouTube. A subreddit never becomes a person."
     ),
-    help=(
-        "A download from a creator's page, on PMV Haven or another Site, is added to the person "
-        "who posted it."
-    ),
+    help="Add a download from a creator's page to the person who posted it.",
 )
 
 # Whether the ledger is allowed to stop a re-paste. Instance-wide and admin-only, like everything
@@ -77,8 +74,9 @@ register_setting(
     scope="app",
     default=True,
     section="Downloads",
-    label="Skip links you have already downloaded",
-    help=("Sift skips a link you have already downloaded. Your history is kept either way."),
+    label="Skip links you already downloaded",
+    disclosure="Turning it off keeps your download history.",
+    help="Skip a link that's already in your download history.",
 )
 
 # --- how much of the machine downloading may take ------------------------------------------------
@@ -109,7 +107,7 @@ register_setting(
     section="Downloads",
     label="Downloads at the same time",
     automatic_label="Default",
-    help=("How many downloads run at the same time."),
+    help="Choose a number, or Default to share the limit on background tasks.",
     minimum=0,
     maximum=32,
 )
@@ -121,7 +119,8 @@ register_setting(
     section="Downloads",
     label="Minimum free space",
     unit="GB",
-    help=("A download that would take free space below this fails, so the disk never fills up."),
+    disclosure="A download never fills the disk, which leaves room for your library's records.",
+    help="Stop a download that would leave less free space than this.",
     minimum=1,
     maximum=1000,
 )
@@ -147,7 +146,7 @@ register_setting(
     default=False,
     section="Downloads",
     label="Play a sound when finished",
-    help=("Plays a short tone when a download finishes, fails or needs you to sign in."),
+    help="Play a short tone when a download finishes, fails or needs you to sign in.",
     read_by=ReadBy.CLIENT,
 )
 
@@ -158,7 +157,7 @@ register_setting(
     section="Downloads",
     label="Sound volume",
     unit="%",
-    help="How loud those tones are.",
+    help="Set how loud the tone is.",
     minimum=0,
     maximum=100,
     read_by=ReadBy.CLIENT,
@@ -179,14 +178,17 @@ register_setting(
     default="off",
     section="Downloads",
     label="Say when a download finishes",
-    help="Shows a message on any screen when downloads finish.",
+    help="Show a message on any screen when downloads finish.",
     disclosure=(
-        "Each download names every file as it finishes, with Open once it's in your library. "
-        "Once for many waits until nothing is left downloading, then shows one message: the "
-        "file's name when only one finished, or how many did. The sound is a separate setting."
+        "Once for many names the file when only one finished, or says how many did. The sound is "
+        "a separate setting."
     ),
     choices=list(FINISHED_MESSAGE_CHOICES),
     choice_labels=("Off", "Each download", "Once for many"),
+    choice_notes={
+        "each": "A message for every file, with Open once it's in your library",
+        "together": "One message once nothing is left downloading",
+    },
     read_by=ReadBy.CLIENT,
 )
 
@@ -216,7 +218,7 @@ register_setting(
     section="Downloads",
     label="Pause downloads",
     disclosure="Downloads already running finish. A transfer can't be paused halfway and resumed later.",
-    help=("Nothing new starts while this is on."),
+    help="Hold new downloads while the ones already running finish.",
 )
 
 register_setting(
@@ -228,7 +230,8 @@ register_setting(
     unit="ms",
     # 0 is honoured as no pause at all (`policy._count`), so the help says so rather than leaving a
     # 0 to be read as "the default".
-    help=("A pause between one request and the next, on every Site. 0 sends them without a pause."),
+    disclosure="Applies to every Site.",
+    help="Pause this long between requests to a Site, or choose 0 for no pause.",
     minimum=0,
     maximum=policy.PACE_MS_MAX,
 )
@@ -239,9 +242,8 @@ register_setting(
     default=policy.DEFAULTS[policy.RETRIES_KEY],
     section="Downloads",
     label="Retries per download",
-    help=(
-        "How many times Sift retries a failed download, on every Site. 0 means it doesn't retry."
-    ),
+    disclosure="Applies to every Site.",
+    help="Try a failed download this many more times, or choose 0 for no retry.",
     minimum=0,
     maximum=10,
 )
@@ -251,17 +253,14 @@ register_setting(
     scope="app",
     default=policy.DEFAULTS[policy.TIMEOUT_KEY],
     section="Downloads",
-    label="Stopped responding for",
+    label="Give up after no response for",
     unit="sec",
     disclosure=(
         "Raise it on a slow connection. Lower it if stuck downloads are holding up the others. A "
         "Site that never answers costs one wait rather than one for every retry, and a download "
-        "that stalls partway through is tried again."
+        "that stalls partway through is tried again. Applies to every Site."
     ),
-    help=(
-        "How long Sift waits on a download that has stopped sending anything before it gives up "
-        "on that try. Applies to every Site."
-    ),
+    help="Give up on a try after a download sends nothing for this long.",
     minimum=5,
     maximum=600,
 )
@@ -273,10 +272,8 @@ register_setting(
     section="Downloads",
     label="Wait after a rate limit",
     unit="sec",
-    help=(
-        "How long Sift waits before downloading from a Site again when it says it has too many "
-        "requests. Applies to every Site."
-    ),
+    disclosure="Applies to every Site.",
+    help="Wait this long after a Site reports too many requests.",
     minimum=5,
     maximum=3600,
 )
@@ -289,7 +286,8 @@ register_setting(
     label="Download speed limit",
     automatic_label="No limit",
     unit="KB/s",
-    help=("Limits how fast each download can go, on every Site. Leave it empty for no limit."),
+    disclosure="Applies to every Site.",
+    help="Limit how fast each download can go, or leave it empty for no limit.",
     minimum=0,
     maximum=1_000_000,
 )
@@ -302,10 +300,8 @@ register_setting(
     label="Skip files smaller than",
     automatic_label="No minimum",
     unit="MB",
-    help=(
-        "Skips files below this size on every Site, such as a thumbnail sent instead of the real "
-        "file. Leave it empty to skip nothing."
-    ),
+    disclosure="Leave it empty to skip nothing. Applies to every Site.",
+    help="Skip files below this size, such as a thumbnail sent in place of the real file.",
     minimum=0,
     maximum=100_000,
 )
@@ -319,10 +315,10 @@ register_setting(
     automatic_label="No maximum",
     unit="MB",
     disclosure=(
-        "Leave it empty to skip nothing. Sift goes by the size a Site states in advance, so use "
-        "Minimum free space to protect your disk."
+        "Leave it empty to skip nothing. Applies to every Site. Sift goes by the size a Site "
+        "states in advance, so use Minimum free space to protect your disk."
     ),
-    help=("Skips files above this size, on every Site."),
+    help="Skip files above this size.",
     minimum=0,
     maximum=1_000_000,
 )
@@ -333,30 +329,28 @@ register_setting(
     default=policy.DEFAULTS[policy.QUALITY_KEY],
     section="Downloads",
     label="Video quality",
-    # The disclosure says what each answer picks, from the sort it becomes
+    # The notes say what each answer picks, from the sort it becomes
     # (`sources/argv.py::_SORT_BY_QUALITY`): a preference and never a filter, so a Site that does
     # not offer the preferred kind still downloads, as itself. The Sites Sift reads itself pick a
     # rung the same way (`sites.common.pick_rung`): the tallest at or under 1080p, or the tallest.
     # Nothing converts a download after it lands.
     disclosure=(
-        "Best compatible picks H.264 video in an MP4 file, which plays in every browser and on "
-        "every device, and on YouTube it stops at 1080p. Best available picks the highest "
-        "resolution and frame rate on offer, often in the newer AV1 or VP9 formats that some "
-        "older devices can't play. When a Site doesn't offer the version you prefer, the best "
-        "one it does offer is taken, and some Sites offer only one. Nothing converts a download, so "
-        "the file is kept exactly as the Site sent it."
+        "When a Site doesn't offer the version you prefer, the best one it does offer is taken, "
+        "and some Sites offer only one. Nothing converts a download, so the file is kept exactly "
+        "as the Site sent it."
     ),
-    help=(
-        "Which version to download when a Site offers several. Best compatible plays everywhere "
-        "but stops at 1080p on YouTube; best available gets 4K."
-    ),
+    help="Choose which version to download when a Site offers several.",
     choices=[QUALITY_COMPATIBLE, QUALITY_BEST],
-    # Short enough for the settings row's control column: the help and the disclosure say what
-    # each one costs, so an answer that repeated it would be cut short with an ellipsis.
+    # Short enough for the settings row's control column: the notes say what each one costs, so
+    # an answer that repeated it would be cut short with an ellipsis.
     choice_labels=(
         "Best compatible (1080p)",
         "Best available (4K)",
     ),
+    choice_notes={
+        QUALITY_COMPATIBLE: "H.264 in an MP4 that plays on every device, up to 1080p on YouTube",
+        QUALITY_BEST: "The highest resolution, often AV1 or VP9 that older devices can't play",
+    },
 )
 
 # Filed under the log, not under Downloads. It changes what the log records and nothing about what
@@ -369,7 +363,7 @@ register_setting(
     default=policy.DEFAULTS[policy.VERBOSE_KEY],
     section="Logs",
     label="Detailed download log",
-    help=("Records every step of each download in the log."),
+    help="Record every step of each download in the log.",
 )
 
 

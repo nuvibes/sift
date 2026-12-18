@@ -34,7 +34,7 @@ def _route(value: Any) -> str | None:
     if not route or route == "direct":
         return None
     if len(route) > 64 or not route.replace("-", "").replace("_", "").isalnum():
-        raise SettingError("that is not a tunnel")
+        raise SettingError("That isn't a tunnel.")
     return route
 
 
@@ -49,8 +49,8 @@ register_setting(
         "unless you turn it on."
     ),
     help=(
-        "Sift looks up which song a full-length file uses, with your AcoustID application key. It "
-        "names the song on that file and on every file that uses the same song."
+        "Name the song a full-length file uses, and every file that shares it, with your AcoustID "
+        "application key."
     ),
 )
 register_setting(
@@ -63,6 +63,6 @@ register_setting(
     validator=_route,
     section=_SECTION,
     label="Connect to AcoustID through",
-    help="A tunnel you added under Sites, or nothing to connect directly.",
+    help="Choose a tunnel you added under Sites, or Direct to connect without one.",
     names_a_tunnel=True,
 )

@@ -21,7 +21,7 @@
 		/** What choosing on it does, said once. */
 		masterHelp?: string;
 		/** A menu master: the choices, and what every child holds. See the three masters above. */
-		options?: { value: string; label: string }[];
+		options?: { value: string; label: string; note?: string }[];
 		/** What every child holds, or null where they differ. */
 		shared?: string | null;
 		/** Set every child in one go. */
@@ -71,7 +71,7 @@
 	$effect(() => {
 		if (masters !== 1) {
 			throw new Error(
-				`the "${heading}" group needs exactly one of options, on or fixed: it has ${masters}`
+				`the "${heading}" group needs exactly one of options, on or fixed, and it has ${masters}`
 			);
 		}
 	});

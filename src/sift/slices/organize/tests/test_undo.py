@@ -132,7 +132,7 @@ async def test_undo_is_refused_in_a_library_that_is_no_longer_writable(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
 
-    with pytest.raises(OrganizeRefused, match="not allowed to write"):
+    with pytest.raises(OrganizeRefused, match="allowed to write"):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "holiday.mp4").exists()

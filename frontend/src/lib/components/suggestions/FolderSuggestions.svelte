@@ -360,7 +360,7 @@
 								</p>
 								{#if row.near_miss}
 									<p class="why">
-										A person with a very similar name already exists. Check before you choose Yes.
+										A person with almost the same name already exists. Check before you choose Yes.
 									</p>
 								{/if}
 							</div>

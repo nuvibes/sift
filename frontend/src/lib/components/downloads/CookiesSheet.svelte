@@ -448,13 +448,13 @@
 				{#if read}
 					<p class="readback" role="status">
 						<!-- The sentence beside it says the same, so the mark is not read out a second time. -->
-						<span aria-hidden="true"
-							><Badge
+						<span aria-hidden="true">
+							<Badge
 								state={readIsGood(read) ? 'done' : 'failed'}
 								label={readIsGood(read) ? 'Read' : 'Not a cookie file'}
 								wordless
-							/></span
-						>
+							/>
+						</span>
 						{readBack(read, name)}
 					</p>
 				{/if}
@@ -464,7 +464,7 @@
 						<Button {...props} tone="ghost" size="small" type="button">How do I get this?</Button>
 					{/snippet}
 					<ol class="steps">
-						<li>Open {name} in your browser and use it the way you normally would.</li>
+						<li>Open {name} in your browser and use it as you usually do.</li>
 						<li>
 							Open a cookie export extension &mdash; Get cookies.txt LOCALLY is the one most people
 							use &mdash; and export for that Site.

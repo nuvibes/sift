@@ -55,7 +55,7 @@ def retire_the_switches_into_whens() -> None:
     """Every "does this start on its own" switch, answered by its task's When from now on.
 
     HERE, because each pairs a key one feature declared with a task another feature declared, and
-    this is the only place that may name both. Read through the When as "anything but Only when I
+    this is the only place that may name both. Read through the When as "anything but Only when you
     press it"; written into it, off as press-only and on as "as soon as there is work" where it was
     press-only. Every caller and every folder's own answer stored under an old key goes on reading
     the one stored value: see `settings_registry.retire_setting`. The settings migration carried
@@ -172,7 +172,7 @@ def rows_products(task_products: Mapping[str, tuple[str, ...]]) -> dict[str, tup
 
 
 async def starts_on_its_own(hub: settings_hub.SettingsService, task_id: str) -> bool:
-    """Whether a task starts its work on its own: its When is anything but Only when I press it."""
+    """Whether a task starts its work on its own: its When is anything but Only when you press it."""
     return str(await hub.get_app(when_key(task_id))) != WHEN_PRESS
 
 
@@ -206,7 +206,7 @@ def _governs(queue: JobQueue, hub: settings_hub.SettingsService) -> dict[str, tu
         # that is the lookup task's When, like a stash-box's question about a new file.
         music.LOOKUP_TASK: (music.MUSIC_LOOKUP,),
     }
-    # AND REFUSED under Only when I press it, at the enqueue and again at the claim, as the shoots
+    # AND REFUSED under Only when you press it, at the enqueue and again at the claim, as the shoots
     # pass is: the starter queues nothing then (`LookupStarter.consider`), and a lookup nobody
     # pressed that was already waiting is cancelled rather than sent. A press, and every lookup a
     # press of the task queues under itself, is never refused (`Switchboard.refusal`).

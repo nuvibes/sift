@@ -13,6 +13,7 @@
 	import { COPY as POINTER } from './SwitchPointer.svelte';
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
 	import { STASH_SCAN_KEY, type StashBoxes } from './stash-boxes.svelte';
+	import { optionsFor } from './control';
 
 	interface Props {
 		/** The section's list of stash-boxes, for the status line. Read, never loaded, here. */
@@ -111,13 +112,9 @@
 
 	const shared = $derived(sharedAcross(rules));
 
-	/** The three options, taken from any one rule. They are declared identically on all of them. */
-	const strategies = $derived(
-		(rules[0]?.choices ?? []).map((value, at) => ({
-			value: String(value),
-			label: rules[0]?.choice_labels?.[at] ?? String(value)
-		}))
-	);
+	/** The three options, each with its note, taken from any one rule. They are declared
+	 * identically on all of them. */
+	const strategies = $derived(rules[0] ? optionsFor(rules[0]) : []);
 
 	onMount(() => void load());
 
@@ -252,7 +249,7 @@
 					-->
 					<PresetGroup
 						heading="Stash-box fields"
-						help="What Sift does when a stash-box has a value for a field. Fill in what is missing never changes a value you already have."
+						help="Choose what Sift does when a stash-box has a value for a field."
 						label="For every field"
 						masterHelp="Applies to every field."
 						options={strategies}

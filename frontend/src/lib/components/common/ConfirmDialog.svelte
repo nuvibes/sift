@@ -16,6 +16,8 @@
 	// The insistent flavour: it takes the role that says it interrupted on purpose.
 	import type { Snippet } from 'svelte';
 	import Modal from './Modal.svelte';
+	// Enter in a box of `extra` answers a question that destroys nothing (`enter-presses`).
+	import { SHEET_ACT } from './enter-presses';
 
 	interface Props {
 		open?: boolean;
@@ -68,6 +70,7 @@
 			<Cancel class="cancel">{cancelLabel ?? 'Cancel'}</Cancel>
 			<Act
 				class="confirm {destructive ? 'destructive' : ''}"
+				{...destructive ? {} : { [SHEET_ACT]: '' }}
 				disabled={confirmDisabled}
 				onclick={confirm}
 			>

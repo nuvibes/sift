@@ -22,7 +22,7 @@ from typing import Protocol
 
 from sift.kernel.access import ObjectType, bump_stamps_for_object, detach_person_on
 from sift.kernel.access.search_index import index_on
-from sift.kernel.audience import EVERY_ADMIN, Audience
+from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.content import folder_given
 from sift.kernel.db import Connection, in_clause
@@ -232,7 +232,11 @@ class MisfiledNames:
                 )
             if not folder.resuming:
                 await self._record(connection, folder, linked=forgot, refused=refused)
-            announce(await _told(connection, folder.person_id), About.LIBRARY)
+            announce(
+                EVERY_ADMIN
+                | await bump_stamps_for_object(connection, ObjectType.PERSON, folder.person_id),
+                About.LIBRARY,
+            )
             return (time.monotonic() - began) * 1000
 
     async def _record(
@@ -284,7 +288,11 @@ class MisfiledNames:
                     connection, asset_ids=page, person_id=folder.person_id
                 )
                 await index_on(connection, page)
-                announce(await _told(connection, folder.person_id), About.LIBRARY)
+                announce(
+                    EVERY_ADMIN
+                    | await bump_stamps_for_object(connection, ObjectType.PERSON, folder.person_id),
+                    About.LIBRARY,
+                )
                 held = (time.monotonic() - began) * 1000
             longest = max(longest, held)
             pacer.held(held)
@@ -344,8 +352,3 @@ def _grouped(
             (asset_id, (asset_id, person_id) in right)
         )
     return grouped
-
-
-async def _told(connection: Connection, person_id: str) -> Audience:
-    """Every admin, and each user whose view of this person moved."""
-    return EVERY_ADMIN | await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)

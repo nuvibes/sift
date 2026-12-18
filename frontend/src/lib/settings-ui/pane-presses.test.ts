@@ -23,7 +23,7 @@ const PRESSES: { pane: string; press: string }[] = [
 	{ pane: 'Profile', press: 'action={SIGN_OUT.action}' },
 	{ pane: 'Appearance', press: 'action="Reset"' },
 	{ pane: 'Performance', press: '? COPY.measure.again : COPY.measure.run}' },
-	{ pane: 'DatabaseSwitcher', press: '>{COPY.create}</Button' },
+	{ pane: 'DatabaseSwitcher', press: '{COPY.create}' },
 	{ pane: 'DatabaseSwitcher', press: 'action={DUPLICATE.begin}' },
 	{ pane: 'DatabaseSwitcher', press: 'action={COPY.chooseFile}' },
 	{ pane: 'DatabaseSwitcher', press: '{COPY.importChoose}' }

@@ -356,7 +356,7 @@ def test_cookies_sealed_under_another_key_are_reported_unreadable(
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "Sift could not read the cookies saved for TikTok. Add them again."
+        "Sift couldn't read the cookies saved for TikTok. Add them again."
     )
 
 
@@ -393,7 +393,7 @@ def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     answer = client.post(f"/api/site-connections/{connection_id}/check")
 
     assert answer.status_code == 400
-    assert answer.json()["detail"].startswith("Sift could not read that as cookies.")
+    assert answer.json()["detail"].startswith("Sift couldn't read that as cookies.")
 
 
 def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
@@ -417,7 +417,7 @@ def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "None of the saved cookies are for TikTok. Export them again from that site."
+        "None of the saved cookies are for TikTok. Export them again from that Site."
     )
 
 
@@ -442,7 +442,7 @@ def test_made_up_cookies_for_a_site_with_no_signed_in_page_are_never_called_acce
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "accepted": False,
-        "said": "Sift cannot tell whether Imgur accepts these cookies. It knows of no page "
+        "said": "Sift can't tell whether Imgur accepts these cookies. It knows of no page "
         "Imgur shows only to a signed-in visitor.",
     }
     assert client.get("/api/site-connections").json()[0]["status"] == "saved"

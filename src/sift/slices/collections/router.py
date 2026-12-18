@@ -60,6 +60,7 @@ from sift.kernel.covers import (
     upload_kept_by_put,
 )
 from sift.kernel.db import Database, IntegrityError
+from sift.kernel.http import IN_WORDS
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import resume_at
 from sift.kernel.reach import BulkWriteDone, require_reachable
@@ -194,7 +195,8 @@ async def _require_editable(
 
 
 def _refused(sentence: str) -> HTTPException:
-    return HTTPException(status.HTTP_409_CONFLICT, sentence)
+    """A guest's cap, refused in the sentence the person sees (`IN_WORDS`)."""
+    return HTTPException(status.HTTP_409_CONFLICT, sentence, headers=IN_WORDS)
 
 
 class CollectionsNarrowing:

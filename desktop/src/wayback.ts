@@ -30,7 +30,7 @@ export const ISSUES = 'github.com/nuvibes/sift/issues';
 export function whatItMeans(code: number | null): string {
 	const status = code === null ? null : code >>> 0;
 	if (status !== null && NEVER_STARTED.has(status)) {
-		return "It couldn't start: a file it needs is in use or missing. Installing Sift again puts its own files back. ";
+		return "It couldn't start because a file it needs is in use or missing. Installing Sift again puts its files back. ";
 	}
 	if (status !== null && FAULTED.has(status)) {
 		return 'It stopped inside one of the libraries it runs on. Starting without face recognition, Smart Search and watermark reading often gets past that. ';

@@ -31,6 +31,8 @@ class RootView(Wire):
     #: The folder answered (here), its drive or share did not (silent), or the folder is gone
     #: (missing).
     presence: Literal["here", "silent", "missing"] | None = None
+    #: A scan of it is waiting or under way, so folders inside it may still arrive.
+    scanning: bool = False
 
 
 class RootsView(Wire):

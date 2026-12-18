@@ -35,9 +35,7 @@ describe("the watermark models' download, once it ends", () => {
 		await ended();
 
 		expect(modelFetch.running).toBe(false);
-		expect(modelFetch.outcome).toBe(
-			'The models are on this machine. Sift can read watermarks now.'
-		);
+		expect(modelFetch.outcome).toBe('The models are downloaded. Sift can read watermarks now.');
 	});
 
 	it('says it ended without them when they are not, or when the server could not be asked', async () => {

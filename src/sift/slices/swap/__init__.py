@@ -38,7 +38,7 @@ register_setting(
     validator=_tunnel_id,
     section="Sites and Tunnels",
     label="Tunnel for joining a swap",
-    help="The tunnel your side of a swap goes through when you join one.",
+    help="Choose the tunnel your side of a swap goes through when you join one.",
     names_a_tunnel=True,
 )
 

@@ -44,22 +44,22 @@ def _check_segment(name: str, *, noun: str) -> str:
         )
     if "/" in cleaned or "\\" in cleaned:
         raise InvalidFilename(
-            f"A {noun} name cannot contain a slash. To put the {noun} somewhere else, move it."
+            f"A {noun} name can't contain a slash. To put the {noun} somewhere else, move it."
         )
     if any(ord(char) < 32 for char in cleaned):
-        raise InvalidFilename(f"A {noun} name cannot contain line breaks.")
+        raise InvalidFilename(f"A {noun} name can't contain line breaks.")
     if cleaned in (".", ".."):
-        raise InvalidFilename(f"That is not a {noun} name.")
+        raise InvalidFilename(f"That isn't a {noun} name.")
     if PureWindowsPath(cleaned).drive:
         # `C:name` replaces the root on Windows; refused so a name accepted can be stored.
-        raise InvalidFilename(f"That name is not a {noun} name Sift can store.")
+        raise InvalidFilename(f"That name isn't a {noun} name Sift can store.")
     if found := next((char for char in cleaned if char in _REFUSED_BY_WINDOWS), None):
-        raise InvalidFilename(f"A {noun} name cannot contain {found}")
+        raise InvalidFilename(f"A {noun} name can't contain {found}")
     if cleaned.endswith((".", " ")):
         # Windows drops both silently, so the disk and the stored row would disagree.
-        raise InvalidFilename(f"A {noun} name cannot end with a dot or a space.")
+        raise InvalidFilename(f"A {noun} name can't end with a dot or a space.")
     if cleaned.split(".")[0].upper() in _RESERVED:
-        raise InvalidFilename(f"That name is reserved, so it cannot be used for a {noun}.")
+        raise InvalidFilename(f"That name is reserved, so you can't use it for a {noun}.")
     return cleaned
 
 

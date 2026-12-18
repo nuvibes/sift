@@ -57,7 +57,7 @@ if TYPE_CHECKING:  # pragma: no cover (a name for the type checker only)
 log = get_logger(__name__)
 
 #: What a job says when what it was queued for is kept local. See `service.KEPT_LOCAL`.
-KEPT_LOCAL_NOTE = "Kept local \u2014 nothing was sent outside this machine."
+KEPT_LOCAL_NOTE = "Kept local \u2014 nothing was sent outside the computer running Sift."
 
 STASH_SCAN = "stash_box_scan"
 STASH_SWEEP = "stash_box_sweep"
@@ -782,7 +782,7 @@ def register_handlers(
     register_handler(
         STASH_ENRICH,
         lambda context: enrich_entities(context, entities=entities),
-        name="Enriching people, sites and tags from the stash-boxes",
+        name="Enriching People, Sites and tags from the stash-boxes",
     )
     register_handler(
         STASH_LINK_INVENTED,

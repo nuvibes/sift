@@ -33,8 +33,8 @@ register_setting(
     label="Create Photo Sets from folders",  # nosemgrep: sift-no-asset-sql-outside-kernel
     # Built from the floor itself, so the sentence cannot drift from the rule.
     help=(
-        f"A folder with {MIN_PICTURES} or more photos and no videos becomes a Photo Set named "
-        "after the folder."
+        f"Turn a folder with {MIN_PICTURES} or more photos and no videos into a Photo Set named "
+        "after it."
     ),
 )
 
@@ -48,8 +48,8 @@ register_setting(
     section="Importing",
     label="Create Photo Sets from ZIP files",
     help=(
-        f"A ZIP file with {MIN_PICTURES} or more photos inside becomes a Photo Set named after the "
-        "file."
+        f"Turn a ZIP file with {MIN_PICTURES} or more photos inside into a Photo Set named after "
+        "it."
     ),
 )
 

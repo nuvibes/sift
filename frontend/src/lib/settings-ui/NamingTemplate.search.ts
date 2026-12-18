@@ -7,13 +7,14 @@ import { NO_DOWNLOAD_FOLDER } from '$lib/library/destinations.svelte';
 export const COPY = {
 	heading: 'Folders and file names',
 	name: 'Name template',
-	help: 'What a downloaded file is called, and which folder it goes in.',
+	help: 'Choose what a downloaded file is called, and which folder it goes in.',
 	cannotLoad: "Couldn't load these settings. Refresh the page to try again.",
 	notSaved: "Couldn't save that",
 	notUndone: "Couldn't undo that",
 	folder: 'Download folder',
-	folderHelp:
-		"Where a download lands when you don't choose a folder for it. A folder outside your library is added to your library, and whatever is already in it is imported.",
+	folderHelp: "Choose where a download lands when you don't choose a folder for it.",
+	folderMore:
+		'A folder outside your library is added to your library, and whatever is already in it is imported.',
 	choose: 'Choose a folder',
 	/** The sheet a browser chooses the folder in: the folders Sift has, as Add a folder offers. */
 	picker: {
@@ -22,7 +23,7 @@ export const COPY = {
 		help: 'Click through to the folder you want, then choose it.',
 		use: 'Use this folder',
 		cancel: 'Cancel',
-		atTop: 'Click into a folder first: this is the list of folders Sift has, not a folder itself.'
+		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.'
 	},
 	siteFolder: 'Download folder',
 	defaultFolder: 'Download folder',
@@ -31,7 +32,7 @@ export const COPY = {
 	notSet: NO_DOWNLOAD_FOLDER,
 	perSite: {
 		name: 'Per-Site settings',
-		help: "Each Site downloads into the download folder above and names its files Sift's way, with the downloader Sift chooses for it. You can give a Site settings of its own."
+		help: "Give a Site its own folder, file names or downloader, in place of the download folder above and Sift's choices."
 	},
 	noneYet: 'No Site has its own settings yet.',
 	addSite: 'Give a Site its own settings',
@@ -50,11 +51,11 @@ export const COPY = {
 	/** The box for the rule every address Sift has no Site for follows. */
 	otherAddresses: 'Name template for other addresses',
 	otherAddressesHelp:
-		'For addresses Sift has no Site for. Each Site names its files its own way, which you can change under Per-Site settings.',
+		'Name files from addresses Sift has no Site for, while each Site keeps its own rule under Per-Site settings.',
 	selectSite: 'Select a Site',
 	field: {
 		presets: 'Name presets',
-		presetsHelp: 'A ready-made rule. Choosing one fills the box above.',
+		presetsHelp: 'Pick a ready-made rule to fill the box above.',
 		presetsFor: (site: string) => `Name presets for ${site}`,
 		ownRule: 'Your own rule',
 		keep: "The Site's own file name",

@@ -53,7 +53,7 @@ def test_a_code_no_standard_names_is_explained_and_shown() -> None:
     found = failures.classify(_UNKNOWN, "HTTP Error 522: ")
     assert found is not None
     assert found.tier == 2
-    assert "answered 522: the Site behind the network did not answer in time" in found.sentence
+    assert "answered 522: the Site behind the network didn't answer in time" in found.sentence
 
 
 def test_a_condition_that_is_not_a_status_at_all_is_recognised() -> None:
@@ -132,7 +132,7 @@ def test_a_site_with_no_walls_of_its_own_still_gets_the_lower_tiers() -> None:
     assert found.code == "http-429"
     assert found.sentence == (
         "GoFile answered 429 Too Many Requests: the Site is limiting how many requests it "
-        "accepts; try again in a few minutes."
+        "accepts. Try again in a few minutes."
     )
     assert not found.final
 
@@ -339,8 +339,8 @@ def test_the_two_walls_that_are_not_about_being_nobody_say_what_gets_past_them()
     browser somebody is signed in to; a region block lifts for nothing anybody can add."""
     age = sentences.download_failed("wall-age", "Sunsetter")
     region = sentences.download_failed("wall-region", "Sunsetter")
-    assert age is not None and "cookies" in age
-    assert region is not None and "tunnel" in region
+    assert age is not None and "cookies" in age.lower()
+    assert region is not None and "tunnel" in region.lower()
     assert "cookies" not in region
 
 
@@ -349,7 +349,7 @@ def test_a_site_nothing_here_can_read_is_not_reported_as_the_sites_fault() -> No
     somebody to fix something that is not broken."""
     assert (
         sentences.download_failed("unsupported", "Sunsetter")
-        == "Sift cannot download from Sunsetter yet"
+        == "Sift can't download from Sunsetter yet"
     )
 
 
@@ -452,7 +452,7 @@ def test_hqporner_404_says_the_code_and_what_it_means() -> None:
     )
     assert found is not None
     assert found.sentence == (
-        "HQporner answered 404 Not Found: there is nothing at that address; it was removed, or "
+        "HQporner answered 404 Not Found: there's nothing at that address. It was removed, or "
         "never existed."
     )
     assert found.final
@@ -512,7 +512,7 @@ def test_a_region_block_named_by_the_tool_is_the_region_code_and_says_tunnel() -
     assert found is not None
     assert found.code == "wall-region"
     assert found.tier == 2
-    assert "tunnel" in found.sentence
+    assert "tunnel" in found.sentence.lower()
     assert not found.a_tunnel_would_help  # the sentence says it; the flag would say it twice
 
 
@@ -520,7 +520,7 @@ def test_a_rate_limit_named_by_the_tool_says_try_again_and_is_not_final() -> Non
     found = failures.classify(_UNKNOWN, "ERROR: [x] abc: rate limit exceeded, slow down")
     assert found is not None
     assert found.code == "rate-limited"
-    assert "try again" in found.sentence
+    assert "try again" in found.sentence.lower()
     assert not found.final
 
 
@@ -659,7 +659,7 @@ def test_no_download_failure_sentence_puts_a_double_hyphen_on_screen() -> None:
     for said in [*tables, *helpers]:
         assert " -- " not in said, said
         assert "little while" not in said, said
-    assert jobs._transient_message() == "The download did not finish. Try again in a few minutes."
+    assert jobs._transient_message() == "The download didn't finish. Try again in a few minutes."
     assert jobs._transient_message() == fetcher._FETCH_FAILED_MESSAGE
 
 

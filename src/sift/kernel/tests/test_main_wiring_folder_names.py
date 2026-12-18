@@ -110,14 +110,14 @@ async def test_applying_wants_a_backup_from_the_last_hour(
     temp_db: Database, library: tuple[str, str], tmp_path: Path
 ) -> None:
     await create_user(temp_db, Role.ADMIN)
-    with pytest.raises(folder_names.Refused, match="no backup"):
+    with pytest.raises(folder_names.Refused, match="No backup"):
         await _run(temp_db, tmp_path, apply=True)
     queue = JobQueue(temp_db)
     job = await queue.enqueue(BACKUP_RUN, {}, require_handler=False)
     await temp_db.execute(
         "UPDATE jobs SET state = 'done', updated_at = ? WHERE id = ?", (int(NOW) - 4000, job)
     )
-    with pytest.raises(folder_names.Refused, match="no backup"):
+    with pytest.raises(folder_names.Refused, match="No backup"):
         await _run(temp_db, tmp_path, apply=True)
     await temp_db.execute("UPDATE jobs SET updated_at = ? WHERE id = ?", (int(NOW) - 60, job))
     removed, lines = await _run(temp_db, tmp_path, apply=True)
@@ -136,11 +136,11 @@ async def test_the_flag_stands_in_for_the_backup(
 async def test_history_is_written_as_the_admin_named_when_there_are_several(
     temp_db: Database, library: tuple[str, str], tmp_path: Path
 ) -> None:
-    with pytest.raises(folder_names.Refused, match="admins: none"):
+    with pytest.raises(folder_names.Refused, match="admins are: none"):
         await _run(temp_db, tmp_path)
     first = await create_user(temp_db, Role.ADMIN)
     await create_user(temp_db, Role.ADMIN)
-    with pytest.raises(folder_names.Refused, match="pass --username"):
+    with pytest.raises(folder_names.Refused, match="Add --username"):
         await _run(temp_db, tmp_path)
     with pytest.raises(folder_names.Refused, match="no admin called"):
         await _run(temp_db, tmp_path, username="nobody")

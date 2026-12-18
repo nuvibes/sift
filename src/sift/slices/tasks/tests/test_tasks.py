@@ -220,7 +220,7 @@ async def test_work_held_to_quiet_hours_is_the_work_of_tasks_set_to_them(
 
 
 async def test_a_press_runs_whatever_the_task_is_set_to(queue: JobQueue, temp_db: Database) -> None:
-    """Only when I press it is exactly the case a press exists for; the Scan runs now, marked as a
+    """Only when you press it is exactly the case a press exists for; the Scan runs now, marked as a
     press, and "Run during quiet hours" says when the range opens."""
     values = Settings()
     values.stored[when_key("scan")] = WHEN_PRESS

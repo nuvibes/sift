@@ -11896,6 +11896,34 @@
         "title": "LedgerActorView",
         "type": "object"
       },
+      "LedgerDetail": {
+        "description": "One group under a line's \"Show each\", its things carrying their covers.",
+        "properties": {
+          "entries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LedgerLink"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "words",
+          "entries"
+        ],
+        "title": "LedgerDetail",
+        "type": "object"
+      },
       "LedgerEventView": {
         "description": "One thing that happened, as the feed draws it.",
         "properties": {
@@ -11921,7 +11949,7 @@
           "detail": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/HistoryDetail"
+              "$ref": "#/components/schemas/LedgerDetail"
             },
             "title": "Detail",
             "type": "array"
@@ -12054,6 +12082,119 @@
           "still"
         ],
         "title": "LedgerEventView",
+        "type": "object"
+      },
+      "LedgerLink": {
+        "description": "One thing under a line's \"Show each\", with the cover columns its wall's row carries, read\nfor this viewer, so a chip asks for a picture only where there is one.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
+          },
+          "gone": {
+            "default": false,
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pictured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pictured"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "href",
+          "gone",
+          "pictured",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "art"
+        ],
+        "title": "LedgerLink",
         "type": "object"
       },
       "LedgerPage": {
@@ -21388,6 +21529,11 @@
             "title": "Restricted Here",
             "type": "boolean"
           },
+          "scanning": {
+            "default": false,
+            "title": "Scanning",
+            "type": "boolean"
+          },
           "shared": {
             "default": false,
             "title": "Shared",
@@ -21416,7 +21562,8 @@
           "restricted_here",
           "machine",
           "reachable",
-          "presence"
+          "presence",
+          "scanning"
         ],
         "title": "RootView",
         "type": "object"
@@ -31500,7 +31647,7 @@
     }
   },
   "info": {
-    "description": "Sift is a feature-rich, intelligent media manager that lets you browse, download, watch, and organize your content.",
+    "description": "Sift is a media manager for your photo and video folders. You can browse, download, watch and organize them in one place.",
     "title": "Sift",
     "version": "0.1.0"
   },

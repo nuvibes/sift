@@ -1,6 +1,4 @@
-Profile is where you change your own username, password and PIN, and sign out. To open it, go to [Settings > Profile](/settings/profile).
-
-Come here to change your password or set the PIN that unlocks Hidden. Every User has a Profile, guests included.
+Use Profile to change your username, password and PIN, or to sign out. To open it, go to [Settings > Profile](/settings/profile).
 
 ![The Profile pane in Settings](../../../assets/screens/settings-profile.jpg)
 

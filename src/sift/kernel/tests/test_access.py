@@ -9,6 +9,7 @@ the resolver would agree with the resolver no matter what the resolver did.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -732,6 +733,48 @@ async def test_the_batched_person_read_answers_exactly_what_the_one_at_a_time_fo
         "an ordinary person with nothing under them is still shown to an admin, or the line "
         "above proves nothing"
     )
+
+
+async def test_the_cover_reads_answer_the_rows_and_covers_the_wall_reads_do(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """A chip's cover read answers for exactly the people and tags the wall's by-id read shows this
+    viewer, with the same gated cover, for both viewers: one rule for who is seen, not two."""
+    hidden = await _person(temp_db, "Someone Concealed", hidden_by=actors.admin)
+    # Shown on one file, pictured by another this admin hid: with Hidden locked, the cover is held.
+    seen = await _person(temp_db, "Ada Lovelace")
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.solo, seen)
+    )
+    await temp_db.execute("UPDATE people SET cover_asset_id = ? WHERE id = ?", (world.twin, seen))
+    await hide(temp_db, "asset", world.twin, actors.admin.id)
+    shown_on = await _person(temp_db, "Grace Hopper")
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.solo, shown_on)
+    )
+    await temp_db.execute(
+        "UPDATE people SET cover_asset_id = ? WHERE id = ?", (world.solo, shown_on)
+    )
+    people = [world.person, seen, shown_on, await _person(temp_db, "Zelda Fitzgerald"), hidden]
+    people.append(new_id())
+    tags = [world.tag, new_id()]
+
+    def drawn(found: Mapping[str, Any]) -> dict[str, tuple[Any, ...]]:
+        return {
+            key: (one.cover_asset_id, one.cover_upload_id, one.cover_at_ms, one.cover_frame)
+            for key, one in found.items()
+        }
+
+    for viewer in (actors.admin, actors.guest):
+        walls = drawn(await access.visible_people(viewer, people))
+        assert drawn(await access.people_covers(viewer, people)) == walls
+        assert drawn(await access.tag_covers(viewer, tags)) == drawn(
+            await access.visible_tags(viewer, tags)
+        )
+    covers = await access.people_covers(actors.admin, people)
+    assert hidden not in covers
+    assert covers[shown_on].cover_asset_id == world.solo, "a cover is read, or this proves little"
+    assert covers[seen].cover_asset_id is None, "she is shown, the hidden file is not"
 
 
 async def test_the_batched_person_read_keeps_every_chunk_and_not_just_the_last(

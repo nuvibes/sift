@@ -3,14 +3,24 @@
 
 The registry's strings are declared across the slices and each is right on its own; what drifts is
 the SHAPE, which no single file shows. The rules: a label is at most six words,
-sentence case, and not a sentence; help is at most two sentences and 34 words, with anything longer
-in `disclosure`, which the row folds away; help never talks about the control itself. Second person
-is not checked: most sentences rightly have Sift as their subject.
+sentence case, and not a sentence; help is ONE sentence of 20 words at most that starts with what
+you do, with anything longer in `disclosure`, which the row folds away; help never talks about the
+control itself, and neither says "my". The words, the limits and how each fault counts are
+`row_shape` in `data/vocabulary.json`, which the client's gate reads over the rows a pane draws.
+
+A row's shape is a ratchet per setting while the copy is rewritten: the faults each key has today
+are recorded in `data/settings_copy_baseline.json`, a new fault fails, and a fixed one fails until
+it is recorded, so the record only shrinks:
+
+    python -m tests.gates.test_settings_copy_reads_like_settings_copy --record
 """
 
 from __future__ import annotations
 
+import json
 import re
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -23,20 +33,12 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 #: The most words a label may have.
 LABEL_WORDS = 6
 
-#: Labels allowed past that, each carrying meaning a shorter one would leave to the help: the app
-#: lock's "on LAN", both halves of making people from facial fingerprints, and both step backs.
-LABELS_ALLOWED_LONGER: frozenset[str] = frozenset(
-    {
-        "vault.app_lock_enabled",
-        "faces.people_from_files",
-        "performance.step_back_while_used",
-        "performance.step_back_while_busy",
-    }
-)
+#: Labels allowed past that, by setting (`row_shape.labels_allowed_longer` in the vocabulary, where
+#: `scripts/check_copy.py` reads them too).
+LABELS_ALLOWED_LONGER: dict[str, str] = vocabulary.row_shape()["labels_allowed_longer"]
 
-#: The most a help string may be, in sentences and in words.
-HELP_SENTENCES = 2
-HELP_WORDS = 34
+#: The faults each setting's row has today, which may only shrink.
+BASELINE = Path(__file__).resolve().parent / "data" / "settings_copy_baseline.json"
 
 #: Words capitalised wherever they appear: Sift's own nouns, brands, formats and acronyms
 #: (`proper_names` in `data/vocabulary.json`). Anything else capitalised mid-label is a label to
@@ -159,29 +161,95 @@ def test_a_label_is_not_a_sentence() -> None:
     )
 
 
-def test_help_is_at_most_two_sentences() -> None:
-    long_winded = [
-        f"{key}: {_sentences(text)} sentences: {text[:80]}..."
-        for key, _, text in _drawn()
-        if _sentences(text) > HELP_SENTENCES
+def test_a_label_allowed_longer_is_still_the_registry_s() -> None:
+    """The allowance names the label as drawn, so `check_copy.py` can leave it alone by its words: a
+    label rewritten, or a setting retired, has to be named again or taken off."""
+    drawn = {key: label for key, label, _ in _drawn()}
+    stale = [
+        f"{key}: {label!r}, the registry says {drawn.get(key)!r}"
+        for key, label in LABELS_ALLOWED_LONGER.items()
+        if drawn.get(key) != label
     ]
-    assert not long_winded, (
-        f"A setting's help is at most {HELP_SENTENCES} sentences. Anything past that is reference "
-        "material and belongs in `disclosure`, which the row folds away.\n\n"
-        + "\n".join(f"  {one}" for one in long_winded)
+    assert not stale, "A label allowed longer has changed:\n" + "\n".join(stale)
+
+
+def row_faults_now() -> dict[str, list[str]]:
+    """Each setting's counted row faults (`vocabulary.row_faults`; a suggestion is not counted)."""
+    levels = vocabulary.row_shape()["levels"]
+    found: dict[str, list[str]] = {}
+    for key, label, text in _drawn():
+        faults = vocabulary.row_faults("label", label) + vocabulary.row_faults("help", text)
+        if key in LABELS_ALLOWED_LONGER:
+            faults = [one for one in faults if one != "label_words"]
+        faults = sorted(one for one in faults if levels[one] != "suggestion")
+        if faults:
+            found[key] = faults
+    return found
+
+
+def _recorded() -> dict[str, list[str]]:
+    kept: dict[str, list[str]] = json.loads(BASELINE.read_text(encoding="utf-8"))["faults"]
+    return kept
+
+
+def _changes() -> tuple[list[str], list[str]]:
+    """`(new faults, fixed faults)` against the record."""
+    now, kept = row_faults_now(), _recorded()
+    new = [
+        f"{key}: {fault}"
+        for key, faults in now.items()
+        for fault in faults
+        if faults.count(fault) > kept.get(key, []).count(fault)
+    ]
+    fixed = [
+        f"{key}: {fault}"
+        for key, faults in kept.items()
+        for fault in set(faults)
+        if faults.count(fault) > now.get(key, []).count(fault)
+    ]
+    return sorted(set(new)), sorted(fixed)
+
+
+def test_a_row_keeps_its_shape() -> None:
+    """Help is one sentence of 20 words that starts with what you do; no "my"; no "Enable"."""
+    new, fixed = _changes()
+    assert not new, (
+        "A setting's row has a fault it did not have (row_shape in data/vocabulary.json): help is "
+        "ONE sentence of 20 words at most that starts with what you do; the rest goes in "
+        "`disclosure`.\n\n" + "\n".join(f"  {one}" for one in new)
+    )
+    assert not fixed, (
+        "A row was fixed. Record it, so it stays fixed:\n"
+        "    python -m tests.gates.test_settings_copy_reads_like_settings_copy --record\n\n"
+        + "\n".join(f"  {one}" for one in fixed)
     )
 
 
-def test_help_is_short() -> None:
-    long_winded = [
-        f"{key}: {len(_words(text))} words: {text[:80]}..."
-        for key, _, text in _drawn()
-        if len(_words(text)) > HELP_WORDS
-    ]
-    assert not long_winded, (
-        f"A setting's help is at most {HELP_WORDS} words. Move the rest to `disclosure`.\n\n"
-        + "\n".join(f"  {one}" for one in long_winded)
+def test_the_row_rule_reads_its_examples() -> None:
+    """`row_shape.examples`, which the client's reader proves too, and each pattern's two sentences."""
+    for one in vocabulary.row_shape()["examples"]:
+        assert sorted(vocabulary.row_faults(one["kind"], one["text"])) == sorted(one["faults"]), one
+    for where, pattern, passes in vocabulary.every_pass():
+        assert not pattern.search(passes), where
+
+
+def _record() -> int:
+    new, _ = _changes() if BASELINE.is_file() else ([], [])
+    if new:
+        print(  # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+            "Not recorded: a row has a new fault.\n" + "\n".join(new)
+        )
+        return 1
+    note = (
+        "Each registered setting's row faults (row_shape in vocabulary.json). May only shrink. "
+        "Record with: python -m tests.gates.test_settings_copy_reads_like_settings_copy --record"
     )
+    BASELINE.write_text(
+        json.dumps({"_note": note, "faults": row_faults_now()}, indent=1, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return 0
 
 
 def test_help_says_what_it_does_not_what_it_is() -> None:
@@ -218,6 +286,8 @@ def test_the_checks_can_actually_fail() -> None:
     assert len(_words("Stop when free space drops below")) == 6
     assert len(_words("Stop when free space drops below this much")) == 8
 
+    assert vocabulary.row_faults("help", "One sentence. Two.") == ["help_sentences"]
+    assert vocabulary.row_faults("help", "word " * 21) == ["help_words"]
     assert _sentences("One sentence.") == 1
     assert _sentences("One. Two.") == 2
     assert _sentences("It is about 1.3 GB and is fetched once.") == 1
@@ -294,3 +364,7 @@ def test_the_disclosure_checks_can_actually_fail() -> None:
     assert disclosure_faults(" ".join(["Sift keeps a copy."] * (DISCLOSURE_SENTENCES + 1)))
     assert disclosure_faults("word " * (DISCLOSURE_WORDS + 1) + "end.")
     assert disclosure_faults("Sift keeps a corrected copy and plays that instead.") == []
+
+
+if __name__ == "__main__":
+    sys.exit(_record() if "--record" in sys.argv else 2)

@@ -373,7 +373,7 @@ class PlayerService:
 
         path = self._cache.path_for(key)
         if not await asyncio.to_thread(path.exists):
-            raise SegmentUnavailable(f"segment {index} of {asset.id} could not be produced")
+            raise SegmentUnavailable(f"segment {index} of {asset.id} couldn't be produced")
         # Refused by the cache for its size: served, then deleted.
         return Segment(path=path, cached=False, ephemeral=key not in self._cache)
 
@@ -422,13 +422,13 @@ class PlayerService:
         while True:
             job = await self._queue.get(job_id)
             if job is None:
-                raise SegmentUnavailable("the transcode job disappeared")
+                raise SegmentUnavailable("the transcode task disappeared")
             if job.state is JobState.DONE:
                 return
             if job.state in (JobState.FAILED, JobState.CANCELED):
                 raise SegmentUnavailable(job.error or "the transcode failed")
             if asyncio.get_running_loop().time() > deadline:
-                raise SegmentUnavailable("the transcode did not finish in time")
+                raise SegmentUnavailable("the transcode didn't finish in time")
             await asyncio.sleep(tuning.JOB_POLL_SECONDS)
 
     async def build(self, asset: Asset, source: Path, *, index: int, plan: policy.Plan) -> float:

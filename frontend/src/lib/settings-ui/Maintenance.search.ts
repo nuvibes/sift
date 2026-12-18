@@ -11,11 +11,11 @@ export const COPY = {
 	duplicatesScreen: 'Near duplicates',
 	cleanup: {
 		name: 'Cleanup',
-		help: 'Records and files left behind by things you have already done. Each row says what it would delete before you choose Delete, and every delete is permanent.'
+		help: 'Permanently delete the records and files left behind by things you already did, once you see what each row holds.'
 	},
 	survey: {
 		name: 'Count thumbnails and previews on disk',
-		help: 'Two of the counts below read every thumbnail and preview on disk, so they run only when you choose Count now.',
+		help: 'Fill in two counts below that read every thumbnail and preview on disk, so they run only when you ask.',
 		action: 'Count now',
 		counting: 'Counting',
 		never: 'Not counted yet',
@@ -37,23 +37,26 @@ export const COPY = {
 	deleteWhat: (what: string) => `Delete ${what.toLocaleLowerCase()}`,
 	optimize: {
 		name: 'Optimize the database',
-		help: 'Frees disk space and can speed up search and slow screens. Nothing in your library changes. Rebuilding the search index can leave the database a little larger, and Sift reuses that room as it writes.',
+		help: 'Free disk space and speed up search and slow screens where it can, without changing anything in your library.',
+		more: 'Rebuilding the search index can leave the database a little larger, and Sift reuses that room as it writes.',
 		freed: (bytes: string, now: string) => `Freed ${bytes}. The database is now ${now}.`,
 		nothingFreed: (now: string) => `Nothing freed. The database is now ${now}.`,
 		action: 'Optimize'
 	},
 	rebuild: {
 		name: 'Generate all thumbnails again',
-		help: "Thumbnails are generated once, when a file is imported, so files imported before a size change keep the old ones. Scanning again doesn't fix that; this does.",
+		help: 'Generate every thumbnail again, so files imported before a size change get the new size.',
+		more: "Thumbnails are generated once, when a file is imported, and scanning again doesn't change them.",
 		action: 'Generate',
 		queued: (n: number) => `${counted(n)} queued`,
 		title: 'Generate all thumbnails again?',
 		consequence: (n: number) =>
-			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes. On a large library this takes a long time; you can follow or cancel it in Activity.`
+			`Sift generates the thumbnails for ${filesSaid(n)} again in the background. Nothing is deleted and nothing in your library changes. On a large library this takes a long time, and you can follow or cancel it in Activity.`
 	},
 	restyle: {
 		name: 'Generate all hover previews again',
-		help: 'A change to hover preview length reaches only files imported afterwards. This brings the rest of the library up to date, and each preview keeps playing until its replacement is ready.',
+		help: 'Bring every hover preview up to date after a length change, keeping each playing until its replacement is ready.',
+		more: 'A change to hover preview length reaches only files imported afterwards.',
 		action: 'Generate',
 		generating: 'Generating',
 		upToDate: 'All up to date',
@@ -65,8 +68,9 @@ export const COPY = {
 	files: (n: number) => filesSaid(n),
 	quarantine: {
 		name: 'Quarantined files',
-		help: 'Review quarantined files in Organize, where each decision is recorded and can be undone. Once you choose how many days to keep them, Sift deletes the older ones by itself, once a day during quiet hours.',
-		searchHelp: "How long files Sift couldn't import are kept before Sift deletes them."
+		help: 'Review quarantined files in Organize, where each decision is recorded and you can undo it.',
+		more: 'Once you choose how many days to keep them, Sift deletes the older ones by itself, once a day during quiet hours.',
+		searchHelp: "Choose how long files Sift couldn't import are kept before Sift deletes them."
 	},
 	tidy: {
 		title: (what: string) => `Delete ${what}?`,

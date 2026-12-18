@@ -405,7 +405,7 @@
 
 	<LabelledRow
 		label="Main"
-		help="Headings, numbers and anything set large. Shown above in each pairing's word Sift."
+		help="Headings, numbers and anything set large, shown above in each pairing's word Sift."
 	>
 		<Select
 			label="Main font"

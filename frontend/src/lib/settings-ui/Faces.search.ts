@@ -18,13 +18,13 @@ const RECOGNIZE_FACES = {
 /** Deleting every face and everything learned from them. */
 export const DELETE_FACE_DATA = {
 	name: 'Delete face data',
-	help: "Delete every face Sift found and everything it learned. Your files aren't touched."
+	help: 'Delete every face Sift found and everything it learned from them, leaving your files as they are.'
 };
 
 /** Who Sift can recognize, and the two ways to teach it many people in one go. */
 const PEOPLE_KNOWN = {
 	name: 'People Sift can recognize',
-	help: "Everyone with confirmed faces or starter pictures, so you can check before adding someone. A person with neither isn't listed yet."
+	help: 'See everyone with confirmed faces or starter pictures, so you can check before adding someone.'
 };
 
 /* What the table's Confirmed faces column counts, folded under the table: the three facts that
@@ -35,7 +35,7 @@ const CONFIRMED_FACES =
 /* The official word for what Sift learns from a face. */
 const FACIAL_FINGERPRINTS = {
 	name: 'Facial fingerprints',
-	help: 'What Sift learned from the faces of the people it can recognize. They move between Sift libraries as one file, without any of your files.'
+	help: 'Move what Sift learned about the faces of people it can recognize to another Sift library, without your files.'
 };
 
 /* The group is named for what it makes; its one row is the folder import, the address kept. */
@@ -47,7 +47,7 @@ const CREATING_FINGERPRINTS = {
 /* Held entries no face in the library matches yet: who, how many faces, and from which file. */
 const WAITING_FOR_A_FACE = {
 	name: 'Waiting for a matching face',
-	help: 'People from a facial fingerprints file or a folder that no face in your library matches yet. Create a person for any of these people now, or remove one.'
+	help: 'Create or remove people from a facial fingerprints file or folder who match no face in your library yet.'
 };
 
 /** The words the pane writes itself, in one place: the status line, the two pages one level in,
@@ -69,19 +69,19 @@ export const COPY = {
 	},
 	more: {
 		label: 'More settings',
-		help: 'The device and models, the lowest face quality, the longest time on one file, and grouping or scanning everything again.',
+		help: 'Choose the device, models, lowest face quality and longest time on one file, or group or scan everything again.',
 		action: 'Edit'
 	},
 	models: {
 		label: 'Models',
-		help: "Sift doesn't include the models. It downloads them once from their publisher, or you can copy the files to this device yourself.",
+		help: 'Download the models once from their publisher, or copy the files to this device yourself.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
-		againHelp: 'The models are on this device. Download them again only if a file is damaged.',
+		againHelp: 'Download the models again only if a file is damaged.',
 		/* Said when a search or a link lands on a row drawn only once the models are here: the
 		   press that brings them is rung in its place. */
 		notReady: (row: string) =>
@@ -103,7 +103,7 @@ export const COPY = {
 	},
 	forget: {
 		label: 'Face data',
-		help: 'Deletes every face Sift found and everything it learned from them, and never touches your files.'
+		help: DELETE_FACE_DATA.help
 	},
 	lists: {
 		people: PEOPLE_KNOWN,
@@ -134,13 +134,14 @@ export const COPY = {
 				? "Kept local, so they aren't exported"
 				: "Kept out of swaps, so they aren't exported",
 		/* One row: choosing the file is the press, as with any import. */
-		import: 'Add people Sift can recognize from a facial fingerprints file to your library',
+		import: 'Import a facial fingerprints file',
 		importHelp:
-			'Choose a file another Sift library exported. Sift can then recognize the people in it here, and nothing is added to your library. Importing the same file twice adds nothing the second time.',
+			'Choose a file another Sift library exported, and Sift recognizes its people here without adding anything to your library.',
+		importMore: 'Importing the same file twice adds nothing the second time.',
 		importAction: 'Import file',
 		export: "Export your library's facial fingerprints",
 		exportHelp:
-			'Saves what Sift learned about the faces of everyone it can recognize as one file, to import into another Sift library. None of your files go in it.',
+			'Save what Sift learned about everyone it can recognize as one file for another Sift library, without your files.',
 		exportAction: 'Export',
 		/* The row's press sends everyone; this opens the sheet that chooses, either way round. */
 		choose: 'Choose people',
@@ -161,7 +162,9 @@ export const COPY = {
 			going === 1 ? 'Export 1 person' : `Export ${going.toLocaleString()} people`,
 		pictures: 'Include their face pictures',
 		picturesHelp:
-			"Facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. With the pictures in the file, the other library measures the faces again with its own model, so the file works anywhere. Without them, no picture of a real face leaves this device.",
+			'Let a Sift with a different face model use the file, by measuring the faces again from the pictures.',
+		picturesMore:
+			"Facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. Without the pictures, no picture of a real face leaves this device.",
 		/** The saved file's name: the library's, what it holds, and the day it was made. */
 		fileName: (library: string, day: string) => `${library} facial fingerprints ${day}.zip`,
 		notOne: "That file isn't a file of facial fingerprints.",
@@ -176,7 +179,9 @@ export const COPY = {
 		/* One row: choosing the folder is the press. */
 		import: 'Import a structured folder to create facial fingerprints',
 		importHelp:
-			'Choose a folder that holds one subfolder of photos for each person, named after them. Sift keeps the face it learns from each photo and never adds the photo to your library. Importing the same folder twice adds nothing the second time.',
+			'Choose a folder holding a subfolder of photos named after each person, without adding the photos to your library.',
+		importMore:
+			'Sift keeps the face it learns from each photo. Importing the same folder twice adds nothing the second time.',
 		importAction: 'Import folder',
 		busy: 'Importing\u2026'
 	},
@@ -210,7 +215,7 @@ export const COPY = {
 	},
 	regroup: {
 		label: 'Group faces again',
-		help: "Regroups every unnamed face using the settings on this page. Discarded groups stay discarded, and named faces don't change.",
+		help: 'Regroup every unnamed face with the settings on this page, keeping named faces and discarded groups as they are.',
 		action: 'Run now',
 		busy: 'Running\u2026',
 		started: 'Grouping faces again. The new groups appear in Organize shortly.',
@@ -219,7 +224,7 @@ export const COPY = {
 	starters: {
 		label: (people: number) =>
 			`Use stash-box pictures as starters for ${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}`,
-		help: 'For People linked to a stash-box who have no confirmed faces. Sift keeps up to five of their stash-box pictures that each show one clear face.',
+		help: 'Keep up to five stash-box pictures of one clear face for People linked to a stash-box with no confirmed faces.',
 		/* Folded under More about this: how the starters behave once they are there. */
 		more: "Sift checks each picture the way it checks an imported folder. A face that looks like the person waits under Needs your input, because Sift never names a face from a starter without you. Sift stops using the starters once you confirm one of the person's faces, or answer No about one.",
 		none: 'Everyone linked to a stash-box already has confirmed faces or starter pictures.',
@@ -235,7 +240,8 @@ export const COPY = {
 	timeLeft: sayLeft,
 	rescan: {
 		label: 'Identify all files again',
-		help: 'Looks for faces in every file again, whatever settings it was identified with. Use it when the results look wrong, not just out of date. It takes as long as the first time.',
+		help: 'Look for faces in every file again when the results look wrong, not just out of date.',
+		more: 'Every file is identified again, whatever settings it was identified with, and it takes as long as the first time.',
 		action: 'Identify'
 	}
 } as const;

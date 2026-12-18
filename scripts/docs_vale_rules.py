@@ -4,7 +4,9 @@
 The screen's words live in one file, `tests/gates/data/vocabulary.json`, and the docs read the same
 words through this module, so a word retired on the screen is retired in the docs in the same
 commit. `docs_generate.py` writes ScreenWords.yml (matched ignoring case), ScreenWordsCase.yml
-(matched as written) and Headings.yml (sentence case, Sift's names the exceptions).
+(matched as written) and Headings.yml (sentence case, Sift's names the exceptions), and one file
+per copy rule (`copy_rules`: You.yml, Fluff.yml, MachineNames.yml ...), which `check_copy.py`
+reads over every page and over the client's and the server's copy.
 """
 
 from __future__ import annotations
@@ -29,9 +31,6 @@ PATTERN_LISTS = {
     "typography": "instead",
     "lower_case_names": "instead",
 }
-#: The screen names the computer Sift runs on "this device"; the docs speak to the reader about it
-#: (SecondPerson.yml), so a vocabulary entry that offers the screen's word offers the docs' instead.
-DOCS_INSTEAD = {"this device": "your computer, or the computer Sift runs on"}
 BRANDS = {"Settings", "Sift", "Windows", "macOS", "Linux", "Discord", "GitHub", "Docker", "API"}
 
 
@@ -45,15 +44,6 @@ def _compiles(pattern: str) -> bool:
     except re.error:
         return False
     return True
-
-
-def _docs(instead: str) -> str:
-    """The word offered, as the docs say it; a screen label that holds it ("Benchmarking this
-    device") is quoted, and stays."""
-    for screen, docs in DOCS_INSTEAD.items():
-        if instead.startswith(screen):
-            return docs + instead[len(screen) :]
-    return instead
 
 
 def swaps(vocab: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
@@ -74,7 +64,7 @@ def swaps(vocab: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
         scope = entry.get("scope")
         if (scope is None or "docs/" in scope) and _compiles(entry["pattern"]):
             loose[entry["pattern"]] = entry["instead"]
-    return {k: _docs(v) for k, v in loose.items()}, {k: _docs(v) for k, v in exact.items()}
+    return loose, exact
 
 
 def _substitution(table: dict[str, str], ignorecase: bool) -> str:
@@ -110,11 +100,42 @@ def _headings(vocab: dict[str, Any]) -> str:
     return "".join(lines)
 
 
+def copy_rule(vocab: dict[str, Any], name: str) -> str:
+    """One copy rule (`copy_rules` in the vocabulary) as an existence rule. A case-blind entry is
+    wrapped in `(?i:...)`, so one rule holds entries of both kinds, as both readers compile them."""
+    meta = vocab["copy_rules"][name]
+    lines = [
+        HEADER,
+        "extends: existence\n",
+        f"message: {_yaml(meta['message'])}\n",
+        f"level: {meta['level']}\n",
+        "ignorecase: false\n",
+        "nonword: true\n",
+    ]
+    # A scope leaves part of a page unread: `~strong` leaves a bold term, so a list item that names
+    # a control in bold and says what it does after a colon is the docs' own shape, not an aside.
+    if "scope" in meta:
+        lines.append(f"scope: {meta['scope']}\n")
+    lines.append("tokens:\n")
+    for entry in vocab[name]:
+        token = entry["pattern"] if entry.get("case") else f"(?i:{entry['pattern']})"
+        lines.append(f"  - {_yaml(token)}\n")
+    return "".join(lines)
+
+
+def copy_checks(vocab: dict[str, Any]) -> dict[str, str]:
+    """Each copy rule's check as Vale names it (`Sift.Fluff`), and its level."""
+    return {f"Sift.{meta['vale']}": meta["level"] for meta in vocab["copy_rules"].values()}
+
+
 def files(vocabulary: Path, styles: Path) -> dict[Path, str]:
     vocab = json.loads(vocabulary.read_text(encoding="utf-8"))
     loose, exact = swaps(vocab)
-    return {
+    made = {
         styles / "ScreenWords.yml": _substitution(loose, True),
         styles / "ScreenWordsCase.yml": _substitution(exact, False),
         styles / "Headings.yml": _headings(vocab),
     }
+    for name, meta in vocab["copy_rules"].items():
+        made[styles / f"{meta['vale']}.yml"] = copy_rule(vocab, name)
+    return made

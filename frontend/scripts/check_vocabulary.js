@@ -33,6 +33,11 @@
  *   capital after its first word that is not a name (`notSentenceCase`, the Python settings gate's
  *   rule over the one list of names). One count per label, however many of its words are
  *   capitalised.
+ * - `row_errors`, `row_warnings`: a settings row's label or help that a pane under `settings-ui`
+ *   draws itself, held to `row_shape` (a label six words and no closing stop, help ONE sentence of
+ *   20 words that opens with what you do), the rule the Python settings gate holds over the
+ *   registry. `rowFaults` in `lib/vocabulary.js`; each fault's level is `row_shape.levels`, and a
+ *   suggestion is not counted.
  * - `raw_count`: a number written before the word it counts without `counted()` grouping it
  *   (`rawCounts`): `${n} files`, `{row.count} files`, "4000 files". Read off the source rather than
  *   the copy, because the copy reader turns a substitution into a gap. Held at zero (`HELD`).
@@ -69,12 +74,20 @@ import {
 	HELD_AT_ZERO,
 	isBusyLabel,
 	labelShaped,
+	loadVocabulary,
 	notSentenceCase,
 	offences,
 	rawCounts,
+	rowFaults,
+	rowKind,
 	startsWithAVerb,
 	verbInstead
 } from './lib/vocabulary.js';
+
+/** How each fault of a settings row counts: `row_shape.levels`. A suggestion is never counted. */
+const ROW_LEVELS = /** @type {Record<string, string>} */ (
+	/** @type {any} */ (loadVocabulary()).row_shape.levels
+);
 
 const GATE = 'vocabulary';
 
@@ -98,7 +111,13 @@ const GATE = 'vocabulary';
  * cannot write one down. It is still counted with the others (`COUNTED`). This is the one reader
  * of the client's copy for it; the Python gate reads the server's copy only.
  */
-const ALL_CHECKS = [...CHECKS.filter((check) => check !== 'wrong_words'), 'verbs', 'title_case'];
+const ALL_CHECKS = [
+	...CHECKS.filter((check) => check !== 'wrong_words'),
+	'verbs',
+	'title_case',
+	'row_errors',
+	'row_warnings'
+];
 /**
  * Every check held at ZERO: the word lists `lib/vocabulary.js` holds there, and `raw_count`, which
  * starts held rather than recorded: a ratchet would let `--record` write a regression down.
@@ -212,6 +231,21 @@ export async function readTree() {
 					line: one.line,
 					found,
 					instead: verbInstead(one.text),
+					text: one.text
+				});
+			}
+			const row = rowKind(file, one.kind, one.control);
+			for (const fault of row ? rowFaults(row, one.text) : []) {
+				const level = ROW_LEVELS[fault];
+				if (level === 'suggestion') continue;
+				const check = level === 'error' ? 'row_errors' : 'row_warnings';
+				counts[check][file] = (counts[check][file] ?? 0) + 1;
+				where.push({
+					check,
+					file,
+					line: one.line,
+					found: fault,
+					instead: `a settings ${row} as row_shape in vocabulary.json says`,
 					text: one.text
 				});
 			}

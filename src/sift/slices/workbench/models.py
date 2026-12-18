@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.cover_frame import CoverFrame
 from sift.kernel.wire import HistoryDetail, HistoryLink, HistoryPiece, Wire
 
 
@@ -153,6 +154,27 @@ class LedgerThingView(Wire):
     gone: bool = False
 
 
+class LedgerLink(HistoryLink):
+    """One thing under a line's "Show each", with the cover columns its wall's row carries, read
+    for this viewer, so a chip asks for a picture only where there is one."""
+
+    #: Whether it has a picture to ask for; null where its cover was not read (a kind whose
+    #: picture is not only its cover, such as a Site's shipped logo), so the chip asks as before.
+    pictured: bool | None = None
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    #: The reader's token for the picture, as every wall's row carries it.
+    art: str | None = None
+
+
+class LedgerDetail(HistoryDetail):
+    """One group under a line's "Show each", its things carrying their covers."""
+
+    entries: list[LedgerLink] = Field(default=[])  # type: ignore[assignment]
+
+
 class LedgerReceiptView(Wire):
     """The queue an event was decided on, where it was a decision at all."""
 
@@ -186,7 +208,7 @@ class LedgerEventView(Wire):
     receipt: LedgerReceiptView | None = None
     #: Built on the server by `sentences.feed_line`: a second copy of these words would drift.
     pieces: list[HistoryPiece] = Field(default=[])
-    detail: list[HistoryDetail] = Field(default=[])
+    detail: list[LedgerDetail] = Field(default=[])
     more: str = Field(
         default="",
         description=(

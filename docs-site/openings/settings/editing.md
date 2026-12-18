@@ -1,6 +1,4 @@
-Editing is where you choose the format of a GIF you make and the sizes Sift compresses a file to. To open it, go to [Settings > Editing](/settings/editing).
-
-Come here to change the size a compression preset aims for. Each preset starts at one of Discord's upload limits, and you can change it.
+Use Editing to choose the format of a GIF you make and the sizes **Compress** aims for. To open it, go to [Settings > Editing](/settings/editing).
 
 ![The Editing pane in Settings](../../../assets/screens/settings-editing.jpg)
 

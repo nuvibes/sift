@@ -117,8 +117,8 @@ KINDS: tuple[FailureKind, ...] = (
     ),
     _kind(
         "waiting-for-space",
-        r"waiting for space:",
-        "It's waiting for space: the disk is full. Free some space and it carries on.",
+        r"waiting for space\b",
+        "It's waiting for space, because the disk is full. Free some space and it continues.",
     ),
     _kind(
         "database-busy",
@@ -153,7 +153,7 @@ KINDS: tuple[FailureKind, ...] = (
     ),
     _kind(
         "never-started",
-        r"it couldn't start: a file it needs",
+        r"it couldn't start(?::|,? because) a file it needs",
         "A tool Sift runs couldn't start, because a file it needs was in use or missing. Run it "
         "again; if it keeps happening, another program may be holding Sift's files.",
     ),

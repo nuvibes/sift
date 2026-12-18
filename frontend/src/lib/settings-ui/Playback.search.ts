@@ -13,19 +13,22 @@ export const COPY = {
 	   choice, because it adds a file to the library; the three the player keeps are set by using it. */
 	folderIsAdmins: 'Only an admin chooses a library folder for screenshots. Yours are downloaded.',
 	onThePlayer: (label: string) =>
-		`\u201c${label}\u201d is set on the player itself: it remembers what you last chose while watching.`,
+		`Set \u201c${label}\u201d on the player itself, which remembers what you last chose while watching.`,
 	leaveToMini: {
 		name: 'Keep playing when you leave the popout',
-		help: 'When on, following a link out of the popout keeps the video playing in the mini player. When off, it stops, as closing the popout does. Pressing Escape or clicking outside the popout always stops it.'
+		help: 'Keep the video playing in the mini player when you follow a link out of the popout.',
+		more: 'Otherwise it stops, as closing the popout does. Pressing Escape or clicking outside the popout always stops it.'
 	},
 	/* The phone as a remote. A fact about THIS browser, remembered in it, so it is not a registry
 	   setting: the same person may want the laptop on the sofa driven and the desk's tab left alone. */
 	remote: 'Remote',
 	thisBrowser: {
 		name: 'Let your phone control this browser',
-		help: 'When on, a video or Theater wall open in this browser shows up on the Remote tab of a phone signed in as you. The phone can pause it, play the next file and change the volume. This browser remembers the choice; other browsers keep their own.',
+		help: 'Let a phone signed in as you pause, play the next file and set the volume in this browser.',
+		more: "A video or Theater wall open in this browser shows up on the phone's Remote tab. This browser remembers the choice, and other browsers keep their own.",
 		helpApp:
-			"Sift's app always shows up on the Remote tab of a phone signed in as you. The phone can pause what it plays, play the next file and change the volume."
+			"A phone signed in as you can always pause, play the next file and set the volume in Sift's app.",
+		moreApp: "Sift's app always shows up on the phone's Remote tab."
 	}
 } as const;
 

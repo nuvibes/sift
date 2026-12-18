@@ -1,6 +1,4 @@
-Downloads is where you choose how Sift downloads from a link: the quality, the limits, where files land and what they're named. To open it, go to [Settings > Downloads](/settings/downloads).
-
-Come here to set a download folder, a name template or a size limit. Sift downloads videos with yt-dlp and galleries of photos with gallery-dl.
+Use Downloads to set the quality, the size limits, the folder and the file names of what Sift downloads from a link. To open it, go to [Settings > Downloads](/settings/downloads).
 
 ![The Downloads pane in Settings](../../../assets/screens/settings-downloads.jpg)
 
@@ -27,11 +25,11 @@ The pane draws these groups, in this order:
 Choose one of these to add it to the name:
 
 - `{site}`: the Site it came from.
-- `{creator}`: whoever posted it, where the Site says.
+- `{creator}`: whoever posted it, if the Site names them.
 - `{name}`: the name the file already had, which is usually the Site's own title for it.
 - `{date}`: the date it was downloaded.
 - `{time}`: the time it was downloaded.
 - `{id}`: the post's own ID on the Site.
 - `{n}`: which file of the post it is, as 1, 2, 3.
 - `{title}`: the post's title or caption, where the Site has one.
-- `{posted}`: the date it was posted, where the Site says.
+- `{posted}`: the date it was posted, if the Site gives one.

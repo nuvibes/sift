@@ -6,11 +6,13 @@ import type { Searchable } from './search';
 /** The switch, by the words on the pane and in a search result alike. */
 export const NETWORK_SHARING = {
 	heading: 'Network sharing',
-	lede: 'Sift normally opens only on this device. Turn this on to open it from other devices on your home network too.',
-	name: 'Share this library on my network',
+	lede: 'Open Sift from other devices on your home network, not only on this device.',
+	name: 'Share this library on your network',
 	help: 'Let other devices on your network open Sift.',
 	rowHelp:
-		"Anyone on your network can then reach the sign-in screen. They still need a username and password to sign in. Connections on your home network aren't encrypted. For an encrypted connection, reach this device through a VPN into your home network.",
+		'Let anyone on your network reach the sign-in screen, where they still need a username and password.',
+	rowMore:
+		"Connections on your home network aren't encrypted. For an encrypted connection, reach this device through a VPN into your home network.",
 	/* What a person sees when it goes on, said before they press it. */
 	prompts:
 		'Turning this on restarts Sift, which takes a few seconds. Windows then keeps other devices out until you allow them. Sift offers to ask Windows for you, and Windows shows its own prompt asking for your permission. Sift opens only its own port, and only on private networks.'

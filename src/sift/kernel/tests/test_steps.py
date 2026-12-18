@@ -320,7 +320,7 @@ def test_a_worker_that_cannot_start_frees_its_place(monkeypatch: pytest.MonkeyPa
         raise OSError("not here")
 
     monkeypatch.setattr(subprocess, "Popen", no_process)
-    with pytest.raises(DeviceUnavailable, match="could not be started"):
+    with pytest.raises(DeviceUnavailable, match="couldn't be started"):
         steps.start_worker()
 
 
@@ -329,7 +329,7 @@ def test_a_worker_that_answers_its_hello_wrongly_is_ended(
     monkeypatch: pytest.MonkeyPatch, said: Any
 ) -> None:
     monkeypatch.setattr(steps._Worker, "ask", lambda self, frame, timeout: said)
-    with pytest.raises(DeviceUnavailable, match="could not start"):
+    with pytest.raises(DeviceUnavailable, match="couldn't start"):
         steps.start_worker()
 
 
@@ -338,7 +338,7 @@ def test_a_worker_that_never_says_hello_is_ended(monkeypatch: pytest.MonkeyPatch
         raise TimeoutError
 
     monkeypatch.setattr(steps._Worker, "ask", silent)
-    with pytest.raises(DeviceUnavailable, match="did not answer"):
+    with pytest.raises(DeviceUnavailable, match="didn't answer"):
         steps.start_worker()
 
 

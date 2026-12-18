@@ -810,9 +810,9 @@ describe('a pass whose work cannot run', () => {
 	});
 
 	it('says the night window in the server sentence and still prices the work', () => {
-		const [identify] = passes(held({ identify: { reason: "Waiting for tonight's window." } }));
+		const [identify] = passes(held({ identify: { reason: 'Waiting for quiet hours.' } }));
 
-		expect(identify.now).toBe("Waiting for tonight's window");
+		expect(identify.now).toBe('Waiting for quiet hours');
 		expect(identify.tone).toBe('warn');
 		// The estimate is still worth reading: it is what somebody deciding to wait needs.
 		expect(identify.when).toBe('About 18 to 27 hours');

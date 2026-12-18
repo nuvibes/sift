@@ -129,8 +129,8 @@ export function includesSitesWithin(count: number): string | null {
  * in force lost to a restrict. */
 export function beatenBy(source: GrantSource): string {
 	return source.effect === 'share'
-		? 'Not in force: a restrict beats any share'
-		: "Not in force: they reach it through files this doesn't cover";
+		? 'Not in force, because a restrict beats any share'
+		: "Not in force, because they reach it through files this doesn't cover";
 }
 
 /** One thing YOU have hidden that is concealing this, and where you did it. */
@@ -206,8 +206,8 @@ export function reachLabel(line: ReachThrough, subject: ShareableType = 'item'):
 /** Why a line is not the one that decided, said the way the sharing panel says it. */
 export function reachBeatenBy(line: ReachThrough): string {
 	return line.how === 'restricted'
-		? "Not in force: they reach it through files this doesn't cover"
-		: 'Not in force: a restrict beats any share';
+		? "Not in force, because they reach it through files this doesn't cover"
+		: 'Not in force, because a restrict beats any share';
 }
 
 /** Narrowest first, so the lines under a name read downwards as the resolver reads them. */

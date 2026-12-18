@@ -35,12 +35,11 @@ register_schedule(
         set_in="updates",
         records_runs=False,
         shown=False,
-        # Updates and Info draws this When as one switch: the schedule, or Only when I press it.
+        # Updates and Info draws this When as one switch: the schedule, or Only when you press it.
         whens=(WHEN_WORK, WHEN_PRESS),
         when_label="Check for new versions automatically",
         when_help=(
-            "You hear about a new version within a few hours. When it's off, Sift checks only "
-            "when you press Check now."
+            "Hear about a new version within a few hours, or check only when you press Check now."
         ),
     )
 )
@@ -54,7 +53,7 @@ register_setting(
     default="",
     section="Updates",
     label="Hidden update notice",
-    help=("The version whose notice you hid. Clearing it brings the notice back."),
+    help="Clear the version whose notice you hid to bring the notice back.",
 )
 
 __all__ = [

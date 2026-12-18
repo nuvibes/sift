@@ -37,6 +37,7 @@ from sift.kernel.jobs.families import (
     own_estimate,
 )
 from sift.kernel.jobs.families import Chore as HousekeepingChore
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
 from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
@@ -57,9 +58,9 @@ from sift.slices.media_jobs.router_controls import (
 
 #: What a pass that is not running says, in one sentence each: only the server can tell them apart.
 NOTHING_WAITING = "Nothing waiting"
-WAITING_FOR_WINDOW = "Waiting for tonight's window."
+WAITING_FOR_WINDOW = "Waiting for quiet hours."
 #: With the hour the window opens, where the family declared it (`Switchboard.declare_window`).
-WAITING_FOR_WINDOW_AT = "Waiting for tonight's window, which opens at {opens}."
+WAITING_FOR_WINDOW_AT = "Waiting for quiet hours, which begin at {opens}."
 #: A family whose every unfinished job waits for quiet hours; their hour is drawn at the top of Tasks.
 WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
 PAUSED_FOR_THE_BENCHMARK = "Paused while Sift benchmarks this device."
@@ -379,7 +380,7 @@ async def _family(
         carried=carried_outstanding.get(family, 0),
         states=reads.states,
     )
-    paused, parts = paused_parts(reads.pool, types, parts)
+    paused, parts = _paused(reads, family, types, parts, outstanding)
     row = FamilyOfWork(
         label=FAMILY_LABELS[family],
         types=sorted(types),
@@ -421,6 +422,41 @@ async def _family(
         # Its total is the pages walked so far, not its folders' files: no time to say yet.
         row = row.model_copy(update=_CALCULATING)
     return row, by_presses_alone, standing
+
+
+def _paused(
+    reads: _Reads, family: Family, types: Sequence[str], parts: list[PartOfWork], outstanding: int
+) -> tuple[bool, list[PartOfWork]]:
+    """Whether the pass is paused, and its parts marked: by its own Pause, or by its sub-tasks and
+    its carrier paused one by one, which hold it as surely."""
+    paused, parts = paused_parts(reads.pool, types, parts)
+    free, own_hold = _free_tasks(reads, family, types)
+    return paused or (outstanding > 0 and free == 0 and own_hold), parts
+
+
+def _free_tasks(reads: _Reads, family: Family, types: Sequence[str]) -> tuple[int, bool]:
+    """The pass's tasks queued or running that no pause holds, and whether what holds the rest is
+    its own: its types, or a carrier of its own family. A carrier's tasks count while any carrier
+    with tasks is free."""
+    pause = Pause() if reads.pool is None else reads.pool.holding.pause
+    free = sum(
+        kind.outstanding
+        for one in types
+        if one not in reads.carriers
+        and (kind := reads.work.get(one)) is not None
+        and not pause.holds(one)
+    )
+    bringing = [
+        one
+        for one in sorted(reads.carriers)
+        if (kind := reads.work.get(one)) is not None and kind.outstanding > 0
+    ]
+    carried = reads.carried[1].get(family, 0)
+    if carried and (not bringing or not all(pause.holds(one) for one in bringing)):
+        free += carried
+    families = registered_families()
+    own = not carried or all(families.get(one) is family for one in bringing)
+    return free, own
 
 
 def _for_task(files: int, *, more: bool) -> str | None:

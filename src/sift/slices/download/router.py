@@ -373,7 +373,7 @@ async def submit_links(
         except Exception as refusal:  # one link's failure is one link's failure
             # Anything else would answer 500 and say nothing about the links already queued.
             log.warning("downloads.paste_refused", error=str(refusal))
-            refused.append(RefusedLink(url=url[:200], reason="That link could not be queued."))
+            refused.append(RefusedLink(url=url[:200], reason="That link couldn't be queued."))
             continue
         queued += 1
     return PastedLinks(queued=queued, refused=refused, duplicates=duplicates, left_over=left_over)
@@ -383,7 +383,7 @@ def _not_an_address(url: str) -> str | None:
     """Why this line cannot be a download, or None; the far end is the job's question."""
     parts = urlsplit(url)
     if parts.scheme.lower() not in SAFE_SCHEMES:
-        return "Only http and https links can be downloaded."
+        return "Sift downloads only http and https links."
     if not parts.netloc:
         return "That line has no website in it."
     return None
@@ -766,9 +766,9 @@ async def set_route(
 ) -> None:
     """Point a Site, or everything, at a way out; both the scope and the tunnel must exist."""
     if scope != DEFAULT_SCOPE and not any(record.key == scope for record in SITES):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no site by that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no Site by that name.")
     if body.route != DIRECT and not any(view.id == body.route for view in await store.list()):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no tunnel by that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no tunnel by that name.")
     await store.set_route(scope, body.route)
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
@@ -848,6 +848,6 @@ async def creator_art(
     else:
         known = await store.for_creator(username)
     if known is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no picture for that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no picture for that name.")
     # Always the cover door's own JPEG, never a file a Site sent.
     return FileResponse(known.path, media_type="image/jpeg")

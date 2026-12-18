@@ -648,8 +648,8 @@ def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_wh
     assert answer.json() == {
         "changed": 0,
         "skipped": 1,
-        "reason": "Sift could not find the file.",
-        "reason_many": "Sift could not find the files.",
+        "reason": "Sift couldn't find the file.",
+        "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
     }
     assert item_ids(client, collection_id) == []

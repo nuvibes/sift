@@ -5,7 +5,7 @@ Features declare at import; the settings feature stores values and draws the scr
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -88,6 +88,8 @@ class Setting:
     choices: tuple[Any, ...] | None = None
     #: What each option is called on screen, beside the values so the two never drift.
     choice_labels: tuple[str, ...] | None = None
+    #: A second line under each option in the menu, in the same order, None where it needs none.
+    choice_notes: tuple[str | None, ...] | None = None
     #: Inclusive bounds, so the screen can constrain input.
     minimum: int | None = None
     maximum: int | None = None
@@ -119,6 +121,8 @@ class Setting:
             meta["choices"] = list(self.choices)
         if self.choice_labels is not None:
             meta["choice_labels"] = list(self.choice_labels)
+        if self.choice_notes is not None:
+            meta["choice_notes"] = list(self.choice_notes)
         if self.minimum is not None:
             meta["minimum"] = self.minimum
         if self.maximum is not None:
@@ -216,7 +220,33 @@ def _check_choices(
         if any(not one.strip() for one in choice_labels):
             raise SettingError(f"setting {key!r} has a choice with a blank name")
     elif choice_labels is not None:
-        raise SettingError(f"setting {key!r} names choices it does not have")
+        raise SettingError(f"Setting {key!r} names choices it doesn't have.")
+
+
+def _aligned_notes(
+    key: str, choices: Sequence[Any] | None, choice_notes: Mapping[Any, str] | None
+) -> tuple[str | None, ...] | None:
+    """The notes in the order of the choices; a note for a choice the setting lacks is refused."""
+    if choice_notes is None:
+        return None
+    if choices is None:
+        raise SettingError(f"Setting {key!r} explains choices it doesn't have.")
+    declared = tuple(choices)
+    aligned: list[str | None] = [None] * len(declared)
+    for named, note in choice_notes.items():
+        # Type-strict, as the validator is: `1` and `True` are different answers.
+        at = next(
+            (i for i, one in enumerate(declared) if type(named) is type(one) and named == one),
+            None,
+        )
+        if at is None:
+            raise SettingError(
+                f"Setting {key!r} explains {named!r}, which isn't one of its choices."
+            )
+        if not note.strip():
+            raise SettingError(f"Setting {key!r} has a blank note for {named!r}.")
+        aligned[at] = note
+    return tuple(aligned)
 
 
 def register_setting(
@@ -230,6 +260,7 @@ def register_setting(
     disclosure: str | None = None,
     choices: Sequence[Any] | None = None,
     choice_labels: Sequence[str] | None = None,
+    choice_notes: Mapping[Any, str] | None = None,
     minimum: int | None = None,
     maximum: int | None = None,
     unit: str | None = None,
@@ -242,16 +273,7 @@ def register_setting(
     names_a_tunnel: bool = False,
 ) -> None:
     """Declare a preference, once, at import, by the feature that owns it."""
-    if key in _REGISTRY:
-        raise SettingError(f"setting {key!r} is registered twice")
-    if key in _RETIRED:
-        raise SettingError(
-            f"setting {key!r} was retired into {', '.join(_RETIRED[key].into)} and cannot be "
-            "declared again"
-        )
-    if key in _REMOVED:
-        raise SettingError(f"setting {key!r} was removed and cannot be declared again")
-
+    _check_unclaimed(key)
     try:
         resolved_scope = Scope(scope)
     except ValueError as exc:
@@ -261,7 +283,7 @@ def register_setting(
 
     if section not in SECTIONS:
         raise SettingError(
-            f"setting {key!r} names section {section!r}, which is not one of: {', '.join(SECTIONS)}"
+            f"Setting {key!r} names section {section!r}, which isn't one of {', '.join(SECTIONS)}."
         )
     if not label.strip():
         raise SettingError(f"setting {key!r} needs a label")
@@ -269,6 +291,7 @@ def register_setting(
         raise SettingError(f"setting {key!r} needs help text")
 
     _check_choices(key, choices, choice_labels)
+    notes = _aligned_notes(key, choices, choice_notes)
     validate = validator or _build_validator(default, choices, minimum, maximum)
 
     # A default its own validator rejects would surface only on a reset, so it is caught now.
@@ -289,6 +312,7 @@ def register_setting(
         disclosure=disclosure,
         choices=tuple(choices) if choices is not None else None,
         choice_labels=tuple(choice_labels) if choice_labels is not None else None,
+        choice_notes=notes,
         minimum=minimum,
         maximum=maximum,
         unit=unit,
@@ -298,6 +322,19 @@ def register_setting(
         default_since=_a_release(key, default_since),
         names_a_tunnel=names_a_tunnel,
     )
+
+
+def _check_unclaimed(key: str) -> None:
+    """Refuse a key already registered, or retired or removed, so it can't be declared again."""
+    if key in _REGISTRY:
+        raise SettingError(f"setting {key!r} is registered twice")
+    if key in _RETIRED:
+        raise SettingError(
+            f"Setting {key!r} was retired into {', '.join(_RETIRED[key].into)} and can't be "
+            "declared again."
+        )
+    if key in _REMOVED:
+        raise SettingError(f"Setting {key!r} was removed and can't be declared again.")
 
 
 def _a_release(key: str, since: str | None) -> str | None:
@@ -352,7 +389,7 @@ def retire_setting(
     """Say that `key` is answered by `into` now; refused if still registered or retired twice."""
     targets = tuple(into)
     if key in _REGISTRY:
-        raise SettingError(f"setting {key!r} is still registered and cannot be retired")
+        raise SettingError(f"Setting {key!r} is still registered and can't be retired.")
     if key in _RETIRED:
         raise SettingError(f"setting {key!r} is retired twice")
     if not targets:
@@ -398,7 +435,7 @@ _REMOVED: dict[str, Removed] = {}
 def remove_setting(key: str, *, label: str, why: str) -> None:
     """Say that `key` was taken out with nothing in its place, once, at import."""
     if key in _REGISTRY or key in _RETIRED:
-        raise SettingError(f"setting {key!r} is still declared and cannot be removed")
+        raise SettingError(f"Setting {key!r} is still declared and can't be removed.")
     if key in _REMOVED:
         raise SettingError(f"setting {key!r} is removed twice")
     if not label.strip() or not why.strip():

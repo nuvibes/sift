@@ -6,6 +6,7 @@
 		ChooseFile,
 		Fold,
 		Modal,
+		MoreAbout,
 		Problem,
 		ProgressBar,
 		Scroller
@@ -29,6 +30,8 @@
 		id: string;
 		label: string;
 		help: string;
+		/** What the help leaves out, under "More about this". */
+		more?: string;
 		/** The press while nothing runs. */
 		action: string;
 		/** The press while the folder is being handed to Sift. */
@@ -37,7 +40,7 @@
 		onstarted?: () => void;
 	}
 
-	let { id, label, help, action, busy, onstarted }: Props = $props();
+	let { id, label, help, more, action, busy, onstarted }: Props = $props();
 
 	const COPY = {
 		title: 'Choose the folder of people',
@@ -45,10 +48,10 @@
 		pickHelp: 'Click through to the folder that holds a subfolder for each person, then import it.',
 		use: 'Import this folder',
 		close: 'Cancel',
-		atTop: 'Click into a folder first: this is the list of folders Sift has, not a folder itself.',
+		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.',
 		device: 'Import from this device',
 		deviceHelp:
-			'For a folder on the device you are using rather than on the computer Sift runs on. Every photo is sent to Sift first, which takes longer.',
+			'For a folder on this device rather than on the computer running Sift. Every photo is sent to Sift first, which takes longer.',
 		sending: 'Sending the folder to Sift\u2026',
 		cancel: 'Cancel import',
 		canceling: 'Canceling\u2026',
@@ -178,6 +181,7 @@
 	busy={sending !== null || reading || stopping}
 	onclick={() => void press()}
 >
+	{#if more}<MoreAbout text={more} />{/if}
 	{#if reading}
 		<p class="status" role="status">{READING_THE_FOLDER}</p>
 	{:else if sending === 'upload'}

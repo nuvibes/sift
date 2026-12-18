@@ -79,6 +79,16 @@ def _text(words: str) -> str:
     return "`".join(part if at % 2 else part.replace("<", "&lt;") for at, part in enumerate(parts))
 
 
+#: The words a note may open with that are no name, lowered after a bold label and its colon.
+_OPENERS = frozenset({"A", "An", "The", "Each", "Every", "One", "No", "Nothing", "Only"})
+
+
+def _lowered(note: str) -> str:
+    """A note after `**Label**:` reads on from the colon: "**Each download**: a message ..."."""
+    first, _, rest = note.partition(" ")
+    return f"{first.lower()} {rest}" if first in _OPENERS and rest else note
+
+
 def _value(setting: Any, value: Any) -> str:
     if setting.choices is not None and value in setting.choices:
         return str(setting.choice_labels[setting.choices.index(value)])
@@ -191,6 +201,11 @@ def _row(index: Index, pane: Any, key: str, setting: Any) -> list[str]:
     lines.append(f"- **Default**: {_value(setting, setting.default)}")
     if setting.choices is not None:
         lines.append(f"- **Choices**: {', '.join(setting.choice_labels)}")
+        # A choice the menu draws a note under gets its own item with that note. One level of
+        # list only: the in-app reader (`docs_pages.js`) draws no list inside a list.
+        for label, note in zip(setting.choice_labels, setting.choice_notes or (), strict=False):
+            if note:
+                lines.append(f"- **{label}**: {_lowered(index.copy(note))}")
     elif (span := _range(setting)) is not None:
         lines.append(f"- **Range**: {span}")
     lines += [f"- **Who sets it**: {WHO[str(setting.scope)]}", ""]

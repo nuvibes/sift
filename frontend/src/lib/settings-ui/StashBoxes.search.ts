@@ -20,7 +20,7 @@ export const COPY = {
 	},
 	more: {
 		label: 'More settings',
-		help: 'Which stash-box lookups use, how much two lengths may differ, whether exact matches are confirmed automatically, and what a lookup may create.',
+		help: 'Choose which stash-box lookups use, how far lengths may differ, whether exact matches confirm automatically and what lookups create.',
 		action: 'Edit'
 	}
 } as const;

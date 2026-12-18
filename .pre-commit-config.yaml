@@ -117,13 +117,16 @@ repos:
       # The docs site: its generated pages against what they describe, Vale 3.24.0 (pinned in
       # scripts/check_docs.py; found on PATH or named in DOCS_VALE), every settings path a
       # deep link to a row the pane draws, every page linked by its heading, every rail destination
-      # and pane with a page, and the menu labels a page still owes, which may only fall. Through
-      # the project's Python, because the generated pages are read from the running registry.
+      # and pane with a page, and the menu labels a page still owes, which may only fall. Then the
+      # copy rules (scripts/check_copy.py) over the pages, the root documents and the copy in the
+      # client, the desktop shell and the server: errors and warnings per file, which may only
+      # fall. Through the project's Python, because the generated pages are read from the running
+      # registry.
       - id: docs-site
-        name: docs site
+        name: docs site and copy rules
         entry: python scripts/venv_tool.py python scripts/check_docs.py --write
         language: system
-        files: ^(docs-site/|src/sift/|frontend/src/lib/|frontend/openapi\.json$|CHANGELOG\.md$|scripts/(check_docs|docs_\w+)\.py$|tests/gates/data/(vocabulary|docs_ratchets)\.json$)
+        files: ^(docs-site/|src/sift/|frontend/src/|desktop/src/|frontend/openapi\.json$|(CHANGELOG|README|CONTRIBUTING|ARCHITECTURE|SECURITY)\.md$|scripts/(check_docs|check_copy|copy_extract|docs_\w+)\.py$|frontend/scripts/(copy_dump|lib/copy|lib/vocabulary)\.js$|tests/gates/(server_copy|vocabulary)\.py$|tests/gates/data/(vocabulary|docs_ratchets)\.json$)
         pass_filenames: false
         require_serial: true
 

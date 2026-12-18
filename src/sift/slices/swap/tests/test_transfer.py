@@ -769,7 +769,7 @@ async def test_a_format_with_no_strip_of_its_own_is_refused_and_leaves_nothing_b
     monkeypatch.delitem(transfer._PICTURE_STRIPS, "jpeg")
     settings: Any = SimpleNamespace(ffmpeg_path="ffmpeg")
 
-    with pytest.raises(CannotStrip, match="cannot remove this file's details"):
+    with pytest.raises(CannotStrip, match="can't remove this file's details"):
         await transfer.strip(
             _placed_jpeg(tmp_path / "trip.jpg"), tmp_path / "out", settings=settings
         )

@@ -31,7 +31,7 @@ register_setting(
     section="Privacy and Security",
     label="Stay signed in for",
     disclosure="Applies from your next sign-in. A browser already signed in isn't signed out early.",
-    help="How long a browser stays signed in before you must sign in again.",
+    help="Choose how long a browser stays signed in.",
 )
 
 # Show nothing is the safer default: a gap on a screen still says something is hidden.
@@ -41,15 +41,16 @@ register_setting(
     default="fully_gone",
     choices=["fully_gone", "placeholder"],
     choice_labels=("Show nothing", "Show a locked tile"),
+    choice_notes={
+        "fully_gone": "Hidden files are left out of every list, count and search",
+        "placeholder": "You see that something is there, but not what it is",
+    },
     section="Privacy and Security",
     # It changes what a scoped read returns, so placeholders already drawn must be read again.
     changes_visibility=True,
     label="How Hidden hides files",
-    disclosure=(
-        "With Show a locked tile, you can see that something is there but not what it is. Either "
-        "way, Sift never sends a hidden file until you unlock Hidden."
-    ),
-    help="With Show nothing, hidden files are left out of every list, count and search.",
+    disclosure="Either way, Sift never sends a hidden file until you unlock Hidden.",
+    help="Choose what you see in place of a hidden file.",
 )
 
 # The triggers default to soon and often. They run in the browser, the only place that sees them.
@@ -64,10 +65,8 @@ register_setting(
     label="Lock Hidden after",
     automatic_label="Never",
     unit="min",
-    help=(
-        "Hides your hidden files again after this long without use, and asks for your PIN. "
-        "Leave it empty to never lock it automatically."
-    ),
+    disclosure="Unlocking Hidden again asks for your PIN.",
+    help="Lock Hidden after this long without use, or leave it empty to never lock it.",
 )
 register_setting(
     key=LOCK_ON_BLUR_KEY,
@@ -75,8 +74,8 @@ register_setting(
     scope="user",
     default=False,
     section="Privacy and Security",
-    label="Lock Hidden when you switch away",
-    help="The strictest choice: you enter your PIN every time you come back to Sift.",
+    label="Lock Hidden when you leave Sift",
+    help="Lock Hidden when you switch to another tab, window or app, or your screen locks.",
 )
 register_setting(
     key=LOCK_ON_LAUNCH_KEY,
@@ -85,7 +84,8 @@ register_setting(
     default=True,
     section="Privacy and Security",
     label="Lock Hidden when Sift opens",
-    help="When off, opening Sift again leaves Hidden as it was. Restarting Sift always locks it.",
+    disclosure="Restarting Sift always locks Hidden.",
+    help="Lock Hidden each time you open Sift again.",
 )
 register_setting(
     key=LOCK_ON_CLOSE_KEY,
@@ -94,7 +94,7 @@ register_setting(
     default=True,
     section="Privacy and Security",
     label="Lock Hidden when you quit Sift",
-    help="The next person to open Sift on this device finds Hidden locked.",
+    help="Lock Hidden for the next person who opens Sift on this device.",
 )
 
 # Off by default: a PIN in place of the password is a trade nobody should get unasked.
@@ -103,15 +103,12 @@ register_setting(
     scope="user",
     default=False,
     section="Privacy and Security",
-    label="Unlock Sift with your PIN on LAN",
+    label="Unlock Sift with your PIN",
     disclosure=(
         "Locking Sift keeps you signed in either way, and you can still sign out at any time. "
         "Through a tunnel or from outside your network, Sift always asks for your password."
     ),
-    help=(
-        "When on, your PIN unlocks a locked Sift on your local network. Anywhere else, and when "
-        "this is off, your password does."
-    ),
+    help="Use your PIN in place of your password to unlock Sift on your local network.",
 )
 register_setting(
     key=APP_LOCK_AFTER_IDLE_KEY,
@@ -124,11 +121,11 @@ register_setting(
     label="Lock Sift after",
     automatic_label="Never",
     unit="min",
-    disclosure="Leave it empty to never lock Sift automatically.",
-    help=(
-        "Locks all of Sift after this long without use. Lock Hidden after only hides your hidden "
-        "files."
+    disclosure=(
+        "Leave it empty to never lock Sift automatically. Lock Hidden after hides only your "
+        "hidden files."
     ),
+    help="Lock all of Sift after this long without use.",
 )
 
 __all__ = [

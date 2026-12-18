@@ -253,8 +253,8 @@ def _copy_into_folder(source: Path, root: Root, rel_dir: str) -> str:
     # Checked first: mkdir(parents=True) on a vanished root would try to recreate the library.
     if not root_path.is_dir():
         raise NoDestination(
-            f'Sift cannot see the folder "{root.name}" any more, so there is nowhere to put this. '
-            "Check the drive it is on is still attached, then try again."
+            f"Sift can't see the folder \"{root.name}\" any more, so there's nowhere to put this. "
+            "Check the drive it's on is still attached, then try again."
         )
 
     if shutil.disk_usage(root_path).free < source.stat().st_size + ROOM_TO_SPARE:

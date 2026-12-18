@@ -3,7 +3,7 @@
 
 A fingerprint is read from a file's sound on this device and sends nothing anywhere. A lookup sends
 that fingerprint and the file's length to AcoustID. So the lookup is a task of its own with a When
-of its own, Only when I press it out of the box, and a fingerprint's run, pressed or not, leaves
+of its own, Only when you press it out of the box, and a fingerprint's run, pressed or not, leaves
 the file owed rather than asked about.
 
 The fingerprint's path is run against a real database with the real service, names and starter;
@@ -172,7 +172,7 @@ async def _fingerprint(tmp_path: Path, settings: dict[str, Any], *, pressed: boo
 @pytest.mark.asyncio
 @pytest.mark.parametrize("pressed", [True, False], ids=["pressed", "by itself"])
 @pytest.mark.parametrize(
-    "when", [None, WHEN_PRESS], ids=["the lookup's When never chosen", "Only when I press it"]
+    "when", [None, WHEN_PRESS], ids=["the lookup's When never chosen", "Only when you press it"]
 )
 async def test_a_fingerprint_run_pressed_or_by_itself_asks_acoustid_nothing(
     tmp_path: Path, pressed: bool, when: str | None
@@ -271,7 +271,7 @@ def _as_a_press(refusal: Any) -> Any:
 def test_the_lookup_is_a_task_beside_the_fingerprints_pressed_only_and_refused_in_words(
     client: TestClient,
 ) -> None:
-    """Its own row after the fingerprints', its own When (Only when I press it), a dry run, and
+    """Its own row after the fingerprints', its own When (Only when you press it), a dry run, and
     a press refused in words while the switch is off. Its job is refused on its own under that
     When, at the enqueue and at the claim, and never when pressed."""
     user_id = _sign_in(client)

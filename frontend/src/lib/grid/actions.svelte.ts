@@ -540,8 +540,10 @@ export class AssetActions<Item extends Actionable> {
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
-		} catch {
-			toasts.show("Those couldn't be added", { tone: 'error' });
+		} catch (failure) {
+			// A cap the server words for the person (a guest's collection is full) is said as it is.
+			const said = failure instanceof ApiError && failure.said;
+			toasts.show(said ? failure.message : "Those couldn't be added", { tone: 'error' });
 			return null;
 		}
 	}

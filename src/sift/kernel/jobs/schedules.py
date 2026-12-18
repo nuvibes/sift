@@ -12,7 +12,7 @@ time is soon. The settle waits, log rotation (by size) and the self-test (presse
 
 ## Each task has one When
 
-As files arrive or On a schedule, During quiet hours, Only when I press it: registered as the
+As files arrive or On a schedule, During quiet hours, Only when you press it: registered as the
 setting `tasks.<id>.when`, read by the enqueue and the claim; a press always runs.
 """
 
@@ -215,7 +215,7 @@ def _written_as_when(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
     """A master over tasks' Whens, written into each; a switch's on keeps During quiet hours."""
     if isinstance(value, str):
         if value not in WHENS:
-            raise SettingError(f"{value!r} is not a When: choose one of {', '.join(WHENS)}")
+            raise SettingError(f"{value!r} isn't a When. Choose one of {', '.join(WHENS)}.")
         return tuple(value for _ in current)
     if not bool(value):
         return tuple(WHEN_PRESS for _ in current)

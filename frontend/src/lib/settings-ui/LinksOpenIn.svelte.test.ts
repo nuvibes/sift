@@ -72,5 +72,5 @@ it('draws the row once the shell says which browsers this machine has', async ()
 it('says the choice is Sift only, because it reads like a system setting and is not', async () => {
 	await draw();
 
-	expect(host.textContent).toContain('This changes it for Sift only.');
+	expect(host.textContent).toContain("Choose a browser for Sift's links only");
 });

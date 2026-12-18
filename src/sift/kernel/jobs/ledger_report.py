@@ -73,7 +73,7 @@ def report_text(run: RunRecord) -> str:
     )
     if kinds or not run.files:
         lines.append(f"Files: {kinds or 'none recorded'}")
-    lines.append(f"Jobs: {run.jobs_done:,} done, {run.jobs_failed:,} failed")
+    lines.append(f"Tasks: {run.jobs_done:,} done, {run.jobs_failed:,} failed")
     lines += _time_left_lines(run.time_left or {})
     ended = sorted(run.ended_with.items(), key=lambda one: (-one[1], one[0]))
     lines += [

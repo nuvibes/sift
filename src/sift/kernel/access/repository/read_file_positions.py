@@ -282,13 +282,17 @@ class FilePositions(FileCounts):
         inside = await self._db.fetch_all(member, params | {"position_of": asset_id})
         if not inside or int(inside[0]["total_count"]) == 0:
             return None
-        total, _ = await self._page_total(
-            viewer, stats, asset_filter, asked, where, bound, reveal=reveal, limit=1, offset=0
-        )
         seek = params | {
             "after_key": None if anchor is None else anchor["key"],
             "after_id": asset_id,
         }
+        if stats is not None and stats["refilling"]:
+            # The kept total reads low until the refill ends, so no place is counted off it.
+            counted = await self._db.fetch_all(before, seek | {"cap": -1})
+            return int(counted[0]["total_count"])
+        total, _ = await self._page_total(
+            viewer, stats, asset_filter, asked, where, bound, reveal=reveal, limit=1, offset=0
+        )
         sides = await self._nearer_side(order, seek, _library_of(stats))
         if sides is not None:
             nearer, library_before = sides

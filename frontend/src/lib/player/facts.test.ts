@@ -117,7 +117,7 @@ describe('what is being done to it', () => {
 describe('the mark in the corner of a picture', () => {
 	const converted = {
 		route: 'transcode',
-		reason: 'Your browser cannot play VP9, so it is being converted.'
+		reason: "Your browser can't play VP9, so it's being converted."
 	};
 
 	it("says the plan, in the server's words, for any path that is not direct play", () => {

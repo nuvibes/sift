@@ -230,7 +230,7 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     assert (await queue.list(job_type=LIBRARY_DUPLICATE, limit=5)).total == 1
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
-    assert str(refused.value).startswith("There is not enough free space for the copy.")
+    assert str(refused.value).startswith("There isn't enough free space for the copy.")
     assert not (service.folder / "Copy").exists()
 
 
@@ -313,9 +313,9 @@ async def test_a_drive_without_room_is_refused(
     await service.duplicate_plan()
     await service._sizes.settled()
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
-    with pytest.raises(NoRoom, match="not enough free space"):
+    with pytest.raises(NoRoom, match="isn't enough free space"):
         await service.ask_to_duplicate("Copy", pictures=False, actor=MAKER, queue=queue)
-    with pytest.raises(JobFailedPermanently, match="not enough free space"):
+    with pytest.raises(JobFailedPermanently, match="isn't enough free space"):
         await _duplicate(service, "Copy", pictures=False)
     assert not (service.folder / "Copy").exists()
 

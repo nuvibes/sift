@@ -137,7 +137,7 @@ def _missing() -> HTTPException:
 def _refuse_cross_site(request: Request) -> None:
     """Refuse a request another site sent the browser here to make."""
     if request.headers.get("sec-fetch-site") == "cross-site":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "that request did not come from Sift")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "that request didn't come from Sift")
 
 
 async def _narrowed(
@@ -176,7 +176,7 @@ async def _narrowed(
         ordering not in SEEKABLE_SORTS or pinned_first or photo_set is not None
     ):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "this wall cannot be continued from a row"
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "this wall can't be continued from a row"
         )
 
     return narrowed, _to_username(narrowed.asset_filter, username), ordering

@@ -21,6 +21,7 @@ from sift.kernel.ml.runtime import (
     DEVICE_DISCLOSURE,
     DEVICE_HELP,
     DEVICE_LABELS,
+    DEVICE_NOTES,
     DEVICES,
     device_refusal,
 )
@@ -119,8 +120,8 @@ def register() -> None:
             device_key=DEVICE_KEY,
             chooses={MODEL_KEY: "accurate"},
             note=(
-                "The Accurate models are licensed for non-commercial research only. Permissive, "
-                "which anyone may use, can be chosen instead in Settings > Faces."
+                "The Accurate models are licensed for non-commercial research only. You can "
+                "choose Permissive, which anyone may use, in Settings > Faces."
             ),
         )
     )
@@ -137,13 +138,13 @@ def _register_the_switch() -> None:
         # Long on purpose: the one switch that starts measuring faces names what it downloads
         # and how much, the figure computed from the catalog (the archives that come down).
         disclosure=(
-            "Sift ships no face models. When you choose Download the models, Sift downloads the "
-            "default set, InsightFace buffalo, from the insightface project on GitHub. The download "
-            f"is about {_DEFAULT_DOWNLOAD_MB} MB."
+            "Faces never leave this device. Sift ships no face models. When you choose Download "
+            "the models, Sift downloads the default set, InsightFace buffalo, from the insightface "
+            f"project on GitHub. The download is about {_DEFAULT_DOWNLOAD_MB} MB."
         ),
         help=(
-            "Sift finds the faces in your library and groups the ones that look alike, so you name "
-            "a person once. Faces never leave this device."
+            "Find the faces in your library and group the ones that look alike, so you name a "
+            "person once."
         ),
         # Off until somebody says yes, here on the Identify pane: never being asked decides nothing.
     )
@@ -155,14 +156,14 @@ def _register_the_switch() -> None:
         label="Recognition models",
         choices=MODELS,
         choice_labels=("Accurate", "Permissive"),
-        help=(
-            "Accurate finds more faces and suits almost everyone. Choose Permissive only when the "
-            "license matters, for example when Sift is part of something you sell."
-        ),
+        choice_notes={
+            "accurate": "Finds about 98 faces in 100, licensed for research only",
+            "permissive": "Finds about 90 faces in 100, and anyone may use it for anything",
+        },
+        help="Choose which model recognizes faces.",
         disclosure=(
-            "Accurate finds about 98 faces in 100, and its makers license it for research only, "
-            "so you decide whether to download it. Permissive finds about 90 in 100, and anyone may "
-            "use it for anything. Changing models measures every face again from the crops Sift "
+            "Its makers license Accurate for research only, so you decide whether to download "
+            "it. Changing models measures every face again from the crops Sift "
             "kept, and new faces appear after Identify all files again. Facial fingerprints from "
             "one model can't be read by the other, so a swap sends face crops instead."
         ),
@@ -180,6 +181,7 @@ def _register_how_to_look() -> None:
         label="Run recognition on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
+        choice_notes=DEVICE_NOTES,
         # Refused in front of whoever picks it; a `refuse`, not a `validator`, which would also
         # rewrite the stored value on reading it back. See `device_refusal`.
         refuse=device_refusal(FEATURE),
@@ -196,16 +198,22 @@ def _register_how_to_look() -> None:
         choice_labels=("Fast", "Balanced", "Deep"),
         # Every figure is the sampler's own. "Half" and "three times" are `EFFORT_LEVELS` and
         # `DEEP_FACTOR` below; a test holds both.
+        choice_notes={
+            "fast": "Looks half as often as Balanced, and finishes sooner",
+            "balanced": f"Looks up to {sampling.MAX_FRAMES} times through each video",
+            "deep": (
+                f"Looks three times as often, up to {sampling.MAX_FACE_FRAMES} times, for people "
+                "seen only briefly"
+            ),
+        },
         disclosure=(
-            "Balanced looks once a second through a clip up to "
+            "Sift looks at a photo once, and Balanced looks once a second through a clip up to "
             f"{int(sampling.FACE_DENSE_SECONDS)} seconds long. It looks {sampling.FACE_DENSE_MOMENTS} "
             f"to {sampling.MAX_FRAMES} times through a video up to "
             f"{int(sampling.FACE_SPREAD_SECONDS // 60)} minutes long, and {sampling.MAX_FRAMES} "
-            "times through anything longer. Fast looks half as often and finishes sooner. Deep "
-            f"looks three times as often, up to {sampling.MAX_FACE_FRAMES} times, and finds people "
-            "who are on screen only briefly."
+            "times through anything longer."
         ),
-        help="How closely Sift looks through each video for faces. Sift checks a photo one time.",
+        help="Choose how closely Sift looks through each video for faces.",
     )
     register_setting(
         key=QUALITY_KEY,
@@ -215,16 +223,17 @@ def _register_how_to_look() -> None:
         label="Lowest face quality to accept",
         choices=QUALITY_LEVELS,
         choice_labels=("Strict", "Balanced", "Lenient"),
-        disclosure=(
-            "Strict skips more blurred and turned faces, and faces under "
-            f"{tuning.MIN_PIXELS} pixels across. Balanced and Lenient skip faces under "
-            f"{tuning.MIN_PIXELS_ACCEPTED} pixels across. Lenient finds more people and makes more "
-            "mistakes."
-        ),
-        help=(
-            "How sharp and how directly facing the camera a face must be. A blurred or turned face "
-            "is easily mistaken for someone else."
-        ),
+        # The bars are `QUALITY_BARS` below.
+        choice_notes={
+            "strict": f"Only sharp, square-on faces at least {tuning.MIN_PIXELS} pixels across",
+            "balanced": (
+                f"Skips most blurred or turned faces, and any under {tuning.MIN_PIXELS_ACCEPTED} "
+                "pixels across"
+            ),
+            "lenient": "Finds more people, and makes more mistakes",
+        },
+        disclosure="A blurred or turned face is easily mistaken for someone else.",
+        help="Choose how sharp and how directly facing the camera a face must be.",
     )
 
 
@@ -233,12 +242,12 @@ def _register_removed_tuning() -> None:
     remove_setting(
         REMOVED_SUGGEST_KEY,
         label="Ask about a match above",
-        why="Where a match is worth asking about is measured, not a taste; nobody could tune it.",
+        why="Sift measures where a match is worth asking about, so there was nothing to tune.",
     )
     remove_setting(
         REMOVED_ATTACH_KEY,
         label="Add the name without asking above",
-        why="Where a name is added without asking is measured, not a taste; nobody could tune it.",
+        why="Sift measures where a name is added without asking, so there was nothing to tune.",
     )
     remove_setting(
         REMOVED_REFERENCE_GROUPS_KEY,
@@ -260,12 +269,12 @@ def _register_limits_and_names() -> None:
         label="Longest time on one file",
         automatic_label="Automatic",
         disclosure="When the time runs out, Sift saves its place and finishes the file later.",
-        help="Stops one very long file from holding up the rest.",
+        help="Limit the time spent on one file, so a long video can't hold up the rest.",
     )
     remove_setting(
         RETIRED_REMATCH_KEY,
         label="Match again when People change",
-        why="Every change to the named people re-matches once; nothing was left for it to decide.",
+        why="Every change to the named people matches faces again once, so there was nothing left to decide.",
     )
     register_setting(
         key=PEOPLE_FROM_FILES_KEY,
@@ -274,14 +283,14 @@ def _register_limits_and_names() -> None:
         section="Identify",
         label="Create people from these fingerprints as their faces are recognized",
         help=(
-            "When faces in your library match someone in a facial fingerprints file or an "
-            "imported folder, Sift adds that person. Turning it on does the same now for the "
-            "fingerprints you added before."
+            "Add a person when faces in your library match someone in a facial fingerprints file "
+            "or an imported folder."
         ),
         disclosure=(
-            "Sift never goes by the name alone. If the faces already belong to someone here, the "
+            "Turning it on does the same now for the fingerprints you added before. Sift never "
+            "goes by the name alone, and if the faces already belong to someone here, the "
             "fingerprints are added to that person. When off, each group that looks like someone "
-            "in the file waits for your answer. People from a swap wait for you."
+            "in the file waits for your answer, as people from a swap always do."
         ),
         default_since="0.1.218",
     )
@@ -298,11 +307,12 @@ def _register_device_use() -> None:
         label="How much recognition uses",
         choices=BUDGETS,
         choice_labels=("Share", "Fixed number"),
-        disclosure=(
-            "Share uses the share below. Fixed number checks as many files at the same time as you "
-            "choose. When recognition runs is set under Tasks."
-        ),
-        help="How much of this device face recognition uses.",
+        choice_notes={
+            "share": "Uses the share of this device you set below",
+            "threads": "Checks as many files at the same time as you choose",
+        },
+        disclosure="When recognition runs is set under Tasks.",
+        help="Choose how much of this device face recognition uses.",
     )
     register_setting(
         key=CORE_SHARE_KEY,
@@ -314,7 +324,7 @@ def _register_device_use() -> None:
         unit="%",
         label="Share of this device to use",
         disclosure=(
-            "In eco mode, this is a share of the amount Sift uses then. That amount is set in "
+            "In eco mode, this is a share of what Sift uses then. You set that in "
             "Settings > Performance > System resource usage in eco mode."
         ),
         help="Using all of it slows other apps.",
@@ -328,8 +338,11 @@ def _register_device_use() -> None:
         maximum=64,
         label="Files searched at the same time",
         automatic_label="Automatic",
-        disclosure="Choose a number only if you have measured this device and want a different one from Sift's.",
-        help="Used with Fixed number, whatever else this device is doing.",
+        disclosure=(
+            "This number holds whatever else this device is doing. Choose a number only if you "
+            "have measured this device and want a different one from Sift's."
+        ),
+        help="Choose how many files recognition checks at the same time when it uses a Fixed number.",
     )
 
 

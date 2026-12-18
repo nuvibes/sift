@@ -405,11 +405,11 @@ describe('is Sift keeping up', () => {
 	it("leaves the benchmark's own stalls out of the count and says how many it caused", async () => {
 		fetchSelfTest.mockResolvedValue({ ...MEASURED, held_while_measuring: 21 });
 		await show({ ...QUIET, loop: { worstLagSeconds: 3.6, heldCount: 52 } });
-		await vi.waitFor(() => expect(verdict()).toContain('Not counted'));
+		await vi.waitFor(() => expect(verdict()).toContain("aren't counted"));
 
 		expect(verdict()).toBe(
 			'Not always. Since it started, Sift stopped responding 31 times; the longest pause was 3.6 seconds. ' +
-				'Not counted: 21 times the benchmark pushed Sift until it fell behind, which is how it measures.'
+				"The benchmark pushed Sift until it fell behind 21 times, which is how it measures, so those aren't counted."
 		);
 	});
 
@@ -1258,7 +1258,7 @@ describe('testing this machine', () => {
 			...(panel()?.querySelectorAll('[data-testid="self-test-storage-rates"]') ?? [])
 		].map((one) => (one.textContent ?? '').replace(/\s+/g, ' ').trim());
 		expect(read).toBe(
-			"It can give up to 23 MB/s. Photos opened: 4.5 a second (3 MB/s). Lists about 1,650 files and folders a second. Sift's own reads here: 11.5 MB/s over its last ten minutes of reading, 50% of what it can give. 2,500 MB read since Sift started."
+			"It can give up to 23 MB/s. Opens 4.5 photos a second (3 MB/s). Lists about 1,650 files and folders a second. Sift's own reads here: 11.5 MB/s over its last ten minutes of reading, 50% of what it can give. 2,500 MB read since Sift started."
 		);
 		expect(unread).toBe("Sift hasn't read from it since it started.");
 	});

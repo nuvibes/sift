@@ -164,7 +164,7 @@ async def test_a_model_that_is_not_installed_is_refused_by_name(store: WeightSto
     )
     child = ChildRunner(store, machine(), device="cpu", feature="Probe")
     try:
-        with pytest.raises(WeightError, match="not been installed"):
+        with pytest.raises(WeightError, match="hasn't been installed"):
             child.load(missing)
         # And the child is still there to answer for the model that is.
         assert child.run(child.load(weight), np.ones((3, 2), dtype=np.float32))
@@ -325,7 +325,7 @@ def test_a_child_that_never_answers_is_stopped_at_the_deadline(
         archive_member=None, licence="MIT",
     )  # fmt: skip
     expected = (
-        r"did not answer Probe within 0 seconds" if greets else r"did not answer \(TimeoutError"
+        r"didn't answer Probe within 0 seconds" if greets else r"didn't answer \(TimeoutError"
     )
     with pytest.raises(DeviceUnavailable, match=expected):
         runner.load(weight)
@@ -385,13 +385,13 @@ def test_a_child_that_cannot_start_or_answer_says_so(
         )
 
     refuses()
-    with pytest.raises(DeviceUnavailable, match="could not be started"):
+    with pytest.raises(DeviceUnavailable, match="couldn't be started"):
         runner.load(weight)
     starts()
-    with pytest.raises(DeviceUnavailable, match=r"could not start \(it exited\)"):
+    with pytest.raises(DeviceUnavailable, match=r"couldn't start \(it exited\)"):
         runner.load(weight)
     starts({"error": "no such device"})
-    with pytest.raises(DeviceUnavailable, match=r"could not start \(no such device\)"):
+    with pytest.raises(DeviceUnavailable, match=r"couldn't start \(no such device\)"):
         runner.load(weight)
     starts({"ok": True}, breaks=True)
     with pytest.raises(DeviceUnavailable, match=r"stopped while Probe was using it \(gone\)"):
@@ -399,7 +399,7 @@ def test_a_child_that_cannot_start_or_answer_says_so(
     starts({"ok": True})  # the pipe ends where the answer should be
     with pytest.raises(
         DeviceUnavailable,
-        match=r"stopped while Probe was using it \(it stopped with code 1\)\. It is",
+        match=r"stopped while Probe was using it \(it stopped with code 1\)\. It starts",
     ):
         runner.load(weight)
     starts(

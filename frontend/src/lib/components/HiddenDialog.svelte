@@ -99,7 +99,7 @@
 <Modal bind:open title="Hidden" description={target?.label ?? ''} sheetClass="hidden-sheet">
 	<!-- What hiding IS: the opposite of the common reading of the crossed-out eye. -->
 	<p class="what">
-		Hidden is about your own screen. Nobody else is affected, and no share you hold overrides it.
+		Hidden is about your screen. Nobody else is affected, and no share you hold overrides it.
 	</p>
 
 	{#if includesSitesWithin(within)}

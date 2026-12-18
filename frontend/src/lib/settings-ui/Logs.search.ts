@@ -25,15 +25,15 @@ void EVERY_LEVEL;
 
 export const COPY = {
 	heading: 'Logs',
-	help: 'A record of what Sift did. Read it first when something goes wrong.',
+	help: 'Read the record of what Sift did, first of all when something goes wrong.',
 	library: 'Library',
 	app: 'This app',
 	/* The app's own log on the computer running Sift, read from another computer through the server. */
 	appThere: 'Sift app',
 	bothCovers:
-		"Each line says which log it's from. Library lines are what the library did: scans, downloads, tasks and requests. This app lines are what the app on this device did, such as dragging a file out, updating or moving the library.",
+		"Each line names the log it's from. Library lines record what the library did, such as scans, downloads, tasks and requests. This app lines record what the app on this device did, such as dragging a file out, updating or moving the library.",
 	bothThereCovers: (machine: string | null) =>
-		`Each line says which log it's from. Library lines are what the library did: scans, downloads, tasks and requests. Sift app lines are what the Sift app on ${machine ?? 'the computer running Sift'} did, such as starting Sift, updating it or moving its data.`,
+		`Each line names the log it's from. Library lines record what the library did, such as scans, downloads, tasks and requests. Sift app lines record what the Sift app on ${machine ?? 'the computer running Sift'} did, such as starting Sift, updating it or moving its data.`,
 	level: 'Show',
 	levelHelp: 'Each choice also shows everything more serious than it.',
 	/* Python's own level names, one for each of `LOG_LEVELS`. */

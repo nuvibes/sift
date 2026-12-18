@@ -173,7 +173,7 @@ def test_a_run_that_reached_the_top_of_the_ladder_says_so_rather_than_claiming_a
     assert turned.at_ceiling is False
 
     words = " ".join(one.reason for one in recommend(ceiling, current={}))
-    assert "as wide as the test goes" in words
+    assert "the widest the test goes" in words
     assert "finished no more work" not in words
 
     words = " ".join(one.reason for one in recommend(turned, current={}))
@@ -243,8 +243,8 @@ def test_the_tasks_reason_says_why_the_number_is_what_it_is(
     assert "chosen" not in reason
 
 
-def test_the_reasons_on_screen_use_a_real_dash_never_two_hyphens() -> None:
-    """Read on the Performance pane, so a real dash, never two hyphens: both shapes of run, as
+def test_the_reasons_on_screen_never_use_two_hyphens() -> None:
+    """Read on the Performance pane, so never two hyphens for a dash: both shapes of run, as
     the sentences are split between a ladder that ran out and a peak under the task count."""
     ceiling = Measurement(
         cores=8,
@@ -255,7 +255,7 @@ def test_the_reasons_on_screen_use_a_real_dash_never_two_hyphens() -> None:
     for measurement in (ceiling, turned):
         words = " ".join(one.reason for one in recommend(measurement, current={}))
         assert " -- " not in words
-        assert "\u2014" in words
+        assert "--" not in words
 
 
 def test_the_numbers_are_called_threads_because_that_is_what_they_are() -> None:
@@ -1017,7 +1017,7 @@ def a_reader(
 def test_a_run_says_where_encoding_stopped_keeping_up() -> None:
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 3.0, responsive=False)))
     assert measurement.not_measured() == [
-        "Encoding more than 2 at the same time was not tried: at 2 Sift stopped keeping up."
+        "Encoding more than 2 at the same time wasn't tried, because at 2 Sift stopped keeping up."
     ]
     assert Measurement(cores=16, levels=(a_level(1, 1.0),)).not_measured() == []
 

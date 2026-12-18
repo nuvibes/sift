@@ -229,7 +229,7 @@ def test_pausing_something_that_is_not_running_is_refused_with_a_sentence(
 
     refused = client.post(f"/api/downloads/{download_id}/pause")
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "This download is not running"
+    assert refused.json()["detail"] == "This download isn't running"
     # And a row nothing knows about, which is the same answer: there is nothing running.
     assert client.post("/api/downloads/01HX0000000000000000000009/pause").status_code == 409
 
@@ -242,7 +242,7 @@ def test_resuming_one_that_was_never_paused_is_refused(client: TestClient) -> No
 
     refused = client.post(f"/api/downloads/{download_id}/resume")
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "This download is not paused"
+    assert refused.json()["detail"] == "This download isn't paused"
 
 
 def test_a_removed_row_can_be_put_back_and_only_once(client: TestClient) -> None:
@@ -265,7 +265,7 @@ def test_a_removed_row_can_be_put_back_and_only_once(client: TestClient) -> None
 
     refused = client.post(f"/api/downloads/{download_id}/restore")
     assert refused.status_code == 404
-    assert refused.json()["detail"] == "This download is not one that was removed"
+    assert refused.json()["detail"] == "This download isn't one that was removed"
 
 
 def test_a_waiting_download_says_where_it_is_in_the_line(client: TestClient, app: FastAPI) -> None:

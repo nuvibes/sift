@@ -56,7 +56,7 @@ export const COPY = {
 	measure: {
 		name: 'Benchmarking this device',
 		row: 'Benchmark this device',
-		help: 'Find out what this device can do, and get suggested numbers for how many things Sift does at the same time.',
+		help: 'Measure what this device can do, and get suggested numbers for how much Sift does at the same time.',
 		lede: 'Sift estimates how much to do at the same time from your CPU. The benchmark measures it instead. It encodes the same short clip one at a time, then several at the same time. It times how fast this device decodes video and seeks into a file. It builds previews on your GPU the way Sift does, and times each installed model. Then it reads a few large files and opens photos on each drive and network share your library is on. Each step has a fixed part of the time and ends with an answer and how sure it is.',
 		/* How long, from the server's figure: this device's last run where it has one, else the limit. */
 		about: (seconds = 0, timed = false): string =>
@@ -115,7 +115,8 @@ export const COPY = {
 		quickest: (n: number) => `Quickest at ${n} at a time.`,
 		folders: (names: string) => `Library folders on it: ${names}.`,
 		canGive: (mbps: number) => `It can give up to ${mbps} MB/s.`,
-		small: (each: number, mbps: number) => `Photos opened: ${each} a second (${mbps} MB/s).`,
+		small: (each: number, mbps: number) =>
+			`Opens ${each} ${each === 1 ? 'photo' : 'photos'} a second (${mbps} MB/s).`,
 		listed: (n: number) => `Lists about ${counted(n)} files and folders a second.`,
 		achieved: (mbps: number, percent: number | null | undefined) =>
 			`Sift's own reads here: ${mbps} MB/s over its last ten minutes of reading${percent === null || percent === undefined ? '' : `, ${percent}% of what it can give`}.`,
@@ -144,11 +145,11 @@ export const COPY = {
 	keepingUp: {
 		name: 'Is Sift keeping up?',
 		searchHelp:
-			"Whether Sift has stopped responding or had to wait since it started, and whether it's waiting right now.",
+			"See whether Sift stopped responding or had to wait since it started, and whether it's waiting now.",
 		yes: 'Yes. Sift has answered straight away since it started.',
 		times: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'time' : 'times'}`,
 		measuring: (times: string) =>
-			`Not counted: ${times} the benchmark pushed Sift until it fell behind, which is how it measures.`,
+			`The benchmark pushed Sift until it fell behind ${times}, which is how it measures, so those aren't counted.`,
 		/* The worst of the four since Sift started, in the words of the thing that was slow. */
 		was: {
 			loop: (times: string, pause: string) =>
@@ -183,7 +184,7 @@ export const COPY = {
 		database: 'Screens reading the database',
 		queue: 'Work waiting for Sift',
 		explain:
-			'Sift itself: the longest time the whole app stopped responding. Video and file work: how long a task waited for a free worker. Screens reading the database: how long a screen waited for a free database connection. Work waiting for Sift: how long Sift took to get through the work already waiting for it. Times counts each wait of a quarter of a second or more since Sift started.',
+			'Sift itself is the longest time the whole app stopped responding. Video and file work is how long a task waited for a free worker. Screens reading the database is how long a screen waited for a free database connection. Work waiting for Sift is how long Sift took to get through the work already waiting for it. Times counts each wait of a quarter of a second or more since Sift started.',
 		sweeping: (what: string) =>
 			`Reading the whole library right now: ${what}. It uses one database connection of its own and stops when it's done.`,
 		slowLookups: (microseconds: string) =>
@@ -203,7 +204,7 @@ export const COPY = {
 	/* How much Sift does at the same time: one row on the pane, and a page of its own behind its Edit. */
 	much: {
 		name: 'Concurrency',
-		help: 'How many things Sift works on at the same time, and how much of this device face recognition may use.',
+		help: 'Set how many things Sift works on at the same time, and how much of this device face recognition uses.',
 		edit: 'Edit',
 		editLabel: 'Edit concurrency',
 		atOnce: 'Background work',

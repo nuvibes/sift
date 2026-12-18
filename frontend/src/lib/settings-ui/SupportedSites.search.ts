@@ -12,9 +12,9 @@ export const COPY = {
 	routingSays:
 		'Not officially supported, but usually works. Requests go through a tunnel you added, to get past regional blocks.',
 	single: 'One link at a time',
-	singleSays: 'Partly supported: a single link works, but not a whole profile or channel.',
+	singleSays: 'Partly supported. A single link works, but not a whole profile or channel.',
 	requiredSays: 'Nothing downloads until cookies are added.',
-	partialSays: 'Public content downloads without cookies; some needs them.',
+	partialSays: 'Public content downloads without cookies, and some needs them.',
 	notNeededSays: 'Everything downloads without cookies.',
 	unreachable: "Couldn't reach Sift. Check that it's still running.",
 	/* The fold's words say how many Sites are behind it, since that count is why it is folded. */

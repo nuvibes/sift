@@ -20,7 +20,7 @@
 
 <SettingsTitle label="Smart Search" />
 <SettingGroup heading="Auto-lock">
-	<FactRow label="Lock Hidden when you switch away" fact="Off" />
+	<FactRow label="Lock Hidden when you leave Sift" fact="Off" />
 	<ActionRow
 		label="More settings"
 		action="Edit"

@@ -200,7 +200,7 @@ async def test_disk_delete_is_refused_on_a_root_nobody_opted_in_for(
     """
     added = await add_file(read_only, "clip.mp4")
 
-    with pytest.raises(DeleteRefused, match="not allowed to write"):
+    with pytest.raises(DeleteRefused, match="allowed to write"):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert (read_only.path / "clip.mp4").exists()
@@ -756,7 +756,7 @@ async def test_a_folder_that_refuses_a_disk_delete_is_skipped_and_the_selection_
     done = await deleter.remove_many([kept.asset.id, gone.asset.id], mode="disk", actor=admin)
 
     assert (done.removed, done.skipped, done.vault_locked) == (1, 1, False)
-    assert done.reason is not None and "not allowed to write" in done.reason
+    assert done.reason is not None and "isn't allowed to write" in done.reason
     assert (read_only.path / "kept.mp4").exists()
     assert not (managed.path / "gone.webm").exists()
     assert await content_store.get(kept.asset.id) is not None

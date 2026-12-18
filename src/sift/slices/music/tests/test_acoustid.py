@@ -355,7 +355,7 @@ async def test_a_network_failure_is_said_in_sifts_words() -> None:
 
     with pytest.raises(AcoustIDUnreachable) as caught:
         await acoustid.lookup(_Broken(), "secret", "AQAB", 187)
-    assert str(caught.value) == "Sift could not reach AcoustID."
+    assert str(caught.value) == "Sift couldn't reach AcoustID."
 
 
 def test_a_score_that_is_not_a_number_is_read_as_no_score() -> None:
@@ -378,7 +378,7 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
         def post(self, url: str, **kwargs: Any) -> _Raising:
             return _Raising(TimeoutError())
 
-    with pytest.raises(AcoustIDUnreachable, match="did not answer in time"):
+    with pytest.raises(AcoustIDUnreachable, match="didn't answer in time"):
         await acoustid.lookup(_Slow(), "k", "AQAB", 187)
 
 
@@ -387,9 +387,9 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
     ("body", "said"),
     [
         (b" " * (acoustid.MAX_ANSWER_BYTES + 1), "sent more than an answer"),
-        (b"<html>busy</html>", "answered 200 with something that was not an answer"),
-        (b"\xff\xfe", "answered 200 with something that was not an answer"),
-        (b'["not", "an", "object"]', "sent something that was not an answer"),
+        (b"<html>busy</html>", "answered 200 with something that wasn't an answer"),
+        (b"\xff\xfe", "answered 200 with something that wasn't an answer"),
+        (b'["not", "an", "object"]', "sent something that wasn't an answer"),
     ],
     ids=["too-long", "not-json", "not-text", "not-an-object"],
 )
@@ -417,10 +417,10 @@ async def test_the_check_says_why_a_key_could_not_be_proved() -> None:
     unreachable = _Session([_Answer(200, b"not json")])
     ok, said = await _client(unreachable, _Clock()).check("k", route=None)
     assert ok is False
-    assert said == "AcoustID answered 200 with something that was not an answer."
+    assert said == "AcoustID answered 200 with something that wasn't an answer."
 
     empty = _Session([_Answer(200, b'{"status": "ok", "results": []}')])
     assert await _client(empty, _Clock()).check("k", route=None) == (
         False,
-        "AcoustID answered but did not recognize its own example.",
+        "AcoustID answered but didn't recognize its own example.",
     )

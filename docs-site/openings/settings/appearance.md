@@ -1,6 +1,4 @@
-Appearance is where you choose how Sift looks to you: its colors, fonts, ratings, clock and the marks on a tile. To open it, go to [Settings > Appearance](/settings/appearance).
-
-Come here to change the background or accent color, or to choose which pages the sidebar shows. Each User chooses for themselves.
+Use Appearance to choose how Sift looks to you, from the background and accent color to the pages the sidebar shows. To open it, go to [Settings > Appearance](/settings/appearance).
 
 ![The Appearance pane in Settings](../../../assets/screens/settings-appearance.jpg)
 

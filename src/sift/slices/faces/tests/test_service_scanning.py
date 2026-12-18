@@ -159,7 +159,7 @@ async def test_a_pass_says_the_models_are_not_here_before_it_opens_a_file(
     """Knowable from two names and two files, so it is answered before anything is read.
 
     Asked late, a family changed while a sweep is running leaves every scan the sweep had queued
-    failing with "the detector model has not been installed yet", most of them dead after three
+    failing with "the detector model hasn't been installed yet", most of them dead after three
     attempts, for as long as the download takes, with nothing wrong with any of those files.
     """
     assert await service.weights_problem() is not None

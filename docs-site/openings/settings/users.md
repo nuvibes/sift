@@ -1,6 +1,6 @@
-User Management is where an admin adds guests and turns their sign-in on or off. To open it, go to [Settings > User Management](/settings/users).
+Use User Management to add guests and to turn their sign-in on or off. To open it, go to [Settings > User Management](/settings/users).
 
-Come here to add a guest. A guest sees nothing until you share something with them, with **Share** on a file, folder, person, tag or collection.
+A guest sees nothing until you share something with them, with **Share** on a file, folder, person, tag or collection.
 
 ![The pane for managing guests in Settings](../../../assets/screens/settings-users.jpg)
 

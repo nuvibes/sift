@@ -3,9 +3,10 @@ name: docs
 # The docs site (docs-site/), on every push and pull request: its generated pages diffed against
 # what they describe, its gates (scripts/check_docs.py: Vale, the settings paths, the links and
 # their headings, a page for every rail destination and settings pane, the menu labels a page still
-# owes), then the build. A push to main hands the build to GitHub Pages when the repository is
-# public and its Pages site is published from a workflow; anywhere else the build and its checks
-# run all the same and the deploy is skipped with a notice.
+# owes, the copy rules over the pages and the copy in code), then the build. A push to main hands
+# the build to GitHub Pages when the repository is public and its Pages site is published from a
+# workflow; anywhere else the build and its checks run all the same and the deploy is skipped with
+# a notice.
 #
 # Actions are pinned to commit SHAs, not tags, as in quick.yml; the comment names the tag.
 
@@ -48,6 +49,10 @@ jobs:
       - uses: ./.github/actions/node
         with:
           workspace: docs-site
+      # The copy rules read the client's copy with its own parsers (frontend/scripts/copy_dump.js).
+      - uses: ./.github/actions/node
+        with:
+          workspace: frontend
 
       - name: Vale, at the pinned version
         run: |

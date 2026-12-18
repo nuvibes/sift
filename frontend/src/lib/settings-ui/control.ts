@@ -23,16 +23,22 @@ export function controlFor(entry: SettingEntry): ControlKind {
 	return 'unknown';
 }
 
-/** The options for a menu, in the order they were declared, under the names they were given. */
-export function optionsFor(entry: SettingEntry): { value: string; label: string }[] {
+/** The options for a menu, in the order they were declared, under the names they were given, each
+ * with the second line its declaration gave it. */
+export function optionsFor(entry: SettingEntry): { value: string; label: string; note?: string }[] {
 	const values = entry.choices ?? [];
 	const names = entry.choice_labels ?? [];
-	return values.map((value, index) => ({
-		value: String(value),
-		/* Reached only with an older server, which registered choices without names: the stored
-		   word shows plainly that something is out of step. */
-		label: names[index] ?? String(value)
-	}));
+	const notes = entry.choice_notes ?? [];
+	return values.map((value, index) => {
+		const note = notes[index];
+		return {
+			value: String(value),
+			/* Reached only with an older server, which registered choices without names: the
+			   stored word shows plainly that something is out of step. */
+			label: names[index] ?? String(value),
+			...(note ? { note } : {})
+		};
+	});
 }
 
 /** The declared choice a picked option stands for, in the TYPE it was declared in. */

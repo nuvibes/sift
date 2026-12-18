@@ -89,7 +89,7 @@ async def test_the_guard_allows_ordinary_public_urls(url: str) -> None:
 
 
 async def test_an_unresolvable_host_is_refused() -> None:
-    with pytest.raises(UrlRejected, match="could not be found"):
+    with pytest.raises(UrlRejected, match="couldn't be found"):
         await guard_url("http://nowhere.invalid/", follow=_terminal)
 
 

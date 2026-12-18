@@ -4,7 +4,7 @@
 	import { COPY as POINTER } from './SwitchPointer.svelte';
 	import { LOOKUP_KEY } from './music-lookup.svelte';
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
-	import { SettingLink } from '$lib/components/common';
+	import { MoreAbout, SettingLink } from '$lib/components/common';
 	import { MusicLookup } from './music-lookup.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import TaskWhen from './TaskWhen.svelte';
@@ -56,10 +56,10 @@
 	{#if lookup.state && (lookup.state.not_known ?? 0) > 0}
 		<span>{COPY.lookup.notKnown(lookup.state.not_known ?? 0)}</span>
 	{/if}
-	<span
-		>{COPY.lookup.runIn}
-		<SettingLink section="tasks" setting={LOOKUP_WHEN}>{labelFor('tasks')}</SettingLink>.</span
-	>
+	<span>
+		{COPY.lookup.runIn}
+		<SettingLink section="tasks" setting={LOOKUP_WHEN}>{labelFor('tasks')}</SettingLink>.
+	</span>
 {/snippet}
 
 <p class="lede">{COPY.lede}</p>
@@ -79,7 +79,9 @@
 					disabled={again === 0 || !lookup.state?.ready}
 					busy={lookup.asking}
 					onclick={() => void askAgain()}
-				/>
+				>
+					<MoreAbout text={COPY.again.more} />
+				</ActionRow>
 			</SettingGroup>
 		{/if}
 		<SettingGroup

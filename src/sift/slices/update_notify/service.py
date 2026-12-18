@@ -124,7 +124,7 @@ class UpdateService:
             found = await self._refresh()
             report = await self._describe()
         if found is None:
-            return "Could not read the list of Sift releases."
+            return "Sift couldn't read the list of Sift releases."
         if report.update_available:
             return f"Sift {report.latest_version} is available."
         return "Sift is up to date."

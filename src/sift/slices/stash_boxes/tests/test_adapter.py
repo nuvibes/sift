@@ -724,7 +724,7 @@ async def test_a_connection_that_fails_names_the_box_and_never_the_address() -> 
     with pytest.raises(StashBoxUnreachable) as refused:
         await adapter.search(A_BOX, "anybody")
 
-    assert str(refused.value) == "Sift could not reach StashDB."
+    assert str(refused.value) == "Sift couldn't reach StashDB."
     assert "the-real-key" not in str(refused.value)
 
 
@@ -738,7 +738,7 @@ async def test_a_service_that_does_not_answer_in_time_says_so() -> None:
     with pytest.raises(StashBoxUnreachable) as refused:
         await adapter.search(A_BOX, "anybody")
 
-    assert "did not answer in time" in str(refused.value)
+    assert "didn't answer in time" in str(refused.value)
 
 
 # --- reading a username out of an address----------------------------------------------------------

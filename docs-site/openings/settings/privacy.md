@@ -1,6 +1,4 @@
-Privacy and Security is where you choose how long you stay signed in, what Hidden hides, and when Sift locks. To open it, go to [Settings > Privacy and Security](/settings/privacy).
-
-Come here to set when Hidden locks, to clear your history, or to choose whether guests can save files. An admin also sees the settings that apply to every User.
+Use Privacy and Security to choose how long you stay signed in, what Hidden hides and when Sift locks. To open it, go to [Settings > Privacy and Security](/settings/privacy).
 
 ![The Privacy and Security pane in Settings](../../../assets/screens/settings-privacy.jpg)
 

@@ -319,7 +319,7 @@ describe('the sheet a username line opens', () => {
 		expect(document.body.textContent).toContain('Belongs to Neve');
 		expect(document.body.textContent).toContain('Choose another person');
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			"The username itself can't be edited: the files were filed under it, and Sift recognizes a rename by the ID."
+			"You can't edit the username itself. The files were filed under it, and Sift recognizes a rename by the ID."
 		);
 	});
 

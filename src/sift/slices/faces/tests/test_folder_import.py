@@ -109,7 +109,7 @@ class Faces:
         self.read.append(folder.name)
         self.sources.append(source)
         if folder.name == self.unmodelled:
-            raise WeightError("the detector model has not been installed yet")
+            raise WeightError("the detector model hasn't been installed yet")
         report = self.reports.get(folder.name)
         if report is None:
             report = PersonReport(name=folder.name, added=1)

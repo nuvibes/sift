@@ -65,6 +65,48 @@ describe('a link in a History line', () => {
 	});
 });
 
+describe('a person under "Show each"', () => {
+	function drawPeople(entries: HistoryLink[]) {
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(HistorySentence, {
+			target: host,
+			props: {
+				pieces: [words('Sift named 2 people')],
+				detail: [{ kind: 'person', words: '2 people', entries }]
+			}
+		});
+		flushSync();
+	}
+
+	const person = (over: Partial<HistoryLink>): HistoryLink => ({
+		kind: 'person',
+		id: 'p-1',
+		name: 'Wren Halloway',
+		href: null,
+		gone: false,
+		...over
+	});
+	const pictures = () => [...host.querySelectorAll('li img')].map((one) => one.getAttribute('src'));
+
+	it('asks for no picture where the link says there is none, and shows the letter', () => {
+		drawPeople([person({ pictured: false, art: 'v1' })]);
+		expect(pictures()).toEqual([]);
+		expect(host.querySelector('li')?.textContent).toContain('Wren Halloway');
+	});
+
+	it('asks for the cover the link names, by its token, where it has one', () => {
+		drawPeople([person({ pictured: true, art: 'v1', cover_asset_id: 'a-9' })]);
+		expect(pictures()).toEqual(['/api/people/p-1/cover?v=v1.a-9']);
+	});
+
+	it('asks for nothing for a person who has since been deleted', () => {
+		drawPeople([person({ id: 'p-gone', name: 'Esme (since deleted)', gone: true })]);
+		expect(pictures()).toEqual([]);
+		expect(host.querySelector('li a')).toBeNull();
+	});
+});
+
 describe('a press on many files under "Show each"', () => {
 	function link(id: string): HistoryLink {
 		return { kind: 'asset', id, name: `${id}.jpg`, href: null, gone: false };

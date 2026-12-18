@@ -22,10 +22,11 @@ from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import VIA_FILENAME, VIA_METADATA
 from sift.kernel.workbench import DOER, Named, Piece, Recorded, Worded
 
-#: "Filed under <username> on <Site> from the file's (own) name" and the ID-carrying shapes.
+#: "Sift filed it under <username> on <Site> from the file's (own) name" and the ID-carrying
+#: shapes; a title saved before the sentence gained its subject opens "Filed under".
 _FILED_ON = re.compile(
-    r"Filed under (?P<name>\S+) on (?P<site>.+?)"
-    r"(?: from the file's (?:own )?name|: the file's name carries ID .+)"
+    r"(?:Sift filed it under|Filed under) (?P<name>\S+) on (?P<site>.+?)"
+    r"(?: from the file's (?:own )?name|(?::|, because) the file's name carries ID .+)"
 )
 
 #: How the pass read the username, by the pass that filed it.

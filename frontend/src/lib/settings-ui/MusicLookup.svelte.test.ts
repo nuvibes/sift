@@ -39,7 +39,7 @@ const ROUTE: SettingEntry = {
 	value: null,
 	default: null,
 	label: 'Connect to AcoustID through',
-	help: 'A tunnel you added under Sites, or nothing to connect directly.'
+	help: 'Choose a tunnel you added under Sites, or Direct to connect without one.'
 };
 
 /* The whole wire shape: a fixture without `key_ready` is a key that cannot be opened. */

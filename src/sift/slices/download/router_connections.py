@@ -172,7 +172,7 @@ async def check_connection(
         return ConnectionCheck(
             accepted=False,
             said=(
-                f"Sift cannot tell whether {called} accepts these cookies. It knows of no page "
+                f"Sift can't tell whether {called} accepts these cookies. It knows of no page "
                 f"{called} shows only to a signed-in visitor."
             ),
         )
@@ -199,7 +199,7 @@ async def _header_of(
     if jar is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Sift could not read the cookies saved for {site}. Add them again.",
+            f"Sift couldn't read the cookies saved for {site}. Add them again.",
         )
     try:
         header = header_for(jar, host)
@@ -208,7 +208,7 @@ async def _header_of(
     if not header:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"None of the saved cookies are for {site}. Export them again from that site.",
+            f"None of the saved cookies are for {site}. Export them again from that Site.",
         )
     return header
 
@@ -220,7 +220,7 @@ async def _answer(
     if verdict is None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            f"Sift could not reach {site} just now. Try the check again in a little while.",
+            f"Sift couldn't reach {site} just now. Try the check again in a little while.",
         )
     if verdict == _UNCLEAR:
         return ConnectionCheck(

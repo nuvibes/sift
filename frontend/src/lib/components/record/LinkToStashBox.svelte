@@ -260,7 +260,7 @@
 	title="Look up in a stash-box"
 	description={chosen
 		? `Tick a field to take ${chosen.source_name}'s answer for it. Anything left unticked stays` +
-			' exactly as it is here.'
+			' unchanged.'
 		: "Search the stash-boxes you have switched on, and pick the entry that's really this one."}
 	sheetClass="stash-look"
 >
@@ -274,28 +274,32 @@
 							<span class="who">
 								<span class="name">{one.box_name}</span>
 								<Tooltip label={exactly(one.fetched_at)}>
-									<span class="quiet"
-										>{one.record.name}
+									<span class="quiet">
+										{one.record.name}
 										{'\u00b7'} asked {onRecord(one.fetched_at, {
 											inline: true
-										})}</span
-									>
+										})}
+									</span>
 								</Tooltip>
 							</span>
 							<Button
 								type="button"
 								size="small"
 								busy={busy === one.box_id}
-								onclick={() => askAgain(one.box_id)}>Ask again</Button
+								onclick={() => askAgain(one.box_id)}
 							>
+								Ask again
+							</Button>
 							<Button
 								type="button"
 								size="small"
 								tone="ghost"
 								icon="close"
 								disabled={busy === one.box_id}
-								onclick={() => forget(one.box_id)}>Remove</Button
+								onclick={() => forget(one.box_id)}
 							>
+								Remove
+							</Button>
 						</li>
 					{/each}
 				</ul>

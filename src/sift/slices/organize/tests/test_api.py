@@ -155,7 +155,7 @@ def test_renaming_in_a_read_only_library_is_a_409_with_a_sentence(
     response = client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "holiday.mp4"})
 
     assert response.status_code == 409
-    assert "not allowed to write" in response.json()["detail"]
+    assert "isn't allowed to write" in response.json()["detail"]
     assert (library / "clip.mp4").exists()
 
 
@@ -351,7 +351,7 @@ def test_a_read_only_library_says_they_do_not_and_why(
     body = client.get(f"/api/assets/{ASSET_ID}/organize").json()
 
     assert body["can_organize"] is False
-    assert "not allowed to write" in body["reason"]
+    assert "isn't allowed to write" in body["reason"]
 
 
 def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
@@ -535,7 +535,7 @@ def test_a_second_ordinary_refusal_does_not_overwrite_the_first_sentence(
     done = response.json()
     assert (done["changed"], done["skipped"]) == (1, 2)
     assert done["vault_locked"] is False
-    assert done["reason"] == "Sift could not find the file."
+    assert done["reason"] == "Sift couldn't find the file."
     assert not (library / "left" / "a.mp4").exists()
     assert len(list((library / "right").iterdir())) == 1, "the one real file moved"
 

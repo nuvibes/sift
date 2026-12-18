@@ -43,7 +43,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		whens: [
 			{ value: 'work', label: 'As soon as there is work' },
 			{ value: 'quiet', label: 'During quiet hours' },
-			{ value: 'press', label: 'Only when I press it' }
+			{ value: 'press', label: 'Only when you press it' }
 		],
 		on: true,
 		cadence: 'During quiet hours',
@@ -333,8 +333,7 @@ function music(when: string): TaskView {
 	return task({
 		id: 'music',
 		title: 'Generate music fingerprints',
-		explain:
-			"Lets Sift match files that share a song. Generating one reads the file's sound track.",
+		explain: "Reads each file's sound track, so Sift can match files that share a song.",
 		when,
 		when_key: 'tasks.music.when',
 		set_in: 'importing'
@@ -345,7 +344,9 @@ it("draws the music task's When from the server's answer: press out of the box",
 	/* A fresh install answers "press" for music, and the row says so in the When's own words. */
 	await draw(list(music('press')), { task: 'music', press: false });
 
-	expect(host.querySelector('[data-task="music"]')?.textContent).toContain('Only when I press it');
+	expect(host.querySelector('[data-task="music"]')?.textContent).toContain(
+		'Only when you press it'
+	);
 });
 
 it("draws the music task's When from the answer, never from a default of the row's own", async () => {
@@ -355,7 +356,7 @@ it("draws the music task's When from the answer, never from a default of the row
 
 	const said = host.querySelector('[data-task="music"]')?.textContent ?? '';
 	expect(said).toContain('As soon as there is work');
-	expect(said).not.toContain('Only when I press it');
+	expect(said).not.toContain('Only when you press it');
 });
 
 it('says Run now on every press, whatever the task calls its own and whatever its When', async () => {
@@ -388,20 +389,22 @@ it('runs from the main half, writes the When from the chevron, and moves the tic
 	await openMenu();
 	const quiet = item('During quiet hours (11 PM to 7 AM)');
 	expect(quiet.getAttribute('aria-checked')).toBe('true');
-	expect(item('Only when I press it').getAttribute('aria-checked')).toBe('false');
+	expect(item('Only when you press it').getAttribute('aria-checked')).toBe('false');
 
 	// What the server answers once the write has landed, as it would.
 	mocks.get.mockResolvedValue(list(task({ when: 'press' })));
-	item('Only when I press it').click();
+	item('Only when you press it').click();
 	svelte.flushSync();
 	await vi.waitFor(() =>
 		expect(mocks.saveSettings).toHaveBeenCalledWith({ 'tasks.faces.when': 'press' })
 	);
 	await vi.waitFor(() =>
-		expect(item('Only when I press it').getAttribute('aria-checked')).toBe('true')
+		expect(item('Only when you press it').getAttribute('aria-checked')).toBe('true')
 	);
 	expect(item('During quiet hours (11 PM to 7 AM)').getAttribute('aria-checked')).toBe('false');
-	expect(host.querySelector('.facts [data-fact="when"]')?.textContent).toBe('Only when I press it');
+	expect(host.querySelector('.facts [data-fact="when"]')?.textContent).toBe(
+		'Only when you press it'
+	);
 });
 
 it('draws no press where the owning pane says so, and what the pane puts beside the choice', async () => {
@@ -705,7 +708,7 @@ it('puts every way to run at the top, and filters the parts and folders with the
 	expect(rows().slice(0, 3)).toEqual([
 		'As soon as there is work',
 		'During quiet hours (11 PM to 7 AM)',
-		'Only when I press it'
+		'Only when you press it'
 	]);
 	expect(rows().slice(3, 6)).toEqual([COPY.when.atQuiet, COPY.when.runTicked, COPY.when.dryRun]);
 	expect(rows()).toContain('Thumbnails');

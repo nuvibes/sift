@@ -39,7 +39,7 @@ from sift.slices.auth import csrf_protect, current_viewer, require_admin, requir
 from sift.slices.library_roots import quarantine
 from sift.slices.library_roots import queue as queues
 from sift.slices.library_roots.browse import BrowseRefused, look, machine_roots
-from sift.slices.library_roots.jobs import queue_scan, scan_shape
+from sift.slices.library_roots.jobs import SCAN, queue_scan, scan_shape
 from sift.slices.library_roots.models import (
     BringBack,
     BroughtBack,
@@ -111,6 +111,7 @@ def _root_view(
     reachable: bool | None = None,
     presence: Presence | None = None,
     machine: str | None = None,
+    scanning: bool = False,
 ) -> RootView:
     """A root as a screen sees it: `hidden` is the asker's own, `mark` comes from its top folder."""
     return RootView(
@@ -127,6 +128,7 @@ def _root_view(
         reachable=reachable,
         presence=presence,
         machine=machine,
+        scanning=scanning,
     )
 
 
@@ -255,10 +257,13 @@ async def list_roots(
     library: Annotated[LibraryStore, Depends(wiring.library)],
     access: Annotated[Repository, Depends(wiring.access)],
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RootsView:
     """Every library root. Admin-only: the list describes the server's disk."""
     hidden = await library.hidden_roots(viewer.id)
+    # Whose folders may still arrive: a scan of the root or of a folder in it, waiting or running.
+    scanning = {str(payload.get("root_id")) for payload in await queue.live_payloads(SCAN)}
     roots = await library.roots()
     # A root not yet scanned has no top folder, so no mark.
     tops = {
@@ -291,6 +296,7 @@ async def list_roots(
                 reachable=reachable.get(root.id),
                 presence=where.get(root.id),
                 machine=None if root.kind == RootKind.NAS else here,
+                scanning=root.id in scanning,
             )
             for root in roots
         ]
@@ -486,7 +492,7 @@ async def delete_quarantined(
             title="Deleted a file Sift had quarantined",
             detail=(
                 f"{name} was removed from quarantine and from your disk. It was never imported, "
-                "so nothing else was recorded about it. This cannot be undone."
+                "so nothing else was recorded about it. This can't be undone."
             ),
             payload=json.dumps({"name": name}),
         )

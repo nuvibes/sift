@@ -102,7 +102,7 @@ async def name_faces(
         raise _off()
     if (body.person_id is None) == (body.name is None):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "name faces as somebody who exists, or under a new name"
+            status.HTTP_400_BAD_REQUEST, "name faces as a person who exists, or under a new name"
         )
     if not body.track_ids:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "no faces were named")

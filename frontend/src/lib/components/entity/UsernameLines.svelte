@@ -293,16 +293,19 @@
 					tone="link"
 					size="small"
 					aria-label="{shownAs(one)}, username details"
-					onclick={() => show(one)}>{shownAs(one)}</Button
+					onclick={() => show(one)}
 				>
+					{shownAs(one)}
+				</Button>
 				<span class="facts">
 					{#if one.asset_count > 0}
 						posted <a
 							class="files"
 							href={filesOf(one)}
 							aria-label="{filesText(one.asset_count)} posted under {shownAs(one)}"
-							>{filesText(one.asset_count)}</a
 						>
+							{filesText(one.asset_count)}
+						</a>
 					{/if}
 					{#if one.number}
 						{#if one.asset_count > 0}&middot;{/if}
@@ -333,9 +336,9 @@
 						<!-- The picker "Who is this?" opens on Usernames Waiting: one act, one picker. -->
 						<MenuButton label="Who is {shownAs(open)}?" disabled={choosing} scrolls={false}>
 							{#snippet trigger({ props })}
-								<Button {...props} tone="secondary" size="small" busy={choosing} type="button"
-									>{open?.person_id ? 'Choose another person' : 'Choose a person'}</Button
-								>
+								<Button {...props} tone="secondary" size="small" busy={choosing} type="button">
+									{open?.person_id ? 'Choose another person' : 'Choose a person'}
+								</Button>
 							{/snippet}
 							<PickMenu
 								label="Add as person"
@@ -354,8 +357,10 @@
 								size="small"
 								icon="close"
 								busy={parting}
-								onclick={() => void takeOff()}>Remove from {open.person_name ?? 'them'}</Button
+								onclick={() => void takeOff()}
 							>
+								Remove from {open.person_name ?? 'them'}
+							</Button>
 						{/if}
 					</div>
 				{/if}
@@ -394,8 +399,9 @@
 						</Field>
 						<div class="line-actions">
 							{#if editingId}
-								<Button tone="ghost" size="small" onclick={() => (editingId = false)}>Cancel</Button
-								>
+								<Button tone="ghost" size="small" onclick={() => (editingId = false)}>
+									Cancel
+								</Button>
 							{/if}
 							<Button
 								type="submit"
@@ -403,8 +409,10 @@
 								size="small"
 								icon="save"
 								busy={savingId}
-								disabled={!typedId.trim()}>Save ID</Button
+								disabled={!typedId.trim()}
 							>
+								Save ID
+							</Button>
 						</div>
 					</form>
 				{/if}
@@ -441,15 +449,15 @@
 						{/snippet}
 					</Field>
 					<div class="line-actions">
-						<Button type="submit" tone="secondary" size="small" icon="save" busy={savingDetails}
-							>Save</Button
-						>
+						<Button type="submit" tone="secondary" size="small" icon="save" busy={savingDetails}>
+							Save
+						</Button>
 					</div>
 				</form>
 			{/if}
 
 			<p class="said">
-				The username itself can't be edited: the files were filed under it, and Sift recognizes a
+				You can't edit the username itself. The files were filed under it, and Sift recognizes a
 				rename by the ID.
 			</p>
 
@@ -465,10 +473,11 @@
 							open = null;
 							if (where) void goto(where);
 						}}
-						>{open.asset_count === 1
-							? 'Show the file'
-							: `Show the ${open.asset_count.toLocaleString()} files`}</Button
 					>
+						{open.asset_count === 1
+							? 'Show the file'
+							: `Show the ${open.asset_count.toLocaleString()} files`}
+					</Button>
 				</div>
 			{/if}
 		{/if}

@@ -50,7 +50,8 @@ function root(id = 'r1') {
 		shared_here: false,
 		restricted_here: false,
 		// Which disk it is on.
-		machine: null
+		machine: null,
+		scanning: false
 	};
 }
 

@@ -58,7 +58,7 @@
 		<span class="words">
 			<span class="what">{HIDDEN_WORDS}</span>
 			<span class="note">
-				Appears only where a hidden file is shown: the Hidden screen, or anywhere once you unlock
+				Appears only where a hidden file is shown, on the Hidden screen or anywhere once you unlock
 				Hidden.
 			</span>
 		</span>

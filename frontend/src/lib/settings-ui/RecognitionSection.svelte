@@ -2,7 +2,7 @@
 	/** The words this block writes itself. The three switches carry their own. */
 	export const COPY = {
 		heading: 'Recognition',
-		help: 'What Sift works out from your files by itself. Each one downloads its models once, from its own page in Settings.',
+		help: 'Choose what Sift works out from your files by itself, each downloading its models once from its own page.',
 		models: 'Download the models in',
 		device: 'Choose another device in',
 		failed: "These switches couldn't be loaded. Reload the page to try again."
@@ -214,13 +214,14 @@
 		<SettingLink section="faces" setting="faces.download">{labelFor('faces')}</SettingLink>.
 	{:else if one.key === SEMANTIC_ENABLED_KEY}
 		{COPY.models}
-		<SettingLink section="semantic" setting="semantic.download">{labelFor('semantic')}</SettingLink
-		>.
+		<SettingLink section="semantic" setting="semantic.download">
+			{labelFor('semantic')}
+		</SettingLink>.
 	{:else}
 		{COPY.models}
-		<SettingLink section="watermarks" setting="watermarks.download"
-			>{labelFor('watermarks')}</SettingLink
-		>.
+		<SettingLink section="watermarks" setting="watermarks.download">
+			{labelFor('watermarks')}
+		</SettingLink>.
 	{/if}
 {/snippet}
 

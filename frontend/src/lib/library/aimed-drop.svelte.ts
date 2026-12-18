@@ -31,5 +31,5 @@ export function dropOffer(kind: AimedAt, named?: string): string {
 	if (kind !== 'site') return lead;
 	return named
 		? `${lead}, and the Site the link came from is kept too`
-		: `${lead} \u2014 its own Site is kept too`;
+		: `${lead} \u2014 the link's Site is kept too`;
 }

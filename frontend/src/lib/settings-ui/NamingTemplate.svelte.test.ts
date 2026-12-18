@@ -301,7 +301,7 @@ describe('the default downloads folder', () => {
 		await render();
 		expect(host.textContent).toContain('Download folder');
 		expect(host.textContent).not.toContain('downloader above');
-		expect(host.textContent).toContain('with the downloader Sift chooses for it');
+		expect(host.textContent).toContain('in place of the download folder above');
 	});
 
 	it('draws no box to type a folder path into, and a browser chooses through the picker', async () => {
@@ -409,7 +409,7 @@ describe('the box for other addresses', () => {
 
 		const box = templateBox();
 		expect(box.value).toBe('{site} - {name}');
-		expect(host.textContent).toContain('For addresses Sift has no Site for.');
+		expect(host.textContent).toContain('Name files from addresses Sift has no Site for');
 		expect(host.textContent).toContain('A file would be called A file name.mp4');
 		expect(post).toHaveBeenCalledWith('/site-options/preview', {
 			body: { naming: '{site} - {name}', scope: null }

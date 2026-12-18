@@ -53,11 +53,11 @@ register_setting(
     label="Delete quarantined files after",
     automatic_label="Never",
     disclosure=(
-        "It's off to begin with. Sift quarantines a file it can't read, which is as often a "
-        "half-finished download as a damaged file. Enter a number of days to delete quarantined "
-        "files automatically, or leave it empty to keep every file until you delete it yourself."
+        "Files Sift couldn't import are kept in a separate folder, so you can review them. Sift "
+        "quarantines a file it can't read, which is as often a half-finished download as a "
+        "damaged file. It's off to begin with."
     ),
-    help=("Files Sift couldn't import are kept in a folder of their own, so you can review them."),
+    help="Delete quarantined files after this many days, or leave it empty to keep them.",
 )
 
 

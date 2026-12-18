@@ -171,7 +171,7 @@ def working_set(family: str) -> tuple[Weight, Weight, Weight]:
     try:
         return CATALOG[f"{family}.pictures"], CATALOG[f"{family}.words"], _VOCABULARY
     except KeyError:
-        raise WeightError(f"there is no set of models called {family!r}") from None
+        raise WeightError(f"there's no set of models called {family!r}") from None
 
 
 def store(settings: Settings) -> WeightStore:

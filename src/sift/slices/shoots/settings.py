@@ -31,12 +31,12 @@ def register() -> None:
         section="Importing",
         label="Create Photo Sets from shoots",
         disclosure=(
-            "When off, each suggested shoot waits in Organize under Shoots until you choose Create "
+            "A shoot has the same place, light and outfit. When off, each suggested shoot waits in Organize under Shoots until you choose Create "
             "Photo Set. When on, every shoot becomes a Photo Set as soon as Sift finds it. Each one "
             "is recorded in History, where you can undo it."
         ),
         help=(
-            "A shoot is a run of one creator's photos taken together: the same place, light and "
-            "outfit. When on, each one Sift finds becomes a Photo Set."
+            "Turn each shoot Sift finds, a run of one creator's photos taken together, into a "
+            "Photo Set."
         ),
     )

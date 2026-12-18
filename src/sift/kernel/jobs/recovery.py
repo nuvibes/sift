@@ -17,7 +17,7 @@ from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
 
-_INTERRUPTED = "Sift was restarted while this job was running"
+_INTERRUPTED = "Sift was restarted while this task was running"
 
 
 async def recover(queue: JobQueue) -> tuple[list[str], list[str]]:

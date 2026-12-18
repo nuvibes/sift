@@ -22,16 +22,21 @@ from sift.kernel.access.repository.entities import (
 )
 from sift.kernel.access.repository.views import (
     FacetCount,
+    ShownCover,
     TagPage,
     TagSuggestion,
     _is_object_id,
     _like_anywhere,
     _like_prefix,
+    _shown_cover,
     _tag_from_row,
 )
-from sift.kernel.access.repository.walls import plain_order
+from sift.kernel.access.repository.walls import covers_by_ids, plain_order
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
+
+#: The same tags by id with their covers and nothing else: what a chip asks (`covers_by_ids`).
+_TAG_COVERS_BY_IDS = covers_by_ids(TAGS_BY_ID, "TAGS_BY_ID")
 
 
 class TagReads(RepositoryCore):
@@ -188,6 +193,19 @@ class TagReads(RepositoryCore):
                 tag_ids,
                 lambda chunk: self._tag_params(viewer, tag_id=None, limit=chunk),
                 _tag_from_row,
+            )
+        }
+
+    async def tag_covers(self, viewer: Viewer, tag_ids: Sequence[str]) -> dict[str, ShownCover]:
+        """The covers of the tags among these ids that this viewer may be shown, keyed by id:
+        `visible_tags` with nothing read but the cover. See `people_covers`."""
+        return {
+            one.id: one
+            for one in await self._by_ids(
+                _TAG_COVERS_BY_IDS,
+                tag_ids,
+                lambda chunk: self._tag_params(viewer, tag_id=None, limit=chunk),
+                _shown_cover,
             )
         }
 

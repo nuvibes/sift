@@ -179,7 +179,7 @@ describe('the words around a swap', () => {
 			'A different device answered the token, so nothing was sent.'
 		);
 		expect(endedWords(session({ state: 'failed', end_reason: 'disk full' }))).toBe(
-			'The swap stopped: this device ran out of disk space. Free some space, then swap again.'
+			'The swap stopped because this device ran out of disk space. Free some space, then swap again.'
 		);
 	});
 

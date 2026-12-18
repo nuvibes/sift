@@ -18,6 +18,7 @@
 	import { arrive, veil } from '$lib/shell/motion.svelte';
 	import Scroller from './Scroller.svelte';
 	import { givePressSize } from './press-size';
+	import { enterPresses } from './enter-presses';
 
 	/* A dialog's presses are the default size, whatever the row that opened it gave. */
 	givePressSize(undefined);
@@ -90,6 +91,16 @@
 
 	/** Whether the sentence was written as markup rather than passed as a string. */
 	const written = $derived(typeof description === 'function');
+
+	/* Enter in a one-line box presses the sheet's one act (`enterPresses`); a form inside answers
+	   its own Enter, and a box that acts on Enter itself takes the key first. */
+	$effect(() => {
+		const held = sheet;
+		if (!held) return;
+		const pressed = (event: KeyboardEvent) => enterPresses(event, held);
+		held.addEventListener('keydown', pressed);
+		return () => held.removeEventListener('keydown', pressed);
+	});
 </script>
 
 <Parts.Root bind:open {onOpenChange}>

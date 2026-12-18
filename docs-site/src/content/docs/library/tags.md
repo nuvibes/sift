@@ -7,7 +7,7 @@ Tags lists every tag in your library, each with the files, people and Sites that
 
 ![Tags, with the demo library's tags as lettered cards](../../../assets/screens/library-tags.jpg)
 
-A tag is a word you put on a file, a person, a Site, a collection or a Photo Set. Tags are shared by everyone who uses your library, so only an admin adds, renames or deletes one.
+A tag is a word you put on a file, a person, a Site, a collection or a Photo Set. Everyone who uses your library shares the same tags, so only an admin adds, renames or deletes one.
 
 ## Put a tag on something
 
@@ -17,52 +17,26 @@ A stash-box can add tags too, when you enrich a file or a person from it. [Setti
 
 ## The Tags wall
 
-Each card shows the tag's cover, or its first letter on a color, with how many files carry it and how much room they take. The marks under it count the people, Sites, collections and Photo Sets that carry it. **Search tags** finds a tag by its name or any of its aliases. **Add tag** makes a tag with a name and, if you like, a picture.
+Each card shows the tag's cover, or its first letter on a color, with how many files carry it and how much room they take. **Search tags** finds a tag by its name or any of its aliases. **Add tag** makes a tag with a name and an optional picture.
 
-**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more orders add up every file under each one. **Largest in total** and **Smallest in total** go by size, and **Longest in total** and **Shortest in total** by length.
+**Sort by** offers **Newest first**, **Oldest first**, **Recently edited**, **Name A-Z**, **Name Z-A**, **Most files**, **Fewest files**, **Favorites first** and **Highest rated**. Four more add up every file under each tag: **Largest in total**, **Smallest in total**, **Longest in total** and **Shortest in total**.
 
-**Filter** opens these columns:
-
-- **Category**: the group a tag belongs to.
-- **Part of**: the broader tag a tag is filed under.
-- **Enriched by**: which stash-box filled in the tag, or **Not enriched**.
-- **Has a cover photo**: whether the tag has a cover.
-- **Created by**: what made the tag: you, a stash-box or Sift.
-- **Sharing status**: who the tag is shared with. Only an admin sees this column.
-- **Stash-box disagreements**: tags whose stash-boxes give different answers. Only an admin sees this column.
+**Filter** works as it does on [People](/library/people/#the-people-wall). The tags' own columns are **Category**, the group a tag belongs to, and **Part of**, the broader tag a tag is filed under.
 
 ## A tag's menu on the wall
 
-Right-click a card, or select several, to open the menu. A tag can't carry a tag, so its menu has no Tag row:
-
-- **Add to filter**: opens Browse on the tag's files, keeping any filter you already have there. With several tags picked, **Add any of them** finds files with at least one, and **Add all of them** finds files with every one.
-- **Add to favorites**: adds the tag to your Favorites, or **Remove from favorites** takes it off.
-- **Pin** or **Unpin**: keeps the tag at the top of the wall, or takes it off.
-- **Rating**: gives the tag stars.
-- **Rename**: gives the tag another name everywhere it's used.
-- **Auto-enrich**: asks the stash-boxes about the tag and keeps an exact match. Its rows choose **All stash-boxes** or one box.
-- **Enrich**: shows what the stash-boxes answer, so you choose the match yourself.
-- **Don't enrich** or **Allow enrichment**: keeps the tag from being sent to any stash-box, or lets Sift ask about it again.
-- **Hide** or **Unhide**: moves the tag into Hidden for you, or brings it back.
-- **Share**: chooses the Users who see the tag.
-- **Visibility**: shows who can reach the tag, and through what.
-- **Delete**: takes the tag off every file carrying it. The files themselves aren't touched.
+Right-click a card, or select several, to open the menu. It has the rows of a person's menu on [People](/library/people/#a-persons-menu-on-the-wall), without Tag, because a tag can't carry a tag. **Add to filter** opens Browse on the files, keeping any filter you already have. With several picked, **Add any of them** finds files with at least one, and **Add all of them** files with every one. **Hide** or **Unhide** and **Don't enrich** or **Allow enrichment** work as they do there. **Rename** renames the tag everywhere it's used, and **Delete** takes the tag off every file carrying it and leaves the files themselves as they are.
 
 Only an admin sees Rename, the three stash-box rows, Share, Visibility and Delete.
 
 ## A tag's page
 
-The page shows every file that carries the tag. Its tabs each show one side of it: **Files**, **Photo Sets**, **Loops**, **Tags**, **People**, **Sites**, **Collections**, **Music** and **History**. **Tags** shows the tags filed under this one.
+The page shows every file that carries the tag, with the tabs **Files**, **Photo Sets**, **Loops**, **Tags**, **People**, **Sites**, **Collections**, **Music** and **History**. **Tags** shows the tags filed under this one.
 
-**More** opens the whole record, and **Edit** turns it into a form:
+**Edit** turns the record into a form. These fields need a word:
 
-- **Name**: the tag's name.
 - **Aliases**: other words for the same thing. Searching for any of them finds this tag.
 - **Part of**: the broader tag this one is filed under. Filtering by that tag finds this one too.
-- **Category**: the group the tag belongs to.
-- **Description**: what the tag means, so it's used the same way every time.
-- **Stash-boxes**: the stash-box entries the tag is linked to.
+- **Description**: what the tag means, so everyone uses it the same way.
 
-On the **Files** tab, a tile's own row **Use as the cover** makes that file the tag's cover.
-
-**Options** at the top of the page holds **Auto-enrich**, **Enrich**, **Don't enrich** and **Delete**, which do what they do on the wall.
+On the **Files** tab, **Use as the cover** on a tile makes that file the tag's cover. **Options** at the top of the page holds **Auto-enrich**, **Enrich**, **Don't enrich** and **Delete**, as on the wall.

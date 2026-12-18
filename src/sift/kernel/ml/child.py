@@ -255,7 +255,7 @@ class ChildStopped(DeviceUnavailable):
     def __init__(self, feature: str, how: str) -> None:
         super().__init__(
             f"The model process stopped while {feature} was using it ({how}). "
-            "It is started again on the next ask."
+            "It starts again the next time it's needed."
         )
         self.how = how
 
@@ -505,15 +505,15 @@ class ChildRunner:
         except TimeoutError:
             self._end(patience=0)
             raise DeviceUnavailable(
-                f"The model process did not answer {self._feature} within "
+                f"The model process didn't answer {self._feature} within "
                 f"{limit:.0f} seconds and was stopped. "
-                "It is started again on the next ask."
+                "It starts again the next time it's needed."
             ) from None
         except (OSError, ValueError, KeyError, TypeError) as error:
             self._end()
             raise DeviceUnavailable(
                 f"The model process stopped while {self._feature} was using it ({error}). "
-                "It is started again on the next ask."
+                "It starts again the next time it's needed."
             ) from error
         if answer is None:
             self._end()
@@ -587,7 +587,7 @@ class ChildRunner:
                 creationflags=creation_flags(Priority.BACKGROUND),
             )
         except OSError as error:
-            raise DeviceUnavailable(f"The model process could not be started ({error}).") from error
+            raise DeviceUnavailable(f"The model process couldn't be started ({error}).") from error
         threading.Thread(
             target=relay,
             args=(getattr(child, "stderr", None), child.pid),
@@ -619,11 +619,11 @@ class ChildRunner:
         except (TimeoutError, OSError, ValueError, KeyError, TypeError) as error:
             self._end(patience=0)
             why = str(error) or type(error).__name__
-            raise DeviceUnavailable(f"The model process did not answer ({why}).") from error
+            raise DeviceUnavailable(f"The model process didn't answer ({why}).") from error
         if answer is None or "error" in answer:
             self._end()
             why = "it exited" if answer is None else str(answer["error"])
-            raise DeviceUnavailable(f"The model process could not start ({why}).")
+            raise DeviceUnavailable(f"The model process couldn't start ({why}).")
         self._pid = int(answer.get("pid") or child.pid)
         device_load.own_child(child, self._pid)
         self._runs_on = runs_on

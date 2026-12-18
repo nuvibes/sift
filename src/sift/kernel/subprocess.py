@@ -86,7 +86,7 @@ def said_tail(stderr: bytes | None) -> str:
 _NEVER_STARTED = frozenset({0xC0000043, 0xC0000135, 0xC000007B, 0xC0000142})
 
 #: What a caller says of such a tool in place of the words it never wrote.
-NEVER_STARTED = "it couldn't start: a file it needs is in use or missing"
+NEVER_STARTED = "it couldn't start because a file it needs is in use or missing"
 
 
 def could_not_start(returncode: int) -> bool:

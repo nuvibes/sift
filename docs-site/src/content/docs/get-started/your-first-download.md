@@ -17,9 +17,9 @@ Sift downloads with yt-dlp and gallery-dl, which come with Sift. It finds who po
 2. On Downloads, paste it into **Paste a link**. Pasting anywhere on the screen fills the box too.
 3. Click **Download**.
 
-The Sites the paste is from appear under the box before you click. To download several links, paste one per line, and the button shows how many. A link to a playlist or a channel first says how many files it holds. Click **Download all**, or **Download only this one** for the link alone.
+To download several links, paste one per line. A link to a playlist or a channel first shows how many files it holds, with **Download all** and **Download only this one**.
 
-The **Connection** line under the box says which connection each Site downloads through. Its **Edit** opens [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing), where a Site can use a tunnel instead of your own connection.
+The **Connection** line under the box shows which connection each Site downloads through. Its **Edit** opens [Settings > Sites and Tunnels > Site tunnels](/settings/sites#sites.routing), where a Site can use a tunnel instead of your own connection.
 
 ## Where a download goes
 
@@ -33,7 +33,7 @@ Some Sites show their files only when you're signed in. Add the cookies your bro
 
 To get the cookie file, click **How do I get this?** in the Cookies window:
 
-- Open the Site in your browser and use it the way you normally would.
+- Open the Site in your browser and sign in.
 - Export the cookies for that Site with a cookie export extension for your browser.
 - Drop the file it saves into the Cookies window, or paste what's inside it, then click **Save cookies**.
 
@@ -43,8 +43,8 @@ Sift shows what it read from the file before you save it, and never shows the co
 
 **Options** at the top right of Downloads holds:
 
-- **Edit cookies**: adds, checks or replaces the cookies for a Site, and says how many downloads are waiting for cookies.
+- **Edit cookies**: adds, checks or replaces the cookies for a Site, and shows how many downloads are waiting for cookies.
 - **Open settings**: opens [Settings > Downloads](/settings/downloads).
 - **Start or join a swap**: trades files with another Sift.
-- **Skip links you have already downloaded**: when selected, a link Sift has downloaded before isn't downloaded again.
+- **Skip links you already downloaded**: when selected, a link Sift has downloaded before isn't downloaded again.
 - **Download folder**: chooses the folder for the next download.

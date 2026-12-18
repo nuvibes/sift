@@ -253,7 +253,7 @@ _AGE_WALL_LOGIN = Wall(
 _REGION_WALL_BEHIND_AN_AGE_GATE = Wall(
     kind="region",
     pattern=_AGE_PATTERN,
-    sentence="Georestricted in some locations. Adding this site to a download Tunnel can help "
+    sentence="Georestricted in some locations. Adding this Site to a download Tunnel can help "
     "bypass those restrictions. Adding cookies may help.",
     # The sentence already names the tunnel; true would append a second one (`jobs.py`).
     a_tunnel_would_help=False,

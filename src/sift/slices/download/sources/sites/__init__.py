@@ -59,7 +59,7 @@ async def resolve_site(
     """Resolve a file-host URL over the guarded session, after any rate-limit hold is waited out."""
     record = match_site(url)
     if record is None or record.extract is None:  # pragma: no cover (callers gate on is_site)
-        raise DownloadError("Sift has no downloader for this site.")
+        raise DownloadError("Sift has no downloader for this Site.")
     ctx = ExtractContext(
         user_agent=DEFAULT_USER_AGENT,
         cookies_file=cookies_file,
@@ -75,7 +75,7 @@ async def resolve_site(
             extracted = await record.extract(url, session, ctx)
     except (aiohttp.ClientError, TimeoutError) as exc:
         raise DownloadError(
-            f"{record.site} could not be reached. Try again in a few minutes."
+            f"{record.site} couldn't be reached. Try again in a few minutes."
         ) from exc
     if policy is not None and answers.limited:
         ratelimit.note_too_many_requests(url, policy)

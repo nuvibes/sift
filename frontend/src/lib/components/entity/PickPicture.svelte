@@ -220,7 +220,7 @@
 <Modal
 	bind:open
 	title="The picture for {name}"
-	description="Pick one of their own files. The one in use is marked."
+	description="Pick one of their files. The one in use is marked."
 	onback={fitting ? () => (fitting = null) : framing ? () => (framing = null) : undefined}
 >
 	{#snippet children()}

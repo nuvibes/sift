@@ -394,9 +394,8 @@ async def install_accelerator(
     if not report.cuda:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Sift can't see a graphics card it knows how to use on this machine, so there is "
-            "nothing for this to be installed against. An NVIDIA card with a working driver is "
-            "what it needs.",
+            "Sift can't see a GPU it can use on the computer running Sift, so there's nothing "
+            "to install this for. It needs an NVIDIA GPU with a working driver.",
         )
     settings = part_of(request, SETTINGS)
     if accel.installed(settings):
@@ -404,9 +403,9 @@ async def install_accelerator(
     if accel.already_capable():
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "This machine already has a runtime that can drive the card, so there's nothing to "
-            "download. Sift won't replace it: which version is installed there is your "
-            "decision, not Sift's.",
+            "The computer running Sift already has a runtime that can drive the GPU, so there's "
+            "nothing to download. Sift won't replace it, because you decide which version is "
+            "installed there.",
         )
     # The room it needs, checked before a byte comes down. The wheels and what they unpack to
     # are both on the disk while the last one is unpacked; a download that fills the disk three
@@ -416,7 +415,7 @@ async def install_accelerator(
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"Installing this needs about {accel.PEAK_BYTES / 1_000_000_000:.1f} GB free on the "
-            f"drive Sift keeps its data on while it installs, and there is "
+            f"drive Sift keeps its data on while it installs, and there's "
             f"{free / 1_000_000_000:.1f} GB. Free some room and try again.",
         )
     queue = part_of(request, QUEUE)

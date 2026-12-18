@@ -406,7 +406,7 @@ class WatermarkService:
             queue=QUEUE,
             user_id=None,
             via=VIA_WATERMARK,
-            title=f"Filed under {where} from a watermark",
+            title=f"Sift filed one file under {where} from a watermark",
             detail=f"One file filed under {where}, read from a watermark on the picture.",
             # The site travels too, to find its "poster unknown" row on Undo.
             payload=json.dumps(

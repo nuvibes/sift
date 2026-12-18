@@ -6,7 +6,7 @@ export const COPY = {
 	thisCopy: 'This copy of Sift is',
 	elsewhere: 'The library you are looking at is on another device, running',
 	onlyHere:
-		"Updating here changes only this device. The library keeps its own version until it's updated on the device it lives on.",
+		"Updating here changes only this device. The library keeps its own version until it's updated on the computer running Sift.",
 	running: 'You are running',
 	fromSource: 'from source',
 	available: (version: string) => `Sift ${version} is available.`,
@@ -26,12 +26,12 @@ export const COPY = {
 		name: 'How to update',
 		help: 'Download and install a new version of Sift.'
 	},
-	app: 'Sift can download this for you. It checks that the download came from Sift before anything opens, and then the installer asks you to confirm. Your library is untouched: nothing is moved, renamed or deleted, and your tags, ratings and collections stay as they are.',
+	app: 'Sift can download this for you. It checks that the download came from Sift before anything opens, and then the installer asks you to confirm. Your library is untouched, with nothing moved, renamed or deleted, and your tags, ratings and collections as they are.',
 	downloading: 'Downloading\u2026',
 	downloadInstall: (version: string) => `Download and install Sift ${version}`,
 	windowsWarns: {
 		before:
-			"Windows may warn you that it doesn't recognize the file. That's expected: the installer isn't signed with a paid certificate, and a new one has no reputation yet. Choose",
+			"Windows may warn you that it doesn't recognize the file. That's expected, because the installer isn't signed with a paid certificate, and a new one has no reputation yet. Choose",
 		moreInfo: 'More info',
 		and: 'and then',
 		runAnyway: 'Run anyway',
@@ -39,18 +39,18 @@ export const COPY = {
 			'. Sift checks the download against its own signature first, which is what proves where it came from.'
 	},
 	elsewhereInstall:
-		'Install it from the Sift app on the device that runs this library. Your library is untouched: nothing is moved, renamed or deleted.',
+		'Install it from the Sift app on the computer running Sift. Your library is untouched, with nothing moved, renamed or deleted.',
 	/* Installing on the computer running Sift, from another computer, where the Sift app there
 	   answers through the server. */
 	there: {
 		says: (machine: string | null) =>
-			`Sift can download this on ${machine ?? 'the computer running Sift'} for you. It checks that the download came from Sift, then opens the installer there. Your library is untouched: nothing is moved, renamed or deleted.`,
+			`Sift can download this on ${machine ?? 'the computer running Sift'} for you. It checks that the download came from Sift, then opens the installer there. Your library is untouched, with nothing moved, renamed or deleted.`,
 		action: (version: string, machine: string | null) =>
-			`Install Sift ${version} on ${machine ?? 'that computer'}`,
+			`Install Sift ${version} on ${machine ?? 'the computer running Sift'}`,
 		checking: 'Downloading and checking\u2026',
 		agreeThere: (machine: string | null) =>
-			`The installer is open on ${machine ?? 'the computer running Sift'}. Confirm it there: it can't be confirmed from here. Sift opens again when it has finished.`,
-		slow: "Sift hasn't come back yet. Finish the installer on that computer and reload this page."
+			`The installer is open on ${machine ?? 'the computer running Sift'}. Confirm it there, because you can't confirm it from here. Sift opens again when it has finished.`,
+		slow: "Sift hasn't come back yet. Finish the installer on the computer running Sift and reload this page."
 	},
 	releasePage: 'Read about this release',
 	hide: 'Hide this notice for this version',
@@ -63,7 +63,7 @@ export const COPY = {
 	hiddenRow: {
 		label: 'Hidden update notice',
 		help: (version: string) =>
-			`You hid the notice about version ${version}. Unhide it to read it again.`,
+			`Unhide the notice you hid about version ${version} to read it again.`,
 		button: 'Unhide'
 	},
 	refusals: {
@@ -82,7 +82,7 @@ export const COPY = {
 	readingVersion: 'Checking\u2026',
 	license: {
 		heading: 'License and source code',
-		help: 'Sift is free software. You are free to run it, study it, change it and share it, and anyone you run it for gets the same freedoms.',
+		help: 'Run, study, change and share Sift, free software that gives anyone you run it for the same freedoms.',
 		label: 'License',
 		name: 'GNU AGPL-3.0-or-later',
 		source: 'Source code',

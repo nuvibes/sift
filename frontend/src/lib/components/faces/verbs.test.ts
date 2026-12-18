@@ -80,10 +80,10 @@ describe('the declared face verbs', () => {
 describe('the declared pile verbs', () => {
 	it('offers the naming row dim, saying where the naming is done', () => {
 		// Named against ONE group on its card, so the bar's row points there.
-		const [name] = pileVerbs({ nameElsewhere: 'Name a group from its own card' });
+		const [name] = pileVerbs({ nameElsewhere: 'Name a group from its card' });
 		expect(name.id).toBe('name');
 		expect(name.disabled).toBe(true);
-		expect(name.why).toBe('Name a group from its own card');
+		expect(name.why).toBe('Name a group from its card');
 		expect(name.run).toBeUndefined();
 	});
 

@@ -33,25 +33,25 @@ SWAP_ENDED: Mapping[str, str] = {
     "ended by them": "{them} ended the {word}: {moved}",
     "lost": "{swap} lost the connection {after}",
     # The code is compared before anything is offered, so nothing crosses on a refusal.
-    "refused": "{swap} ended with nothing sent: the codes didn't match",
+    "refused": "{swap} ended with nothing sent, because the codes didn't match",
     # Another device answered the token: no code was compared, so this is not a refusal.
-    "wrong device": "{swap} ended with nothing sent: a different device answered",
+    "wrong device": "{swap} ended with nothing sent, because a different device answered",
     # The host's token ran out, or the guest's was used: nothing connected, so nothing was lost.
-    "expired": "{swap} ended with nothing sent: nobody joined in time",
-    "used": "{swap} ended with nothing sent: that swap had been joined already",
+    "expired": "{swap} ended with nothing sent, because nobody joined in time",
+    "used": "{swap} ended with nothing sent, because that swap had been joined already",
     # Each joining is a guess at the code, so a token tried too often ends the swap.
-    "tried": "{swap} ended with nothing sent: too many tries to join it",
+    "tried": "{swap} ended with nothing sent, after too many tries to join it",
     # A write on the receiving side found no room: the swap ends rather than dialling again.
     "disk full": "{swap} stopped: this device ran out of disk space",
     # A swap that sends and receives, and the other device's Sift cannot send back.
-    "older": "{swap} ended with nothing sent: their Sift can't send files back",
+    "older": "{swap} ended with nothing sent, because their Sift can't send files back",
     # The two Sifts speak different versions of a swap: which side needs updating.
-    "theirs older": "{swap} ended with nothing sent: their Sift needs updating",
-    "mine older": "{swap} ended with nothing sent: this device's Sift needs updating",
+    "theirs older": "{swap} ended with nothing sent, because their Sift needs updating",
+    "mine older": "{swap} ended with nothing sent, because this device's Sift needs updating",
     # Their Sift turned the token's key down: a token of a swap it had ended, or another one.
-    "not taken": "{swap} ended with nothing sent: their Sift didn't take the join",
+    "not taken": "{swap} ended with nothing sent, because their Sift didn't take the join",
     # Swap again: a device other than the one the swap was for tried its token, and was refused.
-    "other guest": "{swap} ended with nothing sent: a device it wasn't for tried to join",
+    "other guest": "{swap} ended with nothing sent, because a device it wasn't for tried to join",
 }
 
 

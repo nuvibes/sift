@@ -67,7 +67,7 @@ class ShootQueue:
             verb_one="shoot to review",
             decision=(
                 "Confirm that a run of one creator's photos is one shoot, and Sift creates a "
-                "Photo Set from it. These photos look alike; you decide whether they are one shoot."
+                "Photo Set from it. These photos look alike, and you decide whether they are one shoot."
             ),
             icon="photo_library",
             count=total,

@@ -483,7 +483,9 @@
 				action={COPY.rescan.action}
 				disabled={sweep.jobId !== null}
 				onclick={() => void scanEverything(true)}
-			/>
+			>
+				<MoreAbout text={COPY.rescan.more} />
+			</ActionRow>
 			{#if sweepFailed}
 				<Problem message="Couldn't start the scan." />
 			{/if}
@@ -635,7 +637,12 @@
 
 	<SettingGroup id="faces.packs" heading={COPY.lists.packs.name} help={COPY.lists.packs.help}>
 		<!-- Taking a file in, one row: choosing the file is the press. -->
-		<LabelledRow id="faces.pack-import" label={COPY.pack.import} help={COPY.pack.importHelp}>
+		<LabelledRow
+			id="faces.pack-import"
+			label={COPY.pack.import}
+			help={COPY.pack.importHelp}
+			disclosure={COPY.pack.importMore}
+		>
 			{#snippet foot()}
 				{#if imported}
 					<!-- What was taken in, and nothing about who: the pass that follows decides that by
@@ -703,7 +710,12 @@
 			{/if}
 		</ActionRow>
 		<!-- Off by default, and says what it is for: the numbers only one face model can read. -->
-		<LabelledRow id="faces.pack-pictures" label={COPY.pack.pictures} help={COPY.pack.picturesHelp}>
+		<LabelledRow
+			id="faces.pack-pictures"
+			label={COPY.pack.pictures}
+			help={COPY.pack.picturesHelp}
+			disclosure={COPY.pack.picturesMore}
+		>
 			<Switch
 				label={COPY.pack.pictures}
 				checked={includePictures}
@@ -725,6 +737,7 @@
 			id="faces.folder-import"
 			label={COPY.folder.import}
 			help={COPY.folder.importHelp}
+			more={COPY.folder.importMore}
 			action={COPY.folder.importAction}
 			busy={COPY.folder.busy}
 		/>
@@ -888,7 +901,7 @@
 	title="Delete all face data?"
 	consequence={'Every face Sift found, everything it learned from the ones you confirmed, and ' +
 		"every face crop is deleted. Names you added by hand stay. Your files aren't touched. This " +
-		"can't be undone; finding the faces again means scanning the library again."}
+		"can't be undone, and finding the faces again means scanning the library again."}
 	confirmLabel="Delete face data"
 	onconfirm={() => void forget()}
 />

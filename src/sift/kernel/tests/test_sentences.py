@@ -684,7 +684,7 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
             from_object=True,
             payload={"code": "unsupported"},
         ),
-        "Sift could not download a file from it because Sift cannot download from it yet",
+        "Sift could not download a file from it because Sift can't download from it yet",
     ),
     (
         "lookups turned off",

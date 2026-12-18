@@ -264,7 +264,7 @@ async def change_password(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except MasterKeyCorrupted as exc:
         raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "the user's key couldn't be updated"
+            status.HTTP_500_INTERNAL_SERVER_ERROR, "that user's key couldn't be updated"
         ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -309,7 +309,7 @@ def _user_gone() -> HTTPException:
 
 
 def _not_a_guest() -> HTTPException:
-    return HTTPException(status.HTTP_403_FORBIDDEN, "only guest users can be managed here")
+    return HTTPException(status.HTTP_403_FORBIDDEN, "you can only manage guest users here")
 
 
 @router.get("/users")

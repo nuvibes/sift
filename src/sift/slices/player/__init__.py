@@ -36,12 +36,14 @@ register_setting(
     default=LOOP_ALL,
     section="Playback",
     label="When a video ends",
-    help=(
-        "Stop stays on the last frame, Repeat plays it again, and Play through moves on to "
-        "the next file in the grid."
-    ),
+    help="Choose what the player does when a video ends.",
     choices=[PLAY_ONCE, LOOP_ONE, LOOP_ALL],
     choice_labels=("Stop", "Repeat", "Play through"),
+    choice_notes={
+        PLAY_ONCE: "Stays on the last frame",
+        LOOP_ONE: "Plays the same video again",
+        LOOP_ALL: "Plays the next file in the grid",
+    },
 )
 
 # Volume, per person so it follows them between devices; whole percent so equality holds.
@@ -52,7 +54,8 @@ register_setting(
     default=100,
     section="Playback",
     label="Starting volume",
-    help="How loud a video starts. Changing the volume while you watch saves it here.",
+    help="Set how loud a video starts.",
+    disclosure="Changing the volume while you watch saves it here.",
     minimum=0,
     maximum=100,
     unit="%",
@@ -66,7 +69,8 @@ register_setting(
     default=False,
     section="Playback",
     label="Start muted",
-    help="Videos start with the sound off. Muting or unmuting while you watch saves it here.",
+    help="Start videos with the sound off.",
+    disclosure="Muting or unmuting while you watch saves it here.",
 )
 
 # Whether to remember a place at all: off stores nothing, which a large minimum would not.
@@ -76,7 +80,7 @@ register_setting(
     default=True,
     section="Playback",
     label="Remember where you left off",
-    help="Reopening a video resumes where you stopped instead of starting over.",
+    help="Resume a video where you stopped instead of starting over.",
 )
 
 # Only videos worth going back into, in seconds; zero means every video.
@@ -108,7 +112,8 @@ register_setting(
     default=True,
     section="Playback",
     label="Include photos on a playthrough",
-    help="Play through shows each photo for two seconds, then moves on. A GIF plays once.",
+    help="Show each photo for two seconds during Play through, then move on.",
+    disclosure="A GIF plays once.",
 )
 
 # What a screenshot does once taken, per person: copy by default, since it is usually pasted.
@@ -123,16 +128,18 @@ register_setting(
     default=SCREENSHOT_COPY,
     section="Playback",
     label="When you take a screenshot",
-    help=(
-        "Copy puts it on the clipboard, ready to paste. Save adds it to your library, in the "
-        "folder you choose."
-    ),
+    help="Choose what happens to a screenshot you take.",
     disclosure=(
         "Over a plain http address the browser has no clipboard for pictures, so there the "
         "screenshot is downloaded instead."
     ),
     choices=(SCREENSHOT_COPY, SCREENSHOT_SAVE),
     choice_labels=("Copy to the clipboard", "Save to a folder"),
+    # Saving adds a file to the library, an admin's act; anybody else's is copied instead.
+    choice_notes={
+        SCREENSHOT_COPY: "Ready to paste anywhere",
+        SCREENSHOT_SAVE: "Added to your library in the folder you choose, if you're an admin",
+    },
 )
 
 # A library folder's id for saved screenshots, or empty for the default downloads folder.
@@ -145,7 +152,7 @@ register_setting(
     default="",
     section="Playback",
     label="Save screenshots to",
-    help="A folder in your library. Unless you choose one, screenshots go to your download folder.",
+    help="Choose a folder in your library, or screenshots go to your download folder.",
 )
 
 register_setting(
@@ -155,9 +162,9 @@ register_setting(
     section="Playback",
     label="Largest size for converted videos",
     help=(
-        "Used only when your browser can't play a video and this device can't convert it fast "
-        "enough at full size."
+        "Choose the size to convert to when the computer running Sift can't keep up at full size."
     ),
+    disclosure="Used only when your browser can't play a video.",
     choices=(360, 480, 720, 1080, 1440, 2160),
     choice_labels=("360p", "480p", "720p", "1080p", "1440p", "4K"),
 )
@@ -172,7 +179,8 @@ register_setting(
     unit="GB",
     section="Playback",
     label="Space for converted copies",
-    help=(
+    help="Set how much space converted copies of your videos may take.",
+    disclosure=(
         "Sift converts a video only when your browser can't play the original, and keeps the "
         "converted copy so it doesn't convert it twice."
     ),

@@ -291,7 +291,7 @@ def _one_press(members: Sequence[Event], line: Line, kind: str, words: str) -> E
 #: What a box wrote, in the sentence's order; one table so the line and its groups cannot drift.
 _BOX_WROTE: tuple[tuple[str, str, Callable[[int], str]], ...] = (
     ("named", "person", say.people),
-    ("filed", "site", lambda count: "the site" if count == 1 else f"{count} sites"),
+    ("filed", "site", lambda count: "the Site" if count == 1 else f"{count} Sites"),
     ("tagged", "tag", say.tags),
 )
 

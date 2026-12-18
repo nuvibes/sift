@@ -69,7 +69,8 @@ class SupersededDescriptions:
     nouns = "descriptions"
     detail = (
         "What Smart Search worked out about your files with a model you have since switched away "
-        "from. No search reads them: every search asks the model in use now. Going back to the "
+        "from. No search reads them, because every search asks the model in use now. Going "
+        "back to the "
         "earlier model would mean describing your whole library with it again."
     )
 

@@ -10,7 +10,7 @@ stops being true:
   out in its own family are the press too;
 * a press of "Run during quiet hours" waits for the range whatever the task is set to;
 * a timed task's next run is placed by one scheduler, moved by a change and taken back by
-  "Only when I press it";
+  "Only when you press it";
 * a declared task's run writes its own line in the history, which is what its row reads.
 """
 
@@ -238,7 +238,7 @@ async def test_the_scheduler_places_moves_and_takes_back_a_timed_task(
     values.stored["tasks.tidy.when"] = WHEN_PRESS
     assert await clock.reschedule("tidy") is None
     assert (await queue.list(job_type="tidy_up", state=JobState.QUEUED)).total == 0, (
-        "Only when I press it leaves nothing waiting"
+        "Only when you press it leaves nothing waiting"
     )
 
     values.stored["tasks.tidy.when"] = WHEN_QUIET

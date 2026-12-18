@@ -788,7 +788,7 @@ async def test_a_tunnel_with_no_client_reads_no_status_and_hands_out_no_proxy() 
     download, rather than the port the last run happened to have."""
     tunnel = TunnelProcess(TunnelSpec(id="t", name="Test"))
     assert await tunnel._read_metrics() == (None, None)
-    with pytest.raises(TunnelError, match="not available"):
+    with pytest.raises(TunnelError, match="isn't available"):
         _ = tunnel.proxy_url
 
 

@@ -54,7 +54,7 @@ class GuardedResolver(AbstractResolver):
             if not address_is_public(address):
                 security_event("ssrf_blocked", reason="private_address", host=hashed(host))
                 raise UrlRejected(
-                    "That link points to a private or local address, which cannot be downloaded.",
+                    "That link points to a private or local address, which Sift can't download.",
                     reason="private_address",
                 )
             results.append(
@@ -83,7 +83,7 @@ def _vet_literal_host(host: str | None) -> None:
     if not address_is_public(str(ip)):
         security_event("ssrf_blocked", reason="private_address", host=hashed(host))
         raise UrlRejected(
-            "That link points to a private or local address, which cannot be downloaded.",
+            "That link points to a private or local address, which Sift can't download.",
             reason="private_address",
         )
 

@@ -521,7 +521,7 @@ class DedupService:
             raise NotFound("That file isn't part of this group.")
         if group.too_big:
             # A group past the cap is a chain whose ends look nothing alike: refused, not judged.
-            raise NotAllowed("That group is too long a chain to settle in one press.")
+            raise NotAllowed("That group is too long a chain to decide in one press.")
 
         names = await self._names_of(group.ids)
         removed: list[str] = []
@@ -629,10 +629,10 @@ class DedupService:
         called = names or {}
         if not removed:
             title = f"{_named(ids, called)} are different"
-            detail = f"All {files} were kept, and these will not be raised again."
+            detail = f"All {files} were kept, and these won't be raised again."
         else:
             gone = len(removed)
-            left = f" {len(refused)} could not be deleted and are still here." if refused else ""
+            left = f" {len(refused)} couldn't be deleted and are still here." if refused else ""
             title = (
                 f"Kept {_named((kept,) if kept else (), called) or 'one file'},"
                 f" deleted {_named(removed, called)}"
@@ -640,7 +640,7 @@ class DedupService:
             detail = (
                 f"Of {files} that look alike, one was kept and {gone} "
                 f"{'was' if gone == 1 else 'were'} deleted from your disk. "
-                f"That cannot be undone.{left}"
+                f"That can't be undone.{left}"
             )
         await self._recorder.record_on(
             connection,
@@ -718,7 +718,7 @@ class DedupService:
                     f"{copy.rel_path} was deleted from your disk.{freed} "
                     f"The file is still kept in {remaining} other "
                     f"{'place' if remaining == 1 else 'places'}, and everything recorded about it "
-                    "was kept. Deleting cannot be undone."
+                    "was kept. Deleting can't be undone."
                 ),
                 payload=json.dumps({"asset_id": entry.asset_id, "location_id": copy.location_id}),
                 # The asset, not the copy: a location has no history.

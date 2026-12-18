@@ -94,11 +94,13 @@ register_setting(
     default=NORMAL,
     choices=(NORMAL, DETAILED),
     choice_labels=("Normal", "Detailed"),
+    choice_notes={
+        NORMAL: "Records what happened",
+        DETAILED: "Also records each step, which fills the log faster",
+    },
     section="Logs",
     label="Log detail",
-    help=(
-        "Normal records what happened. Detailed also records each step, and fills the log faster."
-    ),
+    help="Choose how much the log records.",
 )
 
 # On the Logs page, as it changes what this log records; secrets stay hidden regardless.
@@ -108,10 +110,8 @@ register_setting(
     default=False,
     section="Logs",
     label="Hide personal details in the log",
-    help=(
-        "Hides the names in file paths, usernames and email addresses as lines are written. "
-        "Passwords, cookies and keys are always hidden."
-    ),
+    help="Hide the names in file paths, usernames and email addresses as lines are written.",
+    disclosure="Passwords, cookies and keys are always hidden.",
     default_since="0.1.218",
 )
 
@@ -126,8 +126,8 @@ register_setting(
     section="Logs",
     label="Maximum log size",
     disclosure=(
-        "The default holds about two weeks at normal detail, counting the current file and the "
+        "Sift deletes the oldest entries as it fills. The default holds about two weeks at normal detail, counting the current file and the "
         "older ones kept in the same folder. The log never grows past this size."
     ),
-    help=("The most disk space the log may use. Sift deletes the oldest entries as it fills."),
+    help="Set the most disk space the log may use.",
 )

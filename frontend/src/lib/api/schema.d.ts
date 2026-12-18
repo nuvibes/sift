@@ -16320,6 +16320,21 @@ export interface components {
             name: string | null;
         };
         /**
+         * LedgerDetail
+         * @description One group under a line's "Show each", its things carrying their covers.
+         */
+        LedgerDetail: {
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["LedgerLink"][];
+            /** Kind */
+            kind: string;
+            /** Words */
+            words: string;
+        };
+        /**
          * LedgerEventView
          * @description One thing that happened, as the feed draws it.
          */
@@ -16336,7 +16351,7 @@ export interface components {
              * Detail
              * @default []
              */
-            detail: components["schemas"]["HistoryDetail"][];
+            detail: components["schemas"]["LedgerDetail"][];
             /**
              * Files
              * @description On a press on many files recorded as one act: how many of its files this viewer may see. Its first page is listed under the line's 'Show each'; the rest is paged from `/ledger/{id}/files`. Also on a line folding several acts that name more files than one page holds. Null on every other line.
@@ -16386,6 +16401,37 @@ export interface components {
             subjects: components["schemas"]["LedgerThingView"][];
             /** Verb */
             verb: string | null;
+        };
+        /**
+         * LedgerLink
+         * @description One thing under a line's "Show each", with the cover columns its wall's row carries, read
+         *     for this viewer, so a chip asks for a picture only where there is one.
+         */
+        LedgerLink: {
+            /** Art */
+            art: string | null;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
+            /**
+             * Gone
+             * @default false
+             */
+            gone: boolean;
+            /** Href */
+            href: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Pictured */
+            pictured: boolean | null;
         };
         /**
          * LedgerPage
@@ -20523,6 +20569,11 @@ export interface components {
              * @default false
              */
             restricted_here: boolean;
+            /**
+             * Scanning
+             * @default false
+             */
+            scanning: boolean;
             /**
              * Shared
              * @default false

@@ -255,7 +255,7 @@ class NatPmp:
         if replies.unreachable:
             # The relay is on this device, so the system can say nothing listens there.
             raise NatPmpError(
-                "no answer from the provider: nothing listens on the tunnel's relay",
+                "no answer from the provider, because nothing listens on the tunnel's relay",
                 kind="relay_closed",
                 hop=PROXY,
             )
@@ -270,7 +270,7 @@ class NatPmp:
         except OSError as exc:
             trace.heard = _named(exc)
             raise NatPmpError(
-                "no port to ask the provider from: this device refused one",
+                "no port to ask the provider from, because this device refused one",
                 kind="no_socket",
                 hop=SOCKET,
             ) from exc

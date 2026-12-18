@@ -34,7 +34,7 @@ def test_a_name_at_the_cap_is_kept_and_one_over_it_is_refused() -> None:
 @pytest.mark.parametrize("name", ["holiday/clip.mp4", "holiday\\clip.mp4", "../clip.mp4"])
 def test_anything_carrying_a_separator_is_refused(name: str) -> None:
     """Both separators are refused on every machine: the string came from a text box."""
-    with pytest.raises(InvalidFilename, match="cannot contain a slash"):
+    with pytest.raises(InvalidFilename, match="can't contain a slash"):
         check_filename(name)
 
 
@@ -47,13 +47,13 @@ def test_a_null_or_a_line_break_is_refused(name: str) -> None:
 
 @pytest.mark.parametrize("name", [".", ".."])
 def test_the_two_names_that_are_folders_are_refused(name: str) -> None:
-    with pytest.raises(InvalidFilename, match="not a file name"):
+    with pytest.raises(InvalidFilename, match="isn't a file name"):
         check_filename(name)
 
 
 def test_a_drive_qualified_name_is_refused() -> None:
     """`C:clip.mp4` is refused: joined on Windows it replaces the root."""
-    with pytest.raises(InvalidFilename, match="not a file name Sift can store"):
+    with pytest.raises(InvalidFilename, match="isn't a file name Sift can store"):
         check_filename("C:clip.mp4")
 
 
@@ -103,7 +103,7 @@ def test_an_ordinary_name_with_a_dot_in_it_is_still_fine() -> None:
     "name", ["a.mp4:b", "a.mp4::$DATA", "a?.mp4", 'a".mp4', "a|b", "a*b", "a<b>"]
 )
 def test_what_windows_reads_as_something_else_is_refused(name: str) -> None:
-    with pytest.raises(InvalidFilename, match="cannot contain"):
+    with pytest.raises(InvalidFilename, match="can't contain"):
         check_filename(name)
 
 

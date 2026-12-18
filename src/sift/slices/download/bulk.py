@@ -31,13 +31,13 @@ def bulk_site(url: str) -> SiteRecord:
     record = match_site(url)
     if record is None:
         raise BulkRefused(
-            "Sift doesn't recognize this site, so it can't ask what a whole profile holds. "
+            "Sift doesn't recognize this Site, so it can't ask what a whole profile holds. "
             "Paste a single post or video from it instead."
         )
     if not record.bulk:
         raise BulkRefused(
-            f"Sift doesn't ask {record.site} for a whole profile. That site watches for it and "
-            "locks the account instead of refusing the download. Open the posts you want and "
+            f"Sift doesn't ask {record.site} for a whole profile. That Site watches for it and "
+            "locks the username instead of refusing the download. Open the posts you want and "
             "paste those links instead."
         )
     if not can_count(record):
@@ -67,7 +67,7 @@ async def find_items(
         # No download exists yet, so without this the screen gets a server error.
         log.warning("bulk.listing_tool_failed", url=url, detail=str(exc))
         raise BulkRefused(
-            "Sift could not ask that site what is in the address. Try again in a moment, and if "
+            "Sift couldn't ask that Site what is in the address. Try again in a moment, and if "
             "it keeps happening the download tools may not be installed correctly."
         ) from exc
     if result.returncode != 0:
@@ -78,12 +78,12 @@ async def find_items(
             raise BulkRefused(PRIVATE_NETWORK_REFUSED)
         log.warning("bulk.listing_failed", url=url, detail=result.stderr)
         raise BulkRefused(
-            "That address could not be read as a playlist or a channel. It may be private, "
+            "That address couldn't be read as a playlist or a channel. It may be private, "
             "deleted, or a link to something else."
         )
     found = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if not found:
-        raise BulkRefused("There is nothing in that playlist or channel to download.")
+        raise BulkRefused("There's nothing in that playlist or channel to download.")
     return found
 
 

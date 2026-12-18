@@ -98,6 +98,19 @@ describe('what a menu shows', () => {
 		const older = entry({ default: 'fully_gone', choices: ['fully_gone', 'placeholder'] });
 		expect(optionsFor(older)[0].label).toBe('fully_gone');
 	});
+
+	it('gives each option the second line declared for it, and none where none was', () => {
+		const device = entry({
+			default: 'auto',
+			choices: ['auto', 'cpu'],
+			choice_labels: ['Automatic', 'CPU'],
+			choice_notes: ['Any GPU, else the CPU', null]
+		});
+		expect(optionsFor(device)).toEqual([
+			{ value: 'auto', label: 'Automatic', note: 'Any GPU, else the CPU' },
+			{ value: 'cpu', label: 'CPU' }
+		]);
+	});
 });
 
 describe('the way back from an option to the choice', () => {

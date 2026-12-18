@@ -374,7 +374,7 @@ def test_a_status_with_no_standard_phrase_is_said_as_its_number() -> None:
 def test_a_download_that_failed_from_nowhere_named_says_why() -> None:
     line = say.download_line("You", "download_failed", None, None, payload={"code": "unsupported"})
     assert text_of(line) == (
-        "You could not download this file because Sift cannot download from the site yet"
+        "You could not download this file because Sift can't download from the Site yet"
     )
 
 
@@ -415,7 +415,7 @@ def test_a_failed_download_is_worded_by_its_code_unless_the_site_said_more() -> 
         "Another Studio answered 404 Not Found: the post is not there"
     )
     assert say.download_failed("http-404", None) == (
-        "The site answered 404 Not Found: the post is not there"
+        "The Site answered 404 Not Found: the post is not there"
     )
     assert say.download_failed("a-code-nobody-wrote", None) is None
 

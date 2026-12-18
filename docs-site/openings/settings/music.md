@@ -1,14 +1,12 @@
-Music is where you set up how Sift recognizes the song in a file by its sound. To open it, go to [Settings > Music](/settings/music).
-
-Come here to add your AcoustID key so Sift can name songs, or to choose when music fingerprints are made. Sift makes each fingerprint with Chromaprint on your computer and looks the song up on AcoustID.
+Use Music to add your AcoustID key so Sift can name songs, and to choose when music fingerprints are made. To open it, go to [Settings > Music](/settings/music).
 
 ![The Music pane in Settings](../../../assets/screens/settings-music.jpg)
 
 ## On this pane
 
-The first rows have no heading: naming songs with AcoustID, and your key. Then the pane draws one group:
+The first rows, with no heading, turn on naming songs with AcoustID and hold your key. Then the pane draws one group:
 
-- <a id="music.fingerprints"></a>**Music fingerprints**: a short summary of a file's sound, made on your computer, so Sift can match files that share a song. It shows when creating them runs, and **More settings**.
+- <a id="music.fingerprints"></a>**Music fingerprints**: a short summary of a file's sound, made on the computer running Sift, so Sift can match files that share a song. It shows when creating them runs, and **More settings**.
 
 ## Rows the pane draws by hand
 

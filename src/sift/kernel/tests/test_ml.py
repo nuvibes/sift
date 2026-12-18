@@ -259,7 +259,7 @@ def test_the_processor_is_accepted_WITHOUT_importing_the_inference_runtime() -> 
 
 
 def test_a_device_sift_does_not_know_about_is_refused_with_the_list_of_ones_it_does() -> None:
-    with pytest.raises(DeviceUnavailable, match="not a device Sift knows"):
+    with pytest.raises(DeviceUnavailable, match="isn't a device Sift can use"):
         resolve_provider("quantum", machine(), [CPU])
 
 

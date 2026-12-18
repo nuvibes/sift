@@ -19,13 +19,13 @@ from sift.slices.download.sources.sites.catalog import Meaning, SiteRecord, Wall
 NAMED_CODES: dict[int, str] = {
     419: "the page's session expired before the request was made",
     509: "the Site has used up its bandwidth allowance",
-    520: "the Site behind the network returned something the network could not read",
-    521: "the Site behind the network is down; try again later",
-    522: "the Site behind the network did not answer in time; try again later",
-    523: "the Site behind the network could not be reached at all",
-    524: "the Site behind the network took too long to answer; try again later",
-    525: "the secure connection to the Site could not be set up",
-    526: "the Site's security certificate could not be verified",
+    520: "the Site behind the network returned something the network couldn't read",
+    521: "the Site behind the network is down. Try again later",
+    522: "the Site behind the network didn't answer in time. Try again later",
+    523: "the Site behind the network couldn't be reached",
+    524: "the Site behind the network took too long to answer. Try again later",
+    525: "the secure connection to the Site couldn't be set up",
+    526: "the Site's security certificate couldn't be verified",
     527: "the connection was interrupted between the network and the Site",
     530: "the Site refused this connection outright",
     999: "the Site refused without giving a reason, which Sites use for automated access",
@@ -35,15 +35,15 @@ NAMED_CODES: dict[int, str] = {
 #: on different Sites. "Try again" only where it is true.
 STATUS_MEANS: dict[int, str] = {
     401: "the Site shows this only when you are signed in",
-    404: "there is nothing at that address; it was removed, or never existed",
-    408: "the request timed out; try again later",
+    404: "there's nothing at that address. It was removed, or never existed",
+    408: "the request timed out. Try again later",
     410: "the post has been removed permanently",
-    429: "the Site is limiting how many requests it accepts; try again in a few minutes",
+    429: "the Site is limiting how many requests it accepts. Try again in a few minutes",
     451: "the Site withholds this where the request came from, for legal reasons",
-    500: "the Site had an error of its own; try again later",
-    502: "the Site is having trouble; try again later",
-    503: "the Site is having trouble; try again later",
-    504: "the Site is having trouble; try again later",
+    500: "the Site had an error of its own. Try again later",
+    502: "the Site is having trouble. Try again later",
+    503: "the Site is having trouble. Try again later",
+    504: "the Site is having trouble. Try again later",
 }
 
 #: Final statuses: asking again gets the same answer, so they are not retried.
@@ -111,7 +111,7 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "password-protected",
         r"password.?protected|requires a password|wrong password",
-        "The post is protected by a password, so Sift cannot download it.",
+        "The post is protected by a password, so Sift can't download it.",
         False,
     ),
     (
@@ -123,7 +123,7 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "unreadable-type",
         r"invalid content type|unexpected mime|not a (?:media|video|image) file",
-        "The Site sent something that is not media where the file should be. This usually means "
+        "The Site sent something that isn't media where the file should be. This usually means "
         "a placeholder page, not a broken file.",
         False,
     ),
@@ -131,7 +131,7 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
         # A redirect to the front page is a refusal reported as a redirect.
         "sent-to-the-front-page",
         r"redirection detected|redirected to (?:the )?(?:home|front) ?page",
-        "The Site redirected to its front page instead of the video. Usually the video is not "
+        "The Site redirected to its front page instead of the video. Usually the video isn't "
         "shown in the region the request came from, or it has been removed.",
         True,
     ),
@@ -156,7 +156,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-region",
         r"not available in your (?:country|region|location)|geo.?restrict|"
         r"blocked (?:in|from) your (?:country|region)",
-        "it is not shown in the region the request came from; a tunnel gets past it",
+        "it isn't shown in the region the request came from. A tunnel gets past it",
         False,
         # The meaning already says a tunnel gets past it.
         False,
@@ -164,7 +164,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
     (
         "wall-age",
         r"confirm your age|age.?restricted|inappropriate for some users",
-        "it wants proof of age; cookies from a signed-in browser get past it",
+        "it wants proof of age. Cookies from a signed-in browser get past it",
         False,
         False,
     ),
@@ -172,7 +172,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-login",
         r"requires authentication|login required|log ?in to (?:view|see|watch)|"
         r"only available for registered users",
-        "it shows this only when you are signed in; cookies get past it",
+        "it shows this only when you are signed in. Cookies get past it",
         False,
         False,
     ),
@@ -195,7 +195,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         # Not "too many requests": a 429 present is read as the status.
         "rate-limited",
         r"rate.?limit",
-        "it is limiting how many requests it accepts; try again in a few minutes",
+        "it's limiting how many requests it accepts. Try again in a few minutes",
         False,
         False,
     ),
@@ -203,7 +203,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         # The page changed or the video went; not final, since an updated tool reads a changed page.
         "unreadable-page",
         r"unable to extract|please report this issue",
-        "the downloader could not find the video on the page; the page changed, or the video "
+        "the downloader couldn't find the video on the page. The page changed, or the video "
         "was removed",
         False,
         False,

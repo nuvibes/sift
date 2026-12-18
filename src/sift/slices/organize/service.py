@@ -472,7 +472,7 @@ class Organizer:
     ) -> str | None:
         """Whether a produced file could be written beside this one; the reason it could not, or None."""
         answer = await self.organizability(asset_id, actor=actor, location_id=location_id)
-        return None if answer.can_organize else (answer.reason or "Sift cannot write here.")
+        return None if answer.can_organize else (answer.reason or "Sift can't write here.")
 
     async def name_taken_beside(
         self, asset_id: str, *, filename: str, actor: Viewer, location_id: str | None = None

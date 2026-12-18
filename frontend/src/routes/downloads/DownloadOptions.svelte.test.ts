@@ -36,7 +36,7 @@ const SETTINGS = {
 		{
 			name: 'Downloads',
 			settings: [
-				{ key: 'download.remember', value: true, label: 'Skip links you have already downloaded' },
+				{ key: 'download.remember', value: true, label: 'Skip links you already downloaded' },
 				// Another switch of the same pane, which the menu must not offer for one paste.
 				{ key: 'download.people_from_usernames', value: false, label: 'Add creators to People' }
 			]
@@ -146,7 +146,7 @@ it('holds the three doors and the two choices as its five rows, in the screen wo
 		expect.stringContaining('Edit cookies'),
 		expect.stringContaining('Open settings'),
 		expect.stringContaining('Start or join a swap'),
-		expect.stringContaining('Skip links you have already downloaded'),
+		expect.stringContaining('Skip links you already downloaded'),
 		expect.stringContaining('Download folder')
 	]);
 	// The cookies row says how many are asking, as the count on the door does.
@@ -181,7 +181,7 @@ it('offers a swap to an admin only', async () => {
 it('holds the switch as a row ticked the way the setting is, and a press flips it for this paste only', async () => {
 	const { chosen } = await draw();
 	const rows = await open();
-	const skip = rowNamed(rows, 'Skip links you have already downloaded');
+	const skip = rowNamed(rows, 'Skip links you already downloaded');
 	expect(skip.getAttribute('role')).toBe('menuitemcheckbox');
 	expect(skip.getAttribute('aria-checked')).toBe('true');
 	expect(rows.filter((row) => row.getAttribute('role') === 'menuitemcheckbox')).toHaveLength(1);

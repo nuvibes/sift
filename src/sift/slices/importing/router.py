@@ -157,14 +157,14 @@ async def set_folder_answers(
     """
     root = await library.get_root(root_id)
     if root is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such folder.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such folder.")
 
     known = set(policy.overridable())
     unknown = sorted(key for key in body.answers if key not in known)
     if unknown:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"A folder cannot answer {unknown[0]}.",
+            f"A folder can't answer {unknown[0]}.",
         )
 
     await prefs.set(root_id, dict(body.answers))
@@ -266,7 +266,7 @@ async def start_build(
     keys = [key for key in dict.fromkeys(body.products) if products.get(key) is not None]
     unknown = sorted(set(body.products) - set(keys))
     if unknown:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"There is nothing called {unknown[0]}.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"There's nothing called {unknown[0]}.")
     if not keys:
         return BuildStarted(queued=False, files=0)
     at = AT_QUIET if body.at == AT_QUIET or body.tonight else AT_NOW
@@ -378,7 +378,7 @@ async def retry_build(
     keys = [key for key in dict.fromkeys(body.products) if products.get(key) is not None]
     unknown = sorted(set(body.products) - set(keys))
     if unknown:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"There is nothing called {unknown[0]}.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"There's nothing called {unknown[0]}.")
     forgotten = {key: await content.clear_verdicts(key) for key in keys}
     log.info("importing.verdicts_forgotten", forgotten=forgotten)
     return RetryResult(forgotten=forgotten)
@@ -458,7 +458,7 @@ async def run_now_passes(
                 every=RunNowPass(
                     key=f"{family.value}{_EVERY}",
                     label=f"{FAMILY_LABELS[family]} all",
-                    help="Every pass below, for these files.",
+                    help="Every task below, for these files.",
                 ),
                 passes=[RunNowPass(key=one.key, label=one.label, help=one.help) for one in passes],
             )
@@ -665,7 +665,7 @@ async def run_now(
     if target is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"There is nothing called {body.run} that can run for one file.",
+            f"There's nothing called {body.run} that can run for one file.",
         )
     wanted = list(dict.fromkeys(body.asset_ids))
     visible = await access.visible_of(viewer, wanted)

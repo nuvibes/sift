@@ -11,7 +11,7 @@ import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 /** Deleting every description, so the next run describes every file again. */
 export const DELETE_INDEX = {
 	name: 'Smart Search index',
-	help: 'Delete every description Sift has made. Turning Smart Search off keeps them.'
+	help: 'Delete every description Sift has made, which stay if you only turn Smart Search off.'
 };
 
 /** The words the pane writes itself: the status line, the page one level in, and what the
@@ -27,19 +27,19 @@ export const COPY = {
 	},
 	more: {
 		label: 'More settings',
-		help: 'Which models Sift uses, what it runs them on, and a fresh copy of the models.',
+		help: 'Choose which models Sift uses and what it runs them on, or download a fresh copy of the models.',
 		action: 'Edit'
 	},
 	models: {
 		heading: 'Models',
-		help: "Sift doesn't include the models. It downloads them once, from their publisher.",
+		help: 'Download the models once, from their publisher.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
 		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
-		againHelp: 'The models are on this device. Download them again only if a file is damaged.',
+		againHelp: 'Download the models again only if a file is damaged.',
 		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
 		couldNotStart:
 			"Couldn't start the download. Check that this device is connected to the internet."

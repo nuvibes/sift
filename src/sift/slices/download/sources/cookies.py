@@ -47,7 +47,7 @@ async def understand(text: str, *, domain: str | None = None) -> tuple[str, Cook
 def _understand(text: str, domain: str | None) -> tuple[str, CookieSummary]:
     body = text.strip()
     if not body:
-        raise CookieInvalid("There is nothing here to save.")
+        raise CookieInvalid("There's nothing here to save.")
     if _looks_like_a_header_string(body):
         body = _from_header_string(body, domain)
     elif not body.startswith("#"):
@@ -66,9 +66,9 @@ def _from_header_string(body: str, domain: str | None) -> str:
     """Convert `name=value; name=value` into an exported file for one known site."""
     if not domain:
         raise CookieInvalid(
-            "That looks like the short form a browser's developer tools give you, which does not "
-            "say which site it is for. Sift does not recognize this site, so it cannot work it "
-            "out \u2014 export a cookies file from the site instead."
+            "That looks like the short form a browser's developer tools give you, which doesn't "
+            "say which Site it's for. Sift doesn't recognize this Site, so it can't work it "
+            "out \u2014 export a cookies file from the Site instead."
         )
     pairs = [match.groups() for part in body.split(";") if (match := _PAIR.match(part))]
     expiry = int(time.time()) + _ASSUMED_LIFETIME_SECONDS
@@ -129,7 +129,7 @@ def header_for(body: str, host: str) -> str:
 
 def _expected_message() -> str:
     return (
-        "Sift could not read that as cookies. Paste the contents of a cookies.txt file exported "
+        "Sift couldn't read that as cookies. Paste the contents of a cookies.txt file exported "
         "from your browser, or the short name=value; name=value line your browser's developer "
         "tools show you."
     )

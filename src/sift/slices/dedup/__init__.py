@@ -76,7 +76,7 @@ from sift.slices.dedup.service import (
 SCAN_KEY = "dedup.scan"
 
 # RETIRED into the When of the duplicates task (`tasks.duplicates.when`), read as "anything but Only
-# when I press it". The key stays as a name the switchboard and the old callers ask by; the
+# when you press it". The key stays as a name the switchboard and the old callers ask by; the
 # composition root retires it (`settings_registry.retire_setting`).
 
 #: The three dials on the review queue.
@@ -113,7 +113,7 @@ register_setting(
     ),
     section="Maintenance",
     label="How similar duplicates must be",
-    help=("How close two files must be before Sift shows them as duplicates."),
+    help="Choose how close two files must be before Sift shows them as duplicates.",
     disclosure=(
         "Each level is a count of how much of the fingerprint differs, which means something "
         "different for each kind of file. For a video, exact is 0, high is 2, medium is 4 and low "
@@ -131,15 +131,12 @@ register_setting(
     choice_labels=RULE_LABELS,
     section="Maintenance",
     label="Which copy to keep",
-    help=(
-        "The copy Sift suggests keeping in each group of duplicates. Nothing is deleted until you "
-        "confirm it."
-    ),
+    help="Choose the copy Sift suggests keeping in each group of duplicates.",
     disclosure=(
-        "Each rule is tried first, not alone. Two re-encodes of one clip often have the same size "
-        "and resolution, so a tie goes to the next rule. Only a group that no rule can separate "
-        "is left for you to decide. Higher resolution is the default because it best "
-        "survives a re-encode: a re-compressed copy is smaller and newer but no better to look at."
+        "Nothing is deleted until you confirm it. Each rule is tried first, not alone, because two "
+        "re-encodes of one clip often tie on size and resolution. A tie goes to the next rule, and "
+        "a group no rule can separate is left for you. Higher resolution is the default, since a "
+        "re-compressed copy is smaller and newer but no better to look at."
     ),
 )
 
@@ -154,11 +151,11 @@ register_setting(
     label="Largest difference in length",
     automatic_label="No limit",
     disclosure=(
-        "Leave it empty to ignore length. Videos Sift hasn't measured yet are always shown."
+        "Two copies of one video run about the same length, so a bigger gap is usually a "
+        "coincidence. Leave it empty to ignore length. Videos Sift hasn't measured yet are always "
+        "shown."
     ),
-    help=(
-        "Two copies of one video run about the same length, so a bigger gap is usually a coincidence."
-    ),
+    help="Show two videos as duplicates only when their lengths differ by this much or less.",
 )
 
 

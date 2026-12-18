@@ -38,9 +38,7 @@ register_schedule(
         id="music",
         unit=PER_FILE,
         title="Generate music fingerprints",
-        explain=(
-            "Lets Sift match files that share a song. Generating one reads the file's sound track."
-        ),
+        explain="Reads each file's sound track, so Sift can match files that share a song.",
         job_type=AUDIO_FINGERPRINT,
         needs_starter=True,
         when_default=WHEN_PRESS,

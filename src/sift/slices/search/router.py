@@ -260,7 +260,7 @@ async def remember_search(
     if not is_rememberable(body.kind):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="That is not a kind of thing the box remembers.",
+            detail="Sift doesn't keep that kind of search in your history.",
         )
     # The client it came from, and whether the person's search record is paused.
     client = client_of(request)
@@ -349,7 +349,7 @@ async def save_search(
     if not is_a_wall(body.kind):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "That is not a wall a filter can be kept on.",
+            "You can't keep a filter on that wall.",
         )
     try:
         await service.save_search(viewer, body.name, body.query, body.kind)

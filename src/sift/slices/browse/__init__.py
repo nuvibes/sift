@@ -33,6 +33,7 @@ for _mark in TILE_MARKS:
         section="Appearance",
         label=_mark.label,
         help=_mark.help,
+        disclosure=_mark.disclosure,
     )
 
 __all__ = [

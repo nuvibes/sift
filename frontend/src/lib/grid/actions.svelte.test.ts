@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
-import { api } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
 import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { collections } from '$lib/library/collections.svelte';
 import { Selection } from '$lib/components/common';
@@ -22,6 +22,13 @@ vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() },
 	ApiError: class extends Error {
 		detail: string | null = null;
+		said = false;
+		constructor(
+			readonly status = 0,
+			message = ''
+		) {
+			super(message);
+		}
 	}
 }));
 
@@ -122,6 +129,19 @@ describe('every verb that puts files on something', () => {
 		expect(store.people.filedUnder.mock.calls).toEqual([[ids, ['s1']]]);
 		expect(store.collections.add.mock.calls).toEqual([['c1', ids]]);
 		expect(store.photoSets.add.mock.calls).toEqual([['ps1', ids]]);
+	});
+
+	it("says a full collection in the server's own sentence, and anything else in its own", async () => {
+		const { actions } = around([file('a')]);
+		const sentence = "A guest's collection holds at most 10,000 files.";
+		const full = Object.assign(new ApiError(409, sentence), { said: true });
+		store.collections.add.mockRejectedValueOnce(full);
+		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
+		expect(lastToast().message).toBe(sentence);
+
+		store.collections.add.mockRejectedValueOnce(new ApiError(500, 'Something went wrong.'));
+		await actions.collect(['a'], [{ id: 'c1', name: 'Best of' }]);
+		expect(lastToast().message).toBe("Those couldn't be added");
 	});
 
 	it('sends one call per destination when several were ticked, still with every id', async () => {

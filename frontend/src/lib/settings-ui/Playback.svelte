@@ -135,6 +135,7 @@
 			label={COPY.leaveToMini.name}
 			help={COPY.leaveToMini.help}
 			helpId="playback-leave-to-mini-help"
+			disclosure={COPY.leaveToMini.more}
 		>
 			<Switch
 				label={COPY.leaveToMini.name}
@@ -156,6 +157,7 @@
 			label={COPY.thisBrowser.name}
 			help={inTheApp ? COPY.thisBrowser.helpApp : COPY.thisBrowser.help}
 			helpId="playback-remote-this-browser-help"
+			disclosure={inTheApp ? COPY.thisBrowser.moreApp : COPY.thisBrowser.more}
 		>
 			<Switch
 				label={COPY.thisBrowser.name}

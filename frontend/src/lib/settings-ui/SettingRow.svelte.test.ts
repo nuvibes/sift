@@ -83,6 +83,27 @@ describe('a menu over declared choices', () => {
 
 		expect(told).toEqual(['nvidia']);
 	});
+
+	it('draws the note a choice declares as its second line, inside the open menu', () => {
+		show(
+			entry({
+				key: 'vault.concealment',
+				default: 'fully_gone',
+				choices: ['fully_gone', 'placeholder'],
+				choice_labels: ['Show nothing', 'Show a locked tile'],
+				choice_notes: [null, 'You see that something is there, but not what it is']
+			}),
+			() => {}
+		);
+		pressWithMouse(host.querySelector<HTMLElement>('.ui-select'));
+		flushSync();
+
+		const items = [...document.querySelectorAll<HTMLElement>('.ui-select-item')];
+		const notes = items.map(
+			(one) => one.querySelector('.ui-select-item-note')?.textContent ?? null
+		);
+		expect(notes).toEqual([null, 'You see that something is there, but not what it is']);
+	});
 });
 
 describe("a menu's width on a row", () => {

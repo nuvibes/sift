@@ -72,7 +72,7 @@ describe('what the offer promises while something is held over a target', () => 
 	it('promises a Site drop keeps the one the link came from', () => {
 		/* A drop ADDS on every kind, and a Site is the one aim that answers a question the link
 		   also answers, so it is the one that reads as "instead". */
-		expect(dropOffer('site')).toBe('Drop to add \u2014 its own Site is kept too');
+		expect(dropOffer('site')).toBe("Drop to add \u2014 the link's Site is kept too");
 		expect(dropOffer('site', 'QuillMoss')).toBe(
 			'Drop to add \u2014 it goes to QuillMoss, and the Site the link came from is kept too'
 		);

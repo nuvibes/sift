@@ -150,7 +150,7 @@ export function notTakenWords(receipt: SwapReceipt): string[] {
 	if (receipt.held > 0) said.push(`${receipt.held.toLocaleString()} already here`);
 	if (receipt.not_kept > 0) {
 		said.push(
-			`${filesSaid(receipt.not_kept)} received and not kept: it ended before ${receipt.not_kept === 1 ? 'it was' : 'they were'} added`
+			`${filesSaid(receipt.not_kept)} received and not kept, because the swap ended before ${receipt.not_kept === 1 ? 'it was' : 'they were'} added`
 		);
 	}
 	return said;
@@ -172,7 +172,7 @@ function madeWords(people: number, sites: number): string | null {
 export function undoneWords(undo: ReceiptUndo): string {
 	const disk = undo.from_disk ? ' and deleted from disk' : '. They stay on disk';
 	const made = madeWords(undo.people, undo.sites);
-	const also = made ? ` Removed with them: ${made} it created.` : '';
+	const also = made ? ` ${made} the swap created went with them.` : '';
 	const kept = undo.kept > 0 ? ` ${counted(undo.kept)} kept: already in the library.` : '';
 	const inUse = undo.in_use > 0 ? ` ${counted(undo.in_use)} still in use: Undo again later.` : '';
 	const changed = undo.changed;

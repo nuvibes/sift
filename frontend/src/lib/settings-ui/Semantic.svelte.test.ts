@@ -464,7 +464,7 @@ it('offers to fetch them AGAIN once they are already here, and says why you woul
 
 	expect(button('Download the models')).toBeUndefined();
 	expect(button('Download')?.getAttribute('aria-label')).toBe('Download the models again');
-	expect(host.textContent).toContain('Download them again only if a file is damaged');
+	expect(host.textContent).toContain('Download the models again only if a file is damaged');
 });
 
 it('asks for a forced fetch only when the files are already here', async () => {

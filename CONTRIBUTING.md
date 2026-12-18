@@ -37,11 +37,12 @@ installer.
 
 ### SQLite
 
-Sift uses the SQLite that comes with your Python, and checks at startup how it was compiled:
+Sift uses the SQLite that comes with your Python, and checks at startup which options its build has.
 
-- **FTS5** is required. Every search runs against it, so Sift stops at startup without it and says
+- **FTS5** is necessary. Every search runs against it, so without it Sift stops at startup and logs
   why.
-- **Extension loading** is optional. Sift starts without it, and the startup log says it's missing.
+- **Extension loading** is optional. Sift starts without it and notes its absence in the startup
+  log.
 
 Both appear in the startup log with the version, and in `/health` when an admin asks for it. The
 database runs in WAL mode, so prefer a SQLite with the fix for the WAL checkpoint race (3.51.3,
@@ -49,7 +50,7 @@ database runs in WAL mode, so prefer a SQLite with the fix for the WAL checkpoin
 
 ### Dependencies
 
-Every Python dependency is pinned in `uv.lock`, and CI installs from it. Add a dependency to
+`uv.lock` pins every Python dependency, and CI installs from it. Add a dependency to
 `pyproject.toml`, then run `uv lock`.
 
 ```sh
@@ -62,11 +63,11 @@ licenses.
 
 ### The documentation
 
-[Sift's documentation](https://nuvibes.github.io/sift/) is built from `docs-site/` with Astro and
-Starlight. `scripts/docs_generate.py` writes the pages that describe something declared elsewhere:
+Astro and Starlight build [Sift's documentation](https://nuvibes.github.io/sift/) from
+`docs-site/`. `scripts/docs_generate.py` writes the pages that describe something declared elsewhere:
 each Settings page from the settings Sift registers, around an opening written by hand in
 `docs-site/openings/settings/`; What's new from `CHANGELOG.md`; and the API reference from
-`frontend/openapi.json`. Every other page is written by hand in `docs-site/src/content/docs/`.
+`frontend/openapi.json`. A person writes every other page by hand in `docs-site/src/content/docs/`.
 
 ```sh
 (cd docs-site && npm ci && npm run build && npm run preview)   # the site, on http://localhost:4321/sift/
@@ -84,9 +85,9 @@ runs them by hand.
 
 - **At every commit and push**: `gitleaks` on the changed files, `shellcheck`, the repository
   hygiene rules, the dash rule, the code-shape ratchet, `semgrep` with Sift's own rules, `ruff`
-  (lint and format), `prettier` on the browser client, and the client's structural gates; at the
-  commit, the entries the repository root may hold.
-- **At the commit message**: the subject's shape and the narration list (see below).
+  (lint and format), `prettier` on the browser client, and the client's structural gates. At the
+  commit, also the entries the repository root may hold.
+- **At the commit message**, the subject's shape and the narration list (see below).
 - **Before every push**: `gitleaks` over the whole history.
 - **In CI on every push**: all of the above, `mypy --strict` as Windows reads the code, the client's
   types and unit tests, the client's types against the server's description of its routes, the
@@ -95,8 +96,8 @@ runs them by hand.
 `./scripts/ci-local.sh` runs the quick checks the way CI does, and `./scripts/ci-local.sh --all`
 runs everything, coverage included.
 
-Every rule in `tests/gates/` and `semgrep/` is proved able to fail: each has a test that plants the
-mistake and expects the rule to catch it. If you add a rule, add that test with it. A check that
+Every rule in `tests/gates/` and `semgrep/` has a test that plants the mistake and expects the rule
+to catch it, which proves the rule can fail. If you add a rule, add that test with it. A check that
 can't fail is worse than none, because its green result is what stops anyone looking.
 
 ### The tests
@@ -130,18 +131,18 @@ cd frontend && npm run test:e2e                                        # the bro
 
 ## Writing the words on screen
 
-- **Use Sift's words.** `tests/gates/data/vocabulary.json` lists them: the name of each thing (Site,
+- **Use Sift's words.** `tests/gates/data/vocabulary.json` lists the name of each thing (Site,
   Username, People, User, Cookies, Loop, stash-box, Hidden), the words retired in their favor, and
   the verbs a press may open with. The vocabulary gate reads every string a person sees. Search the
   client for a word before you name a thing.
 - **Sentence case, American spelling and contractions**, at most 25 words a sentence. A name keeps
   its capital wherever it stands (Site, Photo Set, Tasks and Activity).
-- **A place in Sift is named by its breadcrumb**, the path the settings search takes pasted. On
+- **Name a place in Sift by its breadcrumb**, the path the settings search takes pasted. On
   screen a setting is a `SettingLink`, which opens Settings at that row. In the documentation site
   the path links to the row on its page:
   `[Settings > Tasks and Activity > Logs](/settings/tasks#activity.log)`. In this repository's own
   documents it stands in code ticks: `Settings > Tasks and Activity > Logs`.
-- **Names in tests and examples are invented.** Use the people, Sites and usernames in
+- **Invent the names in tests and examples.** Use the people, Sites and usernames in
   `tests/gates/data/names_cast.txt`, or add a new invented one there. Never a real person, username,
   media id, address or path from your own computer.
 - **A change to a screen, a setting or a menu comes with its docs change**, on the page of Sift's
@@ -152,8 +153,8 @@ cd frontend && npm run test:e2e                                        # the bro
 - **The subject is `type(area): the change`**, at most 72 characters, such as
   `fix(theater): shuffle keeps the current clip`. It uses a fixed list of types: `feat`, `fix`,
   `chore`, `docs`, `test`, `refactor`, `perf`, `build` and `ci`. The area is one lower-case word,
-  hyphenated when it needs more, and left out when a change has none: `build: Sift 0.2.1`. A
-  body, where one is needed, is plain lines of fact. The commit-message hook checks all of it.
+  hyphenated when it needs more, and absent when a change has none: `build: Sift 0.2.1`. A
+  body, where a change needs one, is plain lines of fact. The commit-message hook checks all of it.
 
 - **One change a pull request, with its tests.** If it changes what's on screen, say what to click
   to see it.
@@ -172,4 +173,4 @@ client's own types.
 
 ## License
 
-Sift is licensed under AGPL-3.0-or-later, and a contribution is made under the same license.
+Sift's license is AGPL-3.0-or-later, and you contribute under the same license.

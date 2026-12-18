@@ -84,7 +84,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
         with zipfile.ZipFile(archive) as opened:
             entries = opened.infolist()
     except (zipfile.BadZipFile, OSError) as broken:
-        raise ArchiveRefused("this file is not a readable archive") from broken
+        raise ArchiveRefused("this file isn't a readable archive") from broken
 
     if len(entries) > MAX_MEMBERS:
         raise ArchiveRefused(
@@ -96,7 +96,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
     found: list[Member] = []
     for entry in entries:
         if entry.flag_bits & 0x1:
-            raise ArchiveRefused("this archive is password-protected, so Sift cannot read it")
+            raise ArchiveRefused("this archive is password-protected, so Sift can't read it")
         if entry.file_size > MAX_MEMBER_BYTES:
             raise ArchiveRefused(
                 f"something inside this archive is too big to index: {entry.filename}"
@@ -114,7 +114,7 @@ def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
     # Whole-archive, so a readme does not refuse it; `packed` is nought for empty files.
     if packed > 0 and unpacked / packed > MAX_RATIO:
         raise ArchiveRefused(
-            "this archive unpacks to far more than its size, so Sift will not open it"
+            "this archive unpacks to far more than its size, so Sift won't open it"
         )
 
     return found
@@ -130,7 +130,7 @@ def _cache_place(destination: Path, cache_dir: Path) -> Path:
         except (PathEscape, OSError) as failed:
             going = not isinstance(failed, PathEscape) or isinstance(failed.__cause__, OSError)
             if not going or attempt == _PLACE_TRIES:
-                raise ArchiveRefused("that is not a place inside the cache") from failed
+                raise ArchiveRefused("that isn't a place inside the cache") from failed
     raise AssertionError("unreachable")  # pragma: no cover
 
 
@@ -190,13 +190,13 @@ def extract_member(
                         )
                     out.write(chunk)
         if written != declared:
-            raise ArchiveRefused("that file inside the archive is not the size the archive claimed")
+            raise ArchiveRefused("that file inside the archive isn't the size the archive claimed")
         # The cache's own part file into its place.
         os.replace(part, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
     except (KeyError, zipfile.BadZipFile, OSError) as broken:
         # Only the half-written file this call created, never anything indexed.
         part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
-        raise ArchiveRefused("that file could not be read out of the archive") from broken
+        raise ArchiveRefused("that file couldn't be read out of the archive") from broken
     except ArchiveRefused:
         part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise

@@ -1,7 +1,7 @@
-# Apple Style Guide (June 2026 edition), the entries that say "Don't use" or "Avoid" with a word to
-# use instead. Each line names its entry. Hand-kept: the guide is a PDF, not a word list.
+# The words for what a person does to a control, and the words that are left out: one plain verb
+# for each action, the same on every page. Each line names what it covers. Hand-kept.
 extends: substitution
-message: "Write '%s', not '%s' (Apple Style Guide)."
+message: "Write '%s', not '%s'."
 level: error
 ignorecase: true
 nonword: true
@@ -27,10 +27,11 @@ swap:
   # toggle (v.); switch (v.)
   '\btoggles?\b': turn on or off
   '\bswitch(?:es|ed)? (?:on|off)\b': turn on or turn off
-  # checkbox; check
+  # checkbox; check. "checked" is a checkbox's state only after a word that says so ("is checked",
+  # "leave it checked"); "Sift checked the folder" is looking, and is left alone.
   '\bunchecked\b': deselected
   '\bunchecks?\b': deselect
-  '\bchecked\b': selected
+  '(?<=\b(?:is|are|be|stays?|left|leave it|keep it|when|while|if) )checked\b(?! (?:for|by|against|that|whether|again|every|each|once))': selected
   # dialog box; dialog message
   '\bdialog box(?:es)?\b': dialog
   '\bdialog message\b': message

@@ -493,7 +493,7 @@ class StashBoxAdapter:
                     )
                     raise StashBoxRefused(
                         f"{box.name} asked Sift to slow down, so Sift waits before searching it"
-                        " again. Searching sooner would not help, because the limit is on your key."
+                        " again. Searching sooner wouldn't help, because the limit is on your key."
                     )
                 if answer.status >= 400:
                     raise StashBoxUnreachable(f"{box.name} answered {answer.status}.")
@@ -503,9 +503,9 @@ class StashBoxAdapter:
                 body = json.loads(raw)
         except aiohttp.ClientError as failure:
             # The message, not the exception: a client error can carry a URL holding a key.
-            raise StashBoxUnreachable(f"Sift could not reach {box.name}.") from failure
+            raise StashBoxUnreachable(f"Sift couldn't reach {box.name}.") from failure
         except TimeoutError as failure:
-            raise StashBoxUnreachable(f"{box.name} did not answer in time.") from failure
+            raise StashBoxUnreachable(f"{box.name} didn't answer in time.") from failure
         except ValueError as failure:
             raise StashBoxUnreachable(
                 f"{box.name} sent something that was not an answer."

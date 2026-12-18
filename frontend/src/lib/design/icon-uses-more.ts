@@ -49,7 +49,7 @@ export const MORE_ICON_USES = {
 	calendar_month: {
 		what: 'A date',
 		where:
-			"The filter panel's Added column, on the control that opens the calendar. Not the history dial beside it in this list: that one is about what you did, this one is about when a file was imported."
+			"The filter panel's Added column, on the control that opens the calendar. Not the history dial beside it in this list, which is about what you did. This one is about when a file was imported."
 	},
 	history: {
 		what: 'Recently viewed',
@@ -85,7 +85,7 @@ export const MORE_ICON_USES = {
 			'The File type row on the search dropdown. A named format, against the roll of film beside it: one asks what the file IS, the other what is inside it.'
 	},
 	calendar_clock: {
-		what: 'When something happens: a file being imported, or a task running',
+		what: 'When something happens, such as a file being imported or a task running',
 		where:
 			'The Added row on the search dropdown, and Settings > Tasks and Activity, in the Library group. A date with a clock on it rather than the plain calendar the date-range control wears — this one is a moment, not a span.'
 	},
@@ -112,7 +112,7 @@ export const MORE_ICON_USES = {
 	undereye: {
 		what: 'Watched: you have opened it',
 		where:
-			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already does two jobs: the vault reveal, and the count of openings on a tile.'
+			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already does two jobs, the vault reveal and the count of openings on a tile.'
 	},
 	mobile_rotate: {
 		what: 'Which way up the picture is: landscape, portrait or square',
@@ -175,7 +175,7 @@ export const MORE_ICON_USES = {
 	pause: {
 		what: 'Hold it there',
 		where:
-			"Every transport: the player, the mini player and the editor's preview. Also a download's own row in the queue, where it means the same for a transfer. The bytes already downloaded are kept, and the row waits for Play."
+			"The player, the mini player and the editor's preview. Also a download's own row in the queue, where it means the same for a transfer. The bytes already downloaded are kept, and the row waits for Play."
 	},
 	person_add: {
 		what: 'Saying who a username belongs to',
@@ -368,7 +368,7 @@ export const MORE_ICON_USES = {
 	filter_alt: {
 		what: 'Filter it',
 		where:
-			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab: that card is filtering the page's files. And Add to filter on picked people, tags, Sites and collections, which adds them to the filter on Browse."
+			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab, to show that card is filtering the page's files. And Add to filter on picked people, tags, Sites and collections, which adds them to the filter on Browse."
 	},
 	filter_plus: {
 		what: 'Keep these filters',
@@ -386,12 +386,12 @@ export const MORE_ICON_USES = {
 	undo: {
 		what: 'Take it back',
 		where:
-			'Every Undo button on a thing just done: a History row, a board card, a filenames decision, a music source. A decision already made in an Organize queue wears the restore glyph instead.'
+			'Every Undo button on a thing just done, such as a History row, a board card, a filenames decision or a music source. A decision already made in an Organize queue wears the restore glyph instead.'
 	},
 	upload: {
 		what: 'Upload a file',
 		where:
-			'The file picker on the Add panel, for a cookie export or a tunnel config. Also every Import button: a pack, a folder, a tunnel, a library, a Stash database. And the History line saying a library was created from a database file.'
+			'The file picker on the Add panel, for a cookie export or a tunnel config. Also every Import button, for a pack, a folder, a tunnel, a library or a Stash database. And the History line saying a library was created from a database file.'
 	},
 	visibility: {
 		what: 'Show it',
@@ -416,7 +416,7 @@ export const MORE_ICON_USES = {
 	},
 	warning: {
 		what: 'Careful',
-		where: 'The compress and edit sheets, and the player when something is not quite right.'
+		where: 'The compress and edit sheets, and the player when something is wrong.'
 	},
 	data_info_alert: {
 		what: 'Something about this record is waiting to be read.',
@@ -453,7 +453,7 @@ export const MORE_ICON_USES = {
 	},
 	work_history: {
 		what: 'Career',
-		where: "The Career facet on the People wall: the year somebody's work began."
+		where: "The Career facet on the People wall, for the year somebody's work began."
 	},
 	category: {
 		what: "A tag's category",

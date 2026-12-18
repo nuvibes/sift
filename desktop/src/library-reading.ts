@@ -76,7 +76,7 @@ export async function settleSchema(
 				title: 'Open this library?',
 				message: 'This library was last opened by an older Sift.',
 				detail:
-					'Opening it upgrades it in one direction; that Sift will not read it afterwards. Sift ' +
+					'Opening it upgrades it, and the older Sift cannot read it afterwards. Sift ' +
 					'backs it up first.',
 				buttons: ['Upgrade and open', 'Cancel'],
 				defaultId: UPGRADE,

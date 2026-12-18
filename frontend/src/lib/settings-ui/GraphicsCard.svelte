@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* Turning the graphics card on. A SCREEN THAT ONLY SAYS NO IS NOT AN ANSWER. */
 	import { onMount } from 'svelte';
-	import { ProgressBar } from '$lib/components/common';
+	import { MoreAbout, ProgressBar } from '$lib/components/common';
 	import { accelWatch } from '$lib/jobs/accelerator.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
@@ -95,7 +95,9 @@
 			icon="download"
 			note={COPY.install.note(size, room)}
 			onclick={() => void card.install()}
-		/>
+		>
+			<MoreAbout text={COPY.install.more} />
+		</ActionRow>
 	{/if}
 
 	{#if accelWatch.outcome && !accelWatch.running}

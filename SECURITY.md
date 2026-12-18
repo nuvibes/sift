@@ -1,7 +1,7 @@
 # Security
 
-This page says how to report a vulnerability in Sift, what Sift is built to protect, and how to
-check that a download is a real release.
+This page covers how to report a vulnerability in Sift, what Sift protects, and how to check that a
+download is a real release.
 
 ## Report a vulnerability
 
@@ -13,8 +13,8 @@ maintainers can read the thread it opens.
 Include the version, what an attacker can do, and the smallest way to reproduce it. A short proof
 of concept is welcome. Leave out passwords, keys and media from a real library.
 
-You'll get an acknowledgment within a week. If the report is confirmed, you're told when the fix is
-released and, unless you'd rather not be, credited in the advisory. Test only against a Sift you
+You'll get an acknowledgment within a week. If the maintainers confirm the report, they tell you
+when the fix ships and, unless you'd rather they didn't, credit you in the advisory. Test only against a Sift you
 run yourself.
 
 ## What Sift protects
@@ -25,27 +25,27 @@ model in one page:
 
 | Who | What they can reach | What Sift keeps from them |
 |---|---|---|
-| Anyone on the internet | Nothing, unless the admin exposes Sift behind a proxy | Every route needs a signed-in User; sign-in is slowed per name, never locked |
-| Anyone on the same network | The sign-in page, after the admin turns on network sharing | The same; the connection is plain HTTP, so it's for a network you trust |
+| Anyone on the internet | Nothing, unless the admin exposes Sift behind a proxy | Every route needs a signed-in User. Sift slows sign-in per name and never locks it |
+| Anyone on the same network | The sign-in page, after the admin turns on network sharing | The same. The connection is plain HTTP, so it's for a network you trust |
 | A User who isn't an admin | What an admin shared with them | Every other file, folder and record, and any sign that a Hidden file exists |
 | An admin | The whole library, except what's Hidden | Hidden files until they unlock Hidden |
-| A web page, link or media file | Whatever Sift does with what it was handed | Running a command, reading a file, or reaching the computer through it |
+| A web page, link or media file | Whatever Sift does with it | Running a command, reading a file, or reaching the computer through it |
 | Another device in a swap | Only after both people compare the swap's code | Every file nobody picked to send |
 
 ### In scope
 
-Anything that lets one person reach what their sign-in may not, or reach the computer Sift runs on:
+Anything that lets one person reach what their sign-in may not, or reach the computer running Sift:
 
 - Signing in, sessions, passwords and the Hidden PIN.
 - Hidden: reading a Hidden file, or learning that one exists.
 - Sharing: reading, writing or listing something no share covers.
-- Reaching a file outside the folders Sift was given, or Sift changing a file nobody confirmed.
+- Reaching a file outside the folders an admin gave Sift, or Sift changing a file nobody confirmed.
 - Running a command, reading a file or making a request on Sift's behalf from something a person
   supplied: a link, a file name, a media file, a setting.
 - Tunnels: a download leaving by the wrong route, or a tunnel's key becoming readable.
-- The desktop app: a page that isn't Sift reaching the computer through it, or an update installed
-  without a valid signature.
-- Swap: a device that wasn't paired reading or sending files.
+- The desktop app, where a page that isn't Sift reaches the computer through it, or an update
+  installs without a valid signature.
+- Swap, where a device nobody paired reads or sends files.
 - Anything that sends a file's fingerprint, name or picture to a stash-box or AcoustID when the
   admin hasn't turned that lookup on.
 - A flaw in a tool Sift ships (ffmpeg, the downloaders, the image libraries, the desktop app's
@@ -54,17 +54,17 @@ Anything that lets one person reach what their sign-in may not, or reach the com
 ### Not in scope
 
 - An admin changing the library or its settings. That's what the admin role is for.
-- Denial of service by asking Sift for a lot of work it was built to do, such as a large scan or a
+- Denial of service by asking Sift for a lot of the work it exists to do, such as a large scan or a
   long transcode.
 - An attack that needs an attacker already on the computer, or already holding an admin's password
-  and sign-in code. What a guest can reach beyond what was shared with them is always in scope.
+  and sign-in code. What a guest can reach beyond what an admin shared with them is always in scope.
 - A flood large enough to fill the network or the proxy in front of Sift.
 - A scanner's finding with no working attack behind it.
 
-## How Sift is meant to be run
+## How to run Sift
 
 - **On one Windows computer.** The server Sift starts listens on `127.0.0.1` only, until the admin
-  turns on **Share this library on my network**, which serves plain HTTP to that network.
+  turns on **Share this library on your network**, which serves plain HTTP to that network.
 - **Changing your files only when asked.** A scan only reads. Moving, renaming and deleting are
   presses a person confirms.
 - **Behind a tunnel or a proxy when it faces the internet.** Sift answers nothing from outside its
@@ -72,10 +72,11 @@ Anything that lets one person reach what their sign-in may not, or reach the com
 
 From outside, Sift itself:
 
-- limits sign-ins by the caller's address and for all callers together, before a password is checked
+- limits sign-ins by the caller's address and for all callers together, before it looks at a
+  password
 - refuses an admin who has no sign-in code from an authenticator app, and asks for it otherwise
-- asks an admin for the password again before anybody is let in, shown more, or files are deleted,
-  moved or renamed
+- asks an admin for the password again before letting anybody in, sharing more, or deleting,
+  moving or renaming files
 - refuses everything that reaches the computer: folders, backups, tunnels, keys, logs and settings
   for the whole of Sift
 
@@ -88,15 +89,15 @@ Sift treats a request as coming from outside when any one of these is true:
 
 - it carries a proxy's header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`,
   `Via` and the like)
-- it names Sift's public address as its host, or a browser says it was sent from a page there
+- it names Sift's public address as its host, or a browser marks it as coming from a page there
 - it comes straight from an address that isn't on this network
 
 **A proxy that adds no header and replaces the host makes every stranger look like they're at
 home.** A bare nginx `proxy_pass` does both by default, and so does a raw TCP forward (`ssh -R`,
 `netsh portproxy`, a `tcp://` tunnel), where the caller writes the host themselves. Through such a
 proxy a stranger gets the limits, sign-in code and password checks of somebody at home, and a script
-can say it's anybody. A browser's own sign-in through it is refused, because the browser names the
-public page, but a script isn't stopped by that.
+can claim to be anybody. Sift refuses a browser's own sign-in through it, because the browser names
+the public page, but that doesn't stop a script.
 
 Run the proxy on the same computer, and have it pass on the host and the caller's address. A
 minimal nginx example:
@@ -113,18 +114,18 @@ location / {
 }
 ```
 
-To check, sign in from outside, for example from a phone with Wi-Fi turned off. An admin with an
-authenticator app is asked for its code; an admin without one is refused. If you're let in on the
-password alone, the proxy is hiding where you are: fix it before anybody else is given the address.
+To check, sign in from outside, for example from a phone with Wi-Fi turned off. Sift asks an admin
+with an authenticator app for its code, and refuses an admin without one. If you get in on the
+password alone, the proxy is hiding where you are. Fix it before you give anybody else the address.
 
 ## Saved Cookies and a forgotten password
 
-A Site's saved Cookies are encrypted with a key locked with the password of the User who
-saved them. The password is stored nowhere, so somebody holding a backup file still needs that
-password. A weak one can be guessed offline, with no limit on tries, so a backup is only as safe as
-the admin's password: keep backups where you keep other private files.
+Sift encrypts a Site's saved Cookies with a key locked with the password of the User who saved
+them. Sift stores that password nowhere, so somebody holding a backup file still needs it. Anyone
+with the file can guess a weak password offline, with no limit on tries, so a backup is only as safe
+as the admin's password. Keep backups where you keep other private files.
 
-A forgotten password is reset on the computer Sift runs on, which nobody on the internet can
+You reset a forgotten password on the computer running Sift, which nobody on the internet can
 reach. Quit Sift, then run this in a Command Prompt:
 
 ```bat
@@ -141,10 +142,10 @@ command says so and asks before it changes anything.
 2. Sign everyone out, so every User signs in again, and change the password of any User you're
    unsure of.
 3. Look at **Where you're signed in**, and remove invites and sign-in codes you don't recognize.
-4. Read the security lines in Settings, **Logs**: refusals from outside are written there, the
-   first of each kind immediately, and the rest counted once a minute per caller.
+4. Read the security lines in Settings, **Logs**. Sift writes each refusal from outside there, the
+   first of each kind at once and the rest as a count every minute per caller.
 5. If you restore a backup made before the break-in, its sessions, passwords and invites come back
-   with it: do steps 1 and 2 again afterwards.
+   with it. Do steps 1 and 2 again afterwards.
 
 ## Supported versions
 
@@ -152,9 +153,9 @@ Security fixes go into the newest release only. Sift tells you when a new releas
 
 ## Verifying a release
 
-Every installer is published beside a `.sha256` file with its SHA-256, a `.manifest.json` naming
-its version, file name and SHA-256, and a [minisign](https://jedisct1.github.io/minisign/)
-signature (`.minisig`) over each of those two. The public key is also built into the desktop app:
+Every installer comes with a `.sha256` file holding its SHA-256, a `.manifest.json` naming its
+version, file name and SHA-256, and a [minisign](https://jedisct1.github.io/minisign/) signature
+(`.minisig`) over each of those two. The desktop app carries the public key too:
 
 ```
 untrusted comment: minisign public key CC723BD80C70FB26
@@ -175,12 +176,12 @@ The installer itself has no Windows code signature, so Windows doesn't check who
 may warn that the publisher is unknown. The minisign check above is what tells you it's a real
 release.
 
-### If the GitHub account were taken
+### If somebody took the GitHub account
 
 Somebody holding the account that publishes Sift could replace the installer and its checksums on
 the releases page, hide a release, or change the notes Sift shows. They couldn't make an installed
-copy update itself to their build: an update runs only with a valid signature from the key above,
-which isn't kept on GitHub. A first-time download is the exposed case, so check the signature by
+copy update itself to their build, because an update runs only with a valid signature from the key
+above, and GitHub doesn't hold that key. A first-time download is the exposed case, so check the signature by
 hand before installing.
 
 ## The checks on every change
@@ -192,6 +193,6 @@ This isn't a claim that Sift is secure. It's what a change has to get past befor
   stays quiet on the correct code.
 - `pip-audit` on the locked Python packages, and `npm audit` on the browser client, the desktop
   app and the documentation site, every week as well as on changes. The npm audits fail on a high
-  or critical advisory. A release is published only once these quick checks are green.
+  or critical advisory. A release ships only when these quick checks are green.
 - An authorization matrix that sends every route every role, and a browser run that walks a
-  guest's screens for anything they shouldn't be offered.
+  guest's screens for anything Sift shouldn't offer them.

@@ -296,6 +296,20 @@ def test_a_scan_only_rescan_says_so_in_the_payload_and_an_ordinary_one_does_not(
     assert payloads[narrowed.json()["job_id"]]["scan_only"] is True
 
 
+def test_a_root_says_while_a_scan_of_it_waits_or_runs(
+    idle_client: TestClient, library: Path
+) -> None:
+    """Folders inside a root may still arrive while a scan of it is waiting or under way."""
+    client = idle_client
+    sign_in(client, "admin")
+    root = client.post(ROOTS, json={"abs_path": str(library), "scan": False}).json()
+    assert [one["scanning"] for one in client.get(ROOTS).json()["roots"]] == [False]
+
+    assert client.post(f"{ROOTS}/{root['id']}/rescan").status_code == 202
+
+    assert [one["scanning"] for one in client.get(ROOTS).json()["roots"]] == [True]
+
+
 def test_two_rescans_of_one_root_are_one_scan(idle_client: TestClient, library: Path) -> None:
     """A double press is one scan: both answers carry the same job id. No worker runs, so the
     first press is still waiting when the second arrives."""

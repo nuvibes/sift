@@ -213,7 +213,7 @@ def refusal(action: RemoteAction, value: float | None, screen: Screen) -> str | 
     if chooses is not None:
         high = min(high, len(chooses(screen.report.extras)) - 1)
     if not takes.low <= value <= high:
-        return "That is out of range."
+        return "That's out of range."
     return None
 
 

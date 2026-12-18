@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* The copy button to the left of a settings name: puts the name's settings path on the
-	 * clipboard (`Settings > Privacy > Auto-lock > Lock Hidden when you switch away`). */
+	 * clipboard (`Settings > Privacy > Auto-lock > Lock Hidden when you leave Sift`). */
 	/* By file, not through the common index: rows and headings there draw this component. */
 	import Button from '$lib/components/common/Button.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';

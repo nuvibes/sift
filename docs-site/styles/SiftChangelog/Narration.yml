@@ -1,0 +1,13 @@
+# A note says what changed for the reader, in the reader's words. It doesn't tell the story of the
+# work, and it doesn't name the part of the code.
+extends: existence
+message: "'%s' tells the story of the work. Say what changed for the person using Sift."
+level: error
+ignorecase: true
+nonword: true
+tokens:
+  - '\b(?:this release|in this release|this version|this update) (?:brings|adds|includes|introduces|focuses|is)\b'
+  - '\b(?:refactor(?:ed|ing)?|rewr(?:ote|itten)|reworked|overhaul(?:ed)?|under the hood|internally|code ?base|tech(?:nical)? debt)\b'
+  - '\b(?:turned out|it turns out|as it happens|after (?:some|much) (?:digging|investigation))\b'
+  - '\b(?:various|several|some|many|numerous) (?:bug ?fixes|fixes|improvements|tweaks|changes|enhancements)\b'
+  - '\b(?:improved|enhanced|better|optimi[sz]ed) (?:performance|stability|reliability|experience|ux|ui)\b'

@@ -8,7 +8,8 @@ export const COPY = {
 	cannotLoad: "Couldn't load the tasks. Refresh the page to try again.",
 	quiet: {
 		heading: 'Quiet hours',
-		help: 'A stretch of each day when this device is usually free. Every task set to run during quiet hours waits for it to begin and pauses when it ends.',
+		help: 'Set a stretch of each day when the computer running Sift is usually free, for tasks set to run then.',
+		more: 'Every task set to run during quiet hours waits for them to begin and pauses when they end.',
 		range: (from: string, until: string) => `${from} to ${until}`,
 		edit: 'Edit quiet hours',
 		editShort: 'Edit',
@@ -74,7 +75,7 @@ export const COPY = {
 		   sentence that ends in Activity, where Resume is. */
 		paused: "Queued, but it's paused. It starts when you resume it in",
 		/* The upkeep Activity does not list (the backup): its run is read on its own row. */
-		startedHere: 'Started. This row says how it went when it ends.',
+		startedHere: 'Started. How it went shows on this row when it ends.',
 		nothingToDo: "There's nothing to run for this task right now.",
 		startsAt: (at: string) => `Queued for quiet hours. It starts at ${at}.`,
 		startsNow: 'Queued for quiet hours, which are on now.',

@@ -73,7 +73,7 @@ async def _retry_or_give_up(
 
 
 def _transient_message() -> str:
-    return "The download did not finish. Try again in a few minutes."
+    return "The download didn't finish. Try again in a few minutes."
 
 
 def _truncated_message() -> str:
@@ -86,13 +86,13 @@ def _paused_message() -> str:
 
 def _disk_full_message() -> str:
     return (
-        "The disk is nearly full, so the download did not finish. Free some space, then try again."
+        "The disk is nearly full, so the download didn't finish. Free some space, then try again."
     )
 
 
 def _animated_webp_message() -> str:
     return (
-        "Sift could not read this animated WebP, so it was quarantined instead of added. The file "
+        "Sift couldn't read this animated WebP, so it was quarantined instead of added. The file "
         "is kept. It may be incomplete, or the WebP tools may be missing from this device. Save it "
         "as a GIF or MP4 and import that instead."
     )
@@ -100,6 +100,6 @@ def _animated_webp_message() -> str:
 
 def _quarantined_message() -> str:
     return (
-        "The file the site served was not valid media and was quarantined. Nothing was added to the "
+        "The file the Site served wasn't valid media and was quarantined. Nothing was added to the "
         "library."
     )

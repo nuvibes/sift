@@ -30,7 +30,7 @@
 		help: 'Click through to the folder you want, then choose it.',
 		use: 'Use this folder',
 		cancel: 'Cancel',
-		atTop: 'Click into a folder first: this is the list of folders Sift has, not a folder itself.'
+		atTop: 'Click into a folder first. This is the list of folders Sift has, not a folder itself.'
 	} as const;
 
 	const picker = new Picker();

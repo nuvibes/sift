@@ -205,14 +205,14 @@ class LoopService:
     @staticmethod
     def _check(start_ms: int, end_ms: int, duration_ms: int | None) -> None:
         if start_ms < 0:
-            raise Refused("a loop cannot start before the file does")
+            raise Refused("A loop can't start before the file does.")
         if end_ms - start_ms < MIN_LOOP_MS:
             raise Refused("a loop that short is a mis-click")
         if duration_ms is not None and start_ms >= duration_ms:
-            raise Refused("a loop cannot start after the file ends")
+            raise Refused("A loop can't start after the file ends.")
         # It cannot end after the file either; ending exactly at the end is allowed.
         if duration_ms is not None and end_ms > duration_ms:
-            raise Refused("a loop cannot end after the file does")
+            raise Refused("A loop can't end after the file does.")
 
     async def rename(self, loop_id: str, name: str | None) -> Loop | None:
         told = await _told_of(self._db, [loop_id])

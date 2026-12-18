@@ -7,6 +7,8 @@
 	interface Props {
 		label: string;
 		help?: string;
+		/** What the help leaves out, under "More about this". */
+		disclosure?: string;
 		/** The fact, as text. Use the children snippet instead when it needs a link or emphasis. */
 		fact?: string;
 		/** The fact, as markup. Ignored when absent. */
@@ -15,12 +17,13 @@
 		stacked?: boolean;
 	}
 
-	let { label, help, fact, children, stacked = false }: Props = $props();
+	let { label, help, disclosure, fact, children, stacked = false }: Props = $props();
 </script>
 
-<LabelledRow {label} {help} looseColumn={!stacked} {stacked}>
-	{#if children}{@render children()}{:else}<span class="fact" class:sentence={stacked}>{fact}</span
-		>{/if}
+<LabelledRow {label} {help} {disclosure} looseColumn={!stacked} {stacked}>
+	{#if children}{@render children()}{:else}<span class="fact" class:sentence={stacked}>
+			{fact}
+		</span>{/if}
 </LabelledRow>
 
 <style>

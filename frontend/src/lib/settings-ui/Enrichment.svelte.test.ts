@@ -283,7 +283,7 @@ it('draws a heading and a sentence that say what the whole block decides', async
 	   or lede of its own to say the same words again. */
 	expect(host.querySelector('h2')?.textContent).toContain('Stash-box fields');
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'Fill in what is missing never changes a value you already have'
+		'Choose what Sift does when a stash-box has a value for a field.'
 	);
 });
 

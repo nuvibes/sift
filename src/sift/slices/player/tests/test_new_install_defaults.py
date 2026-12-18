@@ -16,7 +16,8 @@ def test_a_playthrough_shows_photos_for_two_seconds_and_a_gif_once() -> None:
     assert setting is not None
     assert setting.default is True
     assert "two seconds" in setting.help
-    assert "GIF plays once" in setting.help
+    assert setting.disclosure is not None
+    assert "GIF plays once" in setting.disclosure
 
 
 def test_converted_copies_may_take_five_gigabytes() -> None:

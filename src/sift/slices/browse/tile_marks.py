@@ -12,7 +12,7 @@ NEVER = "never"
 ANSWERS: tuple[str, ...] = (ALWAYS, ON_HOVER, NEVER)
 
 #: About the tile, not the mouse: the middle answer is true of keyboard focus too.
-ANSWER_LABELS: tuple[str, ...] = ("Always", "Only when I point at it", "Never")
+ANSWER_LABELS: tuple[str, ...] = ("Always", "Only when you point at it", "Never")
 
 
 VIEWS_KEY = "appearance.tile.views"
@@ -34,6 +34,7 @@ class TileMark:
     default: str
     label: str
     help: str
+    disclosure: str | None = None
 
 
 #: Every mark a tile can carry, in order; quiet by default except GIF and the running time.
@@ -60,10 +61,8 @@ TILE_MARKS: tuple[TileMark, ...] = (
         key=SHARING_KEY,
         default=ON_HOVER,
         label="Shared or private",
-        help=(
-            "A badge on anything you have shared with a guest or kept private from one. It shows "
-            "that a choice was made, never who it was about."
-        ),
+        help="A badge on anything you have shared with a guest or kept private from one.",
+        disclosure="It shows that a choice was made, never who it was about.",
     ),
     TileMark(
         key=HIDDEN_KEY,
@@ -75,16 +74,15 @@ TILE_MARKS: tuple[TileMark, ...] = (
         key=FAVORITE_KEY,
         default=ON_HOVER,
         label="Heart",
-        help=(
-            "The heart you press to like a file. When off, you can still like a file from the "
-            "file itself or from its menu."
-        ),
+        help="The heart you press to like a file.",
+        disclosure="Without it, you can still like a file from the file itself or from its menu.",
     ),
     TileMark(
         key=RATING_KEY,
         default=ON_HOVER,
         label="Rating",
-        help="The rating you gave a file, beside the heart. You rate a file on the file itself.",
+        help="The rating you gave a file, beside the heart.",
+        disclosure="You rate a file on the file itself.",
     ),
     TileMark(
         key=GIF_KEY,

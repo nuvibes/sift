@@ -17,6 +17,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { ApiError } from '$lib/api/client';
 import RowMenu from './RowMenu.svelte';
 import Probe from './PickMenuInlineProbe.test.svelte';
 import menuRow from './ContextMenuItem.svelte?raw';
@@ -39,7 +40,21 @@ vi.mock('$lib/api/client', () => ({
 		post: vi.fn(),
 		put: vi.fn(async () => undefined),
 		del: vi.fn()
+	},
+	ApiError: class extends Error {
+		constructor(
+			readonly status: number,
+			message: string,
+			readonly detail?: string
+		) {
+			super(message);
+		}
 	}
+}));
+
+const shown = vi.hoisted(() => ({ toasts: [] as string[] }));
+vi.mock('$lib/shell/toasts.svelte', () => ({
+	toasts: { show: vi.fn((words: string) => shown.toasts.push(words)) }
 }));
 
 let host: HTMLElement;
@@ -732,6 +747,19 @@ describe('the box at the top', () => {
 		enter();
 
 		expect(MADE_INLINE).toHaveBeenCalledWith('Harbour lights');
+	});
+
+	it("says a refused create in the server's words, and throws nothing", async () => {
+		const sentence = 'You have 200 collections, the most a guest can make.';
+		MADE_INLINE.mockRejectedValueOnce(new ApiError(409, sentence, sentence));
+		shown.toasts.length = 0;
+		await openTheBox();
+
+		await type('Harbour lights');
+		enter();
+		await settle();
+
+		expect(shown.toasts).toEqual([sentence]);
 	});
 
 	it('moves the highlight onto the first row instead, so the next press lands somewhere', async () => {

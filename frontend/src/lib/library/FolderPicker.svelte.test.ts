@@ -225,6 +225,6 @@ describe('one chooser for every place', () => {
 		const drawn = render(
 			picker({ atTopLevel: false, canGoUp: true, names: ['stash-go.sqlite*'], files: [] })
 		);
-		expect(drawn.textContent).toContain('No file here that can be chosen');
+		expect(drawn.textContent).toContain('No file here you can choose');
 	});
 });

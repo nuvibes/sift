@@ -224,7 +224,7 @@ describe('when an update is available', () => {
 	it('says where to install it when this window cannot', () => {
 		show(AVAILABLE);
 
-		expect(text()).toContain('Install it from the Sift app on the device that runs this library');
+		expect(text()).toContain('Install it from the Sift app on the computer running Sift');
 		const labels = [...host.querySelectorAll('button')].map((b) => b.textContent?.toLowerCase());
 		for (const forbidden of ['update now', 'install', 'apply', 'restart', 'upgrade', 'copy']) {
 			expect(labels.some((label) => label?.includes(forbidden))).toBe(false);
@@ -511,7 +511,7 @@ describe('the update switch', () => {
 		flushSync();
 	}
 
-	it('reads on from a When that starts on its own, and off from Only when I press it', async () => {
+	it('reads on from a When that starts on its own, and off from Only when you press it', async () => {
 		withWhen('work');
 		await settled();
 		const row = host.querySelector('[id="updates.check_for_new_versions"]');

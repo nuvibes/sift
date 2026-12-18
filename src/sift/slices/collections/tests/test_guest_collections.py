@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.http import SAID_HEADER_NAME
 from sift.kernel.ids import new_id
 from sift.slices.collections.tests.conftest import (
     NEVER_EXISTED,
@@ -234,9 +235,12 @@ def test_a_guest_is_held_to_the_caps(
     another = client.post("/api/collections", json={"name": "Two"})
     assert another.status_code == 409
     assert another.json()["detail"] == "You have 1 collections, the most a guest can make."
+    # Said as it stands: the client shows this sentence, not its wording for the status.
+    assert another.headers[SAID_HEADER_NAME] == "words"
     too_many = edit_items(client, collection_id, [library.first, library.second])
     assert too_many.status_code == 409
     assert too_many.json()["detail"] == "A guest's collection holds at most 1 files."
+    assert too_many.headers[SAID_HEADER_NAME] == "words"
     assert item_ids(client, collection_id) == []
     # The same file again is not a second one.
     assert edit_items(client, collection_id, [library.first]).status_code == 200

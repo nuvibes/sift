@@ -136,7 +136,7 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	await expect(dialog).toContainText('2 files are removed from the library');
 	await dialog.getByRole('button', { name: 'Undo this swap' }).click();
 	await expect(card).toContainText(
-		'Undone: 11 files removed from the library and deleted from disk. 1 kept: already in the library. Removed with them: 1 person it created.'
+		'Undone: 11 files removed from the library and deleted from disk. 1 kept: already in the library. 1 person the swap created went with them.'
 	);
 	expect(undos).toBe(2);
 	await expect(card.getByRole('button', { name: 'Undo this swap' })).toHaveCount(0);

@@ -10,6 +10,7 @@ from sift.kernel.ml.runtime import (
     DEVICE_DISCLOSURE,
     DEVICE_HELP,
     DEVICE_LABELS,
+    DEVICE_NOTES,
     DEVICES,
     device_refusal,
 )
@@ -40,13 +41,10 @@ def register() -> None:
         default=False,
         section="Smart Search",
         label="Search using natural language and similarity",
-        help=(
-            "Search your library by describing what you want, and see files that look alike. A "
-            "small AI model runs on this device."
-        ),
+        help="Search your library by describing what you want, and see files that look alike.",
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
-            "Sift ships no search models. When you choose Download the models, Sift downloads "
+            "A small AI model runs on this device. Sift ships no search models. When you choose Download the models, Sift downloads "
             "SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. "
             "The download is about 755 MB."
         ),
@@ -69,6 +67,7 @@ def register() -> None:
         label="Run descriptions on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
+        choice_notes=DEVICE_NOTES,
         # Refused here, not hours later in the job: a validator would rewrite the stored value.
         refuse=device_refusal(FEATURE),
         help=DEVICE_HELP,

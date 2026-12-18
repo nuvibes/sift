@@ -212,8 +212,8 @@
 		<div class="own-view">
 			<Note icon="visibility_off">
 				{report.hidden
-					? "You have hidden this. It's off your own screens and nobody else's."
-					: "Something above this is hiding it from you. It's off your own screens and nobody else's."}
+					? "You have hidden this. It's off your screens and nobody else's."
+					: "Something above this is hiding it from you. It's off your screens and nobody else's."}
 			</Note>
 		</div>
 	{/if}
@@ -225,7 +225,7 @@
 	{:else if report && report.users.length === 0}
 		<!-- Nobody else on this Sift: said as a fact. -->
 		<Empty icon="group" title="Nobody else" scope="block">
-			You are the only user here, so nothing about this can be seen by anybody else.
+			You are the only user here, so nobody else can see any of this.
 		</Empty>
 	{:else if report}
 		<div class="rows-box">

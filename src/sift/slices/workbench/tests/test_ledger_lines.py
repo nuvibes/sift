@@ -15,12 +15,27 @@ from collections.abc import Iterator
 import pytest
 
 from sift.kernel import settings_registry as registry
-from sift.kernel.access import Role, Viewer
+from sift.kernel.access import Role, ShownCover, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_events import FEED_FOLD_SHOWN, LedgerEvent, Thing
 from sift.kernel.access.history_feed import Press
-from sift.slices.workbench.models import LedgerActorView
-from sift.slices.workbench.router import _by, _detail, _face_pairs, _setting_label, _shown
+from sift.kernel.serving import face_version
+from sift.slices.workbench.models import (
+    LedgerActorView,
+    LedgerDetail,
+    LedgerEventView,
+    LedgerLink,
+    LedgerThingView,
+)
+from sift.slices.workbench.router import (
+    _by,
+    _covered,
+    _detail,
+    _face_pairs,
+    _piece,
+    _setting_label,
+    _shown,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -91,6 +106,94 @@ def test_a_line_that_counts_its_fields_opens_to_the_fields_it_counted() -> None:
     (detail,) = _detail(said)
     assert (detail.kind, detail.words) == ("field", "5 details")
     assert [one.name for one in detail.entries] == ["Name", "Notes"]
+
+
+def test_a_person_deleted_since_reads_as_words_and_is_listed_as_gone() -> None:
+    """The line says "Esme Wrenfield (since deleted)" in plain words, as every History line does;
+    "Show each" lists her struck through under her kind, as a gone file is, never as a link."""
+    view = LedgerThingView(kind="person", id="p-gone", name="Esme Wrenfield")
+    piece = _piece(view)
+    assert say.said("Sift named ", piece) == (
+        say.Piece("Sift named Esme Wrenfield (since deleted)"),
+    )
+    present = _piece(LedgerThingView(kind="person", id="p-1", name="Ada", href="/people/p-1"))
+    said = say.Said(
+        pieces=(), groups=(say.Group(kind="person", words="2 people", things=(piece, present)),)
+    )
+    (detail,) = _detail(said)
+    gone, there = detail.entries
+    assert (gone.kind, gone.id, gone.gone, gone.href) == ("person", "p-gone", True, None)
+    assert gone.name == "Esme Wrenfield (since deleted)"
+    assert (there.kind, there.id, there.gone, there.href) == ("person", "p-1", False, "/people/p-1")
+
+
+class _Covers:
+    """The two scoped reads `_covered` asks, counted, answering from what was put in."""
+
+    def __init__(self, people: dict[str, ShownCover], tags: dict[str, ShownCover]) -> None:
+        self.people, self.tags, self.asked = people, tags, 0
+
+    async def people_covers(self, viewer: Viewer, ids: list[str]) -> dict[str, ShownCover]:
+        self.asked += 1
+        return {key: one for key, one in self.people.items() if key in ids}
+
+    async def tag_covers(self, viewer: Viewer, ids: list[str]) -> dict[str, ShownCover]:
+        self.asked += 1
+        return {key: one for key, one in self.tags.items() if key in ids}
+
+
+def _item(*entries: LedgerLink) -> LedgerEventView:
+    return LedgerEventView(
+        id="e",
+        at=0,
+        actor=LedgerActorView(kind="sift"),
+        detail=[LedgerDetail(kind="person", words="people", entries=list(entries))],
+    )
+
+
+async def test_show_each_carries_each_cover_read_once_a_kind_for_the_whole_page() -> None:
+    """A chip asks for a picture only where there is one: a person with a cover carries it and the
+    reader's token, one with none says so, one this viewer may not see says so too, and a gone one
+    and a Site are left as they were. Two pages' people are one read."""
+    covers = _Covers(
+        people={
+            "p-1": ShownCover(id="p-1", cover_asset_id="a-9"),
+            "p-2": ShownCover(id="p-2"),
+        },
+        tags={"t-1": ShownCover(id="t-1", cover_upload_id="u-1")},
+    )
+    page = [
+        _item(
+            LedgerLink(kind="person", id="p-1", name="Ada"),
+            LedgerLink(kind="person", id="p-2", name="Bea"),
+            LedgerLink(kind="person", id="p-hidden", name="Cai"),
+        ),
+        _item(
+            LedgerLink(kind="person", id="p-gone", name="Esme (since deleted)", gone=True),
+            LedgerLink(kind="tag", id="t-1", name="Dusk"),
+            LedgerLink(kind="site", id="s-1", name="Lumen"),
+        ),
+    ]
+    first, second = await _covered(covers, ME, page)  # type: ignore[arg-type]
+    ada, bea, cai = first.detail[0].entries
+    gone, dusk, site = second.detail[0].entries
+    assert covers.asked == 2
+    assert (ada.pictured, ada.cover_asset_id, ada.art) == (
+        True,
+        "a-9",
+        face_version(ME.cache_stamp),
+    )
+    assert (bea.pictured, bea.cover_asset_id) == (False, None)
+    assert cai.pictured is False
+    assert (gone.pictured, dusk.pictured, dusk.cover_upload_id) == (None, True, "u-1")
+    assert site.pictured is None
+
+
+async def test_a_page_with_nothing_to_picture_asks_nothing() -> None:
+    covers = _Covers(people={}, tags={})
+    page = [_item(LedgerLink(kind="site", id="s-1", name="Lumen"))]
+    assert await _covered(covers, ME, page) == page  # type: ignore[arg-type]
+    assert covers.asked == 0
 
 
 @pytest.fixture

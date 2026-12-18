@@ -315,9 +315,9 @@ class VectorStore:
         """Raise unless the store can be used, with the reason a person needs to act on it."""
         if not self.available:
             raise VectorStoreUnavailable(
-                "Search by meaning needs an add-on that this machine's copy of SQLite cannot "
-                "load. Everything else in Sift works without it. The container image ships a "
-                "copy that can, so running Sift in its container is the usual answer."
+                "Search by meaning needs an add-on that the copy of SQLite on the computer running "
+                "Sift can't load. Everything else in Sift works without it. The container image "
+                "ships a copy that can, so running Sift in its container is the usual answer."
             )
 
     async def ensure_ready(self) -> None:

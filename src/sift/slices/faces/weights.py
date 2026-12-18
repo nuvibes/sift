@@ -136,7 +136,7 @@ def pairing(family: str) -> tuple[Weight, Weight]:
     try:
         return CATALOG[f"{family}.detector"], CATALOG[f"{family}.recognizer"]
     except KeyError:
-        raise WeightError(f"there is no set of models called {family!r}") from None
+        raise WeightError(f"there's no set of models called {family!r}") from None
 
 
 def store(settings: Settings) -> WeightStore:

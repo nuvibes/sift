@@ -29,8 +29,8 @@ BOX_QUESTIONS_PAGE = 500
 
 #: What every record of these questions says under its line.
 BOX_QUESTIONS_DETAIL = (
-    "Each waits under Needs your input. Sift never names a face without you: "
-    "a Yes teaches Sift what they look like, and a No is kept."
+    "Each waits under Needs your input. Sift never names a face without you. "
+    "A Yes teaches Sift what they look like, and a No is kept."
 )
 
 #: The `via` an enrichment reports for a stash-box, which is what names the box behind a filing.

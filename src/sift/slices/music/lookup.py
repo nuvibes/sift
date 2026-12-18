@@ -160,7 +160,7 @@ class LookupStarter:
         return True
 
     async def starts_on_its_own(self) -> bool:
-        """Whether the When lets a settling pairing queue a lookup; anything else is Only when I press
+        """Whether the When lets a settling pairing queue a lookup; anything else is Only when you press
         it.
         """
         return await self._settings.get_app(when_key(LOOKUP_TASK)) in (WHEN_WORK, WHEN_QUIET)
@@ -605,7 +605,7 @@ class LookupSettings:
             )
         opened = await self._secrets.open(secret_id, master_key)
         if opened is None:
-            return False, "The AcoustID key cannot be read. Delete it and enter it again."
+            return False, "Sift can't read the AcoustID key. Delete it and enter it again."
         route = await self._settings.get_app(LOOKUP_ROUTE_KEY)
         return await self._client.check(opened.decode("utf-8"), route=route)
 

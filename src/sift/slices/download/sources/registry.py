@@ -41,17 +41,17 @@ CHOOSABLE_DOWNLOADERS: tuple[ChoosableDownloader, ...] = (
     ChoosableDownloader(
         value="",
         label="Sift",
-        help="Whatever suits the Site. For a few, that is a service that returns a clean file.",
+        help="Whatever suits the Site. For a few, that's a service that returns a clean file.",
     ),
     ChoosableDownloader(
         value=Backend.YTDLP.value,
         label="yt-dlp",
-        help="Reads a great many video sites. Slower, and copes with more.",
+        help="Reads a great many video Sites. Slower, and copes with more.",
     ),
     ChoosableDownloader(
         value=Backend.GALLERYDL.value,
         label="gallery-dl",
-        help="Reads image galleries and the sites that serve sets of pictures.",
+        help="Reads image galleries and the Sites that serve sets of pictures.",
     ),
 )
 

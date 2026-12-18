@@ -46,7 +46,7 @@ def test_a_row_with_no_code_whose_sentence_was_retired_says_it_as_it_is_stored_t
 
     assert said(
         "The download did not finish. This is often temporary -- try it again in a little while."
-    ) == ("The download did not finish. Try again in a few minutes.")
+    ) == ("The download didn't finish. Try again in a few minutes.")
     assert said(
         "Example needs you to be logged in. Add a Platform Connection for it, then try the"
         " download again."
@@ -56,7 +56,7 @@ def test_a_row_with_no_code_whose_sentence_was_retired_says_it_as_it_is_stored_t
     )
     assert said(
         "Sift cannot download from Example -- it is not a site any of its downloaders support."
-    ) == ("Sift cannot download from Example. None of the downloaders Sift includes support it.")
+    ) == ("Sift can't download from Example. None of the downloaders Sift includes support it.")
     assert said("Nothing could be downloaded from Example.") is None
 
 

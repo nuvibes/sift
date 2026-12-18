@@ -123,10 +123,8 @@ def register() -> None:
         section="Editing",
         # GIF is the app's word for a moving picture; the choices name the file format.
         label="Save GIFs as",
-        help=(
-            "The file format Sift uses when you turn part of a video into a GIF. A .gif file "
-            "opens anywhere; WebP and AVIF are much smaller."
-        ),
+        help="Choose the file format for part of a video you turn into a GIF.",
+        disclosure="A .gif file opens anywhere. WebP and AVIF are much smaller.",
         choices=list(GIF_FORMATS),
         choice_labels=list(GIF_FORMAT_LABELS),
         read_by=ReadBy.SERVER,

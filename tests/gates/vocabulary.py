@@ -209,6 +209,74 @@ def every_example() -> list[tuple[str, re.Pattern[str], str]]:
                 entry["example"],
             )
         )
+    for where, entry in _copy_rule_entries():
+        found.append((f"{where}: {entry['pattern']}", compile_pattern(entry), entry["example"]))
+    return found
+
+
+# --- THE COPY RULES AND A SETTINGS ROW'S SHAPE (`copy_rules`, `row_shape`)
+
+
+def copy_rules() -> dict[str, dict[str, str]]:
+    """Each copy rule's list name and its `vale` name, `level` and `message`."""
+    return {name: meta for name, meta in load()["copy_rules"].items() if not name.startswith("_")}
+
+
+def row_shape() -> dict[str, Any]:
+    return dict(load()["row_shape"])
+
+
+#: The pattern lists inside `row_shape`, each one fault.
+ROW_PATTERN_LISTS = ("label_opening", "person", "help_opening", "help_negation")
+
+
+def _copy_rule_entries() -> list[tuple[str, dict[str, Any]]]:
+    data = load()
+    found = [(name, entry) for name in copy_rules() for entry in data[name]]
+    shape = row_shape()
+    found += [(f"row_shape.{name}", entry) for name in ROW_PATTERN_LISTS for entry in shape[name]]
+    return found
+
+
+def every_pass() -> list[tuple[str, re.Pattern[str], str]]:
+    """`(where, compiled pattern, passes)` for every copy rule entry: a sentence it must NOT match."""
+    return [
+        (f"{where}: {entry['pattern']}", compile_pattern(entry), entry["passes"])
+        for where, entry in _copy_rule_entries()
+    ]
+
+
+def row_faults(kind: str, text: str) -> list[str]:
+    """The faults of one label (`kind` "label") or help ("help"), by their `row_shape.levels` name.
+
+    `frontend/scripts/lib/vocabulary.js` `rowFaults` is the same rule; both prove
+    `row_shape.examples`.
+    """
+    shape = row_shape()
+    words = len(re.findall(shape["word"], text))
+    found: list[str] = []
+
+    def hits(name: str) -> bool:
+        return any(compile_pattern(entry).search(text) for entry in shape[name])
+
+    if kind == "label":
+        if words > shape["label_words"]:
+            found.append("label_words")
+        if text.rstrip().endswith((".", "?", "!")):
+            found.append("label_sentence")
+        if hits("label_opening"):
+            found.append("label_opening")
+    else:
+        if words > shape["help_words"]:
+            found.append("help_words")
+        if len(re.findall(shape["sentence_end"], text.strip())) > shape["help_sentences"]:
+            found.append("help_sentences")
+        if hits("help_opening"):
+            found.append("help_opening")
+        if hits("help_negation"):
+            found.append("help_negation")
+    if hits("person"):
+        found.append("person")
     return found
 
 

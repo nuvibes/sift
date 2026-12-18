@@ -221,6 +221,7 @@ def test_the_page_is_bounded(client: TestClient, library: Library) -> None:
     sign_in(client, "admin")
     assert client.get("/api/assets", params={"limit": 0}).status_code == 422
     assert client.get("/api/assets", params={"offset": -1}).status_code == 422
+    assert client.get("/api/assets", params={"from": "x", "near": -1}).status_code == 422
     assert client.get("/api/assets", params={"limit": 10_000}).status_code == 422
 
 

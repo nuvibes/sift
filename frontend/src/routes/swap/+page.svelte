@@ -279,7 +279,7 @@
 					{:else if meantExchange && session.role === 'guest'}
 						<!-- Pasted under Exchange, and their token is a swap that only sends. -->
 						<p class="lands">
-							This swap only sends: you receive their files and send nothing back.
+							This swap only sends. You receive their files and send nothing back.
 						</p>
 					{/if}
 					<SwapCode

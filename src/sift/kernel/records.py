@@ -96,7 +96,7 @@ def _person_named() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="Where they can be found.",
+        help="Where to find them.",
     )
     # Where they post, apart from where they are written about; attached on its own page, not
     # typed here, though an import does fill it.
@@ -193,7 +193,7 @@ def _person_described() -> None:
         kind=Kind.TEXT,
         shown=Shown.EVERY,
         editable=True,
-        help="What tells them apart from somebody else of the same name.",
+        help="What tells them apart from another person of the same name.",
     )
     register_field(
         key="gender",
@@ -345,7 +345,7 @@ def _site() -> None:
         suggests="sites",
         # Drawn as a way into that site; its id arrives as `parent_id`.
         links_to="site",
-        help="The network or studio this one belongs to.",
+        help="The network or Site this one belongs to.",
         faceted=True,
     )
 
@@ -485,7 +485,7 @@ def _asset_written() -> None:
         label="Title",
         kind=Kind.TEXT,
         editable=True,
-        help="A name for the file that is not its filename.",
+        help="A name for the file that isn't its filename.",
     )
     register_field(
         key="download_url",
@@ -524,7 +524,7 @@ def _asset_written() -> None:
         kind=Kind.LINKS,
         editable=True,
         entry="https://\u2026",
-        help="Where this release can be found.",
+        help="Where to find this release.",
     )
     register_field(
         key="production_date",
@@ -567,7 +567,7 @@ def _asset_named() -> None:
         kind=Kind.FILENAME,
         editable=True,
         imported=False,
-        help="What it is called on disk. Changing this renames the file.",
+        help="What it's called on disk. Changing this renames the file.",
     )
 
 
@@ -707,7 +707,7 @@ def _account() -> None:
         label="Shown as",
         kind=Kind.TEXT,
         editable=True,
-        help="The name the Site shows beside the username, when it is not the username itself.",
+        help="The name the Site shows beside the username, when it isn't the username itself.",
     )
     register_field(
         key="links",

@@ -35,7 +35,7 @@ function row(key: string, label: string, value: unknown = true) {
 
 const DECLARED = [
 	row('download.quality', 'Video quality', 'compatible'),
-	row('download.remember', 'Skip links you have already downloaded'),
+	row('download.remember', 'Skip links you already downloaded'),
 	row('download.people_from_usernames', 'Add creators to People'),
 	row('download.skip_smaller_mb', 'Skip files smaller than', 0),
 	row('download.skip_larger_mb', 'Skip files larger than', 0),
@@ -91,7 +91,7 @@ it('draws what is set once, grouped as somebody reaches for it', async () => {
 		'Folders and file names'
 	]);
 	for (const label of [
-		'Skip links you have already downloaded',
+		'Skip links you already downloaded',
 		'Minimum free space',
 		'Say when a download finishes'
 	]) {

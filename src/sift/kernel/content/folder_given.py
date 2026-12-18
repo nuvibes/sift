@@ -53,5 +53,5 @@ async def archives_with_a_face(database: Database, person_id: str) -> set[Archiv
 
 async def root_folder_names(database: Database) -> dict[str, str]:
     """Each library's own folder name, which heads every path read in it."""
-    rows = await database.fetch_all(_ROOT_FOLDERS)
+    rows = await database.sweep_all(_ROOT_FOLDERS, what="library folder names")
     return {str(row["root_id"]): str(row["name"]) for row in rows}

@@ -33,7 +33,8 @@ register_setting(
     section="Appearance",
     # Not "Measurements", which is already a field on a person's record.
     label="Units",
-    help="How heights are shown. Sift stores them in centimeters either way.",
+    help="Choose how heights are shown.",
+    disclosure="Sift stores them in centimeters.",
 )
 
 __all__ = ["UNITS", "UNITS_KEY", "FieldDescription", "FieldRegistry", "router"]

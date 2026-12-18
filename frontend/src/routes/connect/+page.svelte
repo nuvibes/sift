@@ -140,13 +140,13 @@
 		     acting THERE, with the one exception Windows makes (its permission prompt is pressed at
 		     the computer running Sift). -->
 		<p class="quiet">
-			Nothing is stored on this computer but the address. Your library, and everything in it, stays
-			on the machine you point at.
+			Nothing is stored on this device but the address. Your library, and everything in it, stays on
+			the computer running Sift.
 		</p>
 		<p class="quiet">
-			From here you can do everything the Sift app on that computer can, its settings and a restart
-			included, and it happens there. The one exception is Windows' own permission prompt, which is
-			approved on the computer running Sift.
+			From here you can do everything the Sift app can do on the computer running Sift, its settings
+			and a restart included. The one exception is the Windows permission prompt, which you approve
+			there.
 		</p>
 	</DoorCard>
 {:else}
@@ -158,7 +158,7 @@
 		     shape, whichever of the two a browser lands on. -->
 		<Note>
 			You are looking at a Sift that's already running, so there's nothing to point anywhere. If you
-			meant to open a different library, do it from the Sift app on your own computer.
+			meant to open a different library, do it from the Sift app.
 		</Note>
 	</DoorCard>
 {/if}

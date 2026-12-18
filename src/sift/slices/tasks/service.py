@@ -363,6 +363,7 @@ class TasksService:
                 held_waiting=held_waiting,
                 carried=carried,
                 uncounted=self._passes if task.unit[0] == "file" else frozenset(),
+                per_file=task.unit[0] == "file" and task.id in self._products,
             )
             waiting, held_now = work.waiting, work.held
             # A timed task's queued next run is said as "Next", not as work waiting.
@@ -656,12 +657,17 @@ def _work_of(
     held_waiting: Mapping[str, int],
     carried: Sequence[LiveProducts],
     uncounted: frozenset[str] = frozenset(),
+    per_file: bool = False,
 ) -> _Work:
-    """A task's live work: rows of its own types, and run rows naming any of its products."""
+    """A task's live work: rows of its own types, and run rows naming any of its products. `per_file`
+    where its types are each a product of the same files: its files are then the most any one type
+    waits for, not their sum, which counts a video's thumbnail, preview and strip as three files."""
     counted = [one for one in types if one not in uncounted]
-    waiting = sum(live.get(one, {}).get(state, 0) for one in counted for state in _NOT_STARTED)
+    each = [sum(live.get(one, {}).get(state, 0) for state in _NOT_STARTED) for one in counted]
+    waiting = max(each, default=0) if per_file else sum(each)
     running = any(live.get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
-    held_now = sum(held_waiting.get(one, 0) for one in counted)
+    each_held = [held_waiting.get(one, 0) for one in counted]
+    held_now = max(each_held, default=0) if per_file else sum(each_held)
     holding = sum(held.get(one, 0) for one in types)
     wanted = set(products)
     for line in carried if wanted else ():

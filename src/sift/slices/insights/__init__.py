@@ -44,11 +44,12 @@ register_setting(
     section="Privacy and Security",
     label="Keep your history",
     help=(
-        "Sift notes what you watch, open and search for, so Insights can "
-        "show how you use your library. It stays on the device Sift runs on and only you can see "
-        "it."
+        "Record what you watch, open and search for, so Insights can show how you use your library."
     ),
-    disclosure="Turn it off to pause: nothing new is noted until you turn it on again.",
+    disclosure=(
+        "It stays on the computer running Sift, and only you can see it. Turn it off to pause. "
+        "Nothing new is noted until you turn it on again."
+    ),
 )
 
 # Whether Sift creates a recap of each closed day, week, month and year. Read by the quiet helper

@@ -135,7 +135,7 @@ def test_a_bomb_ratio_is_refused_and_a_real_gallery_is_not(tmp_path: Path) -> No
 def test_a_file_that_is_not_an_archive_is_refused_rather_than_crashing(tmp_path: Path) -> None:
     not_one = tmp_path / "picture.zip"
     not_one.write_bytes(b"not a zip at all")
-    with pytest.raises(ArchiveRefused, match="not a readable archive"):
+    with pytest.raises(ArchiveRefused, match="isn't a readable archive"):
         archives.inspect(not_one, wanted=PICTURES)
 
 
@@ -190,7 +190,7 @@ def test_asking_for_a_member_that_is_not_there_is_refused_not_a_crash(tmp_path: 
     """A database row can outlive the archive it names a member of."""
     archive = _zip(tmp_path / "s.zip", {"a.jpg": b"hello"})
     cache = tmp_path / "cache"
-    with pytest.raises(ArchiveRefused, match="could not be read"):
+    with pytest.raises(ArchiveRefused, match="couldn't be read"):
         archives.extract_member(archive, "gone.jpg", cache / "gone.jpg", cache_dir=cache)
 
 

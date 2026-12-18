@@ -98,7 +98,7 @@ export const COPY = {
 		lede: 'A swap always goes through one of your tunnels, never your own connection. To host one, the tunnel must be made on a P2P VPN server with port forwarding on.',
 		join: {
 			name: 'Tunnel for joining a swap',
-			help: 'The tunnel your side of a swap goes through when you join one.',
+			help: 'Choose the tunnel your side of a swap goes through when you join one.',
 			chosen: (tunnel: string) => `Joins through ${tunnel}.`,
 			unchosen: 'Not chosen yet. You choose it on the swap screen when you join a swap.',
 			gone: 'The tunnel it used has been deleted. Choose another on the swap screen.',

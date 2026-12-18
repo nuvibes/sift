@@ -1,6 +1,6 @@
-Maintenance is where you tidy Sift's own data: the database, the thumbnails and previews, and the files Sift couldn't import. To open it, go to [Settings > Maintenance](/settings/maintenance).
+Use Maintenance to free disk space and to bring old thumbnails and previews up to date. To open it, go to [Settings > Maintenance](/settings/maintenance).
 
-Come here to free disk space or to bring old thumbnails and previews up to date. Every row says what it would delete before you choose **Delete**, and every delete is permanent.
+Each row shows what it would delete before you choose **Delete**, and every delete is permanent.
 
 ![The Maintenance pane in Settings](../../../assets/screens/settings-maintenance.jpg)
 

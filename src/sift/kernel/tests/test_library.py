@@ -848,7 +848,7 @@ def test_a_folder_sift_may_not_read_is_refused_with_what_to_check(
     folder.mkdir()
     monkeypatch.setattr(os, "access", lambda _path, _mode: False)
 
-    with pytest.raises(NotAFolder, match="not allowed to read"):
+    with pytest.raises(NotAFolder, match="isn't allowed to read"):
         library_module.resolve_directory(folder)
 
 
@@ -861,7 +861,7 @@ def test_a_folder_sift_cannot_write_in_is_refused_a_write(
     folder.mkdir()
     monkeypatch.setattr(library_module, "is_writable", lambda _path: False)
 
-    with pytest.raises(NotWritable, match="not allowed to write"):
+    with pytest.raises(NotWritable, match="isn't allowed to write"):
         library_module.check_folder_writable(folder)
 
 
@@ -884,7 +884,7 @@ def test_a_folder_on_a_read_only_DISK_is_refused_before_the_permission_is_even_a
     monkeypatch.setattr(library_module, "mount_is_readonly", lambda _path: True)
     monkeypatch.setattr(library_module, "is_writable", lambda _path: True)
 
-    with pytest.raises(NotWritable, match="decided by the disk"):
+    with pytest.raises(NotWritable, match="disk it's on, or the way it was shared, decides"):
         library_module.check_folder_writable(folder)
 
 

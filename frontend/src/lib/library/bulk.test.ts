@@ -47,11 +47,11 @@ describe('saying what a bulk write left out', () => {
 
 	it('offers to unlock, and a padlock, when the vault is what stopped it', () => {
 		announceSkipped(
-			done({ changed: 2, skipped: 1, reason: 'It is in your vault.', vault_locked: true })
+			done({ changed: 2, skipped: 1, reason: "It's in your vault.", vault_locked: true })
 		);
 
 		const toast = lastToast();
-		expect(toast.message).toBe("One file couldn't be included. It is in your vault.");
+		expect(toast.message).toBe("One file couldn't be included. It's in your vault.");
 		expect(toast.icon).toBe('lock');
 		expect(toast.action?.label).toBe('Unlock');
 		toast.action?.run();
@@ -61,7 +61,13 @@ describe('saying what a bulk write left out', () => {
 	it('offers NOTHING when unlocking would not change the answer', () => {
 		/* The direction that matters. A file that is simply not there is not a lock, and a
 		   button promising to fix it is a button that fixes nothing. */
-		announceSkipped(done({ changed: 2, skipped: 1, reason: 'Sift could not find the file.' }));
+		announceSkipped(
+			done({
+				changed: 2,
+				skipped: 1,
+				reason: "Sift couldn't find the file."
+			})
+		);
 
 		expect(lastToast().action).toBeUndefined();
 		expect(lastToast().icon).toBeUndefined();
@@ -167,7 +173,7 @@ describe('a write over more files than one request will take', () => {
 		const done = await overChunks(ids(1500), async (chunk) => ({
 			changed: chunk.length - 2,
 			skipped: 2,
-			reason: 'It is in your vault.',
+			reason: "It's in your vault.",
 			reason_many: 'They are in your vault.',
 			vault_locked: true
 		}));
@@ -176,7 +182,7 @@ describe('a write over more files than one request will take', () => {
 		expect(done.changed).toBe(1494);
 		// One reason, not three copies of it: every chunk of one selection is refused for the same
 		// cause, and a screen showing the sentence three times is a screen nobody reads.
-		expect(done.reason).toBe('It is in your vault.');
+		expect(done.reason).toBe("It's in your vault.");
 		expect(done.vault_locked).toBe(true);
 	});
 
@@ -226,14 +232,14 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 1,
-				reason: 'It is in your vault. Unlock the vault to include it.',
+				reason: "It's in your vault. Unlock the vault to include it.",
 				reason_many: 'They are in your vault. Unlock the vault to include them.',
 				vault_locked: true
 			})
 		);
 
 		expect(lastToast().message).toBe(
-			"One file couldn't be included. It is in your vault. Unlock the vault to include it."
+			"One file couldn't be included. It's in your vault. Unlock the vault to include it."
 		);
 	});
 
@@ -242,7 +248,7 @@ describe('the reason agrees in number with the count beside it', () => {
 			done({
 				changed: 2,
 				skipped: 3,
-				reason: 'It is in your vault. Unlock the vault to include it.',
+				reason: "It's in your vault. Unlock the vault to include it.",
 				reason_many: 'They are in your vault. Unlock the vault to include them.',
 				vault_locked: true
 			})

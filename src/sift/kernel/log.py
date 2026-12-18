@@ -431,9 +431,9 @@ def say_door_counts(*, every: float = DOOR_EVERY_SECONDS) -> None:
 def user_safe_message(error: Exception) -> str:
     """What an error may say to someone who is not an admin: error text leaks paths and URLs."""
     if isinstance(error, PermissionError):
-        return "You do not have access to that."
+        return "You don't have access to that."
     if isinstance(error, FileNotFoundError):
-        return "That is no longer available."
+        return "That's no longer available."
     if isinstance(error, TimeoutError):
         return "That took too long. Try again."
     return "Something went wrong. If it keeps happening, ask the person running this Sift."

@@ -126,7 +126,11 @@
 			heading={NETWORK_SHARING.heading}
 			help={NETWORK_SHARING.lede}
 		>
-			<LabelledRow label={NETWORK_SHARING.name} help={NETWORK_SHARING.rowHelp}>
+			<LabelledRow
+				label={NETWORK_SHARING.name}
+				help={NETWORK_SHARING.rowHelp}
+				disclosure={NETWORK_SHARING.rowMore}
+			>
 				<Switch
 					disabled={sharingBusy}
 					label={NETWORK_SHARING.name}
@@ -196,7 +200,7 @@
 			{:else}
 				<p class="note">
 					{#if firewall.state === 'closed'}
-						Windows is blocking other devices from reaching Sift, without any message: the other
+						Windows is blocking other devices from reaching Sift without any message. The other
 						device waits and gives up, which looks like a wrong address.
 					{:else}
 						If the other device can't reach this one, Windows Firewall is almost always the reason.
@@ -221,9 +225,9 @@
 					</p>
 					<pre class="command">{firewallCommand}</pre>
 					<p class="note">
-						This lets other devices on your own network reach Sift, and nothing else. Remove it with <code
-							>Remove-NetFirewallRule -DisplayName "Sift"</code
-						>.
+						This lets other devices on your own network reach Sift, and nothing else. Remove it with <code>
+							Remove-NetFirewallRule -DisplayName "Sift"
+						</code>.
 					</p>
 				{/if}
 			{/if}

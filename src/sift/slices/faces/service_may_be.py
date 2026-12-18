@@ -694,7 +694,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                 user_id=viewer.id,
                 title=f"You said {grouped} {'is' if groups == 1 else 'are'} not {name}",
                 detail=(
-                    f"Sift will not offer the {_faces_counted(len(refusing))} in "
+                    f"Sift won't offer the {_faces_counted(len(refusing))} in "
                     f"{'it' if groups == 1 else 'them'} as {name} again. Taking this back lets "
                     "Sift ask again. No file is touched and nothing is deleted."
                 ),

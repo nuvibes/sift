@@ -42,7 +42,7 @@ def register() -> None:
         section=SECTION,
         label="Quiet hours start",
         validator=_clock_time,
-        help="In this device's time zone, which may differ from yours.",
+        help="In the time zone of the computer running Sift, which may differ from yours.",
     )
     register_setting(
         key=UNTIL_KEY,
@@ -51,9 +51,10 @@ def register() -> None:
         section=SECTION,
         label="Quiet hours end",
         validator=_clock_time,
-        help=(
-            "Work set to run during quiet hours pauses at this time. An end earlier than the start "
-            "runs past midnight, which is the usual case."
+        help="Choose when work set to run during quiet hours pauses.",
+        disclosure=(
+            "An end earlier than the start runs past midnight, which is the usual case. It goes by "
+            "the time zone of the computer running Sift."
         ),
     )
     register_setting(
@@ -64,9 +65,11 @@ def register() -> None:
         label="Keep this device awake",
         disclosure=(
             "Only while work set to run during quiet hours is waiting or running. The screen can "
-            "still turn off, and closing the lid or choosing Sleep still puts this device to sleep."
+            "still turn off, and closing the lid or choosing Sleep still puts it to sleep."
         ),
-        help="Stops this device from going to sleep on its timer while quiet-hours work runs.",
+        help=(
+            "Keep the computer running Sift from sleeping on its timer while quiet-hours work runs."
+        ),
     )
     # Removed rather than read through the quiet hours: every stored value was carried across, and
     # nothing on any screen or in any caller names them.

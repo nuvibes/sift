@@ -73,11 +73,19 @@
 		return COPY.when.lastRan(when);
 	}
 
+	/** Each answer explained in the menu, by the server's value for it. */
+	const WHEN_NOTES: Record<string, string> = {
+		work: "Starts by itself as soon as there's work, or when its schedule falls due",
+		quiet: 'Waits for quiet hours to begin, and pauses when they end',
+		press: 'Nothing starts by itself, and Run now still runs it'
+	};
+
 	/* The answers offered, each in the words `whenLabel` gives it, and the current one where it is
 	   none of them: a stage whose tasks disagree reads Mixed, which is drawn and cannot be chosen. */
 	const said = (one: { value: string; label: string }): SelectOption => ({
 		value: one.value,
-		label: taskList.whenLabel(one.value, one.label)
+		label: taskList.whenLabel(one.value, one.label),
+		note: WHEN_NOTES[one.value]
 	});
 	const options = $derived.by((): SelectOption[] => {
 		if (!row) return [];
@@ -244,9 +252,9 @@
 				<span class="off">
 					{COPY.when.off(row.title)}
 					{COPY.when.turnOn}
-					<SettingLink section={offAt.section} setting={offAt.key}
-						>{labelFor(offAt.section)}</SettingLink
-					>.
+					<SettingLink section={offAt.section} setting={offAt.key}>
+						{labelFor(offAt.section)}
+					</SettingLink>.
 				</span>
 			{/if}
 			{#if row.running}
@@ -293,8 +301,10 @@
 							{...props}
 							tone="link"
 							size="small"
-							class={dry.outcome === 'failed' ? 'dry failed' : 'dry'}>{drySaid(row)}</Button
+							class={dry.outcome === 'failed' ? 'dry failed' : 'dry'}
 						>
+							{drySaid(row)}
+						</Button>
 					{/snippet}
 					{#if dry.report && dry.outcome !== 'failed'}
 						<!-- The report as rows: what it would do, how many of each, the first of them by
@@ -361,8 +371,10 @@
 						aria-busy={pressing === 'now'}
 						onclick={() => void pressTask(task, 'now')}
 						trailingLabel={COPY.when.more(row.title)}
-						{menu}>{COPY.when.run}</SplitButton
+						{menu}
 					>
+						{COPY.when.run}
+					</SplitButton>
 				</div>
 			{:else}
 				<div class="choice">

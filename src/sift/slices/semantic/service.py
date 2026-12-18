@@ -435,7 +435,7 @@ class SemanticService:
         """Take one of the files from a copy the operator already has. The offline answer."""
         weight = weights.CATALOG.get(weight_id)
         if weight is None:
-            raise WeightError(f"there is no model called {weight_id!r}")
+            raise WeightError(f"there's no model called {weight_id!r}")
         await weights.store(self._settings).install_from_file(weight, source)
 
     async def install_models(
@@ -685,10 +685,12 @@ class SemanticService:
         return {kind: one.files for kind, one in counted.items()}
 
     async def beside_wanted(self) -> int:
-        """Every file the switch-over describes, done or not: the bar's denominator."""
-        if (await self.library_set()).beside is None:
+        """Every file the switch-over describes, done or not: the bar's denominator. Those are the
+        files the set read described; one never described has not moved, so it is not done."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
             return 0
-        return await self._content.wanting_count(VerdictProduct.MEANING.value)
+        return await self._records.described_count(weights.revision_of(chosen.reading))
 
     async def switch_state(self, viewer: Viewer) -> SwitchState | None:
         """What moving this library to the set every device runs would take, or how far it has

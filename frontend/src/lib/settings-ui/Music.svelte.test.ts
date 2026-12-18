@@ -27,7 +27,7 @@ let svelte: typeof import('svelte');
 const WHENS = [
 	{ value: 'work', label: 'As files arrive' },
 	{ value: 'quiet', label: 'During quiet hours' },
-	{ value: 'press', label: 'Only when I press it' }
+	{ value: 'press', label: 'Only when you press it' }
 ];
 
 function task(id: string, title: string, explain: string): TaskView {
@@ -66,7 +66,11 @@ const TASKS: TasksView = {
 	keep_awake: false,
 	awake_now: false,
 	tasks: [
-		task('music', 'Generate music fingerprints', "Generating one reads the file's sound track."),
+		task(
+			'music',
+			'Generate music fingerprints',
+			"Reads each file's sound track, so Sift can match files that share a song."
+		),
 		task(
 			'music-lookup',
 			'Name songs with AcoustID',
@@ -137,7 +141,7 @@ async function shown(on: boolean, owed: number, notKnown = 0, again = 0): Promis
 	const { default: Music } = await import('./Music.svelte');
 	drawn = svelte.mount(Music, { target: host }) as Record<string, unknown>;
 	await vi.waitFor(() => expect(host.querySelector('[id="tasks.music.when"]')).not.toBeNull());
-	await vi.waitFor(() => expect(host.textContent).toContain('Only when I press it'));
+	await vi.waitFor(() => expect(host.textContent).toContain('Only when you press it'));
 	return (host.textContent ?? '').replace(/\s+/g, ' ');
 }
 
@@ -166,7 +170,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 	const row = host.querySelector('[id="music.acoustid-again"]');
 	expect(row, 'the Ask again row').not.toBeNull();
 	expect(host.querySelector('[id="music.acoustid-when"]')?.contains(row)).toBe(true);
-	expect(words).toContain("2 files AcoustID didn't know can be asked again.");
+	expect(words).toContain('Ask AcoustID again about the 2 files it didn');
 	expect(mocks.post).not.toHaveBeenCalled();
 	mocks.post.mockResolvedValue({
 		job_id: 'j1',
@@ -183,7 +187,7 @@ it('counts the files Ask again would ask about, and asks only when pressed', asy
 
 it('draws Ask again refused while no file is waiting to be asked', async () => {
 	const words = await shown(true, 0, 5, 0);
-	expect(words).toContain('No file is waiting to be asked again.');
+	expect(words).toContain('No file is waiting to be asked again, since');
 	const press = [...host.querySelectorAll('[id="music.acoustid-again"] button')].find(
 		(one) => one.textContent?.trim() === 'Ask again'
 	);

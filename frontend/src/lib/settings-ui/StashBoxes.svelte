@@ -223,7 +223,7 @@
 						     a stacked form field in the middle of a list. -->
 						<LabelledRow
 							label="Connect through"
-							help="Requests to this stash-box include your key. Choose a tunnel to send them from a different address."
+							help="Choose a tunnel so requests to this stash-box, which include your key, come from a different address."
 						>
 							<Select
 								label="Connect {box.name} through"
@@ -237,7 +237,10 @@
 
 					{#if replacing?.id === box.id}
 						<FormCard title="New key for {box.name}" onsubmit={replaceKey}>
-							<FieldRow label="New key" help="Sift encrypts it and never shows it again.">
+							<FieldRow
+								label="New key"
+								help="Enter a new key, which Sift encrypts and never shows again."
+							>
 								{#snippet control({ id, describedBy })}
 									<TextInput
 										{id}
@@ -248,9 +251,9 @@
 									/>
 								{/snippet}
 								{#snippet press()}
-									<Button type="submit" tone="primary" icon="save" disabled={!replacement.trim()}
-										>Save</Button
-									>
+									<Button type="submit" tone="primary" icon="save" disabled={!replacement.trim()}>
+										Save
+									</Button>
 								{/snippet}
 							</FieldRow>
 						</FormCard>
@@ -264,7 +267,7 @@
 
 	<FormCard
 		title="Add a stash-box"
-		help="Your key is encrypted as soon as you save it and is never shown again."
+		help="Sift encrypts your key as soon as you save it and never shows it again."
 		onsubmit={add}
 	>
 		<!-- A row like the fields under it: what it is on the left, the three answers on the right,
@@ -280,13 +283,13 @@
 			</span>
 		</div>
 
-		<FieldRow label="Name" help="The name Sift shows for it.">
+		<FieldRow label="Name" help="Choose the name Sift shows for it.">
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={name} />
 			{/snippet}
 		</FieldRow>
 
-		<FieldRow label="Address" help="The GraphQL address of the stash-box.">
+		<FieldRow label="Address" help="Enter the GraphQL address of the stash-box.">
 			{#snippet control({ id, describedBy })}
 				<TextInput
 					{id}
@@ -302,7 +305,7 @@
 
 		<FieldRow
 			label="Key"
-			help="Your API key for this stash-box. Sift encrypts it and never shows it again."
+			help="Enter your API key for this stash-box, which Sift encrypts and never shows again."
 		>
 			{#snippet control({ id, describedBy })}
 				<TextInput {id} {describedBy} type="password" autocomplete="off" bind:value={key} />
@@ -313,8 +316,10 @@
 					tone="primary"
 					icon="add"
 					busy={boxes.busy}
-					disabled={!name.trim() || !endpoint.trim()}>Add stash-box</Button
+					disabled={!name.trim() || !endpoint.trim()}
 				>
+					Add stash-box
+				</Button>
 			{/snippet}
 		</FieldRow>
 
@@ -335,9 +340,9 @@
 				<TextInput {id} {describedBy} autocomplete="off" bind:value={term} />
 			{/snippet}
 			{#snippet press()}
-				<Button type="submit" tone="primary" icon="search" busy={looking} disabled={!term.trim()}
-					>Search</Button
-				>
+				<Button type="submit" tone="primary" icon="search" busy={looking} disabled={!term.trim()}>
+					Search
+				</Button>
 			{/snippet}
 		</FieldRow>
 	</FormCard>

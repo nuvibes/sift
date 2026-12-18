@@ -66,7 +66,7 @@ def working_set() -> tuple[Weight, Weight]:
     try:
         return CATALOG["finder"], CATALOG["reader"]
     except KeyError:  # pragma: no cover - a declaration error, not a runtime one
-        raise WeightError("the watermark models are not declared") from None
+        raise WeightError("the watermark models aren't declared") from None
 
 
 def store(settings: Settings) -> WeightStore:

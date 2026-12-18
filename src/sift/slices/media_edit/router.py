@@ -192,15 +192,15 @@ async def read_sample(
     """The few seconds a sample job produced, found by the job's own id and nothing else a caller
     sent."""
     if not is_id(job_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such sample.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
     job = await queue.get(job_id)
     if job is None or job.type != COMPRESS_SAMPLE:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such sample.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
 
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
     if not await asyncio.to_thread(path.is_file):
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That sample is not ready, or has been cleared away."
+            status.HTTP_404_NOT_FOUND, "That sample isn't ready, or has been cleared away."
         )
     # A sample is thrown away; nothing worth caching.
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "no-store"})

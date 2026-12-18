@@ -91,10 +91,10 @@ NOT_FOLLOWED: Mapping[str, str] = {
     ),
     "workbench_press_subjects": "the same totals per press, of what each act was about",
     "search_events": (
-        "a user's own record of what they searched for and opened, pruned at a year: a log of "
-        "what was typed then, not a pointer to follow"
+        "a user's own record of what they searched for and opened, pruned at a year. It's a "
+        "log of what was typed then, not a pointer to follow"
     ),
-    "search_history": "a user's recent searches: the words they typed, not a pointer to follow",
+    "search_history": "a user's recent searches, the words they typed, not a pointer to follow",
     "search_opens": (
         "a file opened from a wall a search narrowed: its `subject` is the words typed, not a kind"
         " word, and what it points at is a file, never a person or a Site"

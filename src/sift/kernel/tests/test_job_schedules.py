@@ -135,7 +135,7 @@ def test_declaring_a_task_registers_its_when_as_a_setting(clean_registry: None) 
     assert declared.choice_labels == (
         "As files are imported",
         "During quiet hours",
-        "Only when I press it",
+        "Only when you press it",
     )
     assert get_schedule("nightly-tidying") is not None
 
@@ -156,7 +156,7 @@ def test_the_first_when_is_named_for_what_starts_the_task() -> None:
     assert declared.choice_labels[0] == "On a schedule"
     for task in tasks.values():
         assert list(task.when_labels({})) == list(task.whens)
-        assert task.when_labels({})[WHEN_PRESS] == "Only when I press it"
+        assert task.when_labels({})[WHEN_PRESS] == "Only when you press it"
 
 
 def test_a_new_library_generates_as_files_arrive() -> None:

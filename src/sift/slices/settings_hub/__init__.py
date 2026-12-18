@@ -24,13 +24,10 @@ register_setting(
     default=False,
     section="Privacy and Security",
     label="Guests can save files",
-    help=(
-        "Guests can always watch what you share with them. When this is on, they can also save "
-        "a copy to their own device."
-    ),
+    help="Let guests save a copy of what you share with them.",
     disclosure=(
-        "This isn't a lock. A file a guest plays is sent to them whole, so share only what "
-        "you're comfortable with a guest keeping."
+        "Guests can always watch what you share with them. This isn't a lock. A file a guest "
+        "plays is sent to them whole, so share only what you're comfortable with a guest keeping."
     ),
 )
 
@@ -40,10 +37,8 @@ register_setting(
     default=False,
     section="Privacy and Security",
     label="Guests can change their own sign-in",
-    help=(
-        "When this is on, a guest can change their username, password and PIN, and turn on sign-in "
-        "codes. Leave it off if several people use one guest, so none can lock out the rest."
-    ),
+    help="Let a guest change their username, password and PIN, and turn on sign-in codes.",
+    disclosure="Leave it off if several people share one guest, so none can lock out the rest.",
 )
 
 
@@ -66,12 +61,13 @@ register_setting(
     section="Privacy and Security",
     label="Public address",
     help=(
-        "The web address people outside your network use to reach Sift, such as "
-        "sift.example.com. Sift answers nobody outside your network while this is empty."
+        "Enter the web address for reaching Sift from outside your network, or leave it empty to "
+        "stay closed."
     ),
     disclosure=(
-        "It must be served over HTTPS, by a tunnel or a proxy you set up. From outside, an admin "
-        "needs a sign-in code, and nobody can change what reaches the computer Sift runs on."
+        "For example sift.example.com. It must be served over HTTPS, by a tunnel or a proxy you "
+        "set up. From outside, an admin needs a sign-in code, and nobody can change what reaches "
+        "the computer running Sift."
     ),
     validator=_public_address,
 )
@@ -82,15 +78,13 @@ register_setting(
     scope="user",
     default=False,
     section="Privacy and Security",
-    label="Hide my profile folder in paths",
-    help=(
-        "Where Sift shows a file's full location, the name of your profile folder is blurred. "
-        "Your Windows sign-in name is often that folder's name."
-    ),
+    label="Hide your profile folder in paths",
+    help=("Blur the name of your Windows profile folder wherever a file's full location is shown."),
     disclosure=(
-        "Only paths inside your profile folder on this device change, since that's the only "
-        "place the name appears. A file on another drive or on a network share, such as a NAS, "
-        "is shown with its path as it is."
+        "Your Windows sign-in name is often that folder's name. Sift removes it before a path "
+        "reaches your browser. Only paths inside your profile folder on this device change, since "
+        "that's the only place the name appears. A file on another drive or on a network share, "
+        "such as a NAS, is shown with its path as it is."
     ),
 )
 

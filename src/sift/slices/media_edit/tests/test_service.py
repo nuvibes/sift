@@ -183,7 +183,7 @@ async def test_a_file_the_account_cannot_see_is_reported_as_absent(
     answer = await compressor.preflight(
         CompressRequest(asset_ids=[ingested.asset.id], preset=Preset.SMALL), viewer=guest
     )
-    assert answer.files[0].skip_reason == "Sift could not find the file."
+    assert answer.files[0].skip_reason == "Sift couldn't find the file."
 
 
 async def test_a_file_in_the_accounts_own_vault_says_so_rather_than_that_it_is_gone(
@@ -222,7 +222,7 @@ async def test_an_id_that_names_nothing_is_reported_as_absent(
         CompressRequest(asset_ids=["01HX0000000000000000000099"], preset=Preset.SMALL),
         viewer=admin,
     )
-    assert answer.files[0].skip_reason == "Sift could not find the file."
+    assert answer.files[0].skip_reason == "Sift couldn't find the file."
 
 
 async def test_only_an_admin_may_start_one(compressor: CompressService, guest: Viewer) -> None:

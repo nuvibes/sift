@@ -119,6 +119,49 @@ def test_every_option_has_something_to_call_it() -> None:
         )
 
 
+#: The most words in one option's second line: past it the menu reads as a page of help.
+NOTE_WORDS = 14
+
+
+def note_faults(label: str, note: str) -> list[str]:
+    """Why one option's note would not read as a menu's second line, or nothing."""
+    faults = []
+    if "\n" in note or len(note.split()) > NOTE_WORDS:
+        faults.append(f"more than one short line ({len(note.split())} words, {NOTE_WORDS} at most)")
+    if note.rstrip().endswith("."):
+        faults.append("ends with a full stop, which no menu note in Sift does")
+    if note.strip().casefold() == label.strip().casefold():
+        faults.append("says only the option's name again")
+    return faults
+
+
+def test_every_note_belongs_to_a_choice_and_reads_as_one_line() -> None:
+    """A note is drawn under the option at the same place, so it is aligned with the choices, and
+    it is one short line, as the panes' own menus write theirs."""
+    _load_every_slice()
+    noted = 0
+    for key, setting in registered_settings().items():
+        if setting.choice_notes is None:
+            continue
+        assert setting.choices is not None and setting.choice_labels is not None
+        assert len(setting.choice_notes) == len(setting.choices), f"{key} notes are out of step"
+        for label, note in zip(setting.choice_labels, setting.choice_notes, strict=True):
+            if note is None:
+                continue
+            noted += 1
+            faults = note_faults(label, note)
+            assert not faults, f"{key}, option {label!r}: " + "; ".join(faults)
+    assert noted >= 10, f"only {noted} notes, so this gate would pass by finding none"
+
+
+def test_the_note_checks_can_actually_fail() -> None:
+    assert note_faults("Fast", "Fast")
+    assert note_faults("Fast", "Looks half as often.")
+    assert note_faults("Fast", " ".join(["word"] * (NOTE_WORDS + 1)))
+    assert note_faults("Fast", "Looks half as often\nand sooner")
+    assert note_faults("Fast", "Looks half as often and finishes sooner") == []
+
+
 @pytest.mark.skipif(not _CONTROLS.exists(), reason="the client is not checked out here")
 def test_the_client_has_a_branch_for_every_shape() -> None:
     """The client names every shape this file can produce, or one falls to its last `else`."""

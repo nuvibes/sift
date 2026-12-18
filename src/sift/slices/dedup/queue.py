@@ -67,7 +67,7 @@ class DedupQueue:
     purpose = "Choose which copy to keep where files look alike or are stored twice."
     #: Mixed: `reverse` refuses a decision that deleted a file.
     reversible = True
-    taken_back = "Taken back, so these can come up as duplicates again."
+    taken_back = "Undone, so these can come up as duplicates again."
 
     def __init__(self, service: DedupService, access: Repository, settings: SettingsSeam) -> None:
         self._service = service

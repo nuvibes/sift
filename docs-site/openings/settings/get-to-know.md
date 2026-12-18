@@ -1,6 +1,4 @@
-Get to know Sift is a set of short paths that show you what Sift can do, one goal at a time. To open it, go to [Settings > Get to know Sift](/settings/get-to-know).
-
-Come here to see what you have tried and what to try next. Each step is ticked when you do it, wherever you do it.
+Use Get to know Sift to try what Sift can do, one short path at a time, and to see what to try next. To open it, go to [Settings > Get to know Sift](/settings/get-to-know).
 
 ![The Get to know Sift pane in Settings](../../../assets/screens/settings-get-to-know.jpg)
 

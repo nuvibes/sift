@@ -479,7 +479,7 @@ describe("a copy set up for its own library", () => {
       stub.dialogAnswers.push(2);
     });
 
-    expect(electron.dialogCalls[0]?.detail).toContain("It couldn't start: a file it needs");
+    expect(electron.dialogCalls[0]?.detail).toContain("It couldn't start because a file it needs");
 
     expect(electron.dialogCalls[0]?.buttons?.[0]).toBe("Start without them");
     expect(electron.appCalls.quit).toBe(1);
@@ -1183,7 +1183,7 @@ describe("switching library", () => {
     electron.folderAnswers.push([`${OTHER.dataDir}\\sift.sqlite3`]);
 
     expect((await scene.hooks.libraries.add()).refusal).toContain(
-      "not running its own library",
+      "not running a library",
     );
   });
 
@@ -1313,7 +1313,7 @@ describe("switching library", () => {
       electron.folderAnswers.push([path.join(beside(), "given.sqlite3")]);
 
       expect((await scene.hooks.libraries.add()).refusal).toContain(
-        "not running its own library",
+        "not running a library",
       );
       expect(electron.dialogCalls).toHaveLength(0);
       expect(scene.adopted).toEqual([]);

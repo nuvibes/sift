@@ -22,13 +22,14 @@ export const COPY = {
 		action: 'Ask again',
 		help: (files: number, days: number) =>
 			files > 0
-				? `${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} AcoustID didn't know can be asked again. A file waits ${days} days after it was last asked, because AcoustID learns new songs over weeks. A file's own menu asks about it at any time.`
-				: `No file is waiting to be asked again. A file AcoustID didn't know waits ${days} days after it was last asked, because AcoustID learns new songs over weeks. A file's own menu asks about it at any time.`
+				? `Ask AcoustID again about the ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} it didn't know, each waiting ${days} days after it was last asked.`
+				: `No file is waiting to be asked again, since each waits ${days} days after it was last asked.`,
+		more: "AcoustID learns new songs over weeks. A file's own menu asks about it at any time."
 	},
 	lede: "Sift can recognize the song in a video by its sound. It matches files that use the same song, and can look up the song's name for you.",
 	fingerprints: {
 		heading: 'Music fingerprints',
-		help: "A fingerprint is a short summary of a file's sound, made on this device. It's what lets Sift match files that share a song, and nothing is sent anywhere to make one.",
+		help: "Match files that share a song by a short summary of each file's sound, made without sending anything anywhere.",
 		when: {
 			name: 'When music fingerprints are made',
 			label: 'When it runs',

@@ -1,12 +1,10 @@
-Playback is where you choose how videos and photos play, in the player, the popout and Theater. To open it, go to [Settings > Playback](/settings/playback).
-
-Come here to make Sift remember where you left off, choose what a screenshot does, or set how Theater opens.
+Use Playback to choose how videos and photos play in the player, the popout and Theater. To open it, go to [Settings > Playback](/settings/playback).
 
 ![The Playback pane in Settings](../../../assets/screens/settings-playback.jpg)
 
 ## On this pane
 
-The first rows have no heading: resuming, photos on a playthrough, and converted copies. Then the pane draws these groups, in this order:
+The first rows, with no heading, cover resuming, photos on a playthrough, and converted copies. Then the pane draws these groups, in this order:
 
 - **Screenshots**: what happens when you take a screenshot of a video, and where a saved one goes.
 - **Popout**: whether a video keeps playing in the Mini player when you leave the popout.

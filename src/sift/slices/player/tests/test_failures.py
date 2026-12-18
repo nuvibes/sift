@@ -117,7 +117,7 @@ async def test_a_transcode_that_never_finishes_gives_up(
     monkeypatch.setattr(tuning, "JOB_POLL_SECONDS", 0.01)
     service = _service(tmp_path, _Queue(JobState.RUNNING))
 
-    with pytest.raises(SegmentUnavailable, match="did not finish in time"):
+    with pytest.raises(SegmentUnavailable, match="didn't finish in time"):
         await service.segment(an_asset(), index=0, plan=PLAN)
 
 
@@ -128,7 +128,7 @@ async def test_a_job_that_says_it_finished_without_leaving_a_segment_is_an_error
     a path to a file that is not there."""
     service = _service(tmp_path, _Queue(JobState.DONE))
 
-    with pytest.raises(SegmentUnavailable, match="could not be produced"):
+    with pytest.raises(SegmentUnavailable, match="couldn't be produced"):
         await service.segment(an_asset(), index=0, plan=PLAN)
 
 

@@ -47,10 +47,10 @@ async def admin_running(database: Database, username: str | None) -> str:
         for user_id, name in admins:
             if name == username:
                 return user_id
-        raise Refused(f"there is no admin called {username!r}")
+        raise Refused(f"There's no admin called {username!r}.")
     if len(admins) != 1:
         names = ", ".join(name for _, name in admins) or "none"
-        raise Refused(f"pass --username, the admin to write History as (admins: {names})")
+        raise Refused(f"Add --username, the admin to write History as. The admins are: {names}.")
     return admins[0][0]
 
 
@@ -132,13 +132,13 @@ async def run(
         return 0
     if not have_a_backup and not await backed_up(database, now=clock()):
         raise Refused(
-            "no backup finished in the last hour: press Back up now, or pass --i-have-a-backup"
+            "No backup finished in the last hour. Press Back up now, or add --i-have-a-backup."
         )
     began = clock()
     done = await misfiled.put_right(planned, said=say)
     say(
         f"Done: {done.removed} names removed from {done.folders} folders in"
-        f" {clock() - began:.1f} s; the longest write held {done.longest_hold_ms:.0f} ms."
+        f" {clock() - began:.1f} s. The longest write held {done.longest_hold_ms:.0f} ms."
     )
     return done.removed
 

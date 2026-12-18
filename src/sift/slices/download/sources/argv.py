@@ -151,28 +151,28 @@ ALLOWED_OPTIONS: frozenset[str] = _SIFT_OWNED | {
 
 #: Named refusals with their reasons; a test proves none appears in a built command.
 REFUSED: dict[str, str] = {
-    "--exec": "runs an arbitrary command on the machine, which is not a download setting by any "
-    "reading. This is the option the whole allow-list exists for",
+    "--exec": "runs any command on this device, which isn't a download setting by any reading. "
+    "This is the option the whole allow-list exists for",
     "--exec-after": "runs an arbitrary command once a download finishes, which is the same thing "
     "with a delay in front of it",
     "--config-locations": "reads a configuration file chosen by whoever passed the option, and such "
     "a file can carry every option refused here",
-    "--config": "the same for the other tool: a file of options, chosen by whoever passed it",
-    "--config-yaml": "the same again, in another format, which is why it is listed separately",
+    "--config": "the same for the other tool, a file of options chosen by whoever passed it",
+    "--config-yaml": "the same again, in another format, which is why it's listed separately",
     "--prefer-insecure": "deliberately drops to an unencrypted connection, in an application whose "
     "whole posture is the opposite",
-    "--username": "stores a password rather than a session, walks straight into two-factor, and on "
-    "exactly the sites that matter is the fastest way to get an account locked. Logins are cookies",
+    "--username": "stores a password rather than a session and walks straight into two-factor. On "
+    "exactly the Sites that matter, it's the fastest way to be locked out. Logins are cookies",
     "--password": "stores the password half of the same thing, with the same consequences",
-    "--twofactor": "a one-time code has no place in stored settings; it is stale seconds later",
+    "--twofactor": "a one-time code has no place in stored settings. It's stale seconds later",
     "--download-archive": "a second record of what has been downloaded, which will disagree with "
-    "the ledger. There is one answer to that question and it is Sift's",
+    "the ledger. There's one answer to that question and it's Sift's",
     "--paths": "decides where the tool writes, which is the staging containment every file's one "
     "way into the library depends on",
     "--destination": "the other tool's way of deciding where it writes. Note this is NOT "
     "--directory, which Sift sets itself and which confines the tool to one folder",
-    "--load-info-json": "reads a file describing what to fetch, chosen by whoever passed it, so it "
-    "is a way to point a download at something nobody typed into the box",
+    "--load-info-json": "reads a file describing what to download, chosen by whoever passed it. "
+    "It's a way to point a download at something nobody typed into the box",
 }
 
 

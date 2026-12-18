@@ -7,12 +7,15 @@ import { copyIn } from '../../../scripts/lib/copy.js';
 import {
 	compilePattern,
 	everyExample,
+	everyPass,
 	isBusyLabel,
 	labelShaped,
 	loadVocabulary,
 	notSentenceCase,
 	offences,
 	rawCounts,
+	rowFaults,
+	rowKind,
 	scope,
 	startsWithAVerb,
 	wordPattern
@@ -201,6 +204,29 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 			})
 			.map(({ where }) => where);
 		expect(missed).toEqual([]);
+	});
+
+	it('passes every copy rule entry its own passing sentence', () => {
+		const caught = everyPass()
+			.filter(({ pattern, passes }) => {
+				pattern.lastIndex = 0;
+				return pattern.test(passes);
+			})
+			.map(({ where }) => where);
+		expect(caught).toEqual([]);
+	});
+
+	it("judges a settings row's shape as the Python gate does", () => {
+		const shape = loadVocabulary().row_shape as {
+			examples: { kind: 'label' | 'help'; text: string; faults: string[] }[];
+		};
+		for (const one of shape.examples) {
+			expect(rowFaults(one.kind, one.text).sort(), one.text).toEqual([...one.faults].sort());
+		}
+		expect(rowKind('lib/settings-ui/x.svelte', 'attribute:help')).toBe('help');
+		expect(rowKind('lib/settings-ui/x.svelte', 'field:label')).toBe('label');
+		expect(rowKind('lib/settings-ui/x.svelte', 'toast')).toBeNull();
+		expect(rowKind('lib/browse/x.svelte', 'attribute:help')).toBeNull();
 	});
 
 	it('compiles case-blind unless an entry asks otherwise', () => {

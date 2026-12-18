@@ -405,7 +405,7 @@ describe('what the row says', () => {
 		});
 		const root = await render();
 
-		expect(root.textContent).toContain('very similar name');
+		expect(root.textContent).toContain('almost the same name');
 	});
 
 	it('draws the count the server gave and never a count of its own', async () => {

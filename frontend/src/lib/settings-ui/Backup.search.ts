@@ -54,19 +54,19 @@ export const COPY = {
 	/** The backups in the folder whose names carry no library's mark. No rule deletes them. */
 	unmarked: {
 		name: 'Backups Sift leaves alone',
-		says: "Sift never deletes these by itself: you saved them, or their names don't say which library made them.",
+		says: "Delete backups you saved, or whose names don't say which library made them, since Sift never deletes these itself.",
 		action: 'Delete',
 		actionLabel: (day: string) => `Delete the backup from ${day}`,
 		ask: 'Delete this backup?',
 		binned: (name: string) => `${name} goes to the Recycle Bin. You can put it back from there.`,
 		forGood: (name: string) =>
-			`${name} is deleted permanently: the backup folder's drive has no Recycle Bin.`,
+			`${name} is deleted permanently, because the backup folder's drive has no Recycle Bin.`,
 		confirm: 'Delete backup'
 	},
 	restore: {
 		name: 'Restore from a backup',
 		row: 'A backup file',
-		help: "Restoring replaces your whole Sift library with what is in the file. Your media files aren't touched.",
+		help: 'Replace your whole Sift library with what is in the file, leaving your media files as they are.',
 		choose: 'Choose a backup file'
 	},
 	confirm: {
@@ -93,7 +93,7 @@ export const COPY = {
 		},
 		upgradeAsk: (name: string) => `Open ${name} and upgrade it?`,
 		upgradeSays: (name: string) =>
-			`${name} was last opened by an older Sift. Opening it upgrades it in one direction; the older Sift can't open it afterwards. Sift saves a backup copy beside it first.`,
+			`${name} was last opened by an older Sift. Opening it upgrades it in one direction, so the older Sift can't open it afterwards. Sift saves a backup copy beside it first.`,
 		upgrade: 'Open and upgrade',
 		cancel: 'Cancel',
 		forget: 'Remove from this list',
@@ -127,21 +127,21 @@ export const COPY = {
 		importFile: 'Import a database file',
 		/* From another computer: the picker of the computer running Sift opens only on its screen. */
 		pickThere: (machine: string | null) =>
-			`To choose a database file from ${machine ?? 'that computer'}'s own folders, use the Sift app on ${machine ?? 'the computer running Sift'}. Its file picker opens there and can't be opened from here.`,
+			`To choose a database file on ${machine ?? 'the computer running Sift'}, use the Sift app there. Its file picker can't be opened from here.`,
 		importChoose: 'Choose a file\u2026',
 		importName: (file: string) => `Name for the library created from ${file}`,
 		importOpen: 'Import and open',
 		importSays:
-			"A backup or a Sift database becomes a new library of its own, and the library open now isn't changed. The file is uploaded to the device Sift runs on.",
+			"A backup or a Sift database becomes a new library of its own, and the library open now isn't changed. The file is uploaded to the computer running Sift.",
 		cannotList: "Couldn't load the list of libraries. Refresh the page to try again.",
 		stillSwitching:
-			"Sift hasn't finished switching libraries yet. It may still be starting; refresh this page in a moment.",
+			"Sift hasn't finished switching libraries yet and may still be starting. Refresh this page in a moment.",
 		cannotSwitch: "Couldn't open that library. Try again in a moment.",
 		/** Duplicate this library: a second library made from this one, beside "New library". */
 		duplicate: {
 			name: 'Duplicate this library',
 			help: 'Create a second library from this one, with the same Users and passwords.',
-			lede: "Creates a second library from this one: every Tag, rating, Person, Collection, confirmed face and setting, and the same Users and passwords. It's created on this device, beside your other libraries. You stay on this one; open the copy from the list whenever you want.",
+			lede: "Creates a second library from this one, with every Tag, rating, Person, Collection, confirmed face and setting, and the same Users and passwords. It's created in the same location as your other libraries. You stay on this one, and can open the copy from the list whenever you want.",
 			begin: 'Duplicate\u2026',
 			nameLabel: 'Name for the copy',
 			pictures: 'Copy the pictures Sift made',
@@ -162,14 +162,14 @@ export const COPY = {
 		/** Bringing a Stash library in: read its database, then bring it into this library. */
 		stash: {
 			name: 'Migrate from Stash',
-			help: "Choose Stash's database file, stash-go.sqlite. A copy of it is read, and nothing changes until you say so. Stash itself is left as it was.",
+			help: "Read a copy of Stash's database file, stash-go.sqlite, leaving Stash untouched and changing nothing here until you say so.",
 			choose: 'Choose\u2026',
 			nothingChosen: 'Nothing chosen yet',
 			pickerTitle: "Choose Stash's database file",
 			pickerHelp:
 				'Click through to the folder Stash keeps its database in, then choose stash-go.sqlite, one of its dated copies, or its config.yml.',
 			pickerAtTop:
-				'Click into a folder first: this is the list of folders Sift has, not a folder itself.',
+				'Click into a folder first. This is the list of folders Sift has, not a folder itself.',
 			pickerNoFile:
 				'Choose a file first: click through to the folder that holds it, then click the file.',
 			useFolder: 'Use this folder',
@@ -202,7 +202,7 @@ export const COPY = {
 			defaultName: 'From Stash',
 			opening: (name: string) => `Opening ${name}\u2026`,
 			stillOpening:
-				"Sift hasn't finished opening the new library yet. It may still be starting; refresh this page in a moment.",
+				"Sift hasn't finished opening the new library yet and may still be starting. Refresh this page in a moment.",
 			cannotCreate: "Couldn't create the new library. Try again in a moment.",
 			/* Only the kinds that have any: "0 Sites and 0 Tags" is a count of nothing said twice. */
 			favorites: (people: number, sites: number, tags: number) => {

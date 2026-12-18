@@ -142,8 +142,8 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
     except ArchiveRefused as refused:
         if is_disk_full(refused):
             raise WaitingForSpace(
-                "Waiting for space: the disk Sift keeps its cache on is full, so a picture "
-                "inside an archive could not be read out. Free some space and it carries on."
+                "Waiting for space. The disk Sift keeps its cache on is full, so a picture inside "
+                "an archive couldn't be read out. Free some space and it continues."
             ) from refused
         if isinstance(refused.__cause__, OSError):
             log.warning("media.archive_unread", location_id=location.id, reason=str(refused))

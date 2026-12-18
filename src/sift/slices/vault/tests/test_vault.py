@@ -589,7 +589,7 @@ def test_a_file_the_caller_cannot_reach_is_skipped_rather_than_failing_the_selec
     body = done.json()
     assert (body["changed"], body["skipped"]) == (1, 1)
     assert body["vault_locked"] is False
-    assert body["reason"] and "could not find" in body["reason"].lower()
+    assert body["reason"] and "couldn't find" in body["reason"].lower()
     assert library.first not in grid_ids(client)
 
 

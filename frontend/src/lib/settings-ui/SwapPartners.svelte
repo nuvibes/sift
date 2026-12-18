@@ -17,6 +17,7 @@
 		FormCard,
 		LabelledRow,
 		MenuButton,
+		MoreAbout,
 		Problem,
 		TextInput
 	} from '$lib/components/common';
@@ -141,6 +142,7 @@
 			</FormCard>
 		{/if}
 	{/each}
+	<MoreAbout text={COPY.helpMore} />
 
 	<Problem message={problem} />
 </SettingGroup>

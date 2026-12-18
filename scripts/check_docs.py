@@ -11,6 +11,8 @@
 4. Every rail destination and every settings pane has a page, titled as the screen names it.
 5. Every link inside the site reaches a page, and a link to another page names its heading.
 6. Every menu, verb, Sort and Filter label is on its screen's page: a count that may only fall.
+7. The copy rules over every page, the root documents and the copy in code (`check_copy.py`):
+   no error or warning anywhere; a suggestion never fails.
 
     python scripts/check_docs.py            every gate
     python scripts/check_docs.py --record   write a ratchet that fell
@@ -30,9 +32,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_copy
+import copy_extract
 import docs_client
 import docs_menus
 import docs_paths
+import docs_vale_rules
 
 ROOT = docs_client.ROOT
 SITE = ROOT / "docs-site"
@@ -263,7 +268,14 @@ def vale_alerts() -> tuple[dict[str, list[str]], list[str]]:
     except json.JSONDecodeError:
         return {}, [f"Vale did not answer: {run.stderr.strip()[:300]}"]
     by_page: dict[str, list[str]] = {}
-    for name, found in alerts.items():
+    # The copy rules' findings are check_copy.py's, held at zero, which reads these pages too.
+    copy_rules = docs_vale_rules.copy_checks(
+        json.loads((ROOT / "tests" / "gates" / "data" / "vocabulary.json").read_text("utf-8"))
+    )
+    for name, every in alerts.items():
+        found = [one for one in every if one["Check"] not in copy_rules]
+        if not found:
+            continue
         page = Path(name).as_posix().removeprefix("src/content/docs/").removesuffix(".md")
         by_page[page.removesuffix("/index")] = [
             f"{name}:{one['Line']}: {one['Check']}: {one['Message']}" for one in found
@@ -337,6 +349,8 @@ def main(argv: list[str] | None = None) -> int:
     findings += ratchet(
         "menu_labels_missing", {page: len(one) for page, one in missing.items()}, kept, args.record
     )
+    found_copy, misses = check_copy.everything(set(copy_extract.AREAS))
+    findings += check_copy.gate(found_copy, misses)
     if args.record:
         RATCHETS.write_text(
             json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"

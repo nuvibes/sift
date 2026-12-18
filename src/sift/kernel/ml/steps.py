@@ -398,7 +398,7 @@ def start_worker(warm: Step | None = None) -> _Worker:
             creationflags=creation_flags(Priority.BACKGROUND),
         )
     except OSError as error:
-        raise DeviceUnavailable(f"A preparation process could not be started ({error}).") from error
+        raise DeviceUnavailable(f"A preparation process couldn't be started ({error}).") from error
     threading.Thread(
         target=relay, args=(process.stderr, process.pid), name="ml-steps-log", daemon=True
     ).start()
@@ -415,10 +415,10 @@ def start_worker(warm: Step | None = None) -> _Worker:
         )
     except (TimeoutError, OSError, ValueError) as error:
         worker.end(patience=0)
-        raise DeviceUnavailable(f"A preparation process did not answer ({error}).") from error
+        raise DeviceUnavailable(f"A preparation process didn't answer ({error}).") from error
     if said is None or "error" in said:
         worker.end(patience=0)
-        raise DeviceUnavailable("A preparation process could not start.")
+        raise DeviceUnavailable("A preparation process couldn't start.")
     step_aside(process)
     worker.priority = PriorityHandle(int(said.get("pid") or process.pid))
     worker.priority.step_aside()
@@ -492,7 +492,7 @@ class StepPool:
                 except TimeoutError:
                     self._drop(worker, patience=0)
                     raise DeviceUnavailable(
-                        f"A preparation process did not finish {step.name} within "
+                        f"A preparation process didn't finish {step.name} within "
                         f"{timeout:.0f} seconds and was stopped."
                     ) from None
                 except (OSError, ValueError) as error:

@@ -156,7 +156,9 @@
 			action={COPY.optimize.action}
 			disabled={tidy.busy}
 			onclick={doOptimize}
-		/>
+		>
+			<MoreAbout text={COPY.optimize.more} />
+		</ActionRow>
 
 		<ActionRow
 			id="maintenance.rebuild"
@@ -166,7 +168,9 @@
 			action={COPY.rebuild.action}
 			disabled={tidy.busy || tidy.rebuildable === null || tidy.rebuildable === 0}
 			onclick={() => (rebuildOpen = true)}
-		/>
+		>
+			<MoreAbout text={COPY.rebuild.more} />
+		</ActionRow>
 
 		<ActionRow
 			label={COPY.restyle.name}
@@ -175,7 +179,9 @@
 			action={COPY.restyle.action}
 			disabled={tidy.busy || !tidy.restyleable}
 			onclick={() => (restyleOpen = true)}
-		/>
+		>
+			<MoreAbout text={COPY.restyle.more} />
+		</ActionRow>
 	</SettingGroup>
 
 	<!-- ------------------------------------------------------------------ tidy up -->
@@ -221,8 +227,8 @@
 			{#each tidy.worthDoing as one (one.name)}
 				<!-- The count is the row's value and Delete its verb, disabled at none: the row says
 				     what the control is FOR even when there is nothing for it to do. The server's
-				     description is two sentences of help and the rest under More about this. -->
-				{@const said = splitHelp(one.detail)}
+				     description is one sentence of help and the rest under More about this. -->
+				{@const said = splitHelp(one.detail, 1)}
 				{@const run = tidy.runs[one.name]}
 				<ActionRow
 					label={one.title}
@@ -273,6 +279,7 @@
 				onchange={(next: unknown) => panel.save(entry.key, next)}
 			/>
 		{/each}
+		<MoreAbout text={COPY.quarantine.more} />
 	</SettingGroup>
 </section>
 

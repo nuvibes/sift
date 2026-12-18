@@ -638,6 +638,27 @@ async def test_a_file_neither_set_could_describe_holds_nothing_up(
     assert await service.waiting_among(ids) == {ids[1]}
 
 
+async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    """The switch-over's whole is the files the set read described: one never described has not
+    moved, so it is neither done nor waiting on this bar."""
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 3)
+    for asset_id in ids[:2]:
+        await service.describe_asset(asset_id)
+    await service.begin_switch()
+
+    left = await service.beside_left(())
+    assert (await service.beside_wanted(), left.waiting) == (2, 2)
+
+    await jobs.describe_beside(Context(Queue(), {"asset_id": ids[0]}), service=service)  # type: ignore[arg-type]
+    left = await service.beside_left(())
+    assert (await service.beside_wanted(), left.waiting) == (2, 1)
+
+
 async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_by_itself(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:

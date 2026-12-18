@@ -100,7 +100,7 @@ def _named(
         name = names(found) if found is not None else None
         name = name or _label_of(item)
         if not name:
-            raise _Untranslatable(f"{field} Sift cannot name")
+            raise _Untranslatable(f"{field} Sift can't name")
         return _quoted(name)
 
     tokens: list[str] = []

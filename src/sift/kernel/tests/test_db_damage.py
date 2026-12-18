@@ -559,7 +559,7 @@ def test_a_table_whose_rows_cannot_be_read_is_named_and_nothing_moves(tmp_path: 
     _scramble_a_leaf_of(path, "t")
     damaged_bytes = path.read_bytes()
     assert damaged_bytes != before
-    with pytest.raises(db_repair.RepairFailed, match="The rows of t could not be read"):
+    with pytest.raises(db_repair.RepairFailed, match="The rows of t couldn't be read"):
         db_repair.repair_database(path, now=1_700_000_000)
     assert path.read_bytes() == damaged_bytes
     assert not list(path.parent.glob("damaged-*"))
@@ -649,7 +649,7 @@ def test_a_table_that_cannot_be_counted_is_named(
 ) -> None:
     monkeypatch.setattr(db_repair, "_COUNT_ONE", "SELECT count(*) FROM missing_{table}")
     assert db_repair.main([str(damaged)]) == 0
-    assert "Not counted (their module is not loaded here): t" in capsys.readouterr().out
+    assert "Not counted, because their module isn't loaded here: t" in capsys.readouterr().out
 
 
 @pytest.mark.integration

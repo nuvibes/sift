@@ -501,7 +501,7 @@ class BackupService:
             await asyncio.to_thread(target.unlink, True)
             log.error("backup.snapshot_damaged", problems=len(problems))
             raise SnapshotDamaged(
-                "The copy of the library came out damaged, so it was not kept. Earlier backups "
+                "The copy of the library came out damaged, so it wasn't kept. Earlier backups "
                 "are untouched."
             )
 

@@ -247,7 +247,7 @@ def _copy_rows(fresh: sqlite3.Connection, table: str, *, made: bool) -> None:
         fresh.execute(_COPY_ROWS.format(table=_quoted(table), keyed=keyed))
     except sqlite3.DatabaseError as unread:
         raise RepairFailed(
-            f"The rows of {table} could not be read ({unread}), so no repair can keep them all. "
+            f"The rows of {table} couldn't be read ({unread}), so no repair can keep them all. "
             "Nothing was moved."
         ) from unread
 
@@ -359,7 +359,7 @@ def main(argv: list[str]) -> int:
         f"{done.took_seconds} s. The damaged file is kept in {done.set_aside}."
     )
     if done.uncounted:
-        _answer("Not counted (their module is not loaded here): " + ", ".join(done.uncounted))
+        _answer("Not counted, because their module isn't loaded here: " + ", ".join(done.uncounted))
     return 0
 
 

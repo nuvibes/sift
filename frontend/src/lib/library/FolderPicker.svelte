@@ -162,7 +162,7 @@
 		{#if picker.names.length > 0}
 			{#if picker.files.length === 0}
 				<p class="quiet note">
-					No file here that can be chosen. Click through to the folder that holds it.
+					No file here you can choose. Click through to the folder that holds it.
 				</p>
 			{/if}
 		{:else if picker.fileCount > 0}

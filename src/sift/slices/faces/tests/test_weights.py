@@ -146,7 +146,7 @@ async def test_a_file_that_is_not_the_model_described_is_refused(
     wrong = tmp_path / "wrong.onnx"
     wrong.write_bytes(b"something else entirely")
 
-    with pytest.raises(WeightError, match=r"not the .* model"):
+    with pytest.raises(WeightError, match=r"isn't the .* model"):
         await weights.install_from_file(settings, weight, wrong)
 
     assert weights.installed(settings, weight) is False
@@ -182,7 +182,7 @@ async def test_an_archive_without_the_named_model_in_it_is_refused(
         bundle.writestr("something-else.onnx", b"nope")
     weight = make_weight(tmp_path, b"the model inside", member="wanted.onnx")
 
-    with pytest.raises(WeightError, match="does not contain"):
+    with pytest.raises(WeightError, match="doesn't contain"):
         await weights.install_from_file(settings, weight, archive)
 
 
@@ -192,7 +192,7 @@ async def test_an_archive_without_the_named_model_in_it_is_refused(
 def test_a_model_that_has_not_been_installed_is_reported_as_such(
     tmp_path: Path, settings: Settings
 ) -> None:
-    with pytest.raises(WeightError, match="not been installed"):
+    with pytest.raises(WeightError, match="hasn't been installed"):
         weights.verify(settings, make_weight(tmp_path, b"payload"))
 
 
@@ -210,7 +210,7 @@ async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
     installed = weights.path_of(settings, weight)
     installed.write_bytes(payload[:-20])
 
-    with pytest.raises(WeightError, match="not the one Sift expects"):
+    with pytest.raises(WeightError, match="isn't the one Sift expects"):
         weights.verify(settings, weight)
 
 

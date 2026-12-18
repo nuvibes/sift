@@ -10,6 +10,7 @@
 		ContextMenuGroup,
 		ContextMenuItem,
 		Empty,
+		onEnter,
 		Problem,
 		SectionHeading,
 		Switch,
@@ -440,9 +441,13 @@
 		<!-- The reading's own sentence under a library that can't be read, where it has one: the
 		     mark alone says the same of a stranger's file and of a library an older Sift can bring
 		     up to date. -->
-		{#snippet where()}<span class="path"><PathText path={one.data_dir} /></span
-			>{#if one.verdict === 'unreadable' && one.detail}<span class="why">{one.detail}</span
-				>{/if}{#if one.opens_at_start}<span class="start">{COPY.opensAtStart}</span>{/if}{/snippet}
+		{#snippet where()}<span class="path">
+				<PathText path={one.data_dir} />
+			</span>{#if one.verdict === 'unreadable' && one.detail}<span class="why">
+					{one.detail}
+				</span>{/if}{#if one.opens_at_start}<span class="start">
+					{COPY.opensAtStart}
+				</span>{/if}{/snippet}
 		<!-- Two parts: which library opens at start, then the row that takes this one away, last
 		     and below its own line. -->
 		{#snippet more()}
@@ -548,8 +553,9 @@
 	<!-- Rows, each with its control on the right where every press on the pane is: the name box
 	     and Create for a new library, Duplicate, and the file to import. -->
 	{@const folder = server.folder}
-	{#snippet createdIn()}{COPY.createdIn}<span class="inline-path"><PathText path={folder} /></span
-		>.{/snippet}
+	{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
+			<PathText path={folder} />
+		</span>.{/snippet}
 	<LabelledRow id="backup.new" help={COPY.createdHelp} foot={createdIn} wide besideField>
 		<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
 		{#snippet name()}<label class="name" for="switcher-new-name">{COPY.newLabel}</label>{/snippet}
@@ -559,17 +565,21 @@
 			maxlength={64}
 			placeholder={COPY.newPlaceholder}
 			disabled={busy !== null || !canSwitch}
+			onkeydown={onEnter(make, () => busy === null && canSwitch && newName.trim() !== '')}
 		/>
 		<Button
 			icon="add"
 			onclick={make}
-			disabled={busy !== null || !canSwitch || newName.trim() === ''}>{COPY.create}</Button
+			disabled={busy !== null || !canSwitch || newName.trim() === ''}
 		>
+			{COPY.create}
+		</Button>
 	</LabelledRow>
 
 	{#snippet copyState()}<span role="status">{copyStatus}</span>{/snippet}
-	{#snippet copyLast()}<span role="status"><LastRun run={lastCopy} words={LAST_COPY} /></span
-		>{/snippet}
+	{#snippet copyLast()}<span role="status">
+			<LastRun run={lastCopy} words={LAST_COPY} />
+		</span>{/snippet}
 	<ActionRow
 		id="backup.duplicate"
 		label={DUPLICATE.name}
@@ -589,6 +599,10 @@
 				bind:value={copyName}
 				maxlength={64}
 				disabled={copyStarting}
+				onkeydown={onEnter(
+					() => void duplicate(),
+					() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
+				)}
 			/>
 			<!-- The whole width, so the switch sits on the pane's control column with the rows above. -->
 			<div class="whole">
@@ -605,8 +619,9 @@
 					icon="content_copy"
 					onclick={() => void duplicate()}
 					disabled={copyStarting || copyName.trim() === '' || plan?.refusal != null}
-					>{DUPLICATE.start}</Button
 				>
+					{DUPLICATE.start}
+				</Button>
 				<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
 			</div>
 		{/if}
@@ -651,13 +666,18 @@
 					bind:value={importName}
 					maxlength={64}
 					disabled={busy !== null}
+					onkeydown={onEnter(
+						importNow,
+						() => busy === null && canSwitch && importName.trim() !== ''
+					)}
 				/>
 				<Button
 					icon="upload"
 					onclick={importNow}
 					disabled={busy !== null || !canSwitch || importName.trim() === ''}
-					>{COPY.importOpen}</Button
 				>
+					{COPY.importOpen}
+				</Button>
 			</div>
 		</div>
 	{/if}

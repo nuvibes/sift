@@ -109,9 +109,9 @@ def _folder_validator(value: Any) -> str:
     #
     # `is_absolute` also accepts a UNC path, which is what a folder on another machine looks like.
     if not Path(folder).is_absolute():
-        raise SettingError("that is not a full path to a folder")
+        raise SettingError("That isn't a full path to a folder.")
     if ".." in folder.replace("\\", "/").split("/"):
-        raise SettingError("a folder cannot be named with ..")
+        raise SettingError("A folder name can't contain ...")
     return folder
 
 
@@ -139,7 +139,8 @@ register_setting(
     unit="days",
     section="Scheduled tasks",
     label="How often",
-    help="How many days apart the backups are. Your media files aren't copied.",
+    help="Choose how many days apart the backups are.",
+    disclosure="Your media files aren't copied.",
 )
 
 register_setting(
@@ -149,7 +150,10 @@ register_setting(
     validator=_clock_time,
     section="Scheduled tasks",
     label="Time of day",
-    help="When the backup starts on the day it falls due, in this device's time zone.",
+    help=(
+        "Choose when the backup starts on the day it falls due, in the time zone of the computer "
+        "running Sift."
+    ),
 )
 
 
@@ -219,11 +223,11 @@ register_setting(
     # Rotation matches only this library's own automatic names (`is_backup_filename`): a backup
     # saved by hand carries `SAVED_MARK`, and another library's carries another mark.
     help=(
-        "Older automatic backups of this library are deleted once there are more than this. "
-        "Backups you save yourself, and other libraries' backups, are never deleted."
+        "Delete the oldest automatic backups of this library past this number, never ones you save "
+        "yourself."
     ),
     disclosure=(
-        "Sift only deletes a backup whose name shows it came from this library. Backups made by "
+        "Other libraries' backups are never deleted. Sift only deletes a backup whose name shows it came from this library. Backups made by "
         "an older version of Sift don't show that, so they stay until you remove them."
     ),
 )
@@ -241,13 +245,10 @@ register_setting(
     section="Backup",
     label="Delete automatic backups after",
     automatic_label="Never",
-    help=(
-        "Automatic backups of this library older than this are deleted after the next automatic "
-        "backup. Backups you save yourself are never deleted."
-    ),
+    help=("Delete this library's automatic backups older than this, never ones you save yourself."),
     disclosure=(
-        "Leave it empty to keep automatic backups however old they are; the number above still "
-        "applies."
+        "They are deleted after the next automatic backup. Leave it empty to keep automatic "
+        "backups however old they are. The number above still applies."
     ),
 )
 
@@ -258,10 +259,8 @@ register_setting(
     validator=_folder_validator,
     section="Backup",
     label="Backup folder",
-    help=(
-        "Choose a folder on another drive, outside your libraries. With none chosen, backups "
-        "are kept in the same folder as Sift's own data."
-    ),
+    help="Choose a folder on another drive, outside your libraries.",
+    disclosure="With none chosen, backups are kept in the same folder as Sift's own data.",
 )
 
 register_setting(
@@ -270,12 +269,9 @@ register_setting(
     default=False,
     section="Backup",
     label="Include detected face pictures",
-    help=(
-        "Adds the image of every face Sift has detected, which makes each backup larger. The "
-        "faces you confirmed are always included."
-    ),
+    help="Add the picture of every face Sift has detected, which makes each backup larger.",
     disclosure=(
-        "Identify now finds these faces again from your media, so they aren't needed to get "
+        "The faces you confirmed are always included. Identify now finds these faces again from your media, so they aren't needed to get "
         "your library back."
     ),
 )

@@ -62,7 +62,7 @@ class PhotoSetWrite(Wire):
     @field_validator("name")
     @classmethod
     def _tidy(cls, value: str) -> str:
-        return clean_name(value, what="a photo set's name")
+        return clean_name(value, what="a Photo Set's name")
 
 
 class ItemsWrite(Wire):

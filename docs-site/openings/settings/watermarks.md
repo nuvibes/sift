@@ -1,12 +1,12 @@
-Watermarks is where you set up the scan that finds a Site's watermark on your files. To open it, go to [Settings > Watermarks](/settings/watermarks).
+Use Watermarks to see how many files are scanned for a Site's watermark, and to choose what the scan runs on. To open it, go to [Settings > Watermarks](/settings/watermarks).
 
-Come here to see how many files are scanned, or to choose what the scan runs on. The scan uses the PP-OCRv4 models, on your computer.
+The PP-OCRv4 models read the watermarks on the computer running Sift.
 
 ![The Watermarks pane in Settings](../../../assets/screens/settings-watermarks.jpg)
 
 ## On this pane
 
-The first rows have no heading: the switch, how many files are scanned, when it runs, and **More settings**. The switch is turned on and off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
+The first rows, with no heading, hold the switch, how many files are scanned, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
 
 - **Start over**: delete the watermark results.
 

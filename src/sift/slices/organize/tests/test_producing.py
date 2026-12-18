@@ -218,7 +218,7 @@ async def test_keeping_is_refused_once_the_folder_stops_being_writable(
     staged.working.write_bytes(b"the finished bytes")
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path: False)
 
-    with pytest.raises(OrganizeRefused, match="not allowed to write"):
+    with pytest.raises(OrganizeRefused, match="allowed to write"):
         await organizer.keep(staged)
 
 

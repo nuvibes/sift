@@ -72,7 +72,7 @@ export const COPY = {
 	speed:
 		'It may speed up large files, and copying to a slower NAS. It does little for opening photos.',
 	reconnect:
-		'A connection already open keeps its signing until Windows connects again, so you may need to restart the PC.',
+		'A connection already open keeps its signing until Windows connects again, so restart the computer running Sift to be sure.',
 	nas: 'A NAS that demands signing keeps it, whatever is set here.',
 	state: {
 		required: 'Signing is required.',
@@ -101,7 +101,7 @@ export function changeSaid(change: SigningChange): string {
 	}
 	if (change.outcome === 'not_held') {
 		const now = change.state === 'unknown' ? COPY.state.unknown : COPY.state[change.state];
-		return `${now} Windows didn't keep the change: a PC your organization manages can put it back.`;
+		return `${now} Windows didn't keep the change. A PC your organization manages can put it back.`;
 	}
 	if (change.outcome === 'password') return COPY.passwordSaid;
 	return COPY.nothingChanged;

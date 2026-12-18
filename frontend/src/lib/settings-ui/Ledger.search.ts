@@ -7,7 +7,7 @@ export const COPY = {
 	title: 'App History',
 	all: {
 		name: 'Library history',
-		help: 'Everything Sift and you have done in this library, newest first. Select a name to open the thing it happened to.'
+		help: 'See everything you and Sift did here, newest first, and select a name to open what it happened to.'
 	},
 	type: { label: 'Type', help: 'Show only one type of thing.' },
 	action: { label: 'Action', help: 'Show only one action.' },
@@ -53,15 +53,15 @@ export const COPY = {
 	/* The two lists that folded into this one, as the narrowings they became. */
 	saved: {
 		name: 'Saved to a device',
-		help: "App History, showing only the copies someone saved to their own device. It's a record of what left this device, not a way to stop it."
+		help: 'See the copies someone saved to their device, as a record of what left, not a way to stop it.'
 	},
 	decisions: {
 		name: 'Decisions',
-		help: 'App History, showing only what was decided on Organize and what Sift filed by itself. Undo takes one back while it still can.'
+		help: 'See what was decided on Organize and what Sift filed by itself, and undo one while you still can.'
 	},
 	runs: {
 		name: 'How long tasks take',
-		help: "Every task that ran over your library, from App History. Open one's report to see how many files it read, how long it took and on which device. Copy the report to share or compare it."
+		help: "Open or copy a task's report to compare files read, time taken and the device it ran on."
 	}
 } as const;
 

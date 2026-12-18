@@ -1151,7 +1151,7 @@ async def test_a_run_that_never_finished_is_recorded_with_what_the_site_said(
             report: Report = nowhere,
         ) -> Fetched:
             raise DownloadError(
-                "Sunsetter answered 521: the Site behind the network is down; try again later.",
+                "Sunsetter answered 521: the Site behind the network is down. Try again later.",
                 code="http-521",
                 tier=2,
             )

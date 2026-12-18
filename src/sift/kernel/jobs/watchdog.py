@@ -12,7 +12,7 @@ from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
 
-_STOPPED_RESPONDING = "the worker running this job stopped responding"
+_STOPPED_RESPONDING = "the worker running this task stopped responding"
 
 
 async def sweep(queue: JobQueue, *, stale_after: int = STALE_AFTER_SECONDS) -> None:

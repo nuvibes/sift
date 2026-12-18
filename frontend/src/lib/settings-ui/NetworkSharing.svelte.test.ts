@@ -66,7 +66,7 @@ it('draws nothing in a browser, and does not ask the shell either', async () => 
 	await draw();
 
 	expect(sharing).not.toHaveBeenCalled();
-	expect(host.textContent).not.toContain('Share this library on my network');
+	expect(host.textContent).not.toContain('Share this library on your network');
 });
 
 it('draws nothing on a client pointed at somebody else s library', async () => {
@@ -74,7 +74,7 @@ it('draws nothing on a client pointed at somebody else s library', async () => {
 
 	await draw();
 
-	expect(host.textContent).not.toContain('Share this library on my network');
+	expect(host.textContent).not.toContain('Share this library on your network');
 });
 
 /* What turning it on sets off is said BEFORE the press: the restart, and Windows' own prompt for

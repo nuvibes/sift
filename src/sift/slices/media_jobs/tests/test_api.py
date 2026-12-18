@@ -1620,7 +1620,7 @@ async def test_a_time_priced_from_the_benchmark_floor_is_not_sent_as_a_range() -
 
 
 async def test_a_pass_held_by_the_window_says_when_the_window_opens(client: TestClient) -> None:
-    """ "Waiting for tonight's window." alone cannot tell ten minutes from ten hours. The hour is a
+    """ "Waiting for quiet hours." alone cannot tell ten minutes from ten hours. The hour is a
     setting the feature owns, handed to the switchboard by the composition root; a family that
     declared it names it, and one whose read fails says what it can without inventing an hour."""
     from sift.kernel.jobs import registered_families, registered_product_carriers
@@ -1647,7 +1647,7 @@ async def test_a_pass_held_by_the_window_says_when_the_window_opens(client: Test
     board = Switchboard()
     board.declare_window(Family.IDENTIFY, at_ten)
     waiting = await _families(work, None, board, held)
-    assert waiting["identify"].reason == "Waiting for tonight's window, which opens at 22:00."
+    assert waiting["identify"].reason == "Waiting for quiet hours, which begin at 22:00."
 
     async def unreadable() -> str:
         raise RuntimeError("the settings store is closed")

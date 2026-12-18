@@ -277,7 +277,7 @@ RETURNING id, parent_id
 """
 
 # Handing work back on an orderly shutdown without charging an attempt; a crash still charges one.
-_HANDED_BACK = "Interrupted by a restart and queued again. This did not count as an attempt."
+_HANDED_BACK = "Interrupted by a restart and queued again. This didn't count as an attempt."
 #: Written on every running row the moment an orderly stop begins: whatever cuts the stop short
 #: after that (a grace that runs out, a watchdog) was not the job's own crash, and the next boot
 #: hands the attempt back by this note.

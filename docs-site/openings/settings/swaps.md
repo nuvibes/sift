@@ -1,6 +1,6 @@
-Swaps is where you find the swaps you've had, and the device id other people see in a swap. To open it, go to [Settings > Swaps](/settings/swaps). Only an admin sees it.
+Use Swaps to read the receipt of a past swap, undo one, or find your device id. To open it, go to [Settings > Swaps](/settings/swaps). Only an admin sees it.
 
-Come here to read the receipt of a swap that has ended, to undo one, or to find your device id. To start or join a swap, open [Swap](/library/swaps#start-a-swap) instead.
+To start or join a swap, open [Swap](/library/swaps#start-a-swap) instead.
 
 ## On this pane
 

@@ -144,10 +144,8 @@ register_setting(
     validator=_colour,
     section="Appearance",
     label="Custom accent color",
-    help=(
-        "The color a custom accent starts from, written as # and six digits. Used only while "
-        "Accent color is Custom."
-    ),
+    help="Type the color a custom accent starts from, as # and six digits.",
+    disclosure="Used only while Accent color is Custom.",
 )
 
 register_setting(
@@ -159,10 +157,8 @@ register_setting(
     validator=_swatches,
     section="Appearance",
     label="Saved accent colors",
-    help=(
-        "Up to ten colors of your own, kept under the six named accents. Press one to wear it as "
-        "your custom accent."
-    ),
+    help="Save up to ten colors under the six named accents.",
+    disclosure="Press one to wear it as your custom accent.",
 )
 
 register_setting(
@@ -174,10 +170,8 @@ register_setting(
     choice_labels=DISPLAY_FACE_LABELS,
     section="Appearance",
     label="Main font",
-    help=(
-        "The typeface headings and numbers are set in. The sizes never change, only the "
-        "shapes of the letters."
-    ),
+    help="Choose the typeface for headings and numbers.",
+    disclosure="The sizes never change, only the shapes of the letters.",
 )
 
 register_setting(
@@ -189,10 +183,8 @@ register_setting(
     choice_labels=BODY_FACE_LABELS,
     section="Appearance",
     label="Secondary font",
-    help=(
-        "The typeface everything you read is set in: rows, help, the words on a button. "
-        "Each of the six pairings sets both fonts, and you can change either one by itself."
-    ),
+    help="Choose the typeface for everything you read, such as rows, help and the words on a button.",
+    disclosure="Each of the six pairings sets both fonts, and you can change either one by itself.",
 )
 
 register_setting(
@@ -205,7 +197,7 @@ register_setting(
     section="Appearance",
     # "Clock" under the pane's "Time" heading, so the row does not repeat the heading's word.
     label="Clock",
-    help="How Sift writes a time of day, such as when a file was added or a task last ran.",
+    help="Choose how Sift writes a time of day, such as when a file was added or a task last ran.",
 )
 
 __all__ = [

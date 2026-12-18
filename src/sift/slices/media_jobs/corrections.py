@@ -185,7 +185,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             asset_id,
             VerdictProduct.IDENTITY,
             code=exc.reason.value,
-            reason=f"This file could not be read ({exc.reason}).",
+            reason=f"This file couldn't be read ({exc.reason}).",
             transient=exc.reason in TRANSIENT_REASONS,
         )
         return None
@@ -195,7 +195,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             asset_id,
             VerdictProduct.IDENTITY,
             code="unreadable",
-            reason="This file could not be read just now.",
+            reason="This file couldn't be read just now.",
             transient=True,
         )
         return None

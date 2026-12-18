@@ -264,7 +264,7 @@ def build_routes(app: FastAPI) -> None:
             # the app missing.
             return JSONResponse(
                 status_code=503,
-                content={"detail": "The browser client is not built. The API is at /api."},
+                content={"detail": "The browser client isn't built. The API is at /api."},
             )
         # Revalidated on every load, so "unchanged" saves the file; the page shell is never kept.
         return await serve_file(

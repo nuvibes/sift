@@ -13,8 +13,10 @@ export type HistoryEvent = components['schemas']['HistoryEvent'];
 /** What would take one event back, and which door does it: `move` or `decision`. */
 export type HistoryUndo = components['schemas']['UndoPoint'];
 
-/** One thing a sentence names, and where it lives. Taken from the schema, like the event. */
-export type HistoryLink = components['schemas']['HistoryLink'];
+/** One thing a sentence names, and where it lives. Taken from the schema, like the event. App
+ * History's also says whether it has a picture and which (`LedgerLink`). */
+export type HistoryLink = components['schemas']['HistoryLink'] &
+	Partial<Omit<components['schemas']['LedgerLink'], keyof components['schemas']['HistoryLink']>>;
 
 /** One group a folded line stands for, with the server's phrase for it. */
 export type HistoryDetail = components['schemas']['HistoryDetail'];

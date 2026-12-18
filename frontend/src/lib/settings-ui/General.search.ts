@@ -5,45 +5,47 @@ import type { Searchable } from './search';
 export const COPY = {
 	/* In a browser, the three device rows cannot be answered. */
 	inABrowser:
-		'Which browser links open in, what the close button does and starting with Windows are set in the Sift app on your computer.',
+		'Choose which browser links open in, what the close button does and starting with Windows in the Sift app.',
 	/* Said when a search or a link lands on a row only the app draws, from a browser. */
-	setupInTheApp:
-		'Setting up Sift again and restarting it are done in the Sift app on your computer.',
+	setupInTheApp: 'Set up Sift again or restart it in the Sift app.',
 	sharingInTheApp:
-		'Sharing this library on your network is set in the Sift app on the computer that holds it.',
+		'Share this library on your network from the Sift app on the computer running Sift.',
 	/* The app in client mode: the rows about how this window behaves are this computer's own. */
 	thisWindow: {
 		heading: (machine: string | null) =>
 			machine === null ? 'This window' : `This window, on ${machine}`,
-		help: 'Which browser links open in, what the close button does and starting with Windows are set for this device. The computer your library is on keeps its own.'
+		help: 'Choose which browser links open in, what the close button does and starting with Windows for this device only.'
 	},
 	startup: 'Starting up',
 	startWithWindows: {
 		name: 'Start Sift when Windows starts',
-		help: "It's off to begin with. When on, Sift starts each time you sign in to Windows, so scans, downloads and sharing carry on without opening it first."
+		help: 'Start Sift each time you sign in to Windows, so scans, downloads and sharing run without opening it first.'
 	},
 	confirmations: 'Confirmations',
 	askDelete: {
 		name: 'Ask before deleting from disk',
-		help: "When off, Sift deletes from disk straight away, without asking a second time. The delete sheet's own box turns this off; this turns it back on."
+		help: 'Confirm each delete from disk before it happens.',
+		more: "The delete sheet's own box turns this off, and this turns it back on."
 	},
 	askRemove: {
 		name: 'Ask before removing from a file',
-		help: "When off, the cross on a person, Site, collection, Photo Set or tag chip removes it from the file straight away. The chip's own box turns this off; this turns it back on, wherever you sign in."
+		help: 'Confirm before you remove a person, Site, collection, Photo Set or tag from a file, wherever you sign in.',
+		more: "The chip's own box turns this off, and this turns it back on."
 	},
 	location: {
 		name: 'Library location',
-		help: "Whether Sift keeps the library on this device or connects to another device that does. Changing it doesn't move or delete anything; your library stays where it is."
+		help: 'Keep the library on this device or connect to another device that has it, without moving or deleting anything.'
 	},
 	again: {
 		label: 'Run setup again',
-		help: "The next time you open Sift, it asks whether this device keeps the library or connects to another. It doesn't ask where your library is, and nothing is moved or deleted.",
+		help: 'Answer the setup questions again the next time Sift opens, without moving or deleting anything.',
+		more: 'You choose again whether this device keeps the library or connects to another, not where your library is.',
 		action: 'Run setup',
 		done: 'Sift will ask how to set up the next time it opens'
 	},
 	restart: {
 		label: 'Restart Sift',
-		help: 'Sift closes and opens again. After Run setup again, this takes you to the setup questions now.',
+		help: 'Close Sift and open it again, which shows the setup questions now if you chose Run setup again.',
 		action: 'Restart',
 		byHand: 'To see the setup questions now, close Sift and open it again.',
 		failed: "Sift couldn't restart itself. Close it and open it again."
@@ -54,10 +56,10 @@ export const COPY = {
 		heading: 'The computer running Sift',
 		help: (machine: string | null) =>
 			machine === null
-				? 'What you change here changes the computer your library is on, not this one.'
-				: `What you change here changes ${machine}, the computer your library is on, not this one.`,
+				? 'These change the computer running Sift, not this one.'
+				: `These change ${machine}, the computer running Sift, not this one.`,
 		restartHelp:
-			'Sift closes and opens again on that computer. Everyone using it waits a few seconds, then carries on.',
+			'Restart Sift on the computer running it, and anyone using it waits a few seconds.',
 		restarting: (machine: string | null) =>
 			`Sift is restarting on ${machine ?? 'the computer running it'}\u2026`,
 		cannot: "Sift couldn't be asked to restart.",
@@ -66,13 +68,14 @@ export const COPY = {
 			label: 'Firewall',
 			open: (port: number) => `Windows lets other devices reach Sift on port ${port}.`,
 			closed: 'Windows is blocking other devices from reaching Sift.',
-			unknown: "Sift couldn't ask Windows on that computer.",
+			unknown: "Sift couldn't ask Windows on the computer running Sift.",
 			action: 'Open the firewall port',
 			waiting: (machine: string | null) =>
 				`Waiting for approval on ${machine ?? 'the computer running Sift'}\u2026`,
 			approveThere:
 				"Approve this on the computer running Sift. Windows shows its own prompt there, and it can't be approved from here.",
-			unchanged: "Nothing changed. Windows on that computer didn't get permission to open the port."
+			unchanged:
+				"Nothing changed. Windows on the computer running Sift didn't get permission to open the port."
 		},
 		/* The sharing switch of the computer running Sift, from another computer. */
 		sharing: {
@@ -84,7 +87,7 @@ export const COPY = {
 				`Sift is restarting on ${machine ?? 'the computer running it'} to change who can reach it\u2026`,
 			offTitle: 'Stop sharing this library?',
 			offSays: (machine: string | null) =>
-				`Sift restarts on ${machine ?? 'the computer running it'} and stops answering other devices. This window is one of them, so it can't reach Sift afterwards. Sharing is turned back on in the Sift app on that computer.`,
+				`Sift restarts on ${machine ?? 'the computer running it'} and stops answering other devices. This window is one of them, so it can't reach Sift afterwards. Turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
 			offConfirm: 'Stop sharing',
 			cutOff: (machine: string | null) =>
 				`Sift has stopped sharing. To reach it from here again, turn sharing back on in the Sift app on ${machine ?? 'the computer running Sift'}.`,
