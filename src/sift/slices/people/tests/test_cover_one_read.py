@@ -11,6 +11,7 @@ and open, a concealed file absent or drawn as a locked tile.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 from collections.abc import Iterator
 from pathlib import Path
@@ -270,12 +271,12 @@ def test_a_cover_is_served_from_three_reads(
 ) -> None:
     """The scoped row, the file's scoped row, its still: the cover is not read a second time."""
     database = client.app.state.database  # type: ignore[attr-defined]
-    asked: list[str] = []
+    asked: list[tuple[object, str]] = []
     for name in ("fetch_one", "fetch_all"):
         real = getattr(database, name)
 
         def counted(statement: Any, *args: Any, _real: Any = real, **kwargs: Any) -> Any:
-            asked.append(str(getattr(statement, "sql", statement)))
+            asked.append((asyncio.current_task(), str(getattr(statement, "sql", statement))))
             return _real(statement, *args, **kwargs)
 
         monkeypatch.setattr(database, name, counted)
@@ -283,8 +284,11 @@ def test_a_cover_is_served_from_three_reads(
     asked.clear()
     answer = client.get(f"/api/people/{scene['people']['plain']}/cover")
     assert answer.status_code == 200
+    # Only the request's own reads: the tasks running beside it read on their own schedule.
+    request = next(task for task, one in asked if "FROM sessions" in one)
+    own = [one for task, one in asked if task is request]
     # The session and its settings are every route's; the rest are the cover's.
-    reads = [one for one in asked if not any(own in one for own in _SIGNED_IN)]
+    reads = [one for one in own if not any(each in one for each in _SIGNED_IN)]
     assert len(reads) == 3, [one[:80] for one in reads]
 
 

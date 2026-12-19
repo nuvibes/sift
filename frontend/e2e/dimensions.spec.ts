@@ -190,13 +190,15 @@ test.describe('the selection bar holds still while a page arrives', () => {
 		await open(page, 1440);
 
 		const tile = page.locator('.tile-frame').first();
-		await tile.hover();
-		await page.mouse.down();
-		await page.waitForTimeout(450);
-		await page.mouse.up();
-
 		const bar = page.locator('[role="region"][aria-label="Selection"]');
-		await expect(bar).toBeVisible();
+		// A notice arriving above the grid moves the tile from under a press: pressed again then.
+		await expect(async () => {
+			await tile.hover();
+			await page.mouse.down();
+			await page.waitForTimeout(450);
+			await page.mouse.up();
+			await expect(bar).toBeVisible({ timeout: 2000 });
+		}).toPass();
 		await page.waitForTimeout(300);
 		const resting = Math.round((await bar.boundingBox())!.y);
 

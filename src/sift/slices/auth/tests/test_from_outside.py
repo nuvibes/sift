@@ -207,10 +207,12 @@ async def test_failed_sign_ins_are_a_week_shown_and_a_month_kept(temp_db: Databa
     async with temp_db.write() as connection:
         await initialize_sessions(connection, on_disk=0)
     day = 24 * 3600
-    for at in (NOW - 40 * day, NOW - 8 * day, NOW - day, NOW - day + 1):
+    # On the hour, so the two tries a second apart are counted in one row whenever this runs.
+    now = NOW - NOW % 3600
+    for at in (now - 40 * day, now - 8 * day, now - day, now - day + 1):
         await note_failed(temp_db, outside=True, password_right=False, now=at)
-    told = await failed_lately(temp_db, now=NOW)
-    assert (told.tries, told.last_at) == (2, NOW - day + 1)
+    told = await failed_lately(temp_db, now=now)
+    assert (told.tries, told.last_at) == (2, now - day + 1)
     kept = await temp_db.fetch_all("SELECT tries FROM failed_sign_ins ORDER BY hour", ())
     assert [row["tries"] for row in kept] == [1, 2], "one row an hour, and none past a month"
 
