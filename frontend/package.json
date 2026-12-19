@@ -101,6 +101,9 @@
 		"nanoid": "^3.3.17",
 		"openapi-typescript": {
 			"typescript": "$typescript"
+		},
+		"runed": {
+			"@sveltejs/kit": "$@sveltejs/kit"
 		}
 	}
 }

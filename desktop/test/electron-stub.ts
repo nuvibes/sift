@@ -88,6 +88,8 @@ export const app: AppStub = {
 export const dialogAnswers: number[] = [];
 export const folderAnswers: (string[] | null)[] = [];
 export const dialogCalls: MessageBoxOptions[] = [];
+/** The window each asynchronous dialog was shown over, or null for one that stood alone. */
+export const dialogParents: unknown[] = [];
 
 interface MessageBoxOptions {
 	buttons?: string[];
@@ -99,8 +101,10 @@ interface MessageBoxOptions {
 }
 
 export const dialog = {
-	showMessageBox: async (options: MessageBoxOptions): Promise<MessageBoxResult> => {
-		dialogCalls.push(options);
+	/* Either form: the options alone, or the window the dialog belongs to and then the options. */
+	showMessageBox: async (...given: unknown[]): Promise<MessageBoxResult> => {
+		dialogParents.push(given.length > 1 ? given[0] : null);
+		dialogCalls.push(given[given.length - 1] as MessageBoxOptions);
 		return { response: dialogAnswers.shift() ?? 0, checkboxChecked: false };
 	},
 	showOpenDialog: async (): Promise<OpenDialogResult> => {
@@ -524,6 +528,7 @@ export function resetElectronStub(): void {
 	dialogAnswers.length = 0;
 	folderAnswers.length = 0;
 	dialogCalls.length = 0;
+	dialogParents.length = 0;
 	handlers.clear();
 	syncHandlers.clear();
 	listeners.clear();
