@@ -1,0 +1,181 @@
+name: hunt
+
+# Finds the tests that fail only some of the time: several copies of the suite's test and browser
+# jobs, started together, with no test run again. The last job lists every test that failed in
+# any copy with how many copies it failed in, in its summary and as the artifact `failed-tests`.
+#
+# Dispatched by hand and by nothing else: a hunt is forty-five jobs at the default five copies.
+# An account runs twenty at a time, so the rest wait their turn.
+
+on:
+  workflow_dispatch:
+    inputs:
+      copies:
+        description: How many copies of each job to run, from 1 to 10
+        default: "5"
+
+# Each job states the permissions it needs, and the workflow grants none by default.
+permissions: {}
+
+# Bash on every runner, Windows included, so one script reads the same everywhere.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: hunt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The copies as a list a matrix reads: 3 is [1, 2, 3].
+  copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      list: ${{ steps.count.outputs.list }}
+      count: ${{ steps.count.outputs.count }}
+    steps:
+      - id: count
+        env:
+          COPIES: ${{ inputs.copies }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$COPIES" =~ ^([1-9]|10)$ ]]; then
+            echo "::error::copies is a number from 1 to 10, not '$COPIES'"
+            exit 1
+          fi
+          echo "list=[$(seq -s, 1 "$COPIES")]" >> "$GITHUB_OUTPUT"
+          echo "count=$COPIES" >> "$GITHUB_OUTPUT"
+
+  # The suite's seven shards, once for each copy. A matrix of two lists numbers its jobs across
+  # both, so the shard's place is its own entry here and not the job's index.
+  tests:
+    needs: copies
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: ${{ fromJSON(needs.copies.outputs.list) }}
+        shard: [0, 1, 2, 3, 4, 5, 6]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-suite
+      - name: This shard
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(uv run python .github/scripts/shard_tests.py "${{ matrix.shard }}" 7)
+          uv run pytest -n auto --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.copy }}-tests-${{ matrix.shard }}
+
+  authz:
+    needs: copies
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: ${{ fromJSON(needs.copies.outputs.list) }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-suite
+      - name: Every route, every role
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(uv run python .github/scripts/shard_tests.py --alone)
+          uv run pytest -n auto --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.copy }}-authz
+
+  e2e:
+    needs: copies
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: ${{ fromJSON(needs.copies.outputs.list) }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      # As the suite runs it: two browsers share the runner's four cores with the server.
+      E2E_WORKERS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-suite
+
+      - name: A browser to run in
+        working-directory: frontend
+        run: npx playwright install chromium
+
+      - name: End to end
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Which tests failed
+        if: ${{ !cancelled() }}
+        run: |
+          uv run python .github/scripts/outcomes.py browser frontend/test-results/report.json \
+            "$RUNNER_TEMP/outcomes"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.copy }}-e2e
+
+      # What each failed test left: the page as it stood when the assertion gave up.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: browser-test-results-${{ matrix.copy }}
+          path: frontend/test-results/
+          retention-days: 7
+
+  # Every copy's failed tests in one list, the most often failed first.
+  failed:
+    if: ${{ !cancelled() }}
+    needs: [copies, tests, authz, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Every copy's lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COPIES: ${{ needs.copies.outputs.count }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/outcomes"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'outcomes-*' \
+            --dir "$RUNNER_TEMP/outcomes" || echo "::warning::No job uploaded its lists."
+          python3 .github/scripts/outcomes.py hunt "$RUNNER_TEMP/outcomes" "$COPIES" \
+            >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: failed-tests
+          path: ${{ runner.temp }}/outcomes/failed-tests.txt
+          retention-days: 30

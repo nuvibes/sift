@@ -185,3 +185,25 @@ def test_nothing_but_the_suite_runs_a_failed_test_again() -> None:
     assert "retries: Number(process.env.E2E_RETRIES ?? 0)" in config
     options = (REPO / "pyproject.toml").read_text(encoding="utf-8")
     assert "--reruns" not in options.split("[tool.pytest.ini_options]")[1]
+
+
+def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
+    suite, hunt = jobs(SUITE), jobs(HUNT)
+    for name in ("tests", "authz", "e2e"):
+        assert hunt[name]["runs-on"] == suite[name]["runs-on"], name
+        assert uses(hunt[name], "./.github/actions/prepare-suite"), name
+    # The same pytest command once the suite's second try is taken out of it.
+    for name in ("tests", "authz"):
+        strict = re.search(r"uv run pytest .*", scripts(hunt[name]))
+        retried = re.search(r"uv run pytest .*", scripts(suite[name]))
+        assert strict and retried, name
+        assert strict.group() == retried.group().replace(" --reruns 2 -rR", ""), name
+    assert "npm run test:e2e" in scripts(hunt["e2e"]) and "npm run test:e2e" in scripts(
+        suite["e2e"]
+    )
+    assert hunt["e2e"]["env"]["E2E_WORKERS"] == suite["e2e"]["env"]["E2E_WORKERS"]
+
+    shards = hunt["tests"]["strategy"]["matrix"]["shard"]
+    assert shards == list(range(len(suite["tests"]["strategy"]["matrix"]["shard"])))
+    assert f'"${{{{ matrix.shard }}}}" {len(shards)})' in scripts(hunt["tests"])
+    assert "outcomes.py hunt" in scripts(hunt["failed"])
