@@ -47,11 +47,31 @@ test('and a toast arrives rather than blinking into existence', async ({ page })
 	);
 	await page.goto('/tags/new');
 	await page.getByLabel('Name', { exact: true }).fill('motion-check');
+	/* Every animation begun from here on, by the element it is on: a sample taken once the toast
+	   is visible can fall after its arrival has ended. */
+	await page.evaluate(() => {
+		const begun: string[] = [];
+		(window as unknown as { begun: string[] }).begun = begun;
+		const named = (target: EventTarget | null) =>
+			target instanceof Element ? `${target.tagName.toLowerCase()}.${target.className}` : '';
+		const animate = Element.prototype.animate;
+		Element.prototype.animate = function (...how) {
+			begun.push(named(this));
+			return animate.apply(this, how);
+		};
+		document.addEventListener('animationstart', (event) => begun.push(named(event.target)), true);
+	});
 	await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).first().click();
 
 	await expect(page.locator('.toast')).toBeVisible();
-	const animating = await running(page);
-	expect(animating.join(' ')).toContain('toast');
+	await expect
+		.poll(async () =>
+			[
+				...(await running(page)),
+				...(await page.evaluate(() => (window as unknown as { begun: string[] }).begun))
+			].join(' ')
+		)
+		.toContain('div.toast');
 });
 
 /* The menu every right-click opens (`ContextMenu`), portalled and animated by `rise`. Recorded by
