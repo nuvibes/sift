@@ -183,6 +183,24 @@ test('clearing the bar puts every ring away', async ({ page }) => {
  * screen can look right after acting on one of six. */
 
 /** Pick the first `count` tiles, and wait for the bar to agree. */
+/**
+ * The two lists the bar draws its Auto-enrich button from, answered and drawn. Asked for before
+ * the page is opened and awaited once the bar is up: until both are in, the button is a plain
+ * press, and a bar read then is not the bar the page settles on.
+ */
+function barLists(page: Page) {
+	const answered = ['/api/stash-boxes', '/api/music/lookup'].map((path) =>
+		page.waitForResponse((answer) => new URL(answer.url()).pathname === path)
+	);
+	return async () => {
+		for (const one of await Promise.all(answered)) await one.finished();
+		// A frame, twice: the answer is drawn on the tick after it is read.
+		await page.evaluate(
+			() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+		);
+	};
+}
+
 async function pickFirst(page: Page, count: number) {
 	for (let index = 0; index < count; index += 1) {
 		await page
@@ -461,11 +479,13 @@ test('Save downloads every picked file, not just the first', async ({ page }) =>
 
 test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 	/* Recently viewed is the grid narrowed to `viewed=yes`, so its bar must equal the grid's. */
+	const landed = barLists(page);
 	await openGrid(page);
 
 	// Read once the lists the bar asks the server for have landed.
 	await pickFirst(page, 2);
 	await expect(bar(page).getByRole('button').filter({ hasText: 'Run task' })).toBeVisible();
+	await landed();
 	const fromGrid = await bar(page).getByRole('button').allTextContents();
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 
