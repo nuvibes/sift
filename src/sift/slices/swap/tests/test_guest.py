@@ -562,7 +562,7 @@ async def test_an_end_while_a_file_lands_waits_for_it_to_be_added_then_ends(
         live = rig.live
         stream, number = await rig.stream()
         await _send_whole(stream, 0, data)
-        await asyncio.wait_for(landing.wait(), 5)
+        await asyncio.wait_for(landing.wait(), WITHIN)
         # Every file is in: a stream the host drops now is not dialled again.
         stream.close()
         await _until(live.streams[number].done)
@@ -609,7 +609,7 @@ async def test_an_end_adds_every_file_received_whole_and_only_a_stop_leaves_them
             cast(Any, live.context).called_off = lambda: True
         stream, number = await rig.stream()
         await _send_whole(stream, 0, files["a"])
-        await asyncio.wait_for(landing.wait(), 5)
+        await asyncio.wait_for(landing.wait(), WITHIN)
         await _send_whole(stream, 1, files["b"])
         await _until(lambda: live.verified == {0, 1})
         stream.close()
@@ -680,7 +680,7 @@ async def test_a_landing_is_never_split_by_a_cancel() -> None:
         return "landed"
 
     waiting = asyncio.create_task(_whole(land()))
-    await asyncio.wait_for(started.wait(), 5)
+    await asyncio.wait_for(started.wait(), WITHIN)
     waiting.cancel()
     await asyncio.sleep(0)
     assert not waiting.done(), "the cancel waits for the landing"
@@ -943,7 +943,7 @@ async def test_cancel_while_fingerprints_land_ends_the_swap_before_any_file_is_a
         await rig.offer_to(control)
         await rig.take(control)
         live = rig.live
-        await asyncio.wait_for(landing.wait(), 5)
+        await asyncio.wait_for(landing.wait(), WITHIN)
         assert rig.task is not None
 
         rig.task.cancel()
@@ -1102,7 +1102,7 @@ async def test_a_file_failed_on_another_stream_while_this_share_was_recorded_is_
         monkeypatch.setattr(store, "record_done", held)
         one, two = await _two_shares(rig, data)
         await one.send_chunk(0, 0, data[:CHUNK_SIZE])
-        await asyncio.wait_for(recording.wait(), 5)
+        await asyncio.wait_for(recording.wait(), WITHIN)
 
         two.writer.write(_bad_chunk(0, 1, data[CHUNK_SIZE:]))
         assert await two.read(WITHIN) == {"skip": 0}
@@ -1425,7 +1425,7 @@ async def test_a_landing_cancelled_by_sift_stopping_is_finished_and_counted_neit
         live = rig.live
         stream, _ = await rig.stream()
         await _send_whole(stream, 0, data)
-        await asyncio.wait_for(landing.wait(), 5)
+        await asyncio.wait_for(landing.wait(), WITHIN)
         (task,) = live.landing_tasks
         task.cancel()
         await asyncio.sleep(0)
