@@ -190,9 +190,22 @@ async def test_the_pictures_come_along_when_asked_and_work_in_flight_never_does(
 
 @pytest.mark.usefixtures("made_things")
 async def test_the_plan_measures_the_pictures_apart_from_the_records(
-    service: LibrariesService,
+    service: LibrariesService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first = await service.duplicate_plan()
+    # The walk is held until the form has its first answer: a small folder is otherwise walked
+    # before that answer is put together.
+    released = threading.Event()
+    walked = sizes._measure
+
+    def held_measure(folder: Path, stop: threading.Event) -> tuple[int, int]:
+        released.wait(30)
+        return walked(folder, stop)
+
+    monkeypatch.setattr(sizes, "_measure", held_measure)
+    try:
+        first = await service.duplicate_plan()
+    finally:
+        released.set()
     assert (first["records_bytes"], first["pictures_bytes"], first["measuring"]) == (
         None,
         None,

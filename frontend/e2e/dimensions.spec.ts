@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
@@ -109,6 +109,23 @@ test.describe('the furniture is the same size on every screen', () => {
 	}
 });
 
+/**
+ * Press and hold a tile past `--press-hold` (300ms), which starts a selection. Held until the bar
+ * is up rather than for a fixed time: a busy page counts the hold from when it hears the press. A
+ * notice arriving above the grid moves the tile from under a press: pressed again then.
+ */
+async function heldUntilPicked(page: Page, tile: Locator, bar: Locator): Promise<void> {
+	await expect(async () => {
+		await tile.hover();
+		await page.mouse.down();
+		try {
+			await expect(bar).toBeVisible({ timeout: 2000 });
+		} finally {
+			await page.mouse.up();
+		}
+	}).toPass();
+}
+
 test.describe('nothing floating reaches under the rail', () => {
 	for (const width of WIDTHS) {
 		test(`the selection bar clears the rail at ${width}`, async ({ page }) => {
@@ -117,14 +134,8 @@ test.describe('nothing floating reaches under the rail', () => {
 			const tile = page.locator('[role="listitem"]').first();
 			await expect(tile).toBeVisible();
 
-			// Press and hold past `--press-hold` (300ms) starts a selection.
-			await tile.hover();
-			await page.mouse.down();
-			await page.waitForTimeout(450);
-			await page.mouse.up();
-
 			const bar = page.locator('[role="region"][aria-label="Selection"]');
-			await expect(bar).toBeVisible();
+			await heldUntilPicked(page, tile, bar);
 
 			const rail = await box(page, 'nav[aria-label="Main"]');
 			const floating = await bar.boundingBox();
@@ -154,13 +165,8 @@ test.describe('the pager', () => {
 
 		const tile = page.locator('[role="listitem"]').first();
 		await expect(tile).toBeVisible();
-		await tile.hover();
-		await page.mouse.down();
-		await page.waitForTimeout(450);
-		await page.mouse.up();
-
 		const bar = page.locator('[role="region"][aria-label="Selection"]');
-		await expect(bar).toBeVisible();
+		await heldUntilPicked(page, tile, bar);
 		// Settled: the bar rises as it arrives.
 		await page.waitForTimeout(400);
 		const barBox = (await bar.boundingBox())!;
@@ -191,14 +197,7 @@ test.describe('the selection bar holds still while a page arrives', () => {
 
 		const tile = page.locator('.tile-frame').first();
 		const bar = page.locator('[role="region"][aria-label="Selection"]');
-		// A notice arriving above the grid moves the tile from under a press: pressed again then.
-		await expect(async () => {
-			await tile.hover();
-			await page.mouse.down();
-			await page.waitForTimeout(450);
-			await page.mouse.up();
-			await expect(bar).toBeVisible({ timeout: 2000 });
-		}).toPass();
+		await heldUntilPicked(page, tile, bar);
 		await page.waitForTimeout(300);
 		const resting = Math.round((await bar.boundingBox())!.y);
 

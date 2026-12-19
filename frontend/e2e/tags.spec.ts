@@ -53,10 +53,11 @@ test('a tag can be made, renamed and deleted', async ({ page }) => {
 	await makeTag(page, original);
 	await expect(page).toHaveURL(/\/tags\/(?!new)[^/]+$/);
 	await tagsNamed(page, original);
-	await expect(page.getByText(original, { exact: false })).toBeVisible();
+	// The card, not any text: the name is on screen in more than one place.
+	const card = page.locator('.card', { hasText: original }).first();
+	await expect(card).toBeVisible();
 
 	// Rename is on the right-click menu; the card's click goes to the library, narrowed.
-	const card = page.locator('.card', { hasText: original }).first();
 	await card.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Rename' }).click();
 
@@ -64,7 +65,7 @@ test('a tag can be made, renamed and deleted', async ({ page }) => {
 	const asking = page.getByRole('alertdialog');
 	await asking.getByLabel('Name', { exact: true }).fill(renamed);
 	await asking.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText(renamed, { exact: false })).toBeVisible();
+	await expect(page.locator('.card', { hasText: renamed }).first()).toBeVisible();
 
 	await page.locator('.card', { hasText: renamed }).first().click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Delete' }).click();

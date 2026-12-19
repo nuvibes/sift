@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page, type Response } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
@@ -15,20 +15,24 @@ async function narrowedTo(page: Page, query: string) {
 	await expect(page.getByRole('button', { name: 'Add to saved filters' })).toBeVisible();
 }
 
+/**
+ * One save taken; asked for before the press and awaited after it. The POST pins the wait to THIS
+ * save; the GET after it pins the store to having taken it. A GET alone can latch onto one already
+ * in flight and return before the save is even sent.
+ */
+function saveTaken(page: Page) {
+	const answered = (method: string) => (answer: Response) =>
+		answer.url().endsWith('/api/search/saved') && answer.request().method() === method;
+	return page.waitForResponse(answered('POST')).then(() => page.waitForResponse(answered('GET')));
+}
+
 /** Keep what is on screen under a name, waiting for the write rather than for the dialog. */
 async function keepAs(page: Page, called: string) {
 	await page.getByRole('button', { name: 'Add to saved filters' }).click();
 	await page.getByRole('dialog').getByLabel('Name').fill(called);
-	/* The POST pins the wait to THIS save; the GET after it pins the store to having taken it. A
-	 * GET alone can latch onto one already in flight and return before the save lands. */
-	const written = page.waitForResponse(
-		(answer) => answer.url().endsWith('/api/search/saved') && answer.request().method() === 'POST'
-	);
+	const taken = saveTaken(page);
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await written;
-	await page.waitForResponse(
-		(answer) => answer.url().endsWith('/api/search/saved') && answer.request().method() === 'GET'
-	);
+	await taken;
 }
 
 /** The kept filters, at the foot of the Filter panel, opened by a press so they stay open. */
@@ -283,9 +287,7 @@ test('Save keeps the draft under the name, and still does not move the screen', 
 
 	await pressCross(editing.locator('.chip').first());
 	await expect(editing.locator('.chip')).toHaveCount(1);
-	const kept = page.waitForResponse(
-		(answer) => answer.url().endsWith('/api/search/saved') && answer.request().method() === 'GET'
-	);
+	const kept = saveTaken(page);
 	await editing.getByRole('button', { name: 'Save', exact: true }).click();
 	await kept;
 
@@ -306,9 +308,7 @@ test('"Update from current filters" keeps what is on screen under an existing na
 	await keepAs(page, 'Moving target');
 
 	await page.goto('/browse?media=video');
-	const kept = page.waitForResponse(
-		(answer) => answer.url().endsWith('/api/search/saved') && answer.request().method() === 'GET'
-	);
+	const kept = saveTaken(page);
 	await (
 		await menuFor(page, 'Moving target')
 	)
