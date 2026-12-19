@@ -172,7 +172,7 @@ _STORED_FACET_STATEMENTS: dict[tuple[str, str], str] = {
 
 def _filter_spliced(statement: str, where: str) -> str:
     """A whole statement with a file filter at its seam: what `_filtered` does to two halves."""
-    if not _narrowed(where):
+    if not _narrowed(where):  # pragma: no cover (asked only with a narrowed filter)
         return statement
     found = statement.count(_FILTER_AT)
     if found != 1:  # pragma: no cover (reaching this means a statement was edited across the cut)

@@ -208,7 +208,8 @@ _cov_jobs() {
     src/sift/kernel/tests/test_task_timing.py src/sift/kernel/tests/test_work_ahead.py \
     src/sift/kernel/tests/test_failure_words.py src/sift/kernel/tests/test_jobs_line.py \
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
-    src/sift/kernel/tests/test_jobs_carry_forward.py \
+    src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py \
+    src/sift/kernel/tests/test_jobs_rollup.py src/sift/kernel/tests/test_jobs_weight.py \
     --cov=sift.kernel.jobs --cov=sift.kernel.paging --cov=sift.kernel.foreground
 }
 # What Sift is running on. Its own gate, because measured as part of the queue's it would be
@@ -280,6 +281,7 @@ _cov_access() {
     src/sift/slices/stash_boxes/tests/test_creator_studios.py \
     src/sift/slices/stash_boxes/tests/test_api_links.py \
     src/sift/slices/faces/tests/test_each_look_on_history.py \
+    src/sift/slices/faces/tests/test_known_people_page.py \
     src/sift/slices/workbench/tests/test_ledger_route.py src/sift/slices/songs/tests/test_songs.py \
     src/sift/slices/tags_ratings/tests/test_tag_tree.py \
     src/sift/slices/photo_sets/tests/test_origin_step.py \
@@ -309,7 +311,11 @@ _cov_serving() { _cov src/sift/kernel/tests/test_serving.py --cov=sift.kernel.se
 # cover of something they may not open, which is a leak wearing the shape of a thumbnail.
 # Both test files: the frame half of `covers.py` (a still cut from a video) is tested beside the
 # cover-frame reader, and a gate that opened only the first file reported those lines uncovered.
-_cov_covers() { _cov src/sift/kernel/tests/test_covers.py src/sift/kernel/tests/test_cover_frame.py --cov=sift.kernel.covers; }
+_cov_covers() {
+  _cov src/sift/kernel/tests/test_covers.py src/sift/kernel/tests/test_cover_frame.py \
+    src/sift/kernel/tests/test_covers_history.py src/sift/slices/people/tests/test_cover_one_read.py \
+    src/sift/slices/workbench/tests/test_ledger_lines.py --cov=sift.kernel.covers
+}
 # The site logos that ship with Sift, and finding one by host or by name. A branch here that lets a
 # slug off the wire become part of a path is a directory to walk out of; one that matches the wrong
 # host draws somebody else's logo beside a site's name on every wall at the same time.
@@ -323,7 +329,7 @@ _cov_sorting() { _cov src/sift/kernel/tests/test_sorting.py --cov=sift.kernel.so
 # The counter that rides in every keepable picture address. A branch here that fails to raise it is
 # a permission change that leaves the pictures behind it readable out of a browser's own store,
 # with no request and so no check, and nothing on any screen would show it.
-_cov_cache_stamp() { _cov src/sift/kernel/tests/test_cache_stamp.py --cov=sift.kernel.cache_stamp --cov=sift.kernel.access.stamps; }
+_cov_cache_stamp() { _cov src/sift/kernel/tests/test_cache_stamp.py --cov=sift.kernel.cache_stamp; }
 # Who is connected and what each of them is waiting to be told. A branch here that fails to tell
 # somebody is a screen quietly showing what it was showing an hour ago, and a branch that tells the
 # wrong somebody is a message about a thing they may not see, which, carrying no payload at all,
@@ -418,7 +424,7 @@ _cov_tags_ratings() { _cov src/sift/slices/tags_ratings/tests --cov=sift.slices.
 _cov_auth() { _cov src/sift/slices/auth/tests --cov=sift.slices.auth; }
 # What stands before every route: who came from outside, what is open to them and how fast, and how
 # large a body may be. A branch lost here is a request let through that should have been refused.
-_cov_front_door() { _cov src/sift/kernel/tests/test_front_door.py src/sift/slices/auth/tests/test_from_outside.py --cov=sift.kernel.front_door --cov=sift.kernel.body_cap; }
+_cov_front_door() { _cov src/sift/kernel/tests/test_front_door.py src/sift/slices/auth/tests/test_from_outside.py src/sift/kernel/tests/test_body_cap.py --cov=sift.kernel.front_door --cov=sift.kernel.body_cap; }
 # Producing the grants the resolver reads. This slice enforces nothing (the resolver decides, on
 # every request), so what is held to 100% here is the other half: that a grant which could never
 # mean anything is refused rather than stored, and that every route is admin-only. An inert row is
@@ -569,7 +575,7 @@ _cov_theming() { _cov src/sift/slices/theming/tests --cov=sift.slices.theming; }
 # Every setting in the application is written through this one route, for every user. What is
 # here is the scope rule (an app-wide setting a guest may not touch, and a per-user one they
 # may), and the read that has to fall back rather than serve a value the current rules refuse.
-_cov_settings_hub() { _cov src/sift/slices/settings_hub/tests --cov=sift.slices.settings_hub; }
+_cov_settings_hub() { _cov src/sift/slices/settings_hub/tests src/sift/slices/auth/tests/test_from_outside.py --cov=sift.slices.settings_hub; }
 # Everything Sift does to a file after it arrives: reading what it is, drawing its thumbnail and
 # preview, building the scrub strip, and the three passes that convert a library which predates a
 # feature. An untested branch here is a job that quietly does nothing on somebody's library:
@@ -597,7 +603,7 @@ _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.la
 # here is reported as untested code.
 _cov_ml() {
   # The device-wide model store is exercised by its own test file.
-  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py --cov=sift.kernel.ml
+  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
 }
 # Searching by meaning. The lines worth a gate are the ones that do nothing visible when they work:
 # the whole feature going dark rather than the application when an add-on cannot be loaded, and a
@@ -638,7 +644,8 @@ _cov_db() {
     src/sift/kernel/tests/test_library_preflight.py src/sift/kernel/tests/test_db_blocking.py \
     src/sift/kernel/tests/test_baseline_refusal.py src/sift/kernel/tests/test_db_inline_schema.py \
     src/sift/kernel/tests/test_db_damage.py src/sift/kernel/tests/test_db_statistics_together.py \
-    src/sift/kernel/tests/test_db_behind_start.py \
+    src/sift/kernel/tests/test_db_behind_start.py src/sift/kernel/tests/test_db_close_while_opening.py \
+    src/sift/kernel/tests/test_db_statistics_behind_start.py \
     --cov=sift.kernel.db --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
     --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep \
     --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
@@ -694,7 +701,7 @@ _cov_package() { _cov tests/gates/test_numeric_threads_are_pinned.py --cov --cov
 # The shape a queue registers with, kernel side. Tiny, and held at the same bar because what is in
 # it is the arithmetic behind the rail's badge: a count that includes what has already been dealt
 # with never goes down, and a badge that never clears is one people stop reading.
-_cov_kernel_workbench() { _cov src/sift/kernel/tests/test_workbench.py --cov=sift.kernel.workbench; }
+_cov_kernel_workbench() { _cov src/sift/kernel/tests/test_workbench.py src/sift/kernel/tests/test_workbench_one_survey.py --cov=sift.kernel.workbench; }
 # The one door every act in the library is written through. Small, and it is the refusals that
 # matter: a verb the record has no word for, a list of subjects long enough to be a pass, a
 # count beside seven files. Every one of those branches is the difference between a record that
@@ -706,7 +713,8 @@ _cov_kernel_workbench() { _cov src/sift/kernel/tests/test_workbench.py --cov=sif
 # it still imports and that the door's own tests still reach every word. The door's tests are the
 # ones that would notice.
 _cov_ledger() {
-  _cov src/sift/kernel/tests/test_ledger_door.py --cov=sift.kernel.ledger --cov=sift.kernel.vocabulary
+  _cov src/sift/kernel/tests/test_ledger_door.py src/sift/kernel/tests/test_ledger_taken_back.py \
+    src/sift/kernel/tests/test_press_on_many_files.py --cov=sift.kernel.ledger --cov=sift.kernel.vocabulary
 }
 # Theater holds no media and resolves nothing, so the bar is not about what it could leak by
 # accident: it is that every refusal here is somebody's wall being kept from somebody else,
@@ -752,7 +760,7 @@ _cov_http() { _cov src/sift/kernel/tests/test_http.py --cov=sift.kernel.http; }
 # The base every model that crosses the wire is built on. One setting, one line, and
 # losing it costs nothing that fails. It only makes the server publish a description of
 # itself that is wrong about four hundred fields.
-_cov_wire() { _cov src/sift/kernel/tests/test_wire.py --cov=sift.kernel.wire; }
+_cov_wire() { _cov src/sift/kernel/tests/test_wire.py src/sift/kernel/tests/test_wire_admin_reads.py --cov=sift.kernel.wire; }
 # Every id in the library comes from here, and two properties are load-bearing: they sort in
 # creation order, and the clock going backwards (which some machines do often) must not
 # reorder them.
@@ -797,7 +805,7 @@ _cov_memo() { _cov src/sift/kernel/tests/test_memo.py src/sift/slices/semantic/t
 _cov_webp() { _cov src/sift/kernel/tests/test_webp.py --cov=sift.kernel.webp; }
 # One description of every field, which three screens and an edit form are generated from. An
 # untested refusal here is a field two surfaces can disagree about.
-_cov_kernel_records() { _cov src/sift/kernel/tests/test_records.py --cov=sift.kernel.records --cov=sift.kernel.records_registry --cov=sift.kernel.records_found; }
+_cov_kernel_records() { _cov src/sift/kernel/tests/test_records.py src/sift/kernel/tests/test_wire_admin_reads.py --cov=sift.kernel.records --cov=sift.kernel.records_registry --cov=sift.kernel.records_found; }
 # where: the one place a file's location is put into words for an admin, a guest and the vault.
 _cov_kernel_where() { _cov src/sift/kernel/tests/test_where.py --cov=sift.kernel.where; }
 # Whether a folder is served from another machine, which decides whether it is watched or polled.
@@ -822,7 +830,8 @@ _cov_library_write() {
 # The client the server serves, and the two cache rules that decide whether a new version arrives.
 # Without them an upgraded Sift can go on showing the previous version's screens.
 _cov_client() {
-  _cov tests/integration/test_client.py tests/integration/test_security_headers.py --cov=sift.client
+  _cov tests/integration/test_client.py tests/integration/test_security_headers.py \
+    src/sift/kernel/tests/test_client_types.py --cov=sift.client
 }
 # The composition root. Most of it is wiring and is proved by every test that calls a route; what
 # this holds to the bar is the handful of rules that live here because they are the only code
@@ -838,7 +847,8 @@ _cov_main() {
     src/sift/kernel/tests/test_main_wiring_beat.py src/sift/kernel/tests/test_main_wiring_passes.py \
     src/sift/kernel/tests/test_main_wiring_tasks.py src/sift/kernel/tests/test_main_wiring_dry_runs.py \
     src/sift/kernel/tests/test_main_wiring_stash_doors.py src/sift/kernel/tests/test_main_wiring_held_off.py \
-    src/sift/kernel/tests/test_main_wiring_folder_names.py \
+    src/sift/kernel/tests/test_main_wiring_folder_names.py src/sift/kernel/tests/test_main_wiring_seams.py \
+    tests/gates/test_read_only_start.py src/sift/kernel/tests/test_decoy_ahead.py \
     src/sift/kernel/tests/test_boot_after_ready.py \
     src/sift/kernel/tests/test_library_preflight.py \
     src/sift/kernel/tests/test_job_schedules.py \

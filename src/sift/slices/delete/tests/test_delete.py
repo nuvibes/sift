@@ -1108,3 +1108,29 @@ async def test_a_file_whose_every_copy_is_missing_is_said_to_have_moved(
     assert (done.removed, done.moved) == (0, 1)
     assert await content_store.existing_ids([one.asset.id]) == {one.asset.id}
     assert (managed.path / "elsewhere.bin").exists()
+
+
+async def test_the_standing_of_a_selection_is_an_admins_question(
+    deleter: Deleter, managed: Library, add_file: Any, guest: Viewer
+) -> None:
+    one = await add_file(managed, "a.mp4")
+
+    with pytest.raises(NotAllowed):
+        await deleter.standing_of(
+            [one.asset.id], actor=guest, tally=service._Tally(0, 0, None, None, False)
+        )
+
+
+async def test_a_later_stretch_keeps_the_sentence_an_earlier_one_gave(
+    deleter: Deleter, managed: Library, add_file: Any, admin: Viewer
+) -> None:
+    """A task's second stretch carries the first one's reason: a new refusal counts, says nothing."""
+    one = await add_file(managed, "a.mp4")
+    tally = service._Tally(0, 1, "Said first.", "Said first, of many.", False)
+
+    allowed = await deleter.standing_of(
+        [new_id(), one.asset.id], actor=admin, tally=tally, drop_gone=False
+    )
+
+    assert allowed == [one.asset.id]
+    assert (tally.skipped, tally.reason, tally.many) == (2, "Said first.", "Said first, of many.")

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -714,3 +714,228 @@ async def test_every_admins_open_pane_hears_of_the_switch_over(
     assert not await records.switch(weights.STANDARD)
 
     assert told == [changes.About.SETTINGS] * 4
+
+
+# --- with no switch-over under way, and a page at a time ----------------------------------------
+
+
+async def test_a_library_with_no_set_row_reads_the_set_every_device_runs(
+    temp_db: Database,
+) -> None:
+    await temp_db.initialize_schema()
+    await temp_db.execute("DELETE FROM semantic_set")
+
+    assert await Records(temp_db).library_set() == LibrarySet(reading=weights.STANDARD)
+
+
+async def test_with_no_switch_over_under_way_nothing_is_left_to_describe_beside(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 2)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+
+    assert await service.beside_lack() is None
+    assert await service.beside_page(after="kept", limit=10) == ([], "kept", True)
+    assert (await service.beside_left(ids)).waiting == 0
+    assert await service.beside_left_by_kind() == {}
+    assert await service.beside_wanted() == 0
+
+    await service.begin_switch()
+
+    assert await service.beside_left_by_kind() == {"image": 2}
+    # Under way, the models the library reads stay on this device.
+    assert await service.remove_unneeded_models() == 0
+
+
+async def test_a_check_with_no_switch_over_under_way_does_nothing(wired: Wired) -> None:
+    from sift.slices.semantic import jobs
+
+    queue = Queue()
+    checked = Context(queue)
+
+    await jobs.switch_check(checked, service=wired.service)  # type: ignore[arg-type]
+
+    assert (queue.queued, queue.settled, checked.note) == ([], [], None)
+    assert await wired.service.library_set() == LibrarySet(reading="compact")
+
+
+async def test_the_walk_hands_out_a_page_at_a_time(
+    wired: Wired,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 3)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+    await service.begin_switch()
+    monkeypatch.setattr(jobs, "SWITCH_PAGE", 2)
+    pages: list[int] = []
+
+    class Paged(Context):
+        async def enqueue_children(self, job_type: str, payloads: Any, **options: Any) -> None:
+            pages.append(len(payloads))
+            await super().enqueue_children(job_type, payloads, **options)
+
+    walk = Paged(Queue())
+    await jobs.switch_walk(walk, service=service)  # type: ignore[arg-type]
+
+    assert pages == [2, 1]
+    assert walk.children == sorted(ids)
+
+
+async def test_the_clear_job_clears_the_old_set_once_switched(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 2)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+        await service.begin_switch()
+        await service.describe_beside(asset_id)
+    await service.switch_now()
+    assert await service.clearing_owed()
+
+    await jobs.clear(Context(Queue()), service=service)  # type: ignore[arg-type]
+
+    assert not await service.clearing_owed()
+    assert await service._records.described_count(COMPACT) == 0
+    assert await service._records.described_count(STANDARD) == 2
+
+
+async def test_nothing_is_described_beside_while_the_feature_cannot_run(
+    wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
+) -> None:
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 1)
+    await service.begin_switch()
+    service._preferences.values[semantic_settings.ENABLED_KEY] = False  # type: ignore[attr-defined]
+
+    assert await service.describe_beside(ids[0]) == 0
+    assert wired.standard.described == 0
+
+
+async def test_a_guest_is_told_only_of_the_files_they_may_see(
+    wired: Wired,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    temp_db: Database,
+) -> None:
+    """A guest's waiting files and the switch-over's are counted among their own files only:
+    of four, they see one described and one not."""
+    from sift.kernel.access import Role, Viewer
+    from sift.testing.fixtures import create_user
+
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 4)
+    for asset_id in ids[:2]:
+        await service.describe_asset(asset_id)
+    guest = await create_user(temp_db, Role.GUEST)
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+            [(guest.id, ids[0]), (guest.id, ids[2])],
+        )
+    viewer = Viewer(id=guest.id, role=Role.GUEST, show_hidden=False)
+
+    assert await service.waiting_count(viewer) == 1
+    state = await service.switch_state(viewer)
+    assert state is not None and state.waiting == 1
+
+
+# --- the models a switch-over describes with ----------------------------------------------------
+
+
+class Made:
+    """Stands in for the models, recording what was made and given back."""
+
+    made: ClassVar[list[Made]] = []
+
+    def __init__(self, settings: Settings, hardware: Any, *, family: str, device: str) -> None:
+        self.family = family
+        self.device_name = device
+        self.unloaded = False
+        Made.made.append(self)
+
+    def unload(self) -> None:
+        self.unloaded = True
+
+
+async def test_the_models_beside_are_made_once_and_given_back_when_they_change_or_stop(
+    wired: Wired, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.slices.semantic import service as service_module
+
+    monkeypatch.setattr(service_module, "Embedder", Made)
+    monkeypatch.setattr(Made, "made", [])
+    service = wired.service
+    beside = SemanticService.beside_embedder.__get__(service)
+
+    assert await beside() is None
+    await service.begin_switch()
+    first = await beside()
+    assert isinstance(first, Made) and (first.family, first.device_name) == ("standard", "cpu")
+    assert await beside() is first
+
+    service._preferences.values[semantic_settings.DEVICE_KEY] = "cuda"  # type: ignore[attr-defined]
+    second = await beside()
+    assert first.unloaded and second is not first
+    assert isinstance(second, Made) and second.device_name == "cuda"
+
+    await service.stop_switch()
+    assert await beside() is None
+    assert second.unloaded and len(Made.made) == 2
+
+
+def test_the_libraries_of_a_device_are_this_one_the_first_and_those_kept_elsewhere(
+    tmp_path: Path,
+) -> None:
+    from sift.kernel.config import LIBRARIES_MARK
+    from sift.kernel.db import DATABASE_FILENAME
+
+    first = tmp_path / "data"
+    member = libraries_folder(first) / "Second" / "data"
+    member.mkdir(parents=True)
+    assert needed.libraries_here(member) == {needed._key(member)}
+
+    first.mkdir()
+    (first / DATABASE_FILENAME).write_bytes(b"")
+    away = tmp_path / "elsewhere" / "data"
+    (libraries_folder(first) / LIBRARIES_MARK).write_text(
+        json.dumps({"elsewhere": [{"data_dir": str(away)}, {"data_dir": 5}, "unreadable"]}),
+        encoding="utf-8",
+    )
+
+    assert needed.libraries_here(member) == {needed._key(one) for one in (member, first, away)}
+
+
+def test_a_note_that_is_not_one_entry_a_library_is_written_afresh(settings: Settings) -> None:
+    held = weights.store(settings)
+    held.directory().mkdir(parents=True, exist_ok=True)
+    (held.directory() / needed.NOTE).write_text('["compact"]', encoding="utf-8")
+
+    needed.note_needs(settings, ["standard"])
+
+    note = json.loads((held.directory() / needed.NOTE).read_text(encoding="utf-8"))
+    assert note == {needed._key(settings.data_dir): ["standard"]}
+
+
+def test_a_note_that_says_so_already_is_not_written_again(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    needed.note_needs(settings, ["standard", "compact"])
+    written: list[object] = []
+    monkeypatch.setattr(needed, "write_json_whole", lambda *args: written.append(args))
+
+    needed.note_needs(settings, ["compact", "standard", "compact"])
+
+    assert written == []

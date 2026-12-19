@@ -340,15 +340,37 @@ async def _played(seconds: float) -> None:
     await asyncio.sleep(seconds * SCALE)
 
 
+class Played:
+    """A clock only the stand-in encodes move: encodes started together end together at the
+    slowest one's time, with no real sleep for a timer's step to stretch."""
+
+    def __init__(self) -> None:
+        self.base = time.monotonic()
+        self.gone = 0.0
+
+    def now(self) -> float:
+        return self.base + self.gone
+
+    async def take(self, seconds: float) -> None:
+        begun = self.gone
+        await asyncio.sleep(0)
+        self.gone = max(self.gone, begun + seconds * SCALE)
+
+
 def _ladders_played(
-    monkeypatch: pytest.MonkeyPatch, slower: float = 1.0, *, rest: bool = True
+    monkeypatch: pytest.MonkeyPatch,
+    slower: float = 1.0,
+    *,
+    rest: bool = True,
+    played: Played | None = None,
 ) -> None:
     async def clip(into: Path, _settings: object) -> Path:
-        await _played(CLIP * slower)
+        await (_played(CLIP * slower) if played is None else played.take(CLIP * slower))
         return into / "clip.mp4"
 
     async def encode(_source: Path, _into: Path, index: int, *_rest: object) -> bool:
-        await _played(TAKES[min(at for at in TAKES if at > index)] * slower)
+        took = TAKES[min(at for at in TAKES if at > index)] * slower
+        await (_played(took) if played is None else played.take(took))
         return True
 
     async def decode(*_args: object, repeats: int) -> selftest.Decode:
@@ -531,10 +553,19 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     job_queue: JobQueue, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slower: float
 ) -> None:
     """Every stage is on the one clock: however slow the device, the run ends inside its fixed
-    time, each part with an answer, and what was cut short is said and only suggested."""
-    _ladders_played(monkeypatch, slower, rest=False)
+    time, each part with an answer, and what was cut short is said and only suggested. The
+    encodes read a played clock: how wide a batch is worth is then the same on every machine."""
+    played = Played()
+    _ladders_played(monkeypatch, slower, rest=False, played=played)
     models_ended: list[float] = []
     _scaled(monkeypatch)
+    measure_on_the_wall = selftest.measure
+
+    async def measure_played(**kwargs: Any) -> Measurement:
+        played.base, played.gone = time.monotonic(), 0.0
+        return await measure_on_the_wall(**kwargs, clock=played.now)
+
+    monkeypatch.setattr(selftest, "measure", measure_played)
 
     async def source(into: Path, _settings: object) -> Path:
         await _played(2.3 * slower)
@@ -620,6 +651,7 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     measured = runner.state.measurement
     assert measured is not None and measured.chosen is not None, "the encodes end on an answer"
     assert measured.sure == (measured.why != OUT_OF_TIME), "and say how sure"
+    assert played.gone > 0, "the encodes were read on the played clock"
     assert runner.card is not None, "the previews too"
     assert [one.name for one in runner.models] == list(MODEL_STAGES), "and every model"
     # Models deaf to their deadline (these never look at it) are ended at their part's end.

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -305,3 +306,27 @@ def test_the_note_says_what_went_and_why_the_rest_stayed(
 def test_a_stopped_task_says_what_it_did_not_reach() -> None:
     said = task.note_of(Removal(1, 0, None, None, False), "disk", left=4)
     assert said == "Deleted 1 file from disk. Stopped with 4 files not reached."
+
+
+async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says_so(
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    job_queue: JobQueue,
+    managed: Library,
+    add_file: Add,
+    temp_db: Database,
+) -> None:
+    ids = await _files(add_file, managed, 1)
+    pressed = await context_of(ids)
+    guest = await create_user(temp_db, role=Role.GUEST)
+    asked = {**pressed.job.payload, "actor_id": guest.id}
+    context = replace(pressed, job=replace(pressed.job, payload=asked))
+
+    await _run(context, deleter, access)
+
+    job = await job_queue.get(context.job.id)
+    assert job is not None
+    assert job.note == "Whoever asked for this no longer exists."
+    assert (managed.path / "clip0.mp4").exists()
+    assert await deleter.gone_of(ids) == []

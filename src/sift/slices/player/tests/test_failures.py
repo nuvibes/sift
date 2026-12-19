@@ -108,6 +108,31 @@ async def test_a_job_that_vanished_is_not_waited_on_forever(tmp_path: Path) -> N
         await service.segment(an_asset(), index=0, plan=PLAN)
 
 
+class _LettingGoFails(_Queue):
+    """A queue that answers the wait, then fails when the job is let go of."""
+
+    def __init__(self) -> None:
+        super().__init__(JobState.FAILED, error="the encoder gave up")
+        self.asked = 0
+
+    async def get(self, job_id: str) -> Job | None:
+        self.asked += 1
+        if self.asked > 1:
+            raise RuntimeError("the queue is closing")
+        return await super().get(job_id)
+
+
+async def test_a_job_that_cannot_be_let_go_of_leaves_the_segments_own_failure_said(
+    tmp_path: Path,
+) -> None:
+    queue = _LettingGoFails()
+    service = _service(tmp_path, queue)
+
+    with pytest.raises(SegmentUnavailable, match="the encoder gave up"):
+        await service.segment(an_asset(), index=0, plan=PLAN)
+    assert queue.asked == 2
+
+
 async def test_a_transcode_that_never_finishes_gives_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

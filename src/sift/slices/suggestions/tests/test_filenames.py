@@ -36,7 +36,9 @@ from sift.kernel.access import (
     Repository,
     Viewer,
     link_username_to_asset,
+    link_username_to_asset_on,
     seed_site_username,
+    seed_site_username_on,
 )
 from sift.kernel.access.history import Event, history_of_asset
 from sift.kernel.config import Settings
@@ -1720,3 +1722,32 @@ class TestANoOnAWholeUsername:
 
 async def test_a_folder_nobody_filed_has_no_filenames_to_suggest_from(store: Store) -> None:
     assert await store.filenames_in("01HNOSUCHFOLDER00000000000") == []
+
+
+async def test_a_file_filed_by_somebody_else_while_the_pass_ran_keeps_that_filing(
+    recording: SuggestionService,
+    temp_db: Database,
+    library: Library,
+    add_file: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Between the read of unfiled files and the write, another filing lands: the pass writes
+    nothing over it, counts nothing, and records no receipt for a filing it did not make."""
+    landed = await add_file(
+        library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
+    )
+    seeding = seed_site_username_on
+
+    async def seeded(connection: Any, **kwargs: Any) -> Any:
+        made = await seeding(connection, **kwargs)
+        await link_username_to_asset_on(connection, asset_id=landed.asset.id, username_id=made[1])
+        return made
+
+    monkeypatch.setattr(service_filenames, "seed_site_username_on", seeded)
+    before = len(await temp_db.fetch_all(_RECEIPTS))
+
+    assert await recording.file_from_filenames() == 0
+
+    account = await account_row(temp_db, "orla_fennimore")
+    assert await filings_of(temp_db, landed.asset.id) == [(account["id"], None)]
+    assert len(await temp_db.fetch_all(_RECEIPTS)) == before

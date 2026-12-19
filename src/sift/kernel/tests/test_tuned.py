@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterator
 from dataclasses import replace
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -165,3 +166,27 @@ async def test_a_new_figure_is_taken_up_at_the_next_load_never_in_the_middle_of_
     runner.load(model())
     assert runner.group_size(model()) == 4
     assert (sent[1].group_rows, sent[1].pad_from) == (4, 3)
+
+
+async def test_a_database_already_at_this_version_keeps_its_figures(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    here = machine()
+    await tuned.keep(temp_db, model(), "nvidia", here, tuned.Tuned(rows=16))
+    async with temp_db.write() as connection:
+        await tuned._initialize(connection, tuned.VERSION)
+    tuned.forget()
+
+    await tuned.read(temp_db)
+
+    assert tuned.chosen(model(), "nvidia", here) == tuned.Tuned(rows=16)
+
+
+def test_a_processor_runtime_that_is_not_installed_holds_for_no_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def absent(name: str) -> str:
+        raise metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(metadata, "version", absent)
+    assert tuned.runtime_version("cpu") == ""
+    assert tuned.holds(model(), "cpu", machine()).runtime == ""

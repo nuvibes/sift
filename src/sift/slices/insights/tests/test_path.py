@@ -330,6 +330,24 @@ async def test_a_card_this_user_emptied_is_an_achievement(library: Library) -> N
     assert [head.id for head in again] == [head.id for head in heads]
 
 
+async def test_a_card_still_waiting_or_emptied_by_nobody_here_is_passed_over(
+    library: Library,
+) -> None:
+    """Only an empty card this User decided on counts, wherever it sits on the board."""
+    library.board.register(Pile("folders", 3))
+    library.board.register(Pile("tags", 0))
+    library.board.register(Pile("shoots", 0))
+    await library.decision("folders", noon(TODAY - timedelta(days=4)))
+    await library.decision("shoots", noon(TODAY - timedelta(days=3)))
+    await library.board.board(library.admin)
+
+    heads = await achieved(library)
+
+    assert [(head.period, head.span) for head in heads] == [
+        ("achievement:queue_emptied", "September 20, 2026")
+    ]
+
+
 # --- the board's cards, and the milestones in full ----------------------------------------------
 
 

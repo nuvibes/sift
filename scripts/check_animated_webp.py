@@ -49,7 +49,7 @@ async def check(source: Path, settings: Settings, work: Path) -> list[str]:
         f"{animation.frames} frames, {animation.duration_ms} ms"
     )
 
-    frames = await webp.dump_frames(source, work / "frames", settings=settings)
+    frames = await webp.dump_frames(source, work / "frames", settings=settings, animation=animation)
     if len(frames) != animation.frames:
         failures.append(
             f"anim_dump wrote {len(frames)} frames, webpinfo counted {animation.frames}"

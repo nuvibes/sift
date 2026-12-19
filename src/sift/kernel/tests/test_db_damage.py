@@ -633,6 +633,43 @@ def test_every_kind_of_table_comes_through_and_a_full_text_index_is_built_again(
 
 
 @pytest.mark.unit
+def test_a_virtual_table_of_another_module_keeps_its_rows_through_its_shadow_tables(
+    tmp_path: Path,
+) -> None:
+    """A virtual table that is not full-text (an R*Tree here, as a vector index elsewhere) is
+    written back as its schema row alone; its rows come through in its shadow tables."""
+    path = tmp_path / "sift.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        "PRAGMA journal_mode=WAL; CREATE VIRTUAL TABLE boxes USING rtree(id, x0, x1, y0, y1);"
+    )
+    connection.executemany(
+        "INSERT INTO boxes VALUES (?, ?, ?, ?, ?)",
+        [(n, n, n + 1.0, n, n + 1.0) for n in range(200)],
+    )
+    connection.commit()
+    connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    connection.close()
+
+    db_repair.repair_database(path, now=1_700_000_000)
+
+    connection = sqlite3.connect(path)
+    try:
+        assert connection.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        rows = connection.execute("SELECT type, sql FROM sqlite_schema WHERE name = 'boxes'")
+        assert rows.fetchall() == [
+            ("table", "CREATE VIRTUAL TABLE boxes USING rtree(id, x0, x1, y0, y1)")
+        ]
+        found = connection.execute(
+            "SELECT id FROM boxes WHERE x0 >= 150.0 AND x1 <= 152.0 ORDER BY id"
+        ).fetchall()
+        assert found == [(150,), (151,)]
+        assert connection.execute("SELECT count(*) FROM boxes").fetchone()[0] == 200
+    finally:
+        connection.close()
+
+
+@pytest.mark.unit
 def test_a_file_with_no_log_is_repaired_too(tmp_path: Path) -> None:
     plain = tmp_path / "plain.sqlite3"
     _build(plain)

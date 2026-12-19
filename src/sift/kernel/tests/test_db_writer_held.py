@@ -75,8 +75,14 @@ async def test_a_held_block_names_its_longest_statement_not_its_last(
     database = Database(tmp_path / "longest.sqlite3")
     await database.connect()
     try:
+        # The table is made in a block of its own: on a slow machine making it can outlast the
+        # slow statement's first moments, and a line said then rightly names it. Every block is
+        # said, so the one below is not held back for having followed this one.
+        monkeypatch.setattr(db_module, "WRITE_HELD_SAY_SECONDS", 0.0)
         async with database.write() as connection:
             await connection.execute("CREATE TABLE quick (n INTEGER)")
+        warnings.clear()
+        async with database.write() as connection:
             await connection.execute_fetchall(_SLOW)
             for n in range(3):
                 await connection.execute("INSERT INTO quick VALUES (?)", (n,))
@@ -87,7 +93,7 @@ async def test_a_held_block_names_its_longest_statement_not_its_last(
     ended = [fields for event, fields in warnings if event == "db.write_held"]
     assert len(ended) == 1
     assert ended[0]["statement"].startswith("with:")
-    assert ended[0]["statements"] >= 5
+    assert ended[0]["statements"] >= 4
     assert 0 < ended[0]["statement_ms"] <= ended[0]["held_ms"]
     # While the slow statement ran, the line named it at its time so far.
     held = [fields for event, fields in warnings if event == "db.writer_held"]

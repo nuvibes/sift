@@ -18,11 +18,14 @@ import pytest
 from sift.kernel import where
 from sift.kernel.access import Folder, Role, Viewer
 from sift.kernel.where import (
+    A_FOLDER,
     HIDE_ACCOUNT_NAME_KEY,
     REDACTED,
     UNSEEN,
     blurred,
+    folder_name,
     folder_said,
+    folder_told,
     said,
     whereabouts_from,
 )
@@ -149,6 +152,16 @@ def test_a_folder_inside_its_library_is_said_only_as_far_as_it_is_seen() -> None
         f"clips/{UNSEEN}/open"
     )
     assert folder_said("clips/summer", seen={"clips", "clips/summer"}) == "clips/summer"
+
+
+def test_a_folder_is_told_whole_to_a_guest_only_where_every_part_is_seen() -> None:
+    part_seen = {"clips"}
+    assert folder_told("clips/sealed", seen=part_seen, viewer=ADMIN) == f"clips/{UNSEEN}"
+    assert folder_told("clips/sealed", seen=part_seen, viewer=GUEST) == A_FOLDER
+    whole = {"clips", "clips/summer"}
+    assert folder_told("clips/summer", seen=whole, viewer=GUEST) == "clips/summer"
+    assert folder_name("clips/summer") == "summer"
+    assert folder_name("summer") == "summer"
 
 
 class _Settings:

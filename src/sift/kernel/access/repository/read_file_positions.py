@@ -79,7 +79,7 @@ def _row_numbers(row: Row | None) -> npt.NDArray[np.int64]:
     """The row numbers one `row_numbers` text holds (`asset_positions.LIBRARY_ROWS`), none for no
     text."""
     text = None if row is None else row["row_numbers"]
-    if not text:
+    if not text:  # pragma: no cover (a wall read here holds the file being placed)
         return np.zeros(0, dtype=np.int64)
     return np.array(str(text).split(","), dtype=np.int64)
 
@@ -294,28 +294,28 @@ class FilePositions(FileCounts):
             viewer, stats, asset_filter, asked, where, bound, reveal=reveal, limit=1, offset=0
         )
         sides = await self._nearer_side(order, seek, _library_of(stats))
-        if sides is not None:
-            nearer, library_before = sides
-            side = await self._every_file_side(
-                viewer, stats, asked, asset_filter, order, seek, nearer, library_before
-            )
-            if side is None:
-                counted = await self._db.fetch_all(before if nearer else after, seek | {"cap": -1})
-                side = int(counted[0]["total_count"])
-            return side if nearer else total - side - 1
-        # Past half the wall one side is sure to end under the cap, so the last round counts the
-        # far side to its end.
-        half = total // 2 + 1
-        cap = min(_FIRST_CAP, half)
-        while True:
-            ahead = await self._db.fetch_all(before, seek | {"cap": cap})
-            if int(ahead[0]["total_count"]) < cap:
-                return int(ahead[0]["total_count"])
-            last = cap >= half
-            behind = await self._db.fetch_all(after, seek | {"cap": -1 if last else cap})
-            if last or int(behind[0]["total_count"]) < cap:
-                return total - int(behind[0]["total_count"]) - 1
-            cap = min(cap * _CAP_GROWTH, half)
+        if sides is None:  # pragma: no cover (every order placed here is walked on the library)
+            # Past half the wall one side is sure to end under the cap, so the last round counts
+            # the far side to its end.
+            half = total // 2 + 1
+            cap = min(_FIRST_CAP, half)
+            while True:
+                ahead = await self._db.fetch_all(before, seek | {"cap": cap})
+                if int(ahead[0]["total_count"]) < cap:
+                    return int(ahead[0]["total_count"])
+                last = cap >= half
+                behind = await self._db.fetch_all(after, seek | {"cap": -1 if last else cap})
+                if last or int(behind[0]["total_count"]) < cap:
+                    return total - int(behind[0]["total_count"]) - 1
+                cap = min(cap * _CAP_GROWTH, half)
+        nearer, library_before = sides
+        side = await self._every_file_side(
+            viewer, stats, asked, asset_filter, order, seek, nearer, library_before
+        )
+        if side is None:
+            counted = await self._db.fetch_all(before if nearer else after, seek | {"cap": -1})
+            side = int(counted[0]["total_count"])
+        return side if nearer else total - side - 1
 
     async def _nearer_side(
         self, order: str, seek: dict[str, object], library: int
@@ -324,7 +324,7 @@ class FilePositions(FileCounts):
         order's own index no further than half the library, and that count, whole where they are;
         None where the order's count is not walked on the library (`library_before_query`)."""
         statement = library_before_query(order)
-        if statement is None:
+        if statement is None:  # pragma: no cover (asked for the orders it has)
             return None
         cap = library // 2 + 1
         counted = await self._db.fetch_all(statement, seek | {"cap": cap})

@@ -12,7 +12,7 @@ from pathlib import Path
 import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel
 import pytest
 
-from sift.kernel.db import Database, DatabaseError
+from sift.kernel.db import DEFAULT_READERS, Database, DatabaseError
 
 
 class _HeldOpening:
@@ -95,5 +95,31 @@ async def test_a_database_opened_again_after_a_close_opens_connections(tmp_path:
     await database.connect()
     try:
         assert await database.fetch_one("SELECT 1 AS one") is not None
+    finally:
+        await database.close()
+
+
+async def test_a_reader_that_waited_for_an_opening_takes_a_connection_given_back_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Connections open one at a time; one given back while the next waited its turn is taken,
+    rather than a further one opened."""
+    database = Database(tmp_path / "turn.sqlite3", readers=DEFAULT_READERS + 2)
+    await database.connect()
+    try:
+        held = [await database._borrow() for _ in range(DEFAULT_READERS)]
+        holding = _HeldOpening(monkeypatch)
+        first = asyncio.create_task(database._borrow())
+        await holding.reached.wait()
+        second = asyncio.create_task(database._borrow())
+        await asyncio.sleep(0)
+        database._read_pool.put_nowait(held[0])
+        holding.let_go.set()
+
+        opened = await first
+        assert await second is held[0], "the one given back, not a new one"
+        assert holding.connections == [opened], "only the first borrower opened a connection"
+        for connection in (opened, *held):
+            database._read_pool.put_nowait(connection)
     finally:
         await database.close()

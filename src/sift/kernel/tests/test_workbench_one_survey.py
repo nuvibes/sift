@@ -115,3 +115,25 @@ async def test_an_unmarked_read_sees_a_change_made_during_the_running_survey(
     assert [one.count for one in await before] == [1]
     assert [[one.count for one in await read] for read in after] == [[4], [4], [4]]
     assert quarantine.surveys == 2
+
+
+async def test_a_finish_from_a_survey_no_longer_running_leaves_the_running_one_in_place(
+    admin: Viewer, bus: ChangeBus
+) -> None:
+    _ = bus
+    bench = Workbench()
+    slow = Counted("faces", count=3)
+    bench.register(slow)
+    running = bench._asked(slow, admin)
+    assert isinstance(running, asyncio.Future)
+    _who, mark, _task = bench._asking["faces"]
+
+    stale: asyncio.Future[Summary] = asyncio.get_running_loop().create_future()
+    stale.set_result(summary("faces", 9))
+    bench._landed(("faces", admin), mark, stale)
+    assert bench._asking["faces"][2] is running
+
+    slow.gate.set()
+    assert (await running).count == 3
+    await asyncio.sleep(0)
+    assert "faces" not in bench._asking

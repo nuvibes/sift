@@ -148,6 +148,28 @@ def test_what_no_manifest_names_is_swept_from_staging_and_the_rest_kept(tmp_path
 
 
 @pytest.mark.unit
+def test_a_staged_file_that_cannot_be_removed_is_passed_over_and_the_sweep_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    staging = tmp_path / "staging"
+    held_open = staging / "01HSESSION" / "busy.part"
+    other = staging / "01HSESSION" / "free.part"
+    held_open.parent.mkdir(parents=True)
+    for one in (held_open, other):
+        one.write_bytes(b"x")
+    unlink = Path.unlink
+
+    def refuse_one(self: Path, missing_ok: bool = False) -> None:
+        if self.name == held_open.name:
+            raise PermissionError("in use")
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse_one)
+    assert _sweep(staging, set()) == 1
+    assert held_open.exists() and not other.exists()
+
+
+@pytest.mark.unit
 async def test_the_sweep_runs_with_the_restart_and_keeps_what_manifests_name(
     tmp_path: Path,
 ) -> None:
@@ -262,3 +284,30 @@ def test_history_says_each_sides_way_in_a_swap_that_only_receives() -> None:
         for role, only in (("host", "receive"), ("guest", "send"))
     }
     assert "2 files received" in said["receive"] and "2 files sent" in said["send"]
+
+
+class _Said:
+    def __init__(self) -> None:
+        self.said: list[dict[str, Any]] = []
+
+    async def send(self, message: dict[str, Any]) -> None:
+        self.said.append(message)
+
+
+@pytest.mark.unit
+async def test_a_stream_that_waited_its_turn_for_a_file_settled_meanwhile_opens_nothing() -> None:
+    """A file checked, or failed, by another stream while this one waited to open it: this
+    stream says which, and opens no map and stages nothing for it."""
+    receiving = _Receiving.__new__(_Receiving)
+    receiving.offer = Offer(files=[OfferedFile.model_validate({**_FILE, "key": k}) for k in "ab"])
+    receiving.live = SimpleNamespace()  # type: ignore[assignment]
+    receiving._opening = {}
+    receiving.incoming = {}
+    receiving.verified = {0}
+    receiving.failed_files = {1}
+    header = {"size": 1, "chunk_size": CHUNK_SIZE, "digest": "d" * 64}
+    conn = _Said()
+    for index in (0, 1):
+        await receiving._receive_file(conn, index, header, lambda: None)  # type: ignore[arg-type]
+    assert conn.said == [{"file_done": 0}, {"skip": 1}]
+    assert receiving.incoming == {}

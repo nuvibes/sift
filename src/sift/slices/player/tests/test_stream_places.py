@@ -21,6 +21,8 @@ from fastapi.testclient import TestClient
 from sift.kernel import places, places_served
 from sift.kernel.tests.test_places import _FTYP, _XYZ, _box, _exif, _picture, _png, _text
 from sift.slices.player import tuning
+from sift.slices.player.router_common import _player
+from sift.slices.player.service import Segment
 from sift.slices.player.tests.conftest import Library, db_path, share, sign_in, write
 
 pytestmark = [pytest.mark.integration]
@@ -245,3 +247,65 @@ def test_a_segment_holding_a_place_is_sent_without_it(tmp_path: Path) -> None:
     assert sent is not None
     assert _held(sent) == 0
     assert asyncio.run(_place_free(plain)) is None
+
+
+class _OneSegment:
+    """The player, answering every segment with one file made for this request alone."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    async def segment(self, *_args: object, **_kwargs: object) -> Segment:
+        return Segment(path=self.path, cached=False, ephemeral=True)
+
+
+def _segment_for_a_guest(client: TestClient, library: Library, tmp_path: Path) -> tuple[str, Path]:
+    asset_id = library.id_of("hevc")
+    made = _placed(tmp_path / "made.m4s", _placed_mp4())
+    client.app.dependency_overrides[_player] = lambda: _OneSegment(made)  # type: ignore[attr-defined]
+    _as_guest(client, asset_id)
+    return asset_id, made
+
+
+def test_a_guest_is_sent_a_segment_without_its_place_and_the_one_made_for_them_goes(
+    client: TestClient, library: Library, tmp_path: Path
+) -> None:
+    asset_id, made = _segment_for_a_guest(client, library, tmp_path)
+
+    sent = client.get(f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}")
+
+    assert sent.status_code == 200
+    assert sent.headers["content-type"] == tuning.SEGMENT_MIME
+    assert _held(sent.content) == 0
+    assert len(sent.content) > 0
+    assert not made.exists()
+
+
+def test_a_segment_nobody_can_say_is_free_of_a_place_reaches_no_guest(
+    client: TestClient, library: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset_id, made = _segment_for_a_guest(client, library, tmp_path)
+
+    def unreadable(_path: Path) -> bytes | None:
+        raise places.CannotRemovePlaces("tables past the end")
+
+    monkeypatch.setattr(places_served, "sent_instead", unreadable)
+
+    sent = client.get(f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}")
+
+    assert sent.status_code == 404
+    assert not made.exists()
+
+
+def test_a_file_gone_while_its_places_are_read_is_not_found_for_a_guest(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asset_id, _path = _the_file(library)
+    _as_guest(client, asset_id)
+
+    def gone(*_args: object) -> object:
+        raise FileNotFoundError("removed underneath the read")
+
+    monkeypatch.setattr(places_served, "blanks_for", gone)
+
+    assert client.get(f"/api/assets/{asset_id}/stream").status_code == 404

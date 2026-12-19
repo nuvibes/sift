@@ -44,6 +44,7 @@ from sift.slices.swap.tests.test_session import (
     _Egress,
     _guest_rig,
     _header,
+    _keep_pinging,
     _needs_psk,
     _read_until,
     _refusing_proxy,
@@ -1322,3 +1323,115 @@ async def test_a_guest_a_swap_was_not_for_hears_only_that_its_token_was_not_take
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("failed", handshake.NOT_TAKEN)
         assert rig.session_key == []
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_control_the_host_answers_for_another_session_ends_the_guest_as_lost(
+    tmp_path: Path,
+) -> None:
+    async with _guest_rig(tmp_path) as rig:
+        await rig.answer_joining(await rig.conn())
+        control = await rig.conn()
+        assert await control.read(WITHIN) == {"control": _HOST_SESSION}
+        await control.send({"joined": "01HANOTHERSESSION00000001"})
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.LOST)
+        assert row.offered_files == 0
+
+
+class _Opened(swap.Conn):
+    """A connection that takes chunks from its first frame, as no joining connection does."""
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, **_: Any):
+        super().__init__(reader, writer, small=False)
+
+
+@pytest.mark.integration
+@_needs_psk
+@pytest.mark.parametrize("where", ["for the host's values", "for its last frame"])
+async def test_a_chunk_in_the_joining_exchange_ends_the_guest_past_the_frame_layer_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """The frame layer refuses a chunk before the code; should it ever let one through, the
+    guest's joining exchange still ends the session as lost, with nothing joined."""
+    monkeypatch.setattr(guest_side, "Conn", _Opened)
+    async with _guest_rig(tmp_path) as rig:
+        conn = await rig.conn()
+        opening = await conn.read(WITHIN)
+        assert isinstance(opening, dict)
+        if where == "for its last frame":
+            joining = HostJoining(rig.host, rig.secret, {}, _HOST_SESSION)
+            await conn.send(joining.answer(opening))
+            assert isinstance(await conn.read(WITHIN), dict)
+        await conn.send_chunk(0, 0, b"a chunk where a frame of words goes")
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.LOST)
+        assert rig.session_key == []
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_dial_back_answered_with_a_chunk_is_failed_and_dialled_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Past the code a dial back takes chunks, so a host answering it with one instead of its
+    word is a failed dial: closed, logged, and tried again, which then joins."""
+    uncached_log(monkeypatch, guest_side)
+    with capture_logs() as written:
+        async with _guest_rig(tmp_path, retry_seconds=0.05) as rig:
+            control = await rig.connected()
+            await rig.matched()
+            live = rig.live
+            assert rig.pinger is not None
+            rig.pinger.cancel()
+            control.close()
+            await _until(lambda: live.cut_at)
+
+            first = await rig.conn()
+            assert await first.read(WITHIN) == {"control": _HOST_SESSION, "matched": 1}
+            await first.send_chunk(0, 0, b"not a word")
+            await _dropped(first)
+
+            again = await rig.conn()
+            await rig.control_from(again)
+            await _until(lambda: live.cut_at is None)
+            rig.pinger = asyncio.create_task(_keep_pinging(again))
+    failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
+    assert [(one["dials"], one["error"]) for one in failed] == [(1, "ProtocolError")]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_landing_cancelled_by_sift_stopping_is_finished_and_counted_neither_way(
+    tmp_path: Path,
+) -> None:
+    """Sift stopping cancels every task, a landing's too: the file and its lines are still filed
+    whole, and the landing ends cancelled, the file counted neither added nor failed."""
+    landing = asyncio.Event()
+    let_on = asyncio.Event()
+    added: list[str] = []
+
+    async def slow(session: Any, received: Any, *, ctx: Any) -> None:
+        landing.set()
+        await let_on.wait()
+        added.append(received.key)
+
+    data = b"a small file"
+    async with _guest_rig(tmp_path, {"a": data}, land=slow) as rig:
+        control = await rig.connected()
+        await rig.offer_to(control)
+        await rig.take(control)
+        live = rig.live
+        stream, _ = await rig.stream()
+        await _send_whole(stream, 0, data)
+        await asyncio.wait_for(landing.wait(), 5)
+        (task,) = live.landing_tasks
+        task.cancel()
+        await asyncio.sleep(0)
+        let_on.set()
+        await asyncio.wait({task}, timeout=5)
+        assert task.cancelled()
+        assert added == ["a"]
+        assert 0 not in live.done_files and 0 not in live.failed_files
+        assert not rig.staged("a").exists()

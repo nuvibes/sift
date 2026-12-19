@@ -586,3 +586,108 @@ def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_pres
     assert switched.status_code == 200
     # No going back: a library on the new models has nothing beside to stop.
     assert client.delete("/api/semantic/switch").status_code == 409
+
+
+def test_the_switch_over_is_not_begun_while_the_feature_is_off(client: TestClient) -> None:
+    sign_in(client, "admin")
+    on_compact(client)
+
+    refused = client.post("/api/semantic/switch")
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Search by meaning is switched off."
+
+
+def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from sift.kernel.db import Database
+    from sift.slices.semantic import weights
+
+    monkeypatch.setattr(weights, "download_bytes", lambda *_: 0)
+    sign_in(client, "admin")
+    switch_on(client)
+    on_compact(client)
+
+    assert client.post("/api/semantic/switch").status_code == 200
+
+    async def fetches() -> int:
+        database = Database(db_path(client), readers=1)
+        await database.connect()
+        try:
+            row = await database.fetch_one(
+                "SELECT COUNT(*) AS n FROM jobs WHERE type = ?", (SEMANTIC_FETCH_MODELS,)
+            )
+        finally:
+            await database.close()
+        return int(row["n"]) if row is not None else -1
+
+    assert asyncio.run(fetches()) == 0
+
+
+async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
+    """With files waiting and every kind priced, the time is the work spread over the workers
+    the describing pool runs, or the measured pace once there is one."""
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    from sift.kernel.access import Role, Viewer
+    from sift.kernel.jobs import time_left
+    from sift.slices.semantic.jobs import SEMANTIC_DESCRIBE, SEMANTIC_DESCRIBE_BESIDE
+    from sift.slices.semantic.service import SwitchState
+
+    state = SwitchState(
+        reading="compact",
+        target="standard",
+        under_way=True,
+        described=1,
+        waiting=10,
+        download_bytes=0,
+        disk_bytes=0,
+        clearing=0,
+    )
+
+    class Content:
+        async def count_lacking_by_kind(self, lacks: object, **_: object) -> dict[str, object]:
+            return {"image": SimpleNamespace(files=10)}
+
+    class Service:
+        content = Content()
+
+        async def switch_state(self, viewer: Viewer) -> SwitchState:
+            return state
+
+        async def switch_lack(self) -> object:
+            return object()
+
+    class Queue:
+        async def outstanding(self, *types: str) -> int:
+            return 3
+
+    class Ledger:
+        def __init__(self, rate: float | None) -> None:
+            self.rate = rate
+
+        def prices(self) -> dict[tuple[str, str], float]:
+            return {(SEMANTIC_DESCRIBE_BESIDE, time_left.ANY_KIND): 6.0}
+
+        def realized(self, *_: object) -> float | None:
+            return self.rate
+
+    pool = SimpleNamespace(limits={SEMANTIC_DESCRIBE: 2})
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
+    alone = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    admin = Viewer(id="admin", role=Role.ADMIN, show_hidden=True)
+    # The package exports the router itself under the module's name.
+    switch = import_module("sift.slices.semantic.router")._switch
+
+    async def timed(ledger: Ledger, asked: object) -> tuple[int | None, int | None]:
+        found = await switch(Service(), Queue(), ledger, asked, admin)
+        assert found is not None and found.running_jobs == 3
+        return found.seconds_low, found.seconds_high
+
+    assert await timed(Ledger(None), request) == time_left.measured(60.0, None, 2)
+    assert await timed(Ledger(None), alone) == time_left.measured(60.0, None, 1)
+    assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)

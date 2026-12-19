@@ -136,3 +136,14 @@ def test_a_guest_is_told_of_their_own_collections_and_nothing_else(
 
     assert set(answer) == {"collections", "favorite"}
     assert answer["collections"] == {"all": [theirs], "some": []}
+
+
+def test_a_guest_asking_of_nothing_reachable_is_told_only_of_their_own_two_lists(
+    client: TestClient, library: Library
+) -> None:
+    """Nothing reachable answers no ticks, in the guest's shape: no admin list named, even empty."""
+    sign_in(client, "guest")
+
+    answer = _ask(client, [new_id(), library.shared])
+
+    assert answer == {"collections": {"all": [], "some": []}, "favorite": "none"}

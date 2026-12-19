@@ -35,6 +35,7 @@ from sift.slices.workbench.router import (
     _piece,
     _setting_label,
     _shown,
+    _with_fold,
 )
 
 pytestmark = pytest.mark.unit
@@ -99,6 +100,18 @@ def test_a_folded_press_lists_at_most_a_page_of_each_kind_it_was_about() -> None
     _objects, subjects = _shown(press)
     assert sum(one.kind == "asset" for one in subjects) == FEED_FOLD_SHOWN
     assert [one.id for one in subjects if one.kind == "tag"] == ["t"]
+
+
+def test_a_folded_press_over_more_files_than_a_page_says_how_many_the_client_pages() -> None:
+    """The line lists the first page of files; the rest are paged in by the count it carries."""
+    files = tuple(Thing(kind="asset", id=f"a{at:03d}") for at in range(FEED_FOLD_SHOWN + 5))
+    press = Press(event=_event(subjects=files), folded=2, subjects=files)
+    view = LedgerEventView(id="e", at=0, actor=LedgerActorView(kind="sift"))
+
+    drawn = _with_fold(press, view, ME, {}, {}, {})
+
+    assert drawn.files == FEED_FOLD_SHOWN + 5
+    assert drawn.count is None
 
 
 def test_a_line_that_counts_its_fields_opens_to_the_fields_it_counted() -> None:

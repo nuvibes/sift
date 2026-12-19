@@ -1115,6 +1115,44 @@ async def test_a_task_decodes_a_still_once_where_two_asks_would_read_it(
             assert media.prepared_now() is None
 
 
+async def test_a_still_from_a_kept_decoder_is_handed_inside_beside_what_was_ready(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel import media, media_stills
+    from sift.kernel.ml import pictures
+
+    target = tmp_path / "kept.jpg"
+
+    async def resolve(_content: Any, asset_id: str, **_kwargs: Any) -> Any:
+        return _Source(target, "image", 640)
+
+    async def from_the_kept_decoder(source: Path, requests: Any, **_kwargs: Any) -> Any:
+        kept = media.PreparedFrames()
+        for request in requests:
+            kept.put_raw(source, request, [b"k" * request.frame_bytes])
+        return kept
+
+    monkeypatch.setattr(media, "resolve_decodable", resolve)
+    monkeypatch.setattr(media_stills, "open_still", from_the_kept_decoder)
+    reader = pictures.OnePicture(Any, settings=settings)  # type: ignore[arg-type]
+
+    async with reader.prepared("a", [_Pass(2)]):
+        assert pictures.held(target, filters="scale=2:2", pixel_format="rgb24") == b"k" * 12
+    assert media.prepared_now() is None
+
+    outer = media.PreparedFrames()
+    outer.put_raw(Path("other.png"), _ask("scale=2:2", 12), [b"x" * 12])
+    with media.prepared(outer):
+        async with reader.prepared("a", [_Pass(2)]):
+            assert pictures.held(target, filters="scale=2:2", pixel_format="rgb24") == b"k" * 12
+            ready = media.prepared_now()
+            assert ready is not None
+            assert ready.raw(
+                Path("other.png"), [pictures.STILL], filters="scale=2:2", pixel_format="rgb24"
+            ) == [b"x" * 12]
+        assert media.prepared_now() is outer
+
+
 async def test_a_damaged_still_is_refused_to_every_pass_and_any_other_refusal_reads_alone(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1400,6 +1438,30 @@ async def test_a_model_that_says_it_answers_one_row_is_refused_on_directml_alone
     assert Runner(store, amd_machine(), device="cpu").load(weight).device == "cpu"
 
 
+class FixedOneRowSession(OneRowSession):
+    """A model that takes one row and says so, and answers one."""
+
+    def get_inputs(self) -> list[Any]:
+        return [type("Input", (), {"name": "input", "shape": [1, 3]})()]
+
+
+async def test_a_model_fixed_at_one_row_that_answers_one_is_taken_on_directml(
+    tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import onnxruntime
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", FixedOneRowSession)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: [DML, CPU])
+    weight = await _installed(tmp_path, store)
+
+    runner = Runner(store, amd_machine(), device="auto")
+    seen = [runner.runs_on]
+    assert runner.load(weight).device == "amd"
+    seen.append(runner.runs_on)
+    assert seen == [None, "amd"], "Automatic settles at the first load, not before"
+    assert Runner(store, amd_machine(), device="cpu").runs_on == "cpu"
+
+
 async def test_the_sizes_sift_always_feeds_are_fixed_before_a_directml_session_is_made(
     tmp_path: Path, store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1642,3 +1704,30 @@ async def test_a_group_session_the_card_has_no_memory_for_leaves_the_pass_one_ro
     assert first[0].shape == (5, 2)
     assert rows_session.runs == [(1, 1)] * 11
     assert runner.broken is None
+
+
+async def test_a_group_session_that_loses_the_card_is_a_lost_card_not_a_shortage(
+    tmp_path: Path,
+    store: WeightStore,
+    rows_session: type[RowsSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import onnxruntime
+
+    class LostOnGroups(RowsSession):
+        def run(self, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
+            if self.rows == 8:
+                raise RuntimeError("DXGI_ERROR_DEVICE_REMOVED 0x887A0005")
+            return super().run(names, feed)
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", LostOnGroups)
+    weight = await _installed_bytes(
+        tmp_path, store, b"a model" * 100, fixed_sizes=("batch_size=1",)
+    )
+    runner = Runner(store, amd_machine(), device="amd")
+    loaded = runner.load(weight)
+
+    with pytest.raises(DeviceLost):
+        runner.run(loaded, np.ones((5, 3), np.float32))
+    assert runner.broken is not None and "0x887A0005" in runner.broken
+    assert rows_session.runs == [], "not read again one row at a time on a lost card"

@@ -9,14 +9,20 @@ what only the route decides.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import wiring
+from sift.kernel.access import Repository
+from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.slices.photo_sets import service
 from sift.slices.photo_sets.schema import initialize_photo_set_undo
+from sift.slices.photo_sets.service import PhotoSetService
 from sift.slices.photo_sets.tests.conftest import (
     NEVER_EXISTED,
     Shoot,
@@ -26,6 +32,7 @@ from sift.slices.photo_sets.tests.conftest import (
     sign_in,
     write,
 )
+from sift.testing.library import a_png
 
 pytestmark = [pytest.mark.integration]
 
@@ -335,3 +342,118 @@ def test_the_undo_step_adds_its_tables_once(client: TestClient) -> None:
         "SELECT name FROM sqlite_master WHERE name IN ('photo_set_places', 'photo_set_before')",
     )
     assert sorted(str(row["name"]) for row in tables) == ["photo_set_before", "photo_set_places"]
+
+
+def test_undoing_an_add_says_how_many_had_left_the_set_already(
+    client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page at a time: one page finds its file gone, the next takes its own back out."""
+    monkeypatch.setattr(service, "_UNDO_PAGE", 1)
+    sign_in(client, "admin")
+    set_id = make_set(client, "Pool shoot")
+    _items_write(client, set_id, shoot.pictures)
+    write(db_path(client), [("DELETE FROM assets WHERE id = ?", (shoot.second,))])
+
+    (added,) = _undoable(client, set_id)
+    answer = client.post(f"/api/photo-sets/changes/{added['undo']['id']}/undo").json()
+
+    assert answer == {
+        "put_back": 1,
+        "of": 2,
+        "said": "Took 1 of the 2 files back out. The others had left the set already.",
+    }
+    assert _items(client, set_id) == {}
+
+
+def test_a_clip_moment_put_back_as_the_cover_asks_for_its_still(
+    client: TestClient, shoot: Shoot
+) -> None:
+    asked: list[tuple[str, int]] = []
+
+    class _Stills:
+        async def wants_still(self, asset_id: str, at_ms: int) -> None:
+            asked.append((asset_id, at_ms))
+
+    sign_in(client, "admin")
+    set_id = make_set(client, "Pool shoot")
+    _items_write(client, set_id, [shoot.clip, shoot.first])
+    chosen = {"asset_id": shoot.clip, "at_ms": 4200}
+    assert client.put(f"/api/photo-sets/{set_id}/cover", json=chosen).is_success
+    assert client.put(f"/api/photo-sets/{set_id}/cover", json={"asset_id": shoot.first}).is_success
+    (newest,) = [one for one in _undoable(client, set_id) if one["kind"] == "edited"]
+    client.app.dependency_overrides[wiring.stills] = _Stills  # type: ignore[attr-defined]
+
+    answer = client.post(f"/api/photo-sets/changes/{newest['undo']['id']}/undo")
+
+    assert answer.json() == {"put_back": 1, "of": 1, "said": None}
+    assert client.get(f"/api/photo-sets/{set_id}").json()["cover_asset_id"] == shoot.clip
+    assert asked == [(shoot.clip, 4200)]
+
+
+def test_a_cover_chosen_over_an_uploaded_picture_offers_no_undo(client: TestClient) -> None:
+    """An uploaded picture is dropped once replaced, so there is nothing to put back."""
+    sign_in(client, "admin")
+    set_id = make_set(client, "Pool shoot")
+    sent = client.post(
+        f"/api/photo-sets/{set_id}/cover-picture",
+        files={"file": ("chosen.png", a_png(), "image/png")},
+    )
+    assert sent.status_code == 200, sent.text
+    offered = [one["undo"]["id"] for one in _undoable(client, set_id)]
+
+    assert client.put(f"/api/photo-sets/{set_id}/cover", json={"asset_id": None}).is_success
+
+    events = client.get(f"/api/photo-sets/{set_id}/history").json()
+    assert [one["undo"]["id"] for one in events if one["undo"] is not None] == offered
+    assert len([one for one in events if one["kind"] == "edited"]) == len(offered) + 1
+
+
+def _with_service(client: TestClient, act: Callable[[PhotoSetService], Awaitable[Any]]) -> Any:
+    """The service on its own connection, as a second press arriving at once would reach it."""
+    settings = client.app.state.settings  # type: ignore[attr-defined]
+
+    async def go() -> Any:
+        database = Database(db_path(client), readers=1)
+        await database.connect()
+        try:
+            return await act(
+                PhotoSetService(database, Repository(database, ContentStore(database, settings)))
+            )
+        finally:
+            await database.close()
+
+    return asyncio.run(go())
+
+
+def test_files_put_back_twice_at_once_are_put_back_once(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    set_id = make_set(client, "Pool shoot")
+    _items_write(client, set_id, shoot.pictures)
+    _items_write(client, set_id, shoot.pictures, remove=True)
+    (out,) = _undoable(client, set_id)
+    event_id = out["undo"]["id"]
+    assert client.post(f"/api/photo-sets/changes/{event_id}/undo").json()["put_back"] == 2
+
+    # Past the check that it stands, as the second of two presses is, and refused at its claim.
+    again = _with_service(client, lambda one: one._files_back(event_id, set_id, "unlinked"))
+
+    assert again is None
+    assert sorted(_items(client, set_id)) == sorted(shoot.pictures)
+
+
+def test_a_rename_taken_back_already_or_of_a_set_gone_since_is_not_taken_back(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    taken, gone = make_set(client, "Pool shoot"), make_set(client, "Beach shoot")
+    for set_id in (taken, gone):
+        assert client.put(f"/api/photo-sets/{set_id}", json={"name": "Dusk"}).is_success
+    (first,), (second,) = (
+        [one["undo"]["id"] for one in _undoable(client, set_id)] for set_id in (taken, gone)
+    )
+    assert client.post(f"/api/photo-sets/changes/{first}/undo").is_success
+    write(db_path(client), [("DELETE FROM photo_sets WHERE id = ?", (gone,))])
+
+    assert _with_service(client, lambda one: one.rename_back(first)) is None
+    assert _with_service(client, lambda one: one.rename_back(second)) is None
+    assert client.get(f"/api/photo-sets/{taken}").json()["name"] == "Pool shoot"

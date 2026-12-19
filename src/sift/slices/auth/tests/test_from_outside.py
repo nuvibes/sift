@@ -249,6 +249,23 @@ def test_a_session_taken_from_an_admin_away_lets_nobody_in_and_deletes_nothing(
     assert let.status_code == 204
 
 
+def test_an_admin_away_changes_their_own_preferences_without_the_password_again(
+    app: TestClient, admin: Person
+) -> None:
+    secret, _backup = turn_on(admin, ADMIN)
+    away = Person(app)
+    away.sign_in("kate", ADMIN, away=True, code=code_for(secret))
+    app.app.state.auth._clock = lambda: NOW + 3600  # type: ignore[attr-defined]
+    own = {"values": {"appearance.theme_accent": "gold"}}
+    assert away.ask("PUT", "/settings", away=True, body=own).status_code == 204
+    shown = away.ask("GET", "/settings", away=True).json()["sections"]
+    values = {one["key"]: one["value"] for section in shown for one in section["settings"]}
+    assert values["appearance.theme_accent"] == "gold"
+    guests = {"values": {"guests.can_save_to_device": True}}
+    asked = away.ask("PUT", "/settings", away=True, body=guests)
+    assert (asked.status_code, asked.headers.get("sift-asks")) == (403, "password")
+
+
 def test_an_admin_away_cannot_reach_the_computer(app: TestClient, admin: Person) -> None:
     secret, _backup = turn_on(admin, ADMIN)
     away = Person(app)
@@ -708,3 +725,36 @@ def test_the_session_says_when_its_password_was_given_again(app: TestClient, adm
     assert answer.headers["cache-control"] == "no-store"
 
     assert Person(app).ask("GET", "/auth/again").status_code == 401
+
+
+def test_a_session_signed_out_while_its_question_was_under_way_is_not_signed_in(
+    app: TestClient, admin: Person
+) -> None:
+    service = app.app.state.auth  # type: ignore[attr-defined]
+    resolve = service.resolve_session_state
+    asked: list[str] = []
+
+    async def signed_out_after_the_first_look(token: str) -> Any:
+        found = await resolve(token)
+        if not asked:
+            asked.append(token)
+            await service.logout(token)
+        return found
+
+    service.resolve_session_state = signed_out_after_the_first_look
+    answer = admin.ask("GET", "/auth/again")
+    assert answer.status_code == 401
+    assert asked == [admin.token]
+
+
+def test_a_guest_away_is_never_asked_for_the_password_again(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    """Giving the password again guards what an admin's taken session could do; a guest's
+    session, however long since its password, is judged by the route as it always is."""
+    guest = Person(app)
+    assert guest.sign_in("visitor", GUEST, away=True).status_code == 200
+    app.app.state.auth._clock = lambda: NOW + 3600  # type: ignore[attr-defined]
+    answer = guest.ask("POST", "/assets/delete", away=True, body={"asset_ids": ["x"]})
+    assert "sift-asks" not in answer.headers
+    assert answer.status_code != 403 or answer.json()["detail"] != "Enter your password to do this."

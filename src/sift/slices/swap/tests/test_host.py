@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from structlog.testing import capture_logs
 
 import sift.slices.swap.schema
 import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
 from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import handshake as swap_handshake
+from sift.slices.swap import host as swap_host
+from sift.slices.swap import live as swap_live
 from sift.slices.swap import lock, receipt, transfer
 from sift.slices.swap import session as swap
 from sift.slices.swap.frames import Conn
@@ -32,12 +35,14 @@ from sift.slices.swap.tests.test_session import (
     _host_rig,
     _Hosted,
     _Hoster,
+    _joined_by_hand,
     _needs_psk,
     _read_until,
     _sessions,
     _until,
 )
 from sift.slices.swap.transfer import CHUNK_SIZE
+from sift.testing.logs import uncached_log
 
 
 @pytest.mark.integration
@@ -1029,3 +1034,138 @@ async def test_a_swap_for_one_device_is_joined_by_that_device(tmp_path: Path) ->
         heard = await _join_as(rig, meant)
         assert heard[1]["session"] == rig.id and "sig" in heard[1]
         assert rig.live.joined is not None and rig.live.joined.peer.device == meant.id
+
+
+# --- connections that name nothing the session has ------------------------------------------------
+
+
+@pytest.mark.integration
+@_needs_psk
+@pytest.mark.parametrize("first", ["a chunk", "no known word", "another session's control"])
+async def test_a_connection_under_the_sessions_key_naming_nothing_it_has_is_dropped(
+    tmp_path: Path, first: str
+) -> None:
+    """Past the code a connection may carry chunks, so one that opens with a chunk, with a word
+    no Sift sends first, or with a control for another session, is closed unanswered, and the
+    session it reached goes on."""
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        await rig.join()
+        await rig.offer()
+        conn = await rig.dial()
+        if first == "a chunk":
+            await conn.send_chunk(0, 0, b"bytes nobody asked for")
+        elif first == "no known word":
+            await conn.send({"hi": 1})
+        else:
+            await conn.send({"control": "01HANOTHERSESSION00000001"})
+        await _dropped(conn)
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.live and row.state == "offered"
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_joining_locked_before_the_token_was_used_is_refused_once_it_speaks(
+    tmp_path: Path,
+) -> None:
+    """A connection that locked with the token's secret while it was still good, and only says
+    its opening once another has joined, is told the token is used and joins nothing."""
+    async with _host_rig(tmp_path) as rig:
+        early = await rig.dial_joining()
+        await rig.join()
+        await early.send(GuestJoining(_device(), rig.started.token.secret, {}).opening())
+        assert await early.read(WITHIN) == {"refused": "used"}
+        await _dropped(early)
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.state == "connected"
+        assert rig.live.joinings == 1
+
+
+class _Opened(Conn):
+    """A connection that takes chunks from its first frame, as no joining connection does."""
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, **_: Any):
+        super().__init__(reader, writer, small=False)
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_chunk_in_the_joining_exchange_is_refused_past_the_frame_layer_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The frame layer refuses a chunk before the code; should it ever let one through, the
+    joining exchange still drops the connection, the guess is counted and the token holds."""
+    monkeypatch.setattr(swap_host, "Conn", _Opened)
+    async with _host_rig(tmp_path) as rig:
+        conn = await rig.dial_joining()
+        await conn.send(GuestJoining(_device(), rig.started.token.secret, {}).opening())
+        answer = await conn.read(WITHIN)
+        assert isinstance(answer, dict) and "nonce" in answer
+        await conn.send_chunk(0, 0, b"a chunk for a reveal")
+        await _dropped(conn)
+        assert rig.live.joinings == 1 and rig.live.joined is None
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.state == "waiting"
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_guest_that_joins_and_never_dials_the_control_is_lost(tmp_path: Path) -> None:
+    async with _host_rig(tmp_path, hello_wait=1.0) as rig:
+        assert rig.hoster.target is not None
+        joined = await _joined_by_hand(rig.hoster.target, rig.started.token.secret)
+        assert joined.peer.session == rig.id
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.LOST)
+        assert rig.hoster.stopped == ["tunnel-host"]
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_chunk_on_the_control_connection_is_a_lie_and_the_session_is_lost(
+    tmp_path: Path,
+) -> None:
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        control = await rig.join()
+        await rig.offer()
+        await control.send_chunk(0, 0, b"a chunk where words go")
+        row = await rig.ended()
+        assert (row.state, row.end_reason) == ("failed", swap.LOST)
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_device_that_cannot_be_written_down_is_logged_and_the_swap_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uncached_log(monkeypatch, swap_live)
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+
+        async def broken(*_: Any) -> None:
+            raise RuntimeError("the library is read only")
+
+        monkeypatch.setattr(rig.sessions.store, "remember_partner", broken)
+        control = await rig.join()
+        with capture_logs() as written:
+            await rig.sessions.answer_code(rig.id, True)
+            await control.send({"matched": 1})
+            await _until(lambda: any(one["event"] == "swap.partner_not_kept" for one in written))
+        (line,) = [one for one in written if one["event"] == "swap.partner_not_kept"]
+        assert line["error"] == "RuntimeError"
+        assert await rig.sessions.store.partners() == []
+        row = await rig.sessions.row(rig.id)
+        assert row is not None and row.live
+
+
+@pytest.mark.integration
+@_needs_psk
+async def test_a_session_ended_before_both_said_the_code_matches_keeps_no_device(
+    tmp_path: Path,
+) -> None:
+    async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
+        await rig.join()
+        live = rig.live
+        await rig.sessions.end(rig.id)
+        await rig.ended()
+        await asyncio.wait_for(live._remember_when_matched("a device met by token"), 5)
+        assert await rig.sessions.store.partners() == []

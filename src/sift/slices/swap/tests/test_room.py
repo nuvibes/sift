@@ -165,3 +165,35 @@ async def test_take_these_is_refused_on_the_server_when_the_files_do_not_fit() -
 def test_the_refusal_names_the_drive_short_of_space() -> None:
     assert 'the folder "Received"' in no_room_words("Received")
     assert "until they land" in no_room_words(None)
+
+
+class _AtTheTop(_Library):
+    """A library whose chosen folder is its root itself."""
+
+    async def get_folder(self, folder_id: str) -> FolderRow | None:
+        return FolderRow(folder_id, "r", None, "", "")
+
+
+async def test_a_folder_at_the_top_of_its_library_is_weighed_on_the_library_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    weighed: list[Path] = []
+    real = transfer.room_for
+
+    def room_for(sizes: list[int], **where: Any) -> transfer.Room:
+        weighed.append(where["landed"])
+        return real(sizes, **where)
+
+    monkeypatch.setattr(transfer, "room_for", room_for)
+    root = tmp_path / "lib"
+    room = await _receiving(tmp_path, "top", _AtTheTop(root)).room_for([1])
+    assert room is not None and room.folder == "Received"
+    assert weighed == [root]
+
+
+async def test_an_answer_weighed_before_any_offer_arrived_is_refused() -> None:
+    waiting = _Answering(None)
+    waiting.offer = None  # type: ignore[assignment]
+    with pytest.raises(SwapRefused, match="no offer to answer"):
+        await _sessions_with(waiting).weigh_answer("s", Taken())
+    assert waiting.weighed == []

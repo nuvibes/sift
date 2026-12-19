@@ -23,7 +23,7 @@ import pytest
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ml import child as ml_child
-from sift.kernel.ml import runtime, session, worker
+from sift.kernel.ml import runtime, session, tuned, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, Runner
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
@@ -982,3 +982,175 @@ def test_automatic_where_the_runtime_cannot_say_what_it_offers_is_the_processor(
     # Nothing was kept, so a screen asking what is known starts nothing and learns nothing.
     assert question.known() is None
     assert ChildRunner(store, card, device="nvidia", feature="Probe")._settled() == "nvidia"
+
+
+CUDA_PROVIDER = "CUDAExecutionProvider"
+
+
+class _StandIn:
+    """A runner that doubles what it is given and spells text by its length."""
+
+    def __init__(self, *_a: Any, **_k: Any) -> None:
+        pass
+
+    def load(self, weight: Weight) -> runtime.Loaded:
+        return runtime.Loaded(
+            weight=weight, session=None, inputs=("X",), outputs=("Y",), device="cpu"
+        )
+
+    def run(self, handle: runtime.Loaded, blob: Any, outputs: Any = None) -> list[np.ndarray]:
+        return [np.asarray(blob) * 2]
+
+    def encode(self, weight: Weight, text: str) -> tuple[list[int], int]:
+        return [len(text)], 0
+
+
+def test_the_worker_reads_a_shared_frame_shares_its_answer_and_spells_text(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+
+    from sift.kernel.ml import shared, steps
+
+    monkeypatch.setattr(worker, "Runner", _StandIn)
+    weight = Weight(
+        id="probe.double", role="reader", family="probe", revision="1", url="", digest="",
+        size_bytes=0, archive_member=None, licence="MIT",
+    )  # fmt: skip
+    unwanted = shared.share(np.ones(2))
+    stdin = io.BytesIO()
+    send(
+        stdin,
+        {
+            "op": "hello",
+            "data_dir": str(settings.data_dir),
+            "cache_dir": str(settings.cache_dir),
+            "namespace": "probe",
+            "hardware": machine(),
+            "device": "cpu",
+            "feature": "Probe",
+        },
+    )
+    send(stdin, {"op": "let_go", "names": [unwanted.name], "claimed": False})
+    send(stdin, {"op": "load", "weight": weight})
+    values = np.arange(3, dtype=np.float32)
+    with shared.place(values) as block:
+        send(stdin, {"op": "run", "weight_id": weight.id, "blob": block, "share": True})
+        send(stdin, {"op": "encode", "weight": weight, "text": "four"})
+        stdin.seek(0)
+        stdout = io.BytesIO()
+        assert worker.serve(stdin, stdout, configure=lambda _hello: None) == 0
+    shared.empty_kept()
+    stdout.seek(0)
+    assert receive(stdout) == {"ok": True, "pid": os.getpid()}
+    assert receive(stdout) == {"inputs": ["X"], "outputs": ["Y"], "device": "cpu"}
+    ran = receive(stdout)
+    assert ran is not None
+    (out,) = steps.claim(list(ran["outputs"]), steps.let_go)
+    try:
+        np.testing.assert_array_equal(out.array, values * 2)
+    finally:
+        out.release()
+    assert receive(stdout) == {"ids": [4], "eos": 0}
+    assert receive(stdout) is None, "the word on the blocks is answered nothing"
+    assert shared.unclaimed() == []
+
+
+def test_a_word_to_a_child_that_has_ended_is_refused(store: WeightStore) -> None:
+    runner = ChildRunner(store, machine(), device="cpu", feature="Probe")
+    with pytest.raises(OSError, match="has ended"):
+        runner._tell({"op": "let_go", "names": [], "claimed": True})
+
+
+def test_automatic_on_a_machine_with_no_card_of_its_own_is_the_processor(
+    store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runtime offers a card's provider, but the probe found no card: no measurement is
+    consulted, the processor is the answer."""
+    from sift.kernel.ml import child as module
+
+    def never(*_a: Any) -> str:
+        raise AssertionError("asked what was measured for a card this machine does not have")
+
+    monkeypatch.setattr(module, "FELL_BACK", {})
+    monkeypatch.setattr(module, "DEVICES", DeviceQuestion(lambda _s: (CUDA_PROVIDER, CPU)))
+    monkeypatch.setattr(tuned, "automatic", never)
+    assert ChildRunner(store, machine(), device="auto", feature="Probe")._settled() == "cpu"
+
+
+def test_a_model_loaded_again_when_the_card_fails_is_loaded_once_on_the_processor(
+    store: WeightStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Automatic was measured quicker on the processor, so the first child ran there and ended
+    with its models; measured again, the card is chosen, and it fails loading the model back.
+    The processor's child is asked for that model once, not once for the list and once more."""
+    import io
+
+    from sift.kernel.ml import child as module
+
+    class ScriptedChild:
+        pid = 1
+        returncode = 0
+
+        def __init__(self, *frames: dict[str, Any]) -> None:
+            self.stdin = io.BytesIO()
+            self.stdout = io.BytesIO()
+            send(self.stdout, {"ok": True})
+            for frame in frames:
+                send(self.stdout, frame)
+            self.stdout.seek(0)
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+        def kill(self) -> None:
+            pass
+
+        def poll(self) -> int:
+            return 0
+
+    loaded = {"inputs": ["input"], "outputs": ["output"], "device": "x"}
+    last = ScriptedChild(loaded, {"outputs": []})
+    children = [
+        ScriptedChild(loaded),
+        ScriptedChild({"error": "out of memory", "kind": "device"}),
+        last,
+    ]
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: children.pop(0))
+    monkeypatch.setattr(module, "FELL_BACK", {})
+    monkeypatch.setattr(module, "DEVICES", DeviceQuestion(lambda _s: (CUDA_PROVIDER, CPU)))
+    measured: list[str | None] = ["cpu"]
+    monkeypatch.setattr(tuned, "automatic", lambda *_a: measured[0])
+    asked: list[tuple[str, str]] = []
+    original = module.send
+
+    def heard(pipe: Any, frame: dict[str, Any]) -> None:
+        asked.append((str(frame.get("op")), str(frame.get("device", ""))))
+        original(pipe, frame)
+
+    monkeypatch.setattr(module, "send", heard)
+    card = HardwareReport(
+        cpu_count=4, total_ram_bytes=None, worker_concurrency=3, cuda=True, rocm=False,
+        transcode_encoders=(), warnings=(),
+    )  # fmt: skip
+    runner = ChildRunner(store, card, device="auto", feature="Probe")
+    weight = Weight(
+        id="x", role="reader", family="probe", revision="1", url="", digest="", size_bytes=0,
+        archive_member=None, licence="MIT",
+    )  # fmt: skip
+
+    handle = runner.load(weight)
+    assert runner.runs_on == "cpu"
+    with pytest.raises(ml_child.ChildStopped):
+        runner.run(handle, np.ones((1, 2), dtype=np.float32))
+    measured[0] = None
+
+    assert runner.run(handle, np.ones((1, 2), dtype=np.float32)) == []
+    assert runner.runs_on == "cpu"
+    assert asked[-5:] == [
+        ("hello", "nvidia"),
+        ("load", ""),
+        ("hello", "cpu"),
+        ("load", ""),
+        ("run", ""),
+    ]

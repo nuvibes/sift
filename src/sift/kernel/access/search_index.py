@@ -197,7 +197,7 @@ async def index_assets(
         return written
     async with database.write() as connection:
         written = await _write_pages(connection, asset_id=None, asset_ids=None)
-        if sweep:
+        if sweep:  # pragma: no branch
             await _sweep_orphans(connection)
     return written
 

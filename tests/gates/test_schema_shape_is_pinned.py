@@ -44,6 +44,7 @@ import pytest
 
 import sift.main  # noqa: F401 (imported so every component registers itself)
 from sift.kernel.db import Database, library_database, registered_components
+from sift.kernel.version import app_version
 
 pytestmark = pytest.mark.gate
 
@@ -56,6 +57,11 @@ _FTS5_SHADOWS = ("data", "idx", "content", "docsize", "config")
 #: new library has none of them, so they and the storage their module makes beside them are left
 #: out of the comparison rather than pinned.
 MADE_ON_FIRST_USE = ("semantic_frames", "semantic_files")
+
+#: Columns a new library fills with the release it was made by. The pin holds the word below in
+#: their place, so a release does not change the pin; any other value there still disagrees.
+RUNNING_RELEASE_HELD_IN = (("version_booted", "version"),)
+RUNNING_RELEASE = "the running release"
 
 #: A table constraint begins with one of these words; anything else in the list is a column.
 _CONSTRAINT_WORDS = frozenset({"constraint", "primary", "unique", "check", "foreign"})
@@ -219,9 +225,14 @@ async def _new_library(tmp_path: Path) -> dict[str, Any]:
         await database.close()
     connection = sqlite3.connect(f"{target.absolute().as_uri()}?mode=ro", uri=True)
     try:
-        return {"versions": _versions(connection), **describe(connection)}
+        shape = {"versions": _versions(connection), **describe(connection)}
     finally:
         connection.close()
+    for table, column in RUNNING_RELEASE_HELD_IN:
+        for row in shape["rows"].get(table, []):
+            if row.get(column) == app_version():
+                row[column] = RUNNING_RELEASE
+    return shape
 
 
 def _pinned() -> dict[str, Any]:

@@ -961,7 +961,7 @@ def owing(
         .replace("<<OBJECT>>", obj)
         .replace("<<ROW>>", row)
     )
-    if narrowing is None:
+    if narrowing is None:  # pragma: no cover (widening and narrowing are given together)
         return [later, *owed]
     taken = (
         vt._CLEAR_PENDING,

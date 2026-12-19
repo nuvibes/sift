@@ -8,6 +8,7 @@ from __future__ import annotations
 import ctypes
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -346,8 +347,153 @@ def test_a_linux_drive_s_seek_penalty_is_what_its_block_device_says(  # type: ig
     assert mounts.seek_penalty_of(mounts.Storage(key="/media/library", remote=True)) is None
 
 
+class _Recorded:
+    """One kernel32 function, called through, with each call's arguments and answer kept. Its
+    return type, set as the product sets it, goes to the real function."""
+
+    real: Any
+    kept: list[tuple[tuple[Any, ...], Any]]
+
+    def __init__(self, real: Any, kept: list[tuple[tuple[Any, ...], Any]]) -> None:
+        self.__dict__.update(real=real, kept=kept)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        setattr(self.real, name, value)
+
+    def __call__(self, *args: Any) -> Any:
+        answer = self.real(*args)
+        self.kept.append((args, answer))
+        return answer
+
+
+class _Watched:
+    """The real kernel32, with the device's open and its query kept for the test to read."""
+
+    def __init__(self, real: Any) -> None:
+        self.opened: list[tuple[tuple[Any, ...], Any]] = []
+        self.queried: list[tuple[tuple[Any, ...], Any]] = []
+        self.real = real
+        self.CreateFileW = _Recorded(real.CreateFileW, self.opened)
+        self.DeviceIoControl = _Recorded(real.DeviceIoControl, self.queried)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.real, name)
+
+
 @pytest.mark.skipif(os.name != "nt", reason="the Windows query")
-def test_windows_answers_for_the_system_drive_without_an_admin() -> None:
-    """Asked with no access rights, so a person's own account gets an answer, not a refusal."""
+def test_windows_opens_the_system_drive_without_an_admin_and_answers_what_it_was_told(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Asked with no access rights, so a person's own account opens the disk, not a refusal. A
+    disk that answers is told apart; a virtual disk that won't say reads as unknown."""
+    from ctypes import wintypes
+
+    real = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
+    watched = _Watched(real)
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: watched)
     drive = os.environ.get("SYSTEMDRIVE", "C:") + "\\"
-    assert mounts.seek_penalty_of(mounts.Storage(key=drive, remote=False)) in (True, False)
+
+    said = mounts.seek_penalty_of(mounts.Storage(key=drive, remote=False))
+
+    ((args, handle),) = watched.opened
+    assert args[0] == "\\\\.\\" + drive.rstrip("\\") and args[1] == 0, "no access rights asked"
+    assert handle not in (None, wintypes.HANDLE(-1).value), "the disk was opened, not refused"
+    ((query, ok),) = watched.queried
+    returned = query[6]._obj.value
+    if ok and returned >= 9:
+        assert said is bool(query[4]._obj[2] & 0xFF)
+    else:
+        assert said is None
+
+
+class _Open:
+    """`CreateFileW`, which takes a return type like the real one."""
+
+    def __init__(self, opens: bool) -> None:
+        self.opens = opens
+        self.devices: list[str] = []
+        self.restype: object = None
+
+    def __call__(self, device: str, *_args: object) -> int | None:
+        self.devices.append(device)
+        return 0x44 if self.opens else None
+
+
+class _Disk:
+    """A kernel32 stand-in for one disk: whether it opens, what its query answers."""
+
+    def __init__(self, *, opens: bool = True, ok: bool = True, size: int = 12, byte: int = 0):
+        self.ok, self.size, self.byte = ok, size, byte
+        self.CreateFileW = _Open(opens)
+        self.devices = self.CreateFileW.devices
+        self.closed = 0
+
+    def DeviceIoControl(self, *args: Any) -> int:
+        args[4]._obj[2] = self.byte
+        args[6]._obj.value = self.size
+        return int(self.ok)
+
+    def CloseHandle(self, _handle: object) -> int:
+        self.closed += 1
+        return 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows query")
+@pytest.mark.parametrize(
+    ("disk", "said"),
+    [
+        (_Disk(byte=1), True),
+        (_Disk(byte=0), False),
+        (_Disk(byte=0x100), False),
+        (_Disk(ok=False, byte=1), None),
+        (_Disk(size=8, byte=1), None),
+    ],
+    ids=["spins", "solid state", "only the answer byte", "query refused", "answer too short"],
+)
+def test_windows_reads_the_one_byte_that_answers_and_unknown_where_the_disk_wont_say(
+    monkeypatch: pytest.MonkeyPatch, disk: _Disk, said: bool | None
+) -> None:
+    """A spinning disk pays for each seek; a disk whose query fails or answers short is unknown,
+    which reads as no penalty. The device is closed whatever it said."""
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: disk)
+
+    assert mounts.seek_penalty_of(mounts.Storage(key="D:\\", remote=False)) is said
+    assert disk.devices == ["\\\\.\\D:"], "a drive letter is opened as its device"
+    assert disk.closed == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows query")
+def test_windows_a_disk_that_refuses_the_open_is_unknown_and_nothing_is_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    disk = _Disk(opens=False, byte=1)
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: disk)
+
+    assert mounts.seek_penalty_of(mounts.Storage(key="E:\\", remote=False)) is None
+    assert disk.closed == 0
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows query")
+def test_windows_a_volume_named_by_its_guid_is_opened_as_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A volume mounted in a folder has no letter: its own name is the device, as given."""
+    disk = _Disk(byte=1)
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: disk)
+    volume = "\\\\?\\Volume{00000000-0000-0000-0000-000000000001}"
+
+    assert mounts.seek_penalty_of(mounts.Storage(key=volume + "\\", remote=False)) is True
+    assert disk.devices == [volume]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the Windows query")
+@pytest.mark.parametrize("error", [OSError, AttributeError, ValueError, ctypes.ArgumentError])
+def test_windows_a_system_that_cannot_be_asked_is_unknown_not_an_error(
+    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> object:
+        raise error("no kernel32 here")
+
+    monkeypatch.setattr(ctypes, "WinDLL", refuse)
+
+    assert mounts.seek_penalty_of(mounts.Storage(key="C:\\", remote=False)) is None

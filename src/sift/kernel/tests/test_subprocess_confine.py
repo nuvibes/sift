@@ -124,6 +124,19 @@ def test_sifts_own_reader_is_planned_confined_when_asked() -> None:
     assert other.processes is None and other.proof == ()
 
 
+@pytest.mark.parametrize("tool", sorted(policy.LIBWEBP))
+def test_a_libwebp_reader_is_planned_confined_alone_with_only_the_outputs_asked(tool: str) -> None:
+    """A libwebp tool reads a file from outside: confined unasked, one process, proven by its
+    version, and its arguments never read as outputs the way ffmpeg's are."""
+    argv = [f"C:\\tools\\{tool}.exe", "-dump", "a.webp"]
+    planned = policy.plan(argv)
+    assert planned.confined and planned.processes == 1 and planned.argv == argv
+    assert planned.writes == () and planned.proof == (argv[0], "-version")
+    asked = policy.plan(argv, writes=[Path("frame.png")])
+    assert asked.writes == (Path("frame.png"),)
+    assert not policy.plan(argv, confined=False).confined
+
+
 def test_the_picture_reader_runs_isolated() -> None:
     argv = heif.decode_args(Path("a.heic"), Path("b.jpg"))
     assert argv[1:4] == ["-I", "-B", "-c"]
@@ -524,9 +537,14 @@ def test_said_once_is_said_once(fresh: confine._State) -> None:
 
 
 @pytest.fixture
-def modify_only(tmp_path: Path) -> Iterator[Path]:
+def modify_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A folder made the ordinary way (not `mkdtemp`, which grants Full control) whose rights
-    are Modify alone, as a new folder on another drive gives, and which every user may read."""
+    are Modify alone, as a new folder on another drive gives, and which every user may read.
+
+    An account that may relabel anything (an elevated administrator, as on a hosted test machine)
+    labels such a folder all the same, and no right of the folder's can take that away. There,
+    labels are refused in it as they are for an ordinary account, except in a staging folder,
+    whose rights are its own."""
     import os
 
     folder = tmp_path / "ordinary"
@@ -544,6 +562,19 @@ def modify_only(tmp_path: Path) -> Iterator[Path]:
         timeout=60,
     )
     assert granted.returncode == 0, granted.stdout
+    probe = folder / "probe"
+    probe.touch()
+    labels_anything = confine.set_label(probe, confine.LOW_LABEL)
+    probe.unlink()
+    if labels_anything:
+        real = confine.set_label
+
+        def as_for_an_ordinary_account(path: Path, sddl: str) -> bool:
+            inside = path.is_relative_to(folder)
+            staged = any(part.startswith(confine.STAGE_PREFIX) for part in path.parts)
+            return False if inside and not staged else real(path, sddl)
+
+        monkeypatch.setattr(confine, "set_label", as_for_an_ordinary_account)
     yield folder
 
 

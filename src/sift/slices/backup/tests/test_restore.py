@@ -167,6 +167,10 @@ async def test_an_export_taken_while_jobs_are_writing_restores_completely(
     a pair is ever split is.
     """
 
+    # The export starts once a pair has landed, so it is taken with writes already in, and the
+    # rest still coming; a slow machine could otherwise start it before the first one.
+    landed = asyncio.Event()
+
     async def writer(start: int, count: int) -> None:
         for n in range(start, start + count):
             asset_id = f"asset-{n:04d}"
@@ -181,6 +185,7 @@ async def test_an_export_taken_while_jobs_are_writing_restores_completely(
                     "first_seen_at, last_seen_at) VALUES (?, ?, '01R', ?, ?, 1, 1)",
                     (f"loc-{n:04d}", asset_id, f"{n}.mp4", f"{n}.mp4"),
                 )
+            landed.set()
             await asyncio.sleep(0)
 
     await prepared_db.execute(
@@ -189,7 +194,7 @@ async def test_an_export_taken_while_jobs_are_writing_restores_completely(
 
     exported = tmp_path / "taken-under-load.sqlite3"
     writers = [asyncio.create_task(writer(base, 60)) for base in (0, 1000, 2000)]
-    await asyncio.sleep(0)
+    await asyncio.wait_for(landed.wait(), 30)
     await backup.export_to(exported)
     await asyncio.gather(*writers)
 

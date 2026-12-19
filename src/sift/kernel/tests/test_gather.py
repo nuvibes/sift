@@ -210,3 +210,101 @@ async def test_on_the_processor_every_picture_is_its_own_run() -> None:
 
     assert [await task for task in tasks] == [["pp", "qq"], ["rr"]]
     assert sorted(map(tuple, model.runs)) == [("first",), ("p",), ("q",), ("r",)]
+
+
+async def test_a_file_stopped_while_its_run_is_under_way_is_answered_nothing() -> None:
+    model = Model(hold_first=True)
+    gatherer = Gatherer(model.run, lambda: model.size)
+    alone = asyncio.create_task(gatherer.ask(["first"]))
+    await asyncio.to_thread(model.started.wait, 10)
+    alone.cancel()
+    await asyncio.sleep(0)
+    model.release.set()
+    assert gatherer._draining is not None
+    await gatherer._draining
+
+    assert alone.cancelled()
+    assert model.runs == [["first"]], "the run under way finished, unread"
+    assert await gatherer.ask(["next"]) == ["nextnext"]
+
+
+async def test_a_file_stopped_while_its_run_fails_is_left_alone() -> None:
+    model = Model(hold_first=True)
+    gatherer = Gatherer(model.run, lambda: model.size)
+    alone = asyncio.create_task(gatherer.ask(["lost"]))
+    await asyncio.to_thread(model.started.wait, 10)
+    alone.cancel()
+    await asyncio.sleep(0)
+    model.release.set()
+    assert gatherer._draining is not None
+    await gatherer._draining
+
+    assert alone.cancelled()
+    assert await gatherer.ask(["after"]) == ["afterafter"]
+
+
+async def test_a_file_stopped_while_its_group_is_read_takes_no_answer_from_it() -> None:
+    model = Model(hold_first=True)
+    gatherer = Gatherer(model.run, lambda: model.size)
+    stopped = asyncio.create_task(gatherer.ask(["a"]))
+    kept = asyncio.create_task(gatherer.ask(["b"]))
+    await asyncio.to_thread(model.started.wait, 10)
+    stopped.cancel()
+    await asyncio.sleep(0)
+    model.release.set()
+
+    assert await kept == ["bb"]
+    assert stopped.cancelled()
+    assert model.runs == [["a", "b"]], "one run for both, its first answer dropped"
+
+
+class HeldApart(Model):
+    """Holds the first file read on its own, after its group failed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.apart = threading.Event()
+        self.reading_apart = threading.Event()
+
+    def run(self, pictures: list[Any]) -> list[Any]:
+        if len(self.runs) == 1:
+            self.reading_apart.set()
+            self.apart.wait(10)
+        return super().run(pictures)
+
+
+async def test_a_file_stopped_while_its_failed_group_is_read_apart_is_not_read() -> None:
+    model = HeldApart()
+    gatherer = Gatherer(model.run, lambda: model.size)
+    kept = asyncio.create_task(gatherer.ask(["p"]))
+    stopped = asyncio.create_task(gatherer.ask(["bad"]))
+    await asyncio.to_thread(model.reading_apart.wait, 10)
+    stopped.cancel()
+    await asyncio.sleep(0)
+    model.apart.set()
+
+    assert await kept == ["pp"]
+    assert gatherer._draining is not None
+    await gatherer._draining
+    assert stopped.cancelled()
+    assert model.runs == [["p", "bad"], ["p"]], "the stopped file was not read on its own"
+
+
+async def test_a_queue_stopped_from_outside_fails_every_file_still_waiting() -> None:
+    model = Model(hold_first=True)
+    gatherer = Gatherer(model.run, lambda: model.size)
+    first = await _busy(model, gatherer)
+    waiting = asyncio.create_task(gatherer.ask(["w"]))
+    await asyncio.sleep(0)
+    draining = gatherer._draining
+    assert draining is not None
+    draining.cancel()
+    try:
+        for task in (first, waiting):
+            with pytest.raises(DeviceUnavailable, match="queue stopped"):
+                await task
+        assert draining.cancelled()
+        assert not gatherer._queue
+    finally:
+        model.release.set()
+    assert await gatherer.ask(["x"]) == ["xx"], "the next ask starts the queue again"

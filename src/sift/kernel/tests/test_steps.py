@@ -508,3 +508,55 @@ def test_the_pool_is_at_normal_priority_only_while_no_request_is_answered(
         second.end()
     answering[0] = 0
     assert settles_at(subprocess.NORMAL_PRIORITY_CLASS)
+
+
+def test_a_step_run_here_fails_as_it_would_in_a_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(steps, "_FUNCTIONS", {})
+    with pytest.raises(StepFailed, match="not this one") as refused:
+        steps.run_here(REFUSES, None, {})
+    assert refused.value.kind == "ValueError"
+    with pytest.raises(StepFailed) as nonsense:
+        steps.run_here(Step(PROBE, "answers_nonsense"), None, {})
+    assert nonsense.value.kind == "TypeError"
+    with pytest.raises(StepFailed, match="not a function") as absent:
+        steps.run_here(Step(PROBE, "not_a_function"), None, {})
+    assert absent.value.kind == "TypeError"
+    assert steps.run_here(WHERE, None, {})["pid"] == os.getpid()
+
+
+def test_a_step_run_here_reads_a_picture_named_by_its_file(tmp_path: Path) -> None:
+    still = tmp_path / "still.raw"
+    still.write_text("pixels")
+    assert steps.run_here(WHERE, picture_file(still), {})["seen"] == "pixels"
+
+
+def test_arrays_in_a_list_are_mapped_for_the_step_and_copied_out_with_its_answer() -> None:
+    from sift.kernel.ml import shared
+
+    values = np.arange(4, dtype=np.float32)
+    with shared.place(values) as block:
+        asked = {"step": WHERE.name, "picture": None, "params": {"many": (block.described, 5)}}
+        answer = steps.perform(asked, None)
+    shared.empty_kept()
+    many = answer["answer"]["params"]["many"]
+    assert isinstance(many, list) and many[1] == 5
+    np.testing.assert_array_equal(many[0], values)
+    assert many[0].flags.writeable, "a copy of its own, not the read-only view of the block"
+
+
+def test_the_steps_worker_takes_a_word_on_its_blocks_without_answering() -> None:
+    from sift.kernel.ml import shared
+
+    unwanted = shared.share(np.ones(3))
+    asked = io.BytesIO()
+    send(asked, {"op": "hello"})
+    send(asked, {"op": "let_go", "names": [unwanted.name], "claimed": False})
+    send(asked, {"op": "step", "step": WHERE.name, "picture": None, "params": {}})
+    asked.seek(0)
+    answers = io.BytesIO()
+    assert worker.serve_steps(asked, answers, configure=lambda hello: None) == 0
+    answers.seek(0)
+    assert receive(answers) == {"ok": True, "pid": os.getpid()}
+    assert receive(answers)["answer"]["pid"] == os.getpid()  # type: ignore[index]
+    assert receive(answers) is None
+    assert unwanted.name not in shared.unclaimed()

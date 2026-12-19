@@ -48,10 +48,17 @@ def test_the_linux_answer_is_read_as_name_and_id() -> None:
     assert ports.parse_ss(line) == ("wireproxy", 4242)
 
 
-async def test_the_process_behind_a_port_is_this_one_when_this_one_is_listening() -> None:
+async def test_the_process_behind_a_port_is_this_one_when_this_one_is_listening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The known positive: the operating system's own tool, asked about a port this process holds,
     names this process. A lookup that silently answered nobody would read exactly like a free
-    port, so the real path is proved here and not only its reader."""
+    port, so the real path is proved here and not only its reader.
+
+    What is proved is the answer, not its speed: a fresh machine running the suite on every core
+    can take longer than Sift's own limit to start PowerShell and its process query, so the
+    lookup is given minutes here. A lookup that runs out of time still answers nobody."""
+    monkeypatch.setattr(ports, "_LOOKUP_TIMEOUT", 120.0)
 
     async def handle(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         writer.close()
@@ -117,6 +124,30 @@ async def test_the_linux_lookup_asks_ss_and_names_the_process(
     )
     # Filtered to the port in the query rather than listing every socket and filtering after.
     assert asked == [["ss", "-Hltnp", "sport = :47101"]]
+
+
+async def test_the_windows_lookup_asks_powershell_about_that_port_and_reads_its_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Windows arm with the system's answer stood in: the query names the one port, runs with
+    no profile and no prompt, within the lookup's limit, and its line is the holder."""
+    asked: list[tuple[list[str], object]] = []
+
+    async def answer(argv: list[str], **kwargs: object) -> _Answer:
+        asked.append((argv, kwargs.get("time_limit")))
+        return _Answer(b"\r\n4242\twireproxy.exe\twireproxy.exe -s\r\n")
+
+    monkeypatch.setattr(ports, "_ON_WINDOWS", True)
+    monkeypatch.setattr(ports, "run", answer)
+
+    holder = await ports.holder_of(47101)
+
+    assert holder == ports.PortHolder(
+        pid=4242, name="wireproxy.exe", command_line="wireproxy.exe -s"
+    )
+    ((argv, limit),) = asked
+    assert argv[:4] == ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]
+    assert "-LocalPort 47101 " in argv[4] and limit == ports._LOOKUP_TIMEOUT
 
 
 async def test_a_linux_port_nothing_is_listening_on_is_nobody(

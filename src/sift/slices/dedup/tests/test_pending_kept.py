@@ -12,7 +12,8 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.dedup import schema
+from sift.slices.dedup import changes, schema
+from sift.slices.dedup.changes import PairChanges
 from sift.slices.dedup.service import _PENDING_HELD, DedupService
 from sift.slices.dedup.tests.conftest import Library
 from sift.slices.dedup.tests.test_dedup import _NEAR, _PHASH, dials, set_fingerprint
@@ -149,3 +150,41 @@ async def _admin(db: Database) -> Any:
     from sift.testing.fixtures import create_user
 
     return await create_user(db, Role.ADMIN)
+
+
+async def test_a_pair_trigger_gone_is_put_back_at_boot(
+    temp_db: Database, service: DedupService
+) -> None:
+    """A change no trigger wrote is one a kept grouping would never replay, so every grouping kept
+    groups again."""
+    lists = PairChanges(temp_db)
+    await temp_db.execute("DROP TRIGGER dedup_pair_added")
+    before = await lists.mark()
+    await _pairs(temp_db, 2)
+    assert await lists.mark() == before, "nothing was written down"
+
+    async with temp_db.write() as connection:
+        await schema.keep_the_pair_changes(connection)
+    await _pairs(temp_db, 1)
+
+    assert await lists.mark() > before
+    names = await temp_db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'dedup_pair_added'"
+    )
+    assert len(names) == 1
+
+
+async def test_a_grouping_kept_from_before_the_list_reaches_or_past_its_limit_groups_again(
+    temp_db: Database, service: DedupService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lists = PairChanges(temp_db)
+    old = await lists.mark()
+    await _pairs(temp_db, 1)
+    await lists.let_go(await lists.mark())
+    assert await lists.changed(dials(), old) is None, "the list no longer reaches back to it"
+
+    kept = await lists.mark()
+    assert await lists.changed(dials(), kept) == {}
+    monkeypatch.setattr(changes, "CHANGES_LIMIT", 1)
+    await _pairs(temp_db, 2)
+    assert await lists.changed(dials(), kept) is None, "more changes than are worth replaying"

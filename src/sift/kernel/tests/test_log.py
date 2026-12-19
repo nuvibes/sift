@@ -983,6 +983,35 @@ def test_refusals_at_the_door_are_counted_not_written_one_by_one(
     assert capsys.readouterr().out.count("security.door.too_fast") == 1
 
 
+def test_a_closed_door_window_is_said_by_the_next_line_of_any_kind_once_a_second_at_most(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refusals that stop arriving still have their count said: any line written after the window
+    closes says it, and the tally is looked at no more than once a second."""
+    log_module._security_log = None
+    monkeypatch.setattr(log_module, "_door_seen", {})
+    monkeypatch.setattr(log_module, "_door_checked", [0.0])
+    now = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    configure_logging()
+    for _ in range(5):
+        log_module.security_event("door.too_fast", caller="c1")
+    capsys.readouterr()
+    logger = log_module.get_logger("sift.test")
+
+    now[0] += log_module.DOOR_EVERY_SECONDS
+    log_module._door_checked[0] = now[0] - 0.5
+    logger.info("an.ordinary_line")
+    assert capsys.readouterr().out.count("security.door.too_fast") == 0, "looked again within 1 s"
+
+    now[0] += 0.5
+    logger.info("an.ordinary_line")
+    written = capsys.readouterr().out
+    assert written.count("security.door.too_fast") == 1
+    assert '"repeated": 4' in written or "repeated=4" in written
+    assert log_module._door_checked[0] == now[0]
+
+
 def test_the_door_tally_stays_small_however_many_callers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

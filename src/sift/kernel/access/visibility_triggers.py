@@ -491,15 +491,15 @@ def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) 
         made.append((name, _trigger(name, event, table, body)))
     name = "vis_" + table + "_update"
     reached = members.format(user="NEW.user_id", object="NEW." + column)
-    if halves.version_13:
-        made.append((name, _trigger(name, "UPDATE OF hidden", table, halves.whole(reached))))
+    if not halves.version_13:  # pragma: no cover (a build before 13 skips this table above)
+        read = ("hidden", "user_id", column)
+        was = members.format(user="OLD.user_id", object="OLD." + column)
+        body = halves.whole(was + " UNION ALL " + reached)
+        made.append(
+            (name, _trigger(name, "UPDATE OF " + ", ".join(read), table, body, when=_changed(read)))
+        )
         return made
-    read = ("hidden", "user_id", column)
-    was = members.format(user="OLD.user_id", object="OLD." + column)
-    body = halves.whole(was + " UNION ALL " + reached)
-    made.append(
-        (name, _trigger(name, "UPDATE OF " + ", ".join(read), table, body, when=_changed(read)))
-    )
+    made.append((name, _trigger(name, "UPDATE OF hidden", table, halves.whole(reached))))
     return made
 
 

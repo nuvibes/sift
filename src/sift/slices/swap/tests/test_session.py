@@ -1912,3 +1912,13 @@ async def _guest_rig(
         if proxy.server is not None:
             proxy.server.close()
         await database.close()
+
+
+@pytest.mark.unit
+async def test_the_devices_of_no_sessions_are_none_and_read_nothing() -> None:
+    async def unread(*_: Any) -> list[Any]:
+        raise AssertionError("nothing to read")
+
+    store = SessionStore(SimpleNamespace(fetch_all=unread))  # type: ignore[arg-type]
+    assert await store.peers_of([]) == {}
+    assert await store.peers_of(iter(())) == {}

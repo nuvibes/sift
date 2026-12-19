@@ -862,3 +862,24 @@ async def test_a_file_whose_frames_go_on_in_the_next_batch_is_one_file(
 
     assert await _keys(temp_db) == (["clip", "clip", "clip"], ["clip"])
     assert await _files_held(temp_db) == 1
+
+
+async def test_clearing_a_set_takes_its_pooled_rows_that_no_file_key_names(
+    temp_db: Database, store: VectorStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file whose frames pooled to nothing leaves a pooled row with no file key; the clear finds
+    those by a read and removes them a batch a write, the other set's untouched."""
+    from sift.slices.semantic import store as store_module
+
+    await store.put("kept", [(0, unit(1.0))], revision=REVISION)
+    await store.put("old", [(0, unit(1.0))], revision="older-model")
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT INTO semantic_pooled (asset_id, revision, pooled) VALUES (?, ?, ?)",
+            [("stray1", "older-model", b"\x00"), ("stray2", "older-model", b"\x00")],
+        )
+    monkeypatch.setattr(store_module, "CLEAR_SET_BATCH", 1)
+
+    assert await store.clear_revision("older-model") == 1
+
+    assert await _pooled_rows(temp_db) == [("kept", REVISION)]

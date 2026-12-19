@@ -265,3 +265,100 @@ def test_a_non_hex_mine_is_measured_one_at_a_time() -> None:
     )
 
     assert held.near("a") == {"b": 0.0}
+
+
+async def test_the_viewers_files_are_read_a_batch_at_a_time_until_the_page_is_full(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _library(random.Random(10))
+    await _add(database, files)
+    guest = await create_user(database, Role.GUEST)
+    ids = [one for one, *_ in files[:7]]
+    async with database.write() as connection:
+        await connection.executemany(
+            "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+            [(guest.id, one) for one in ids if one != ids[3]],
+        )
+    monkeypatch.setattr(prints, "SEEN_BATCH", 2)
+    ranked = [(one, 0.1 * at) for at, one in enumerate(ids[1:], 1)]
+    asked: list[int] = []
+    fetch_all = database.fetch_all
+
+    async def counted(*args: Any, **options: Any) -> Any:
+        asked.append(1)
+        return await fetch_all(*args, **options)
+
+    monkeypatch.setattr(database, "fetch_all", counted)
+
+    found = await prints.seen_among(database, {"viewer": guest.id, "open": 0}, ids[0], ranked, 3)
+
+    # The hidden fourth is passed over, and the last batch is never read.
+    assert found == (ranked[0], ranked[1], ranked[3])
+    assert len(asked) == 2
+
+
+def test_a_file_with_neither_hash_is_given_no_slot() -> None:
+    held = kept_prints._built(0, [b"a"], [("00ff", None)])
+
+    held.change("b", None, None)
+
+    assert held.slot("b") is None and held.added == {}
+
+
+def test_an_odd_hash_with_no_regular_one_of_its_length_is_measured_against_the_odd_ones() -> None:
+    from sift.kernel.content import perceptual
+
+    held = kept_prints._built(0, [b"a", b"b"], [("0x7f", None), ("0x7e", None)])
+
+    assert held.near("a") == {"b": perceptual.apart("0x7f", "0x7e")}
+
+
+def test_a_change_read_twice_or_before_the_mark_is_applied_once() -> None:
+    held = kept_prints._built(5, [b"a"], [("00ff", None)])
+    changed = {"asset_id": "a", "phash": "0f0f", "videohash": None}
+    rows: list[Any] = [
+        {**changed, "mark": 6},
+        {**changed, "mark": 6, "phash": "ffff"},
+        {**changed, "mark": 4, "phash": "f0f0"},
+    ]
+
+    kept_prints._apply(held, rows)
+
+    slot = held.slot("a")
+    assert slot is not None and held.value(slot, "phash") == "0f0f" and held.mark == 6
+
+
+async def test_nothing_to_wait_for_while_no_read_is_under_way() -> None:
+    kept = kept_prints.KeptPrints(Allowance())
+
+    await kept.read_through()
+
+    assert kept._held is None and kept._loading is None
+
+
+async def test_an_ask_that_outlives_its_copy_answers_nothing(database: Database) -> None:
+    files = _library(random.Random(11))
+    await _add(database, files)
+    kept = await _held(database)
+    held = kept._held
+    assert held is not None
+
+    kept.reset()
+
+    assert kept._near(held, (), files[0][0]) is None
+
+
+async def test_a_read_that_fails_leaves_the_indexes_answering(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _add(database, _library(random.Random(12)))
+
+    async def broken(self: prints.PrintsTable) -> bool:
+        raise RuntimeError("disk I/O error")
+
+    monkeypatch.setattr(prints.PrintsTable, "triggers_present", broken)
+    kept = await _held(database)
+
+    assert kept._held is None and kept._refused
+    assert await kept.near(database, "nobody") is None
+    assert kept._loading is None

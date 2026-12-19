@@ -209,7 +209,9 @@ class KeptStore(TracksStore):
         return found
 
     async def refusals_by_pile(self, pile_ids: Sequence[str]) -> dict[tuple[str, str], int]:
-        """`refusals_in_piles` for these groups in one go, keyed `(pile, person)`."""
+        """How many of each group's unnamed faces have been refused as each person, keyed
+        `(pile, person)`; a pair with none is absent. A refusal is kept per face, so it still
+        says so after the group is rebuilt under a new id."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}
@@ -217,7 +219,7 @@ class KeptStore(TracksStore):
         return {(str(row["pile_id"]), str(row["person_id"])): int(row["refused"]) for row in rows}
 
     async def unnamed_files_of_piles(self, pile_ids: Sequence[str]) -> dict[str, list[str]]:
-        """`unnamed_files_of_pile` for several groups in one read; a group with none is absent."""
+        """The files each group's unnamed faces are in, in one read; a group with none is absent."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}

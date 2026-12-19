@@ -1511,3 +1511,24 @@ async def test_the_rows_put_off_are_read_with_the_words_each_was_put_off_with(
 
     assert await job_queue.put_off() == {"scan": [said], "backup_run": [""]}
     assert await job_queue.put_off(most=1) in ({"scan": [said]}, {"backup_run": [""]})
+
+
+async def test_the_live_rows_for_some_files_say_which_are_of_the_asking_run(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe")
+    noop_handler("step")
+    top = await job_queue.enqueue("probe", {"run": 1})
+    await job_queue.enqueue("step", {"asset_id": "x", "n": 1}, parent_id=top)
+    await job_queue.enqueue("step", {"asset_id": "x", "n": 2}, priority=7)
+    await job_queue.enqueue("step", {"asset_id": "y"})
+    await job_queue.enqueue("probe", {"asset_id": "x"})
+
+    found = await job_queue.live_for(["step", "step"], ["x"], of_job=top)
+
+    by_n = {row["payload"]["n"]: row for row in found}
+    assert sorted(by_n) == [1, 2], "the other file and the other kind are not read"
+    assert (by_n[1]["own"], by_n[2]["own"]) == (1, 0)
+    assert by_n[2]["priority"] == 7 and by_n[2]["state"] == "queued"
+    assert await job_queue.live_for([], ["x"]) == []
+    assert await job_queue.live_for(["step"], []) == []

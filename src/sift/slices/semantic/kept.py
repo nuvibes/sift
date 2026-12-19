@@ -209,9 +209,7 @@ class Allowance:
         if kind not in PRIORITY:
             return self.budget
         left = self.budget - self.aside
-        for one in PRIORITY:
-            if one == kind:
-                break
+        for one in PRIORITY[: PRIORITY.index(kind)]:
             need = counted.get(one, 0) * row_bytes
             if need <= left:
                 left -= need

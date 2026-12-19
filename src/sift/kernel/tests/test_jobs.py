@@ -1508,3 +1508,47 @@ async def test_nothing_is_claimed_once_the_library_is_found_damaged(job_queue: J
         sqlite3.DatabaseError("database disk image is malformed"), source="a test"
     )
     assert await job_queue.claim(WORKER) is None
+
+
+#: One the run it leaves weighs, one it does not.
+ITS_PRODUCTS = ["faces", "meaning"]
+
+
+async def test_a_pull_takes_another_familys_waiting_rows_over_and_lightens_that_run(
+    job_queue: JobQueue, temp_db: Database
+) -> None:
+    noop_handler("probe")
+    noop_handler("step")
+    weighed = await job_queue.enqueue("probe", {"each": {"faces": 2, "music": 1}})
+    a = await job_queue.enqueue(
+        "step", {"asset_id": "a", "products": ITS_PRODUCTS}, parent_id=weighed
+    )
+    unweighed = await job_queue.enqueue("probe", {"left": 1})
+    b = await job_queue.enqueue("step", {"asset_id": "b"}, parent_id=unweighed)
+    alone = await job_queue.enqueue("step", {"asset_id": "d"})
+    into = await job_queue.enqueue("probe", {"pull": True})
+
+    taken: list[str] = []
+    asked: list[dict[str, Any]] = [
+        {"asset_id": "a", "products": ITS_PRODUCTS},
+        {"asset_id": "b"},
+        {"asset_id": "c"},
+        {"asset_id": "d"},
+    ]
+    placed = await job_queue.enqueue_many(
+        "step", asked, dedupe=True, adopt_into=into, adopted=taken
+    )
+
+    assert placed[:2] == [a, b] and placed[3] == alone
+    assert taken == [a, b, alone], "a new row is the pull's own, not taken over"
+    for job_id in taken:
+        row = await temp_db.fetch_one("SELECT parent_id, root_id FROM jobs WHERE id = ?", (job_id,))
+        assert row is not None and (row["parent_id"], row["root_id"]) == (into, into)
+    left = await job_queue.get(weighed)
+    assert left is not None and left.payload["each"] == {"faces": 1, "music": 1}
+    plain = await job_queue.get(unweighed)
+    assert plain is not None and plain.payload == {"left": 1}
+
+    again: list[str] = []
+    await job_queue.enqueue_many("step", asked[:1], dedupe=True, adopt_into=into, adopted=again)
+    assert again == [], "a row already of the pulling run is not taken twice"

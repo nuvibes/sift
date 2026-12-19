@@ -194,3 +194,9 @@ def test_a_hasher_says_what_parameters_it_was_built_with() -> None:
     params = resolve_argon2_params(None)
 
     assert Hasher(params).params == params
+
+
+def test_an_authenticator_secret_opens_only_with_its_own_password() -> None:
+    sealed = crypto.seal_for_codes(b"the authenticator secret", "Corr3ct-Horse!staple9")
+    assert crypto.open_for_codes(sealed, "Corr3ct-Horse!staple9") == b"the authenticator secret"
+    assert crypto.open_for_codes(sealed, "An0ther-Secur3!keyword") is None

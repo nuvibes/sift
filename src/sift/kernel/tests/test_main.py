@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import Coroutine, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -15,10 +17,12 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, field_validator
 
 from sift import client as client_module
+from sift import main
 from sift.kernel import lifecycle, wiring
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobSwitchedOff
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
@@ -30,6 +34,7 @@ from sift.main import (
     _add_error_handlers,
     create_app,
     security_headers,
+    serve_to_the_end,
 )
 from sift.slices import semantic
 from sift.slices.auth.crypto import derive_csrf_token
@@ -700,6 +705,72 @@ def test_a_refusal_written_for_a_person_is_said_under_its_field_and_nothing_type
     assert answer.json() == {"detail": "A name needs a letter in it."}
     assert answer.headers["Sift-Field"] == "name"
     assert "s3cret-typed" not in answer.text
+
+
+def test_a_shape_error_names_the_field_without_echoing_what_was_typed() -> None:
+    """No sentence written for a person: the plain field errors, each without its input."""
+    app = FastAPI()
+    _add_error_handlers(app)
+
+    @app.post("/named")
+    async def named(body: _Named) -> dict[str, str]:
+        return {"name": body.name}
+
+    answer = TestClient(app).post("/named", json={"name": ["s3cret-typed"]})
+
+    assert answer.status_code == 422
+    assert "Sift-Field" not in answer.headers
+    errors = answer.json()["detail"]
+    assert [error["loc"] for error in errors] == [["body", "name"]]
+    assert all("input" not in error for error in errors)
+    assert "s3cret-typed" not in answer.text
+
+
+async def test_a_write_on_a_damaged_library_is_a_503_with_its_sentence(
+    client: TestClient,
+) -> None:
+    handler = client.app.exception_handlers[LibraryDamaged]  # type: ignore[attr-defined]
+    answer = await handler(None, LibraryDamaged("The library needs a repair."))
+    assert answer.status_code == 503
+    assert json.loads(answer.body) == {"detail": "The library needs a repair."}
+
+
+def test_work_still_waiting_when_the_server_stops_is_cancelled_before_the_loop_closes() -> None:
+    cancelled: list[bool] = []
+
+    async def waiting() -> None:
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    class _Server:
+        config = SimpleNamespace(get_loop_factory=lambda: None)
+
+        async def serve(self) -> None:
+            asyncio.get_running_loop().create_task(waiting())
+            await asyncio.sleep(0)
+
+    serve_to_the_end(_Server())
+
+    assert cancelled == [True]
+
+
+def test_an_exit_cut_short_runs_the_exit_work_then_ends_with_its_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The exit functions and the log are finished before the process ends, in that order."""
+    done: list[object] = []
+    monkeypatch.setattr(main, "atexit", SimpleNamespace(_run_exitfuncs=lambda: done.append("exit")))
+    monkeypatch.setattr(main, "stop_writing", lambda: done.append("log"))
+    monkeypatch.setattr(main, "os", SimpleNamespace(_exit=done.append))
+
+    main.exit_within(0, 86)
+    watch = next(one for one in threading.enumerate() if one.name == "exit-watch")
+    watch.join(timeout=10)
+
+    assert done == ["exit", "log", 86]
 
 
 def test_the_look_for_a_quiet_moment_runs_with_the_server_and_is_told_to_stop(

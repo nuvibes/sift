@@ -25,7 +25,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.slices.importing.service import ImportPolicy
-from sift.slices.importing.store import RootPreferences
+from sift.slices.importing.store import RootPreferences, copy_answers
 from sift.testing.fixtures import LibraryRoot
 
 #: A file the ingress gate accepts. Nothing here is about the gate, and a file that does not pass it
@@ -596,3 +596,22 @@ async def test_a_root_is_asked_before_a_file_is_in_it(
     asked = len(preferences.asked)
     assert await policy.allows_for_root("probe", silent.id) is True
     assert len(preferences.asked) == asked
+
+
+async def test_a_folder_made_a_library_folder_of_its_own_answers_as_before(
+    temp_db: Database, library_root: LibraryRoot, tmp_path: Path
+) -> None:
+    """Copied in the write that makes it; an answer it already holds is its own and stays."""
+    roots = RootPreferences(temp_db)
+    made = new_id()
+    await temp_db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
+        (made, "trips", str(tmp_path / "trips"), 1_700_000_000),
+    )
+    await roots.set(library_root.id, {"importing.generate": False, "importing.identify": False})
+    await roots.set(made, {"importing.identify": True})
+
+    async with temp_db.write() as connection:
+        await copy_answers(connection, library_root.id, made)
+
+    assert await roots.for_root(made) == {"importing.generate": False, "importing.identify": True}

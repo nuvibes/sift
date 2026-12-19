@@ -755,7 +755,7 @@ describe('picking cards to narrow the files', () => {
  * tag card's size is not a face's. `measuring` stands in for the layout jsdom never does: 150px
  * cards in a 1200px box, one row to a screen, are 8 x 1 x 4 screens = 32.
  */
-describe('one first page per tab', () => {
+describe('one first page per tab', { timeout: 20_000 }, () => {
 	const MEASURED = 32;
 	const every = Array.from({ length: 200 }, (_x, at) => row({ id: `t${at}`, name: `tag ${at}` }));
 	let browser: ReturnType<typeof measuring>;

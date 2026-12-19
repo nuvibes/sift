@@ -5,7 +5,8 @@
 on an empty queue make a walk look as cheap as a seek. The statements say otherwise
 (`unlikely(...)` on the live-state term) and `ix_jobs_by_type` starts from the type. The plans are
 read on a queue shaped as the statistics describe, after `ANALYZE` and before it, for every
-statement of `kernel/jobs/queue.py` naming a live state: no `SCAN` of the jobs table, and a
+statement of `kernel/jobs/queue.py` naming a live state: no `SCAN` of the jobs table (a walk of a
+partial index that holds the live rows and no others reads only those, so it is allowed), and a
 question about one type never seeks a state's rows without the type beside it.
 """
 
@@ -141,8 +142,27 @@ def _plan(connection: sqlite3.Connection, sql: str) -> list[str]:
     return [str(row[3]) for row in planned]
 
 
-def faults(sql: str, plan: list[str]) -> list[str]:
-    """What is wrong with this plan for this statement, as lines; none for a good one."""
+#: A partial index that holds the live rows and no others: walking it reads the live rows only.
+_LIVE_ONLY_WHERE = re.compile(
+    r"\bWHERE\s+state\s+IN\s*\(\s*'queued',\s*'running',\s*'blocked',\s*'paused'\s*\)\s*$",
+    re.IGNORECASE,
+)
+#: The index a SCAN step reads, when it reads one.
+_SCANNED_INDEX = re.compile(r"\s+USING (?:COVERING )?INDEX (\w+)")
+
+
+def live_only_indexes(connection: sqlite3.Connection) -> frozenset[str]:
+    """The jobs table's partial indexes whose rows are exactly the live ones."""
+    rows = connection.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'jobs'"
+        " AND sql IS NOT NULL"
+    ).fetchall()
+    return frozenset(name for name, sql in rows if _LIVE_ONLY_WHERE.search(sql))
+
+
+def faults(sql: str, plan: list[str], *, live_only: frozenset[str] = frozenset()) -> list[str]:
+    """What is wrong with this plan for this statement, as lines; none for a good one. A walk of
+    an index in `live_only` reads the live rows and nothing else, so it is not a walk of the table."""
     names = {"jobs"} | {
         alias for alias in _ALIASED.findall(sql) if alias.lower() not in _NOT_AN_ALIAS
     }
@@ -153,6 +173,9 @@ def faults(sql: str, plan: list[str]) -> list[str]:
         if step is None or step.group(2) not in names:
             continue
         verb, rest = step.group(1), step.group(3)
+        scanned = _SCANNED_INDEX.match(rest)
+        if verb == "SCAN" and scanned is not None and scanned.group(1) in live_only:
+            continue
         if verb == "SCAN":
             found.append(f"walks the table: {line}")
         elif about_a_type and re.match(r"[^(]*\(state=", rest) and "type=" not in rest:
@@ -225,10 +248,11 @@ def _every_case() -> dict[str, str]:
 def test_no_question_about_live_rows_walks_the_table(analysed: bool) -> None:
     connection = _queue_database(analysed=analysed)
     try:
+        live_only = live_only_indexes(connection)
         found = {
             name: lines
             for name, sql in _every_case().items()
-            if (lines := faults(sql, _plan(connection, sql)))
+            if (lines := faults(sql, _plan(connection, sql), live_only=live_only))
         }
     finally:
         connection.close()
@@ -259,5 +283,21 @@ def test_the_gate_sees_a_walk() -> None:
         assert faults(walk, _plan(connection, walk)), "a type read through a state walks the state"
         good = "SELECT id FROM jobs WHERE type = ? AND unlikely(state IN ('queued', 'running'))"
         assert not faults(good, _plan(connection, good))
+        live_only = live_only_indexes(connection)
+        assert {"ix_jobs_live_asset", "ix_jobs_live_payload"} <= live_only
+        assert "ix_jobs_settled_by_created" not in live_only, "an index of settled rows is not"
+        through_live = (
+            "SELECT DISTINCT json_extract(payload, '$.asset_id') FROM jobs"
+            " INDEXED BY ix_jobs_live_asset"
+            " WHERE state IN ('queued', 'running', 'blocked', 'paused')"
+        )
+        plan = _plan(connection, through_live)
+        assert any("ix_jobs_live_asset" in line for line in plan), plan
+        assert not faults(through_live, plan, live_only=live_only), "the live rows only"
+        settled = (
+            "SELECT id FROM jobs INDEXED BY ix_jobs_settled_by_created"
+            " WHERE state IN ('done', 'failed')"
+        )
+        assert faults(settled, _plan(connection, settled), live_only=live_only)
     finally:
         connection.close()

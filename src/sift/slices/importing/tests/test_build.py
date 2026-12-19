@@ -1417,6 +1417,55 @@ async def test_work_a_run_takes_over_is_its_own_in_its_total_once(
     assert await total() == 2, "the same rows met again are not counted twice"
 
 
+async def test_work_taken_over_weighs_a_run_only_by_the_products_it_asked_for(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    job_queue: JobQueue,
+    context_for: Any,
+) -> None:
+    """A waiting task taken over may make more than this run asks; only what it asks is counted."""
+    a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
+    registry = registry_of(Made("pictures", {a, b}))
+    payload: dict[str, object] = {
+        "products": ["pictures"],
+        "files": 0,
+        WEIGHED_AS_WALKED: True,
+        "roots": [library_root.id],
+        "each": {"pictures": 0},
+    }
+    first = await context_for(GENERATE, payload)
+    await job_queue.enqueue(
+        GENERATE_FILE,
+        {"asset_id": b, "products": ["pictures", "clips"]},
+        priority=first.job.priority + 1,
+    )
+
+    await build(
+        first, content=content_store, products=registry, run_type=GENERATE, file_type=GENERATE_FILE
+    )
+
+    top = await job_queue.get(first.job.id)
+    assert top is not None
+    assert top.payload["each"] == {"pictures": 2}
+
+
+async def test_a_product_run_inside_a_file_task_marks_no_progress_of_its_own(
+    context_for: Any,
+) -> None:
+    """The file task marks once per product; what else a product sets reaches the task itself."""
+    context: JobContext = await context_for(GENERATE, {"products": []})
+    seen = jobs_module._ProductsSee(context)
+
+    await seen.set_progress(0.5)
+    seen.noted = "said by a product"
+
+    assert context.noted == "said by a product"
+    assert seen.job is context.job
+    held = await context.queue.get(context.job.id)
+    assert held is not None and held.progress == 0.0
+
+
 async def test_a_scan_that_changes_nothing_about_a_file_leaves_no_mark_to_fold(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings, temp_db: Database
 ) -> None:

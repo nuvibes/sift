@@ -14,13 +14,15 @@ import pytest
 # A guest made is a line on History, whose table is this one's.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
+from sift.kernel.client import Client
 from sift.kernel.db import Database
 from sift.slices.auth import AuthService, Hasher
 from sift.slices.auth.crypto import derive_csrf_token, hash_token
 from sift.slices.auth.errors import InvalidCredentials, NoSuchInvite, OnlyFromHome
 from sift.slices.auth.keys import MasterKeyStore
+from sift.slices.auth.misses import FailedSignIns, failed_lately
 from sift.slices.auth.recent import Recent
-from sift.slices.auth.service import _account
+from sift.slices.auth.service import _account, _made_aside
 from sift.slices.auth.tests.conftest import PASSWORD, PASSWORD_TWO
 from sift.slices.auth.tuning import MAX_PIN_ATTEMPTS, MAX_UNLOCK_FAILURES
 from sift.slices.auth.unlocks import VaultUnlockStore
@@ -374,3 +376,116 @@ async def test_ending_the_last_session_elsewhere_forgets_the_key(service: AuthSe
     (listed,) = await service.signed_in(admin.user_id, other.session_token)
     assert await service.end_session(admin.user_id, listed.id)
     assert not service.master_keys.has(admin.user_id)
+
+
+# --- a damaged library, a race, and what is left unread -------------------------------------------
+
+
+class _Clock:
+    def __init__(self, now: float = 1_800_000_000) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_a_wrong_password_in_a_damaged_library_is_refused_and_counts_nothing(
+    service: AuthService, auth_db: Database
+) -> None:
+    await service.create_first_admin("kate", PASSWORD)
+    auth_db.damage.found(source="test", detail="torn page")
+    with pytest.raises(InvalidCredentials):
+        await service.login("kate", "Wr0ng-entirely!pass")
+    assert (await service.failed_lately()).tries == 0
+
+
+async def test_an_expired_session_in_a_damaged_library_is_refused_and_left_unwritten(
+    make_service: Callable[..., AuthService], auth_db: Database
+) -> None:
+    clock = _Clock()
+    service = make_service(clock=clock)
+    admin = await service.create_first_admin("kate", PASSWORD)
+    auth_db.damage.found(source="test", detail="torn page")
+    clock.now += 8 * 24 * 3600
+    assert await service.resolve_session_state(admin.session_token) is None
+    left = await auth_db.fetch_one("SELECT COUNT(*) AS n FROM sessions")
+    assert left is not None and left["n"] == 1
+
+
+async def test_a_sign_in_in_a_damaged_library_writes_no_device(
+    service: AuthService, auth_db: Database
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    auth_db.damage.found(source="test", detail="torn page")
+    await service.signed_in_here(admin.session_token, Client("phone", "device-one"), "Phone")
+    row = await auth_db.fetch_one(
+        "SELECT device_id FROM sessions WHERE token_hash = ?", (hash_token(admin.session_token),)
+    )
+    assert row is not None and row["device_id"] is None
+
+
+async def test_a_sign_in_from_no_known_device_ends_none_of_the_users_other_sessions(
+    service: AuthService,
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    second = await service.login("kate", PASSWORD)
+    await service.signed_in_here(admin.session_token, Client("computer", None), None)
+    await service.signed_in_here(second.session_token, Client("computer", None), None)
+    assert await service.resolve_session_state(admin.session_token) is not None
+    assert await service.resolve_session_state(second.session_token) is not None
+
+
+async def test_a_guest_turned_off_while_their_link_set_the_password_is_not_signed_in(
+    service: AuthService, auth_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    guest = await service.create_guest(Viewer(admin.user_id, Role.ADMIN), "visitor", PASSWORD_TWO)
+    link = (await service.invite(guest.id)).token
+    hashed = service._hash
+
+    async def turned_off_meanwhile(fn: Callable[..., Any], *args: object) -> Any:
+        made = await hashed(fn, *args)
+        await auth_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (guest.id,))
+        return made
+
+    monkeypatch.setattr(service, "_hash", turned_off_meanwhile)
+    with pytest.raises(NoSuchInvite):
+        await service.accept_invite(link, "Ch0sen-by-the-guest!7")
+    left = await auth_db.fetch_one(
+        "SELECT COUNT(*) AS n FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.id = ?",
+        (guest.id,),
+    )
+    assert left is not None and left["n"] == 0
+    with pytest.raises(NoSuchInvite):
+        await service.invited(link)
+
+
+def test_a_dummy_hash_that_fails_hands_its_failure_to_whoever_waits() -> None:
+    def broken() -> str:
+        raise RuntimeError("no memory for the hash")
+
+    made = _made_aside(broken)
+    with pytest.raises(RuntimeError, match="no memory"):
+        made.result(timeout=5)
+
+
+async def test_a_restore_carries_a_sign_in_with_no_code_and_no_session_of_its_own(
+    service: AuthService, auth_db: Database
+) -> None:
+    admin = await service.create_first_admin("kate", PASSWORD)
+    kept = await service.keeping(admin.user_id, "a token nobody holds")
+    assert kept.code is None and kept.session is None
+    await auth_db.execute("UPDATE users SET password_hash = 'old' WHERE id = ?", (admin.user_id,))
+    await service.after_restore(kept)
+    assert (await service.login("kate", PASSWORD)).user_id == admin.user_id
+    assert await service.resolve_session_state(admin.session_token) is None
+    assert (await service.codes.state(admin.user_id)).backup_codes_left == 0
+
+
+async def test_a_count_of_failed_sign_ins_that_reads_no_row_says_none_failed() -> None:
+    class _Unread:
+        async def fetch_one(self, *_: Any) -> None:
+            return None
+
+    found = await failed_lately(_Unread(), now=1_800_000_000)  # type: ignore[arg-type]
+    assert found == FailedSignIns(0, 0, 0, None)

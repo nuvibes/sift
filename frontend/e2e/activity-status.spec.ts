@@ -36,6 +36,11 @@ async function longWords(page: Page): Promise<void> {
 	);
 }
 
+// The screen refetches on its own, so a late answer can still be in a handler when the test ends.
+test.afterEach(async ({ page }) => {
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 type Box = { left: number; right: number };
 
 /** The screen with every long word on it and the Settings sheet done arriving, since a sheet still

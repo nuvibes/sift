@@ -80,7 +80,8 @@ def a_face_can_be_aligned_and_measured() -> None:
     import numpy as np
 
     from sift.slices.faces import quality
-    from sift.slices.faces.crop import CHIP_SIZE, LANDMARK_TEMPLATE, align, digest
+    from sift.slices.faces.crop import CHIP_SIZE, LANDMARK_TEMPLATE, digest
+    from sift.slices.faces.fitting import align
     from sift.slices.faces.models import Box
 
     rng = np.random.default_rng(1)

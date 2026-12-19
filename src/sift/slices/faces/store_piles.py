@@ -524,27 +524,6 @@ class PilesStore(PicturesStore):
             for row in rows
         ]
 
-    async def refusals_in_piles(self, pile_ids: Sequence[str]) -> dict[tuple[str, str], int]:
-        """How many of each group's unnamed faces have been refused as each person, keyed
-        `(pile, person)`. A pair with none is absent.
-
-        What says a group has already been answered "not her" face by face and, because a
-        refusal is kept per face, still says it after the group is rebuilt under a new id.
-        """
-        found: dict[tuple[str, str], int] = {}
-        wanted = list(dict.fromkeys(pile_ids))
-        for start in range(0, len(wanted), _PILES_PER_READ):
-            query, params = in_clause(
-                "SELECT t.pile_id AS pile_id, r.person_id AS person_id, COUNT(*) AS refused "
-                "  FROM face_tracks AS t JOIN face_rejections AS r ON r.track_id = t.id "
-                " WHERE t.pile_id IN (?*) AND t.person_id IS NULL "
-                " GROUP BY t.pile_id, r.person_id",
-                wanted[start : start + _PILES_PER_READ],
-            )
-            for row in await self._db.fetch_all(query, params):
-                found[(str(row["pile_id"]), str(row["person_id"]))] = int(row["refused"])
-        return found
-
     async def refused_tracks(self, pile_ids: Sequence[str], person_id: str) -> set[str]:
         """The unnamed faces in these groups somebody has refused as this person, by track id.
 
@@ -767,14 +746,6 @@ class PilesStore(PicturesStore):
             )
             for row in rows
         ]
-
-    async def unnamed_files_of_pile(self, pile_id: str) -> list[str]:
-        """The files one group's unnamed faces are in: what a proposal's own sentence counts."""
-        rows = await self._db.fetch_all(
-            "SELECT DISTINCT asset_id FROM face_tracks WHERE pile_id = ? AND person_id IS NULL",
-            (pile_id,),
-        )
-        return [str(row["asset_id"]) for row in rows]
 
     async def remember_confirmations_on(
         self, connection: Connection, track_ids: Sequence[str]

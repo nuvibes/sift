@@ -1037,3 +1037,154 @@ async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
     assert quick < 0.05 and lanes.lane_for(Path("/nas/a/x")).waiting == 3
     release.set()
     await asyncio.gather(*held)
+
+
+def test_a_folder_s_lane_is_named_by_the_folder_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A folder is asked about as it is, not by its parent as a file is."""
+    asked: list[Path] = []
+
+    def storage_of(directory: Path) -> Storage:
+        asked.append(directory)
+        return NAS
+
+    monkeypatch.setattr(lanes_module, "storage_of", storage_of)
+    lanes_module._storage_of_directory.cache_clear()
+    try:
+        assert lanes_module.storage_key_of_folder(Path("/somewhere/shared")) == NAS.key
+        assert asked == [Path("/somewhere/shared")]
+    finally:
+        lanes_module._storage_of_directory.cache_clear()
+
+
+async def test_a_full_share_turns_a_job_s_first_read_away_and_only_that_one() -> None:
+    """A job whose first read is on a full share gives way, named with the share; a job that
+    already read anything, on any storage, waits its turn instead."""
+    lanes = StorageLanes(network_reads_at_once=1, seek_penalty=lambda _storage: False)
+    lane = lanes.lane_for(Path("/nas/a/x"))
+    await lane.take(lanes_module.ORDINARY)
+
+    async def first_read_on_the_share() -> None:
+        with lanes_module.may_give_way():
+            async with lanes.reading(Path("/nas/a/one")):
+                pass
+
+    with pytest.raises(lanes_module.GaveWay) as gave:
+        await asyncio.create_task(first_read_on_the_share())
+    assert gave.value.storage == NAS.key
+    assert lane.active == 1 and lane.waiting == 0, "a job that gave way took no place"
+
+    order: list[str] = []
+
+    async def read_after(path: Path) -> None:
+        with lanes_module.may_give_way():
+            async with lanes.reading(path):
+                order.append(str(path))
+            async with lanes.reading(Path("/nas/a/two")):
+                order.append("share")
+
+    after_disk = asyncio.create_task(read_after(Path("/disk/first")))
+    await asyncio.sleep(0.01)
+    assert order == [str(Path("/disk/first"))] and lane.waiting == 1, "it waits, not gives way"
+    lane.give_back()
+    await asyncio.wait_for(after_disk, 5)
+    assert order[-1] == "share"
+
+    two = StorageLanes(network_reads_at_once=2)
+    share = two.lane_for(Path("/nas/a/x"))
+    inside = asyncio.Event()
+    filled = asyncio.Event()
+
+    async def read_the_share_twice() -> None:
+        with lanes_module.may_give_way():
+            async with two.reading(Path("/nas/a/three")):
+                inside.set()
+                await filled.wait()
+                async with two.reading(Path("/nas/a/four")):
+                    order.append("second on the share")
+
+    job = asyncio.create_task(read_the_share_twice())
+    await asyncio.wait_for(inside.wait(), 5)
+    await share.take(lanes_module.ORDINARY)
+    filled.set()
+    await asyncio.sleep(0.01)
+    assert not job.done() and share.waiting == 1, "a job past its first read waits its turn"
+    share.give_back()
+    await asyncio.wait_for(job, 5)
+    assert order[-1] == "second on the share" and share.active == 0
+
+
+async def test_outside_a_job_s_run_a_full_share_is_waited_for_not_given_way() -> None:
+    lanes = StorageLanes(network_reads_at_once=1)
+    lane = lanes.lane_for(Path("/nas/a/x"))
+    await lane.take(lanes_module.ORDINARY)
+    with lanes_module.may_give_way():
+        pass
+
+    reader = asyncio.create_task(_read(lanes, Path("/nas/a/one"), []))
+    await asyncio.sleep(0.01)
+    assert lane.waiting == 1
+    lane.give_back()
+    await asyncio.wait_for(reader, 5)
+
+
+async def test_a_full_lane_with_room_again_is_said_to_every_listener_until_one_stops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A place given back on a full lane is said; a listener that fails is logged and the others
+    are still told; a stopped listener hears nothing more."""
+    said_by = _Said()
+    monkeypatch.setattr(lanes_module, "log", said_by)
+    heard: list[str] = []
+
+    def broken(_storage: str) -> None:
+        raise RuntimeError("a listener that fails")
+
+    stop_broken = lanes_module.on_room(broken)
+    stop = lanes_module.on_room(heard.append)
+    try:
+        lanes = StorageLanes(network_reads_at_once=1)
+        assert lanes_module.full_storages() == set(), "no lanes installed: nothing is full"
+        lanes_module.install(lanes)
+        lane = lanes.lane_for(Path("/nas/a/x"))
+        await lane.take(lanes_module.ORDINARY)
+        assert lanes_module.full_storages() == {NAS.key}
+        lane.give_back()
+        assert lanes_module.full_storages() == set()
+        assert heard == [NAS.key]
+        failed = [one for one in said_by.lines if one["event"] == "lanes.room_listener_failed"]
+        assert [one["storage"] for one in failed] == [NAS.key]
+    finally:
+        stop()
+        stop_broken()
+    stop()
+    await lane.take(lanes_module.ORDINARY)
+    lane.give_back()
+    assert heard == [NAS.key], "a stopped listener was told again"
+
+
+async def test_a_lapsed_giving_way_says_the_room_it_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second place of two comes back when a stream's giving way lapses: said to who waits for
+    room, as a place given back would be."""
+    now = [1000.0]
+    clock = SimpleNamespace(monotonic=lambda: now[0], perf_counter=time.perf_counter)
+    monkeypatch.setattr(lanes_module, "time", clock)
+    monkeypatch.setattr(lanes_module, "VIEWING_LINGERS_SECONDS", 10.0)
+    monkeypatch.setattr(lanes_module, "log", _Said())
+    heard: list[str] = []
+    stop = lanes_module.on_room(heard.append)
+    try:
+        lanes = StorageLanes(network_reads_at_once=2)
+        lanes_module.install(lanes)
+        lane = lanes.lane_for(Path("/nas/a/x"))
+        lanes_module.looked_at(Path("/nas/a/clip"))
+        await lane.take(lanes_module.ORDINARY)
+        assert lanes.full() == {NAS.key} and heard == []
+        now[0] += 11.0
+        handle = lane._unview
+        assert handle is not None
+        handle.cancel()
+        lane._view_lapsed()
+        assert lanes.full() == set() and heard == [NAS.key]
+        lane.give_back()
+    finally:
+        stop()

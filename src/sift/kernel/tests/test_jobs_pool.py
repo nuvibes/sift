@@ -1892,3 +1892,60 @@ def test_a_pause_holds_its_types_its_products_or_everything() -> None:
     assert not by_kind.holds("identify")
     assert Pause(everything=True).holds("identify")
     assert not Pause().holds("identify", ["faces"])
+
+
+async def test_the_finish_is_written_once_however_often_it_is_reported(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    noop_handler("scan")
+    await job_queue.enqueue("scan", {"root_id": "r"})
+    job = await job_queue.claim(WORKER)
+    assert job is not None
+    context = JobContext(job=job, worker_id=WORKER, queue=job_queue)
+    written: list[float] = []
+    real = job_queue.set_progress
+
+    async def counting(job_id: str, worker_id: str, fraction: float) -> bool:
+        written.append(fraction)
+        return await real(job_id, worker_id, fraction)
+
+    monkeypatch.setattr(job_queue, "set_progress", counting)
+    for _ in range(3):
+        await context.report_progress(1.0)
+    assert written == [1.0]
+
+
+async def test_a_running_step_raises_its_runs_weight_through_its_context(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe")
+    top = await job_queue.enqueue("probe", {"each": {"faces": 1}})
+    job = await job_queue.claim(WORKER)
+    assert job is not None and job.id == top
+    context = JobContext(job=job, worker_id=WORKER, queue=job_queue)
+
+    await context.add_to_weight({"faces": 2})
+
+    row = await job_queue.get(top)
+    assert row is not None and row.payload["each"] == {"faces": 3}
+
+
+async def test_a_job_with_the_queue_to_itself_never_gives_way(job_queue: JobQueue) -> None:
+    """It measures the machine: a full lane is waited for, never handed back."""
+    from sift.kernel import lanes
+
+    seen: dict[str, object] = {}
+
+    async def note(context: JobContext) -> None:
+        seen[context.job.type] = lanes._MAY_GIVE_WAY.get()
+
+    register_handler("measuring", note, name="Measuring", exclusive=True)
+    register_handler("scan", note, name="Scan")
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    for job_type in ("measuring", "scan"):
+        await pool._invoke(
+            note, JobContext(job=_a_job(job_type), worker_id=WORKER, queue=job_queue)
+        )
+
+    assert seen["measuring"] is None
+    assert seen["scan"] is not None

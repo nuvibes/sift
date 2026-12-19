@@ -1315,3 +1315,37 @@ def test_the_profile_of_a_machine_without_an_amd_card_does_not_move() -> None:
     with_card = dataclasses.replace(plain, dml_device=1, dml_card="AMD Radeon RX Large")
     assert plain.profile != with_card.profile
     assert with_card.gpu_name == "AMD Radeon RX Large"
+
+
+def test_adapters_are_asked_of_windows_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DirectML runs on Windows alone: elsewhere no adapter is asked for."""
+    listed = [hardware.Adapter(0, "A card", 0x1002, 1 << 33, software=False, integrated=False)]
+
+    def windows() -> list[hardware.Adapter]:
+        return listed
+
+    monkeypatch.setattr(hardware, "windows_adapters", windows)
+    monkeypatch.setattr(hardware, "_WINDOWS", False)
+    assert hardware._adapters() == []
+    monkeypatch.setattr(hardware, "_WINDOWS", True)
+    assert hardware._adapters() == listed
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a COM object's table is Windows' own")
+def test_a_com_object_is_released_through_its_table_and_a_null_one_is_left_alone() -> None:
+    """Release is the third method of the table; a pointer to nothing is never called through."""
+    released: list[int | None] = []
+    kind = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)  # type: ignore[attr-defined, unused-ignore]
+
+    def release(this: int | None) -> int:
+        released.append(this)
+        return 0
+
+    method = kind(release)
+    table = (ctypes.c_void_p * 3)(None, None, ctypes.cast(method, ctypes.c_void_p))
+    thing = ctypes.c_void_p(ctypes.addressof(table))
+
+    hardware._release(ctypes.c_void_p())
+    assert released == []
+    hardware._release(ctypes.c_void_p(ctypes.addressof(thing)))
+    assert released == [ctypes.addressof(thing)]

@@ -726,3 +726,17 @@ async def test_what_is_sent_is_the_same_whatever_hidden_holds(
         sent.append([reply(one).for_the_other_side().model_dump_json() for one in answers])
 
     assert sent[0] == sent[1]
+
+
+def test_an_offered_fingerprint_that_is_not_hex_is_near_nothing_and_wanted() -> None:
+    garbled = _file("garbled", video_phash="z" * 16, identity="other")
+    found = wanted(_offer(garbled), [_held()], RULE)
+    assert found.wanted == ("garbled",)
+    assert "garbled" not in found.already
+
+
+def test_a_held_fingerprint_of_a_broken_length_matches_nothing() -> None:
+    offered = _file("offered", video_phash="abc", identity="other")
+    found = wanted(_offer(offered), [_held(video_phash="abc")], RULE)
+    assert found.wanted == ("offered",)
+    assert found.already == {}

@@ -322,44 +322,6 @@ async def test_a_sibling_whose_storage_is_not_known_stays_unmarked(job_queue: Jo
     assert len(await job_queue.waiting_siblings(top, "probe")) == 3
 
 
-async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Through the content store's locations and the library's roots, present copies only."""
-    from sift.kernel.content.identity_models import Location, LocationStatus
-    from sift.kernel.content.library import Root, RootKind
-    from sift.wiring.workers import storages_of_assets
-
-    monkeypatch.setattr(
-        lanes_module,
-        "storage_key_of_folder",
-        lambda folder: NAS.key if "nas" in folder.parts else DISK.key,
-    )
-    roots = [
-        Root("R1", "n", "/nas/photos", RootKind.NAS, 0),
-        Root("R2", "d", "/disk", RootKind.LOCAL, 0),
-    ]
-
-    def at(asset: str, root: str, status: LocationStatus = LocationStatus.PRESENT) -> Location:
-        return Location(f"{asset}{root}", asset, root, None, "f.jpg", "f.jpg", 1, 0, status, 0, 0)
-
-    places = {
-        "A1": [at("A1", "R1")],
-        "A2": [at("A2", "R2"), at("A2", "R1", LocationStatus.MISSING)],
-        "A3": [at("A3", "R1"), at("A3", "R2")],
-        "A4": [at("A4", "R9")],
-    }
-
-    async def locations_of(asset_ids: Sequence[str]) -> dict[str, list[Location]]:
-        return {one: places[one] for one in asset_ids if one in places}
-
-    async def listed() -> list[Root]:
-        return roots
-
-    found = await storages_of_assets(locations_of, listed)(["A1", "A2", "A3", "A4", "A5"])
-    assert found == {"A1": NAS.key, "A2": DISK.key}, "two storages, a lost root or none: not known"
-
-
 async def test_the_claim_stays_a_few_seeks_with_rows_given_way(job_queue: JobQueue) -> None:
     """The rows that gave way are read through their own index, never the table."""
     asked = claim_parameters(WORKER, 0, [], (True, "[]"), None, full=[NAS.key])
@@ -472,3 +434,63 @@ def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
     finally:
         lanes_module.storage_for = real
     assert said == [f"gave way on {NAS.key}", "child read", "first read", "second read"]
+
+
+async def test_siblings_that_name_no_file_are_not_looked_up(job_queue: JobQueue) -> None:
+    from sift.kernel.jobs.giving_way import mark_siblings
+
+    noop_handler("probe")
+    top = await job_queue.enqueue("probe", {"top": True})
+    first = await job_queue.enqueue("probe", {"n": 1}, parent_id=top)
+    await job_queue.enqueue("probe", {"n": 2}, parent_id=top)
+    job = await job_queue.get(first)
+    assert job is not None
+
+    async def never(assets: Sequence[str]) -> dict[str, str]:
+        raise AssertionError(f"looked up {assets}")
+
+    await mark_siblings(job_queue, never, job, NAS.key)
+    assert len(await job_queue.waiting_siblings(top, "probe")) == 2, "none marked"
+
+
+async def test_a_lookup_that_fails_leaves_the_siblings_unmarked_and_the_settle_whole(
+    job_queue: JobQueue,
+) -> None:
+    from sift.kernel.jobs.giving_way import mark_siblings
+
+    noop_handler("probe")
+    top = await job_queue.enqueue("probe", {"top": True})
+    first = await job_queue.enqueue("probe", {"asset_id": "A1"}, parent_id=top)
+    await job_queue.enqueue("probe", {"asset_id": "A2"}, parent_id=top)
+    job = await job_queue.get(first)
+    assert job is not None
+
+    async def unreadable(assets: Sequence[str]) -> dict[str, str]:
+        raise OSError("the library could not be read")
+
+    await mark_siblings(job_queue, unreadable, job, NAS.key)
+    assert len(await job_queue.waiting_siblings(top, "probe")) == 2, "none marked"
+
+
+async def test_a_give_way_the_fence_refuses_is_lost_and_marks_no_sibling(
+    job_queue: JobQueue,
+) -> None:
+    """The job stopped being this worker's while it gave way: the row stays as its holder left
+    it and no sibling is marked for a storage this worker never settled."""
+    noop_handler("probe")
+    top = await job_queue.enqueue("probe", {"top": True})
+    first = await job_queue.enqueue("probe", {"asset_id": "S00001"}, parent_id=top)
+    await job_queue.enqueue("probe", {"asset_id": "S00002"}, parent_id=top)
+    claimed = await job_queue.claim(WORKER)
+    while claimed is not None and claimed.id != first:
+        claimed = await job_queue.claim(WORKER)
+    assert claimed is not None
+
+    async def never(assets: Sequence[str]) -> dict[str, str]:
+        raise AssertionError(f"looked up {assets}")
+
+    pool = WorkerPool(job_queue, concurrency=1, storages_of=never)
+    assert await pool._record(claimed, "someone-else", GaveWay(NAS.key)) == "lost"
+    row = await job_queue.get(first)
+    assert row is not None and row.state is JobState.RUNNING, "still the holder's"
+    assert len(await job_queue.waiting_siblings(top, "probe")) == 1, "the sibling unmarked"

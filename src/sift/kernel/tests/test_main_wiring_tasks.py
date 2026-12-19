@@ -139,6 +139,9 @@ async def _built_tasks(
         async def rehearse(self, *_a: Any, **_kw: Any) -> str:
             return ""
 
+        async def quiet_hours(self) -> SimpleNamespace:
+            return SimpleNamespace(open=handed.get("quiet_open_now", False))
+
     class _Clock:
         def __init__(self, *_a: Any, **_kw: Any) -> None:
             self.ensured: list[tuple[str, int | None, bool]] = []
@@ -365,8 +368,10 @@ async def test_the_tasks_read_their_folders_and_load_a_dry_runs_viewer_through_t
     assert await handed["folders"]() == [tasks.TaskPart(key="r1", label="Home", path="C:/Home")]
     assert await handed["viewer_for"]("u1") is _PRESSER
     assert await handed["viewer_for"]("gone") is None
-    # The library's daily check is told when the quiet hours are open.
-    assert callable(store.database.quiet_open)
+    # The library's daily check is told when the quiet hours are open, by the tasks' own answer.
+    assert await store.database.quiet_open() is False
+    handed["quiet_open_now"] = True
+    assert await store.database.quiet_open() is True
 
 
 async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it_meets(

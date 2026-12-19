@@ -116,7 +116,7 @@ async def decodable_form(
         return source
     animation = await webp.inspect(source, settings=settings)
     frames = work / f"{source.stem}-frames"
-    await webp.dump_frames(source, frames, settings=settings)
+    await webp.dump_frames(source, frames, settings=settings, animation=animation)
     readable = work / f"{source.stem}-readable.mp4"
     await ffmpeg.run(webp.encode_args(frames, readable, fps=animation.fps, settings=settings))
     return readable

@@ -398,3 +398,18 @@ def test_every_block_in_an_answer_is_released_at_once() -> None:
     steps.release_all(held)
     assert all(gone(name) for name in names)
     steps.release_all({"plain": SharedArray("n", "<f4", (1,))})
+
+
+def test_a_block_shared_by_a_step_that_fails_in_this_process_is_let_go(tmp_path: Path) -> None:
+    mark = tmp_path / "name"
+    with pytest.raises(StepFailed, match="after sharing"):
+        steps.run_here(FAILS, None, {"mark": str(mark), "how": "raise"})
+    assert shared.unclaimed() == []
+    assert gone(mark.read_text())
+
+
+def test_a_block_the_asker_did_not_open_is_removed_by_its_word() -> None:
+    described = shared.share(np.ones(3))
+    steps.let_go({"names": [described.name], "claimed": False})
+    assert shared.unclaimed() == []
+    assert gone(described.name)

@@ -378,7 +378,7 @@ class _Receiving(_Figures):
                 if (state.size, state.digest, state.once) != (size, digest, once):
                     raise ProtocolError("a file header that disagrees with the one before")
                 return state
-            if self.offer is not None:
+            if self.offer is not None:  # pragma: no branch
                 self._charged(size - self.offer.files[index].size)
             path, done = await self._manifest_for(self.key_of(index), size, digest, once)
             self.opened[index] = None

@@ -295,3 +295,38 @@ def test_a_guest_saying_more_than_it_committed_to_is_refused() -> None:
     }
     with pytest.raises(ProtocolError, match="committed"):
         host.check(reveal)
+
+
+@pytest.mark.unit
+def test_a_claim_that_is_not_a_mapping_or_says_too_much_is_refused() -> None:
+    with pytest.raises(ProtocolError, match="no Sift makes"):
+        GuestJoining(_device(), os.urandom(32), {**_GUEST_SAYS, "receive": 1, "later": 1})
+    secret = os.urandom(32)
+    guest = GuestJoining(_device(), secret, _GUEST_SAYS)
+    answer = HostJoining(_device(), secret, _HOST_SAYS, _SESSION).answer(guest.opening())
+    with pytest.raises(ProtocolError, match="no Sift makes"):
+        guest.reveal({**answer, "says": ["both"]})
+
+
+@pytest.mark.unit
+def test_a_key_of_the_wrong_length_is_refused_before_it_is_read() -> None:
+    secret = os.urandom(32)
+    guest = GuestJoining(_device(), secret, _GUEST_SAYS)
+    host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
+    for short in ({"commit": "ab"}, {"commit": 7}):
+        with pytest.raises(ProtocolError, match="wrong length"):
+            host.answer({**guest.opening(), **short})
+    answer = host.answer(guest.opening())
+    with pytest.raises(ProtocolError, match="wrong length"):
+        guest.reveal({**answer, "nonce": answer["nonce"] + "00"})
+
+
+@pytest.mark.unit
+def test_an_exchange_taken_out_of_order_is_refused_on_either_side() -> None:
+    secret = os.urandom(32)
+    guest = GuestJoining(_device(), secret, _GUEST_SAYS)
+    host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
+    with pytest.raises(ProtocolError, match="before a commitment"):
+        host.check(guest.opening())
+    with pytest.raises(ProtocolError, match="before the exchange"):
+        guest.finish({"session": _SESSION, "sig": "00" * 64})

@@ -638,3 +638,36 @@ def test_another_admins_delete_cannot_be_followed(client: TestClient, library: P
     answer = client.post("/api/assets/delete/progress", json={"job_id": job_id})
 
     assert answer.status_code == 404
+
+
+def test_a_delete_the_queue_no_longer_holds_is_followed_as_done(
+    client: TestClient, library: Path
+) -> None:
+    """A finished task already cleared away still answers, with which of the files went."""
+    sign_in(client, "admin")
+    assert client.post("/api/assets/delete", json={"asset_ids": [AN_ASSET]}).status_code == 200
+
+    answer = client.post(
+        "/api/assets/delete/progress",
+        json={"job_id": "01HX0000000000000000000099", "asset_ids": [AN_ASSET]},
+    )
+
+    assert answer.status_code == 200, answer.text
+    said = answer.json()
+    assert (said["state"], said["progress"], said["gone"]) == ("done", 1.0, [AN_ASSET])
+
+
+def test_an_empty_folder_comes_off_the_disk_with_no_file_counted(
+    client: TestClient, library: Path
+) -> None:
+    sign_in(client, "admin")
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    (library / "empty").mkdir()
+    seed_folder(db_path, A_SUBFOLDER, root_id=A_ROOT, parent_id=A_FOLDER, rel_path="empty")
+
+    response = client.delete(f"{FOLDERS}/{A_SUBFOLDER}")
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"files": 0, "directories": 1, "left_behind": False}
+    assert not (library / "empty").exists()
+    assert (library / "clip.mp4").exists()

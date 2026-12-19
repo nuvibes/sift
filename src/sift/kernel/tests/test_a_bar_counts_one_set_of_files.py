@@ -248,7 +248,13 @@ async def test_a_count_a_bar_is_drawn_from_walks_the_library_once_and_seeks_the_
     # A count by kind may walk the files in kind order (`ix_assets_media`): still one walk.
     by_kind = label.endswith(" by kind")
     whole = ["SCAN a", "SCAN a USING INDEX ix_assets_media"] if by_kind else ["SCAN a"]
-    allowed = ["SCAN a USING INDEX ix_assets_unread"] if unread else whole
+    # A newer SQLite reads that index alone when it holds every column the count needs and says
+    # "COVERING": the same walk of the same rows, so either wording is the one walk.
+    partial = [
+        "SCAN a USING INDEX ix_assets_unread",
+        "SCAN a USING COVERING INDEX ix_assets_unread",
+    ]
+    allowed = partial if unread else whole
     assert len(walks) == 1 and walks[0] in allowed, (label, steps)
     if "asset_locations" in statement:
         # A newer SQLite runs a correlated EXISTS as a semi-join and names the step

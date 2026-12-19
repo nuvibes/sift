@@ -413,3 +413,33 @@ async def test_a_frames_copy_told_of_no_fill_is_never_read(store: VectorStore) -
     await kept._loading
 
     assert kept._held is None and kept._refused == (kept._generation, REVISION)
+
+
+async def test_a_copy_dropped_while_a_viewers_files_are_gathered_answers_once_read_again(
+    store: VectorStore,
+) -> None:
+    """A viewer who sees few files is ranked among them alone; a copy dropped while those are
+    gathered answers nothing, and the next ask, once it is read again, answers whole."""
+    files = await described(store, 50)
+    asked = files["file0000"][0]
+    await store.nearest(asked, revision=REVISION, limit=1)
+    kept = await whole(store)
+    allowed = {"file0000", "file0007"}
+    dropping = [True]
+
+    async def among(asset_ids: list[str] | None) -> set[str]:
+        assert asset_ids is None
+        if dropping.pop() if dropping else False:
+            kept.reset()
+        return allowed
+
+    dropped = await kept.nearest(
+        store._database, asked, revision=REVISION, frames=3, among=among, shown=2
+    )
+
+    assert dropped is None and kept._loading is not None
+    await whole(store)
+    found = await kept.nearest(
+        store._database, asked, revision=REVISION, frames=3, among=among, shown=2
+    )
+    assert found is not None and {one for one, _, _ in found} == allowed
