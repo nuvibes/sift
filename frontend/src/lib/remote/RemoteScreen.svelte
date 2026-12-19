@@ -259,10 +259,11 @@
 		{#if remoteList.problem !== null}<Problem message={remoteList.problem} />{/if}
 		<!-- A browser holding its screens back is WHY there is nothing to control, so its sentence
 		     is the empty state's own, in the same centred column (DESIGN 9.6), not a line under it. -->
-		<Empty scope="page" icon="settings_remote" title={COPY.emptyTitle}
-			>{#if remoteList.notOffering > 0}<span class="holding-back">{COPY.notOffering}</span
-				>{:else}{COPY.empty}{/if}</Empty
-		>
+		<Empty scope="page" icon="settings_remote" title={COPY.emptyTitle}>
+			{#if remoteList.notOffering > 0}<span class="holding-back">
+					{COPY.notOffering}
+				</span>{:else}{COPY.empty}{/if}
+		</Empty>
 	{:else}
 		<section aria-label={screen.label}>
 			<Panel>

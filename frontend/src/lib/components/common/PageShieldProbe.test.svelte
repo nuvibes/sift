@@ -18,8 +18,10 @@
 		type="button"
 		class="probe-tile"
 		onpointerdown={() => heard.push('tile pressed')}
-		onclick={() => heard.push('tile opened')}>A tile</button
+		onclick={() => heard.push('tile opened')}
 	>
+		A tile
+	</button>
 	{#snippet items()}
 		<ContextMenuItem label="Open" onselect={() => heard.push('tile menu row')} />
 	{/snippet}

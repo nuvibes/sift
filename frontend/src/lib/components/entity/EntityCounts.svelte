@@ -101,11 +101,11 @@
 						: `${cell.label}: ${cellFigure(cell) ?? 'not known'}`}
 				>
 					<Icon name={cell.icon} size={16} />
-					<span class="figure"
-						>{worded
+					<span class="figure">
+						{worded
 							? (cellSaid(cell) ?? `${cell.label} ${NOTHING}`)
-							: (cellFigure(cell) ?? NOTHING)}</span
-					>
+							: (cellFigure(cell) ?? NOTHING)}
+					</span>
 				</a>
 			</Tooltip>
 		</span>

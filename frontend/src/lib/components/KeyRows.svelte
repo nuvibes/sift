@@ -17,9 +17,9 @@
 	{#each shortcuts as row, at (row.id)}
 		<!-- The sizer comes AFTER the key, so the cell's first baseline is the key's own line. -->
 		<dt>
-			{row.shown}{#if at === 0 && widest.length > 0}<span class="sizer" aria-hidden="true"
-					>{#each widest as key, which (`${which}:${key}`)}<span>{key}</span>{/each}</span
-				>{/if}
+			{row.shown}{#if at === 0 && widest.length > 0}<span class="sizer" aria-hidden="true">
+					{#each widest as key, which (`${which}:${key}`)}<span>{key}</span>{/each}
+				</span>{/if}
 		</dt>
 		<dd>{row.does}</dd>
 	{/each}

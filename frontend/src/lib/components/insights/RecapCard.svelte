@@ -205,9 +205,11 @@
 <!-- A line of the voice: a plain piece with its numbers in the heavier weight, a name as the way
      to the thing it names. -->
 {#snippet line(said: HistoryPiece[])}
-	{#each said as one, at (at)}{#if one.kind === null && !one.href && one.rest.length === 0}{#each keyWords(one.text) as part, index (index)}{#if part.key}<strong
-						>{part.text}</strong
-					>{:else}{part.text}{/if}{/each}{:else}<HistorySentence pieces={[one]} />{/if}{/each}
+	{#each said as one, at (at)}{#if one.kind === null && !one.href && one.rest.length === 0}{#each keyWords(one.text) as part, index (index)}{#if part.key}<strong>
+						{part.text}
+					</strong>{:else}{part.text}{/if}{/each}{:else}<HistorySentence
+				pieces={[one]}
+			/>{/if}{/each}
 {/snippet}
 
 {#snippet picture()}

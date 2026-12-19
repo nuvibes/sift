@@ -30,9 +30,9 @@
 </script>
 
 {#snippet press(one: components['schemas']['ArtistCredit'])}
-	<a href={hrefOf(one.id)} aria-label="Music by {one.name}" onclick={() => remember(one)}
-		>{one.name}</a
-	>
+	<a href={hrefOf(one.id)} aria-label="Music by {one.name}" onclick={() => remember(one)}>
+		{one.name}
+	</a>
 {/snippet}
 
 <!-- An artist's right-click is its own and stops there, not opening the card's menu. -->
@@ -45,14 +45,15 @@
 					class="door"
 					role="presentation"
 					oncontextmenu={(event) => event.stopPropagation()}
-					><ContextMenu triggerClass="song-artist-door" label="Actions for {one.name}"
-						>{@render press(one)}{#snippet items()}<VerbMenuItems
+				>
+					<ContextMenu triggerClass="song-artist-door" label="Actions for {one.name}">
+						{@render press(one)}{#snippet items()}<VerbMenuItems
 								ids={[one.id]}
 								subjectId={one.id}
 								verbs={menuVerbs(verbs)}
-							/>{/snippet}</ContextMenu
-					></span
-				>{:else}{@render press(one)}{/if}{/each}
+							/>{/snippet}
+					</ContextMenu>
+				</span>{:else}{@render press(one)}{/if}{/each}
 	</div>
 {:else if size === 'card'}
 	<div class="artists card" aria-hidden="true">{'\u00a0'}</div>

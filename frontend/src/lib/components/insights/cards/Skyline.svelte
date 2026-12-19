@@ -35,9 +35,9 @@
 	     at the peak, at the right end it ends there, between them it is centred. -->
 	<p class="over" aria-hidden="true">
 		{#if peak >= 0}
-			<span class="named" style:--at={bars.length > 1 ? peak / (bars.length - 1) : 0.5}
-				>{bars[peak].when}</span
-			>
+			<span class="named" style:--at={bars.length > 1 ? peak / (bars.length - 1) : 0.5}>
+				{bars[peak].when}
+			</span>
 		{/if}
 	</p>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

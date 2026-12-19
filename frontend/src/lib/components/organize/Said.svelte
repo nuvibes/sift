@@ -21,9 +21,9 @@
 </script>
 
 {#each sentenceParts(what, links) as part, index (index)}{@const href =
-		part.link && !part.link.gone && hrefOf(part.link)}{#if href}<a class="named" {href}
-			>{part.text}</a
-		>{:else}{part.text}{/if}{/each}
+		part.link && !part.link.gone && hrefOf(part.link)}{#if href}<a class="named" {href}>
+			{part.text}
+		</a>{:else}{part.text}{/if}{/each}
 
 <style>
 	/* A name in a sentence, drawn the way a history line draws one (`HistoryRow`'s `.named`): the

@@ -51,11 +51,11 @@
 </script>
 
 <!-- No whitespace between tags; the marker stays in the text, so a copy reads the same. -->
-{#each pieces as piece, index (index)}{#if piece.hidden}<span class="hidden-name"
-			><span class="stand-in" aria-hidden="true"><Covered>profile</Covered></span><span class="said"
-				>{piece.text}</span
-			></span
-		>{:else}{piece.text}{/if}{/each}
+{#each pieces as piece, index (index)}{#if piece.hidden}<span class="hidden-name">
+			<span class="stand-in" aria-hidden="true"><Covered>profile</Covered></span><span class="said">
+				{piece.text}
+			</span>
+		</span>{:else}{piece.text}{/if}{/each}
 
 <style>
 	.hidden-name {

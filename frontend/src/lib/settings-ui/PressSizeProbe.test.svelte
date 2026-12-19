@@ -23,8 +23,10 @@
 		onclick={() => {}}
 		trailingIcon="schedule"
 		trailingLabel="Later"
-		ontrailing={() => {}}>Run</SplitButton
+		ontrailing={() => {}}
 	>
+		Run
+	</SplitButton>
 </LabelledRow>
 
 <FormCard onsubmit={() => {}}>

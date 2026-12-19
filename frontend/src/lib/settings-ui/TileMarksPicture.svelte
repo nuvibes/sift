@@ -156,9 +156,9 @@
 	<li><span class="tile-badge tile-badge-square answer-always"></span> Always on the tile</li>
 	<li><span class="tile-badge tile-badge-square answer-hover"></span> Only when you point at it</li>
 	<li>
-		<span class="tile-badge tile-badge-square answer-never"
-			><span class="crossed" aria-hidden="true"></span></span
-		> Never
+		<span class="tile-badge tile-badge-square answer-never">
+			<span class="crossed" aria-hidden="true"></span>
+		</span> Never
 	</li>
 </ul>
 

@@ -404,14 +404,14 @@
 						-->
 						<p class="counts">
 							{#if person.confirmed > 0}
-								<span class="one"
-									>You confirmed {person.confirmed.toLocaleString()} as {firstOf(person)}</span
-								>
+								<span class="one">
+									You confirmed {person.confirmed.toLocaleString()} as {firstOf(person)}
+								</span>
 							{/if}
 							{#if person.matched > 0}
-								<span class="one"
-									>Sift recognized {person.matched.toLocaleString()} as {firstOf(person)}</span
-								>
+								<span class="one">
+									Sift recognized {person.matched.toLocaleString()} as {firstOf(person)}
+								</span>
 							{/if}
 							{#if person.waiting > 0}
 								<!-- The singular in full, never "1 need your input". -->

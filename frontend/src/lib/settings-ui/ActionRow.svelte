@@ -80,9 +80,9 @@
 	<!-- Held with no figure, the row has nothing for its control column: none is drawn, so the row
 	     does not keep an empty line where its press was. -->
 	{#if !held() || note || figure}<div class="control">
-			{#if figure}<span class="note">{@render figure()}</span>{:else if note}<span class="note"
-					>{note}</span
-				>{/if}
+			{#if figure}<span class="note">{@render figure()}</span>{:else if note}<span class="note">
+					{note}
+				</span>{/if}
 			<!-- Placed in the second column BY NAME rather than by being the second child. -->
 			{#if !held()}<div class="press">
 					{#if trailingIcon && trailingLabel}

@@ -79,8 +79,10 @@
 						<a
 							class="what"
 							href="/asset/{one.id}"
-							onclick={(event) => openAssetInstead(event, one.id)}>{one.name}</a
+							onclick={(event) => openAssetInstead(event, one.id)}
 						>
+							{one.name}
+						</a>
 						<span class="why">{one.why}</span>
 					</span>
 				</DataRow>

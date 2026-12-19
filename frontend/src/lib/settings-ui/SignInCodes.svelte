@@ -197,8 +197,10 @@
 						toasts.show(copied ? 'Key copied' : "Couldn't copy the key. Type it instead.", {
 							tone: copied ? 'success' : 'error'
 						});
-					}}>Copy key</Button
+					}}
 				>
+					Copy key
+				</Button>
 			</span>
 		</div>
 		<FormCard onsubmit={turnOn}>
@@ -217,9 +219,9 @@
 				{/snippet}
 				{#snippet press()}
 					<Button tone="ghost" onclick={cancel}>Cancel</Button>
-					<Button type="submit" tone="primary" busy={working} disabled={!code.trim()}
-						>Turn on</Button
-					>
+					<Button type="submit" tone="primary" busy={working} disabled={!code.trim()}>
+						Turn on
+					</Button>
 				{/snippet}
 			</FieldRow>
 		</FormCard>

@@ -362,15 +362,17 @@
 </script>
 
 {#snippet words(tab: TabChoice)}
-	{tab.label}{#if shows(tab.count)}<span class="count">{counted(tab.count)}</span
-		>{/if}{#if tab.attention}<!--
+	{tab.label}{#if shows(tab.count)}<span class="count">
+			{counted(tab.count)}
+		</span>{/if}{#if tab.attention}<!--
 		The sentence is on the mark, not only in a tooltip, which is not read out.
 	--><span
 			class="attention"
-			><Tooltip label={tab.attention}
-				><Icon name="data_info_alert" size={16} label={tab.attention} /></Tooltip
-			></span
-		>{/if}
+		>
+			<Tooltip label={tab.attention}>
+				<Icon name="data_info_alert" size={16} label={tab.attention} />
+			</Tooltip>
+		</span>{/if}
 {/snippet}
 
 {#snippet rule()}
@@ -484,9 +486,9 @@
 							onmousedown={holdFocus}
 							onclick={() => choose(tab.id)}
 						>
-							<span class="tab" class:here={tab.id === current} class:wave={tab.wave}
-								><Icon name={tab.icon} size={18} /></span
-							>
+							<span class="tab" class:here={tab.id === current} class:wave={tab.wave}>
+								<Icon name={tab.icon} size={18} />
+							</span>
 						</Pressable>
 					</Tooltip>
 				{:else}

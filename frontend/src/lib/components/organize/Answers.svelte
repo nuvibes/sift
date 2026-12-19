@@ -94,9 +94,9 @@
 			scrolls={door.scrolls ?? true}
 		>
 			{#snippet trigger({ props })}
-				<Button {...props} tone="primary" size="small" icon={door.icon} type="button"
-					>{busy ? ANSWERING : door.label}</Button
-				>
+				<Button {...props} tone="primary" size="small" icon={door.icon} type="button">
+					{busy ? ANSWERING : door.label}
+				</Button>
 			{/snippet}
 			{@render door.menu()}
 		</MenuButton>
@@ -121,8 +121,10 @@
 			icon={act.icon}
 			{busy}
 			disabled={disabled || act.disabled}
-			onclick={act.run}>{act.label}</Button
+			onclick={act.run}
 		>
+			{act.label}
+		</Button>
 	{:else if act}
 		<SplitButton
 			tone="primary"

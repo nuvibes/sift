@@ -230,8 +230,10 @@
 											busy={taking === `${one.folder_id}:${one.person_id}`}
 											disabled={taking !== null}
 											aria-label={`Undo adding ${one.path || one.folder} to ${person.person}`}
-											onclick={() => void takeBack(one, person.person)}>Undo</Button
+											onclick={() => void takeBack(one, person.person)}
 										>
+											Undo
+										</Button>
 									{/snippet}
 								</DataRow>
 							{/snippet}

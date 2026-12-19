@@ -149,8 +149,10 @@
 					icon="add"
 					trailingIcon="assignment_add"
 					trailingLabel="Paste from clipboard"
-					ontrailing={pasteIn}>Add</SplitButton
+					ontrailing={pasteIn}
 				>
+					Add
+				</SplitButton>
 			{:else}
 				<Button {...props} aria-label="Add" tone="primary" icon="add">Add</Button>
 			{/if}

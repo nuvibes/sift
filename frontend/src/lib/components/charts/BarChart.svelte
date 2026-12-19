@@ -98,11 +98,11 @@
 			{#snippet detail()}
 				<span class="tip">
 					{#each partsOf(bar) as part (part.series)}
-						<span class="part-words"
-							><span class="swatch" style:background-color={paint.get(part.series)?.paint}
+						<span class="part-words">
+							<span class="swatch" style:background-color={paint.get(part.series)?.paint}
 							></span>{paint.get(part.series)?.label ?? part.series}
-							<span class="figure">{format(part.value)}</span></span
-						>
+							<span class="figure">{format(part.value)}</span>
+						</span>
 					{:else}
 						<span class="part-words">{format(0)}</span>
 					{/each}

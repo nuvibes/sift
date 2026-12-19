@@ -390,14 +390,18 @@
 			tone="secondary"
 			icon="folder"
 			onclick={() => void choose()}
-			disabled={reading || importing.running}>{COPY.choose}</Button
+			disabled={reading || importing.running}
 		>
+			{COPY.choose}
+		</Button>
 		<Button
 			icon="find_in_page"
 			onclick={() => void readIt()}
 			disabled={reading || path.trim() === '' || importing.running}
-			aria-busy={reading}>{COPY.read}</Button
+			aria-busy={reading}
 		>
+			{COPY.read}
+		</Button>
 	</LabelledRow>
 
 	<Problem message={problem} />
@@ -418,9 +422,9 @@
 			{/if}
 			<div class="picker-actions">
 				<Button onclick={() => (picking = false)}>{COPY.cancel}</Button>
-				<Button type="submit" tone="primary" icon="check"
-					>{pickingFor === 'blobs' ? COPY.useFolder : COPY.useFile}</Button
-				>
+				<Button type="submit" tone="primary" icon="check">
+					{pickingFor === 'blobs' ? COPY.useFolder : COPY.useFile}
+				</Button>
 			</div>
 		</form>
 	</Modal>
@@ -460,8 +464,10 @@
 						)}
 						{#each unattached as kind, index (kind)}<a
 								href={UNATTACHED_WALL[kind]}
-								data-unattached={kind}>{MORE.review[kind]}</a
-							>{index < unattached.length - 1 ? ', ' : '.'}{/each}
+								data-unattached={kind}
+							>
+								{MORE.review[kind]}
+							</a>{index < unattached.length - 1 ? ', ' : '.'}{/each}
 					</p>
 				{/if}
 			{/if}
@@ -474,13 +480,14 @@
 							{#each waiting.rows as row (row.id)}
 								{@const carries = waitsOn(row)}
 								<li>
-									<span class="what"
-										><span class="label">{row.label}</span><span class="kind"
-											>{COPY.kindOf(row.kind)}</span
-										></span
-									>
-									{#each row.paths as path (path)}<span class="path"><PathText {path} /></span
-										>{/each}
+									<span class="what">
+										<span class="label">{row.label}</span><span class="kind">
+											{COPY.kindOf(row.kind)}
+										</span>
+									</span>
+									{#each row.paths as path (path)}<span class="path">
+											<PathText {path} />
+										</span>{/each}
 									{#if carries.length > 0}<span class="carries">{carries.join('. ')}</span>{/if}
 								</li>
 							{/each}
@@ -523,8 +530,10 @@
 							tone="secondary"
 							icon="folder"
 							onclick={() => void chooseBlobs()}
-							disabled={creating}>{COPY.choose}</Button
+							disabled={creating}
 						>
+							{COPY.choose}
+						</Button>
 					</LabelledRow>
 				{/if}
 			{/if}
@@ -543,11 +552,13 @@
 						icon="add"
 						onclick={() => void bringIntoNew()}
 						disabled={creating || newName.trim() === ''}
-						aria-busy={creating}>{COPY.create}</Button
+						aria-busy={creating}
 					>
-					<Button tone="ghost" disabled={creating} onclick={() => (naming = false)}
-						>{COPY.cancel}</Button
-					>
+						{COPY.create}
+					</Button>
+					<Button tone="ghost" disabled={creating} onclick={() => (naming = false)}>
+						{COPY.cancel}
+					</Button>
 				</div>
 			{:else if asking}
 				<p class="warning">{COPY.changes}</p>
@@ -558,9 +569,9 @@
 			{:else}
 				<div class="line">
 					<Button icon="upload" onclick={() => (naming = true)}>{COPY.intoNew}</Button>
-					<Button icon="upload" onclick={() => (asking = true)}
-						>{read.ran ? COPY.bringInAgain : COPY.bringIn}</Button
-					>
+					<Button icon="upload" onclick={() => (asking = true)}>
+						{read.ran ? COPY.bringInAgain : COPY.bringIn}
+					</Button>
 				</div>
 			{/if}
 		</div>

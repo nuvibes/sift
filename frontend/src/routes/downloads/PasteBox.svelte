@@ -154,8 +154,10 @@
 					icon="download"
 					class="send"
 					full={narrow}
-					disabled={busy}>{label}</Button
+					disabled={busy}
 				>
+					{label}
+				</Button>
 			</div>
 		{/snippet}
 	</Field>
@@ -184,12 +186,12 @@
 			{#if found.truncated}Up to {found.limit} at a time.{/if}
 		</p>
 		<div class="answers">
-			<Button tone="primary" size="small" icon="download" disabled={busy} onclick={onall}
-				>Download all</Button
-			>
-			<Button size="small" icon="download" disabled={busy} onclick={onjustone}
-				>Download only this one</Button
-			>
+			<Button tone="primary" size="small" icon="download" disabled={busy} onclick={onall}>
+				Download all
+			</Button>
+			<Button size="small" icon="download" disabled={busy} onclick={onjustone}>
+				Download only this one
+			</Button>
 		</div>
 	</div>
 {/if}

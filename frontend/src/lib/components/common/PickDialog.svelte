@@ -416,9 +416,9 @@
 								{#if recentIds.has(choice.id)}
 									<!-- Why this row is in front: picked lately. -->
 									<Tooltip label="Chosen recently">
-										<span class="recent" role="img" aria-label="Chosen recently"
-											><Icon name="history" size={14} /></span
-										>
+										<span class="recent" role="img" aria-label="Chosen recently">
+											<Icon name="history" size={14} />
+										</span>
 									</Tooltip>
 								{/if}
 							</button>

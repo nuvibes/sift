@@ -54,11 +54,11 @@
 </script>
 
 <table class:large class:shared={shares !== undefined}>
-	<caption class:unseen
-		><span class="line"
-			><span class="title">{caption}</span>{#if action}{@render action()}{/if}</span
-		></caption
-	>
+	<caption class:unseen>
+		<span class="line">
+			<span class="title">{caption}</span>{#if action}{@render action()}{/if}
+		</span>
+	</caption>
 	<thead>
 		<tr>
 			{#if ranked}<th scope="col">{CHART_WORDS.rank}</th>{/if}
@@ -72,20 +72,20 @@
 		{#each rows as row, index (index)}
 			<tr>
 				{#if ranked}<td class="rank">{index + 1}</td>{/if}
-				<th scope="row"
-					>{#if shares}<span
+				<th scope="row">
+					{#if shares}<span
 							class="share"
 							aria-hidden="true"
 							style:inline-size={`${most > 0 ? ((shares[index] ?? 0) / most) * 100 : 0}%`}
 							style:background-color={BEHIND}
-						></span>{/if}<span class="label"
-						>{#if named}{@render named(index)}{:else}{row.label}{/if}</span
-					></th
-				>
+						></span>{/if}<span class="label">
+						{#if named}{@render named(index)}{:else}{row.label}{/if}
+					</span>
+				</th>
 				{#each row.cells as words, at (at)}
-					<td class:first={at === 0}
-						>{#if cell}{@render cell(index, at)}{:else}{words}{/if}</td
-					>
+					<td class:first={at === 0}>
+						{#if cell}{@render cell(index, at)}{:else}{words}{/if}
+					</td>
 				{/each}
 			</tr>
 		{/each}

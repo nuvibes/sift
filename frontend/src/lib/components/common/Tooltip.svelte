@@ -262,10 +262,12 @@
 			style:top="{y}px"
 		>
 			{#if lead}<span class="lead" data-tone={tone}>{lead}</span>{' '}{/if}{label}{#if keys}<span
-					class="keys">{keys}</span
-				>{/if}{#if detail}<span class="detail" class:wide class:alone={!label && !lead}
-					>{@render detail()}</span
-				>{/if}
+					class="keys"
+				>
+					{keys}
+				</span>{/if}{#if detail}<span class="detail" class:wide class:alone={!label && !lead}>
+					{@render detail()}
+				</span>{/if}
 		</span>
 	{/if}
 </span>

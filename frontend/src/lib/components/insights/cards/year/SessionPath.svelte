@@ -50,8 +50,9 @@
 						<span class="node"><span class="dot"></span></span>
 					{/if}
 					<span class="name"><HistorySentence pieces={[step.piece]} /></span>
-					<span class="after">{index === 0 ? 'Start' : `+${figureWords(step.after_ms, 'ms')}`}</span
-					>
+					<span class="after">
+						{index === 0 ? 'Start' : `+${figureWords(step.after_ms, 'ms')}`}
+					</span>
 				</li>
 			{/each}
 		</ol>

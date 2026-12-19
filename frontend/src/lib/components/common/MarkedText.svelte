@@ -44,8 +44,9 @@
 
 <!-- No whitespace between the runs, and that is why this is written on one line: a name is one word
      to the reader, and a newline between two runs of it is a space on the screen. -->
-{#each marks(text, typed) as part, at (at)}{#if part.hit}<b class="hit">{part.text}</b
-		>{:else}{part.text}{/if}{/each}
+{#each marks(text, typed) as part, at (at)}{#if part.hit}<b class="hit">
+			{part.text}
+		</b>{:else}{part.text}{/if}{/each}
 
 <style>
 	.hit {

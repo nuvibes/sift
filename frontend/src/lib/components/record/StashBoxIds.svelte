@@ -93,8 +93,10 @@
 								class="id"
 								href={webHref(one.page_url)}
 								target="_blank"
-								rel="noopener noreferrer external">{one.remote_id}</a
+								rel="noopener noreferrer external"
 							>
+								{one.remote_id}
+							</a>
 						</Tooltip>
 					{:else}
 						<span class="id">{one.remote_id}</span>

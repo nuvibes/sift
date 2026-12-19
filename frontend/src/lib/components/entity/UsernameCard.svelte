@@ -80,14 +80,14 @@
 			<!-- The act on the right, the quiet door on its left: every card ends on its affirmative.
 			     A button and not a link for the files: Sift's buttons are never links. -->
 			<div class="answers">
-				<Button tone="ghost" size="small" onclick={() => void goto(filesOf(one))}
-					>Open the files</Button
-				>
+				<Button tone="ghost" size="small" onclick={() => void goto(filesOf(one))}>
+					Open the files
+				</Button>
 				<MenuButton label="Choose who {shownAs(one)} is" disabled={busy} scrolls={false}>
 					{#snippet trigger({ props })}
-						<Button {...props} tone="primary" size="small" {busy} type="button"
-							>Choose person</Button
-						>
+						<Button {...props} tone="primary" size="small" {busy} type="button">
+							Choose person
+						</Button>
 					{/snippet}
 					<PickMenu
 						label="Add as person"

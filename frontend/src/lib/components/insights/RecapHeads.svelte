@@ -45,8 +45,8 @@
 			After a day, a week, a month or a year with enough viewing in it, its recap appears here.
 		</Empty>
 	{:else}
-		<Empty scope="block"
-			>No recaps yet. After a day, a week, a month or a year with enough viewing in it, its recap
+		<Empty scope="block">
+			No recaps yet. After a day, a week, a month or a year with enough viewing in it, its recap
 			appears here.
 		</Empty>
 	{/if}

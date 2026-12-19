@@ -155,8 +155,10 @@
 			onclick={(event) => {
 				event.preventDefault();
 				turn(!open);
-			}}>{summary}</summary
+			}}
 		>
+			{summary}
+		</summary>
 		<div class="inside">{@render children()}</div>
 	</details>
 {/if}

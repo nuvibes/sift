@@ -261,8 +261,9 @@
 													class="file"
 													href="/asset/{one.asset_id}"
 													onclick={(event) => openAssetInstead(event, one.asset_id)}
-													>{one.filename}</a
 												>
+													{one.filename}
+												</a>
 											{/snippet}
 											{#snippet undoOne()}
 												<!--
@@ -276,8 +277,10 @@
 														busy={undoing === one.asset_id}
 														disabled={undoing !== null}
 														aria-label={`Undo adding ${one.filename} to ${nameOf(group)}`}
-														onclick={() => void takeBack(one, group)}>Undo</Button
+														onclick={() => void takeBack(one, group)}
 													>
+														Undo
+													</Button>
 												{/if}
 											{/snippet}
 										{/snippet}
@@ -297,11 +300,13 @@
 						<!--
 						The username is the link; `{' '}`, since Svelte trims a newline here.
 						-->
-						<span class="username"
-							><a href={usernameHref(group)}>{group.username}</a>{#if group.site}{' '}<span
-									class="on">on {group.site}</span
-								>{/if}</span
-						>
+						<span class="username">
+							<a href={usernameHref(group)}>{group.username}</a>{#if group.site}{' '}<span
+									class="on"
+								>
+									on {group.site}
+								</span>{/if}
+						</span>
 						{#if phoneWidth.yes}
 							<!-- On a phone, the count and answers under the name. -->
 							<span class="under">{@render count()}{@render answers()}</span>

@@ -25,8 +25,9 @@
 
 {#if recap}
 	<span class="line">
-		<a class="open" href="/insights/recaps/{encodeURIComponent(recap.id)}">{recap.title} is ready</a
-		>
+		<a class="open" href="/insights/recaps/{encodeURIComponent(recap.id)}">
+			{recap.title} is ready
+		</a>
 		<Tooltip label="Close">
 			<Button
 				tone="ghost"

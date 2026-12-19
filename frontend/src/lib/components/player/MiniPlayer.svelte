@@ -557,9 +557,9 @@
 				     the way on through the list does too. `Empty`'s one-line form fits the smallest
 				     panel. -->
 				<div class="veiled">
-					<Empty scope="block" icon="visibility_off"
-						>This one is hidden. It takes the PIN to see.</Empty
-					>
+					<Empty scope="block" icon="visibility_off">
+						This one is hidden. It takes the PIN to see.
+					</Empty>
 				</div>
 			{:else if asset && showsPicture}
 				<!-- A photograph or a GIF, drawn by the one component that draws them everywhere else.

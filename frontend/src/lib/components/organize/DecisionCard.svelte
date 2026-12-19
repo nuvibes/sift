@@ -56,9 +56,9 @@ the card's own button or link. -->
 			<!-- The foot, pushed down so a row's questions and buttons line up. -->
 			<div class="foot">
 				{#if question}
-					<SectionHeading band href={linked && typeof opens === 'string' ? opens : undefined}
-						>{@render question()}</SectionHeading
-					>
+					<SectionHeading band href={linked && typeof opens === 'string' ? opens : undefined}>
+						{@render question()}
+					</SectionHeading>
 				{/if}
 				{#if detail}
 					<p class="detail" style:--detail-lines={detailLines || null}>{@render detail()}</p>

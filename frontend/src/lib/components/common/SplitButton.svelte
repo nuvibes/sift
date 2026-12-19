@@ -106,9 +106,9 @@
 				scrolls={leadMenuScrolls}
 			>
 				{#snippet trigger({ props })}
-					<Button {...props} {tone} {size} {icon} {full} {busy} type="button"
-						>{#if children}{@render children()}{/if}</Button
-					>
+					<Button {...props} {tone} {size} {icon} {full} {busy} type="button">
+						{#if children}{@render children()}{/if}
+					</Button>
 				{/snippet}
 				{@render leadMenu()}
 			</MenuButton>
@@ -121,8 +121,9 @@
 				{busy}
 				{...rest}
 				disabled={leadDisabled || rest.disabled === true}
-				>{#if children}{@render children()}{/if}</Button
 			>
+				{#if children}{@render children()}{/if}
+			</Button>
 		{/if}
 	</span>
 	<!-- The app's tooltip, never a `title`. -->

@@ -45,8 +45,10 @@ read-only. The order is the markup's, not CSS `order`, because the keyboard walk
 	{#if stars && showsScore}
 		<span
 			class="rating tile-badge {tileMarks.revealed(RATING_MARK)}"
-			aria-label="Rated {stars} out of {outOf}">{stars}&#9733;</span
+			aria-label="Rated {stars} out of {outOf}"
 		>
+			{stars}&#9733;
+		</span>
 	{/if}
 {/snippet}
 

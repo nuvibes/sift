@@ -78,9 +78,9 @@
 		{#if deck}
 			<Button size="small" tone="secondary" onclick={() => void openDeck()}>{see}</Button>
 		{/if}
-		<Button size="small" tone="secondary" onclick={() => void goto(addressOf(data, STATS_PATH))}
-			>{STATS_WORDS.title}</Button
-		>
+		<Button size="small" tone="secondary" onclick={() => void goto(addressOf(data, STATS_PATH))}>
+			{STATS_WORDS.title}
+		</Button>
 	</div>
 {/snippet}
 

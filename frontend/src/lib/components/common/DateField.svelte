@@ -58,8 +58,10 @@
 						{part}
 						class="segment"
 						id={part === 'day' ? id : undefined}
-						aria-describedby={part === 'day' ? describedBy : undefined}>{text}</DateField.Segment
+						aria-describedby={part === 'day' ? describedBy : undefined}
 					>
+						{text}
+					</DateField.Segment>
 				{/each}
 			{/snippet}
 		</DateField.Input>

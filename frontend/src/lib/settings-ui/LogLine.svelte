@@ -58,12 +58,15 @@
 	<span class="when">{at}</span>
 	<span class="level">{line.level ?? ''}</span>
 	{#if from !== undefined}<span class="from">{from}</span>{/if}
-	<span class="said"
-		><span class="what" class:raw={!line.event}>{line.event ?? line.raw}</span
-		>{#each said as [key, value], index (index)}{' '}<span class="key">{key}=</span><span
-				class="value">{value}</span
-			>{/each}</span
-	>
+	<span class="said">
+		<span class="what" class:raw={!line.event}>
+			{line.event ?? line.raw}
+		</span>{#each said as [key, value], index (index)}{' '}<span class="key">{key}=</span><span
+				class="value"
+			>
+				{value}
+			</span>{/each}
+	</span>
 </p>
 
 <style>

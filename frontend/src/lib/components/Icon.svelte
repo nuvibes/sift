@@ -34,8 +34,10 @@
 	class:filled
 	role={label ? 'img' : undefined}
 	aria-label={label}
-	aria-hidden={label ? undefined : 'true'}>{glyph}</span
+	aria-hidden={label ? undefined : 'true'}
 >
+	{glyph}
+</span>
 
 <style>
 	/* Centred by the typeface itself; the alignment suite keeps it so. */

@@ -107,10 +107,9 @@
 						class="segment"
 						id={part === 'hour' ? id : undefined}
 						aria-describedby={part === 'hour' ? describedBy : undefined}
-						>{part === 'hour' && clock.hours !== '24'
-							? text.replace(/^0(?=\d)/, '')
-							: text}</TimeField.Segment
 					>
+						{part === 'hour' && clock.hours !== '24' ? text.replace(/^0(?=\d)/, '') : text}
+					</TimeField.Segment>
 				{/each}
 			{/snippet}
 		</TimeField.Input>

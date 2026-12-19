@@ -192,9 +192,9 @@
 				</li>
 			{:else}
 				<li>
-					<a href={addressOf(item.slug)} onclick={(event) => follow(event, item.slug)}
-						>{item.title}</a
-					>
+					<a href={addressOf(item.slug)} onclick={(event) => follow(event, item.slug)}>
+						{item.title}
+					</a>
 				</li>
 			{/if}
 		{/each}

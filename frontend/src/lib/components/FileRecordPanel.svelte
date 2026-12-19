@@ -198,9 +198,9 @@
 								<!-- Only what the file answers (`appliesToKind` drops a still's frame rate), and
 								     read-only: nothing measured is an opinion. -->
 								{#if mediaCount === 0}
-									<Empty scope="block" icon="info"
-										>Nothing has been measured off this file yet.</Empty
-									>
+									<Empty scope="block" icon="info">
+										Nothing has been measured off this file yet.
+									</Empty>
 								{:else}
 									<RecordGrid
 										subject="asset"

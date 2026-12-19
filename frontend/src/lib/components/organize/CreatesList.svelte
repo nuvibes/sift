@@ -104,15 +104,19 @@
 			size="small"
 			tone="ghost"
 			disabled={chosen.length === names.length}
-			onclick={() => (chosen = [...names])}>Select all</Button
+			onclick={() => (chosen = [...names])}
 		>
+			Select all
+		</Button>
 		<Button
 			type="button"
 			size="small"
 			tone="ghost"
 			disabled={chosen.length === 0}
-			onclick={() => (chosen = [])}>Clear</Button
+			onclick={() => (chosen = [])}
 		>
+			Clear
+		</Button>
 		<span class="tally">{chosen.length} of {names.length} would be created</span>
 	</div>
 

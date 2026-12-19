@@ -146,9 +146,9 @@
 <!-- One chip for both states; a link, so the filter survives a refresh and a shared link. -->
 {#snippet floorChip()}
 	{#if small}
-		<Chip shape="square" tone="quiet" icon="arrow_back" href="/organize/faces-to-name"
-			>Back to the groups</Chip
-		>
+		<Chip shape="square" tone="quiet" icon="arrow_back" href="/organize/faces-to-name">
+			Back to the groups
+		</Chip>
 	{:else}
 		<Chip shape="square" tone="quiet" href="/organize/faces-to-name?show=small">{smallLine}</Chip>
 	{/if}

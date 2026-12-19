@@ -107,8 +107,10 @@
 		<a
 			class="name"
 			href="/asset/{match.asset_id}"
-			onclick={(event) => openAssetInstead(event, match.asset_id)}>{match.record.name}</a
+			onclick={(event) => openAssetInstead(event, match.asset_id)}
 		>
+			{match.record.name}
+		</a>
 		<p class="where">
 			<!-- A Chip, not a Badge: how sure Sift is, not a state of work. -->
 			<Chip size="sm" tone={match.grade === 'certain' ? 'accent' : 'quiet'} inert>

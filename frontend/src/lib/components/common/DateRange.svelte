@@ -85,9 +85,9 @@
 						<!-- Keyed by position: a date has several `literal` segments. -->
 
 						{#each segments as { part: segment, value: text }, at (at)}
-							<DateRangePicker.Segment part={segment} class="segment"
-								>{text}</DateRangePicker.Segment
-							>
+							<DateRangePicker.Segment part={segment} class="segment">
+								{text}
+							</DateRangePicker.Segment>
 						{/each}
 					{/snippet}
 				</DateRangePicker.Input>
@@ -134,9 +134,9 @@
 							<DateRangePicker.GridHead>
 								<DateRangePicker.GridRow>
 									{#each weekdays as day (day)}
-										<DateRangePicker.HeadCell class="weekday"
-											>{day.slice(0, 2)}</DateRangePicker.HeadCell
-										>
+										<DateRangePicker.HeadCell class="weekday">
+											{day.slice(0, 2)}
+										</DateRangePicker.HeadCell>
 									{/each}
 								</DateRangePicker.GridRow>
 							</DateRangePicker.GridHead>

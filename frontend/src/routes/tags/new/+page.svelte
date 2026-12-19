@@ -47,8 +47,8 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an administrator can add tags"
-			>Ask whoever runs this library to add one for you.</Empty
-		>
+		<Empty scope="page" icon="lock" title="Only an administrator can add tags">
+			Ask whoever runs this library to add one for you.
+		</Empty>
 	</PageFrame>
 {/if}

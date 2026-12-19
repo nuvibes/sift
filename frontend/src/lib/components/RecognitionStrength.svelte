@@ -147,9 +147,9 @@
 		</Tooltip>
 		<div class="said">
 			<p class="count" data-band={strength.verdict}>
-				<Icon name="person_check" size={16} /><span class="words"
-					>{WORDS[strength.verdict] ?? WORDS.none}</span
-				>
+				<Icon name="person_check" size={16} /><span class="words">
+					{WORDS[strength.verdict] ?? WORDS.none}
+				</span>
 			</p>
 			<p class="basis">{basisOf(strength)}</p>
 		</div>

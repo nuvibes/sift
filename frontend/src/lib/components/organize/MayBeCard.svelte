@@ -184,11 +184,11 @@
 					onclick={() => toggle(group)}
 				>
 					<Checkbox state={chosen(group) ? 'on' : 'off'} mark />
-					<span class="count"
-						>{faces(group.size)}{#if likeness(group)}<span class="sure"
-								>&nbsp;&middot; {likeness(group)}</span
-							>{/if}</span
-					>
+					<span class="count">
+						{faces(group.size)}{#if likeness(group)}<span class="sure">
+								&nbsp;&middot; {likeness(group)}
+							</span>{/if}
+					</span>
 				</Pressable>
 			</Tooltip>
 		{/each}

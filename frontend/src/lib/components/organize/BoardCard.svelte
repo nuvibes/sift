@@ -104,16 +104,17 @@
 	</DecisionCard>
 </div>
 
-{#snippet glyph()}<span class="glyph"><Icon name={queue.icon as IconName} size={20} /></span
-	>{/snippet}
+{#snippet glyph()}<span class="glyph">
+		<Icon name={queue.icon as IconName} size={20} />
+	</span>{/snippet}
 
 <!-- Named with the card, so a screen reader can tell the buttons apart. -->
 {#snippet door()}
-	<span class="door"
-		><Button size="small" trailing="arrow_forward" aria-label={`${REVIEW} ${title}`} onclick={open}
-			>{REVIEW}</Button
-		></span
-	>
+	<span class="door">
+		<Button size="small" trailing="arrow_forward" aria-label={`${REVIEW} ${title}`} onclick={open}>
+			{REVIEW}
+		</Button>
+	</span>
 {/snippet}
 
 <style>

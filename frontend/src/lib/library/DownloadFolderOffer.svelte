@@ -116,9 +116,9 @@
 		     hidden, the server sends a marker for it, and PathText draws that as a blur rather than
 		     as the marker's word. -->
 		<p class="said">
-			Would you like to create a default folder at <span class="path"
-				><PathText path={proposedPath} /></span
-			> to store things you download using Sift?
+			Would you like to create a default folder at <span class="path">
+				<PathText path={proposedPath} />
+			</span> to store things you download using Sift?
 		</p>
 		<Problem message={problem} />
 		<div class="answers">

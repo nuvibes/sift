@@ -105,10 +105,10 @@
 								<Tooltip label={INSIGHTS_WORDS.defines} {held}>
 									{#snippet detail()}
 										{#each panel.defines as one (one.label)}
-											<span class="defined"
-												><strong>{one.label}</strong>
-												<HistorySentence pieces={one.pieces} /></span
-											>
+											<span class="defined">
+												<strong>{one.label}</strong>
+												<HistorySentence pieces={one.pieces} />
+											</span>
 										{/each}
 									{/snippet}
 									<Button
@@ -134,8 +134,10 @@
 						tone="ghost"
 						icon="content_copy"
 						aria-label={STATS_WORDS.copyLabel}
-						onclick={() => copy(copied)}>{STATS_WORDS.copy}</Button
+						onclick={() => copy(copied)}
 					>
+						{STATS_WORDS.copy}
+					</Button>
 				{/if}
 			</div>
 

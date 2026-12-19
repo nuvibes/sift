@@ -353,14 +353,16 @@
 <!-- The pile's two states, at the far end of the tab line: the same rows, waiting or answered. -->
 {#snippet stateChips()}
 	<span class="states">
-		<Chip shape="square" tone={show === 'waiting' ? 'accent' : 'quiet'} href="/organize/tagger"
-			>Waiting</Chip
-		>
+		<Chip shape="square" tone={show === 'waiting' ? 'accent' : 'quiet'} href="/organize/tagger">
+			Waiting
+		</Chip>
 		<Chip
 			shape="square"
 			tone={show === 'answered' ? 'accent' : 'quiet'}
-			href="/organize/tagger?show=answered">Answered</Chip
+			href="/organize/tagger?show=answered"
 		>
+			Answered
+		</Chip>
 	</span>
 {/snippet}
 

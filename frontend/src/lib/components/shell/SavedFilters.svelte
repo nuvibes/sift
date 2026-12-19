@@ -156,10 +156,10 @@
 
 	{#if keptHere.length === 0}
 		<!-- Names the control by its own tooltip, never by where it sits. -->
-		<Empty scope="block"
-			>No saved filters yet. Select some filters, then press the Add to saved filters icon on the
-			filters bar.</Empty
-		>
+		<Empty scope="block">
+			No saved filters yet. Select some filters, then press the Add to saved filters icon on the
+			filters bar.
+		</Empty>
 	{:else}
 		<ul>
 			{#each keptHere as kept (kept.id)}

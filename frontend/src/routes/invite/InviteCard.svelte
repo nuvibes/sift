@@ -139,13 +139,13 @@
 
 		<Problem message={error} />
 
-		<Button tone="primary" type="submit" full {busy} disabled={!password || !confirmation}
-			>Choose password and sign in</Button
-		>
+		<Button tone="primary" type="submit" full {busy} disabled={!password || !confirmation}>
+			Choose password and sign in
+		</Button>
 		{#if session.viewer}
-			<Button tone="ghost" full onclick={() => void goto(LANDING)}
-				>Continue as {session.viewer.username}</Button
-			>
+			<Button tone="ghost" full onclick={() => void goto(LANDING)}>
+				Continue as {session.viewer.username}
+			</Button>
 		{/if}
 	</DoorCard>
 {/if}

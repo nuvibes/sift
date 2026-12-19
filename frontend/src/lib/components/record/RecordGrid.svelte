@@ -232,8 +232,10 @@
 		<Button
 			tone="link"
 			aria-label="Add {one.label}"
-			onclick={() => (onsave ? void openAlone(one.key) : onadd(one.key))}>Add</Button
+			onclick={() => (onsave ? void openAlone(one.key) : onadd(one.key))}
 		>
+			Add
+		</Button>
 	{:else}
 		<!-- Not editable on the server: drawn as it reads in both modes. -->
 		<RecordValue

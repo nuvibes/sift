@@ -49,9 +49,9 @@
 
 <div class="scrub-line" class:clocked={clocks} class:steady={keepHeight && !clocks}>
 	{#if clocks}
-		<span class="time start" class:held-room={keepRoom} aria-hidden="true"
-			>{#if timed}<span class="reading">{playheadClock(position, duration)}</span>{/if}</span
-		>
+		<span class="time start" class:held-room={keepRoom} aria-hidden="true">
+			{#if timed}<span class="reading">{playheadClock(position, duration)}</span>{/if}
+		</span>
 	{/if}
 	<Scrubber
 		{position}
@@ -67,9 +67,9 @@
 		{label}
 	/>
 	{#if clocks}
-		<span class="time end" class:held-room={keepRoom} aria-hidden="true"
-			>{#if timed}<span class="reading">{lengthClock(duration)}</span>{/if}</span
-		>
+		<span class="time end" class:held-room={keepRoom} aria-hidden="true">
+			{#if timed}<span class="reading">{lengthClock(duration)}</span>{/if}
+		</span>
 	{/if}
 </div>
 

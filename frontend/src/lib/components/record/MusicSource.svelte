@@ -36,9 +36,9 @@
 			{/if}
 		</span>
 		{#if canUndo}
-			<Button icon="undo" tone="ghost" size="small" busy={undoing} onclick={() => onundo?.()}
-				>Undo</Button
-			>
+			<Button icon="undo" tone="ghost" size="small" busy={undoing} onclick={() => onundo?.()}>
+				Undo
+			</Button>
 		{/if}
 	</p>
 {/if}

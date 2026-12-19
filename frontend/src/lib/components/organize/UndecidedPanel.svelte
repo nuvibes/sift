@@ -169,8 +169,10 @@
 						<Pressable
 							class="undecided-name"
 							aria-label="Choose {one.name}'s entry"
-							onclick={() => void choose(one)}>{one.name}</Pressable
+							onclick={() => void choose(one)}
 						>
+							{one.name}
+						</Pressable>
 					</span>
 					{#snippet trailing()}
 						<span class="data">{one.candidates} entries, open to choose</span>

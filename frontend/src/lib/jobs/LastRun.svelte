@@ -41,6 +41,7 @@
 	{@const own = lineSaid(shown)}
 	<!-- The space is its own node outside the hover's box: whitespace at the end of an inline box is
 	     not drawn, so a line would read "ran just now.Saved". -->
-	<Tooltip label={hoverSaid(shown)}><span>{sayRun(shown, words, now)}</span></Tooltip
-	>{#if own}{' '}{own}{/if}
+	<Tooltip label={hoverSaid(shown)}>
+		<span>{sayRun(shown, words, now)}</span>
+	</Tooltip>{#if own}{' '}{own}{/if}
 {/if}

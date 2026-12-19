@@ -343,9 +343,9 @@
 						{#if one.state === 'applied'}
 							<!-- The waiting answer's own press, on an answer that stands: what it wrote
 							     comes off this file. -->
-							<Button tone="ghost" icon="remove" {busy} onclick={() => void discardApplied(one)}
-								>Discard</Button
-							>
+							<Button tone="ghost" icon="remove" {busy} onclick={() => void discardApplied(one)}>
+								Discard
+							</Button>
 						{/if}
 					</li>
 				{/each}
@@ -413,9 +413,9 @@
 			</div>
 		{:else if settled.length > 0 && !blocked}
 			<div class="answers">
-				<Button tone="secondary" busy={asking} onclick={() => void askAgain()}
-					>Identify again</Button
-				>
+				<Button tone="secondary" busy={asking} onclick={() => void askAgain()}>
+					Identify again
+				</Button>
 			</div>
 		{/if}
 	{/snippet}

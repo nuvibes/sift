@@ -298,9 +298,9 @@
 	>
 		<!-- What the card says while something is held over it, since a ring alone says nothing of what. -->
 		{#if dropping}
-			<span class="taking" aria-hidden="true"
-				><span>{droppingKind ? dropOffer(droppingKind) : 'Drop to add'}</span></span
-			>
+			<span class="taking" aria-hidden="true">
+				<span>{droppingKind ? dropOffer(droppingKind) : 'Drop to add'}</span>
+			</span>
 		{/if}
 		<!-- The link wraps the picture and words, never the controls. -->
 		{#if onpick}

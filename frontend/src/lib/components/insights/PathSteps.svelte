@@ -29,9 +29,9 @@
 			<div class="what">
 				<!-- A step whose place is in Settings opens the panel there: this list is drawn inside the panel
 				     on Get to know Sift, where a page load to another settings address would leave it empty. -->
-				<a href={step.href} onclick={(event) => followSettingsLink(event, step.href)}
-					>{step.title}</a
-				>
+				<a href={step.href} onclick={(event) => followSettingsLink(event, step.href)}>
+					{step.title}
+				</a>
 				{#if !step.done}
 					<p class="help"><HistorySentence pieces={step.help} /></p>
 				{/if}
