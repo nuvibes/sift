@@ -1507,13 +1507,15 @@ def top_folder_of(client: TestClient, root_id: str) -> str:
     return str(folders[0]["id"])
 
 
-def test_an_admin_makes_a_folder_and_it_is_on_the_disk(client: TestClient, library: Path) -> None:
+def test_an_admin_makes_a_folder_and_it_is_on_the_disk(
+    idle_client: TestClient, library: Path
+) -> None:
     """A folder made is on the disk and in the tree at the same time."""
-    sign_in(client, "admin")
-    root = add_managed_root(client, library)
+    sign_in(idle_client, "admin")
+    root = add_managed_root(idle_client, library)
 
-    made = client.post(
-        FOLDERS, json={"parent_id": top_folder_of(client, str(root["id"])), "name": "Holidays"}
+    made = idle_client.post(
+        FOLDERS, json={"parent_id": top_folder_of(idle_client, str(root["id"])), "name": "Holidays"}
     )
 
     assert made.status_code == 201, made.text
@@ -1522,19 +1524,19 @@ def test_an_admin_makes_a_folder_and_it_is_on_the_disk(client: TestClient, libra
 
 
 def test_a_folder_on_the_disk_no_scan_recorded_is_placed_rather_than_refused(
-    client: TestClient, library: Path
+    idle_client: TestClient, library: Path
 ) -> None:
     """An empty folder no scan recorded is placed rather than refused; placed twice it is the same
     folder, and a name nothing holds is made."""
-    sign_in(client, "admin")
-    root = add_managed_root(client, library)
+    sign_in(idle_client, "admin")
+    root = add_managed_root(idle_client, library)
     (library / "Inbox").mkdir()
-    top = top_folder_of(client, str(root["id"]))
+    top = top_folder_of(idle_client, str(root["id"]))
 
-    refused = client.post(FOLDERS, json={"parent_id": top, "name": "Inbox"})
-    placed = client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
-    again = client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
-    made = client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Holidays"})
+    refused = idle_client.post(FOLDERS, json={"parent_id": top, "name": "Inbox"})
+    placed = idle_client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
+    again = idle_client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
+    made = idle_client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Holidays"})
 
     assert refused.status_code == 400
     assert placed.status_code == 200, placed.text
@@ -1545,16 +1547,18 @@ def test_a_folder_on_the_disk_no_scan_recorded_is_placed_rather_than_refused(
 
 
 def test_placing_a_folder_where_a_file_has_the_name_is_refused_in_words(
-    client: TestClient, library: Path
+    idle_client: TestClient, library: Path
 ) -> None:
-    sign_in(client, "admin")
-    root = add_managed_root(client, library)
+    sign_in(idle_client, "admin")
+    root = add_managed_root(idle_client, library)
     (library / "Inbox").write_bytes(b"")
-    top = top_folder_of(client, str(root["id"]))
+    top = top_folder_of(idle_client, str(root["id"]))
 
-    refused = client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
-    gone = client.post(f"{FOLDERS}/placed", json={"parent_id": "no-such-folder", "name": "Inbox"})
-    unnamed = client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "no/slashes"})
+    refused = idle_client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "Inbox"})
+    gone = idle_client.post(
+        f"{FOLDERS}/placed", json={"parent_id": "no-such-folder", "name": "Inbox"}
+    )
+    unnamed = idle_client.post(f"{FOLDERS}/placed", json={"parent_id": top, "name": "no/slashes"})
 
     assert refused.status_code == 400
     assert '"Inbox"' in refused.json()["detail"]
@@ -1562,12 +1566,12 @@ def test_placing_a_folder_where_a_file_has_the_name_is_refused_in_words(
 
 
 def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
-    client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
+    idle_client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Making a folder where the disk will not let Sift write is refused in words. The disk is made
     to say no, since `chmod` is ignored on Windows."""
-    sign_in(client, "admin")
-    root = add_root(client, library)
+    sign_in(idle_client, "admin")
+    root = add_root(idle_client, library)
 
     def refuse(_candidate: Path, **options: str) -> None:
         raise NotWritable(
@@ -1577,8 +1581,8 @@ def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
 
     monkeypatch.setattr(library_write, "check_folder_writable", refuse)
 
-    refused = client.post(
-        FOLDERS, json={"parent_id": top_folder_of(client, str(root["id"])), "name": "Holidays"}
+    refused = idle_client.post(
+        FOLDERS, json={"parent_id": top_folder_of(idle_client, str(root["id"])), "name": "Holidays"}
     )
 
     assert refused.status_code == 400
@@ -1587,16 +1591,16 @@ def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
 
 
 def test_a_folder_is_renamed_on_the_disk_and_keeps_its_id(
-    client: TestClient, library: Path
+    idle_client: TestClient, library: Path
 ) -> None:
     """A renamed folder keeps its id, which shares and rules are written on."""
-    sign_in(client, "admin")
-    root = add_managed_root(client, library)
-    made = client.post(
-        FOLDERS, json={"parent_id": top_folder_of(client, str(root["id"])), "name": "Holidays"}
+    sign_in(idle_client, "admin")
+    root = add_managed_root(idle_client, library)
+    made = idle_client.post(
+        FOLDERS, json={"parent_id": top_folder_of(idle_client, str(root["id"])), "name": "Holidays"}
     ).json()
 
-    changed = client.patch(f"{FOLDERS}/{made['id']}", json={"name": "Trips"})
+    changed = idle_client.patch(f"{FOLDERS}/{made['id']}", json={"name": "Trips"})
 
     assert changed.status_code == 200, changed.text
     assert changed.json()["id"] == made["id"]
@@ -1606,16 +1610,16 @@ def test_a_folder_is_renamed_on_the_disk_and_keeps_its_id(
 
 
 def test_renaming_a_folder_to_something_that_is_not_a_name_is_refused_in_words(
-    client: TestClient, library: Path
+    idle_client: TestClient, library: Path
 ) -> None:
     """A name that is not a filename is refused with the kernel's sentence, not a 500."""
-    sign_in(client, "admin")
-    root = add_managed_root(client, library)
-    made = client.post(
-        FOLDERS, json={"parent_id": top_folder_of(client, str(root["id"])), "name": "Holidays"}
+    sign_in(idle_client, "admin")
+    root = add_managed_root(idle_client, library)
+    made = idle_client.post(
+        FOLDERS, json={"parent_id": top_folder_of(idle_client, str(root["id"])), "name": "Holidays"}
     ).json()
 
-    refused = client.patch(f"{FOLDERS}/{made['id']}", json={"name": "no/slashes"})
+    refused = idle_client.patch(f"{FOLDERS}/{made['id']}", json={"name": "no/slashes"})
 
     assert refused.status_code == 400
     assert (library / "Holidays").is_dir()

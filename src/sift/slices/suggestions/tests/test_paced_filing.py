@@ -5,6 +5,7 @@ hold thousands, and every filing fires the kept counts' triggers."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -42,6 +43,8 @@ async def test_a_folder_filed_silently_is_written_a_page_per_write_and_recorded_
     faces.named_here = {"Nadia Vance": {SOMEBODY_KNOWN: 5}}
     monkeypatch.setattr(service_folders, "ATTRIBUTE_FIRST_PAGE", 2)
     monkeypatch.setattr(service_folders, "ATTRIBUTE_MOST_PAGE", 2)
+    # A page is sized by how long the last one held the writer, so the clock stands still.
+    monkeypatch.setattr(service_folders, "time", SimpleNamespace(monotonic=lambda: 0.0))
     pages: list[int] = []
     attributing = attribute_assets_recording_on
 
