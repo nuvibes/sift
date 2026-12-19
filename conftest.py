@@ -8,8 +8,7 @@ one set of fixtures available everywhere, so a slice never has to grow its own c
 The fixtures live in `sift.testing`, not `sift.tests`: it holds no tests, only the helpers the
 tests are built from. A package named `tests` that contains none is a trap for the next reader.
 
-`--outcomes DIR` writes what a run's tests did, for a workflow to list: those that failed, and
-those that failed and then passed when `--reruns` ran them again.
+`--outcomes DIR` lists the tests that failed, and those `--reruns` passed with what they first said.
 """
 
 import uuid
@@ -20,9 +19,9 @@ import pytest
 pytest_plugins = ["sift.testing.fixtures", "sift.testing.bytes_compared"]
 
 
-#: This session's tests that failed for good, and those run again after a failure, by node id.
 _failed: set[str] = set()
 _rerun: set[str] = set()
+_why: dict[str, str] = {}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -42,12 +41,13 @@ def pytest_collectreport(report: pytest.CollectReport) -> None:
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     if report.outcome == "rerun":
         _rerun.add(report.nodeid)
+        _why.setdefault(report.nodeid, report.longreprtext)
     elif report.failed:
         _failed.add(report.nodeid)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """One pair of files a session, under a name of its own: several sessions share a folder.
+    """One set of files a session, under a name of its own: several sessions share a folder.
 
     A parallel run's workers report to the session that started them, and only that one writes.
     """
@@ -60,3 +60,6 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     for kind, tests in (("failed", _failed), ("flaky", _rerun - _failed)):
         lines = "".join(f"{one}\n" for one in sorted(tests))
         (folder / f"{name}.{kind}").write_text(lines, encoding="utf-8")
+    said = "".join(f"== {one}\n{_why[one].rstrip()}\n\n" for one in sorted(_rerun - _failed))
+    if said:
+        (folder / f"{name}.why").write_text(said, encoding="utf-8")

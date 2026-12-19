@@ -69,9 +69,11 @@ def session(folder: Path | None, *, worker: bool = False) -> Any:
 def test_a_session_writes_what_failed_and_what_passed_on_another_try(tmp_path: Path) -> None:
     recorder = load(REPO / "conftest.py", "conftest_under_test")
     report = SimpleNamespace
-    recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", outcome="rerun", failed=False))
+    again = {"outcome": "rerun", "failed": False}
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", longreprtext="late\n", **again))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", longreprtext="later", **again))
     recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", outcome="passed", failed=False))
-    recorder.pytest_runtest_logreport(report(nodeid="t.py::broken", outcome="rerun", failed=False))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::broken", longreprtext="no", **again))
     recorder.pytest_runtest_logreport(report(nodeid="t.py::broken", outcome="failed", failed=True))
     recorder.pytest_runtest_logreport(report(nodeid="t.py::fine", outcome="passed", failed=False))
     recorder.pytest_collectreport(report(nodeid="unread.py", failed=True))
@@ -87,6 +89,9 @@ def test_a_session_writes_what_failed_and_what_passed_on_another_try(tmp_path: P
     assert len(flaky) == len(failed) == 2, "two sessions in one folder share a file"
     assert flaky[0].read_text(encoding="utf-8") == "t.py::slow\n"
     assert failed[0].read_text(encoding="utf-8") == "t.py::broken\nunread.py\n"
+    said = sorted(tmp_path.glob("*.why"))
+    assert len(said) == 2
+    assert said[0].read_text(encoding="utf-8") == "== t.py::slow\nlate\n\n", "the first failure"
 
 
 def test_a_browser_report_becomes_the_same_lists(outcomes: ModuleType, tmp_path: Path) -> None:
