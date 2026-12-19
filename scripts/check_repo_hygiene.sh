@@ -232,8 +232,12 @@ fi
 # it binds at the commit. A known positive first, in a throwaway repository, because an empty
 # listing reads as a clean tree. Entered with `cd` rather than `git -C`: under MSYS_NO_PATHCONV a
 # Windows git cannot read the temp directory's POSIX spelling.
+# Git's own variables are dropped first: a hook run from a linked worktree is handed GIT_DIR, and
+# with it `git init` would set up the repository the hook belongs to, marking it bare.
 canary_repo=$(mktemp -d)
-canary=$(cd "$canary_repo" && git init -q >/dev/null 2>&1 && : > canary.ts \
+# shellcheck disable=SC2046  # unquoted on purpose: one variable name a word
+canary=$(cd "$canary_repo" && unset $(git rev-parse --local-env-vars) \
+  && git init -q >/dev/null 2>&1 && : > canary.ts \
   && git ls-files --others --exclude-standard 2>&1)
 rm -rf "$canary_repo"
 
