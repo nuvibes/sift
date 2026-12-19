@@ -9,8 +9,11 @@
 	import PastSwaps from './PastSwaps.svelte';
 	import SwapPartners from './SwapPartners.svelte';
 	import SwapTunnels from './SwapTunnels.svelte';
+	import PaneLede from './PaneLede.svelte';
+	import { COPY } from './Swaps.search';
 </script>
 
+<PaneLede text={COPY.lede} />
 <DeviceId />
 <SwapPartners />
 <SwapTunnels />

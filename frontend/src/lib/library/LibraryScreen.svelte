@@ -79,7 +79,8 @@
 	import ImportingFolders from '$lib/settings-ui/ImportingFolders.svelte';
 	import { COPY as FOLDER_IMPORT } from '$lib/settings-ui/ImportingFolders.search';
 	import { oneFolder } from '$lib/library/change-location.svelte';
-	import { COPY } from '$lib/settings-ui/Library.search';
+	import { COPY, FOLDERS_LEDE } from '$lib/settings-ui/Library.search';
+	import PaneLede from '$lib/settings-ui/PaneLede.svelte';
 
 	/* The library: where your files are, and what is in them. */
 
@@ -505,6 +506,8 @@
 </script>
 
 <svelte:head><title>Library - Sift</title></svelte:head>
+
+<PaneLede text={FOLDERS_LEDE} />
 
 <!--
 	The first folder can be added here as well as on Browse's empty wall, so the offer of where

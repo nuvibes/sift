@@ -17,6 +17,7 @@ export const DELETE_INDEX = {
 /** The words the pane writes itself: the status line, the page one level in, and what the
  * download and a stopped run say. */
 export const COPY = {
+	lede: "Find files by describing what's in them, and choose how Sift describes your files.",
 	status: {
 		off: 'Turned off.',
 		offKept: 'Turned off. The descriptions Sift made are kept, so turning it back on is instant.',

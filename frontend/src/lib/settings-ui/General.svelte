@@ -23,6 +23,7 @@
 	import LinksOpenIn from './LinksOpenIn.svelte';
 	import DatabaseSwitcher from './DatabaseSwitcher.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { COPY } from './General.search';
 	import {
@@ -162,6 +163,8 @@
 		starting = await bridge.setStartsWithWindows(on);
 	}
 </script>
+
+<PaneLede text={COPY.lede} />
 
 {#if !offersDevice}
 	<!-- The pane's first group, so the group after it opens at the group gap under its heading's

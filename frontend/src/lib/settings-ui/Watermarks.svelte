@@ -27,6 +27,7 @@
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, NOTHING_TO_DELETE } from '$lib/settings-ui/settings-anchor.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import RecognitionPane, {
 		DANGER_HEADING,
@@ -184,6 +185,8 @@
 		</SettingGroup>
 	{/if}
 {/snippet}
+
+<PaneLede text={COPY.lede} />
 
 {#if loadFailed}
 	<Problem message="These settings couldn't be loaded. Reload the page to try again." />

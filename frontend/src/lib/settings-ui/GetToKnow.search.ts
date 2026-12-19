@@ -3,7 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'Short paths that show you what Sift can do, one goal at a time. What you have done is ticked as you go.'
+	lede: 'Try what Sift can do, one short path at a time, with each step ticked as you finish it.'
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

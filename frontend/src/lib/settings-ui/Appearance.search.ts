@@ -3,6 +3,10 @@
  * and the sidebar's reset. Its rows are the registry's and feed the search by themselves. */
 import type { Searchable } from './search';
 
+export const COPY = {
+	lede: 'Choose how Sift looks to you, with every background and accent color checked for legibility.'
+} as const;
+
 export const SEARCHABLE: Searchable[] = [
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{

@@ -3,6 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: 'Choose which deletes you confirm first, and how the Sift app starts, closes and opens links.',
 	/* In a browser, the three device rows cannot be answered. */
 	inABrowser:
 		'Choose which browser links open in, what the close button does and starting with Windows in the Sift app.',

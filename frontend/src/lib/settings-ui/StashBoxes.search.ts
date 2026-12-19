@@ -11,6 +11,7 @@ export const STASH_BOX_KEYS = {
 
 /** The words the section writes itself: the status line and the page one level in. */
 export const COPY = {
+	lede: "Add a stash-box, a shared database of who is in what, and Sift fills in your files' details.",
 	status: {
 		off: "Turned off. Sift doesn't look up your files on any stash-box.",
 		allOff: 'On, but every stash-box is turned off.',

@@ -3,6 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: "Choose what Sift downloads from a link, and where each file lands and what it's called.",
 	/* The screen a row drawn there is sent on to: the rail's own word for it. */
 	downloadsScreen: 'Downloads',
 	groups: {

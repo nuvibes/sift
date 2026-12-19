@@ -14,8 +14,7 @@
 <header>
 	<!-- The title is the frame's; the search result for the keys lands on this sentence. -->
 	<p class="lede" id="shortcuts.keys">
-		What each key does, and where. A shortcut only answers on the screen it belongs to, and none
-		works while you type in a box.
+		Each shortcut only answers on the screen it belongs to, and none works while you type in a box.
 	</p>
 </header>
 

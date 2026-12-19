@@ -3,6 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: 'Choose how videos and photos play in the player, the popout and Theater.',
 	cannotLoad: "These settings couldn't be loaded. Reload the page to try again.",
 	/* Theater's group. What a wall STARTS as; every cell can be changed on the wall itself. */
 	theater: 'Theater',

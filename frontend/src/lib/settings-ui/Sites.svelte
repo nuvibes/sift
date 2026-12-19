@@ -11,6 +11,7 @@
 	import TunnelsSection from './Tunnels.svelte';
 	import { Tunnels } from './tunnels-state.svelte';
 	import UnlockSecrets from './UnlockSecrets.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { COPY } from './Sites.search';
 
 	/* Settings > Sites and Tunnels: how Sift reaches a Site, and whose cookies it holds for one. */
@@ -29,6 +30,8 @@
 	const saved = $derived(connections.items.length);
 	const summary = $derived(saved === 0 ? COPY.cookies.none : COPY.cookies.saved(saved));
 </script>
+
+<PaneLede text={COPY.lede} />
 
 <!-- The sheet below seals what it is given with the master key: asked once, above it. -->
 <UnlockSecrets onunlocked={() => void tunnels.load()} />

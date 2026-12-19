@@ -13,6 +13,8 @@
 	import { unitSystem } from '$lib/shell/measure';
 	import TileMarksPicture from './TileMarksPicture.svelte';
 	import { TILE_MARKS } from './TileMarksPicture.search';
+	import { COPY } from './Appearance.search';
+	import PaneLede from './PaneLede.svelte';
 	import { tileMarks } from '$lib/grid/tile-marks.svelte';
 	import { RATING_SCALE_KEY } from '$lib/library/rating.svelte';
 	import { ACCENT_HEX_KEY, ACCENT_SWATCHES_KEY, theme } from '$lib/theme/theme.svelte';
@@ -181,12 +183,9 @@
 	);
 </script>
 
-<section class="appearance">
-	<p>
-		Sift has four dark backgrounds and seven accent colors. Every combination below is checked for
-		legibility.
-	</p>
+<PaneLede text={COPY.lede} />
 
+<section class="appearance">
 	<!-- The three pickers, drawn by the component the first run draws too, so a second screen
 	     wanting them reuses one component rather than copying its markup and style. -->
 	<ThemeChoices />

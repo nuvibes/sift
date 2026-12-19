@@ -7,6 +7,7 @@ import type { Searchable } from './search';
 const MOST_PLACES = 5;
 
 export const COPY = {
+	lede: 'Free disk space, and bring old thumbnails and previews up to date.',
 	/* Where the duplicate settings filed under this pane are drawn: Organize's Near duplicates card. */
 	duplicatesScreen: 'Near duplicates',
 	/** The first group: the acts that delete nothing, apart from Cleanup below. */

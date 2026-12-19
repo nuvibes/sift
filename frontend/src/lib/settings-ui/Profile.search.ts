@@ -3,6 +3,12 @@
  * account and the other two set a credential, so none of them is in the registry. */
 import type { Searchable } from './search';
 
+/** The sentence under the title: a guest several people share changes no sign-in here. */
+export const PROFILE = {
+	lede: "Change your username, password and PIN, and see where you're signed in.",
+	ledeLookedAfter: "See who you're signed in as, and sign out of this browser."
+};
+
 /** The three blocks of the pane, by the words on their headings and in a search result alike. */
 export const USERNAME = {
 	name: 'Username',

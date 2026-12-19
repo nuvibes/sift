@@ -53,6 +53,7 @@ const WAITING_FOR_A_FACE = {
 /** The words the pane writes itself, in one place: the status line, the two pages one level in,
  * and the rows on them that are not registered settings. */
 export const COPY = {
+	lede: 'Set up face recognition, and see who Sift can recognize in your files.',
 	status: {
 		off: 'Turned off. The faces Sift already found are kept.',
 		notReady: "On, but the models aren't downloaded yet.",

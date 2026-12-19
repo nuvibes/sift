@@ -11,6 +11,7 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import NamingTemplate from './NamingTemplate.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { drilldown } from './drilldown.svelte';
 	import { COPY } from './Downloads.search';
 	import { drawnOn, explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
@@ -153,6 +154,8 @@
 		{/each}
 	</SettingGroup>
 {/snippet}
+
+<PaneLede text={COPY.lede} />
 
 <Problem message={problem} />
 

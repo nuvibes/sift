@@ -5,6 +5,8 @@
 	import StashBoxesSection from './StashBoxes.svelte';
 	import { StashBoxes } from './stash-boxes.svelte';
 	import UnlockSecrets from './UnlockSecrets.svelte';
+	import PaneLede from './PaneLede.svelte';
+	import { COPY } from './StashBoxes.search';
 
 	/* One reader, shared with the section below, so unlocking can refresh the thing it just
 	   started: a saved key is only usable once the master key is back. */
@@ -12,10 +14,7 @@
 	boxes.follow();
 </script>
 
-<p class="intro">
-	A stash-box is a shared database of who is in what. Add one with your API key, and Sift fills in
-	your files' details so you don't have to type them.
-</p>
+<PaneLede text={COPY.lede} />
 
 <UnlockSecrets onunlocked={() => void boxes.load()} />
 
@@ -28,11 +27,3 @@
 		<StashBoxesSection {boxes} />
 	{/snippet}
 </EnrichmentSection>
-
-<style>
-	.intro {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
-		margin-block-end: var(--space-6);
-	}
-</style>

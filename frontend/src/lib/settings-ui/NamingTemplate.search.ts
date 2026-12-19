@@ -55,7 +55,7 @@ export const COPY = {
 	selectSite: 'Select a Site',
 	field: {
 		presets: 'Name presets',
-		presetsHelp: 'Pick a ready-made rule to fill the box above.',
+		presetsHelp: 'Pick a ready-made rule to fill the box below.',
 		presetsFor: (site: string) => `Name presets for ${site}`,
 		ownRule: 'Your own rule',
 		keep: "The Site's own file name",

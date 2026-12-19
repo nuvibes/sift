@@ -2,6 +2,10 @@
 /* Library folders: the words of Change location, and what somebody can type to find it. */
 import type { Searchable } from './search';
 
+/** The sentence under the Folders title. */
+export const FOLDERS_LEDE =
+	"Add a folder to your library, or scan, move or remove one you've added.";
+
 export const COPY = {
 	name: 'Change location',
 	help: 'Point library folders at a copy of their files on another drive or NAS, keeping everything you added to them.',

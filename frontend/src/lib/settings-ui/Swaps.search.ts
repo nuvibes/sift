@@ -3,6 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: 'Set up how you swap with other devices, and read or undo a past swap.',
 	/* The swaps that have ended, newest first, each opening its receipt and its Undo. */
 	past: {
 		heading: 'Past swaps',

@@ -3,6 +3,7 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: 'Choose how Sift saves a GIF you make, and the sizes it aims for when you compress.',
 	cannotLoad: "Couldn't load these settings. Refresh the page to try again.",
 	gifs: 'GIFs',
 	compression: 'Compression',

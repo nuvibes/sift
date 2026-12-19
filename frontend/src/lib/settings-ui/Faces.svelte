@@ -26,6 +26,7 @@
 	import SettingRow from './SettingRow.svelte';
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FolderImportRow from './FolderImportRow.svelte';
 	import RecognitionPane, {
@@ -112,8 +113,7 @@
 
 	let entries = $state<Map<string, SettingEntry>>(new Map());
 
-	/* Read here rather than with a const tag in the markup, which has to be the immediate child
-	   of a block and this one sits inside an ordinary section. */
+	/* Read here: a const tag in the markup must be the immediate child of a block. */
 	const consentEntry = $derived(entries.get(ENABLED_KEY));
 	let enabled = $state(false);
 	// Not called `state`: that name shadows the `$state` rune in this file's own scope.
@@ -139,8 +139,7 @@
 
 	/* A file taken in says what came, never who: the pass after it decides that by face. */
 	let packFile = $state<File | null>(null);
-	/* Whether the pass over facial fingerprints makes a new person of an entry whose faces match
-	   nobody's: a stored setting, drawn as the registry words it. */
+	/* Whether an entry whose faces match nobody's becomes a new person: a stored setting. */
 	const PEOPLE_FROM_FILES_KEY = 'faces.people_from_files';
 	const peopleFromFiles = $derived(entries.get(PEOPLE_FROM_FILES_KEY));
 	/* Rebuilding the piles. See the section it draws in: it is a one-off job like the rebuilds on
@@ -759,6 +758,8 @@
 		/>
 	</SettingGroup>
 {/snippet}
+
+<PaneLede text={COPY.lede} />
 
 {#if loadFailed}
 	<Problem message="These settings couldn't be loaded. Reload the page to try again." />

@@ -376,8 +376,8 @@
 <section>
 	<header>
 		<p class="lede">
-			Guests see nothing at all until you share something with them. Add a guest here, then use
-			Share on a file, folder, person, tag or collection to decide what they can reach.
+			Add guests here, who see nothing until you use Share on a file, folder, person, tag or
+			collection.
 		</p>
 	</header>
 

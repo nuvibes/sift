@@ -11,6 +11,7 @@
 		rememberPopoutLeavesToMini
 	} from '$lib/shell/interface-state.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import LayoutGlyph from '$lib/components/theater/LayoutGlyph.svelte';
 	import { layout } from '$lib/theater/layouts';
 	import SettingsList, { type SettingBlock } from './SettingsList.svelte';
@@ -99,6 +100,8 @@
 {#snippet layoutPicture(option: { value: string; label: string })}
 	<LayoutGlyph shape={layout(option.value)} />
 {/snippet}
+
+<PaneLede text={COPY.lede} />
 
 {#if panel.loading}
 	<Skeleton lines={3} />

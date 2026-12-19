@@ -18,6 +18,7 @@
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './Maintenance.search';
 	import { drawnOn, explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
@@ -136,6 +137,8 @@
 </script>
 
 <section>
+	<PaneLede text={COPY.lede} />
+
 	<!-- One line, and assertive: these are failures, and `status` is the polite register that a
 	     screen reader may hold until it is finished with whatever else it was saying. -->
 	<Problem message={problem} />

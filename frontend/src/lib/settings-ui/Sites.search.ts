@@ -5,6 +5,7 @@ import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
 export const COPY = {
+	lede: "Let Sift download from Sites that need you signed in, and send a Site's downloads through a tunnel.",
 	cookies: {
 		name: 'Cookies',
 		help: 'Add the cookies your browser holds for a Site, and Sift can download from it.',

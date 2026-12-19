@@ -20,6 +20,7 @@ export const WATERMARK_RESULTS = {
 
 /** The words the pane writes itself: the status line, the page one level in, and the download. */
 export const COPY = {
+	lede: "Scan your files for a Site's watermark, and choose what the scan runs on.",
 	status: {
 		off: 'Turned off.',
 		offKept: 'Turned off. The watermark results are kept.',

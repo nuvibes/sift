@@ -21,6 +21,7 @@
 	import FactRow from './FactRow.svelte';
 	import DatabaseEngine from './DatabaseEngine.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -225,6 +226,8 @@
 		{/if}
 	{/each}
 {/snippet}
+
+<PaneLede text={session.isAdmin ? COPY.lede : COPY.ledeGuest} />
 
 {#if !session.isAdmin || (updates.loaded && !current)}
 	<!-- What is running, for whoever the check's answer is not drawn for: a guest, or an admin whose

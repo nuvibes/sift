@@ -21,7 +21,8 @@
 	import FactRow from './FactRow.svelte';
 	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { LOOKED_AFTER, PASSWORD, PIN, SIGN_OUT, USERNAME, WHO } from './Profile.search';
+	import { LOOKED_AFTER, PASSWORD, PIN, PROFILE, SIGN_OUT, USERNAME, WHO } from './Profile.search';
+	import PaneLede from './PaneLede.svelte';
 	import { mayChangeSignIn } from '$lib/api/door';
 	import SignInCodes from './SignInCodes.svelte';
 	import SignedInDevices from './SignedInDevices.svelte';
@@ -142,6 +143,8 @@
 	}
 </script>
 
+<PaneLede text={mayChangeSignIn(session.viewer) ? PROFILE.lede : PROFILE.ledeLookedAfter} />
+
 <!-- The pane's own rows, group by group: the forms are rows too (`FormCard`), so nothing here is
      a card standing in a column of rows. -->
 {#if session.viewer}
@@ -178,8 +181,10 @@
 						tone="primary"
 						icon="edit_square"
 						busy={renaming}
-						disabled={!nameChanged}>Rename</Button
+						disabled={!nameChanged}
 					>
+						Rename
+					</Button>
 				{/snippet}
 			</FieldRow>
 		</FormCard>
@@ -218,9 +223,9 @@
 					<PasswordInput {id} {describedBy} bind:value={confirmation} />
 				{/snippet}
 				{#snippet press()}
-					<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}
-						>Save password</Button
-					>
+					<Button type="submit" tone="primary" icon="save" {busy} disabled={!passwordReady}>
+						Save password
+					</Button>
 				{/snippet}
 			</FieldRow>
 		</FormCard>

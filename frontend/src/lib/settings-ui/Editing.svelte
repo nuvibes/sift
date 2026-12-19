@@ -4,6 +4,7 @@
 	import { Problem, Skeleton } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
+	import PaneLede from './PaneLede.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './Editing.search';
 
@@ -28,6 +29,8 @@
 		void panel.load();
 	});
 </script>
+
+<PaneLede text={COPY.lede} />
 
 {#if panel.loading}
 	<Skeleton lines={3} />

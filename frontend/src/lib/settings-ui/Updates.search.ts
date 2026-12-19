@@ -3,6 +3,9 @@
 import type { Searchable } from './search';
 
 export const COPY = {
+	/* Only an admin checks for updates, so a guest's sentence leaves that out. */
+	lede: 'See which version of Sift you run, check for a newer one, and read the license.',
+	ledeGuest: 'See which version of Sift you run, and read the license it comes under.',
 	thisCopy: 'This copy of Sift is',
 	elsewhere: 'The library you are looking at is on another device, running',
 	onlyHere:

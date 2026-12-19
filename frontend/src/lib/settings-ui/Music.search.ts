@@ -26,7 +26,7 @@ export const COPY = {
 				: `No file is waiting to be asked again, since each waits ${days} days after it was last asked.`,
 		more: "AcoustID learns new songs over weeks. A file's own menu asks about it at any time."
 	},
-	lede: "Sift can recognize the song in a video by its sound. It matches files that use the same song, and can look up the song's name for you.",
+	lede: "Find the files that share a song, and let Sift look up the song's name for you.",
 	fingerprints: {
 		heading: 'Music fingerprints',
 		help: "Match files that share a song by a short summary of each file's sound, made without sending anything anywhere.",
