@@ -655,7 +655,7 @@ async def scan(
     The read and the sweep narrow together (see `_sweep`); without the sweep a deleted file would
     stay on the grid for ever."""
     root_id = _root_id(context)
-    await service.pay_what_a_move_owes(root_id)
+    await service.ready_to_read(root_id)
     root = await context.library.get_root(root_id)
     if root is None:
         raise RootIsGone(f"library root {root_id} was removed before its scan ran")
@@ -812,7 +812,7 @@ async def reconcile(context: JobContext, *, service: LibraryService) -> None:
     """Find what changed in a library while Sift was not running, from one stat per folder.
     A same-size rewrite is not caught; a rescan finds it."""
     root_id = _root_id(context)
-    await service.pay_what_a_move_owes(root_id)
+    await service.ready_to_read(root_id)
     base = await _root_to_catch_up(context, root_id)
     if base is None:
         return

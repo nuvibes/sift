@@ -110,7 +110,8 @@ def retire_the_switches_into_whens() -> None:
         why="the music fingerprints' When",
         folder_label="Fingerprint music as files are imported",
         folder_help=(
-            "Reads the file's sound once as it's imported, on this device, when Generate runs for "
+            "Reads the file's sound once as it's imported, on the computer running Sift, when "
+            "Generate runs for "
             "this folder."
         ),
     )

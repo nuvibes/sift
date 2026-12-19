@@ -383,7 +383,7 @@
 		return [
 			{
 				id: 'cover',
-				label: collection?.cover_asset_id === item.id ? 'This is the cover' : 'Use as the cover',
+				label: collection?.cover_asset_id === item.id ? 'This is the cover' : 'Choose as the cover',
 				icon: 'star',
 				singleOnly: true,
 				disabled: collection?.cover_asset_id === item.id,

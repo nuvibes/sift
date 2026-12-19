@@ -343,14 +343,14 @@
 					disabled={saving !== ''}
 					onclick={() => void choose(chosen.id, chosen.atMs, chosenFrame())}
 				>
-					Use this picture
+					Choose this picture
 				</Button>
 			{:else if framing}
 				{@const clip = framing}
 				<Button type="button" onclick={() => (framing = null)}>Back</Button>
 				<!-- The file's own picture, with no moment, as a photograph sends. -->
 				<Button type="button" onclick={() => fitClip(clip, null)}>
-					Use the file's own picture
+					Choose the file's own picture
 				</Button>
 				<!--
 				An unmoved slider sends no moment: `at_ms: 0` would render the same frame again.
@@ -362,7 +362,7 @@
 					disabled={saving !== ''}
 					onclick={() => fitClip(clip, moved ? atMs : null)}
 				>
-					Use this frame
+					Choose this frame
 				</Button>
 			{:else}
 				<!-- A picture from outside the library, beside the wall, through ChooseFile. -->

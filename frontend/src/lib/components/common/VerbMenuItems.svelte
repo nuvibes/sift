@@ -104,6 +104,7 @@ refused row's line is its reason, otherwise its note. -->
 				: undefined}
 			already={verb.pick.already ? () => askAlready(verb) : undefined}
 			oncreate={verb.pick.create}
+			onfinished={verb.pick.finished}
 		/>
 	{:else}
 		<ContextMenuItem

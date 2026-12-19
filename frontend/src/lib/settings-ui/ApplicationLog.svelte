@@ -13,7 +13,7 @@
 		Select,
 		Spinner
 	} from '$lib/components/common';
-	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { bridge } from '$lib/bridge';
 	import { triggerDownload } from '$lib/capture/copy-out';
@@ -260,26 +260,28 @@
 		</p>
 	{/if}
 
-	<!-- The level and the words are one question asked two ways, so both stand in the row's control
-	     column, the words box filling what the level leaves. -->
-	<LabelledRow label={COPY.level} help={COPY.levelHelp} wide>
+	<!-- What is shown and what is done with it, on one line over the log: the level and the words
+	     are one question asked two ways and come first, filling what the presses leave; a view of
+	     the log, not a setting, so not a settings row. -->
+	<div class="doing">
 		<div class="asks">
-			<Select
-				label={COPY.level}
-				value={level}
-				options={LEVEL_CHOICES}
-				onValueChange={(next) => {
-					level = next as Level;
-					narrowAgain(true);
-				}}
-			/>
+			<Tooltip label={COPY.levelHelp}>
+				<span>
+					<Select
+						label={COPY.level}
+						value={level}
+						options={LEVEL_CHOICES}
+						onValueChange={(next) => {
+							level = next as Level;
+							narrowAgain(true);
+						}}
+					/>
+				</span>
+			</Tooltip>
 			<div class="words">
 				<NarrowBox bind:value={words} label={COPY.narrow} oninput={() => narrowAgain()} />
 			</div>
 		</div>
-	</LabelledRow>
-
-	<div class="doing">
 		<Button
 			size="small"
 			tone="secondary"
@@ -377,6 +379,7 @@
 
 	.asks {
 		display: flex;
+		flex: 1 1 auto;
 		align-items: center;
 		gap: var(--space-2);
 	}

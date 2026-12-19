@@ -26,9 +26,19 @@
 		crumbs: Crumb[];
 		/** How long the name may be. The server's own limit. */
 		maxlength?: number;
+		/** Whether a picture is offered; off where the server would refuse it. */
+		picture?: boolean;
 	}
 
-	let { subject, noun, oncreate, oncancel, crumbs, maxlength = 120 }: Props = $props();
+	let {
+		subject,
+		noun,
+		oncreate,
+		oncancel,
+		crumbs,
+		maxlength = 120,
+		picture = true
+	}: Props = $props();
 
 	/* The form's id, so the header's Save is the same submit as the foot's. */
 	const uid = $props.id();
@@ -66,13 +76,15 @@
 		if (preview) URL.revokeObjectURL(preview);
 	});
 
-	/* A name is required and not taken: a 409 from `oncreate` is the name in use. */
+	/* A name is required and not taken: a 409 from `oncreate` is the name in use, unless the
+	   server said why in its own words (a guest's limit), which is said as it stands. */
 	async function make(draft: Record<string, unknown>): Promise<void> {
 		const typed = String(draft.name ?? '').trim();
 		if (!typed) throw new SaveRefused(`Give the ${noun} a name.`);
 		try {
 			await oncreate({ ...draft, name: typed }, cover);
 		} catch (failure) {
+			if (failure instanceof ApiError && failure.said) throw new SaveRefused(failure.message);
 			if (failure instanceof ApiError && failure.status === 409) {
 				throw new SaveRefused(`There's already a ${noun} called "${typed}".`);
 			}
@@ -112,7 +124,7 @@
 	{#snippet children()}
 		<!-- The picture first: it is what the thing is recognised by. -->
 
-		{@render cover_()}
+		{#if picture}{@render cover_()}{/if}
 
 		{#if subject}
 			<!-- The record form with no values behind it. -->

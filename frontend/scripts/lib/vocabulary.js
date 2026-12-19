@@ -99,16 +99,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const VOCABULARY = join(HERE, '..', '..', '..', 'tests', 'gates', 'data', 'vocabulary.json');
 
 /**
- * The ratcheted word lists, by the name each check is recorded under.
- *
- * `phrasing` is the shapes of a sentence rather than its words: a verb nobody says for the act
- * ("take it out", "goes out"), a stand-in for the plain word ("at once"), a subject left out
- * ("Made inside ..."), a rule said as a slogan ("Restricted means never."), one pronoun for two
- * things, and a sentence over 25 words. Its count is what is left to rewrite.
+ * The ratcheted word lists, by the name each check is recorded under: none is left, since every
+ * list reached zero. A list added later starts here and leaves once its rewrite is done.
  *
  * @type {PatternList[]}
  */
-export const RATCHETED = ['retired_words', 'insider_phrases', 'contractions', 'phrasing'];
+export const RATCHETED = [];
 
 /**
  * The word lists held at ZERO: one occurrence anywhere fails, and nothing is recorded for them.
@@ -125,12 +121,27 @@ export const RATCHETED = ['retired_words', 'insider_phrases', 'contractions', 'p
  * `paths` (a place named any way but its breadcrumb, `Settings > Importing > Folders`) starts at
  * zero too; `tests/gates/test_paths_are_breadcrumbs.py` reads the same list over the documents.
  *
- * `lower_case_names` (Site, Sites, Photo Set written without the capital) is zero here and a
- * ratchet over the server's copy.
+ * `lower_case_names` (Site, Sites, Photo Set written without the capital) is zero here and over
+ * the server's copy.
+ *
+ * `retired_words`, `insider_phrases`, `contractions` and `phrasing` were ratchets until their
+ * rewrites reached zero. `phrasing` is the shapes of a sentence rather than its words: a verb
+ * nobody says for the act ("take it out"), a stand-in for the plain word ("at once"), a subject
+ * left out ("Made inside ..."), a rule said as a slogan ("Restricted means never."), one pronoun
+ * for two things, and a sentence over 25 words.
  *
  * @type {PatternList[]}
  */
-export const HELD_AT_ZERO = ['spelling', 'typography', 'paths', 'lower_case_names'];
+export const HELD_AT_ZERO = [
+	'spelling',
+	'typography',
+	'paths',
+	'lower_case_names',
+	'retired_words',
+	'insider_phrases',
+	'contractions',
+	'phrasing'
+];
 
 /** Every ratcheted check. `wrong_words` is the hard map, counted here over the wider reading. */
 export const CHECKS = ['wrong_words', ...RATCHETED];
@@ -306,6 +317,18 @@ export function startsWithAVerb(label, where = '') {
  */
 export function isBusyLabel(label) {
 	return /^\p{Lu}\p{Ll}+ing\u2026$/u.test(label.trim());
+}
+
+/**
+ * Whether a control's text is what the press already did ("Copied", "Saved") or why there is
+ * nothing for it to do ("Nothing to compress"): the control reporting on itself, not naming its
+ * act. One past-tense word, or "Nothing to" and one verb, and nothing more, so a label with an act
+ * in it ("Copied files" is not one word; "Nothing" alone is not either) is still read.
+ *
+ * @param {string} label
+ */
+export function isReportLabel(label) {
+	return /^(?:\p{Lu}\p{Ll}+ed|Nothing to \p{Ll}+)$/u.test(label.trim());
 }
 
 /**

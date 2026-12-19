@@ -288,6 +288,8 @@ test('the sharing legend in Settings shows every mark the app can draw', async (
 	await page.goto('/settings/appearance');
 
 	const legend = page.locator('.legend');
+	// Folded under "More about this": read once, so it opens on a press.
+	await page.locator('details.more', { has: legend }).locator('summary').click();
 	await expect(legend).toBeVisible();
 
 	await expect(legend).toContainText('guests you chose can see this');

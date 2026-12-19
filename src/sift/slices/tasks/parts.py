@@ -186,7 +186,7 @@ class Plan:
         total = self.files if self.nameable is None else self.nameable
         more = max(0, total - len(names))
         if self.files == 0 and self.refusals:
-            said = f"{title} would do nothing on this device now."
+            said = f"{title} would do nothing on the computer running Sift now."
         elif self.files == 0:
             said = f"{title} {self.idle}"
         else:

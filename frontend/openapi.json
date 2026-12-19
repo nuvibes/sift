@@ -4304,6 +4304,325 @@
         "title": "CoverFrame",
         "type": "object"
       },
+      "CoveredDetail": {
+        "description": "One group under a History line's \"Show each\", its things carrying their covers.",
+        "properties": {
+          "entries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoveredLink"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "words",
+          "entries"
+        ],
+        "title": "CoveredDetail",
+        "type": "object"
+      },
+      "CoveredEvent": {
+        "description": "One History line whose \"Show each\" carries its things' covers.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "away": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryAway"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoveredDetail"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "means": {
+            "default": "",
+            "title": "Means",
+            "type": "string"
+          },
+          "more": {
+            "default": "",
+            "title": "More",
+            "type": "string"
+          },
+          "pieces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "press": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Press"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "reversed": {
+            "default": false,
+            "title": "Reversed",
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "actor_name",
+          "kind",
+          "pieces",
+          "what",
+          "means",
+          "undo",
+          "reversed",
+          "detail",
+          "via",
+          "how",
+          "receipt",
+          "since",
+          "away",
+          "more",
+          "press",
+          "files"
+        ],
+        "title": "CoveredEvent",
+        "type": "object"
+      },
+      "CoveredLink": {
+        "description": "One thing under a History line's \"Show each\", with the cover columns its wall's row carries,\nread for this viewer, so a chip asks for a picture only where there is one.",
+        "properties": {
+          "art": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "cover_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover At Ms"
+          },
+          "cover_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverFrame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cover_upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Upload Id"
+          },
+          "gone": {
+            "default": false,
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pictured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pictured"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "href",
+          "gone",
+          "pictured",
+          "cover_asset_id",
+          "cover_upload_id",
+          "cover_at_ms",
+          "cover_frame",
+          "art"
+        ],
+        "title": "CoveredLink",
+        "type": "object"
+      },
       "CreatorsWithArt": {
         "description": "The usernames Sift has a creator picture for. Asked once by a screen full of People.",
         "properties": {
@@ -5342,6 +5661,17 @@
               }
             ],
             "title": "Via Address"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
           }
         },
         "required": [
@@ -5375,7 +5705,8 @@
           "folder",
           "files_offered",
           "files_left_out",
-          "reads_refused"
+          "reads_refused",
+          "waiting"
         ],
         "title": "DownloadItem",
         "type": "object"
@@ -7459,7 +7790,7 @@
           "items": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/HistoryEvent"
+              "$ref": "#/components/schemas/CoveredEvent"
             },
             "title": "Items",
             "type": "array"
@@ -8804,6 +9135,36 @@
         "title": "FolderList",
         "type": "object"
       },
+      "FolderLocationRequest": {
+        "description": "Where a folder inside a library folder goes, as a library folder of its own.",
+        "properties": {
+          "target": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "FolderLocationRequest",
+        "type": "object"
+      },
+      "FolderLocationStarted": {
+        "description": "The task that carries the change out, on Tasks and Activity.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "FolderLocationStarted",
+        "type": "object"
+      },
       "FolderProperties": {
         "description": "What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable.",
         "properties": {
@@ -9336,6 +9697,163 @@
           "effect"
         ],
         "title": "GrantWrite",
+        "type": "object"
+      },
+      "GrantedKind": {
+        "description": "How many things of one kind are shared with one User, and how many are restricted.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ObjectType"
+          },
+          "restricted": {
+            "title": "Restricted",
+            "type": "integer"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "shared",
+          "restricted"
+        ],
+        "title": "GrantedKind",
+        "type": "object"
+      },
+      "GrantedReport": {
+        "description": "What one User has been granted, by kind, and how many files that comes to.",
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "hidden_files": {
+            "title": "Hidden Files",
+            "type": "integer"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/GrantedKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "role",
+          "files",
+          "hidden_files",
+          "kinds"
+        ],
+        "title": "GrantedReport",
+        "type": "object"
+      },
+      "GrantedThingResponse": {
+        "description": "One thing shared with, or restricted for, one User, and what they can see of it.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "hidden_files": {
+            "title": "Hidden Files",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "within": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "within",
+          "place",
+          "created_at",
+          "files",
+          "hidden_files",
+          "hidden",
+          "restricted"
+        ],
+        "title": "GrantedThingResponse",
+        "type": "object"
+      },
+      "GrantedThings": {
+        "description": "One page of one kind's things for one User, newest grant first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GrantedThingResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "GrantedThings",
         "type": "object"
       },
       "GrantsView": {
@@ -10128,212 +10646,6 @@
           "href"
         ],
         "title": "HistoryAway",
-        "type": "object"
-      },
-      "HistoryDetail": {
-        "description": "One group of things a folded line stands for, headed by the sentence's own words.",
-        "properties": {
-          "entries": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/HistoryLink"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "words": {
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "words",
-          "entries"
-        ],
-        "title": "HistoryDetail",
-        "type": "object"
-      },
-      "HistoryEvent": {
-        "description": "One thing that happened to a history's subject, ready to draw.",
-        "properties": {
-          "actor": {
-            "title": "Actor",
-            "type": "string"
-          },
-          "actor_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actor Name"
-          },
-          "at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          },
-          "away": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HistoryAway"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "detail": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/HistoryDetail"
-            },
-            "title": "Detail",
-            "type": "array"
-          },
-          "files": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Files"
-          },
-          "how": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "How"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "means": {
-            "default": "",
-            "title": "Means",
-            "type": "string"
-          },
-          "more": {
-            "default": "",
-            "title": "More",
-            "type": "string"
-          },
-          "pieces": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/HistoryPiece"
-            },
-            "title": "Pieces",
-            "type": "array"
-          },
-          "press": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Press"
-          },
-          "receipt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Receipt"
-          },
-          "reversed": {
-            "default": false,
-            "title": "Reversed",
-            "type": "boolean"
-          },
-          "since": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Since"
-          },
-          "undo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UndoPoint"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "via": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Via"
-          },
-          "what": {
-            "title": "What",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "actor",
-          "actor_name",
-          "kind",
-          "pieces",
-          "what",
-          "means",
-          "undo",
-          "reversed",
-          "detail",
-          "via",
-          "how",
-          "receipt",
-          "since",
-          "away",
-          "more",
-          "press",
-          "files"
-        ],
-        "title": "HistoryEvent",
         "type": "object"
       },
       "HistoryFilesPage": {
@@ -15194,6 +15506,75 @@
         "title": "MoveFacesWrite",
         "type": "object"
       },
+      "MoveManyDone": {
+        "description": "A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`\nbecause they go to another disk.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "queued": {
+            "default": 0,
+            "title": "Queued",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "queued",
+          "job_id"
+        ],
+        "title": "MoveManyDone",
+        "type": "object"
+      },
       "MoveManyRequest": {
         "properties": {
           "asset_ids": {
@@ -15226,6 +15607,140 @@
           "folder_id"
         ],
         "title": "MoveManyRequest",
+        "type": "object"
+      },
+      "MoveNowDone": {
+        "description": "How many rules were handed to the task.",
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "MoveNowDone",
+        "type": "object"
+      },
+      "MoveRuleRequest": {
+        "description": "Where a folder's files go once Sift has finished with them, and when.",
+        "properties": {
+          "checked": {
+            "default": true,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "folder_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder Path",
+            "type": "string"
+          },
+          "target_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Target Path",
+            "type": "string"
+          },
+          "timing": {
+            "default": "finished",
+            "enum": [
+              "finished",
+              "pressed"
+            ],
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_path",
+          "target_path"
+        ],
+        "title": "MoveRuleRequest",
+        "type": "object"
+      },
+      "MoveRuleView": {
+        "description": "One folder's rule, both folders as the computer running Sift names them.",
+        "properties": {
+          "checked": {
+            "default": true,
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "folder_id": {
+            "title": "Folder Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          },
+          "target_folder_id": {
+            "title": "Target Folder Id",
+            "type": "string"
+          },
+          "target_path": {
+            "title": "Target Path",
+            "type": "string"
+          },
+          "timing": {
+            "enum": [
+              "finished",
+              "pressed"
+            ],
+            "title": "Timing",
+            "type": "string"
+          },
+          "waiting": {
+            "default": false,
+            "title": "Waiting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "folder_id",
+          "path",
+          "target_folder_id",
+          "target_path",
+          "timing",
+          "said",
+          "waiting",
+          "checked"
+        ],
+        "title": "MoveRuleView",
+        "type": "object"
+      },
+      "MoveRules": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/MoveRuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "MoveRules",
         "type": "object"
       },
       "MoveStorage": {
@@ -23250,6 +23765,14 @@
             ],
             "title": "Step"
           },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
           "whole_due": {
             "default": false,
             "title": "Whole Due",
@@ -23286,6 +23809,7 @@
           "measured",
           "share_reads_now",
           "notes",
+          "warnings",
           "card",
           "models",
           "held_while_measuring",
@@ -26010,6 +26534,11 @@
             ],
             "title": "Failed"
           },
+          "folder_count": {
+            "default": 0,
+            "title": "Folder Count",
+            "type": "integer"
+          },
           "folders": {
             "default": "",
             "title": "Folders",
@@ -26084,6 +26613,7 @@
           "storage",
           "label",
           "folders",
+          "folder_count",
           "remote",
           "levels",
           "failed",
@@ -28795,7 +29325,7 @@
             "type": "array"
           },
           "running": {
-            "description": "Whether any of its work is running this moment.",
+            "description": "Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.",
             "title": "Running",
             "type": "boolean"
           },
@@ -32404,7 +32934,7 @@
     },
     "/api/assets/move": {
       "post": {
-        "description": "Move a selection into one folder, in ONE request.\n\nAdmin at the door, like every route that changes a file somebody else put there. The\nper-file refusals below are counted rather than raised, so without the door a guest would be\nanswered 200 with every file skipped: a success that did nothing, and the one answer the\nauthorization matrix cannot tell from having been let in.\n\nEvery file is moved through the same service call, one at a time: the disk first and the\nindex after, with the folder's write access checked on each. A refusal does not stop the run:\none file that cannot be moved should not leave the other hundred where they were, and the\ncounts say what happened. The service still takes a `location_id` naming which COPY to move,\nfor a screen that shows copies; this route does not.",
+        "description": "Move a selection into one folder, in ONE request.\n\nAdmin at the door, like every route that changes a file somebody else put there. The\nper-file refusals below are counted rather than raised, so without the door a guest would be\nanswered 200 with every file skipped: a success that did nothing, and the one answer the\nauthorization matrix cannot tell from having been let in.\n\nEvery file is moved through the same service call, one at a time: the disk first and the\nindex after, with the folder's write access checked on each. A refusal does not stop the run:\none file that cannot be moved should not leave the other hundred where they were, and the\ncounts say what happened. A file that goes to another disk is copied and checked, which a\nshare can take minutes over: those go to one task, and the answer says how many and which\ntask, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,\nfor a screen that shows copies; this route does not.",
         "operationId": "move_many_api_assets_move_post",
         "requestBody": {
           "content": {
@@ -32421,7 +32951,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/MoveManyDone"
                 }
               }
             },
@@ -37227,7 +37757,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Collection Api Collections  Collection Id  History Get",
                   "type": "array"
@@ -46036,6 +46566,59 @@
         ]
       }
     },
+    "/api/organize/folders/{folder_id}/change-location": {
+      "post": {
+        "description": "Make a folder inside a library folder a library folder of its own at another place, its\nfiles moved there by a task; refused in one sentence where it can't go.",
+        "operationId": "change_folder_location_api_organize_folders__folder_id__change_location_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "title": "Folder Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderLocationStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Folder Location",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
     "/api/organize/rename": {
       "post": {
         "description": "Rename every file of the batch, planned again from the disk as it is now.\n\nOne receipt for the whole batch, whose Undo puts every file back. A large batch, or one on a\nfolder served from another machine, is handed to a task and the answer names it instead.",
@@ -46115,6 +46698,154 @@
           }
         },
         "summary": "Preview Batch",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
+    "/api/organize/rules": {
+      "get": {
+        "description": "Every folder's rule for where its finished files go.",
+        "operationId": "rules_api_organize_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rules",
+        "tags": [
+          "organize"
+        ]
+      },
+      "put": {
+        "description": "Give a folder its rule, or change the one it has.",
+        "operationId": "put_rule_api_organize_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveRuleView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rule",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
+    "/api/organize/rules/move": {
+      "post": {
+        "description": "Move finished files now: one rule's, or every rule's without `rule_id`.",
+        "operationId": "move_now_api_organize_rules_move_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rule_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveNowDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Now",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
+    "/api/organize/rules/{rule_id}": {
+      "delete": {
+        "description": "Take a folder's rule away; files already moved stay where they are.",
+        "operationId": "remove_rule_api_organize_rules__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Rule",
         "tags": [
           "organize"
         ]
@@ -47855,7 +48586,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Person Api People  Person Id  History Get",
                   "type": "array"
@@ -49622,7 +50353,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Photo Set Api Photo Sets  Photo Set Id  History Get",
                   "type": "array"
@@ -51684,6 +52415,135 @@
           }
         },
         "summary": "Share",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/granted": {
+      "get": {
+        "description": "Everything one User has been granted, counted by kind, and the files they can see.",
+        "operationId": "granted_api_sharing_granted_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "User",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantedReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Granted",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/granted/things": {
+      "get": {
+        "description": "One page of the things of one kind shared with, or restricted for, one User.",
+        "operationId": "granted_page_api_sharing_granted_things_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "User",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ObjectType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effect",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Effect"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantedThings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Granted Page",
         "tags": [
           "sharing"
         ]
@@ -53972,7 +54832,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Site Api Sites  Site Id  History Get",
                   "type": "array"
@@ -55392,7 +56252,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Song Api Songs  Song Id  History Get",
                   "type": "array"
@@ -60612,7 +61472,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/HistoryEvent"
+                    "$ref": "#/components/schemas/CoveredEvent"
                   },
                   "title": "Response History Of A Tag Api Tags  Tag Id  History Get",
                   "type": "array"

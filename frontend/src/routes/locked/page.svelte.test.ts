@@ -97,7 +97,7 @@ describe('a PIN from outside the local network', () => {
 		expect(where.querySelector('input[type="password"]')).not.toBeNull();
 		expect(where.querySelector('input[inputmode="numeric"]')).toBeNull();
 		// No way back to a PIN the server will not take from here.
-		expect(where.textContent).not.toContain('Use your PIN instead');
+		expect(where.textContent).not.toContain('Unlock with your PIN instead');
 	});
 
 	it('keeps the PIN box for a wrong PIN on the local network', async () => {

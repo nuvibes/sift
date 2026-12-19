@@ -63,7 +63,7 @@ WAITING_FOR_WINDOW = "Waiting for quiet hours."
 WAITING_FOR_WINDOW_AT = "Waiting for quiet hours, which begin at {opens}."
 #: A family whose every unfinished job waits for quiet hours; their hour is drawn at the top of Tasks.
 WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
-PAUSED_FOR_THE_BENCHMARK = "Paused while Sift benchmarks this device."
+PAUSED_FOR_THE_BENCHMARK = "Paused while Sift runs the benchmark."
 AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
 #: What the Scan row and every pass after it say in place of a time before the first count of
@@ -348,7 +348,6 @@ async def _family(
     """One long pass's row, whether the presses alone describe it, and its files waiting for their
     task's own run."""
     _left, carried_outstanding, _by = reads.carried
-    by_presses_alone = False
     off, priced, (left, counted_left, done, total, parts, outstanding) = await _own_work(
         family, types, reads
     )
@@ -361,9 +360,9 @@ async def _family(
         library_left = counted_left if parts else left
         left, done, total, parts = _with_presses(press, library_left, done, total, parts)
         if press.alone:
-            by_presses_alone = True
             # The mix of what is left is the presses' own files: a carrier's live tasks.
             priced_mix = [one for one in priced if one in reads.carriers]
+    by_presses_alone = press is not None and press.alone
     alone = outstanding > 0 and not carried_outstanding.get(family) and not (press and press.going)
     estimate, standing = await _estimate(reads, family, priced, priced_mix, left, at_once, alone)
     on = await _switched_on(reads.board, types, reads.switches)
@@ -381,6 +380,7 @@ async def _family(
         states=reads.states,
     )
     paused, parts = _paused(reads, family, types, parts, outstanding)
+    done, total = files_once(family, parts, done, total)
     row = FamilyOfWork(
         label=FAMILY_LABELS[family],
         types=sorted(types),
@@ -422,6 +422,31 @@ async def _family(
         # Its total is the pages walked so far, not its folders' files: no time to say yet.
         row = row.model_copy(update=_CALCULATING)
     return row, by_presses_alone, standing
+
+
+#: The job type each product's work is counted under: the parts that are made for the same files.
+_PRODUCT_PARTS = frozenset(PRODUCT_TYPES.values())
+
+
+def files_once(
+    family: Family, parts: Sequence[PartOfWork], done: int, total: int
+) -> tuple[int, int]:
+    """The row's done and total in FILES, each counted once: the parts of a pass are made for the
+    same files, so the files are the most any part wants, and a file is done when every part of it
+    is (the files left are the most any one part has left). A Smart Search switch-over is a second
+    pass over every file already described, so while one is under way the row counts that pass
+    alone; its new files still waiting for a first description are their own part's line."""
+    counted = [part for part in parts if part.on and part.total > 0]
+    if family is Family.SEMANTIC:
+        again = [part for part in counted if part.type not in _PRODUCT_PARTS]
+        if again:
+            return sum(part.done for part in again), sum(part.total for part in again)
+    made = [part for part in counted if part.type in _PRODUCT_PARTS]
+    if len(made) < 2 or len(made) != len(counted):
+        return done, total
+    files = max(part.total for part in made)
+    left = max(part.total - min(part.done, part.total) for part in made)
+    return files - left, files
 
 
 def _paused(

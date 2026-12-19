@@ -73,7 +73,7 @@
 	<div class="warning over">
 		<Icon name="warning" size={20} label="" />
 		<p>{plan.reason}</p>
-		<Button tone="primary" onclick={onoverride}>Try anyway</Button>
+		<Button tone="primary" icon="play_arrow" onclick={onoverride}>Play anyway</Button>
 	</div>
 {/if}
 

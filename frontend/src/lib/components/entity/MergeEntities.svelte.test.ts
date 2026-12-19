@@ -258,7 +258,7 @@ it('folds the list away once somebody is picked, so what would happen is on the 
 	expect(document.body.textContent).toContain('12 files move to Jane Doe');
 	expect(document.body.textContent).not.toContain('Jane Roe');
 
-	press('Pick somebody else');
+	press('Choose another person');
 	await settle();
 	expect(document.querySelector('input')).not.toBeNull();
 });
@@ -270,7 +270,7 @@ it('keeps the one that was pressed when the search moves on under it', async () 
 	await settle();
 	press('Jane Doe');
 	await settle();
-	press('Pick somebody else');
+	press('Choose another person');
 	await settle();
 
 	chooser = { items: [{ id: 'p-9', name: 'Jane Somebody' }], total: 1 };
@@ -321,8 +321,8 @@ it('draws a Site with no picture by the Sites glyph, never by a letter', async (
 
 	press('Uncovered');
 	await settle();
-	expect(document.body.textContent).toContain('Pick another Site');
-	expect(document.body.textContent).not.toContain('Pick somebody else');
+	expect(document.body.textContent).toContain('Choose another Site');
+	expect(document.body.textContent).not.toContain('Choose another person');
 });
 
 it('still draws a person with no face by the letter', async () => {
@@ -556,7 +556,7 @@ it('reads every pick by id, so one that was never on the loaded page still reach
 	await settle();
 
 	expect(document.body.textContent).toContain('Merge 2 people');
-	expect(document.body.textContent).not.toContain('into somebody');
+	expect(document.body.textContent).not.toContain('into another person');
 	expect(mocks.get).toHaveBeenCalledWith('/people/p-1');
 	expect(mocks.get).toHaveBeenCalledWith('/people/p-2');
 	expect(mocks.weighMerge).toHaveBeenCalledWith('person', ['p-1'], 'p-2');

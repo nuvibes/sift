@@ -6,6 +6,7 @@
 		Button,
 		ConfirmDialog,
 		DataRow,
+		Fold,
 		FormCard,
 		MoreAbout,
 		Problem,
@@ -265,6 +266,16 @@
 		<p class="lede">None yet. Add one below.</p>
 	{/if}
 
+	<!-- Open while there is none; once there is one, a stash-box is added rarely, so the form is
+	     folded under its name. -->
+	{#if boxes.items.length > 0}
+		<Fold summary="Add a stash-box">{@render addForm()}</Fold>
+	{:else}
+		{@render addForm()}
+	{/if}
+</section>
+
+{#snippet addForm()}
 	<FormCard
 		title="Add a stash-box"
 		help="Sift encrypts your key as soon as you save it and never shows it again."
@@ -325,7 +336,7 @@
 
 		<Problem message={adding} />
 	</FormCard>
-</section>
+{/snippet}
 
 <section>
 	<SectionHeading>Stash-box search</SectionHeading>

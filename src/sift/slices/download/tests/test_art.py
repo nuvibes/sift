@@ -330,6 +330,31 @@ async def test_a_picture_is_found_whichever_way_round_the_page_writes_it(
     assert known.path.read_bytes() == _kept(_png(b"her picture"))
 
 
+async def test_an_empty_or_misnamed_picture_tag_is_passed_over_for_the_real_one(
+    store: ArtStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page may name `og:image` in another attribute or leave its content blank before the one
+    it means; the first usable declaration is the picture."""
+    page = (
+        b'<head><meta name="og:image" content="https://example.test/wrong.png">'
+        b'<meta property="og:image" content=" ">'
+        b'<meta property="og:image" content="https://example.test/her.png"></head>'
+    )
+    opened, _ = _serving(
+        {
+            "https://example.test/": _Response(200, page),
+            "https://example.test/her.png": _Response(200, _png(b"her picture")),
+        }
+    )
+    monkeypatch.setattr(art_mod, "guarded_session", opened)
+
+    await store.fill_if_empty("example", "https://example.test/")
+
+    known = await store.known("example")
+    assert known is not None
+    assert known.path.read_bytes() == _kept(_png(b"her picture"))
+
+
 async def test_a_relative_address_is_resolved_against_the_page(
     store: ArtStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

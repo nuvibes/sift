@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Sift opens in a browser on any device on your home network, and in the Sift app on another computer. To let other devices in, turn on [Settings > General > Share this library on your network](/settings/general#privacy.network_sharing) in the Sift app on the computer running Sift.
+Sift opens in a browser on any device on your home network, and in the Sift app on another computer. To let other devices in, turn on [Settings > Privacy and Security > Share this library on your network](/settings/privacy#privacy.network_sharing) in the Sift app on the computer running Sift.
 
 ![Sift on a phone, with the bar of Browse, Library, Remote, Downloads and More along the bottom](../../../assets/screens/get-started-sift-on-your-phone.jpg)
 
@@ -13,8 +13,8 @@ Everyone signs in with a username and password, and a guest sees only what you s
 
 ## Share your library
 
-1. In the Sift app on the computer running Sift, open [Settings > General](/settings/general).
-2. Under **Network sharing**, turn on **Share this library on your network**. Sift restarts, which takes a few seconds.
+1. In the Sift app on the computer running Sift, open [Settings > Privacy and Security](/settings/privacy).
+2. Under **Reaching Sift**, turn on **Share this library on your network**. Sift restarts, which takes a few seconds.
 3. Click **Open the firewall port**, and allow the prompt Windows shows.
 4. Under **Address**, click **Copy**.
 

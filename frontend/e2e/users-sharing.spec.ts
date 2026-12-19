@@ -58,7 +58,7 @@ async function aPerson(page: Page, name = `e2e-person-${Date.now()}`): Promise<s
 /** Opens the Sharing panel from an entity page's Options menu. */
 async function openSharing(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Options', exact: true }).click();
-	await page.getByRole('menuitem', { name: 'Sharing' }).click();
+	await page.getByRole('menuitem', { name: 'Edit sharing' }).click();
 }
 
 test('Users is a settings section, and adding a guest puts them in the list', async ({ page }) => {

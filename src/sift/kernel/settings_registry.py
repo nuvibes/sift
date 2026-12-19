@@ -47,6 +47,8 @@ SECTIONS: tuple[str, ...] = (
     "Maintenance",
     "Logs",
     "Privacy and Security",
+    # What every guest may do, decided beside the guests.
+    "User Management",
     "Insights",
     "Appearance",
     "Backup",

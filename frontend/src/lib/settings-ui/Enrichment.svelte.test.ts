@@ -382,7 +382,7 @@ it('answers a link to a switch behind More settings while lookups are off by rin
 	await draw();
 	const { toasts } = await import('$lib/shell/toasts.svelte');
 	const { revealSetting, hiddenWhile } = await import('./settings-anchor.svelte');
-	const { COPY: POINTER } = await import('./SwitchPointer.svelte');
+	const { COPY: POINTER } = await import('./FeatureSwitch.svelte');
 	const show = vi.spyOn(toasts, 'show');
 	const scrolled = Element.prototype.scrollIntoView;
 	Element.prototype.scrollIntoView = vi.fn();

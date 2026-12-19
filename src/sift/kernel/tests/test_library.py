@@ -42,7 +42,7 @@ from sift.kernel.content import (
     subtree_prefix,
 )
 from sift.kernel.content import library as library_module
-from sift.kernel.content.library import names_for_assets, names_for_roots
+from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor

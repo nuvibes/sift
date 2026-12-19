@@ -369,7 +369,11 @@ async def remove_root(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
     """Forget a root and everything indexed under it. Deletes no file."""
-    if not await service.remove_root(root_id, actor=Actor.user(viewer.id)):
+    try:
+        removed = await service.remove_root(root_id, actor=Actor.user(viewer.id))
+    except LibraryError as refusal:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(refusal)) from refusal
+    if not removed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no library folder with that id")
     await _rewatch(request)
 

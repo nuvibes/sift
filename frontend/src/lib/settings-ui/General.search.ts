@@ -147,8 +147,9 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'this device window client mode local app laptop desktop own computer'
 	},
 	{
+		/* Drawn on Privacy and Security, under Reaching Sift, with its words kept here. */
 		name: COPY.server.firewall.label,
-		section: 'general',
+		section: 'privacy',
 		keywords: 'firewall windows port open block other devices network server remote'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */

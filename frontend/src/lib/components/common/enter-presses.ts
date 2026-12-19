@@ -26,7 +26,7 @@ function plainEnter(event: KeyboardEvent): event is KeyboardEvent & { target: HT
 }
 
 /** The act Enter presses in `sheet`: the one there is, enabled; none where there are several. */
-export function enterAct(sheet: HTMLElement): HTMLButtonElement | null {
+function enterAct(sheet: HTMLElement): HTMLButtonElement | null {
 	const acts = [...sheet.querySelectorAll<HTMLButtonElement>(ACTS)].filter(
 		(act) => !act.closest('[hidden], [inert]')
 	);

@@ -24,8 +24,15 @@ export const COPY = {
 	cancelPass: (title: string) => `Cancel ${title}?`,
 	cancelPassSays:
 		"Every task of it that hasn't finished is canceled. Work already done is kept, and you can run it again afterwards.",
-	/* The heads of the Activity tab's columns, drawn once over both groups. */
-	columns: { status: 'Status', left: 'Time left', progress: 'Progress', done: 'Done' },
+	/* The heads of the Activity tab's columns, over Library tasks and the queue. */
+	columns: {
+		status: 'Status',
+		left: 'Time left',
+		progress: 'Progress',
+		done: 'Done',
+		/* Over Other tasks, whose last two columns say how the last run went. */
+		last: 'Last run'
+	},
 	/* The group headings inside the one list, as the Tasks tab names its own groups. */
 	groups: { passes: 'Library tasks', housekeeping: 'Other tasks' },
 	/* The one list's name, for a screen reader. */
@@ -33,6 +40,11 @@ export const COPY = {
 	/* The list under the two groups: its heading, and its narrowing by kind (History's Type). */
 	list: {
 		heading: 'Task Queue',
+		/* The fold the queue waits behind, counting what is in it, as every fold on a pane does. */
+		fold: (n: number) => (n < 2 ? 'Show the tasks' : `Show all ${n.toLocaleString()} tasks`),
+		/* Said over the queue whether it is open or shut: a failure is never folded away. */
+		failed: (n: number) => (n === 1 ? 'One task failed.' : `${n.toLocaleString()} tasks failed.`),
+		showFailed: 'Show the failed tasks',
 		type: { label: 'Type', help: 'Show only one type of task.' },
 		everything: 'Everything',
 		/* Every kind this version no longer runs, as one choice. */

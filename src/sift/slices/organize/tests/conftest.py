@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+import sift.slices.workbench.schema  # noqa: F401 (removing a library folder records an event)
 from sift.kernel import library_write
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
@@ -68,13 +69,13 @@ async def read_only(
     # Read from the defining module, patched on `library_write`, whose globals `move_into` uses.
     real = check_folder_writable
 
-    def refuse_under_the_archive(candidate: Path) -> None:
+    def refuse_under_the_archive(candidate: Path, **options: str) -> None:
         if candidate == directory or directory in candidate.parents:
             raise NotWritable(
                 "This folder is read-only, so nothing can change anything in it \u2014 not Sift, and "
                 "not any other program."
             )
-        real(candidate)
+        real(candidate, **options)
 
     monkeypatch.setattr(library_write, "check_folder_writable", refuse_under_the_archive)
     root = await library_store.create_root(name="Archive", abs_path=directory)

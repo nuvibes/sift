@@ -19,7 +19,6 @@
 		whenChanged
 	} from '$lib/library/changes.svelte';
 	import ActionRow from './ActionRow.svelte';
-	import { drilldown } from './drilldown.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import RecognitionNote from './RecognitionNote.svelte';
@@ -57,13 +56,6 @@
 					: COPY.status.on
 	);
 
-	function openMore(): void {
-		drilldown.open(COPY.more.title, morePage, COPY.more.open);
-	}
-
-	/* A deep link to the route opens the page that draws it. */
-	$effect(() => drilldown.own([LOOKUP_ROUTE_KEY], openMore));
-
 	onMount(() => {
 		void lookup.load();
 		void tunnels.load();
@@ -88,21 +80,6 @@
 		await lookup.setKey(key);
 	}
 </script>
-
-{#snippet morePage()}
-	<SettingGroup help={COPY.more.help}>
-		{#if routeEntry && current}
-			<LabelledRow id="music.lookup_route" label={routeEntry.label} help={routeEntry.help}>
-				<Select
-					label={routeEntry.label}
-					value={current.route ?? DIRECT}
-					options={ways}
-					onValueChange={(next: string) => void lookup.route(next === DIRECT ? null : next)}
-				/>
-			</LabelledRow>
-		{/if}
-	</SettingGroup>
-{/snippet}
 
 {#if lookup.failed}
 	<SettingGroup id="music.acoustid" heading={COPY.heading}>
@@ -140,8 +117,10 @@
 						tone="ghost"
 						icon="delete"
 						busy={lookup.busy}
-						onclick={() => void lookup.deleteKey()}>{COPY.key.delete}</Button
+						onclick={() => void lookup.deleteKey()}
 					>
+						{COPY.key.delete}
+					</Button>
 				</div>
 			</LabelledRow>
 			{#if !current.key_ready}
@@ -161,8 +140,10 @@
 							tone="primary"
 							icon="save"
 							busy={lookup.busy}
-							disabled={!typed.trim()}>{COPY.key.save}</Button
+							disabled={!typed.trim()}
 						>
+							{COPY.key.save}
+						</Button>
 					{/snippet}
 				</FieldRow>
 			</FormCard>
@@ -184,25 +165,23 @@
 				<Problem message={lookup.tested.said} />
 			{/if}
 		{/if}
+		<!-- Which way the lookup goes out: set once, if ever, so it is the group's last row. -->
+		{#if routeEntry}
+			<LabelledRow id="music.lookup_route" label={routeEntry.label} help={routeEntry.help}>
+				<Select
+					label={routeEntry.label}
+					value={current.route ?? DIRECT}
+					options={ways}
+					onValueChange={(next: string) => void lookup.route(next === DIRECT ? null : next)}
+				/>
+			</LabelledRow>
+		{/if}
 	</SettingGroup>
 {/if}
 
 <!-- When the songs are looked up and when the fingerprints are made: the pane's two task rows,
-     between how the lookup behaves and the page that holds the rest. -->
+     after how the lookup behaves. -->
 {@render when?.()}
-
-{#if current && routeEntry}
-	<!-- No heading: it continues the group above it, as the last row of the section. -->
-	<SettingGroup>
-		<ActionRow
-			id="music.more"
-			label={COPY.more.label}
-			help={COPY.more.help}
-			action={COPY.more.open}
-			onclick={openMore}
-		/>
-	</SettingGroup>
-{/if}
 
 <style>
 	.marks {

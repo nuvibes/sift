@@ -2,6 +2,7 @@
 import { requestsInFlight } from '$lib/api/client';
 import { motion } from '$lib/shell/motion.svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
+import type { components } from '$lib/api/schema';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { place, type ToastWords } from '$lib/components/common/toast-pieces';
 import { byName, drilldown } from '$lib/settings-ui/drilldown.svelte';
@@ -53,6 +54,28 @@ export function explainAbsentRows(explain: (key: string) => NotDrawn | null): ()
 /** The one sentence for a row a choice hides: the row, the choice, and the answer it holds now. */
 export function hiddenWhile(row: string, choice: string, answer: string): string {
 	return `\u201c${row}\u201d is hidden while \u201c${choice}\u201d is set to \u201c${answer}\u201d.`;
+}
+
+/** The task fields `hiddenByTaskWhen` reads: what it owns, what its When draws now, and its When. */
+type TaskWhenFacts = Pick<
+	components['schemas']['TaskView'],
+	'title' | 'setting_keys' | 'drawn_keys' | 'when' | 'whens' | 'cadence' | 'when_key'
+>;
+
+/** A task's setting its When leaves out (`drawn_keys`), wherever that task's When is drawn: the
+ * When is rung in its place, and the sentence names the answer that hides the row. */
+export function hiddenByTaskWhen(
+	key: string,
+	tasks: readonly TaskWhenFacts[],
+	labelOf: (key: string) => string | undefined,
+	whenLabel: (value: string, label: string) => string
+): NotDrawn | null {
+	const task = tasks.find((one) => one.setting_keys.includes(key) && !one.drawn_keys.includes(key));
+	const label = labelOf(key);
+	if (!task || !label) return null;
+	const chosen = task.whens.find((one) => one.value === task.when);
+	const answer = chosen ? whenLabel(chosen.value, chosen.label) : task.cadence;
+	return { because: hiddenWhile(label, task.title, answer), near: task.when_key };
 }
 
 /** A row drawn on another screen and filed under this pane's section: the sentence ends in that

@@ -54,6 +54,28 @@ export interface VerbPick {
 	already?: (ids: string[]) => Promise<Record<string, OnAlready>>;
 	/** Create one under this name and pick it. Absent means this kind is not created from here. */
 	create?: (name: string) => Promise<PickChoice | null>;
+	/** The menu closed after a pick landed: the selection the picks were over lets go. */
+	finished?: () => void;
+}
+
+/** These lists, each letting the selection go once the menu its picks landed in has closed. */
+export function lettingGo<Lists extends Record<string, VerbPick>>(
+	lists: Lists,
+	letGo: () => void
+): Lists {
+	const each = Object.entries(lists).map(([key, list]) => [key, { ...list, finished: letGo }]);
+	return Object.fromEntries(each) as Lists;
+}
+
+/** An act that answers whether it worked: the selection lets go on success and stays on a
+ * refusal, which the act has already said. */
+export function lettingGoOn(worked: Promise<boolean>, letGo: () => void): void {
+	void worked.then(
+		(yes) => {
+			if (yes) letGo();
+		},
+		() => {}
+	);
 }
 
 /** How much of a set is already on one thing: a set has no plain yes or no. */

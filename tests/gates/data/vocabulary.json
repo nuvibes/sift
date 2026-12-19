@@ -69,6 +69,7 @@
 			"Faces",
 			"Insights",
 			"Windows",
+			"PowerShell",
 			"Explorer",
 			"TikTok",
 			"Instagram",
@@ -178,7 +179,21 @@
 			{ "verb": "Restrict", "why": "the Sharing panel's second answer beside Share: a guest restricted never sees the thing, whatever is shared later" },
 			{ "verb": "Visibility", "why": "the row beside Share on every menu that opens the Visibility report of who can reach a thing and through what; it names the report it opens, as Properties does" },
 			{ "verb": "Yes", "why": "an answer to the question a card asks; the result is the question's" },
-			{ "verb": "No", "why": "an answer to the question a card asks; the result is the question's" }
+			{ "verb": "No", "why": "an answer to the question a card asks; the result is the question's" },
+			{ "verb": "Expand", "why": "opening a folded part in place: a tree row, the sidebar, a file's panel" },
+			{ "verb": "Collapse", "why": "the same press, folding it again" },
+			{ "verb": "Compress", "why": "Sift's own act on a file: Compress 3 files saves smaller copies" },
+			{ "verb": "Replace", "why": "putting a new Cookies file in place of the saved one" },
+			{ "verb": "Enrich", "why": "Sift's own verb: asking the stash-boxes about a file, a person, a Site or a tag" },
+			{ "verb": "Auto-enrich", "why": "Sift's own verb: enriching and keeping only the exact matches, from all stash-boxes or one" },
+			{ "verb": "Ask", "why": "Ask again: putting a question to a stash-box once more" },
+			{ "verb": "Mark", "why": "Mark downloads as seen: the badge's own act" },
+			{ "verb": "Update", "why": "rewriting a saved filter or layout from what is on screen now" },
+			{ "verb": "Connect", "why": "joining a Sift at an address, on the connect page" },
+			{ "verb": "Browse", "why": "looking through the drives of the computer running Sift for a folder" },
+			{ "verb": "Name", "why": "Name the rest: naming the faces a group has left unnamed" },
+			{ "verb": "Hear", "why": "Hear only this: the sound of one Theater cell, the others muted" },
+			{ "verb": "Go", "why": "Go to: moving a pager to its first page, its last or a position" }
 		],
 		"replaces": [
 			{ "pattern": "\\b(?:make|makes|making|build|builds|building)\\b", "instead": "Create, or Generate for derived files", "example": "Make the folder and open" },
@@ -476,7 +491,7 @@
 			{
 				"name": "bring in",
 				"pattern": "\\b(?:bring(?:s|ing)?|brought) in\\b",
-				"instead": "Import, Importing or Imported, the Importing pane's own words (a step that added a thing says added)",
+				"instead": "Import, Importing or Imported, the screen's own words (a step that added a thing says added)",
 				"scope": ["src/sift/", "frontend/src/", "frontend/e2e/", "tests/", "docs/", "README.md", "ARCHITECTURE.md"],
 				"example": "Brought in 1,200 of 1,500 files while bringing in the rest."
 			}
@@ -560,11 +575,11 @@
 	],
 
 	"_typography_why": "Read by both copy gates (frontend/scripts/lib/vocabulary.js and tests/gates/vocabulary.py), each holding it at zero: three full stops where the ellipsis character belongs, and an arrow typed as \"->\", \"<-\" or \"=>\" where the arrow character belongs. Write \\u2026 in a script string and &hellip; in markup.",
-	"_paths_why": "A place in Sift is named by its breadcrumb, the screen and then each step, joined by \" > \": Settings > Importing > Folders. On screen it is written plain; in a document or the changelog it is written in code ticks (tests/gates/test_paths_are_breadcrumbs.py). Every other way of naming a place is held at zero here.",
+	"_paths_why": "A place in Sift is named by its breadcrumb, the screen and then each step, joined by \" > \": Settings > Tasks and Activity. On screen it is written plain; in a document or the changelog it is written in code ticks (tests/gates/test_paths_are_breadcrumbs.py). Every other way of naming a place is held at zero here.",
 	"paths": [
 		{ "pattern": "\\bSettings,? under (?:the )?[A-Z]", "case": true, "instead": "the breadcrumb, Settings > Tasks", "example": "You can set it in Settings under Tasks." },
 		{ "pattern": "\\bunder [A-Z][\\w-]*(?: [A-Z][\\w-]*)? in Settings\\b", "case": true, "instead": "the breadcrumb, Settings > Folders", "example": "Add the folder under Folders in Settings first." },
-		{ "pattern": "\\bunder [A-Z][\\w-]*'s [A-Z][\\w ]{0,40}? (?:row|page|section|tab|group)\\b", "case": true, "instead": "the breadcrumb, Settings > Importing > Folders", "example": "It is under Importing's Folders row." },
+		{ "pattern": "\\bunder [A-Z][\\w-]*'s [A-Z][\\w ]{0,40}? (?:row|page|section|tab|group)\\b", "case": true, "instead": "the breadcrumb, Settings > Tasks and Activity", "example": "It is under Importing's Folders row." },
 		{ "pattern": "\\bthe [A-Z][\\w -]{0,40}? (?:row|page|section|tab|group) (?:under|on|in) (?:the )?[A-Z]", "case": true, "instead": "the breadcrumb, Settings > Watermarks", "example": "Turn it off on the Watermarks section in Settings." },
 		{ "pattern": "\\b(?:Settings|Organize) ?(?:->|/|\\u00bb|\\u2192|\\|) ?[A-Z]", "case": true, "instead": "the breadcrumb, with \" > \" between its steps", "example": "Open Settings -> Folders." }
 	],
@@ -640,7 +655,7 @@
 		{ "pattern": "\\byour computer\\b", "example": "Files stay on your computer.", "passes": "Files stay on this device." },
 		{ "pattern": "\\bthe computer (?:your library is on|Sift runs on|that holds it)\\b", "example": "Sign in on the computer your library is on.", "passes": "Sign in on the computer running Sift." },
 		{ "pattern": "\\bthe device Sift runs on\\b", "example": "Free space on the device Sift runs on", "passes": "Free space on this device" },
-		{ "pattern": "\\bthe PC\\b", "case": true, "example": "Restart the PC.", "passes": "Restart the computer running Sift." },
+		{ "pattern": "\\bthe PC\\b(?! running Sift\\b)", "case": true, "example": "Restart the PC.", "passes": "Keep the PC running Sift awake" },
 		{ "pattern": "\\bthis machine\\b", "example": "Free space on this machine", "passes": "Free space on this device" }
 	],
 	"fluff": [
@@ -703,9 +718,9 @@
 	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: six words at most, no closing stop, no Enable or Turn on. Help is ONE sentence of 20 words at most that starts with what you do; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
 	"row_shape": {
 		"label_words": 6,
-		"_labels_allowed_longer_why": "Registered settings whose label may pass label_words, each carrying meaning a shorter label would leave to its help: both halves of making people from facial fingerprints, and both step backs. Keyed by setting, with the label as the screen draws it; the settings gate proves each label is still the registry's, and scripts/check_copy.py leaves these labels' length alone. Held until the admin decides each.",
+		"_labels_allowed_longer_why": "Registered settings whose label may pass label_words, each carrying meaning a shorter label would leave to its help: both step backs, and the share recognition uses, which names the computer it is a share of so it reads right from a phone. Keyed by setting, with the label as the screen draws it; the settings gate proves each label is still the registry's, and scripts/check_copy.py leaves these labels' length alone.",
 		"labels_allowed_longer": {
-			"faces.people_from_files": "Create people from these fingerprints as their faces are recognized",
+			"faces.core_share": "Share of the PC running Sift to use",
 			"performance.step_back_while_used": "Use less system resources while you're working",
 			"performance.step_back_while_busy": "Use less system resources while other programs are busy"
 		},

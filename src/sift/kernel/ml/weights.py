@@ -195,7 +195,7 @@ class WeightStore:
             )
         except FetchFailed as exc:
             # The client's own words follow the sentence, for whoever chases the fault.
-            said = f"{exc.sentence} Or copy the file to this device yourself."
+            said = f"{exc.sentence} Or copy the file to the computer running Sift yourself."
             kind = refused_for_good() if isinstance(exc, Untrusted) else WeightError
             raise kind(f"{said} {exc.words}" if exc.words else said) from exc
         if not finished:

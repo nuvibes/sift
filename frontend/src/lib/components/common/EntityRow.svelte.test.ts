@@ -101,25 +101,25 @@ describe('EntityRow', () => {
 		expect(wayOut()).toBeNull();
 	});
 
-	it('offers See all when the chips do not fit, and puts the row back again', () => {
+	it('offers Show all when the chips do not fit, and puts the row back again', () => {
 		boxWidth = 120;
 		runWidth = 500;
 		draw({ words: ['Marla Quist', 'Ines Dray', 'Tobias Renn'] });
 
 		const out = wayOut();
 		if (!out) throw new Error('nothing offers to show the rest');
-		expect(out.textContent?.trim()).toBe('See all');
+		expect(out.textContent?.trim()).toBe('Show all');
 		expect(host.querySelector('.line.open')).toBeNull();
 
 		out.click();
 		flushSync();
 		expect(host.querySelector('.line.open')).not.toBeNull();
-		expect(wayOut()?.textContent?.trim()).toBe('See fewer');
+		expect(wayOut()?.textContent?.trim()).toBe('Show fewer');
 
 		wayOut()?.click();
 		flushSync();
 		expect(host.querySelector('.line.open')).toBeNull();
-		expect(wayOut()?.textContent?.trim()).toBe('See all');
+		expect(wayOut()?.textContent?.trim()).toBe('Show all');
 	});
 
 	it('keeps the way back while the row is open, though an open row measures as fitting', () => {
@@ -131,13 +131,13 @@ describe('EntityRow', () => {
 		wayOut()?.click();
 		flushSync();
 		reported();
-		expect(wayOut()?.textContent?.trim()).toBe('See fewer');
+		expect(wayOut()?.textContent?.trim()).toBe('Show fewer');
 
 		// Measured again once put back.
 		wayOut()?.click();
 		flushSync();
 		reported();
-		expect(wayOut()?.textContent?.trim()).toBe('See all');
+		expect(wayOut()?.textContent?.trim()).toBe('Show all');
 	});
 
 	it('keeps the adder OUT of the line that clips', () => {

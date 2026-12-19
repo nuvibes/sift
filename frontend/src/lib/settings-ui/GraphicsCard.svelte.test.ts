@@ -121,7 +121,8 @@ describe('the graphics card panel', () => {
 		const said = await draw();
 
 		expect(said).toMatch(/1\.3 GB/);
-		expect(said).toMatch(/NVIDIA GeForce RTX 4080/);
+		// The card is named once, by the device table's GPU row on the same pane.
+		expect(said).not.toMatch(/NVIDIA GeForce RTX 4080/);
 	});
 
 	it('says the download is kept with the library rather than inside the application', async () => {

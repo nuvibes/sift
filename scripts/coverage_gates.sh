@@ -237,7 +237,7 @@ _cov_wiring() { _cov src/sift/kernel/tests/test_wiring.py src/sift/kernel/tests/
 # The country names a nationality is said by, on the server: the client has the same list and a
 # gate holds the two equal, so the server copy is read by the disagreement words and that gate.
 _cov_countries() { _cov src/sift/slices/stash_boxes/tests/test_disagreement_words.py tests/gates/test_country_names_agree.py --cov=sift.kernel.countries; }
-_cov_content() { _cov src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py src/sift/kernel/tests/test_still_there.py src/sift/kernel/tests/test_duplicate_groups.py src/sift/kernel/tests/test_stored_twice.py --cov=sift.kernel.content.duplicate_groups --cov=sift.kernel.content.stored_twice --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.still_there --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
+_cov_content() { _cov src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py src/sift/kernel/tests/test_still_there.py src/sift/kernel/tests/test_duplicate_groups.py src/sift/kernel/tests/test_stored_twice.py src/sift/kernel/tests/test_lacking_and_places.py --cov=sift.kernel.content.duplicate_groups --cov=sift.kernel.content.stored_twice --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.still_there --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
 # The library store decides what a root may be and moves real folders on disk. Its refusals (a
 # root that overlaps another, or that sits inside a directory Sift writes to) are the difference
 # between reading a person's files and writing into them.
@@ -249,7 +249,9 @@ _cov_library() {
     src/sift/slices/library_roots/tests/test_arranging.py \
     src/sift/kernel/tests/test_library_grant_uses.py \
     src/sift/slices/library_roots/tests/test_relocating.py \
-    --cov=sift.kernel.content.library --cov=sift.kernel.content.relocation
+    src/sift/slices/library_roots/tests/test_folder_change_location.py \
+    --cov=sift.kernel.content.library --cov=sift.kernel.content.relocation \
+    --cov=sift.kernel.content.dashboard_names
 }
 # The fingerprint that finds near-duplicates. Its numbers are stored, so a change here does not
 # break anything visibly: it quietly stops matching every fingerprint taken before it.
@@ -506,7 +508,14 @@ _cov_importing() { _cov src/sift/slices/importing/tests --cov=sift.slices.import
 _cov_suggestions() { _cov src/sift/slices/suggestions/tests --cov=sift.slices.suggestions; }
 # The other feature allowed to change a file somebody else put there. A rename that lands on top of
 # something destroys it as surely as a delete does, so every refusal in here is load-bearing.
-_cov_organize() { _cov src/sift/slices/organize/tests --cov=sift.slices.organize; }
+_cov_organize() {
+  _cov src/sift/slices/organize/tests src/sift/slices/library_roots/tests/test_scan_beside_a_move.py \
+    src/sift/slices/library_roots/tests/test_folder_change_location.py \
+    src/sift/slices/library_roots/tests/test_archive_moves.py \
+    src/sift/slices/library_roots/tests/test_a_move_changes_nothing_but_the_location.py \
+    --cov=sift.slices.organize --cov=sift.kernel.content.transfers --cov=sift.kernel.uncached \
+    --cov=sift.kernel.content.rehoming
+}
 # The vault is the one feature whose whole job is that something is NOT in an answer, and a gap
 # here does not look like a gap: an untested branch is a route that hands back what somebody
 # deliberately hid, and it reads as working right up until the moment it matters most.

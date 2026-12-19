@@ -15,12 +15,14 @@
 		children?: Snippet;
 		/** The fact under its label, the row's whole width: for a sentence rather than a value. */
 		stacked?: boolean;
+		/** A line under the help about what the fact means: the row's foot. */
+		foot?: Snippet;
 	}
 
-	let { label, help, disclosure, fact, children, stacked = false }: Props = $props();
+	let { label, help, disclosure, fact, children, stacked = false, foot }: Props = $props();
 </script>
 
-<LabelledRow {label} {help} {disclosure} looseColumn={!stacked} {stacked}>
+<LabelledRow {label} {help} {disclosure} {foot} looseColumn={!stacked} {stacked}>
 	{#if children}{@render children()}{:else}<span class="fact" class:sentence={stacked}>
 			{fact}
 		</span>{/if}

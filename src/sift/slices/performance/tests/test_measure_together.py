@@ -471,3 +471,88 @@ def test_the_plan_settles_on_the_mix_the_search_ended_on() -> None:
     assert settled.reads[0].at_once == 8
     said = " ".join(together.said())
     assert "the CPU was full" in said and "Changing tasks 8 to 10 got more done" in said
+
+
+def test_advice_moves_to_the_mix_the_search_found_did_more() -> None:
+    held = mt.Plan(tasks=8, previews=2, on_card=True)
+    search = mixes.Search(advised=mt.as_mix(held), settled=mixes.Mix(tasks=10, previews=2))
+    together = mt.Together(windows=(mt.Window(plan=held, seconds=60.0, done=10),), search=search)
+    moved = {one.key: one for one in together.applied(advice(8, 2))}
+    tasks = moved[selftest.WORKER_COUNT_KEY]
+    assert tasks.suggested == 10
+    assert tasks.reason.endswith("10 got more done than 8, so this is 10.")
+    assert moved[selftest.GENERATION_LIMIT_KEY].reason == "Measured."
+
+
+async def test_a_mix_where_a_unit_fails_fell_behind_and_its_slot_stops() -> None:
+    work = Counted(failing=True)
+    quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)
+
+    async def sleep(_seconds: float) -> None:
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    counts, _, behind, _ = await mt.run_mix(
+        cast(Any, work),
+        quiet,
+        mixes.Mix(tasks=1, previews=1),
+        5.0,
+        sleep=sleep,
+        watch=cast(Any, Watched),
+    )
+    assert behind and "previews" not in counts
+    assert work.calls.count("preview 0") == 1, "a failed slot is not run again"
+
+
+async def test_a_mix_stopped_part_way_ends_every_slot_and_the_watch() -> None:
+    work = Endless()
+    stopped: list[bool] = []
+
+    class Stops(Watched):
+        def stop(self) -> resources.Use:
+            stopped.append(True)
+            return super().stop()
+
+    async def sleep(_seconds: float) -> None:
+        await asyncio.wait_for(work.all_going.wait(), 5)
+        raise asyncio.CancelledError
+
+    quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)
+    with pytest.raises(asyncio.CancelledError):
+        await mt.run_mix(
+            cast(Any, work),
+            quiet,
+            mixes.Mix(tasks=3, previews=0),
+            5.0,
+            sleep=sleep,
+            watch=cast(Any, Stops),
+        )
+    assert work.going == 0 and stopped == [True]
+
+
+async def test_a_run_with_room_and_time_searches_around_where_it_kept_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = mt.Plan(tasks=3, previews=0, on_card=False)
+    kept_up = mt.Together(windows=(mt.Window(plan=held, seconds=60.0, done=10),))
+    found = mixes.Search(advised=mt.as_mix(held), settled=mixes.Mix(tasks=4, previews=0))
+    asked: list[tuple[mixes.Mix, Any, float]] = []
+
+    async def measured(_plan: mt.Plan, _work: Any, **_kwargs: Any) -> mt.Together:
+        return kept_up
+
+    async def search(start: mixes.Mix, room: Any, _run: Any, *, seconds: float, **_: Any) -> Any:
+        asked.append((start, room, seconds))
+        return found
+
+    monkeypatch.setattr(mt, "measure", measured)
+    monkeypatch.setattr(mixes, "search", search)
+    quiet = mt.Readings(worst_lag=lambda: 0.0, worst_wait=lambda: 0.0)
+    room = cast(Any, "room")
+    machine = a_machine(tmp_path)
+    together = await mt.run(
+        held, machine, passes=[], to_read=[], readings=quiet, room=room, search_seconds=30.0
+    )
+    assert together.search == found and asked == [(mt.as_mix(held), room, 30.0)]
+    plain = await mt.run(held, machine, passes=[], to_read=[], readings=quiet, room=room)
+    assert plain is kept_up, "no time left for a search"

@@ -34,15 +34,18 @@ export function loadRunNowGroups(): void {
 	})();
 }
 
-/** Run one pass now (or a stage's every pass) for these files, and say what happened. */
-export async function runNow(ids: string[], run: string): Promise<void> {
+/** Run one pass now (or a stage's every pass) for these files, say what happened, and answer
+ * whether it started. */
+export async function runNow(ids: string[], run: string): Promise<boolean> {
 	try {
 		const started = await api.post<RunNowStarted>('/assets/run', {
 			body: { run, asset_ids: ids }
 		});
 		toasts.show(started.said);
+		return true;
 	} catch (error) {
 		const said = error instanceof ApiError && error.status === 409 ? error.detail : undefined;
 		toasts.show(said ?? "Sift couldn't start that for these files", { tone: 'error' });
+		return false;
 	}
 }

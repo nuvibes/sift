@@ -1,5 +1,6 @@
 <script lang="ts">
-	/* A collection that does not exist yet. */
+	/* A collection that does not exist yet. A guest's is their own; its picture is an admin's to
+	   set, so a guest is not offered one. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import NewEntity from '$lib/components/entity/NewEntity.svelte';
@@ -7,8 +8,6 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
-	import { Empty } from '$lib/components/common';
-	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
 	const crumbs = [{ label: 'Collections', href: '/collections' }, { label: 'New collection' }];
 
@@ -29,17 +28,10 @@
 	}
 </script>
 
-{#if session.isAdmin}
-	<NewEntity
-		noun="collection"
-		{crumbs}
-		oncreate={create}
-		oncancel={() => void leaveFor('/collections')}
-	/>
-{:else}
-	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an administrator can add collections"
-			>Ask whoever runs this library to add one for you.</Empty
-		>
-	</PageFrame>
-{/if}
+<NewEntity
+	noun="collection"
+	{crumbs}
+	picture={session.isAdmin}
+	oncreate={create}
+	oncancel={() => void leaveFor('/collections')}
+/>

@@ -179,7 +179,6 @@ NARROWED: tuple[tuple[str, str, str], ...] = (
     ("Sift.Controls", "Leave it checked to keep the copy.", "Sift checked the folder again."),
     ("Sift.Passive", "The file is moved to the trash.", "Sift is licensed under the AGPL."),
     ("Sift.Passive", "The file is moved to the trash.", "Nothing is sent to anyone."),
-    ("Sift.Passive", "The file is moved to the trash.", "Your key is stored nowhere else."),
     ("Sift.SecondPerson", "Open Sift on this computer.", "Open Sift on this device."),
 )
 

@@ -355,7 +355,7 @@ export const LIVE_MATRIX: MatrixRow[] = [
 	{
 		screen: 'settings/sites',
 		file: 'lib/settings-ui/Sites.svelte',
-		via: ['lib/settings-ui/SwapTunnels.svelte'],
+		via: ['lib/settings-ui/tunnels-state.svelte.ts'],
 		shows: ['settings']
 	},
 	{
@@ -370,7 +370,8 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		via: [
 			'lib/settings-ui/PastSwaps.svelte',
 			'lib/settings-ui/DeviceId.svelte',
-			'lib/settings-ui/SwapPartners.svelte'
+			'lib/settings-ui/SwapPartners.svelte',
+			'lib/settings-ui/SwapTunnels.svelte'
 		],
 		shows: ['jobs', 'settings']
 	},

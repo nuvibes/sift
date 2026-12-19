@@ -215,7 +215,7 @@
 								{/each}
 							</ul>
 							{#if rows.length > PER_SECTION}
-								<Button tone="quiet" onclick={() => seeAll(section)}>See all</Button>
+								<Button tone="quiet" onclick={() => seeAll(section)}>Show all</Button>
 							{/if}
 						</div>
 					{/if}
@@ -240,7 +240,7 @@
 								{/each}
 							</div>
 						</Scroller>
-						<Button tone="quiet" onclick={allFavourites}>See all</Button>
+						<Button tone="quiet" onclick={allFavourites}>Show all</Button>
 					</div>
 				{/if}
 			</section>

@@ -3,22 +3,16 @@
 import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
-/** How the two rules on automatic backups read together, in one sentence somebody can predict the
- * folder from: the newest `keep`, and none older than `days` (zero is never). */
-export function keptSaid(keep: number, days: number): string {
-	const newest =
-		keep === 1 ? 'only the newest automatic backup' : `the newest ${keep} automatic backups`;
-	if (days <= 0) return `Sift keeps ${newest}, however old.`;
-	return `Sift keeps ${newest}, and none older than ${days === 1 ? '1 day' : `${days} days`}.`;
-}
-
 export const COPY = {
-	/* What a person needs before pressing, once each: what is in a backup, what is not, how a
-	   library comes back, and what needs the admin password. */
+	/* What a person needs before pressing: the one sentence always shown, that the media files are
+	   not in a backup, then under it what is, how a library comes back and the admin password. */
+	lede: [
+		'A backup holds your Sift library, ',
+		'not your media files',
+		', so backing those up is up to you.'
+	],
 	holds:
 		'A backup holds your Sift library: tags, ratings, People, collections and settings. It also holds the faces you confirmed, the covers you uploaded and the fingerprints that link them to your files.',
-	notMedia: "It doesn't copy your media files.",
-	mediaYours: 'They stay where they are, and backing them up is up to you.',
 	comesBack:
 		'To get everything back, restore the file and scan your folders again. Thumbnails and previews are generated again from your media. Saved Site cookies and tunnels come back only under the admin password they were saved with.',
 	now: {
@@ -45,7 +39,8 @@ export const COPY = {
 		`One file in the backup folder, beside the automatic backups, which Sift never deletes by itself. It holds the database${parts ? `, plus ${parts}` : ''}. On another device, you can download a copy once it's saved.`,
 	automatic: 'Automatic backups',
 	notLoaded: "Couldn't load these settings. Refresh the page to try again.",
-	howOften: { before: 'Choose how often backups run under', link: 'Tasks', after: '.' },
+	/** The backup task's When, drawn here as Faces draws its task's. */
+	when: 'When it runs',
 	besideData:
 		"Backups are saved in the same folder as Sift's own data, on the same disk they protect. A folder on another drive survives that disk failing: choose one above, outside your libraries.",
 	/* The Backup folder row: what an empty folder means, and the way back to it. */
@@ -75,10 +70,11 @@ export const COPY = {
 			`Your tags, ratings, People, collections, settings, confirmed faces and uploaded covers are replaced by what is in ${file}. Your media files aren't touched, and this can't be undone.`,
 		confirm: 'Restore'
 	},
-	/** The libraries on this device, drawn at the foot of this pane by `DatabaseSwitcher.svelte`. */
+	/** The libraries on this device (`DatabaseSwitcher.svelte`): listed and made on General, imported
+	 * from a file or from Stash here. */
 	switcher: {
 		name: 'Libraries',
-		help: 'Create a new library, open a different one, or import a database file.',
+		help: 'Open another library, create a new one, or duplicate this one.',
 		lede: 'Sift opens one library at a time. Opening another restarts Sift on it for everyone using it, and signs you out. Nothing is moved or deleted.',
 		byHand:
 			"This copy of Sift was started by hand, so it can't restart itself on another library. Open the library the way this copy was started.",
@@ -117,6 +113,8 @@ export const COPY = {
 		},
 		none: 'No other libraries yet. Create one below.',
 		newLabel: 'New library',
+		/** The heading over Migrate from Stash and Import a database file, on Backup and restore. */
+		importLibrary: 'Import a library',
 		newPlaceholder: 'Name',
 		create: 'Create and open',
 		createdHelp: 'It starts empty, with you as its admin and the same password.',
@@ -287,16 +285,23 @@ export const SEARCHABLE: Searchable[] = [
 	},
 	{
 		name: COPY.switcher.name,
-		key: 'backup.switcher',
-		section: 'backup',
+		key: 'general.libraries',
+		section: 'general',
 		help: COPY.switcher.help,
 		keywords:
 			'switch switcher change libraries library database sqlite file another second archive external drive open browse backup copy new create make empty import upload delete remove recycle bin forget default startup start launch first'
 	},
 	{
+		name: COPY.switcher.newLabel,
+		key: 'general.new_library',
+		section: 'general',
+		help: COPY.switcher.createdHelp,
+		keywords: 'new create make add empty fresh another second library start over'
+	},
+	{
 		name: COPY.switcher.duplicate.name,
-		key: 'backup.duplicate',
-		section: 'backup',
+		key: 'general.duplicate',
+		section: 'general',
 		help: COPY.switcher.duplicate.help,
 		keywords: 'duplicate copy clone second library same users test try experiment sandbox'
 	},
@@ -314,9 +319,17 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'save backup now whole library one file export download copy show folder'
 	},
 	{
-		name: 'Automatic backups',
+		name: COPY.automatic,
+		key: 'backup.automatic',
 		section: 'backup',
-		keywords: 'automatic backups schedule rotate keep how many every day'
+		keywords:
+			'automatic backups schedule when how often time of day rotate keep how many every day week'
+	},
+	{
+		name: COPY.switcher.importLibrary,
+		key: 'backup.import_library',
+		section: 'backup',
+		keywords: 'import another library stash database file migrate open beside'
 	},
 	{
 		name: COPY.unmarked.name,
@@ -333,7 +346,7 @@ export const SEARCHABLE: Searchable[] = [
 	},
 	{
 		name: COPY.switcher.duplicate.pictures,
-		section: 'backup',
+		section: 'general',
 		keywords: 'duplicate copy pictures thumbnails previews generated'
 	},
 	{

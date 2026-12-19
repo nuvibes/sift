@@ -256,7 +256,7 @@ it('is one line: the press on the right with the choice inside it, the facts und
 		// The facts are the row's foot, a line of its own under both columns at the reading
 		// measure, and nothing of them is in the control.
 		expect(host.querySelector('.row > .foot .facts')?.textContent).toContain(
-			'Last ran 2 hours ago'
+			'Last finished 2 hours ago'
 		);
 		expect(host.querySelector('.control .facts')).toBeNull();
 		// The press on one flex line in the wide column, and no chooser beside it: the When is in
@@ -599,14 +599,23 @@ it('asks for a dry run through the same route, and says its report on the row', 
 	expect(mocks.show.mock.calls[0][0]).toBe(COPY.when.dryStarted);
 });
 
-it('says a run going now on the In progress chip, never a phrase of its own', async () => {
-	/* Not a grey "Running now" among the facts: Activity's rows and Downloads draw the same
-	   state as the blue In progress chip. */
-	await draw(list(task({ running: true })));
+it('says a run going now on the In progress chip, and not when the run before it ended', async () => {
+	/* Not a grey phrase among the facts: Activity's rows and Downloads draw the same state as the
+	   blue In progress chip, its word saying it is this task's run. While a run is open, the last
+	   one's "Last finished 4 hours ago" is not the news. */
+	const last = { ended_at: NOW - 4 * 3600, outcome: 'done', seconds: 3, said: null, report: null };
+	await draw(list(task({ running: true, last })));
 	const chip = host.querySelector('[data-fact="running"] .badge');
 	expect(chip, 'the In progress chip').not.toBeNull();
-	expect(chip?.textContent).toContain('In progress');
-	expect(host.querySelector('.facts')?.textContent).not.toContain('Running');
+	expect(chip?.textContent).toContain('Running now');
+	expect(host.querySelector('.facts')?.textContent).not.toContain('Last finished');
+});
+
+it('says when the last run finished once no run is open', async () => {
+	const last = { ended_at: NOW - 4 * 3600, outcome: 'done', seconds: 3, said: null, report: null };
+	await draw(list(task({ running: false, last })));
+	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago');
+	expect(host.querySelector('[data-fact="running"]')).toBeNull();
 });
 
 it('says a dry run is under way until its report lands, and follows the jobs bell to it', async () => {

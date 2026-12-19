@@ -32,16 +32,21 @@ it('says one gallery, one marker and one matching folder in the singular', () =>
 /* The paragraph over the pane says what a person needs before pressing, and leaves to each row
    what that row says beside its switch. */
 it('keeps the backup paragraph to what is in it, what is not, how it comes back and the password', () => {
-	const said = [COPY.holds, COPY.notMedia, COPY.mediaYours, COPY.comesBack].join(' ');
+	const said = [COPY.lede.join(''), COPY.holds, COPY.comesBack].join(' ');
 	for (const fact of [
 		'People',
 		'faces you confirmed',
-		"doesn't copy your media files",
-		'backing them up is up to you',
+		'not your media files',
+		'backing those up is up to you',
 		'restore the file and scan your folders again',
 		'admin password'
 	])
 		expect(said).toContain(fact);
 	expect(said).not.toContain('Include detected face pictures');
 	expect(said.split(/\s+/).length).toBeLessThan(90);
+	// One sentence is always shown, and it is the one about the media files.
+	const lede = COPY.lede.join('');
+	expect(lede.match(/[.!?](\s|$)/g)).toHaveLength(1);
+	expect(lede.split(/\s+/).length).toBeLessThanOrEqual(20);
+	expect(COPY.lede[1]).toBe('not your media files');
 });

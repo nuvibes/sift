@@ -1,4 +1,4 @@
-/* The Database Switcher under Backup and restore. */
+/* The Database Switcher: the libraries on General, and importing one on Backup and restore. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -133,8 +133,8 @@ async function settle() {
 	flushSync();
 }
 
-async function draw() {
-	mount(DatabaseSwitcher, { target: host });
+async function draw(part: 'libraries' | 'import' = 'libraries') {
+	mount(DatabaseSwitcher, { target: host, props: { part } });
 	await settle();
 	return host;
 }
@@ -169,12 +169,38 @@ function type(into: HTMLInputElement, text: string) {
 
 it('carries the heading a settings search points at, in the app and in a browser alike', async () => {
 	await draw();
-	expect(host.querySelector('[id="backup.switcher"]')?.textContent).toBe('Libraries');
+	expect(host.querySelector('[id="general.libraries"]')?.textContent).toBe('Libraries');
 
 	host.replaceChildren();
 	canSwitchLibrary.mockReturnValue(false);
 	await draw();
-	expect(host.querySelector('[id="backup.switcher"]')?.textContent).toBe('Libraries');
+	expect(host.querySelector('[id="general.libraries"]')?.textContent).toBe('Libraries');
+});
+
+it('draws the libraries on one pane and importing one on the other, never both', async () => {
+	/* General opens and creates libraries; Backup and restore imports a file or Stash. */
+	await draw('libraries');
+	expect(host.querySelector('[id="general.libraries"]')).not.toBeNull();
+	expect(host.querySelector('[id="general.new_library"]')).not.toBeNull();
+	expect(host.querySelector('[id="general.duplicate"]')).not.toBeNull();
+	expect(host.querySelector('[id="backup.import"]')).toBeNull();
+	expect(host.querySelector('[id="backup.import_library"]')).toBeNull();
+
+	host.replaceChildren();
+	await draw('import');
+	expect(host.querySelector('[id="backup.import_library"]')?.textContent).toBe('Import a library');
+	expect(host.querySelector('[id="backup.import"]')).not.toBeNull();
+	expect(host.querySelector('[id="general.libraries"]')).toBeNull();
+	expect(host.querySelector('[id="general.new_library"]')).toBeNull();
+	const { resolveAddress } = await import('./sections');
+	expect(resolveAddress('backup', 'backup.switcher')).toEqual({
+		section: 'general',
+		key: 'general.libraries'
+	});
+	expect(resolveAddress('backup', 'backup.duplicate')).toEqual({
+		section: 'general',
+		key: 'general.duplicate'
+	});
 });
 
 it('lists the server libraries with the open one marked and an older one said so', async () => {
@@ -353,7 +379,7 @@ it('forgets a remembered library through the app', async () => {
 
 it('asks the app for its picker with NO path, and says what it refused', async () => {
 	addLibrary.mockResolvedValue({ ok: false, refusal: 'That file is not a Sift library.' });
-	await draw();
+	await draw('import');
 
 	button(/Choose a database file/).click();
 	await settle();
@@ -364,7 +390,7 @@ it('asks the app for its picker with NO path, and says what it refused', async (
 
 it('gives a browser the upload instead of the picker, and asks the app for nothing', async () => {
 	canSwitchLibrary.mockReturnValue(false);
-	await draw();
+	await draw('import');
 
 	expect(libraries).not.toHaveBeenCalled();
 	expect(buttons(/Choose a database file/)).toHaveLength(0);
@@ -373,7 +399,7 @@ it('gives a browser the upload instead of the picker, and asks the app for nothi
 
 it('uploads a chosen file with the name given, as a NEW library', async () => {
 	canSwitchLibrary.mockReturnValue(false);
-	await draw();
+	await draw('import');
 
 	const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
 	const file = new File(['PK'], 'sift-backup-20260901.zip');
@@ -608,7 +634,6 @@ it('lists what the app on the computer running Sift remembers, with no forget, a
 
 	expect(said()).toContain('Archive');
 	expect(buttons(COPY.forget)).toEqual([]);
-	expect(said()).toContain(COPY.pickThere('DESK-ONE'));
 	expect(libraries).not.toHaveBeenCalled();
 
 	button('Open', buttons('Open').length - 1).click();
@@ -617,6 +642,13 @@ it('lists what the app on the computer running Sift remembers, with no forget, a
 
 	expect(post).toHaveBeenCalledWith('/desktop/libraries/open', { body: { data_dir: ARCHIVE } });
 	expect(openLibrary).not.toHaveBeenCalled();
+});
+
+it('says a database file is chosen on the computer running Sift, where importing is', async () => {
+	fromAfar({ ok: true, refusal: null });
+	await draw('import');
+
+	expect(said()).toContain(COPY.pickThere('DESK-ONE'));
 });
 
 it('says the refusal of the app there in its words, and waits for nothing', async () => {

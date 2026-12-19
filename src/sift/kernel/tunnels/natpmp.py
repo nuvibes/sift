@@ -270,7 +270,7 @@ class NatPmp:
         except OSError as exc:
             trace.heard = _named(exc)
             raise NatPmpError(
-                "no port to ask the provider from, because this device refused one",
+                "no port to ask the provider from, because the computer running Sift refused one",
                 kind="no_socket",
                 hop=SOCKET,
             ) from exc

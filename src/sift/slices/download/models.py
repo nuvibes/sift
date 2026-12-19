@@ -149,6 +149,8 @@ class DownloadItem(Wire):
     files_offered: int | None = None
     files_left_out: int | None = None
     reads_refused: str | None = None
+    #: Why a queued or running download is held, such as a disk too full; absent otherwise.
+    waiting: str | None = None
 
 
 class DownloadProgress(Wire):

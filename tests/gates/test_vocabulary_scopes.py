@@ -47,9 +47,9 @@ def test_every_verb_scope_names_a_scope_that_exists() -> None:
 
 
 def test_a_name_without_its_capital_is_counted_in_the_server_copy() -> None:
-    """Counted per file as a ratchet, over every string the server writes, the sentence tables
-    included, and never for the name itself, a key or a template's gap."""
-    assert "lower_case_names" in vocabulary.CHECKS
+    """Held at zero over every string the server writes, the sentence tables included, and never
+    for the name itself, a key or a template's gap."""
+    assert "lower_case_names" in vocabulary.HELD_AT_ZERO
     found = server_copy.copy_in('raise SiteRefused("That site has no cookies.")\n', "src/sift/x.py")
     assert [vocabulary.offences("lower_case_names", one.text) for one in found] == [
         [("site", "Site, or Sites")]

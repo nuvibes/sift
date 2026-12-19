@@ -53,8 +53,10 @@ from sift.kernel.content import (
     UserStateStore,
 )
 from sift.kernel.covers import (
+    CoveredEvent,
     CoverPictures,
     forget_displaced,
+    history_covered,
     receive_cover,
     serve_cover,
     upload_kept_by_put,
@@ -69,10 +71,8 @@ from sift.kernel.serving import face_version
 from sift.kernel.wire import (
     FacetCounts,
     FacetValue,
-    HistoryEvent,
     HistoryFilesPage,
     MadeBy,
-    history_event,
     made_by_wire,
 )
 from sift.kernel.wiring import part_of
@@ -378,17 +378,15 @@ async def history_of_a_collection(
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[HistoryEvent]:
+) -> list[CoveredEvent]:
     """What happened to this collection, oldest first; one this viewer may not see is a 404."""
     await _require_collection(access, viewer, collection_id)
     # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    return [
-        history_event(event)
-        for event in await history_of_collection(
-            database, viewer, collection_id, limit=limit, final_queues=final, bench=workbench
-        )
-    ]
+    events = await history_of_collection(
+        database, viewer, collection_id, limit=limit, final_queues=final, bench=workbench
+    )
+    return await history_covered(access, viewer, events)
 
 
 @router.get("/collections/{collection_id}/history/{event_id}/files")

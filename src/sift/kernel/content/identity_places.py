@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from sift.kernel import lanes
 from sift.kernel.archives import PART_SUFFIX, extract_member
@@ -23,6 +23,7 @@ from sift.kernel.content.identity_models import Carrier, Location, location_from
 from sift.kernel.content.identity_paths import _confine_to_root, check_rel_path
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.content.placeless import STRANDED
+from sift.kernel.content.transfers import folder_moving, moving_at
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.log import get_logger, timing_hook
@@ -69,7 +70,39 @@ UPDATE asset_locations
 RETURNING *
 """
 
+# Every picture indexed from one archive, given the archive's new place: what sits under the
+# archive's path keeps its name below it. One statement, so no reader sees half of them moved.
+_RELOCATE_ARCHIVE = """
+UPDATE asset_locations
+   SET root_id          = ?,
+       folder_id        = ?,
+       rel_path         = ? || substr(rel_path, ?),
+       archive_rel_path = ?,
+       last_seen_at     = ?
+ WHERE root_id = ? AND rel_path > ? AND rel_path < ? AND archive_rel_path = ?
+RETURNING *
+"""
+
+_ARCHIVE_MEMBERS = """
+SELECT * FROM asset_locations
+ WHERE root_id = ? AND rel_path > ? AND rel_path < ? AND archive_rel_path = ?
+ ORDER BY first_seen_at, id
+"""
+
+_LOCATIONS_UNDER = """
+SELECT * FROM asset_locations
+ WHERE root_id = ? AND rel_path > ? AND rel_path < ?
+ ORDER BY first_seen_at, id
+"""
+
 _DELETE_LOCATION = "DELETE FROM asset_locations WHERE id = ? RETURNING id"
+
+
+def _under(archive_rel_path: str) -> tuple[str, str]:
+    """The bounds of every path under an archive's, for a seek on the path index: "0" is the
+    character after "/"."""
+    return archive_rel_path + "/", archive_rel_path + "0"
+
 
 #: Which of these assets still have work queued or running: their local copies are kept for it.
 _WORK_OWED = """
@@ -236,9 +269,11 @@ class Places(StoreCore):
         root_id: str,
         rel_path: str,
         folder_id: str | None = None,
+        then: tuple[str, tuple[Any, ...]] | None = None,
     ) -> Location | None:
         """Point a location at a new path, keeping its id, or None for no such row. The index half
-        of a move; the disk half is one feature's, called beside this."""
+        of a move; the disk half is one feature's, called beside this. `then` is committed in the
+        same write, where the row was found."""
         rel_path = check_rel_path(rel_path)
         rows = await self._write_moving_files(
             _RELOCATE_LOCATION,
@@ -250,11 +285,51 @@ class Places(StoreCore):
                 self._now(),
                 location_id,
             ),
+            then=then,
         )
         if not rows:
             return None
         log.info("content.location_relocated", location_id=location_id)
         return location_from_row(rows[0])
+
+    async def relocate_archive(
+        self,
+        root_id: str,
+        archive_rel_path: str,
+        *,
+        to_root_id: str,
+        to_rel_path: str,
+        folder_id: str | None,
+        then: tuple[str, tuple[Any, ...]] | None = None,
+    ) -> int:
+        """Point every picture indexed from one archive at the archive's new place, keeping their
+        ids, in one write with `then`; how many moved, `then` run only where any did."""
+        to_rel_path = check_rel_path(to_rel_path)
+        rows = await self._write_moving_files(
+            _RELOCATE_ARCHIVE,
+            (
+                to_root_id,
+                folder_id,
+                to_rel_path,
+                len(archive_rel_path) + 1,
+                to_rel_path,
+                self._now(),
+                root_id,
+                *_under(archive_rel_path),
+                archive_rel_path,
+            ),
+            then=then,
+        )
+        if rows:
+            log.info("content.archive_relocated", pictures=len(rows))
+        return len(rows)
+
+    async def archive_members(self, root_id: str, archive_rel_path: str) -> list[Location]:
+        """Every picture indexed from the archive at this path, whatever its state."""
+        rows = await self._db.fetch_all(
+            _ARCHIVE_MEMBERS, (root_id, *_under(archive_rel_path), archive_rel_path)
+        )
+        return [location_from_row(row) for row in rows]
 
     async def remove_location(self, location_id: str) -> bool:
         """Forget one place an asset sits, touching no file and never the asset
@@ -439,6 +514,20 @@ class Places(StoreCore):
     async def location_at(self, root_id: str, rel_path: str) -> Location | None:
         row = await self._db.fetch_one(_LOCATION_AT, (root_id, rel_path))
         return None if row is None else location_from_row(row)
+
+    async def moving_at(self, root_id: str, rel_path: str) -> bool:
+        """Whether this path is one end of a move between disks in progress (`transfers`)."""
+        return await moving_at(self._db, root_id, rel_path)
+
+    async def folder_moving(self, root_id: str) -> bool:
+        """Whether a folder is leaving this library folder, or this one is still arriving."""
+        return await folder_moving(self._db, root_id)
+
+    async def locations_under(self, root_id: str, rel_dir: str) -> list[Location]:
+        """Every row under a folder of a library folder, whatever its state, oldest first."""
+        low, high = _under(rel_dir)
+        rows = await self._db.fetch_all(_LOCATIONS_UNDER, (root_id, low, high))
+        return [location_from_row(row) for row in rows]
 
     async def known_in_folder(self, root_id: str, folder_rel_path: str) -> dict[str, KnownPlace]:
         """Every file the folder row at this path holds, by path, in one statement."""

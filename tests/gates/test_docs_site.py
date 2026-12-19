@@ -128,7 +128,7 @@ def test_the_client_declarations_are_read() -> None:
     panes = {pane.id: pane for pane in docs_client.panes()}
     assert len(panes) > 20 and panes["sites"].label == "Sites and Tunnels"
     assert [item.label for item in docs_client.rail()][:2] == ["Browse", "People"]
-    assert docs_client.drawn_at("Sites and Tunnels", "swap.guest_tunnel").pane == "sites"
+    assert docs_client.drawn_at("Sites and Tunnels", "swap.guest_tunnel").pane == "swaps"
     assert docs_client.drawn_at("Logs", "logs.detail").pane == "tasks"
 
 

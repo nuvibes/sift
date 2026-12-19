@@ -7,8 +7,12 @@ import { facetValueIcon, madeIcon, madeLabel } from '$lib/components/shell/facet
 import { iconOf, pageOf, type EntityKind } from '$lib/entity/related.svelte';
 import { onRecord, span } from '$lib/shell/when';
 
-/** One thing that happened to a file, exactly as the server describes it: the generated schema. */
-export type HistoryEvent = components['schemas']['HistoryEvent'];
+/** One thing that happened to a file, exactly as the server describes it: the generated schema.
+ * Every History route sends its lines with covers under "Show each" (`CoveredEvent`); its things
+ * are read as `HistoryLink`, whose cover columns are there when the server sent them. */
+export type HistoryEvent = Omit<components['schemas']['CoveredEvent'], 'detail'> & {
+	detail: HistoryDetail[];
+};
 
 /** What would take one event back, and which door does it: `move` or `decision`. */
 export type HistoryUndo = components['schemas']['UndoPoint'];
@@ -19,7 +23,9 @@ export type HistoryLink = components['schemas']['HistoryLink'] &
 	Partial<Omit<components['schemas']['LedgerLink'], keyof components['schemas']['HistoryLink']>>;
 
 /** One group a folded line stands for, with the server's phrase for it. */
-export type HistoryDetail = components['schemas']['HistoryDetail'];
+export type HistoryDetail = Omit<components['schemas']['CoveredDetail'], 'entries'> & {
+	entries: HistoryLink[];
+};
 
 /** This account's own act, as the server writes `actor`. */
 export const BY_YOU = 'you';

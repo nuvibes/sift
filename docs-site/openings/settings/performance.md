@@ -6,16 +6,15 @@ Use Performance to benchmark the computer running Sift, download GPU support and
 
 The pane draws these groups, in this order:
 
-- **Device running Sift**: its CPU, threads, memory, GPU, driver and video encoders, and what face recognition, Smart Search and converting video run on. **Copy this device's details** copies them.
-- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download the GPU runtime** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
-- **Benchmarking this device**: **Benchmark this device** measures what the computer running Sift can do and suggests how many things Sift does at the same time.
-- <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
 - **Is Sift keeping up?**: whether Sift has stopped responding since it started, with the readings behind the answer. **For a bug report** holds the tables to copy into a report.
-- <a id="performance.gpu-remove"></a>**GPU support**: **Delete GPU support** sends face recognition, Smart Search and watermark reading back to the CPU and frees the disk space.
-
-## Rows the pane draws by hand
-
-- **Concurrency**: **Edit** opens how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use.
+- **Background work**: the **Concurrency** row. Its **Edit** sets how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use.
+- **Benchmarking the computer running Sift**: **Benchmark the computer running Sift** measures what it can do. Under it are the numbers it suggests changing, with a press that applies them. One line counts the settings that already match, and one counts the readings taken while other programs were busy.
+- **What the benchmark measured**: what each step found, the settings that already match and the readings that may be off, folded until you open it.
+- **Your drives and shares**: one row for each drive and network share your library is on. Each row shows its top speed and how many library folders are on it. **Details** shows each step of the reading.
+- <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. **Turn signing off** is at the end of its row. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
+- **The PC running Sift**: its CPU, memory and GPU. Its threads, driver, video encoders and what face recognition, Smart Search and converting video run on are under **More about this**. **Copy these details** copies them.
+- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download the GPU runtime** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
+- <a id="performance.gpu-remove"></a>**GPU support**: last on the pane. **Delete GPU support** sends face recognition, Smart Search and watermark reading back to the CPU and frees the disk space.
 
 The rows below under **Every setting** are on the pane itself and on the Concurrency page behind **Edit**.
 

@@ -1,19 +1,28 @@
 <script lang="ts">
-	/* Settings > Sites and Tunnels > Swap tunnels: the tunnel this Sift dials through when it
-	 * JOINS a swap (`swap.guest_tunnel`). */
+	/* Settings > Swaps > Tunnels: the tunnel this Sift dials through when it JOINS a swap
+	 * (`swap.guest_tunnel`). Which tunnels can host one is said on each tunnel's row on Sites and
+	 * Tunnels. */
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { MoreAbout, SettingLink } from '$lib/components/common';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { fetchSettings } from '$lib/settings-ui/settings';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { COPY as PANE } from './Sites.search';
+	import { COPY as PANE } from './Swaps.search';
 	import { Tunnels } from './tunnels-state.svelte';
 
-	const COPY = PANE.swapTunnels;
+	const COPY = PANE.tunnels;
 
-	/** The pane's one reader of the tunnel list, shared with the Tunnels block above. */
-	let { tunnels = new Tunnels() }: { tunnels?: Tunnels } = $props();
+	interface Props {
+		/** The tunnel list, read here unless a caller already reads it. */
+		tunnels?: Tunnels;
+	}
+
+	let { tunnels }: Props = $props();
+	/* Read here when nobody hands a list: the Swaps pane has no other reader of it. */
+	const own = new Tunnels();
+	const list = $derived(tunnels ?? own);
 
 	/** The setting that holds the join's tunnel, by the key the server declared it under. */
 	const GUEST_TUNNEL_KEY = 'swap.guest_tunnel';
@@ -33,24 +42,36 @@
 		}
 	}
 
-	onMount(() => void readGuest());
+	onMount(() => {
+		if (!tunnels) void own.load();
+		void readGuest();
+	});
 	whenChanged(settingChanges, () => void readGuest());
 
 	/** What the join row says: the tunnel by name, not chosen, or chosen and since deleted. */
 	const joinSays = $derived.by(() => {
 		if (!guest) return COPY.join.unchosen;
-		const named = tunnels.items.find((one) => one.id === guest);
-		return named ? COPY.join.chosen(named.name) : COPY.join.gone;
+		const named = list.items.find((one) => one.id === guest);
+		if (named) return COPY.join.chosen(named.name);
+		// A list that couldn't be read says nothing about whether the tunnel is still there.
+		return list.problem === null ? COPY.join.gone : COPY.join.unread;
 	});
 </script>
 
-<SettingGroup id="sites.swap_tunnels" heading={COPY.name} help={COPY.lede}>
+<SettingGroup id="swaps.tunnels" heading={COPY.heading} help={COPY.help}>
 	<ActionRow
-		id="sites.swap_join"
+		id="swaps.join_tunnel"
 		label={COPY.join.name}
 		help={joinSays}
 		action={COPY.join.open}
 		actionLabel={COPY.join.openLabel}
 		onclick={() => void goto('/swap')}
 	/>
+	<MoreAbout>
+		<p>
+			{COPY.more}
+			{COPY.hosting}
+			<SettingLink section="sites" setting="sites.tunnels">{COPY.link}</SettingLink>.
+		</p>
+	</MoreAbout>
 </SettingGroup>

@@ -151,7 +151,7 @@ ALLOWED_OPTIONS: frozenset[str] = _SIFT_OWNED | {
 
 #: Named refusals with their reasons; a test proves none appears in a built command.
 REFUSED: dict[str, str] = {
-    "--exec": "runs any command on this device, which isn't a download setting by any reading. "
+    "--exec": "runs any command on the computer running Sift, which isn't a download setting by any reading. "
     "This is the option the whole allow-list exists for",
     "--exec-after": "runs an arbitrary command once a download finishes, which is the same thing "
     "with a delay in front of it",

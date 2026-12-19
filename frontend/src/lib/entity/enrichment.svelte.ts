@@ -14,7 +14,7 @@ type EnrichmentSubject = 'asset' | 'person' | 'site' | 'tag' | 'folder';
 
 /** WHAT SOMEBODY IS TOLD when they ask for something kept local to be enriched. */
 export const KEPT_LOCAL_SAID =
-	'Kept local \u2014 not sent outside this device. Allow enrichment on it first.';
+	'Kept local \u2014 not sent outside the computer running Sift. Allow enrichment on it first.';
 
 /** Say the refusal, in the one tone it is ever said in. */
 export function sayKeptLocal(): true {
@@ -47,7 +47,7 @@ export async function setKeptLocal(
 		);
 		toasts.show(
 			keptLocal
-				? "Kept local \u2014 it won't be sent outside this device from now on"
+				? "Kept local \u2014 it won't be sent outside the computer running Sift from now on"
 				: 'It can be enriched from a stash-box again',
 			{ tone: 'success' }
 		);

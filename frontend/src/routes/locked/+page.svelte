@@ -158,7 +158,7 @@
 				password = '';
 			}}
 		>
-			{usingPin ? 'Use your password instead' : 'Use your PIN instead'}
+			{usingPin ? 'Unlock with your password instead' : 'Unlock with your PIN instead'}
 		</Button>
 	{/if}
 

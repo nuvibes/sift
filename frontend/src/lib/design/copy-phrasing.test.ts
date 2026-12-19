@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { copyIn } from '../../../scripts/lib/copy.js';
 import { compare } from '../../../scripts/check_vocabulary.js';
-import { CHECKS, offences } from '../../../scripts/lib/vocabulary.js';
+import { HELD_AT_ZERO, offences } from '../../../scripts/lib/vocabulary.js';
 
 /** Every phrasing hit in one component, read the way the gate reads a file. */
 const hits = (markup: string) =>
@@ -39,8 +39,8 @@ const PAIRS: [string, string][] = [
 ];
 
 describe('the phrasing check finds the sentence shapes a person would not write', () => {
-	it('is a ratcheted check, counted per file with the others', () => {
-		expect(CHECKS).toContain('phrasing');
+	it('is held at zero with the other word lists', () => {
+		expect(HELD_AT_ZERO).toContain('phrasing');
 	});
 
 	for (const [shipped, rewritten] of PAIRS) {

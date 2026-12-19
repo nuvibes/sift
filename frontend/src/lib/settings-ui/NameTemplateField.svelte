@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* What a downloaded file is called: the box, the ready-made patterns, the tokens you press,
 	 * and a worked example from the server that will do the naming. */
-	import { Chip, onEnter, Select, TextInput } from '$lib/components/common';
+	import { Chip, Fold, onEnter, Select, TextInput } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
@@ -46,10 +46,10 @@
 	/* Ready-made patterns, so the ordinary answers are one press rather than five words typed by
 	   hand. */
 	const PRESETS: { label: string; template: string }[] = [
-		{ label: 'Creator - Name', template: '{creator} - {name}' },
-		{ label: 'Site - Name', template: '{site} - {name}' },
-		{ label: 'Date - Name', template: '{date} - {name}' },
-		{ label: 'Creator - Date - Name', template: '{creator} - {date} - {name}' }
+		{ label: 'Creator - name', template: '{creator} - {name}' },
+		{ label: 'Site - name', template: '{site} - {name}' },
+		{ label: 'Date - name', template: '{date} - {name}' },
+		{ label: 'Creator - date - name', template: '{creator} - {date} - {name}' }
 	];
 
 	/* The ready-made answers as one choice on the row, the way every setting on the pane is
@@ -178,18 +178,6 @@
 	}
 </script>
 
-<LabelledRow {label} help={standing}>
-	<TextInput
-		bind:element={box}
-		bind:value={typed}
-		aria-label={label}
-		placeholder={keeps ? COPY.keep : shipped}
-		spellcheck="false"
-		onblur={settle}
-		onkeydown={onEnter(settle)}
-	/>
-</LabelledRow>
-
 <!-- The ready-made answers as a row of the pane, its choice in the control column: Sift's name
      first where the Site has one that is not keep, then keep, then the patterns, so which one is
      in force is the choice's own reading and any is one press. -->
@@ -202,20 +190,36 @@
 	/>
 </LabelledRow>
 
-<p class="tokens-help">{site ? COPY.tokensFor(site) : COPY.tokens}</p>
-<dl class="tokens">
-	{#each offered as token (token)}
-		<dt>
-			<!--
-				The shared chip, not a hand-rolled button. `onselect` makes it a real `<button>`.
-			-->
-			<Chip size="sm" shape="square" tone="neutral" onselect={() => insert(token)}>
-				<span class="token">{'{' + token + '}'}</span>
-			</Chip>
-		</dt>
-		<dd>{tokens[token]}</dd>
-	{/each}
-</dl>
+<!-- The rule itself, under the ready-made answers it starts from. -->
+<LabelledRow {label} help={standing}>
+	<TextInput
+		bind:element={box}
+		bind:value={typed}
+		aria-label={label}
+		placeholder={keeps ? COPY.keep : shipped}
+		spellcheck="false"
+		onblur={settle}
+		onkeydown={onEnter(settle)}
+	/>
+</LabelledRow>
+
+<!-- The words a rule can use, folded: they are wanted while a rule is written, not on every visit. -->
+<Fold summary={COPY.tokensFold(offered.length)}>
+	<p class="tokens-help">{site ? COPY.tokensFor(site) : COPY.tokens}</p>
+	<dl class="tokens">
+		{#each offered as token (token)}
+			<dt>
+				<!--
+					The shared chip, not a hand-rolled button. `onselect` makes it a real `<button>`.
+				-->
+				<Chip size="sm" shape="square" tone="neutral" onselect={() => insert(token)}>
+					<span class="token">{'{' + token + '}'}</span>
+				</Chip>
+			</dt>
+			<dd>{tokens[token]}</dd>
+		{/each}
+	</dl>
+</Fold>
 
 <!-- Two roles, because they are two different announcements and one of them has to interrupt. -->
 {#if problem}

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Facial fingerprints placed by face: the pass that gives a held entry to the person whose own
 pictures already match the faces it matches, or makes the person from it, and the question a group
-asks instead while `Create people from these fingerprints as their faces are recognized` is off.
+asks instead while `Create people as faces are recognized` is off.
 
 **A name never places an entry.** A fingerprints file or a folder of people is taken in as named
 entries and nothing else (`import_pack`, `import_folder`). Two people share a name often enough

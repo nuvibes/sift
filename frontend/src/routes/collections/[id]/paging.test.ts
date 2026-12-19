@@ -125,7 +125,7 @@ async function menuWords(): Promise<string> {
 	let words = '';
 	await vi.waitFor(() => {
 		words = document.querySelector('.ui-menu')?.textContent ?? '';
-		expect(words).toContain('Use as the cover');
+		expect(words).toContain('Choose as the cover');
 	});
 	return words;
 }

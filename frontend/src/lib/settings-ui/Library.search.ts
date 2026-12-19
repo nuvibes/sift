@@ -18,7 +18,8 @@ export const COPY = {
 	listed: (folders: number, files: number) =>
 		`${folders.toLocaleString()} ${folders === 1 ? 'folder' : 'folders'} and ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} listed`,
 	opening: 'Opening a few files to compare them',
-	cancel: 'Cancel',
+	cancel: 'Stop checking',
+	close: 'Cancel',
 	goOn: 'Go on without the missing files',
 	change: 'Change location',
 	changed: (count: number) =>

@@ -10,6 +10,7 @@ import {
 	NOTHING_WAITING,
 	nowState,
 	pile,
+	sayLeft,
 	passes,
 	shownState,
 	stageTime,
@@ -144,6 +145,17 @@ describe("the Now tab's columns", () => {
 		// "Time left" is words ("Nothing waiting", "Change in Importing"): right-aligned, its left
 		// edge would be ragged.
 		expect(ACTIVITY_COLUMNS.find((column) => column.id === 'left')?.align ?? 'start').toBe('start');
+	});
+
+	it('give Time left room for a range in eco mode on two lines, the status keeping its floor', () => {
+		const width = (id: string) => ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
+		const share = (id: string) => Number(/(\d+(?:\.\d+)?)fr/.exec(width(id))![1]);
+		const floor = (id: string) => Number(/^minmax\((\d+(?:\.\d+)?)rem/.exec(width(id))?.[1] ?? 0);
+		/* "About 2 hours to 4 days, slower in eco mode" is about 280px at the small body face: in
+		   two lines from 11rem, and on one where the column has its share of a wide pane. */
+		expect(floor('left') * 16).toBeGreaterThanOrEqual(176);
+		expect(share('left')).toBeGreaterThan(share('name'));
+		expect(floor('status')).toBe(17);
 	});
 
 	it('give the status as much of the width as the name, and room for the benchmark pill whole', () => {
@@ -518,7 +530,7 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(one.now).toBe('48 waiting, runs as files are imported');
 	});
 
-	it('says Up to date over files only a press starts, and says them where the time goes', () => {
+	it('says files only a press starts as the state, the same from either count of them', () => {
 		/* Smart Search with 47 files nothing is queued or on its way for: they start only when its
 		   task is run, so the pass has nothing to start by itself. */
 		const rest = (waiting: number, forTask: number, outstanding = 0) =>
@@ -539,11 +551,34 @@ describe('the bar, which is done over what wants doing', () => {
 				{ whens: { 'smart-search': 'work' } }
 			)[0];
 
+		/* Not up to date: the files wait, and the press is what for. Said in the Status column, the
+		   way the row says it when the families read hasn't counted them as the press's yet. */
 		const resting = rest(47, 47);
 		expect([resting.now, nowState(resting.tone), resting.when]).toEqual([
-			'Up to date',
-			'done',
-			'47 waiting, runs only when you press it'
+			'47 waiting, runs only when you press it',
+			'queued',
+			''
+		]);
+		const uncounted = passes(
+			page(
+				{
+					semantic: {
+						label: 'Smart Search',
+						outstanding: 0,
+						waiting: 47,
+						waiting_for_task: 0,
+						done: 228_523,
+						total: 228_570
+					} as Partial<Family>
+				},
+				{}
+			),
+			{ whens: { semantic: 'press' } }
+		)[0];
+		expect([uncounted.now, uncounted.tone, uncounted.when]).toEqual([
+			resting.now,
+			resting.tone,
+			resting.when
 		]);
 		// Files on their way (being imported) still start by themselves: the state says so.
 		expect(rest(83, 47).now).toBe('83 waiting');
@@ -551,6 +586,30 @@ describe('the bar, which is done over what wants doing', () => {
 		expect(rest(94, 6, 88).now).toBe('In progress');
 		expect(rest(6, 6, 3).when).not.toMatch(/waiting|Nothing/);
 		expect(rest(0, 0).when).toBe(NOTHING_WAITING);
+		/* The run's own task between two batches of its files: the pass's files have nothing
+		   queued, and the row still says the run, not the files it hasn't reached. */
+		const between = passes(
+			page(
+				{
+					semantic: {
+						label: 'Smart Search',
+						outstanding: 0,
+						running: 1,
+						waiting: 47,
+						waiting_for_task: 47,
+						done: 228_523,
+						total: 228_570
+					} as Partial<Family>
+				},
+				{}
+			),
+			{ whens: { semantic: 'press' } }
+		)[0];
+		expect([between.now, nowState(between.tone), between.moving]).toEqual([
+			'In progress',
+			'running',
+			true
+		]);
 	});
 
 	it('says a pass up to date and, beside it, the files its products left out', () => {
@@ -623,6 +682,25 @@ describe('the estimate, as a range in words', () => {
 
 	it('quotes both ends of what the server measured', () => {
 		expect(priced({ quick_seconds: 64800, slow_seconds: 93600 }).when).toBe('About 18 to 27 hours');
+	});
+
+	it('says the band the server sends as a range, and that eco mode slows it', () => {
+		const band = { quick_seconds: Math.round(43200 / 1.3), slow_seconds: Math.round(43200 * 1.3) };
+		expect(priced(band).when).toBe('About 9 to 18 hours');
+		const drawn = page(
+			{ identify: { label: 'Identify', types: ['face_scan'], ...band } },
+			{
+				face_scan: kind({ waiting: 91000, outstanding: 4, total: 100000 })
+			}
+		);
+		const eco = { ...drawn, stepping_back: true };
+		expect(passes(eco)[0].when).toBe('About 9 to 18 hours, slower in eco mode');
+		expect(passes({ ...eco, turbo_mode: true })[0].when).toBe('About 9 to 18 hours');
+		expect(stageTime(eco, ['faces'])).toBe('about 9 to 18 hours, slower in eco mode');
+		expect(sayLeft(stageTime(eco, ['faces']) ?? '')).toBe(
+			'About 9 to 18 hours left, slower in eco mode'
+		);
+		expect(sayLeft('about 12 hours')).toBe('About 12 hours left');
 	});
 
 	it('says nothing for under a minute of work', () => {

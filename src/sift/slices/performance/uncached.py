@@ -11,14 +11,12 @@ import mmap
 import os
 import sys
 from collections.abc import Sequence
-from functools import cache
 from pathlib import Path
 
-#: Places and sizes are on this boundary, which an unbuffered read needs.
-ALIGN = 4096
-
-#: Whether this system can read past its cache at all.
-AVAILABLE = sys.platform == "win32" or hasattr(os, "posix_fadvise")
+# Re-exported: the boundary an unbuffered read needs, and whether this system has one, are the
+# kernel's, shared with the read-back of a moved file.
+from sift.kernel.uncached import ALIGN as ALIGN
+from sift.kernel.uncached import AVAILABLE as AVAILABLE
 
 
 def read(path: Path, places: Sequence[int], size: int) -> int:
@@ -34,37 +32,9 @@ if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 
-    @cache
-    def _kernel32() -> ctypes.WinDLL:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateFileW.restype = wintypes.HANDLE
-        kernel32.CreateFileW.argtypes = (
-            wintypes.LPCWSTR,
-            wintypes.DWORD,
-            wintypes.DWORD,
-            wintypes.LPVOID,
-            wintypes.DWORD,
-            wintypes.DWORD,
-            wintypes.HANDLE,
-        )
-        kernel32.SetFilePointerEx.argtypes = (
-            wintypes.HANDLE,
-            ctypes.c_longlong,
-            wintypes.LPVOID,
-            wintypes.DWORD,
-        )
-        kernel32.ReadFile.argtypes = (
-            wintypes.HANDLE,
-            wintypes.LPVOID,
-            wintypes.DWORD,
-            ctypes.POINTER(wintypes.DWORD),
-            wintypes.LPVOID,
-        )
-        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
-        return kernel32
-
-    #: Read access, every share mode, an existing file, and no buffering by the system.
-    _OPEN = (0x80000000, 7, None, 3, 0x20000000, None)
+    # The system calls and the unbuffered open are declared once, in the kernel.
+    from sift.kernel.uncached import OPEN_UNBUFFERED as _OPEN
+    from sift.kernel.uncached import kernel32 as _kernel32
 
     def _read(path: Path, places: Sequence[int], buffer: mmap.mmap) -> int:
         kernel32 = _kernel32()
@@ -86,7 +56,39 @@ if sys.platform == "win32":
             del target
             kernel32.CloseHandle(handle)
 
+    #: The volume's own counters (`IOCTL_DISK_PERFORMANCE`), asked of a handle opened for no
+    #: access at all, which needs no administrator: bytes read, then bytes written, first.
+    _PERFORMANCE = 0x70020
+    _COUNTERS_SIZE = 88
+
+    def moved(storage: str) -> int | None:
+        """Bytes the drive `storage` (`E:\\`) has read and written since the system started, by
+        anybody; None for a share, or where the drive will not say."""
+        bare = storage.rstrip("\\/")
+        if len(bare) != 2 or bare[1] != ":" or not bare[0].isalpha():
+            return None
+        kernel32 = _kernel32()
+        handle = kernel32.CreateFileW(f"\\\\.\\{bare}", 0, 3, None, 3, 0, None)
+        if handle is None or handle == wintypes.HANDLE(-1).value:
+            return None
+        counters = ctypes.create_string_buffer(_COUNTERS_SIZE)
+        came = wintypes.DWORD(0)
+        try:
+            if not kernel32.DeviceIoControl(
+                handle, _PERFORMANCE, None, 0, counters, _COUNTERS_SIZE, ctypes.byref(came), None
+            ):
+                return None
+        finally:
+            kernel32.CloseHandle(handle)
+        return int.from_bytes(counters.raw[0:8], "little") + int.from_bytes(
+            counters.raw[8:16], "little"
+        )
+
 else:  # pragma: no cover (the suite runs on Windows)
+
+    def moved(storage: str) -> int | None:
+        del storage
+        return None
 
     def _read(path: Path, places: Sequence[int], buffer: mmap.mmap) -> int:
         descriptor = os.open(path, os.O_RDONLY)

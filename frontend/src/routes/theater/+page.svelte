@@ -146,7 +146,7 @@
 				{
 					id: 'layout',
 					icon: 'view_array',
-					label: 'Layouts',
+					label: 'Choose layout',
 					options: LAYOUTS.map((one) => ({
 						value: one.id,
 						label: one.label,

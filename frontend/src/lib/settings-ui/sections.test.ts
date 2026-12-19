@@ -62,8 +62,8 @@ describe('a settings address that moved', () => {
 			section: 'general',
 			key: 'editing.delete.ask'
 		});
-		expect(resolveAddress('privacy', 'privacy.network_sharing')).toEqual({
-			section: 'general',
+		expect(resolveAddress('general', 'privacy.network_sharing')).toEqual({
+			section: 'privacy',
 			key: 'privacy.network_sharing'
 		});
 		expect(resolveAddress('stash-boxes', 'music.lookup_route')).toEqual({
@@ -74,6 +74,43 @@ describe('a settings address that moved', () => {
 			section: 'music',
 			key: 'music.acoustid'
 		});
+	});
+
+	it('lands every row of the settings tidy on its new home', () => {
+		// [old section, old key, new section, new key]
+		const moves: [string, string, string, string][] = [
+			// Each recognition switch on its own feature's pane, not on Identify's page.
+			['tasks', 'faces.enabled', 'faces', 'faces.enabled'],
+			['tasks', 'semantic.enabled', 'semantic', 'semantic.enabled'],
+			['tasks', 'watermarks.enabled', 'watermarks', 'watermarks.enabled'],
+			// The backup schedule on Backup and restore.
+			['tasks', 'tasks.backup.when', 'backup', 'tasks.backup.when'],
+			['tasks', 'backup.every_days', 'backup', 'backup.every_days'],
+			['tasks', 'backup.at', 'backup', 'backup.at'],
+			// A folder's own import settings on Folders.
+			['tasks', 'importing.folders', 'library', 'importing.folders'],
+			// The guest rules on User Management.
+			['privacy', 'guests.can_change_sign_in', 'users', 'guests.can_change_sign_in'],
+			['privacy', 'guests.can_save_to_device', 'users', 'guests.can_save_to_device'],
+			['privacy', 'privacy.saved', 'users', 'users.saved'],
+			// Network sharing in Reaching Sift on Privacy and Security.
+			['general', 'privacy.network_sharing', 'privacy', 'privacy.network_sharing'],
+			['privacy', 'privacy.search_history', 'privacy', 'search.keep_records_days'],
+			// The libraries on General.
+			['backup', 'backup.switcher', 'general', 'general.libraries'],
+			['backup', 'backup.new', 'general', 'general.new_library'],
+			['backup', 'backup.duplicate', 'general', 'general.duplicate'],
+			// The swap tunnel on Swaps.
+			['sites', 'swap.guest_tunnel', 'swaps', 'swaps.join_tunnel'],
+			['sites', 'sites.swap_join', 'swaps', 'swaps.join_tunnel'],
+			['sites', 'sites.swap_tunnels', 'swaps', 'swaps.tunnels']
+		];
+		for (const [section, key, landed, row] of moves) {
+			expect(resolveAddress(section, key), `${section}#${key}`).toEqual({
+				section: landed,
+				key: row
+			});
+		}
 	});
 
 	it('draws Users under its own id', () => {

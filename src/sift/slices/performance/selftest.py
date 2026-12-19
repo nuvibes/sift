@@ -80,6 +80,7 @@ from sift.slices.performance.selftest_figures import sureness as sureness
 from sift.slices.performance.selftest_photos import photos_measured, small_read
 from sift.slices.performance.selftest_reads import _SALTS as _SALTS
 from sift.slices.performance.selftest_reads import BYTES_PER_SEEK as BYTES_PER_SEEK
+from sift.slices.performance.selftest_reads import GIVE_UP_SECONDS as GIVE_UP_SECONDS
 from sift.slices.performance.selftest_reads import NO_UNCACHED as NO_UNCACHED
 from sift.slices.performance.selftest_reads import PHOTO_SUFFIXES as PHOTO_SUFFIXES
 from sift.slices.performance.selftest_reads import SAMPLE_FLOOR_BYTES as SAMPLE_FLOOR_BYTES
@@ -88,6 +89,8 @@ from sift.slices.performance.selftest_reads import SMALL_FLOOR_BYTES as SMALL_FL
 from sift.slices.performance.selftest_reads import STORAGE_LEVELS as STORAGE_LEVELS
 from sift.slices.performance.selftest_reads import UNCACHED_ON_SHARES as UNCACHED_ON_SHARES
 from sift.slices.performance.selftest_reads import InArchive as InArchive
+from sift.slices.performance.selftest_reads import ReadByOthers as ReadByOthers
+from sift.slices.performance.selftest_reads import StorageQuiet as StorageQuiet
 from sift.slices.performance.selftest_reads import StorageToMeasure as StorageToMeasure
 from sift.slices.performance.selftest_reads import Walked as Walked
 from sift.slices.performance.selftest_reads import _places as _places
@@ -174,13 +177,13 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
         found = _found_said(measurement, best)
     elif measurement.at_ceiling:
         found = (
-            f"Measured: this device was still finishing more work at {measured} encodes at the same time, "
+            f"Measured: the computer running Sift was still finishing more work at {measured} encodes at the same time, "
             f"the widest the test goes. Nothing wider was tried, so {measured} is the most this "
             f"run can show, not the point where more stopped helping."
         )
     else:
         found = (
-            f"Measured: this device encoded {measured} clips at the same time without falling "
+            f"Measured: the computer running Sift encoded {measured} clips at the same time without falling "
             f"behind{_why_not_wider(measurement.levels, best)}."
         )
     found += sureness(best.low, best.high, best.throughput, "encodes a second")
@@ -238,7 +241,7 @@ def _found_said(measurement: Measurement, best: Level) -> str:
     stalled = next((one for one in measurement.levels if not one.responsive), None)
     behind = f" At {stalled.at_once} Sift fell behind." if stalled is not None else ""
     return (
-        f"Measured: this device encoded {best.at_once} clips at the same time without falling "
+        f"Measured: the computer running Sift encoded {best.at_once} clips at the same time without falling "
         f"behind ({readings}).{behind}"
     )
 
@@ -538,6 +541,13 @@ def _mixed(files: Sequence[Path]) -> list[Path]:
     return sorted(files, key=lambda path: zlib.crc32(path.name.encode()))
 
 
+async def _walked(one: StorageToMeasure, files: Sequence[Path] | None) -> Walked:
+    """The files given, or a bounded walk of the storage's folders."""
+    if files is not None:
+        return Walked(list(files), [], 0, 0.0)
+    return await asyncio.to_thread(walk_sample, list(one.roots))
+
+
 async def measure_storage(
     one: StorageToMeasure,
     *,
@@ -545,23 +555,22 @@ async def measure_storage(
     read_level: Callable[..., Awaitable[StorageLevel]] | None = None,
     files: Sequence[Path] | None = None,
     repeats: int = REPEATS,
-    busy: Callable[[], bool] = others_busy,
+    busy: Callable[[], bool] | None = None,
+    quiet: StorageQuiet | None = None,
     deadline: Deadline | None = None,
     kept: int | None = None,
     least_seconds: float = STORAGE_READING_SECONDS,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> StorageCurve:
-    """How many files this storage serves at the same time, never raising: the widths read in
-    turns (`choosing`), the narrow ones first and the wider ones next where the widest won. A width
-    whose seeks pass `SEEK_BOUND_SECONDS` is not counted, nor any wider."""
+    """How many files this storage serves at once: widths read in turns (`choosing`), none past
+    `SEEK_BOUND_SECONDS`; a reading while anything else read it (`quiet`) is taken again."""
+    quiet = quiet or StorageQuiet(one.storage)
     deadline = deadline or Deadline(STORAGE, clock=clock)
     curve = StorageCurve(storage=one.storage, label=one.label, remote=one.remote)
     if not one.remote and not uncached.AVAILABLE:
         return replace(curve, failed=NO_UNCACHED)
-    walked = Walked(list(files or ()), [], 0, 0.0)
-    if files is None:
-        walked = await asyncio.to_thread(walk_sample, list(one.roots))
+    walked = await _walked(one, files)
     sample = _mixed(walked.large)
     # Past the system's cache on a share too where the system can, so no width reads another's.
     run_level = read_level or partial(_read_level, uncached=not one.remote or UNCACHED_ON_SHARES)
@@ -584,6 +593,7 @@ async def measure_storage(
         turn["offset"] += at_once
         turn["salt"] += 1
         level = await run_level(chosen, at_once=at_once, salt=turn["salt"])
+        quiet.took(level.bytes_read)
         if at_once > 1 and level.seeks and not level.quick_enough:
             slow[at_once] = level
             raise choosing.Unfit(SEEKS_TOO_SLOW)
@@ -603,7 +613,8 @@ async def measure_storage(
                 seconds=left,
                 kept=held,
                 min_rounds=repeats,
-                busy=busy,
+                busy=busy or quiet,
+                poll=None,
                 clock=clock,
                 sleep=sleep,
             ),
@@ -965,10 +976,6 @@ async def _encodes(
     return Measurement(
         cores=cores, levels=done, chosen=chosen, why=choice.why, sure=sure, rounds=choice.rounds
     )
-
-
-def _per_second(level: Level) -> float:
-    return level.throughput
 
 
 @dataclass

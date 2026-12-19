@@ -195,3 +195,19 @@ it('says Portrait and Landscape on the default layout chooser, from the one plac
 		expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('Landscape');
 	});
 });
+
+it('puts a heading over every group of settings, the first two named for what they hold', async () => {
+	const { readFileSync } = await import('node:fs');
+	const { COPY } = await import('./Playback.search');
+	const source = readFileSync('src/lib/settings-ui/Playback.svelte', 'utf8');
+	const blocks = source.slice(
+		source.indexOf('const BLOCKS'),
+		source.indexOf('];', source.indexOf('const BLOCKS'))
+	);
+	expect(blocks.match(/heading: COPY\.\w+/g)).toEqual([
+		'heading: COPY.leftOff',
+		'heading: COPY.converted'
+	]);
+	expect(blocks.match(/\{\s*(\/\*[^]*?\*\/\s*)?keys:/g) ?? []).toEqual([]);
+	expect([COPY.leftOff, COPY.converted]).toEqual(['Where you left off', 'Converted videos']);
+});

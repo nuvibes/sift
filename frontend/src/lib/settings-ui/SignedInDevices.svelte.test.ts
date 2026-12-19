@@ -87,3 +87,40 @@ describe('where you are signed in', () => {
 		await vi.waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
 	});
 });
+
+describe('a long list', () => {
+	it('shows this device and the five used last, and the rest behind Show all', async () => {
+		const many = Array.from({ length: 8 }, (_, n) => ({
+			id: `m${n}`,
+			kind: 'phone',
+			name: `Phone ${n}`,
+			since: NOW - 86400,
+			last_seen: NOW - n * 60,
+			current: false
+		}));
+		// The server's order is not the screen's: this device comes last here.
+		const answer = [...many, { ...DEVICES_NOW[0], last_seen: NOW - 9999 }];
+		vi.mocked(api.get).mockResolvedValue(answer);
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(SignedInDevices, { target: host }) as Record<string, unknown>;
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.textContent).toContain('Phone 0');
+		});
+
+		const atRest = [...host.querySelectorAll('.ruled-row, [id], button')].filter(
+			(one) => one.tagName === 'BUTTON' && !one.closest('details')
+		);
+		// Five Sign out presses at rest (this device has none), and the fold's own press is a summary.
+		expect(atRest.filter((one) => one.textContent?.includes('Sign out'))).toHaveLength(5);
+		const text = host.textContent ?? '';
+		expect(text.indexOf(DEVICES.here)).toBeLessThan(text.indexOf('Phone 0'));
+		const fold = host.querySelector('details');
+		expect(fold?.querySelector('summary')?.textContent?.trim()).toBe(DEVICES.all(9));
+		expect(fold?.textContent).toContain('Phone 5');
+		expect(fold?.textContent).not.toContain('Phone 4');
+		// Every row keeps its Sign out, folded or not.
+		expect(host.querySelectorAll('button')).toHaveLength(8);
+	});
+});

@@ -360,6 +360,28 @@ async def test_a_running_scan_of_the_folder_holds_the_change(
         await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
 
 
+async def test_a_folder_of_the_folder_changing_location_holds_the_change(
+    library_store: LibraryStore,
+    relocations: Relocations,
+    temp_db: Database,
+    tmp_path: Path,
+    scan: Callable[[Root], Awaitable[None]],
+) -> None:
+    root, old = await _library(library_store, temp_db, tmp_path, scan)
+    new = tmp_path / "new" / "Stash"
+    shutil.copytree(old, new, copy_function=shutil.copy2)
+    check_id = await _checked(relocations, root, old, new)
+    await temp_db.execute(
+        "INSERT INTO folder_transfers (id, folder_id, from_root_id, from_rel_path, to_root_id,"
+        " to_abs_path, step, started_at, updated_at) VALUES ('t', 'f', ?, 'a', 'elsewhere', ?,"
+        " 'copying', 0, 0)",
+        (root.id, str(tmp_path / "elsewhere")),
+    )
+    with pytest.raises(RelocationRefused, match="still changing location"):
+        await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
+    assert (await library_store.get_root(root.id)).abs_path == root.abs_path  # type: ignore[union-attr]
+
+
 async def test_an_existing_library_gains_the_record_of_changes_and_the_step_runs_twice_safely(
     temp_db: Database,
 ) -> None:

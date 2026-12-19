@@ -51,6 +51,7 @@
 	   several kinds one row per kind. */
 	type Line =
 		| { kind: 'group'; id: string; title: string }
+		| { kind: 'heads'; id: string }
 		| { kind: 'pass'; id: string; pass: Pass }
 		| { kind: 'part'; id: string; pass: Pass; part: PassPart }
 		| { kind: 'chore'; id: string; chore: ChoreView };
@@ -64,8 +65,9 @@
 			: [...openPasses, id];
 	}
 
+	/* Library tasks' heading stands over the list, so the columns' heading row the list draws is
+	   under it; Other tasks says its own columns, which end on the last run, under its heading. */
 	const lines = $derived<Line[]>([
-		{ kind: 'group', id: 'group:passes', title: COPY.groups.passes },
 		...queues.flatMap((pass): Line[] => [
 			{ kind: 'pass', id: `pass:${pass.id}`, pass },
 			...(phoneWidth.yes || openPasses.includes(pass.id) ? pass.parts : []).map((part): Line => ({
@@ -76,6 +78,7 @@
 			}))
 		]),
 		{ kind: 'group', id: 'group:housekeeping', title: COPY.groups.housekeeping },
+		...(phoneWidth.yes ? [] : [{ kind: 'heads', id: 'heads:housekeeping' } as Line]),
 		...chored.map((chore): Line => ({ kind: 'chore', id: `chore:${chore.id}`, chore }))
 	]);
 
@@ -120,6 +123,7 @@
 <!-- On a phone the same list as cards (`ACTIVITY_CARD`): a list reads its columns once, when
      it is made, so it is made again when the window crosses the phone's width. -->
 {#key phoneWidth.yes}
+	<SectionHeading>{COPY.groups.passes}</SectionHeading>
 	<DataRows
 		items={lines}
 		key={(line: Line) => line.id}
@@ -132,6 +136,15 @@
 		{#snippet row(line: Line)}
 			{#if line.kind === 'group'}
 				<DataRow><SectionHeading>{line.title}</SectionHeading></DataRow>
+			{:else if line.kind === 'heads'}
+				<DataRow
+					cells={{ status: headStatus, left: headLeft, bar: headLast }}
+					spans={{ bar: 'count' }}
+					{compact}
+				/>
+				{#snippet headStatus()}<span class="col-head">{COPY.columns.status}</span>{/snippet}
+				{#snippet headLeft()}<span class="col-head">{COPY.columns.left}</span>{/snippet}
+				{#snippet headLast()}<span class="col-head end">{COPY.columns.last}</span>{/snippet}
 			{:else if line.kind === 'part'}
 				<!-- One kind of a pass that is several: under the pass, its own bar and count. -->
 				<DataRow
@@ -389,6 +402,22 @@
 	.pass-eta {
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
+	}
+
+	/* Where a switched-off pass is switched back on: one line, as the state beside it. */
+	.pass-eta :global(a) {
+		white-space: nowrap;
+	}
+
+	/* A column's heading inside the list, as the list's own heading row draws one. */
+	.col-head {
+		display: block;
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
+	}
+
+	.col-head.end {
+		text-align: end;
 	}
 
 	/* The count column is declared `end`; this is only its colour and face. */

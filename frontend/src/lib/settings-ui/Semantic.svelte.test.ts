@@ -275,13 +275,15 @@ function toggle(): HTMLElement | null {
 	return host.querySelector('[role="switch"]');
 }
 
-/* The row saying where the switch is: Smart Search is turned on and off under Importing. */
+/* The switch's row, first on the pane: Smart Search is turned on and off here. */
 function pointer(): HTMLElement | null {
 	return host.querySelector<HTMLElement>('[id="semantic.enabled"]');
 }
 
 function stateOf(row: HTMLElement | null): string {
-	return row?.querySelector('.state')?.textContent?.trim() ?? '';
+	const checked = row?.querySelector('[role="switch"]')?.getAttribute('aria-checked');
+	if (checked === undefined || checked === null) return '';
+	return checked === 'true' ? 'On' : 'Off';
 }
 
 function button(label: string): HTMLButtonElement | undefined {
@@ -311,7 +313,7 @@ it('offers no switch at all on a machine that cannot hold the index', async () =
 	expect(host.textContent).toContain('cannot load');
 });
 
-it('draws nothing but where the switch is until somebody turns it on', async () => {
+it('draws nothing but the switch and where it stands until somebody turns it on', async () => {
 	await render(status());
 
 	expect(stateOf(pointer())).toBe('Off');
@@ -390,17 +392,15 @@ it('offers to remove the index once something has been described', async () => {
 	expect(button('Delete index')).toBeDefined();
 });
 
-it('draws no switch of its own: it says whether it is on and links to the one under Import tasks', async () => {
-	/* One setting, one door. The switch is under Import tasks with the other recognition
-	   switches; a second one here would be two controls for one answer. */
+it('is the one home of its switch: turning it off here saves that one setting', async () => {
+	/* One setting, one place: Identify's page only says whether it is on and links here. */
 	await render(status({ enabled: true, ready: true, indexed_frames: 40 }), true);
 
-	expect(toggle()).toBeNull();
 	expect(stateOf(pointer())).toBe('On');
-	const link = pointer()?.querySelector('a');
-	expect(link?.textContent?.trim()).toBe('Change in Identify settings');
-	expect(link?.getAttribute('href')).toContain('tasks');
-	expect(saveSettings).not.toHaveBeenCalled();
+	expect(pointer()?.querySelector('a')).toBeNull();
+	toggle()!.click();
+	await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ 'semantic.enabled': false }));
+	expect(saveSettings).toHaveBeenCalledTimes(1);
 });
 
 it('starts the download rather than fetching the models itself', async () => {

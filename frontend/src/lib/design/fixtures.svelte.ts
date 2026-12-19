@@ -78,7 +78,7 @@ export const EDITABLE: EditableAsset = {
 	width: 1920,
 	height: 1080,
 	duration_ms: 112_000,
-	filename: 'a clip somebody imported.mp4',
+	filename: 'a clip you imported.mp4',
 	art: null,
 	sprite: null
 };
@@ -95,7 +95,7 @@ export const SHARING: ShareTarget[] = [{ type: 'item', id: 'gallery-tile', label
 /** People, wherever a specimen needs some. The same names throughout the page. */
 export const PEOPLE = [
 	{ id: 'p1', name: 'Someone' },
-	{ id: 'p2', name: 'Somebody else' },
+	{ id: 'p2', name: 'Someone else' },
 	{ id: 'p3', name: 'A third person' }
 ];
 

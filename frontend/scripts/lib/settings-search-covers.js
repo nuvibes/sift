@@ -79,6 +79,31 @@ function attribute(tag, name) {
 }
 
 /**
+ * A row that draws its name as markup (`{#snippet name()}...{/snippet}`, for a `<label>` tied to
+ * a box) rather than in its attribute: the words inside, tags taken off.
+ *
+ * @param {string} source
+ * @param {number} from just past the row's opening tag
+ * @param {string} tag
+ * @returns {{ literal?: string, expression?: string } | null}
+ */
+function nameSnippet(source, from, tag) {
+	const close = source.indexOf(`</${tag}>`, from);
+	const body = source.slice(from, close === -1 ? source.length : close);
+	const open = /\{#snippet name\(\)\}/.exec(body);
+	if (!open) return null;
+	const until = body.indexOf('{/snippet}', open.index);
+	const inner = body
+		.slice(open.index + open[0].length, until)
+		.replace(/<[^>]*>/g, '')
+		.trim();
+	const braced = /^\{([^{}]*)\}$/.exec(inner);
+	if (braced) return { expression: braced[1].trim() };
+	if (inner && !inner.includes('{')) return { literal: inner.replace(/\s+/g, ' ') };
+	return null;
+}
+
+/**
  * Every name a pane draws on a row or heading, as written in its markup.
  *
  * @param {string} source a `.svelte` file
@@ -96,7 +121,9 @@ export function namesIn(source) {
 		const line = bare.slice(0, match.index).split('\n').length;
 		const carrier = NAMED_BY[/** @type {keyof typeof NAMED_BY} */ (tag)];
 		if (carrier) {
-			const value = attribute(bare.slice(match.index, end), carrier);
+			const value =
+				attribute(bare.slice(match.index, end), carrier) ??
+				(selfClosing ? null : nameSnippet(bare, end, tag));
 			if (value) found.push({ tag, line, ...value });
 			continue;
 		}

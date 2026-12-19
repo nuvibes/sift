@@ -15,7 +15,7 @@
 
 <p class="lede">{COPY.lede}</p>
 
-<SettingGroup heading={COPY.recaps.heading}>
+<SettingGroup heading={COPY.recaps.heading} help={COPY.recaps.help}>
 	{#each panel.pick(...RECAP_KEYS) as entry (entry.key)}
 		<SettingRow
 			{entry}
@@ -27,9 +27,9 @@
 		<SettingLink section="privacy" setting="privacy.your_history">{COPY.history.link}</SettingLink>
 	</LabelledRow>
 	<LabelledRow id="insights.pictures" label={COPY.pictures.label} help={COPY.pictures.help}>
-		<SettingLink section="playback" setting="playback.screenshot_folder"
-			>{COPY.pictures.link}</SettingLink
-		>
+		<SettingLink section="playback" setting="playback.screenshot_folder">
+			{COPY.pictures.link}
+		</SettingLink>
 	</LabelledRow>
 </SettingGroup>
 

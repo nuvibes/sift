@@ -14,8 +14,8 @@ export const COPY = {
 		'js-runtime': "yt-dlp runs some Sites' checks in it. Without one, YouTube offers fewer formats."
 	} as Record<string, string>,
 	shipped: 'Shipped with Sift.',
-	missing: 'Not found on this device.',
-	devicesOwn: "This device's own copy, because Sift didn't find its own.",
+	missing: 'Not found on the computer running Sift.',
+	devicesOwn: "A copy already on the computer running Sift, because Sift didn't find its own.",
 	engine: 'JavaScript engine',
 	noneFound: 'None found',
 	notResponding: 'Not responding',

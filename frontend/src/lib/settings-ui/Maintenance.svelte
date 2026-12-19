@@ -141,10 +141,10 @@
 	<Problem message={problem} />
 
 	<!-- ------------------------------------------------------------------ upkeep -->
-	<!-- Three acts that remove no data, as the page's first group under its title and away from
-	     the deletes below. Each is minutes of the machine on a large library, so each says how much
-	     it is about before it is pressed. -->
-	<SettingGroup>
+	<!-- Three acts that remove no data, as the page's first group under a heading of its own, so
+	     the pane reads as three groups and only Cleanup deletes. Each is minutes of the machine on
+	     a large library, so each says how much it is about before it is pressed. -->
+	<SettingGroup heading={COPY.upkeep.name}>
 		<ActionRow
 			label={COPY.optimize.name}
 			help={COPY.optimize.help}
@@ -253,12 +253,17 @@
 						</p>
 					{:else if one.running}
 						<p>{COPY.tidy.working}</p>
-					{:else if run?.note}
-						<!-- What the last run deleted and what it kept, and why. -->
-						<p>{run.note}</p>
 					{/if}
-					{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
-					{#if said.more}<MoreAbout text={said.more} />{/if}
+					<!-- The count stays beside Delete; what the last run did and which folders the
+					     count is in are read when wanted, so they are folded with the rest. -->
+					{@const lastNote = run && isFinished(run.state) ? run.note : null}
+					{#if said.more || lastNote || one.places?.length}
+						<MoreAbout>
+							{#if said.more}<p>{said.more}</p>{/if}
+							{#if lastNote}<p>{lastNote}</p>{/if}
+							{#if one.places?.length}<p>{COPY.tidy.places(one.places)}</p>{/if}
+						</MoreAbout>
+					{/if}
 				</ActionRow>
 			{/each}
 		{/if}

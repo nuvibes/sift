@@ -322,19 +322,22 @@ describe('the sections that moved', () => {
 		expect(firstMatch(grouped(EVERYTHING, ALL, 'about'))).toBe('updates');
 	});
 
-	it('finds the confirmations and network sharing on General', () => {
+	it('finds the confirmations on General, and network sharing on Privacy and Security', () => {
 		const lands = (typed: string) => grouped(EVERYTHING, ALL, typed).map((one) => one.section.id);
 		expect(lands('ask before deleting from disk')[0]).toBe('general');
-		expect(lands('share this library on your network')[0]).toBe('general');
+		expect(lands('share this library on your network')[0]).toBe('privacy');
 		expect(lands('ask before deleting from disk')).not.toContain('editing');
-		expect(lands('share this library on your network')).not.toContain('privacy');
+		expect(lands('share this library on your network')).not.toContain('general');
+		// The firewall is drawn with who can reach Sift.
+		expect(lands('firewall')).toContain('privacy');
+		expect(lands('firewall')).not.toContain('general');
 	});
 });
 
 describe('one place, one result', () => {
-	it('shows the tunnel for joining a swap once, on the row the Swap tunnels block draws', () => {
-		/* The registry files it under Privacy and it is drawn beside the tunnels, where Sites
-		   and Tunnels also declares the row: both halves answer, and the list must say it once. */
+	it("shows the tunnel for joining a swap once, on the row Swaps' Tunnels group draws", () => {
+		/* The registry files it under one section and Swaps draws it under its own key: both halves
+		   answer, and the list must say it once. */
 		const registry: SettingSection[] = [
 			{
 				name: 'Privacy',
@@ -353,8 +356,8 @@ describe('one place, one result', () => {
 		expect(rows.map((one) => one.name)).toEqual(['Tunnel for joining a swap']);
 		const only = rows[0];
 		expect(resolveAddress(only.section, only.key, only.show)).toMatchObject({
-			section: 'sites',
-			key: 'sites.swap_join'
+			section: 'swaps',
+			key: 'swaps.join_tunnel'
 		});
 	});
 });

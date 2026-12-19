@@ -24,7 +24,10 @@
 	import FieldRow from './FieldRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import { GUESTS, RANDOM_GUEST } from './Users.search';
+	import GuestRules from './GuestRules.svelte';
+	import UserGrants from './UserGrants.svelte';
+	import { drilldown } from './drilldown.svelte';
+	import { GRANTS_PAGE, GUESTS, RANDOM_GUEST } from './Users.search';
 	import { DataRow, DataRows } from '$lib/components/common';
 	import type { Verb } from '$lib/components/common/verbs';
 	import { session } from '$lib/shell/session.svelte';
@@ -143,6 +146,14 @@
 	let newName = $state('');
 	let renameError = $state<string | undefined>(undefined);
 
+	/* Whose grants the sub-page is open on. */
+	let grantsOf = $state<User | null>(null);
+
+	function showGrants(user: User) {
+		grantsOf = user;
+		drilldown.open(GRANTS_PAGE.title(user.username), grantsPage, GRANTS_PAGE.verb);
+	}
+
 	async function generate() {
 		if (generating) return;
 		generating = true;
@@ -198,6 +209,12 @@
 	/* Everything that can be done to a guest's user, declared once. */
 	function userVerbs(user: User): Verb[] {
 		return [
+			{
+				id: 'grants',
+				label: GRANTS_PAGE.verb,
+				icon: 'visibility',
+				run: () => showGrants(user)
+			},
 			{
 				id: 'signin',
 				label: user.disabled ? 'Turn on sign-in' : 'Turn off sign-in',
@@ -442,44 +459,47 @@
 		</SettingGroup>
 
 		<SettingGroup id="users.guests" heading={GUESTS.name}>
-			{#if guests.length === 0}
-				<p class="note">No guests yet. Only you can see this library.</p>
-			{:else}
-				<!-- The shared row, not a hand-written one: `DataRow` opens the same declared
+			<!-- The anchor of "Show what they can see", which every guest's row offers. -->
+			<div id="users.grants">
+				{#if guests.length === 0}
+					<p class="note">No guests yet. Only you can see this library.</p>
+				{:else}
+					<!-- The shared row, not a hand-written one: `DataRow` opens the same declared
 				     list of verbs from the three-dot menu and from a right-click, so the two
 				     cannot come to mean different things, and it holds the list still while a
 				     pointer is inside it. -->
-				<DataRows items={guests} key={(user: User) => user.id} label="Guests" edges>
-					{#snippet row(user: User)}
-						<DataRow verbs={userVerbs(user)} ids={[user.id]} menuLabel="More for {user.username}">
-							<span class="who" class:off={user.disabled}>
-								<span class="name">{user.username}</span>
-								<span class="state">
-									{user.disabled ? 'Sign-in turned off' : 'Can sign in'}. {signedInWords(
-										user
-									)}{inviteWords(user)}
+					<DataRows items={guests} key={(user: User) => user.id} label="Guests" edges>
+						{#snippet row(user: User)}
+							<DataRow verbs={userVerbs(user)} ids={[user.id]} menuLabel="More for {user.username}">
+								<span class="who" class:off={user.disabled}>
+									<span class="name">{user.username}</span>
+									<span class="state">
+										{user.disabled ? 'Sign-in turned off' : 'Can sign in'}. {signedInWords(
+											user
+										)}{inviteWords(user)}
+									</span>
 								</span>
-							</span>
-							{#snippet trailing()}
-								{#if user.invite_ends_at}
-									<Button
-										tone="ghost"
-										disabled={busy === user.id}
-										aria-label="Cancel the invite link for {user.username}"
-										onclick={() => void cancelInvite(user)}
-									>
-										Cancel
-									</Button>
-								{/if}
-							{/snippet}
-						</DataRow>
-					{/snippet}
-				</DataRows>
+								{#snippet trailing()}
+									{#if user.invite_ends_at}
+										<Button
+											tone="ghost"
+											disabled={busy === user.id}
+											aria-label="Cancel the invite link for {user.username}"
+											onclick={() => void cancelInvite(user)}
+										>
+											Cancel
+										</Button>
+									{/if}
+								{/snippet}
+							</DataRow>
+						{/snippet}
+					</DataRows>
 
-				<p class="note">
-					Turning off someone's sign-in also signs them out of every browser right away.
-				</p>
-			{/if}
+					<p class="note">
+						Turning off someone's sign-in also signs them out of every browser right away.
+					</p>
+				{/if}
+			</div>
 
 			{#if invited}
 				<div class="generated apart">
@@ -572,6 +592,10 @@
 			</SettingGroup>
 		{/if}
 
+		<!-- The rules every guest is held to, under the guests they apply to and below the one
+		     guest's open form, so Rename and Reset password open beside the row they came from. -->
+		<GuestRules />
+
 		<SettingGroup heading="Your account">
 			<FactRow
 				label="Signed in as"
@@ -582,6 +606,10 @@
 		</SettingGroup>
 	{/if}
 </section>
+
+{#snippet grantsPage()}
+	{#if grantsOf}{#key grantsOf.id}<UserGrants user={grantsOf.id} />{/key}{/if}
+{/snippet}
 
 <ConfirmDialog
 	bind:open={signOutOpen}

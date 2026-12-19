@@ -151,7 +151,7 @@ function takenKeys(): string[] | null {
 /** Search, then pick the first candidate, which is where the confirm rows come from. */
 async function pick(): Promise<void> {
 	const look = [...document.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === 'Look up'
+		(one) => one.textContent?.trim() === 'Search'
 	);
 	look?.click();
 	await tick();

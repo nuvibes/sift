@@ -13,6 +13,13 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { NETWORK_SHARING } from './NetworkSharing.search';
 
+	interface Props {
+		/** Continue the group above (Reaching Sift) rather than stand under a heading of its own. */
+		continues?: boolean;
+	}
+
+	let { continues = false }: Props = $props();
+
 	let shared = $state<Sharing | null>(null);
 	let sharingBusy = $state(false);
 	/* Which way it is going, kept for the sheet that says so. */
@@ -114,7 +121,7 @@
 		<Empty scope="block" busy>
 			{sharingTo
 				? 'Sharing this library with other devices on your network\u2026'
-				: 'Stopping sharing, so only this device can reach this library\u2026'}
+				: 'Stopping sharing, so only the computer running Sift can reach this library\u2026'}
 		</Empty>
 	{/snippet}
 </Modal>
@@ -123,8 +130,8 @@
 	<section class="sharing">
 		<SettingGroup
 			id="privacy.network_sharing"
-			heading={NETWORK_SHARING.heading}
-			help={NETWORK_SHARING.lede}
+			heading={continues ? undefined : NETWORK_SHARING.heading}
+			help={continues ? undefined : NETWORK_SHARING.lede}
 		>
 			<LabelledRow
 				label={NETWORK_SHARING.name}
@@ -148,14 +155,14 @@
 					help="Install Sift on the other device, choose to connect to this library when it asks, and enter this address."
 				>
 					<span class="address">
-						<ExitAddress address={shared.address} what="this device's address" />
+						<ExitAddress address={shared.address} what="the address of the computer running Sift" />
 					</span>
 					<Button icon="content_copy" onclick={() => void copyAddress()}>Copy</Button>
 				</FactRow>
 			{:else if shared.enabled}
 				<FactRow
 					label="Address"
-					fact="Sift couldn't find this device's address. Check that it's connected to your network, then find the address in Windows network settings."
+					fact="Sift couldn't find the address of the computer running Sift. Check that it's connected to your network, then find the address in Windows network settings."
 				/>
 			{/if}
 		</SettingGroup>
@@ -169,8 +176,8 @@
 			-->
 			<p class="note" class:warn={!shared.enabled}>
 				{#if shared.enabled}
-					Sift couldn't start on this device's network address, so nothing is shared yet. Close Sift
-					and open it again to try again.
+					Sift couldn't start on its network address, so nothing is shared yet. Close Sift and open
+					it again to try again.
 				{:else}
 					<strong>This library is still shared.</strong> Sift couldn't restart to stop sharing, so other
 					devices can reach it until you close Sift and open it again.
@@ -181,15 +188,15 @@
 			{#if blockedByCategory}
 				<!-- The rule is there and reads as open; the network is not one it reaches. -->
 				<p class="note">
-					Windows treats this device's network as <strong>public</strong>, and Sift's firewall rule
-					opens port {shared.port} on private networks only, so nothing gets through yet. If this is your
-					own network, mark it as private in Windows (Settings, Network &amp; internet, then the network's
-					properties). Otherwise, Sift can open the port on public networks too, which lets any device
-					on the same network try to reach it.
+					Windows treats the network of the computer running Sift as <strong>public</strong>, and
+					Sift's firewall rule opens port {shared.port} on private networks only, so nothing gets through
+					yet. If this is your own network, mark it as private in Windows (Settings, Network &amp; internet,
+					then the network's properties). Otherwise, Sift can open the port on public networks too, which
+					lets any device on the same network try to reach it.
 				</p>
 				<div class="firewall">
 					<Button onclick={() => void openFirewall('any')} disabled={openingFirewall}>
-						{openingFirewall ? 'Waiting for Windows\u2026' : 'Open port on public networks'}
+						{openingFirewall ? 'Waiting\u2026' : 'Open port on public networks'}
 					</Button>
 				</div>
 			{:else if firewall.state === 'open'}
@@ -210,7 +217,7 @@
 				{#if firewall.state === 'closed'}
 					<div class="firewall">
 						<Button onclick={() => void openFirewall()} disabled={openingFirewall}>
-							{openingFirewall ? 'Waiting for Windows\u2026' : 'Open the firewall port'}
+							{openingFirewall ? 'Waiting\u2026' : 'Open the firewall port'}
 						</Button>
 						<p class="note small">
 							Windows asks for your permission. Sift opens only port {shared.port}, on private
@@ -220,8 +227,8 @@
 				{/if}
 				{#if firewall.state === 'unknown' || firewallRefused}
 					<p class="note">
-						To do it yourself, open <strong>Windows PowerShell as administrator</strong> on this device
-						and run this once:
+						To do it yourself, open <strong>Windows PowerShell as administrator</strong> on the computer
+						running Sift and run this once:
 					</p>
 					<pre class="command">{firewallCommand}</pre>
 					<p class="note">

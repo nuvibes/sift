@@ -113,12 +113,8 @@ def creator_in_page(html: str, *, url: str) -> str | None:
     return _creator_in_address(read, url=url)
 
 
-def creator_in_address(html: str, *, url: str) -> str | None:
-    """The uploader named by the page's own `og:url` on the same Site, if its users are people."""
-    return _creator_in_address(tags(html, _READ, naming=_NAMING), url=url)
-
-
 def _creator_in_address(read: list[Tag], *, url: str) -> str | None:
+    """The uploader named by the page's own `og:url` on the same Site, if its users are people."""
     for tag in read:
         content = tag.attributes.get("content")
         if (

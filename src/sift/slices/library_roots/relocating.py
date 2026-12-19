@@ -187,6 +187,20 @@ class Relocations:
         rows = await self._db.fetch_all(_SCANS_RUNNING)
         return any(json.loads(row["payload"]).get("root_id") in root_ids for row in rows)
 
+    async def _refuse_while_busy(self, chosen: Sequence[FolderCheck]) -> None:
+        """Refused while a scan reads one of the folders, or a folder of one changes location."""
+        if await self.scans_running({folder.root_id for folder in chosen}):
+            raise RelocationRefused(
+                "A scan of one of these folders is running. Change the location once it has "
+                "finished, or cancel it in Tasks and Activity."
+            )
+        for folder in chosen:
+            if await self._library.folder_moving(folder.root_id):
+                raise RelocationRefused(
+                    f"A folder of {folder.name} is still changing location. Change this one once "
+                    "it has finished."
+                )
+
     async def apply(
         self, check_id: str, root_ids: Sequence[str], *, go_on: bool, moved_by: str | None
     ) -> list[Root]:
@@ -207,11 +221,7 @@ class Relocations:
             )
         if not go_on and any(folder.verdict == "some_missing" for folder in chosen):
             raise RelocationRefused("Some files aren't at the new place. Say you want to go on.")
-        if await self.scans_running({folder.root_id for folder in chosen}):
-            raise RelocationRefused(
-                "A scan of one of these folders is running. Change the location once it has "
-                "finished, or cancel it in Tasks and Activity."
-            )
+        await self._refuse_while_busy(chosen)
         moves = {
             folder.root_id: (
                 folder.new_path,

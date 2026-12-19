@@ -49,8 +49,10 @@ from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_song, press_files_page
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.covers import (
+    CoveredEvent,
     CoverPictures,
     forget_displaced,
+    history_covered,
     receive_cover,
     serve_cover,
     upload_kept_by_put,
@@ -64,10 +66,8 @@ from sift.kernel.serving import face_version
 from sift.kernel.wire import (
     FacetCounts,
     FacetValue,
-    HistoryEvent,
     HistoryFilesPage,
     MadeBy,
-    history_event,
     made_by_wire,
 )
 from sift.kernel.wiring import part_of
@@ -325,17 +325,15 @@ async def history_of_a_song(
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[HistoryEvent]:
+) -> list[CoveredEvent]:
     """What happened to this song, oldest first. See `history_of_song`, and the Photo Sets route
     beside it for why the registry is asked which decisions can never be taken back."""
     await _require_song(access, viewer, song_id)
     final = [one.name for one in workbench.reversers if not one.reversible]
-    return [
-        history_event(event)
-        for event in await history_of_song(
-            database, viewer, song_id, limit=limit, final_queues=final, bench=workbench
-        )
-    ]
+    events = await history_of_song(
+        database, viewer, song_id, limit=limit, final_queues=final, bench=workbench
+    )
+    return await history_covered(access, viewer, events)
 
 
 @router.get("/songs/{song_id}/history/{event_id}/files")

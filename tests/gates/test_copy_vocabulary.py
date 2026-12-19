@@ -110,7 +110,7 @@ def held_at_zero(copy: list[server_copy.Copy]) -> list[str]:
         f"    {one.path}:{one.line}  {found!r} -> {instead}\n        {one.text.strip()[:100]}"
         for check in vocabulary.HELD_AT_ZERO
         for one in copy
-        for found, instead in vocabulary.offences(check, one.text)
+        for found, instead in judged(check, one)
     ]
 
 
@@ -184,8 +184,8 @@ def test_no_server_copy_says_what_is_held_at_zero(
     copy, _ = today
     found = held_at_zero(copy)
     assert not found, (
-        f"\n{len(found)} in server copy of a check held at zero (a British spelling, or three"
-        " full stops for an ellipsis):\n\n"
+        f"\n{len(found)} in server copy of a check held at zero (a retired word, an uncontracted"
+        " form, a British spelling, three full stops for an ellipsis ...):\n\n"
         + "\n".join(found[:40])
         + "\n\nWrite what tests/gates/data/vocabulary.json says instead.\n"
     )
@@ -296,14 +296,14 @@ def _swept(*, done):
 
 async def sweep(context):
     await context.set_note(_swept(done=False))
-    await context.set_note("Nothing was ticked, so there is nothing to build.")
+    await context.set_note("Nothing was ticked, so there's nothing to build.")
     said = "A newer version is out."
     await context.set_note(said)
 """
     found = {(one.via, one.text) for one in server_copy.copy_in(source, "src/sift/x.py")}
     assert ("note:_swept", "  queued so far, still going through the library...") in found
     assert ("note:_swept", "Everything has already been scanned.") in found
-    assert ("note", "Nothing was ticked, so there is nothing to build.") in found
+    assert ("note", "Nothing was ticked, so there's nothing to build.") in found
     assert ("note:said", "A newer version is out.") in found
     assert not any("docstring" in text for _via, text in found)
     # And the planted three full stops reach the check that holds them at zero.
@@ -344,7 +344,7 @@ def test_each_check_counts_a_known_positive() -> None:
 def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> None:
     """A known positive per shape, the contraction named, and the three places it must not fire:
     SQL's IS NOT, an "it is" that ends a sentence (it's cannot stand there), and a History line."""
-    assert "contractions" in vocabulary.CHECKS, "the check left the ratchet: nothing counts it"
+    assert "contractions" in vocabulary.HELD_AT_ZERO, "the check left the hold: nothing reads it"
     assert vocabulary.offences("contractions", "Sift cannot reach the folder") == [
         ("cannot", "can't")
     ]

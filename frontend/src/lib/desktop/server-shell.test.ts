@@ -17,6 +17,7 @@ vi.mock('$lib/shell/health', () => ({ serverBootId }));
 vi.mock('$lib/bridge', () => ({ bridge: { machineName } }));
 
 import { ApiError } from '$lib/api/client';
+import { session, type Viewer } from '$lib/shell/session.svelte';
 import {
 	actThere,
 	moveServerStorage,
@@ -47,6 +48,22 @@ describe('the asks', () => {
 		expect(await readServerDesktop()).toBeNull();
 		get.mockRejectedValueOnce(new Error('503'));
 		expect(await readServerFirewall()).toBeNull();
+	});
+
+	it("doesn't ask a guest's way what only an admin may see", async () => {
+		session.viewer = { id: 'g1', username: 'guest', role: 'guest' } as Viewer;
+		try {
+			expect(await readServerDesktop()).toBeNull();
+			expect(await readServerFirewall()).toBeNull();
+			expect(await readServerStorage()).toBeNull();
+			expect(await readServerLibraries()).toBeNull();
+			expect(get).not.toHaveBeenCalled();
+			session.viewer = { id: 'a1', username: 'admin', role: 'admin' } as Viewer;
+			get.mockResolvedValueOnce({ has_app: true });
+			expect(await readServerDesktop()).toEqual({ has_app: true });
+		} finally {
+			session.viewer = undefined;
+		}
 	});
 
 	it('acts only where an app runs Sift there', () => {

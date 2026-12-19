@@ -630,7 +630,7 @@ describe('the files similar to this one, a way onwards from one file', () => {
 		const row = verbsFor({ count: 1, subject: A_CLIP, handlers: OFFERING }).find(
 			(verb) => verb.id === 'similar'
 		);
-		expect(row?.label).toBe('Similar to this');
+		expect(row?.label).toBe('Show similar');
 		expect(row?.group).toBe('open');
 		expect(row?.icon).toBe('image_search');
 	});

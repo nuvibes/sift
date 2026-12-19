@@ -10,10 +10,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sift.kernel import wiring
 from sift.kernel.access import AccessError, Effect, GrantSource, ObjectType, Repository, Viewer
 from sift.kernel.access.catalog import enrichment_of, refused_here, refused_over
+from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
 from sift.kernel.db import Database
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.sharing.models import (
+    GrantedKind,
+    GrantedReport,
+    GrantedThingResponse,
+    GrantedThings,
     GrantResponse,
     GrantSourceResponse,
     GrantWrite,
@@ -240,6 +245,64 @@ def _through(
         name=source.source_name,
         how="shared" if here else "inherited",
         decides=sees,
+    )
+
+
+_GRANTED_USER = Query(min_length=1, max_length=64)
+
+
+@router.get("/sharing/granted")
+async def granted(
+    admin: Annotated[Viewer, Depends(require_admin)],
+    database: Annotated[Database, Depends(wiring.database)],
+    user: Annotated[str, _GRANTED_USER],
+) -> GrantedReport:
+    """Everything one User has been granted, counted by kind, and the files they can see."""
+    del admin
+    found = await granted_to(database, user)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "there's no such user")
+    return GrantedReport(
+        user_id=found.user_id,
+        username=found.username,
+        role=found.role.value,
+        files=found.files,
+        hidden_files=found.hidden_files,
+        kinds=[
+            GrantedKind(kind=one.kind, shared=one.shared, restricted=one.restricted)
+            for one in found.kinds
+        ],
+    )
+
+
+@router.get("/sharing/granted/things")
+async def granted_page(
+    admin: Annotated[Viewer, Depends(require_admin)],
+    database: Annotated[Database, Depends(wiring.database)],
+    user: Annotated[str, _GRANTED_USER],
+    kind: Annotated[ObjectType, Query()],
+    effect: Annotated[Effect, Query()],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MOST_PER_PAGE)] = 50,
+) -> GrantedThings:
+    """One page of the things of one kind shared with, or restricted for, one User."""
+    del admin
+    things = await granted_things(database, user, kind, effect, limit=limit, offset=offset)
+    return GrantedThings(
+        items=[
+            GrantedThingResponse(
+                id=one.id,
+                name=one.name,
+                within=one.within,
+                place=one.place,
+                created_at=one.created_at,
+                files=one.files,
+                hidden_files=one.hidden_files,
+                hidden=one.hidden,
+                restricted=one.restricted,
+            )
+            for one in things
+        ]
     )
 
 

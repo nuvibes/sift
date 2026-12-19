@@ -275,6 +275,17 @@ class RootUnreachable(JobHeld):
         super().__init__(message, retry_in=retry_in)
 
 
+FOLDER_MOVING = "A folder here is changing location. The scan carries on once it has finished."
+
+
+class FolderMoving(JobHeld):
+    """A folder is leaving this library folder, or this one is a folder still arriving: its rows
+    and its disk disagree until every file has moved, so the walk waits rather than judge them."""
+
+    def __init__(self, message: str = FOLDER_MOVING, *, retry_in: float = ROOT_WAIT) -> None:
+        super().__init__(message, retry_in=retry_in)
+
+
 def _root_answer(root_abs: Path) -> OSError | None:
     """Whether the root's own directory answers, as the error it gave if not. Blocking.
 

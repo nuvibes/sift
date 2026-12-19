@@ -7,6 +7,7 @@
 		ConfirmDialog,
 		DataRow,
 		DataRows,
+		Fold,
 		FormCard,
 		MoreAbout,
 		Note,
@@ -225,6 +226,16 @@
 	     to know BEFORE importing it, and the pause is what a person watching a download sees. -->
 	<Note>{COPY.hostingHelp}</Note>
 
+	<!-- Open while there is none; once there is one, a tunnel is added rarely, so the form is
+	     folded under its name. -->
+	{#if tunnels.items.length > 0}
+		<Fold summary={COPY.import}>{@render importForm()}</Fold>
+	{:else}
+		{@render importForm()}
+	{/if}
+</section>
+
+{#snippet importForm()}
 	<!-- Marked as taking its own drops: without it the window-wide importer takes the file first
 	     and a configuration dropped here is fetched as media. -->
 	<FormCard
@@ -289,8 +300,9 @@
 					type="submit"
 					icon="upload"
 					disabled={!sendable || importing || tunnels.busy || session.secretsLocked}
-					>{COPY.importButton}</Button
 				>
+					{COPY.importButton}
+				</Button>
 			{/snippet}
 			{#snippet under()}
 				{#if session.secretsLocked}
@@ -302,7 +314,7 @@
 			{/snippet}
 		</FieldRow>
 	</FormCard>
-</section>
+{/snippet}
 
 <ConfirmDialog
 	bind:open={deleteOpen}

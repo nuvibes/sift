@@ -39,10 +39,10 @@ export const MORE_ICON_USES = {
 	hide_image: {
 		what: 'No picture',
 		where:
-			'A tile whose thumbnail could not be made, and a folder with nothing to show. Also the Left out filter, in the search box and on the filter panel.'
+			"A tile whose thumbnail couldn't be made, and a folder with nothing to show. Also the Left out filter, in the search box and on the filter panel."
 	},
 	unknown_document: {
-		what: 'Sift cannot find the file behind this \u2014 the library and the disk disagree',
+		what: "Sift can't find the file behind this \u2014 the library and the disk disagree",
 		where:
 			'The first mark on a tile, in the warning color, and the same mark on the file itself where the picture would be. Not the crossed-out eye beside it: that one is about what you have hidden, and this one is about what has gone.'
 	},
@@ -54,7 +54,7 @@ export const MORE_ICON_USES = {
 	history: {
 		what: 'Recently viewed',
 		where:
-			"The rail's history, the search box's recent queries and a face group's past decisions. Also the mark on a picker row that is in front because it was picked recently."
+			"The rail's history, the search box's recent queries and a face group's past decisions. Also the mark on a picker row that's in front because it was picked recently."
 	},
 	info: {
 		what: 'Something worth knowing',
@@ -70,7 +70,7 @@ export const MORE_ICON_USES = {
 		where: "The rail's Insights and the heading of that screen."
 	},
 	shoppingmode: {
-		what: 'A tag somebody applied',
+		what: 'A tag you applied',
 		where:
 			"The rail's Tags, the tag filter, the tag verb, and the Part of column on the Tags wall. A label on a string, which is what a tag is. A search row falls back to it, so every glyph below exists to keep other filters from showing as tags."
 	},
@@ -100,19 +100,19 @@ export const MORE_ICON_USES = {
 			'The Video codec row on the search dropdown. One codec standing for the question rather than for its own answer, which is what a field mark is.'
 	},
 	audio_file: {
-		what: 'The audio codec, and whether there is any sound at all',
+		what: "The audio codec, and whether there's any sound at all",
 		where:
-			"The Audio codec row on the search dropdown. About the file's OWN sound, unlike the single note beside it, which is a track somebody set the file to."
+			"The Audio codec row on the search dropdown. About the file's OWN sound, unlike the single note beside it, which is a track you set the file to."
 	},
 	titlecase: {
-		what: 'The name somebody gave a file, which is not the name on disk',
+		what: "The name you gave a file, which isn't the name on disk",
 		where:
 			"The Title row on the search dropdown. File name is the other half of that pair and wears the files glyph, because it's about the file, not what it was called."
 	},
 	undereye: {
 		what: 'Watched: you have opened it',
 		where:
-			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already does two jobs, the vault reveal and the count of openings on a tile.'
+			'The Viewed row on the search dropdown. It has its own mark rather than the plain eye. The eye already has two uses, the vault reveal and the count of openings on a tile.'
 	},
 	mobile_rotate: {
 		what: 'Which way up the picture is: landscape, portrait or square',
@@ -133,7 +133,7 @@ export const MORE_ICON_USES = {
 	},
 	lan: {
 		what: 'On this network',
-		where: 'A mount that is reached over the network rather than off a local disk.'
+		where: "A mount that's reached over the network rather than off a local disk."
 	},
 	language: {
 		what: 'The public internet',
@@ -180,15 +180,15 @@ export const MORE_ICON_USES = {
 	person_add: {
 		what: 'Saying who a username belongs to',
 		where:
-			'The Usernames Waiting pile on Organize, where a username nobody is behind is joined to somebody.'
+			'The Usernames Waiting group on Organize, where you join a username nobody is behind to a person.'
 	},
 	merge: {
 		what: 'Two people who turn out to be one',
-		where: "A person's own page, on the button that moves everything they hold onto somebody else."
+		where: "A person's own page, on the button that moves everything they hold onto another person."
 	},
 	compare_arrows: {
 		what: 'Two answers about one field, and neither has won',
-		where: 'Organize, on the pile of fields where a stash-box disagrees with the library.'
+		where: 'Organize, on the group of fields where a stash-box disagrees with the library.'
 	},
 	swap_horiz: {
 		what: 'A swap with another Sift',
@@ -245,12 +245,12 @@ export const MORE_ICON_USES = {
 	fast_rewind: {
 		what: 'Running backwards through the clip, for as long as the key is down',
 		where:
-			'The same corner of the same cell, on a number key held on the third press. It is the only control in Sift that moves a playhead backwards continuously.'
+			"The same corner of the same cell, on a number key held on the third press. It's the only control in Sift that moves a playhead backwards continuously."
 	},
 	slow_motion_video: {
 		what: 'Playing slower than usual, for as long as the key is down',
 		where:
-			'The same corner again, on a number key held on its first press. The ring of marks is the film-speed dial rather than a clock \u2014 it is about how the picture moves.'
+			"The same corner again, on a number key held on its first press. The ring of marks is the film-speed dial rather than a clock \u2014 it's about how the picture moves."
 	},
 	public: {
 		what: 'Site',
@@ -275,7 +275,7 @@ export const MORE_ICON_USES = {
 		where: "The search box, a saved search, and the Identify section's find-more control."
 	},
 	saved_search: {
-		what: 'A search somebody kept',
+		what: 'A search you kept',
 		where:
 			'The saved-filters prototypes under Design. Saved Filters live at the foot of the Filter panel, where their pills carry names, not this mark.'
 	},
@@ -346,7 +346,7 @@ export const MORE_ICON_USES = {
 	image_search: {
 		what: 'Similar to this',
 		where:
-			"The file menu's Similar to this row, and the Similar to this filter in the search box's list."
+			"The file menu's Show similar row, and the Similar to this filter in the search box's list."
 	},
 	star: {
 		what: 'Rating',
@@ -363,7 +363,7 @@ export const MORE_ICON_USES = {
 	sync: {
 		what: 'Working on it, or going round again',
 		where:
-			'A job in flight, a download running, a folder being scanned. Also the button that closes Sift and opens it again after the graphics card runtime is installed.'
+			'A task in flight, a download running, a folder being scanned. Also the button that closes Sift and opens it again after the GPU runtime is installed.'
 	},
 	filter_alt: {
 		what: 'Filter it',
@@ -412,7 +412,7 @@ export const MORE_ICON_USES = {
 	},
 	volume_up: {
 		what: 'Sound on',
-		where: 'The same three, when it is not.'
+		where: "The same three, when it isn't."
 	},
 	warning: {
 		what: 'Careful',
@@ -444,16 +444,16 @@ export const MORE_ICON_USES = {
 		where: 'The Breast type facet on the People wall and on the Files wall, and its chip.'
 	},
 	people_size_increase: {
-		what: 'How tall somebody is',
+		what: 'How tall a person is',
 		where: 'The Height facet on the People wall and on the Files wall, and its chip.'
 	},
 	cake: {
-		what: 'How old somebody is',
+		what: 'How old a person is',
 		where: 'The Age facet on the People wall and on the Files wall, and its chip.'
 	},
 	work_history: {
 		what: 'Career',
-		where: "The Career facet on the People wall, for the year somebody's work began."
+		where: "The Career facet on the People wall, for the year a person's work began."
 	},
 	category: {
 		what: "A tag's category",

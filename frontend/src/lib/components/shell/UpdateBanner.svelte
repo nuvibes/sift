@@ -31,7 +31,7 @@
 			See what is new and how to update
 		</a>.
 		{#snippet action()}
-			<Button onclick={() => updates.dismiss()} aria-label="Hide this notice">Dismiss</Button>
+			<Button onclick={() => updates.dismiss()} aria-label="Hide this notice">Close</Button>
 		{/snippet}
 	</ShellBanner>
 {/if}

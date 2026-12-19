@@ -499,6 +499,12 @@ class StorageLanes:
             return lane.limit
         return self._measured.get(lane.storage.key, LOCAL_READS_AT_A_TIME)
 
+    def set_for_share(self, path: Path) -> int | None:
+        """The number of files at once a person set for every share, where `path` is on a share
+        and one is set; None otherwise."""
+        storage = self.lane_for(path).storage
+        return self._network if storage.remote and self._network else None
+
     @asynccontextmanager
     async def reading(self, path: Path) -> AsyncIterator[None]:
         """Hold a place in the storage's lane while the file is read. Uncapped storages cost a
@@ -689,6 +695,13 @@ def reads_at_once(path: Path) -> int:
     """How many files a reader of `path`'s storage keeps open; one where no lanes are installed."""
     lanes = _LANES
     return 1 if lanes is None else lanes.reads_at_once(path)
+
+
+def set_for_share(path: Path) -> int | None:
+    """The number of files at once a person set for the share `path` is on; None where it is not on
+    a share, none is set, or no lanes are installed."""
+    lanes = _LANES
+    return None if lanes is None else lanes.set_for_share(path)
 
 
 def note_read(path: Path, nbytes: int) -> None:

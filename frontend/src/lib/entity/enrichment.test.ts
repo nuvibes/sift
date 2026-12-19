@@ -68,7 +68,7 @@ describe('what refuses a subject', () => {
 	it('says what to do about it, not only what happened', () => {
 		/* A refusal that stops at "kept local" leaves somebody pressing the same button again,
 		   so the message says plainly what to do. */
-		expect(KEPT_LOCAL_SAID).toContain('not sent outside this device');
+		expect(KEPT_LOCAL_SAID).toContain('not sent outside the computer running Sift');
 		expect(KEPT_LOCAL_SAID).toContain('Allow enrichment on it first');
 	});
 });

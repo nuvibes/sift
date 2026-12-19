@@ -173,7 +173,7 @@ describe('what the panel asks the server for', () => {
 		 * The drawing is what the control asserts.
 		 */
 		draw();
-		const further = host!.querySelector('[aria-label="Further filters"]') as HTMLElement;
+		const further = host!.querySelector('[aria-label="Show further filters"]') as HTMLElement;
 		expect(further, 'the panel draws no way to reach the later columns').not.toBeNull();
 
 		/* The span column is the one that draws a calendar instead of a list to tick, and `.when` is
@@ -720,7 +720,7 @@ describe('a column whose values are a LADDER', () => {
 		expect(rows()).toHaveLength(5);
 		expect(rows()[4]).toContain('15 to 30 minutes');
 		const more = host?.querySelector('.column .more');
-		expect(more?.textContent).toContain('View 2 more');
+		expect(more?.textContent).toContain('Show 2 more');
 		expect(
 			host?.querySelectorAll('.column:first-child input.narrow').length,
 			'a ladder offered no box'
@@ -807,7 +807,7 @@ describe('the columns an EDIT opens on', () => {
 		// NO `flushSync` before the press, deliberately. Effects run after the component mounts, so the
 		// real ordering is: drawn, pressed, effect. Flushed first, the seeding has already happened and
 		// the test cannot see an effect that undoes a press, which is exactly the fault.
-		const further = host!.querySelector('[aria-label="Further filters"]') as HTMLElement;
+		const further = host!.querySelector('[aria-label="Show further filters"]') as HTMLElement;
 		further.click();
 		flushSync();
 
@@ -1091,7 +1091,7 @@ describe('a named-thing column of files', () => {
 			(one) => one.textContent
 		);
 		expect(said).toEqual(['Has tags', 'No tags', 't0', 't1', 't2', 't3', 't4']);
-		expect(column?.querySelector('.more')?.textContent).toContain('View 1 more');
+		expect(column?.querySelector('.more')?.textContent).toContain('Show 1 more');
 	});
 });
 

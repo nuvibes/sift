@@ -75,9 +75,6 @@ export const COPY = {
 		failed: "The installer downloaded but wouldn't open"
 	},
 	opening: 'The installer is opening. Follow it and Sift restarts on the new version.',
-	/* The device id and the devices swapped with are on Swaps now; one line says where. */
-	swapsMoved: 'Your device id for swaps, and the devices you have swapped with, are under Swaps.',
-	swapsLink: 'Open the swap settings',
 	/* The version, for whoever the check's answer is not drawn for, while it is being read. */
 	readingVersion: 'Checking\u2026',
 	license: {

@@ -1,6 +1,7 @@
 import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
+import { readFileSync } from 'node:fs';
 import NamingTemplate from './NamingTemplate.svelte';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -501,7 +502,7 @@ describe('a Site row', () => {
 			one.textContent?.trim()
 		);
 		expect(offeredPresets).toContain("The Site's own file name");
-		expect(offeredPresets).not.toContain('Creator - Name');
+		expect(offeredPresets).not.toContain('Creator - name');
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		// The box for other addresses still offers it: the page read can name a creator there.
@@ -582,7 +583,7 @@ describe('the name presets', () => {
 		const youtube = card('YouTube');
 		const trigger = youtube.querySelector<HTMLElement>('.ui-select[aria-label^="Name presets"]');
 		expect(trigger?.closest('.row')).not.toBeNull();
-		expect(trigger?.textContent).toContain('Site - Name');
+		expect(trigger?.textContent).toContain('Site - name');
 		expect(youtube.querySelector('[role="group"][aria-label="Name presets"]')).toBeNull();
 	});
 
@@ -594,4 +595,26 @@ describe('the name presets', () => {
 		);
 		expect(trigger?.textContent).toContain('Your own rule');
 	});
+});
+
+describe('the words a rule can use', () => {
+	it('keeps them folded under a line that counts them, shut until opened', async () => {
+		await render();
+		const list = host.querySelector('.tokens')!;
+		const fold = list.closest('details')!;
+		expect(fold).not.toBeNull();
+		expect(fold.open).toBe(false);
+		expect(fold.querySelector('summary')?.textContent?.trim()).toBe('Show the 7 words you can add');
+		expect(words(fold)).toHaveLength(7);
+	});
+});
+
+it('draws the ready-made names above the box they fill, and the placeholders folded', () => {
+	const source = readFileSync('src/lib/settings-ui/NameTemplateField.svelte', 'utf8');
+	const markup = source.slice(source.indexOf('</script>'));
+	const presets = markup.indexOf('<LabelledRow label={COPY.presets}');
+	const box = markup.indexOf('<LabelledRow {label} help={standing}>');
+	expect(presets).toBeGreaterThan(-1);
+	expect(box).toBeGreaterThan(presets);
+	expect(markup.indexOf('<Fold summary={COPY.tokensFold')).toBeGreaterThan(box);
 });

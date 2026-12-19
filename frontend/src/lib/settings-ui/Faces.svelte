@@ -24,7 +24,7 @@
 	} from '$lib/settings-ui/settings';
 	import { jobChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingRow from './SettingRow.svelte';
-	import SwitchPointer, { namesOf } from './SwitchPointer.svelte';
+	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FolderImportRow from './FolderImportRow.svelte';
@@ -179,6 +179,13 @@
 	let lookingFor = $state('');
 	const knownList = new KnownList();
 	const readKnown = () => knownList.read(lookingFor.trim());
+	/* How many the list is folded under, or 0 for a list drawn open: set by the first read with
+	   nothing typed, and kept, so a search never folds the box being typed in. */
+	let foldKnown = $state<number | null>(null);
+	$effect(() => {
+		if (foldKnown !== null || !knownList.loaded || lookingFor.trim()) return;
+		foldKnown = knownList.total >= COPY.lists.foldAt ? knownList.total : 0;
+	});
 
 	/* Starter pictures: counted before the press, which asks a stash-box for each. */
 	let starterPeople = $state<number | null>(null);
@@ -386,6 +393,13 @@
 		}
 	}
 
+	/* The switch: the pane follows it at once, and falls back if the save is refused. */
+	async function turn(next: boolean) {
+		enabled = next;
+		await save(ENABLED_KEY, next);
+		enabled = Boolean(entries.get(ENABLED_KEY)?.value);
+	}
+
 	/* Start a sweep and follow it, so the press says what the job queued, nothing included. */
 	async function scanEverything(everything = false) {
 		sweepFailed = false;
@@ -519,82 +533,84 @@
 	{/if}
 {/snippet}
 
+<!-- The list of who Sift can recognize: its search box, the table and its pager. -->
+{#snippet known()}
+	<div class="stack">
+		<NarrowBox
+			label="Search people Sift can recognize"
+			bind:value={lookingFor}
+			oninput={() => void readKnown()}
+		/>
+
+		{#if knownList.declined}
+			<Empty scope="block">{knownList.declined}</Empty>
+		{:else if !knownList.loaded}
+			<Problem message="Couldn't load this list." />
+		{:else if knownList.people.length === 0}
+			<Empty scope="block">
+				{lookingFor.trim()
+					? `No one matches "${lookingFor.trim()}".`
+					: 'No one yet. Add people from a file or confirm a face, and the person appears here.'}
+			</Empty>
+		{:else}
+			<p class="quiet small">
+				{knownList.total}
+				{knownList.total === 1 ? 'person' : 'people'}.
+			</p>
+			<!--
+				The name goes to that person's own page. Reading this list is almost always
+				followed by wanting to look at somebody in it, and a name that is only text makes
+				that a search somewhere else.
+			-->
+			<!--
+				A table: the name, then each count in a column of its own under a heading that says
+				what it counts, right-aligned, and a quiet dash where there is none.
+			-->
+			<!-- A page of the list on the pane itself, never a scroll inside the pane's scroll: the
+			     pager below turns the page. The list stands on the pane's edges by its own option. -->
+			<DataRows
+				items={knownList.onPage}
+				key={(person: KnownPerson) => person.id || person.name}
+				label={COPY.lists.people.name}
+				columns={KNOWN_COLUMNS}
+				edges
+			>
+				{#snippet row(person: KnownPerson)}
+					<DataRow compact cells={{ who, faces, starters }} />
+					{#snippet who()}
+						{#if person.id}
+							<a class="who" href="/people/{person.id}">{person.name}</a>
+						{:else}
+							<span class="who pageless">{person.name}</span>
+						{/if}
+						<!-- Created from facial fingerprints: the file or folder, as their
+						     History line names it. -->
+						{#if person.from_fingerprints}
+							<span class="came-from">
+								{COPY.fromFingerprints(person.from_fingerprints)}
+							</span>
+						{/if}
+					{/snippet}
+					{#snippet faces()}{@render tally(person.faces)}{/snippet}
+					{#snippet starters()}{@render tally(person.starters)}{/snippet}
+				{/snippet}
+			</DataRows>
+			{#if knownList.paged}<Pager {...knownList.pager} />{/if}
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet lists()}
 	<SettingGroup id="faces.people" heading={COPY.lists.people.name} help={COPY.lists.people.help}>
-		<div class="stack">
-			<NarrowBox
-				label="Search people Sift can recognize"
-				bind:value={lookingFor}
-				oninput={() => void readKnown()}
-			/>
-
-			{#if knownList.declined}
-				<Empty scope="block">{knownList.declined}</Empty>
-			{:else if !knownList.loaded}
-				<Problem message="Couldn't load this list." />
-			{:else if knownList.people.length === 0}
-				<Empty scope="block">
-					{lookingFor.trim()
-						? `No one matches "${lookingFor.trim()}".`
-						: 'No one yet. Add people from a file or confirm a face, and the person appears here.'}
-				</Empty>
-			{:else}
-				<p class="quiet small">
-					{knownList.total}
-					{knownList.total === 1 ? 'person' : 'people'}.
-				</p>
-				<!--
-					The name goes to that person's own page. Reading this list is almost always
-					followed by wanting to look at somebody in it, and a name that is only text makes
-					that a search somewhere else.
-				-->
-				<!--
-					A table: the name, then each count in a column of its own under a heading that says
-					what it counts, right-aligned, and a quiet dash where there is none.
-				-->
-				<div class="known-box">
-					<Scroller>
-						<!-- The list stands on the pane's edges by its own option, which pulls it out
-						     by a row's padding. The scroller clips at its root, so the room that overhang
-						     needs is given on a box inside it, as the Scroller asks. -->
-						<div class="known-room">
-							<DataRows
-								items={knownList.onPage}
-								key={(person: KnownPerson) => person.id || person.name}
-								label={COPY.lists.people.name}
-								columns={KNOWN_COLUMNS}
-								edges
-							>
-								{#snippet row(person: KnownPerson)}
-									<DataRow compact cells={{ who, faces, starters }} />
-									{#snippet who()}
-										{#if person.id}
-											<a class="who" href="/people/{person.id}">{person.name}</a>
-										{:else}
-											<span class="who pageless">{person.name}</span>
-										{/if}
-										<!-- Created from facial fingerprints: the file or folder, as their
-										     History line names it. -->
-										{#if person.from_fingerprints}
-											<span class="came-from">
-												{COPY.fromFingerprints(person.from_fingerprints)}
-											</span>
-										{/if}
-									{/snippet}
-									{#snippet faces()}{@render tally(person.faces)}{/snippet}
-									{#snippet starters()}{@render tally(person.starters)}{/snippet}
-								{/snippet}
-							</DataRows>
-						</div>
-					</Scroller>
-				</div>
-				{#if knownList.paged}<Pager {...knownList.pager} />{/if}
-				<!--
-					What the Confirmed faces column counts, folded under the numbers it explains.
-				-->
-				<MoreAbout text={COPY.lists.confirmed} />
-			{/if}
-		</div>
+		<!-- What the Confirmed faces column counts, under the group's line rather than the table. -->
+		<MoreAbout text={COPY.lists.confirmed} />
+		<!-- A long list is folded with its count, so the pane opens short. Decided on the first
+		     unfiltered read, so typing in its search box never folds it away. -->
+		{#if foldKnown}
+			<Fold summary={COPY.lists.showAll(foldKnown)}>{@render known()}</Fold>
+		{:else}
+			{@render known()}
+		{/if}
 		<!-- The starter pictures are about who Sift can recognize, so their row closes this
 		     group rather than opening a group of its own with no heading. -->
 		{#if starterPeople !== null}
@@ -651,7 +667,7 @@
 					{#if !imported.recognizing}
 						<!-- Taken in with recognition off: kept, and nothing recognized until it is on. -->
 						<p class="small">
-							{COPY.pack.waitsForSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}>
+							{COPY.pack.waitsForSwitch[0]}<SettingLink section="faces" setting={ENABLED_KEY}>
 								{consentEntry?.label ?? ENABLED_KEY}
 							</SettingLink>{COPY.pack.waitsForSwitch[1]}
 						</p>
@@ -699,7 +715,7 @@
 			<!-- Always one line: who the file carries, or why there is no file to save. -->
 			{#if !enabled}
 				<p class="status">
-					{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="importing" setting={ENABLED_KEY}>
+					{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="faces" setting={ENABLED_KEY}>
 						{consentEntry?.label ?? ENABLED_KEY}
 					</SettingLink>{COPY.pack.exportNeedsSwitch[1]}
 				</p>
@@ -757,8 +773,10 @@
 		{pages}
 	>
 		{#snippet consent()}
-			<!-- The switch itself is under Importing; this says where. -->
-			{#if consentEntry}<SwitchPointer entry={consentEntry} on={enabled} hides={offRows} />{/if}
+			<!-- The switch, the same setting Identify's page draws. -->
+			{#if consentEntry}
+				<FeatureSwitch entry={consentEntry} on={enabled} onchange={turn} hides={offRows} />
+			{/if}
 		{/snippet}
 		{#snippet work()}
 			{#if enabled && feature}
@@ -961,8 +979,6 @@
 		max-block-size: var(--settings-list-cap);
 	}
 
-	/* The room the list's edges option pulls into: a row's padding on each side, so the words
-	   start on the pane's name edge and the hover ground reaches to the scroller's edge, uncut. */
 	/* The names the starters are for, one to a line, as the table's names read. */
 	.starter-names {
 		margin: 0;
@@ -972,10 +988,6 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		font: var(--text-body);
-	}
-
-	.known-room {
-		padding-inline: var(--space-2) var(--space-3);
 	}
 
 	/* Where a person created from facial fingerprints came from, quieter than the name it follows. */

@@ -367,8 +367,13 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/assets/{asset_id}/organize`: Options
 - `POST /api/assets/{asset_id}/rename`: Rename
 - `POST /api/moves/{move_id}/undo`: Undo
+- `POST /api/organize/folders/{folder_id}/change-location`: Change Folder Location
 - `POST /api/organize/rename`: Rename Batch
 - `POST /api/organize/rename/preview`: Preview Batch
+- `GET /api/organize/rules`: Rules
+- `PUT /api/organize/rules`: Put Rule
+- `POST /api/organize/rules/move`: Move Now
+- `DELETE /api/organize/rules/{rule_id}`: Remove Rule
 
 ## Other
 
@@ -546,6 +551,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 
 - `GET /api/sharing`: Grants On Object
 - `PUT /api/sharing`: Share
+- `GET /api/sharing/granted`: Granted
+- `GET /api/sharing/granted/things`: Granted Page
 - `GET /api/sharing/hidden-by`: Vault Sources
 - `GET /api/sharing/reach`: Reach Report
 - `GET /api/sharing/reach/through`: Reach Through Files

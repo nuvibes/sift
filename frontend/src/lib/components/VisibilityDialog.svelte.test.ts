@@ -334,7 +334,7 @@ describe('outside this device', () => {
 			"Don't swap"
 		]);
 		expect(panel()?.querySelector('.section-heading.band h3')?.textContent?.trim()).toBe(
-			'Outside this device'
+			'Outside the computer running Sift'
 		);
 		expect(text()).toContain('No stash-box has filled anything in about it yet.');
 		// Out by something it is filed under: the switch on the file itself is off, and it says why.
@@ -367,13 +367,13 @@ describe('outside this device', () => {
 			})
 		);
 		expect(text()).toContain(
-			"Kept out of swaps too, because Don't enrich keeps everything about it on this device."
+			"Kept out of swaps too, because Don't enrich keeps everything about it on the computer running Sift."
 		);
 	});
 
 	it('draws nothing about outside for a thing neither is ever told about', async () => {
 		await open(report({ outside: null }), { type: 'folder', id: 'f1', label: 'clips' });
 		expect(panel()?.querySelector('[role="switch"]')).toBeNull();
-		expect(text()).not.toContain('Outside this device');
+		expect(text()).not.toContain('Outside the computer running Sift');
 	});
 });

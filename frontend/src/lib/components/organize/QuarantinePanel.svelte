@@ -66,9 +66,9 @@
 	     one under the other. What is left is the one thing that sentence cannot be: a way to change the
 	     rule it quotes. -->
 	<p class="rule">
-		<Button tone="link" onclick={() => openSettings('maintenance', 'quarantine.keep_days')}
-			>Choose how long to keep them</Button
-		>
+		<Button tone="link" onclick={() => openSettings('maintenance', 'quarantine.keep_days')}>
+			Choose how long to keep them
+		</Button>
 	</p>
 
 	{#if refused.loading && !refused.loaded}
@@ -109,7 +109,7 @@
 	bind:open={discardOpen}
 	title="Delete this file?"
 	consequence={discarding
-		? `${discarding.original_name} is deleted from this device. It was never imported, so your library doesn't change. This is the only copy Sift has, and deleting it can't be undone.`
+		? `${discarding.original_name} is deleted from the computer running Sift. It was never imported, so your library doesn't change. This is the only copy Sift has, and deleting it can't be undone.`
 		: ''}
 	confirmLabel="Delete permanently"
 	destructive

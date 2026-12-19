@@ -45,6 +45,8 @@ class StorageCurveView(Wire):
     label: str
     folders: str = ""
     """The library folders on it now; `label` is the storage's own short name."""
+    folder_count: int = 0
+    """How many library folders are on it now, counted rather than read off `folders`."""
     remote: bool
     levels: list[StorageLevelView] = Field(default=[])
     failed: str | None = None
@@ -221,6 +223,9 @@ class SelfTestView(Wire):
     """
     notes: list[str] = Field(default=[])
     """What the last run could not measure, or paused while it measured, in sentences to show."""
+    warnings: list[str] = Field(default=[])
+    """Those of `notes` that say a reading may be wrong because other programs were busy, which
+    stay in view where the rest are folded."""
     card: CardView | None = None
     models: list[ModelView] = Field(default=[])
     held_while_measuring: int = 0

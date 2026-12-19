@@ -97,6 +97,25 @@ version's section, dated, when that version is published.
 - `9a6a3b365` **Theater plays up to four videos.** A saved wall keeps its first four, as a Grid.
 - `40a13d27d` **The top bar stays on one row.** Filter, Sort by and tile size are always there.
 
+**Settings and tasks**
+
+- `pending` **Settings panes are shorter.** Long lists, the Task Queue and rarely used forms start
+  folded, and Performance shows each drive as one row. Tasks and Activity went from 4,457 to 1,956
+  pixels tall.
+- `pending` **Settings moved to where you'd look.** Who can reach Sift is one group on Privacy and
+  Security, guest rules are on User Management, libraries are on General, and a folder's import
+  settings are on Folders. Old links land on the new place.
+- `pending` **Each recognition switch has one home.** Faces, Smart Search and Watermarks turn on
+  or off on their own pane.
+- `pending` **Buttons start with what they do.** Create folder, Show similar and Choose layout
+  replace labels that only named a thing.
+- `pending` **Time left is a range.** It reads "About 2 hours to 4 days", and adds "slower in eco
+  mode" while Sift holds back.
+- `pending` **Tasks count each file once.** Identify used to count a file once for every kind of
+  recognition.
+- `pending` **Every act on a selection puts it away when it works.** If one is refused, your
+  selection stays so you can try again.
+
 ### 🆕 Additions and New Features
 
 **Library and folders**
@@ -172,6 +191,25 @@ version's section, dated, when that version is published.
 
 - `2660ea8de` **Guests can make collections of their own.** Only that guest sees one, filled from the
   files they can see. Admins find them under `Filter > Whose > Guests' collections`.
+
+**Moving files**
+
+- `pending` **Finished files move to their long-term folder by themselves.** Give a folder a rule
+  in `Settings > Folders`, and Sift moves each finished file to the folder you name, on any drive.
+- `pending` **You can move files to another drive.** Sift copies the file, checks the copy, and
+  only then removes the original. An interrupted move finishes or undoes itself at the next start.
+- `pending` **Small files move several at a time when that is faster.** On a slow test share, 200
+  small files moved in 72% less time.
+- `pending` **An archive moves with its pictures.** Each picture keeps its People, tags and Loops.
+- `pending` **Downloads wait for room.** When their drive is nearly full, Sift moves finished
+  files off it first.
+- `pending` **Change location works for any folder.** Its sharing, settings and rules come along.
+
+**Users**
+
+- `pending` **See everything a guest can see.** User Management lists what's shared with a guest
+  by kind, with file counts, and what's restricted for them.
+- `pending` **Guests can add a Collection from Collections.**
 
 ### 🪲 Fixes
 
@@ -280,6 +318,14 @@ version's section, dated, when that version is published.
 - `35de643cf` **Proxies such as Cloudflare are told not to store anything Sift sends.**
 - `9a6a3b365` **The database engine is updated to SQLite 3.54.1.** It fixes a fault in how SQLite
   resets its log.
+
+**Found while finishing 0.2.5**
+
+- `pending` **Change location moves only the folder you chose.** From a library folder's menu, it
+  also took every other library folder in the same parent folder.
+- `pending` **A busy CPU no longer stops a drive from being measured.** A measurement that can't
+  run gives up after 20 seconds instead of 120.
+- `pending` **A task with files waiting for you no longer says Up to date.**
 
 ### 🗑️ Removals
 

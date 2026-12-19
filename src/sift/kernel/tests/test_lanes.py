@@ -594,6 +594,20 @@ def test_a_reader_keeps_its_storages_measured_number_of_files_open() -> None:
         lanes_module.install(None)
 
 
+def test_only_a_number_a_person_set_for_shares_is_said_for_a_share() -> None:
+    assert lanes_module.set_for_share(Path("/nas/x")) is None, "no lanes installed"
+    lanes = StorageLanes()
+    lanes_module.install(lanes)
+    try:
+        asyncio.run(lanes.configure(network_reads_at_once=0, measured={DISK.key: 16, NAS.key: 5}))
+        assert lanes_module.set_for_share(Path("/nas/x")) is None, "measured is not set"
+        asyncio.run(lanes.configure(network_reads_at_once=3))
+        assert lanes_module.set_for_share(Path("/nas/x")) == 3
+        assert lanes_module.set_for_share(Path("/disk/x")) is None, "a disk is not a share"
+    finally:
+        lanes_module.install(None)
+
+
 async def test_a_files_read_goes_after_readers_that_go_first_and_before_the_rest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

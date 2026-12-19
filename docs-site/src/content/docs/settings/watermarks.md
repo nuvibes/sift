@@ -13,7 +13,7 @@ The PP-OCRv4 models read the watermarks on the computer running Sift.
 
 ## On this pane
 
-The first rows, with no heading, hold the switch, how many files are scanned, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
+The first rows, with no heading, hold the switch, how many files are scanned, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws one group:
 
 - **Start over**: delete the watermark results.
 

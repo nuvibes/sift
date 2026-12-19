@@ -588,7 +588,8 @@ class LibraryWatcher:
     async def _scan(self, root_id: str, rel_dir: str, paths: set[str] | None = None) -> None:
         """Enqueue a scan of what changed: the named files, or the folder they sit in."""
         root = await self._library.get_root(root_id)
-        if root is None:
+        if root is None or await self._library.folder_moving_at(root_id, rel_dir):
+            # A folder changing location: its scan comes once the change has finished.
             return
         try:
             folder = (

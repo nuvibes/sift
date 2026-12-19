@@ -1,4 +1,4 @@
-/* The three Recognition switches in one block, for Importing's Identify page. */
+/* Where the three Recognition features stand, on Identify's page, each linked to its own pane. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -152,43 +152,43 @@ async function draw(
 	flushSync();
 }
 
-/** The switches and the boxes, in the order they are drawn: `switch:<key>` or `note:<line>`. */
+/** The rows and the boxes, in the order drawn: `row:<its link>:<On or Off>` or `note:<line>`. */
 function order(): string[] {
-	return [...host.querySelectorAll('[role="switch"], .recognition-note .status')].map((one) =>
-		one.matches('[role="switch"]')
-			? `switch:${one.closest('.row')?.id ?? ''}`
-			: `note:${one.textContent?.trim() ?? ''}`
-	);
+	return [...host.querySelectorAll('.state, .recognition-note .status')].map((one) => {
+		if (!one.matches('.state')) return `note:${one.textContent?.trim() ?? ''}`;
+		const link = one.parentElement?.querySelector('a')?.getAttribute('href') ?? '';
+		return `row:${link}:${one.textContent?.trim() ?? ''}`;
+	});
 }
 
-it('draws the three switches, each with where it stands in the box under it', async () => {
+it('says whether each feature is on, links to its own pane, and says where it stands', async () => {
 	await draw(
 		{ faces: true, watermarks: true },
 		{ faces: { never_scanned: 12 }, watermarks: { read_files: 4, marks_found: 1 } }
 	);
 
 	expect(order()).toEqual([
-		'switch:faces.enabled',
+		'row:/settings/faces#faces.enabled:On',
 		'note:Ready. Running on the CPU. 12 files not scanned for faces yet.',
-		'switch:semantic.enabled',
+		'row:/settings/semantic#semantic.enabled:Off',
 		'note:Turned off.',
-		'switch:watermarks.enabled',
+		'row:/settings/watermarks#watermarks.enabled:On',
 		'note:Ready. Running on the CPU. 4 files scanned, 1 with a watermark. Every file is scanned.'
 	]);
 	expect(host.textContent).toContain('Recognition');
 });
 
-it('turning a switch on writes that switch and nothing else, then reads where it stands', async () => {
+it("draws no switch: each is turned on or off on its feature's own pane", async () => {
 	await draw({});
-	mocks.faceSettings.mockClear();
 
-	host.querySelector<HTMLElement>('[id="faces.enabled"] [role="switch"]')?.click();
-	await vi.waitFor(() => expect(mocks.saveSettings).toHaveBeenCalled(), { interval: 1 });
-
-	// The switch alone: its task's When is not written, so one somebody chose is never moved.
-	expect(mocks.saveSettings).toHaveBeenCalledTimes(1);
-	expect(mocks.saveSettings).toHaveBeenCalledWith({ 'faces.enabled': true });
-	await vi.waitFor(() => expect(mocks.faceSettings).toHaveBeenCalledTimes(1), { interval: 1 });
+	expect(host.querySelector('[role="switch"]')).toBeNull();
+	expect(host.querySelector('[id="faces.enabled"]')).toBeNull();
+	expect([...host.querySelectorAll('a')].map((one) => one.textContent?.trim())).toEqual([
+		'Open Faces settings',
+		'Open Smart Search settings',
+		'Open Watermarks settings'
+	]);
+	expect(mocks.saveSettings).not.toHaveBeenCalled();
 });
 
 it('says where to download the models, with the way to that row on its own section', async () => {
@@ -203,9 +203,9 @@ it('says where to download the models, with the way to that row on its own secti
 	expect(link?.textContent).toBe('Smart Search');
 });
 
-it('offers no Smart Search switch on a device that cannot hold the index, only why', async () => {
+it('offers no Smart Search row on a device that cannot hold the index, only why', async () => {
 	await draw({}, { semantic: { supported: false, problem: 'This copy cannot load the add-on.' } });
 
-	expect(host.querySelector('[id="semantic.enabled"]')).toBeNull();
+	expect(host.querySelector('a[href="/settings/semantic#semantic.enabled"]')).toBeNull();
 	expect(host.textContent).toContain('This copy cannot load the add-on.');
 });

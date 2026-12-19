@@ -44,7 +44,9 @@ def made_with(what: str) -> None:
         found.add(what)
 
 
-#: The words' steps (`frontend/src/lib/shell/when.ts`): up to how long, rounded out to how much.
+#: The window's steps: up to how long, rounded out to how much. The screen says the middle of this
+#: window as one figure, "about 12 hours" (`sayWindow`, `frontend/src/lib/shell/when.ts`), a span
+#: only where the window is narrow: the window is what that "about" covers, and is what is scored.
 _STEPS = ((3600.0, 300), (21600.0, 3600), (172800.0, 10800), (math.inf, 86400))
 #: A high end under this is said as under a minute.
 UNDER_A_MINUTE = 60.0
@@ -316,7 +318,7 @@ def measured(work_seconds: float, rate: float | None, workers: int) -> tuple[int
 
 
 def window_of(quick: float, slow: float) -> tuple[int, int]:
-    """The window the words stand for, rounded out as the screen rounds them."""
+    """The window the words stand for: what the "about" of the figure in its middle covers."""
     if slow < UNDER_A_MINUTE:
         return 0, 60
     if slow <= 300:

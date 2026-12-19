@@ -29,13 +29,14 @@ from sift.kernel.access import (
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_entity import history_of_site
+from sift.kernel.covers import CoveredEvent, history_covered
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam
 from sift.kernel.serving import face_version
 from sift.kernel.text import clean_token_text
-from sift.kernel.wire import FacetCounts, FacetValue, HistoryEvent, history_event
+from sift.kernel.wire import FacetCounts, FacetValue
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
 from sift.slices.people.models import (
@@ -257,7 +258,7 @@ async def history_of_a_site(
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[HistoryEvent]:
+) -> list[CoveredEvent]:
     """What happened to this site, oldest first."""
     if await access.visible_site(viewer, site_id) is None:
         raise _missing()
@@ -267,12 +268,10 @@ async def history_of_a_site(
     # than none. Asked of the REVERSERS rather than of the queues: a decision written by a queue
     # that has since been retired is still one somebody can take back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    return [
-        history_event(event)
-        for event in await history_of_site(
-            database, viewer, site_id, limit=limit, final_queues=final, bench=workbench
-        )
-    ]
+    events = await history_of_site(
+        database, viewer, site_id, limit=limit, final_queues=final, bench=workbench
+    )
+    return await history_covered(access, viewer, events)
 
 
 @router.post("/sites", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)])

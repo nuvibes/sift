@@ -38,6 +38,7 @@ from sift.slices.library_roots.router import (
     _created_at,
     _reachable,
 )
+from sift.slices.library_roots.service import FOLDER_STILL_MOVING
 from sift.slices.library_roots.tests.conftest import POSIX_ONLY, VIDEO_SECONDS, draw
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.library import write_rows
@@ -252,6 +253,30 @@ def test_removing_a_root_deletes_no_files(client: TestClient, library: Path) -> 
 
     assert client.get(ROOTS).json()["roots"] == []
     assert kept.read_bytes() == b"the user's file", "Sift forgets a library; it does not delete one"
+
+
+def test_a_root_a_folder_is_still_leaving_is_not_removed(client: TestClient, library: Path) -> None:
+    """Removing it mid-change would strand the files on their way: refused with why, and kept."""
+    sign_in(client, "admin")
+    root = add_root(client, library)
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    write_rows(
+        db_path,
+        [
+            (
+                "INSERT INTO folder_transfers (id, folder_id, from_root_id, from_rel_path,"
+                " to_root_id, to_abs_path, step, started_at, updated_at)"
+                " VALUES ('t', 'f', ?, 'a', 'elsewhere', 'elsewhere', 'copying', 0, 0)",
+                (root["id"],),
+            )
+        ],
+    )
+
+    answer = client.delete(f"{ROOTS}/{root['id']}")
+
+    assert answer.status_code == 409
+    assert answer.json()["detail"] == FOLDER_STILL_MOVING
+    assert [one["id"] for one in client.get(ROOTS).json()["roots"]] == [root["id"]]
 
 
 def test_removing_a_root_that_is_not_there_is_a_404(client: TestClient) -> None:
@@ -1544,7 +1569,7 @@ def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
     sign_in(client, "admin")
     root = add_root(client, library)
 
-    def refuse(_candidate: Path) -> None:
+    def refuse(_candidate: Path, **options: str) -> None:
         raise NotWritable(
             "This folder is read-only, so nothing can change anything in it \u2014 not Sift, and "
             "not any other program."
@@ -1741,6 +1766,33 @@ def test_library_folders_change_location_together_after_a_check(
     assert paths == {films["id"]: str(new / "Films"), clips["id"]: str(new / "Clips")}
     last = client.get(f"{ROOTS}/change-location/last").json()
     assert (last["from_start"], last["to_start"]) == (str(old), str(new))
+
+
+def test_a_change_of_location_for_one_folder_leaves_its_sibling_where_it_is(
+    idle_client: TestClient, tmp_path: Path
+) -> None:
+    """Both folders sit under the old start; a check asked about one checks that one, and of a
+    check about both only the one asked for moves."""
+    client = idle_client
+    sign_in(client, "admin")
+    old, new = tmp_path / "old", tmp_path / "new"
+    for start in (old, new):
+        (start / "Films").mkdir(parents=True)
+        (start / "Clips").mkdir(parents=True)
+    films = add_root(client, old / "Films")
+    clips = add_root(client, old / "Clips")
+
+    one = _checked_change(client, old, new, [str(films["id"])])
+    checked = client.get(f"{ROOTS}/change-location/check/{one}").json()["folders"]
+    assert [folder["root_id"] for folder in checked] == [films["id"]]
+
+    check_id = _checked_change(client, old, new, [str(films["id"]), str(clips["id"])])
+    changed = client.post(
+        f"{ROOTS}/change-location", json={"check_id": check_id, "root_ids": [films["id"]]}
+    )
+    assert changed.status_code == 200, changed.text
+    paths = {root["id"]: root["path"] for root in client.get(ROOTS).json()["roots"]}
+    assert paths == {films["id"]: str(new / "Films"), clips["id"]: str(old / "Clips")}
 
 
 def test_a_change_of_location_from_an_unknown_check_is_refused(idle_client: TestClient) -> None:

@@ -28,6 +28,6 @@ swap:
   '\b[Ww]ill not\b': 'won''t'
   '\b[Ww]ould not\b': 'wouldn''t'
   '\bthe [A-Z][\w -]{0,40}? (?:row|page|section|tab|group) (?:under|on|in) (?:the )?[A-Z]': 'the breadcrumb, Settings > Watermarks'
-  '\bunder [A-Z][\w-]*''s [A-Z][\w ]{0,40}? (?:row|page|section|tab|group)\b': 'the breadcrumb, Settings > Importing > Folders'
+  '\bunder [A-Z][\w-]*''s [A-Z][\w ]{0,40}? (?:row|page|section|tab|group)\b': 'the breadcrumb, Settings > Tasks and Activity'
   '\bunder [A-Z][\w-]*(?: [A-Z][\w-]*)? in Settings\b': 'the breadcrumb, Settings > Folders'
   '\bus\b': 'Sift'

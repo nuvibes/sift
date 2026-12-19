@@ -84,7 +84,7 @@
 
 	{#if overflows}
 		<Button tone="quiet" size="small" class="see" onclick={() => (open = !open)}>
-			{open ? 'See fewer' : 'See all'}
+			{open ? 'Show fewer' : 'Show all'}
 		</Button>
 	{/if}
 </div>

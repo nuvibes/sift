@@ -1,11 +1,11 @@
-/* The row on a recognition feature's pane that says whether its switch is on and where it is. */
+/* The switch first on a recognition feature's pane: the same setting Identify's page draws. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { toasts } from '$lib/shell/toasts.svelte';
 import { hiddenWhile, revealSetting } from './settings-anchor.svelte';
-import SwitchPointer, { COPY } from './SwitchPointer.svelte';
+import FeatureSwitch, { COPY } from './FeatureSwitch.svelte';
 
 const SWITCH = { key: 'faces.enabled', value: false, default: false, label: 'Recognize faces' };
 const HIDES = { 'faces.threshold': 'How sure a match must be' };
@@ -30,19 +30,26 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function draw(on: boolean): void {
-	drawn = mount(SwitchPointer, {
+function draw(on: boolean, onchange: (on: boolean) => void = () => undefined): void {
+	drawn = mount(FeatureSwitch, {
 		target: host,
-		props: { entry: SWITCH, on, hides: HIDES }
+		props: { entry: SWITCH, on, onchange, hides: HIDES }
 	}) as Record<string, unknown>;
 	flushSync();
 }
 
-it('says whether the switch is on, under its own name and address', () => {
-	draw(false);
+it('is the switch itself, under its own name and address, and saves through the pane', () => {
+	const saved: boolean[] = [];
+	draw(false, (on) => saved.push(on));
 	const row = host.querySelector('[id="faces.enabled"]');
 	expect(row?.textContent).toContain('Recognize faces');
-	expect(row?.textContent).toContain(COPY.off);
+	const control = row?.querySelector<HTMLButtonElement>('[role="switch"]');
+	expect(control?.getAttribute('aria-checked')).toBe('false');
+	control?.click();
+	flushSync();
+	expect(saved).toEqual([true]);
+	// No way off the pane: the switch is here, not a link to another page.
+	expect(row?.querySelector('a')).toBeNull();
 });
 
 it('answers a link to a row the switch hides by ringing the switch and saying why', async () => {

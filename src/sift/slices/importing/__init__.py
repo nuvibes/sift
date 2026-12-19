@@ -19,6 +19,7 @@ from sift.slices.importing.jobs import (
 )
 from sift.slices.importing.products import (
     PRODUCTS,
+    FinishedFiles,
     Machine,
     OnePass,
     Product,
@@ -26,10 +27,11 @@ from sift.slices.importing.products import (
     Reading,
     files_lacking,
     lacking_by_kind,
+    unfinished_among,
 )
 from sift.slices.importing.router import JOBS_AT_ONCE, files_router, router, start_runs
 from sift.slices.importing.service import SERVICE, ImportPolicy
-from sift.slices.importing.store import ROOT_PREFS, RootPreferences
+from sift.slices.importing.store import ROOT_PREFS, RootPreferences, copy_answers
 
 SECTION = "Importing"
 
@@ -97,6 +99,7 @@ __all__ = [
     "SCAN_KEY",
     "SECTION",
     "SERVICE",
+    "FinishedFiles",
     "ImportPolicy",
     "Machine",
     "OnePass",
@@ -104,6 +107,7 @@ __all__ = [
     "ProductRegistry",
     "Reading",
     "RootPreferences",
+    "copy_answers",
     "files_lacking",
     "files_router",
     "lacking_by_kind",
@@ -112,4 +116,5 @@ __all__ = [
     "schema",
     "start_runs",
     "tuning",
+    "unfinished_among",
 ]

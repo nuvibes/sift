@@ -104,6 +104,13 @@ it('folds the table under a count of Sites, as the one fold shape', async () => 
 	const fold = document.querySelector('details.fold');
 	expect(fold?.querySelector('summary')?.textContent).toBe(`Show all ${SITES.length} Sites`);
 	expect(document.querySelector('details.matrix')).toBeNull();
+	// What the badges mean is read with the rows, so it is folded with them, above the list.
+	const legend = document.querySelector('.answer-key');
+	expect(legend?.closest('details')).toBe(fold);
+	expect(
+		legend!.compareDocumentPosition(fold!.querySelector('table, .site-cards')!) &
+			Node.DOCUMENT_POSITION_FOLLOWING
+	).toBeTruthy();
 });
 
 /* On a phone the table would scroll sideways inside the pane (650 pixels wide at 393), so each

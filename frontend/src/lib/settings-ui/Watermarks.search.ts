@@ -49,7 +49,7 @@ export const COPY = {
 		againPress: 'Download',
 		againHelp: 'Download the models again only if a file is damaged.',
 		couldNotStart:
-			"Couldn't start the download. Check that this device is connected to the internet."
+			"Couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	forget: {
 		help: 'Delete the watermark results, so the next scan checks every file again.',

@@ -164,7 +164,7 @@ async def test_a_connection_that_fails_offers_the_file_by_hand(probe: WeightStor
     assert str(failed.value) == (
         "The reader model couldn't be downloaded: "
         + fetch.REFUSED.format(host="models.example.test")
-        + " Or copy the file to this device yourself. "
+        + " Or copy the file to the computer running Sift yourself. "
         + f"ClientConnectorError: {refused}"
     )
     assert not isinstance(failed.value, JobFailedPermanently), "a refused connection is retried"
@@ -185,5 +185,5 @@ async def test_a_refused_certificate_fails_its_task_without_a_retry(probe: Weigh
     assert str(failed.value).startswith(
         "The reader model couldn't be downloaded: a secure connection to models.example.test"
         " couldn't be made, because its certificate was issued by an authority Sift doesn't trust."
-        " Or copy the file to this device yourself. ClientConnectorCertificateError: "
+        " Or copy the file to the computer running Sift yourself. ClientConnectorCertificateError: "
     )

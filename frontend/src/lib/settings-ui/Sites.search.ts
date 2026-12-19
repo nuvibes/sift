@@ -60,7 +60,7 @@ export const COPY = {
 		nameHelp: 'A name for this tunnel.',
 		configLabel: 'Configuration',
 		configHelp:
-			'Filled in by the file you chose, or paste what is inside one. It is encrypted and never shown again.',
+			"Filled in by the file you chose, or paste what is inside one. It's encrypted and never shown again.",
 		lockedFirst:
 			'Unlock your saved cookies and tunnels at the top of this page first. Tunnel settings are encrypted with your password, and Sift needs it again after a restart.',
 		importButton: 'Import tunnel',
@@ -90,21 +90,6 @@ export const COPY = {
 		using: (tunnel: string) => `Using ${tunnel}`,
 		down: (tunnel: string) => `${tunnel} isn't connected`,
 		connectionFor: (site: string) => `Connection for ${site}`
-	},
-	/* The tunnel this Sift dials through when it joins a swap. */
-	swapTunnels: {
-		name: 'Swap tunnels',
-		help: 'The tunnel you join a swap through.',
-		lede: 'A swap always goes through one of your tunnels, never your own connection. To host one, the tunnel must be made on a P2P VPN server with port forwarding on.',
-		join: {
-			name: 'Tunnel for joining a swap',
-			help: 'Choose the tunnel your side of a swap goes through when you join one.',
-			chosen: (tunnel: string) => `Joins through ${tunnel}.`,
-			unchosen: 'Not chosen yet. You choose it on the swap screen when you join a swap.',
-			gone: 'The tunnel it used has been deleted. Choose another on the swap screen.',
-			open: 'Open',
-			openLabel: 'Open the swap screen'
-		}
 	}
 } as const;
 
@@ -130,20 +115,6 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'sites',
 		help: COPY.routing.help,
 		keywords: 'routing tunnel per site default connection vpn way out connect through'
-	},
-	{
-		name: COPY.swapTunnels.name,
-		key: 'sites.swap_tunnels',
-		section: 'sites',
-		help: COPY.swapTunnels.help,
-		keywords: 'swap host join tunnel vpn port forwarding p2p exchange another sift guest'
-	},
-	{
-		name: COPY.swapTunnels.join.name,
-		key: 'sites.swap_join',
-		section: 'sites',
-		help: COPY.swapTunnels.join.help,
-		keywords: 'swap join guest tunnel dial connect through vpn'
 	},
 	{
 		name: COPY.unlock.name,

@@ -259,7 +259,7 @@
 	consequence={(copies?.length ?? 0) > 1
 		? 'This file is stored in more than one place. The new file is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
 		: 'A new file is saved in the same location. Nothing you already have is changed or replaced.'}
-	confirmLabel={starting ? 'Saving' : 'Save a copy'}
+	confirmLabel={starting ? 'Saving\u2026' : 'Save a copy'}
 	confirmDisabled={!ready}
 	destructive={false}
 	onconfirm={() => void confirm()}

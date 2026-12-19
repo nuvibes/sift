@@ -119,7 +119,7 @@ async def works(settings: Settings, device_id: int | None) -> str | None:
     if not await asyncio.to_thread(installed, settings):
         return "The GPU runtime isn't installed."
     if device_id is None:
-        return "Sift can't see an AMD GPU of its own on this device."
+        return "Sift can't see an AMD GPU of its own on the computer running Sift."
     argv = [
         sys.executable,
         "-I",

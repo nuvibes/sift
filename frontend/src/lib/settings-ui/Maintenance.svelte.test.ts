@@ -122,17 +122,17 @@ describe('the groups on Maintenance', () => {
 		]);
 	});
 
-	it('opens with the acts that delete nothing, and gives every later group a heading', async () => {
+	it('opens with the acts that delete nothing, and gives every group a heading', async () => {
 		const drawnGroups = await groups();
 		expect(drawnGroups[0]).toEqual({
-			heading: null,
+			heading: 'Database, thumbnails and previews',
 			rows: [
 				'Optimize the database',
 				'Generate all thumbnails again',
 				'Generate all hover previews again'
 			]
 		});
-		expect(drawnGroups.slice(1).map((group) => group.heading)).not.toContain(null);
+		expect(drawnGroups.map((group) => group.heading)).not.toContain(null);
 	});
 });
 
@@ -245,7 +245,11 @@ describe('a row whose entries were in library folders', () => {
 	it('says how many were in each, on the row and before the delete', async () => {
 		ran.extra = [gone];
 		await groups();
-		expect(row()?.querySelector('.foot')?.textContent).toContain('69,768 in Pictures, 2 in Videos');
+		// Which folders the count is in is folded under the row; the count stays beside Delete.
+		expect(row()?.querySelector('.foot details')?.textContent).toContain(
+			'69,768 in Pictures, 2 in Videos'
+		);
+		expect(row()?.querySelector('.foot details')?.hasAttribute('open')).toBe(false);
 		row()?.querySelector<HTMLButtonElement>('button')?.click();
 		flushSync();
 		await vi.waitFor(() =>
@@ -293,7 +297,7 @@ describe('a row whose entries were in library folders', () => {
 		};
 		await groups();
 		expect(row()?.querySelector('[role="progressbar"]')).toBeNull();
-		expect(row()?.querySelector('.foot')?.textContent).toContain(
+		expect(row()?.querySelector('.foot details')?.textContent).toContain(
 			'Deleted 69,768 entries. Kept 2: their folder did not answer.'
 		);
 	});

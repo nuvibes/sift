@@ -145,6 +145,8 @@ class Verdict(StrEnum):
     UNCHANGED = "unchanged"
     #: A copy marked missing whose bytes are back, the size and age they were: marked present.
     RETURNED = "returned"
+    #: One end of a move between disks in progress: neither a new file nor a missing one.
+    MOVING = "moving"
     READ = "read"
 
     @property
@@ -168,6 +170,9 @@ async def _decide(
     about to read. `moves` is for a plan: the file is looked up where the rows record it now.
     `whole` is `archives_taken_whole` of the root, read once by the caller."""
     recorded_at = moves.before(rel_path)
+    # Asked first: once the move ends, the rows answer for the path it left the file at.
+    if await context.content.moving_at(root_id, recorded_at):
+        return Verdict.MOVING
     if is_archive(item.path):
         kept = await _kept_inside(context, item, root_id=root_id, rel_path=recorded_at, whole=whole)
         return Verdict.ARCHIVE if kept is None else Verdict.ARCHIVE_UNCHANGED
@@ -342,8 +347,9 @@ async def _archive_in_hand(root_id: str, rel_path: str) -> AsyncIterator[None]:
 async def _left_as_recorded(
     context: JobContext, verdict: Verdict, *, root_id: str, rel_path: str
 ) -> None:
-    """A file the rows already answer for: refused before, unchanged, or back where it was."""
-    if verdict is Verdict.REFUSED:
+    """A file the rows already answer for: refused before, unchanged, back where it was, or one
+    end of a move that will answer for itself."""
+    if verdict in (Verdict.REFUSED, Verdict.MOVING):
         # Refused before, and unchanged since: not said again. Still CLAIMED, so the sweep does not
         # decide the file has gone because this pass declined to look at it again.
         return

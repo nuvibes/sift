@@ -32,7 +32,6 @@ from sift.kernel.db import (
     Row,
     after_boot,
     after_commit,
-    in_clause,
     point_read,
     register_schema_invariant,
 )
@@ -207,7 +206,11 @@ def check_not_reserved(candidate: Path, settings: Settings) -> None:
             )
 
 
-def check_folder_writable(candidate: Path) -> None:
+#: What a refusal to write costs a library folder, said after "so"; a download folder says its own.
+LIBRARY_COST = "it can't delete or organize anything in it"
+
+
+def check_folder_writable(candidate: Path, *, so: str = LIBRARY_COST) -> None:
     """Refuse, in a sentence, a folder the filesystem will not let Sift write in now; blocking.
 
     A folder that is not there and a drive that does not answer are told apart from a read-only
@@ -222,8 +225,8 @@ def check_folder_writable(candidate: Path) -> None:
     if not is_writable(candidate):
         _refuse_absent(writability(candidate))
         raise NotWritable(
-            "Sift isn't allowed to write in this folder, so it can't delete or organize "
-            "anything in it. Check who owns the folder and that Sift may write to it."
+            f"Sift isn't allowed to write in this folder, so {so}. Check who owns the folder "
+            "and that Sift may write to it."
         )
 
 
@@ -674,6 +677,18 @@ class LibraryStore:
             log.exception("library.grants_release_failed", root_id=root_id)
         return True
 
+    async def folder_moving_at(self, root_id: str, rel_dir: str) -> bool:
+        """Whether this folder is part of a folder changing location (`transfers`)."""
+        from sift.kernel.content.transfers import folder_moving_at
+
+        return await folder_moving_at(self._db, root_id, rel_dir)
+
+    async def folder_moving(self, root_id: str) -> bool:
+        """Whether a folder is leaving this library folder, or this one is still arriving."""
+        from sift.kernel.content.transfers import folder_moving
+
+        return await folder_moving(self._db, root_id)
+
     async def folder_ids_in_root(self, root_id: str) -> list[str]:
         """Every folder id under a root, as grants naming them do not cascade."""
         rows = await self._db.fetch_all(_FOLDER_IDS_IN_ROOT, (root_id,))
@@ -959,39 +974,6 @@ async def _relink_owed(database: Database) -> None:
         return
     if linked:
         log.info("library.files_relinked", locations=linked)
-
-
-# Names for the jobs dashboard, beside the tables, as only the kernel writes SQL against them.
-
-_ASSET_NAMES = """
-SELECT a.id,
-       COALESCE(
-         (SELECT l.filename FROM asset_locations l
-           WHERE l.asset_id = a.id AND l.status = 'present'
-           ORDER BY l.first_seen_at LIMIT 1),
-         a.original_filename
-       )
-  FROM assets a
- WHERE a.id IN (?*)
-"""
-
-_ROOT_NAMES = "SELECT id, name FROM library_roots WHERE id IN (?*)"
-
-
-async def names_for_assets(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:
-    """The filename each asset is known by, for the ids that still exist."""
-    if not asset_ids:
-        return {}
-    query, params = in_clause(_ASSET_NAMES, list(asset_ids))
-    return {str(row[0]): str(row[1]) for row in await database.fetch_all(query, params) if row[1]}
-
-
-async def names_for_roots(database: Database, root_ids: Sequence[str]) -> dict[str, str]:
-    """What each library folder is called. Same shape, and the same reason, as the assets above."""
-    if not root_ids:
-        return {}
-    query, params = in_clause(_ROOT_NAMES, list(root_ids))
-    return {str(row[0]): str(row[1]) for row in await database.fetch_all(query, params) if row[1]}
 
 
 register_schema_invariant("library_files_in_their_folders", keep_files_in_their_folders)

@@ -89,6 +89,11 @@ _SAYS = (*_ANNOUNCES, *_WRAPPERS)
 #: screen draws it, which is the question that has no other way of being asked. A screen left stale
 #: is never an entry: the write announces, or its caller does, and the reason names which.
 SILENT: dict[str, str] = {
+    "kernel.content.transfers.begin": "a move between disks written down before its first byte; no screen draws it, and the move's repoint announces",
+    "kernel.content.transfers.verified": "a step of a move between disks; no screen draws it, and the move's repoint announces",
+    "kernel.content.transfers.placed": "a step of a move between disks; no screen draws it, and the move's repoint announces",
+    "kernel.content.transfers.finish": "a move between disks settled; no screen draws it, and the move's repoint announces",
+    "kernel.content.transfers.made_target": "a step of a folder's Change location, read only to take it back; no screen draws it, and the registration announces",
     "kernel.content.relocation.write_times": "the file times read at a library's new place, kept so a scan sees no change; no screen draws them",
     "library_roots.relocation_owed.write_down": "the times a change of location still owes, read by the next scan only; the change itself announces",
     "kernel.ml.tuned.keep": "how many pictures a model takes together, measured by the benchmark; the run announces when it ends",

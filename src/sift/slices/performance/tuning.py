@@ -32,6 +32,7 @@ from sift.kernel.ml.runtime import AUTO, DeviceUnavailable, Loaded, OutOfMemory
 from sift.kernel.ml.weights import Weight, WeightError
 from sift.slices.performance.choosing import (
     BUSY,
+    DISTURBED,
     NONE_FIT,
     OUT_OF_TIME,
     Choice,
@@ -764,9 +765,8 @@ async def tune_all(
     found: dict[str, Tuning] = {}
     planned = steps(passes, hardware, available, skip_measured=skip_measured)
     for at, step in enumerate(planned):
-        one, card = step.one, step.card
-        if step.one.runner_on is None:
-            continue
+        one, card, runner_on = step.one, step.card, step.one.runner_on
+        assert runner_on is not None  # noqa: S101 (`steps` keeps only passes with a runner)
         room = QUIET_WAIT_SECONDS if until is None else (until - clock()) / (len(planned) - at)
         if until is not None:
             measuring = {**measuring, "size_seconds": room, "device_seconds": room}
@@ -776,7 +776,7 @@ async def tune_all(
             if until is None:
                 said = f"{left}: the device was busy; measured when it is quiet."
             else:
-                why = "other programs were busy" if room > 0 else "its time ran out"
+                why = DISTURBED if room > 0 else "its time ran out"
                 said = f"{left}: not measured, {why}."
             found.setdefault(one.name, Tuning(name=one.name, card=card))
             found[one.name] = replace(found[one.name], said=(*found[one.name].said, said))
@@ -787,7 +787,7 @@ async def tune_all(
                 database,
                 hardware,
                 card=card,
-                runner_on=step.one.runner_on,
+                runner_on=runner_on,
                 words=one.words,
                 busy=busy,
                 side_by_side=side_by_side,

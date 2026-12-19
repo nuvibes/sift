@@ -13,16 +13,15 @@ Use Performance to benchmark the computer running Sift, download GPU support and
 
 The pane draws these groups, in this order:
 
-- **Device running Sift**: its CPU, threads, memory, GPU, driver and video encoders, and what face recognition, Smart Search and converting video run on. **Copy this device's details** copies them.
-- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download the GPU runtime** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
-- **Benchmarking this device**: **Benchmark this device** measures what the computer running Sift can do and suggests how many things Sift does at the same time.
-- <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
 - **Is Sift keeping up?**: whether Sift has stopped responding since it started, with the readings behind the answer. **For a bug report** holds the tables to copy into a report.
-- <a id="performance.gpu-remove"></a>**GPU support**: **Delete GPU support** sends face recognition, Smart Search and watermark reading back to the CPU and frees the disk space.
-
-## Rows the pane draws by hand
-
-- **Concurrency**: **Edit** opens how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use.
+- **Background work**: the **Concurrency** row. Its **Edit** sets how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use.
+- **Benchmarking the computer running Sift**: **Benchmark the computer running Sift** measures what it can do. Under it are the numbers it suggests changing, with a press that applies them. One line counts the settings that already match, and one counts the readings taken while other programs were busy.
+- **What the benchmark measured**: what each step found, the settings that already match and the readings that may be off, folded until you open it.
+- **Your drives and shares**: one row for each drive and network share your library is on. Each row shows its top speed and how many library folders are on it. **Details** shows each step of the reading.
+- <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. **Turn signing off** is at the end of its row. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
+- **The PC running Sift**: its CPU, memory and GPU. Its threads, driver, video encoders and what face recognition, Smart Search and converting video run on are under **More about this**. **Copy these details** copies them.
+- <a id="performance.graphics_card"></a>**GPU**: whether Sift can use an NVIDIA GPU. **Download the GPU runtime** downloads GPU support, and **Test the GPU** checks that a real model runs on it.
+- <a id="performance.gpu-remove"></a>**GPU support**: last on the pane. **Delete GPU support** sends face recognition, Smart Search and watermark reading back to the CPU and frees the disk space.
 
 The rows below under **Every setting** are on the pane itself and on the Concurrency page behind **Edit**.
 
@@ -98,9 +97,9 @@ A share slows down when too many files are read together. Automatic reads each s
 
 ### Use less system resources while you're working
 
-Give background tasks only a share of this device while you type, move the mouse or watch in Sift.
+Give background tasks less of the computer running Sift while you type, move the mouse or watch in Sift.
 
-Sift is then in eco mode, so this device stays quick. Sift checks every few seconds. After a minute with no keyboard, mouse or video playing in Sift, it goes back to its usual number of tasks. Reading the keyboard and mouse works only on Windows.
+Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. After a minute with no keyboard, mouse or video playing in Sift, it goes back to its usual number of tasks. Reading the keyboard and mouse works only on Windows.
 
 - **Path**: [Settings > Performance > Use less system resources while you're working](/settings/performance#performance.step_back_while_used)
 - **Default**: On
@@ -110,7 +109,7 @@ Sift is then in eco mode, so this device stays quick. Sift checks every few seco
 
 ### Use less system resources while other programs are busy
 
-Give background tasks only a share of this device while other programs keep it busy.
+Give background tasks only a share of the computer running Sift while other programs keep it busy.
 
 Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU are with other programs, not counting its own work. Once they have been quiet for a minute, it goes back to its usual number of tasks. This works only on Windows.
 
@@ -122,7 +121,7 @@ Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU
 
 ### System resource usage in eco mode
 
-Choose how much of this device background tasks use in eco mode.
+Choose how much of the computer running Sift background tasks use in eco mode.
 
 Sift is in eco mode while you're working, a video is playing or other programs are busy, as the two settings above choose. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of it.
 
@@ -147,26 +146,26 @@ Not now turns this off. The button stays here under Models.
 
 ### How much recognition uses
 
-Choose how much of this device face recognition uses.
+Choose how much of the computer running Sift face recognition uses.
 
 When recognition runs is set under Tasks.
 
 - **Path**: [Settings > Performance > How much recognition uses](/settings/performance#faces.machine_budget)
 - **Default**: Share
 - **Choices**: Share, Fixed number
-- **Share**: Uses the share of this device you set below
+- **Share**: Uses the share you set below
 - **Fixed number**: Checks as many files at the same time as you choose
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="faces.core_share"></a>
 
-### Share of this device to use
+### Share of the PC running Sift to use
 
 Using all of it slows other apps.
 
 In eco mode, this is a share of what Sift uses then. You set that in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
 
-- **Path**: [Settings > Performance > Share of this device to use](/settings/performance#faces.core_share)
+- **Path**: [Settings > Performance > Share of the PC running Sift to use](/settings/performance#faces.core_share)
 - **Default**: 50 %
 - **Range**: 10 to 100 %
 - **Who sets it**: an admin, for everyone on this Sift
@@ -177,7 +176,7 @@ In eco mode, this is a share of what Sift uses then. You set that in [Settings >
 
 Choose how many files recognition checks at the same time when it uses a Fixed number.
 
-This number holds whatever else this device is doing. Choose a number only if you have measured this device and want a different one from Sift's.
+This number holds whatever else the computer running Sift is doing. Choose a number only if you have measured it and want a different one from Sift's.
 
 - **Path**: [Settings > Performance > Files searched at the same time](/settings/performance#faces.thread_count)
 - **Default**: Automatic

@@ -1,8 +1,7 @@
 # Second person, active: say who does it. A sentence about what the reader is shown ("you're
 # prompted to select an image file") is right in the passive, which is why this warns instead of
-# failing. Three passives have no doer worth naming and are left alone: "licensed under" (a
-# license's own words), a passive whose subject is nobody ("Nothing is sent", "No one is told"),
-# and one that says where nothing happens ("is stored nowhere").
+# failing. Two passives have no doer worth naming and are left alone: "licensed under" (a
+# license's own words) and a passive whose subject is nobody ("Nothing is sent", "No one is told").
 extends: existence
 message: "'%s' may be passive: say who does it (Sift does it, or you do)."
 level: warning
@@ -12,4 +11,3 @@ raw:
   - '\b(?:am|are|were|being|is|been|was|be|isn''t|aren''t|wasn''t|weren''t)\s+'
   - '(?!licensed\b)'
   - '(?:\w+ed|built|chosen|done|drawn|found|given|gone|hidden|kept|known|left|made|put|run|seen|sent|shown|taken|written)\b'
-  - '(?!\s+(?:anywhere|nowhere)\b)'

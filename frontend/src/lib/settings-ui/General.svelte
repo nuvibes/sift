@@ -21,10 +21,9 @@
 	import ActionRow from './ActionRow.svelte';
 	import ClosingTheWindow from './ClosingTheWindow.svelte';
 	import LinksOpenIn from './LinksOpenIn.svelte';
-	import NetworkSharing from './NetworkSharing.svelte';
-	import ServerFirewall from './ServerFirewall.svelte';
-	import ServerSharing from './ServerSharing.svelte';
+	import DatabaseSwitcher from './DatabaseSwitcher.svelte';
 	import SettingGroup from './SettingGroup.svelte';
+	import { session } from '$lib/shell/session.svelte';
 	import { COPY } from './General.search';
 	import {
 		offersServer,
@@ -95,9 +94,9 @@
 		'The computer running Sift is changed from here only while the Sift app is open on it and you are on another computer.';
 	$effect(() =>
 		explainAbsentRows((key) => {
-			/* Asked from another computer, the switches and the restart are the ones in the
-			   group about the computer running Sift. */
-			const there = ['general.restart', 'privacy.network_sharing'];
+			/* Asked from another computer, the switch and the restart are the ones in the group about
+			   the computer running Sift. */
+			const there = ['general.restart'];
 			/* This window's own switch is drawn here in the app; only a browser is sent there. */
 			if (!offersStartup) there.push('general.start_with_windows');
 			if (reachesServer && there.includes(key)) {
@@ -111,9 +110,6 @@
 			if (key === 'general.server' && !reachesServer) return { because: ON_THIS_COMPUTER };
 			if (key === 'general.restart' && !offersRestart) {
 				return { because: COPY.restart.byHand, near: 'general.library_location' };
-			}
-			if (key === 'privacy.network_sharing' && !bridge.canShareOnNetwork()) {
-				return { because: COPY.sharingInTheApp };
 			}
 			return null;
 		})
@@ -268,18 +264,9 @@
 				<Note>{COPY.server.restarting(desk.machine)}</Note>
 			{/if}
 		{/if}
-		{#if desk.sharing !== null && !bridge.canShareOnNetwork()}
-			<ServerSharing machine={desk.machine} sharing={desk.sharing} />
-		{/if}
-		{#if desk.sharing?.enabled}
-			<ServerFirewall machine={desk.machine} port={desk.sharing.port} />
-		{/if}
 		<Problem message={serverProblem} />
 	</SettingGroup>
 {/if}
-
-<!-- Who can reach this library over the network, and what Windows asks when it goes on. -->
-<NetworkSharing />
 
 <!-- Last, because it is the one group here that changes how Sift starts. -->
 {#if offersSetup}
@@ -313,4 +300,10 @@
 			<Note>{COPY.restart.byHand}</Note>
 		{/if}
 	</SettingGroup>
+{/if}
+
+<!-- Which library Sift opens, beside where it lives: an admin's, as opening one restarts Sift for
+     everyone. Bringing one in from a file or from Stash is on Backup and restore. -->
+{#if session.isAdmin}
+	<DatabaseSwitcher part="libraries" />
 {/if}

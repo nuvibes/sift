@@ -75,3 +75,25 @@ describe('the Now tab', () => {
 		expect(markup).toContain("'No tasks are running or waiting.'");
 	});
 });
+
+describe('the columns heading the lists', () => {
+	const summary = files[1];
+	const summaryMarkup = summary.slice(summary.lastIndexOf('</script>'), summary.indexOf('<style>'));
+
+	it('stands Library tasks over its columns, and heads Other tasks with its own', () => {
+		// The heading first, then the list whose heading row names the columns.
+		expect(summaryMarkup).toMatch(
+			/<SectionHeading>\{COPY\.groups\.passes\}<\/SectionHeading>\s*<DataRows/
+		);
+		expect(summary).not.toMatch(/kind: 'group', id: 'group:passes'/);
+		// Other tasks' last columns say the last run, so it says so under its own heading.
+		expect(summary).toMatch(
+			/id: 'group:housekeeping'[^\n]*\n[^\n]*kind: 'heads', id: 'heads:housekeeping'/
+		);
+		expect(summaryMarkup).toMatch(/\{COPY\.columns\.last\}/);
+	});
+
+	it('keeps where a pass is switched back on to one line', () => {
+		expect(style).toMatch(/\.pass-eta :global\(a\) \{\s*white-space: nowrap;/);
+	});
+});

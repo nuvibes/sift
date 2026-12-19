@@ -8,7 +8,7 @@ import { signInAsAdmin } from './admin';
  * are put into the server's own answer; everything else is the real screen. */
 
 const LONG_STATE = '94 waiting, runs as files are imported';
-const PAUSED = 'Paused while Sift benchmarks this device';
+const PAUSED = 'Paused while Sift runs the benchmark';
 const PACE = 'Calculating: counting the library';
 
 async function longWords(page: Page): Promise<void> {

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import General from './General.svelte';
 import { COPY } from './General.search';
-import { NETWORK_SHARING } from './NetworkSharing.search';
 
 const startsWithWindows = vi.hoisted(() => vi.fn());
 const setStartsWithWindows = vi.hoisted(() => vi.fn());
@@ -150,19 +149,18 @@ it('restarts Sift on that computer and says so while it waits', async () => {
 	expect(group()?.textContent).not.toContain(COPY.server.restarting('DESK-ONE'));
 });
 
-it('opens the firewall there, and says it is approved at that computer', async () => {
+it('draws neither the sharing switch nor the firewall there: both are on Privacy and Security', async () => {
 	await draw();
 
-	expect(group()?.textContent).toContain(COPY.server.firewall.closed);
-	expect(group()?.textContent).toContain(COPY.server.firewall.approveThere);
-	const press = [...(group()?.querySelectorAll('button') ?? [])].find((one) =>
-		one.textContent?.includes(COPY.server.firewall.action)
-	);
-	press?.click();
-	await settle();
-
-	expect(openServerFirewall).toHaveBeenCalledWith('private');
-	expect(group()?.textContent).toContain(COPY.server.firewall.open(5171));
+	expect(group()).not.toBeNull();
+	expect(group()?.textContent).not.toContain(COPY.server.firewall.closed);
+	expect(host.querySelector('[id="privacy.network_sharing"]')).toBeNull();
+	expect(readServerFirewall).not.toHaveBeenCalled();
+	const { resolveAddress } = await import('./sections');
+	expect(resolveAddress('general', 'privacy.network_sharing')).toEqual({
+		section: 'privacy',
+		key: 'privacy.network_sharing'
+	});
 });
 
 it('draws nothing about the server where no app runs Sift there, or the viewer cannot ask', async () => {
@@ -179,66 +177,6 @@ it('draws nothing about the server where no app runs Sift there, or the viewer c
 	readServerDesktop.mockResolvedValue(null);
 	await draw();
 	expect(group()).toBeNull();
-});
-
-function sharingSwitch(): HTMLElement {
-	const found = [...(group()?.querySelectorAll('[role="switch"]') ?? [])].find(
-		(one) => one.getAttribute('aria-label') === NETWORK_SHARING.name
-	);
-	if (!found) throw new Error('no sharing switch in the group');
-	return found as HTMLElement;
-}
-
-function pressInPage(words: string) {
-	const press = [...document.body.querySelectorAll('button')].find(
-		(one) => one.textContent?.trim() === words
-	);
-	if (!press) throw new Error(`no button saying ${words}`);
-	press.click();
-}
-
-it('asks before turning sharing off there, and says this window is cut off afterwards', async () => {
-	await draw();
-
-	expect(sharingSwitch().getAttribute('aria-checked')).toBe('true');
-	sharingSwitch().click();
-	await settle();
-
-	expect(document.body.textContent).toContain(COPY.server.sharing.offSays('DESK-ONE'));
-	expect(setServerSharing).not.toHaveBeenCalled();
-
-	pressInPage(COPY.server.sharing.offConfirm);
-	await settle();
-
-	expect(setServerSharing).toHaveBeenCalledWith(false);
-	expect(group()?.textContent).toContain(COPY.server.sharing.cutOff('DESK-ONE'));
-	expect(followSwitch).toHaveBeenCalledOnce();
-});
-
-it('says the refusal of the app there in its words, and puts the switch back', async () => {
-	setServerSharing.mockResolvedValue({ ok: false, refusal: 'Not running its own library.' });
-	await draw();
-
-	sharingSwitch().click();
-	await settle();
-	pressInPage(COPY.server.sharing.offConfirm);
-	await settle();
-
-	expect(group()?.textContent).toContain('Not running its own library.');
-	expect(sharingSwitch().getAttribute('aria-checked')).toBe('true');
-	expect(followSwitch).not.toHaveBeenCalled();
-});
-
-it('puts the sharing switch back on when the question is closed without stopping', async () => {
-	await draw();
-
-	sharingSwitch().click();
-	await settle();
-	pressInPage('Cancel');
-	await settle();
-
-	expect(setServerSharing).not.toHaveBeenCalled();
-	expect(sharingSwitch().getAttribute('aria-checked')).toBe('true');
 });
 
 /* A setting about how a window behaves changes the app on the computer the window is on. */

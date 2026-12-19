@@ -1,6 +1,13 @@
+<script lang="ts" module>
+	/** Said once on Appearance: inside the legend's fold for an admin, on its own for a guest. */
+	export const TILE_SIZE_NOTE =
+		'At the smallest tile size, Sift leaves off the marks along the top whatever you choose, so small tiles stay readable.';
+</script>
+
 <script lang="ts">
 	/* What the badges on a thumbnail mean, written out once, where somebody can go and look. */
 	import Icon from '$lib/components/Icon.svelte';
+	import { MoreAbout } from '$lib/components/common';
 	import { HIDDEN_WORDS, markFor, type Mark } from '$lib/library/sharing-marks';
 
 	/* The legend is about the marks on a FILE, which is the only place both forms appear. */
@@ -31,44 +38,45 @@
 	];
 </script>
 
-<ul class="legend">
-	{#each CASES as row (row.mark.words + String(row.mark.filled))}
+<!-- Who sees the marks stays in view; what each means, and when they're left off, is folded. -->
+<p class="note foot">Only you see these marks. A guest never sees who anything is shared with.</p>
+
+<MoreAbout>
+	<p class="note tile-size">{TILE_SIZE_NOTE}</p>
+	<ul class="legend">
+		{#each CASES as row (row.mark.words + String(row.mark.filled))}
+			<li>
+				<span
+					class="on-a-tile tile-badge tile-badge-square"
+					class:restricted={row.mark.kind === 'restricted'}
+					class:both={row.mark.kind === 'both'}
+				>
+					<Icon name={row.mark.icon} size={16} filled={row.mark.filled} />
+				</span>
+				<span class="words">
+					<span class="what">
+						<span class="verb" data-kind={row.mark.kind}>{row.mark.verb}</span>
+						{row.mark.rest}
+					</span>
+					<span class="note">{row.note}</span>
+				</span>
+			</li>
+		{/each}
+
 		<li>
-			<span
-				class="on-a-tile tile-badge tile-badge-square"
-				class:restricted={row.mark.kind === 'restricted'}
-				class:both={row.mark.kind === 'both'}
-			>
-				<Icon name={row.mark.icon} size={16} filled={row.mark.filled} />
+			<span class="on-a-tile tile-badge tile-badge-square">
+				<Icon name="visibility_off" size={16} filled />
 			</span>
 			<span class="words">
-				<span class="what">
-					<span class="verb" data-kind={row.mark.kind}>{row.mark.verb}</span>
-					{row.mark.rest}
+				<span class="what">{HIDDEN_WORDS}</span>
+				<span class="note">
+					Appears only where a hidden file is shown, on the Hidden screen or anywhere once you
+					unlock Hidden.
 				</span>
-				<span class="note">{row.note}</span>
 			</span>
 		</li>
-	{/each}
-
-	<li>
-		<span class="on-a-tile tile-badge tile-badge-square">
-			<Icon name="visibility_off" size={16} filled />
-		</span>
-		<span class="words">
-			<span class="what">{HIDDEN_WORDS}</span>
-			<span class="note">
-				Appears only where a hidden file is shown, on the Hidden screen or anywhere once you unlock
-				Hidden.
-			</span>
-		</span>
-	</li>
-</ul>
-
-<p class="note foot">
-	Only you see these marks. A guest never sees who anything is shared with, even for files shared
-	with them. At the smallest tile size the marks are left off.
-</p>
+	</ul>
+</MoreAbout>
 
 <style>
 	.legend {
@@ -139,6 +147,10 @@
 	}
 
 	.foot {
-		margin: var(--space-4) 0 0;
+		margin: var(--space-4) 0 var(--space-2);
+	}
+
+	.tile-size {
+		margin: var(--space-3) 0 0;
 	}
 </style>

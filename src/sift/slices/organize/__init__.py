@@ -11,7 +11,10 @@ from sift.slices.organize.batch import (
     BatchRenameReceipts,
     register_handlers,
 )
+from sift.slices.organize.changing import FolderChanger
+from sift.slices.organize.moving import MOVE_FILES, MOVER, Finished, Mover, register_mover
 from sift.slices.organize.router import router
+from sift.slices.organize.rules import RuleStore
 from sift.slices.organize.service import (
     MAX_FILENAME_LENGTH,
     ORGANIZER,
@@ -29,19 +32,26 @@ from sift.slices.organize.service import (
 
 __all__ = [
     "MAX_FILENAME_LENGTH",
+    "MOVER",
+    "MOVE_FILES",
     "ORGANIZER",
     "RENAME_BATCH",
     "BatchRenameReceipts",
     "BatchRenamer",
+    "Finished",
+    "FolderChanger",
     "MoveKind",
+    "Mover",
     "NotAllowed",
     "NotFound",
     "Organizability",
     "OrganizeRefused",
     "Organized",
     "Organizer",
+    "RuleStore",
     "check_filename",
     "register_handlers",
+    "register_mover",
     "router",
     "schema",
 ]

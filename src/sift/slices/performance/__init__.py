@@ -69,6 +69,7 @@ from sift.slices.performance.settings import (
     resolve_worker_count,
     scan_limit_is_fixed,
 )
+from sift.slices.performance.storage_watch import StorageWatch
 
 register()
 
@@ -104,6 +105,7 @@ __all__ = [
     "RatesStore",
     "SelfTestRunner",
     "StorageRate",
+    "StorageWatch",
     "ThenScan",
     "WhenQuiet",
     "current_settings",

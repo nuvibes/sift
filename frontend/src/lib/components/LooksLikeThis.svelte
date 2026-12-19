@@ -175,7 +175,7 @@
 			{#if saySwitchOff}
 				<Note>
 					Smart Search is off, so these are only files whose frames nearly match.
-					<SettingLink section="importing" setting={SEMANTIC_ENABLED_KEY}>Turn it on</SettingLink>
+					<SettingLink section="semantic" setting={SEMANTIC_ENABLED_KEY}>Turn it on</SettingLink>
 				</Note>
 			{/if}
 			{#if items.length > 0}

@@ -261,7 +261,7 @@
 	description={chosen
 		? `Tick a field to take ${chosen.source_name}'s answer for it. Anything left unticked stays` +
 			' unchanged.'
-		: "Search the stash-boxes you have switched on, and pick the entry that's really this one."}
+		: 'Search the stash-boxes you have switched on, and choose the entry that matches this one.'}
 	sheetClass="stash-look"
 >
 	{#snippet children()}
@@ -318,7 +318,7 @@
 					aria-label="A name"
 					autocomplete="off"
 				/>
-				<Button type="submit" tone="primary" busy={looking}>Look up</Button>
+				<Button type="submit" tone="primary" icon="search" busy={looking}>Search</Button>
 			</form>
 
 			{#if looking}

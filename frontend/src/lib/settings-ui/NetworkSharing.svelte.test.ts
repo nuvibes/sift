@@ -108,7 +108,9 @@ it('covers the machine part of it until somebody asks, and shows the scheme eith
 	const reveal = host.querySelector('button[aria-pressed]');
 
 	expect(reveal?.getAttribute('aria-pressed')).toBe('false');
-	expect(reveal?.getAttribute('aria-label')).toBe("Show the whole of this device's address");
+	expect(reveal?.getAttribute('aria-label')).toBe(
+		'Show the whole of the address of the computer running Sift'
+	);
 	expect(reveal?.textContent, 'the scheme is never the secret').toContain('http://10');
 });
 
@@ -157,7 +159,7 @@ it('says the network is public when the rule does not reach it, and offers the w
 
 	await draw();
 
-	expect(said()).toContain("treats this device's network as public");
+	expect(said()).toContain('treats the network of the computer running Sift as public');
 	expect(said()).not.toContain('lets your other devices reach Sift');
 	const allow = [...host.querySelectorAll('button')].find((each) =>
 		each.textContent?.includes('Open port on public networks')

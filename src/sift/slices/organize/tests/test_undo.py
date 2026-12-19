@@ -527,3 +527,59 @@ async def test_the_step_to_version_5_adds_where_a_move_came_from_once(temp_db: D
     row = await temp_db.fetch_one("SELECT from_root_id FROM file_moves WHERE id = 'old'")
     assert row is not None
     assert row["from_root_id"] is None
+
+
+@pytest.mark.parametrize("came_from", ["clip.mp4", "inbox/clip.mp4"])
+async def test_a_record_with_no_folder_written_down_goes_back_under_the_folder_at_that_path(
+    came_from: str,
+    organizer: Organizer,
+    content_store: ContentStore,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, came_from)
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    await temp_db.execute(
+        "UPDATE file_moves SET from_folder_id = NULL WHERE id = ?", (done.move_id,)
+    )
+
+    await organizer.undo(done.move_id, actor=admin)
+
+    assert (managed.path / came_from).is_file()
+    location = await content_store.location(added.location.id)
+    assert location is not None and location.rel_path == came_from
+    parent = came_from.rpartition("/")[0]
+    folder = (
+        await library_store.folder_at(managed.root.id, parent)
+        if parent
+        else await library_store.root_folder(managed.root.id)
+    )
+    assert location.folder_id == folder.id
+
+
+async def test_a_record_whose_folder_was_forgotten_is_read_where_it_landed(
+    organizer: Organizer,
+    library_store: Any,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    admin: Viewer,
+) -> None:
+    added = await add_file(managed, "inbox/clip.mp4")
+    elsewhere = await library_store.root_folder(second_managed.root.id)
+    done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
+    await temp_db.execute(
+        "UPDATE file_moves SET from_root_id = NULL, from_folder_id = 'forgotten' WHERE id = ?",
+        (done.move_id,),
+    )
+
+    with pytest.raises(OrganizeRefused, match="folder the file came from is no longer there"):
+        await organizer.undo(done.move_id, actor=admin)
+
+    assert (second_managed.path / "clip.mp4").is_file()

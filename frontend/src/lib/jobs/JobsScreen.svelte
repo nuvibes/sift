@@ -11,6 +11,7 @@
 		DataRow,
 		DataRows,
 		Empty,
+		Fold,
 		MenuButton,
 		Problem,
 		ProgressBar,
@@ -34,6 +35,7 @@
 		pile,
 		passes,
 		shownState,
+		queueGlance,
 		stepsLine,
 		type Job
 	} from './family';
@@ -109,8 +111,15 @@
 				}
 			})
 		);
+		/* The queue's fold: its address, and Activity's old one (`?show=now`), open it. */
+		const queueDoor = drilldown.own([QUEUE_ID], () => {
+			if (tab !== 'tasks') choose('tasks');
+			void tick().then(openQueue);
+		});
+		if (new URLSearchParams(location.search).get('show') === 'now') void tick().then(openQueue);
 		return () => {
 			tasksTab();
+			queueDoor();
 			for (const release of released) release();
 		};
 	});
@@ -194,6 +203,7 @@
 	   actions read `counts` and are not offered while a kind is chosen. */
 	const shownCounts = $derived<Record<string, number>>(queue.page?.tallies ?? {});
 	const shownTotal = $derived(shownCounts.all ?? 0);
+	const glance = $derived(queueGlance(queue.page, queue.folded));
 
 	/* What the waiting mark on Blocked says, to a pointer and to anybody reading the page out. */
 	const BLOCKED_WAITS = 'Waiting on you \u2014 these run once what they need is in place';
@@ -201,8 +211,17 @@
 	/* What the list under the strip is called, so each tab can say it controls it. */
 	const listId = $props.id();
 
+	/* THE TASK QUEUE IS FOLDED, shut until opened and remembered per browser; a press or a link
+	   that points into it opens it, as a link to a row in any fold does. */
+	const QUEUE_ID = 'tasks.queue';
+	function openQueue(): void {
+		const fold = document.getElementById(QUEUE_ID);
+		if (fold instanceof HTMLDetailsElement) fold.open = true;
+	}
+
 	/** The failed ones in the list below, brought into view: where a failed run's row says why. */
 	async function showFailed() {
+		openQueue();
 		// After the failed page has landed and drawn: scrolled while the list is still a skeleton,
 		// the list grows under the reader and the rows they were sent to are off the screen.
 		await queue.setFilter('failed');
@@ -316,6 +335,8 @@
 	// `failures` rather than `failed`, which is what a queue's own tally of them is called a few
 	// lines up.
 	const failures = $derived(counts.failed ?? 0);
+	/* What the queue holds, said over it whether it is open or shut, a failure above all. */
+	const failedTasks = $derived(shownCounts.failed ?? 0);
 
 	/* A bulk action is offered for the pile being looked at, and its label names that pile and
 	   its number, so "them" always points at rows on screen. */
@@ -594,172 +615,184 @@
 	<div class="list-head">
 		<SectionHeading>{COPY.list.heading}</SectionHeading>
 	</div>
-
-	<div class="filters">
-		<Tabs
-			tabs={[
-				// No number until the queue has answered: a nought that turns into a twelve a moment later
-				// reports a fault that is not there.
-				{ id: ALL, label: 'All', count: queue.page ? shownTotal : undefined },
-				...present.map((state) => ({
-					id: state,
-					label: LABELS[state as BadgeState],
-					count: queue.page ? (shownCounts[state] ?? 0) : undefined,
-					// The pile that is waiting for a person rather than for a worker wears the waiting
-					// mark: blocked work sits there until somebody unlocks something, and nothing else on
-					// this screen says so.
-					attention: state === 'blocked' ? BLOCKED_WAITS : undefined
-				}))
-			]}
-			current={queue.filter ?? ALL}
-			onselect={(id: string) => queue.setFilter(id === ALL ? null : (id as JobState))}
-			controls={listId}
-			label="Which tasks to show"
-		/>
-		<!-- The pile's actions at the end of the strip that chooses the pile, the way every
-		     row's actions stand at its end, rather than alone above the list. -->
-		<!-- Every bulk action behind one door, each naming its pile and number; always drawn, as it
-		     always holds at least the density row. -->
-		<MenuButton label="What you can do with these tasks" words="Options">
-			<!-- Four parts: the whole queue's pause, what to do with a pile, how the rows are drawn,
-			     and the two that throw rows away, last and below their own line. -->
-			<ContextMenuGroup>
-				<ContextMenuItem
-					label={queue.paused ? COPY.resumeAll : COPY.pauseAll}
-					icon={queue.paused ? 'play_arrow' : 'pause'}
-					onselect={() => void doPause({}, !queue.paused)}
-				/>
-			</ContextMenuGroup>
-			{#if failedOffered || outstandingOffered || canceledOffered}
-				<ContextMenuGroup>
-					{#if outstandingOffered}
-						<ContextMenuItem
-							label="Cancel the {pile(outstanding, listedOutstanding, 'queued')}"
-							icon="close"
-							disabled={cancelingAll}
-							onselect={() => (cancelAllOpen = true)}
-						/>
-					{/if}
-					{#if canceledOffered}
-						<ContextMenuItem
-							label="Resume the {pile(canceled, shownCounts.canceled, 'canceled')}"
-							icon="play_arrow"
-							disabled={startingCanceled}
-							onselect={() => (startCanceledOpen = true)}
-						/>
-					{/if}
-					{#if failedOffered}
-						<ContextMenuItem
-							label="Try again ({pile(failures, shownCounts.failed, 'failed')})"
-							icon="sync"
-							disabled={retryingAll}
-							onselect={doRetryAll}
-						/>
-					{/if}
-				</ContextMenuGroup>
-			{/if}
-			<!-- The row density: how this screen is drawn, so behind the same door, as a checkable row. -->
-			<ContextMenuGroup>
-				<ContextMenuItem
-					label="Compact rows"
-					checked={compact}
-					onselect={() => (compact = !compact)}
-				/>
-			</ContextMenuGroup>
-			{#if canceledOffered || failedOffered}
-				<ContextMenuGroup>
-					{#if canceledOffered}
-						<ContextMenuItem
-							label="Clear the {pile(canceled, shownCounts.canceled, 'canceled')}"
-							icon="delete"
-							destructive
-							disabled={clearingCanceled}
-							onselect={() => (clearCanceledOpen = true)}
-						/>
-					{/if}
-					{#if failedOffered}
-						<ContextMenuItem
-							label="Clear the {pile(failures, shownCounts.failed, 'failed')}"
-							icon="delete"
-							destructive
-							disabled={clearingAll}
-							onselect={doClearAll}
-						/>
-					{/if}
-				</ContextMenuGroup>
-			{/if}
-		</MenuButton>
-		<Tooltip label={COPY.list.type.help}>
-			<span>
-				<Select
-					label={COPY.list.type.label}
-					value={queue.kind ?? EVERY_KIND}
-					options={kindChoicesShown}
-					onValueChange={(next) => void queue.setKind(next === EVERY_KIND ? null : next)}
-				/>
-			</span>
-		</Tooltip>
-	</div>
-	{#if queue.paused}
-		<div class="stepping-back">
-			<Note>{COPY.pausedAll}</Note>
+	<!-- The tabs count tasks; one task can fold thousands of steps, so the work behind them is said. -->
+	{#if glance}
+		<div class="folding" data-glance>
+			<Note>
+				{glance}
+				{#if failedTasks > 0}<Button tone="link" size="small" onclick={showFailed}>
+						{COPY.list.showFailed}
+					</Button>{/if}
+			</Note>
 		</div>
 	{/if}
+	{#if queue.paused}<div class="stepping-back"><Note>{COPY.pausedAll}</Note></div>{/if}
 	<!-- Under the running count, in eco mode or turbo mode: the sidebar leaf's words. -->
 	{#if eco !== null}
 		<div class="stepping-back"><Note>{COPY.steppingBack(eco)}</Note></div>
 	{/if}
 
-	<!-- The one list the strip filters, whichever state it is in. -->
-	<div id={listId} role="tabpanel" aria-label="Tasks">
-		<!-- Nothing read is not nothing there: a skeleton until a read lands, and the Problem above
-		     speaks for a read that failed (`Queue.refresh` keeps a good page). -->
-		{#if queue.listed === null}
-			{#if !queue.problem}<Skeleton lines={3} />{/if}
-		{:else if jobs.length === 0}
-			<Empty scope="block">
-				{#if queue.kind !== null}
-					{queue.filter === null ? COPY.list.noneOfType : COPY.list.noneOfTypeInState}
-				{:else}
-					{queue.filter === null ? 'No tasks are running or waiting.' : 'No tasks in this state.'}
+	<Fold
+		summary={COPY.list.fold(queue.page ? shownTotal : 0)}
+		id="tasks.queue"
+		remember="sift.tasks.fold.queue"
+	>
+		<div class="filters">
+			<Tabs
+				tabs={[
+					// No number until the queue has answered: a nought that turns into a twelve a moment later
+					// reports a fault that is not there.
+					{ id: ALL, label: 'All', count: queue.page ? shownTotal : undefined },
+					...present.map((state) => ({
+						id: state,
+						label: LABELS[state as BadgeState],
+						count: queue.page ? (shownCounts[state] ?? 0) : undefined,
+						// The pile that is waiting for a person rather than for a worker wears the waiting
+						// mark: blocked work sits there until somebody unlocks something, and nothing else on
+						// this screen says so.
+						attention: state === 'blocked' ? BLOCKED_WAITS : undefined
+					}))
+				]}
+				current={queue.filter ?? ALL}
+				onselect={(id: string) => queue.setFilter(id === ALL ? null : (id as JobState))}
+				controls={listId}
+				label="Which tasks to show"
+			/>
+			<!-- The pile's actions at the end of the strip that chooses the pile, the way every
+		     row's actions stand at its end, rather than alone above the list. -->
+			<!-- Every bulk action behind one door, each naming its pile and number; always drawn, as it
+		     always holds at least the density row. -->
+			<MenuButton label="What you can do with these tasks" words="Options">
+				<!-- Four parts: the whole queue's pause, what to do with a pile, how the rows are drawn,
+			     and the two that throw rows away, last and below their own line. -->
+				<ContextMenuGroup>
+					<ContextMenuItem
+						label={queue.paused ? COPY.resumeAll : COPY.pauseAll}
+						icon={queue.paused ? 'play_arrow' : 'pause'}
+						onselect={() => void doPause({}, !queue.paused)}
+					/>
+				</ContextMenuGroup>
+				{#if failedOffered || outstandingOffered || canceledOffered}
+					<ContextMenuGroup>
+						{#if outstandingOffered}
+							<ContextMenuItem
+								label="Cancel the {pile(outstanding, listedOutstanding, 'queued')}"
+								icon="close"
+								disabled={cancelingAll}
+								onselect={() => (cancelAllOpen = true)}
+							/>
+						{/if}
+						{#if canceledOffered}
+							<ContextMenuItem
+								label="Resume the {pile(canceled, shownCounts.canceled, 'canceled')}"
+								icon="play_arrow"
+								disabled={startingCanceled}
+								onselect={() => (startCanceledOpen = true)}
+							/>
+						{/if}
+						{#if failedOffered}
+							<ContextMenuItem
+								label="Try again ({pile(failures, shownCounts.failed, 'failed')})"
+								icon="sync"
+								disabled={retryingAll}
+								onselect={doRetryAll}
+							/>
+						{/if}
+					</ContextMenuGroup>
 				{/if}
-			</Empty>
-		{:else}
-			{#key phoneWidth.yes}
-				<DataRows
-					items={jobs}
-					key={(job: Job) => job.id}
-					label="Activity"
-					columns={phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS}
-					actions={phoneWidth.yes ? ACTIVITY_CARD_ACTIONS : ACTIVITY_ACTIONS}
-					folds
-					edges
-				>
-					{#snippet row(job: Job)}
-						{@render jobRow(job, false)}
-					{/snippet}
-				</DataRows>
-			{/key}
-			<!-- A page of the list at a time, by number, and a page typed in: the queue of a big
+				<!-- The row density: how this screen is drawn, so behind the same door, as a checkable row. -->
+				<ContextMenuGroup>
+					<ContextMenuItem
+						label="Compact rows"
+						checked={compact}
+						onselect={() => (compact = !compact)}
+					/>
+				</ContextMenuGroup>
+				{#if canceledOffered || failedOffered}
+					<ContextMenuGroup>
+						{#if canceledOffered}
+							<ContextMenuItem
+								label="Clear the {pile(canceled, shownCounts.canceled, 'canceled')}"
+								icon="delete"
+								destructive
+								disabled={clearingCanceled}
+								onselect={() => (clearCanceledOpen = true)}
+							/>
+						{/if}
+						{#if failedOffered}
+							<ContextMenuItem
+								label="Clear the {pile(failures, shownCounts.failed, 'failed')}"
+								icon="delete"
+								destructive
+								disabled={clearingAll}
+								onselect={doClearAll}
+							/>
+						{/if}
+					</ContextMenuGroup>
+				{/if}
+			</MenuButton>
+			<Tooltip label={COPY.list.type.help}>
+				<span>
+					<Select
+						label={COPY.list.type.label}
+						value={queue.kind ?? EVERY_KIND}
+						options={kindChoicesShown}
+						onValueChange={(next) => void queue.setKind(next === EVERY_KIND ? null : next)}
+					/>
+				</span>
+			</Tooltip>
+		</div>
+		<!-- The one list the strip filters, whichever state it is in. -->
+		<div id={listId} role="tabpanel" aria-label="Tasks">
+			<!-- Nothing read is not nothing there: a skeleton until a read lands, and the Problem above
+		     speaks for a read that failed (`Queue.refresh` keeps a good page). -->
+			{#if queue.listed === null}
+				{#if !queue.problem}<Skeleton lines={3} />{/if}
+			{:else if jobs.length === 0}
+				<Empty scope="block">
+					{#if queue.kind !== null}
+						{queue.filter === null ? COPY.list.noneOfType : COPY.list.noneOfTypeInState}
+					{:else}
+						{queue.filter === null ? 'No tasks are running or waiting.' : 'No tasks in this state.'}
+					{/if}
+				</Empty>
+			{:else}
+				{#key phoneWidth.yes}
+					<DataRows
+						items={jobs}
+						key={(job: Job) => job.id}
+						label="Activity"
+						columns={phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS}
+						actions={phoneWidth.yes ? ACTIVITY_CARD_ACTIONS : ACTIVITY_ACTIONS}
+						folds
+						edges
+					>
+						{#snippet row(job: Job)}
+							{@render jobRow(job, false)}
+						{/snippet}
+					</DataRows>
+				{/key}
+				<!-- A page of the list at a time, by number, and a page typed in: the queue of a big
 			     import is tens of thousands of rows, and every page of it has to be reachable. -->
-			{@const listed = queue.listed?.total ?? 0}
-			{#if listed > QUEUE_PAGE}
-				<Pager
-					offset={queue.offset}
-					shown={jobs.length}
-					total={listed}
-					noun="tasks"
-					perPage={QUEUE_PAGE}
-					onfirst={() => void queue.goTo(0)}
-					onprevious={() => void queue.goTo(queue.offset - QUEUE_PAGE)}
-					onnext={() => void queue.goTo(queue.offset + QUEUE_PAGE)}
-					onlast={() => void queue.goTo(Math.floor((listed - 1) / QUEUE_PAGE) * QUEUE_PAGE)}
-					onjump={(position) =>
-						void queue.goTo(Math.floor((position - 1) / QUEUE_PAGE) * QUEUE_PAGE)}
-				/>
+				{@const listed = queue.listed?.total ?? 0}
+				{#if listed > QUEUE_PAGE}
+					<Pager
+						offset={queue.offset}
+						shown={jobs.length}
+						total={listed}
+						noun="tasks"
+						perPage={QUEUE_PAGE}
+						onfirst={() => void queue.goTo(0)}
+						onprevious={() => void queue.goTo(queue.offset - QUEUE_PAGE)}
+						onnext={() => void queue.goTo(queue.offset + QUEUE_PAGE)}
+						onlast={() => void queue.goTo(Math.floor((listed - 1) / QUEUE_PAGE) * QUEUE_PAGE)}
+						onjump={(position) =>
+							void queue.goTo(Math.floor((position - 1) / QUEUE_PAGE) * QUEUE_PAGE)}
+					/>
+				{/if}
 			{/if}
-		{/if}
-	</div>
+		</div>
+	</Fold>
 
 	<ConfirmDialog
 		bind:open={confirmOpen}
@@ -831,7 +864,8 @@
 	}
 
 	/* The sentence under the strip stands a step clear of the column heads under it. */
-	.stepping-back {
+	.stepping-back,
+	.folding {
 		margin-block-end: var(--space-4);
 	}
 

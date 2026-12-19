@@ -31,7 +31,7 @@ While no folder is chosen, Options reads **Not set, so each download asks**, and
 
 Some Sites show their files only when you're signed in. Add the cookies your browser already holds for that Site, and Sift can download from it. Click **Options**, then **Edit cookies**, or open [Settings > Sites and Tunnels > Cookies](/settings/sites#sites.cookies).
 
-To get the cookie file, click **How do I get this?** in the Cookies window:
+To get the cookie file, click **Show how to get this** in the Cookies window:
 
 - Open the Site in your browser and sign in.
 - Export the cookies for that Site with a cookie export extension for your browser.

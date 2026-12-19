@@ -6,7 +6,7 @@ The InsightFace models, or YuNet and ArcFace when you choose Permissive, run on 
 
 ## On this pane
 
-The first rows, with no heading, hold the switch, how thorough Sift is, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws these groups, in this order:
+The first rows, with no heading, hold the switch, how thorough Sift is, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws these groups, in this order:
 
 - <a id="faces.people"></a>**People Sift can recognize**: everyone with confirmed faces or starter pictures, so you can check before adding someone. Type in the box over the list to find someone by name.
 - <a id="faces.waiting"></a>**Waiting for a matching face**: people from a facial fingerprints file or a folder that no face in your library matches yet. Each line shows how many faces it holds, how many were confirmed, and the file or folder it came from.

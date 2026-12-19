@@ -89,6 +89,11 @@
 	/** Held by somebody, with what was fetched still on disk. */
 	const held = $derived(item.status === 'paused');
 
+	/* Why a row still to run is held, such as a disk too full. */
+	const waiting = $derived(
+		item.status === 'queued' || item.status === 'running' ? (item.waiting ?? '') : ''
+	);
+
 	/* What the failure COST, which the sentence does not say. */
 	const consequence = $derived(
 		item.status === 'blocked'
@@ -125,11 +130,18 @@
 			<p class="consequence">Paused. What is downloaded so far is kept.</p>
 			<div class="fixes">
 				{#if offers.has('resume')}
-					<Button size="small" tone="primary" icon="play_arrow" onclick={() => onresume?.(item.id)}
-						>Resume</Button
-					>
+					<Button size="small" tone="primary" icon="play_arrow" onclick={() => onresume?.(item.id)}>
+						Resume
+					</Button>
 				{/if}
 			</div>
+		</div>
+	{/if}
+
+	{#if waiting}
+		<!-- Held for room on a full disk: why, before anything else. -->
+		<div class="waits">
+			<p class="consequence">{waiting}</p>
 		</div>
 	{/if}
 
@@ -182,8 +194,10 @@
 						href={item.url}
 						target="_blank"
 						rel="noreferrer noopener"
-						aria-label="Open this address in a new tab">{shownUrl}</a
+						aria-label="Open this address in a new tab"
 					>
+						{shownUrl}
+					</a>
 				{/if}
 			</dd>
 		{/if}
@@ -241,9 +255,9 @@
 					{#each files as file (file.asset_id)}
 						<li>
 							{#if onopen}
-								<Button tone="link" onclick={() => onopen?.(file.asset_id)}
-									>{file.filename ?? file.asset_id}</Button
-								>
+								<Button tone="link" onclick={() => onopen?.(file.asset_id)}>
+									{file.filename ?? file.asset_id}
+								</Button>
 							{:else}
 								<AssetLink id={file.asset_id}>{file.filename ?? file.asset_id}</AssetLink>
 							{/if}
@@ -288,7 +302,8 @@
 	}
 
 	.failure,
-	.held {
+	.held,
+	.waits {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);

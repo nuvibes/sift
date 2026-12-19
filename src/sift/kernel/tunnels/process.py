@@ -243,7 +243,7 @@ def _check_no_listeners(flattened: str, config: str) -> None:
             log.warning("tunnel.config_names_a_second_file", **_shape_of(config))
             raise TunnelConfigInvalid(
                 "That file points at a second file (its WGConfig line), which the tunnel program "
-                "would read from this device in its place. Paste the provider's configuration "
+                "would read from the computer running Sift in its place. Paste the provider's configuration "
                 "itself, with nothing but its [Interface] and [Peer] sections."
             )
         if heading in _LISTENER_SECTIONS:
@@ -404,7 +404,7 @@ class TunnelProcess:
             await self.stop_now()
             raise
         raise TunnelError(
-            f"The tunnel {self._spec.name} didn't start. Each time, another program on this device "
+            f"The tunnel {self._spec.name} didn't start. Each time, another program on the computer running Sift "
             "took one of its ports before the tunnel could use it. Try turning it on again."
         )
 

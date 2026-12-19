@@ -1,12 +1,5 @@
 <script lang="ts">
-	import {
-		Button,
-		Empty,
-		SectionHeading,
-		SettingLink,
-		Skeleton,
-		Switch
-	} from '$lib/components/common';
+	import { Button, Empty, SectionHeading, Skeleton, Switch } from '$lib/components/common';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The Updates section: what you are running, what exists, what changed in it, and the button
@@ -418,12 +411,6 @@
 	<!-- The programs Sift downloads with, and whether a newer yt-dlp is out: facts about what is
 	     running, under the update they arrive with. -->
 	<DownloadTools />
-	<!-- What a swap tells another Sift about this install has a page of its own, Swaps: one line
-	     here for whoever still looks for the device id under Updates. -->
-	<p class="small">
-		{COPY.swapsMoved}
-		<SettingLink section="swaps" setting="swaps.device_id">{COPY.swapsLink}</SettingLink>
-	</p>
 {/if}
 
 <!-- THE FOOT: the licence and the source, for everybody. -->

@@ -21,9 +21,7 @@ class DownloadError(Exception):
         self.a_tunnel_would_help = a_tunnel_would_help
 
 
-PRIVATE_NETWORK_REFUSED = (
-    "This link tried to reach this device or its private network, and Sift stopped it."
-)
+PRIVATE_NETWORK_REFUSED = "This link tried to reach the computer running Sift or its private network, and Sift stopped it."
 
 
 class PrivateNetworkRefused(DownloadError):

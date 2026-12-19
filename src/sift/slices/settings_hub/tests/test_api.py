@@ -66,7 +66,7 @@ def test_an_admin_sees_the_global_setting(client: TestClient) -> None:
     _sign_in(client, "admin")
     body = client.get("/api/settings").json()
     save = next(
-        entry for entry in _section(body, "Privacy and Security") if entry["key"] == GUEST_SAVE_KEY
+        entry for entry in _section(body, "User Management") if entry["key"] == GUEST_SAVE_KEY
     )
     assert save["value"] is False
     assert save["scope"] == "app"
@@ -98,7 +98,7 @@ def test_an_admin_can_turn_the_global_setting_on(client: TestClient) -> None:
     assert response.status_code == 204
     body = client.get("/api/settings").json()
     save = next(
-        entry for entry in _section(body, "Privacy and Security") if entry["key"] == GUEST_SAVE_KEY
+        entry for entry in _section(body, "User Management") if entry["key"] == GUEST_SAVE_KEY
     )
     assert save["value"] is True
 
@@ -137,7 +137,7 @@ def test_a_guest_cannot_write_the_global_setting(client: TestClient) -> None:
     _sign_in(client, "admin")
     body = client.get("/api/settings").json()
     save = next(
-        entry for entry in _section(body, "Privacy and Security") if entry["key"] == GUEST_SAVE_KEY
+        entry for entry in _section(body, "User Management") if entry["key"] == GUEST_SAVE_KEY
     )
     assert save["value"] is False
 

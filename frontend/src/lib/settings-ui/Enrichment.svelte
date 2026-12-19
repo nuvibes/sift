@@ -10,7 +10,7 @@
 	import ActionRow from './ActionRow.svelte';
 	import RecognitionPane, { openPage, type SubPage } from './RecognitionPane.svelte';
 	import { COPY } from './StashBoxes.search';
-	import { COPY as POINTER } from './SwitchPointer.svelte';
+	import { COPY as POINTER } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
 	import { STASH_SCAN_KEY, type StashBoxes } from './stash-boxes.svelte';
 	import { optionsFor } from './control';

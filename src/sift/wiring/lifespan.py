@@ -295,6 +295,10 @@ async def _build_features(
         )
     )
     products = build_products(app, settings, hardware, store, hub, queue, understanding)
+    # A folder's rule moves a file once nothing the library makes for it is still owed.
+    wiring.part_of_app(app, organize.MOVER).finished = importing.FinishedFiles(
+        products, wiring.part_of_app(app, importing.SERVICE), store.content
+    )
     build_work_ahead(app, store, queue, products, understanding)
     await build_search(app, store, queue)
     return _Built(queue, marks, master_keys, hub, downloads, segment_cache, understanding)
@@ -362,6 +366,14 @@ async def _after_the_workers(
         name="performance.when_quiet",
     )
     teardown.push_async_callback(_end_loop, quiet_stop, quiet_task)
+    # Moves between disks a stop interrupted, finished or taken back behind the start, and the
+    # folders' rules that move files as they finish, looked at every few minutes.
+    settle_stop = asyncio.Event()
+    settle_task = asyncio.create_task(
+        wiring.part_of_app(app, organize.MOVER).keep_going(settle_stop),
+        name="organize.keep_going",
+    )
+    teardown.push_async_callback(_end_loop, settle_stop, settle_task)
     _say_the_time_left(app, teardown, built.queue)
     watches = start_diagnostics(app, store.database)
     teardown.push_async_callback(_stop_the_watches, watches)

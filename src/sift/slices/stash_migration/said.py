@@ -89,7 +89,7 @@ def note_of_run(tally: Tally) -> str:
         if carried:
             said += f", with {listed(carried)} on {'it' if single else 'them'}"
         said += "."
-        said += " Sift brings each across once its file is in Sift. The list is below."
+        said += " Sift brings each across once its file is imported. The list is below."
     return said
 
 

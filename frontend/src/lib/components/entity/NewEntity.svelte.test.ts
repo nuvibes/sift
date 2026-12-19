@@ -198,3 +198,25 @@ it('offers a picture, and hands the chosen file to the create', async () => {
 	expect(oncreate).toHaveBeenCalledWith({ name: 'Best of' }, picture);
 	vi.restoreAllMocks();
 });
+
+/* A GUEST'S LIMIT IS SAID IN THE SERVER'S WORDS: their refusal is a 409 too, but it is not about
+ * the name, and "already a collection called" would send somebody hunting for a clash. */
+it('says a refusal the server wrote for the person as it stands, not as a taken name', async () => {
+	const said = 'You have 200 collections, the most a guest can make.';
+	const oncreate = vi.fn(async () => {
+		throw new ApiError(409, said, said, undefined, false, true);
+	});
+	draw({ noun: 'collection', oncreate, picture: false });
+	expect(host.querySelector('input[type="file"]')).toBeNull();
+	const box = host.querySelector('input') as HTMLInputElement;
+	box.value = 'Best of';
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	(host.querySelector('form') as HTMLFormElement).requestSubmit();
+	await Promise.resolve();
+	await Promise.resolve();
+	flushSync();
+
+	expect(host.textContent).toContain(said);
+	expect(host.textContent).not.toContain('already a collection');
+});

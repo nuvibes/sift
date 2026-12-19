@@ -38,6 +38,36 @@ test('the queue is drawn from what the server answered with, not left blank', as
 	await expect(page.getByText('No tasks are running or waiting.')).toHaveCount(0);
 });
 
+test('the Task Queue is folded until opened, and stays as it was left', async ({ page }) => {
+	await signInAsAdmin(page);
+	const queue = page.locator('details[id="tasks.queue"]');
+	const press = queue.locator('> summary');
+
+	// Shut on a first visit: the passes above it are what most people come for.
+	await page.goto('/settings/tasks');
+	await expect(press).toBeVisible();
+	await expect(queue).not.toHaveAttribute('open');
+
+	// Activity's old address points into the list, so it opens it.
+	await page.goto('/settings/tasks?show=now');
+	await expect(queue).toHaveAttribute('open');
+
+	// Opened by a press, it is open on the next visit; shut by one, it is shut.
+	await page.goto('/settings/tasks');
+	await expect(press).toBeVisible();
+	await press.click();
+	await expect(queue).toHaveAttribute('open');
+	await page.reload();
+	await expect(press).toBeVisible();
+	await expect(queue).toHaveAttribute('open');
+
+	await press.click();
+	await expect(queue).not.toHaveAttribute('open');
+	await page.reload();
+	await expect(press).toBeVisible();
+	await expect(queue).not.toHaveAttribute('open');
+});
+
 test.describe('who is turned away', () => {
 	test('somebody signed out gets nothing from the API itself', async ({ request }) => {
 		// The request a stolen guess would make; the server is what keeps anyone out.

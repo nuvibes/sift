@@ -10,10 +10,16 @@ promised.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.access.history_line import Actor, Detail, Event, Link
+from sift.kernel.db import StatementRun, statement_budget
 from sift.kernel.ids import new_id
+from sift.slices.people import router_person_page
 from sift.slices.people.tests.conftest import (
     NEVER_EXISTED,
     Library,
@@ -221,3 +227,53 @@ def test_a_decision_of_a_kind_that_can_never_be_undone_offers_no_button(
     }
 
     assert offered == {None, ordinary}
+
+
+def test_show_each_says_which_people_have_a_picture_in_one_read(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A person's History lists people under "Show each" with their covers read once for the
+    page, so a chip asks for a picture only where there is one, as App History's do."""
+    heard: list[StatementRun] = []
+    statement_budget().heard = heard
+    try:
+        with TestClient(app) as client:
+            sign_in(client, "admin")
+            person = make_person(client, "Neve Alder")
+            framed, bare = make_person(client, "Bryn Calloway"), make_person(client, "Cassia Lynn")
+            write(
+                db_path(client),
+                [("UPDATE people SET cover_upload_id = 'u-1' WHERE id = ?", (framed,))],
+            )
+
+            def lines(listed: tuple[str, ...]) -> list[Event]:
+                links = tuple(Link(kind="person", id=one, name=one) for one in listed)
+                detail = (Detail(kind="person", words="people", links=links),) if links else ()
+                return [
+                    Event(
+                        at=1,
+                        actor=Actor.SIFT,
+                        actor_name=None,
+                        kind="named",
+                        pieces=(),
+                        detail=detail,
+                    )
+                ]
+
+            def statements(listed: tuple[str, ...]) -> tuple[int, list[dict[str, Any]]]:
+                async def told(*_: object, **__: object) -> list[Event]:
+                    return lines(listed)
+
+                monkeypatch.setattr(router_person_page, "history_of_person", told)
+                before = len(heard)
+                answer = client.get(f"/api/people/{person}/history").json()
+                return len(heard) - before, answer
+
+            alone, _ = statements(())
+            asked, answer = statements((framed, bare))
+    finally:
+        statement_budget().heard = None
+    entries = {one["id"]: one for one in answer[0]["detail"][0]["entries"]}
+    assert (entries[framed]["pictured"], entries[framed]["cover_upload_id"]) == (True, "u-1")
+    assert entries[bare]["pictured"] is False
+    assert asked == alone + 1

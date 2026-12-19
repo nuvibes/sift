@@ -23,15 +23,16 @@ from sift.kernel.access import (
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.covers import (
+    CoveredEvent,
     CoverPictures,
     chosen_of,
+    history_covered,
     serve_cover,
 )
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.site_icons import icon_for as site_icon_for
-from sift.kernel.wire import HistoryEvent, history_event
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.people.models import (
@@ -203,7 +204,7 @@ async def history_of_a_person(
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[HistoryEvent]:
+) -> list[CoveredEvent]:
     """What happened to this person, oldest first."""
     await _require_person(service, viewer, person_id)
     # The registry is asked which kinds of decision can never be taken back, and the answer is
@@ -212,18 +213,16 @@ async def history_of_a_person(
     # is worse than none. Asked of the REVERSERS rather than of the queues: a decision written by a
     # pile that has since been retired is still one somebody can take back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    return [
-        history_event(event)
-        for event in await history_of_person(
-            database,
-            viewer,
-            person_id,
-            limit=limit,
-            final_queues=final,
-            bench=workbench,
-            access=access,
-        )
-    ]
+    events = await history_of_person(
+        database,
+        viewer,
+        person_id,
+        limit=limit,
+        final_queues=final,
+        bench=workbench,
+        access=access,
+    )
+    return await history_covered(access, viewer, events)
 
 
 # --- aliases --------------------------------------------------------------------------------

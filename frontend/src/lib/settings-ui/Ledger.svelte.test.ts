@@ -176,7 +176,7 @@ async function settle(): Promise<void> {
    turns back before it ends, or the next pane drawn in this file would open on its page. */
 async function backToTheFirstPage(): Promise<void> {
 	mocks.readLedger.mockResolvedValue(page(lineRun('a', PAGE), 120));
-	pagerPress('First page')?.click();
+	pagerPress('Go to the first page')?.click();
 	await settle();
 }
 
@@ -309,8 +309,9 @@ it('draws all three narrowings, asking for everything until somebody says otherw
 	);
 
 	expect(triggers).toHaveLength(3);
-	expect(triggers[0]).toContain('Everything');
-	expect(triggers[1]).toContain('Everything');
+	/* Each first choice names its chooser, so three on one line never read as one word thrice. */
+	expect(triggers[0]).toContain('Every type');
+	expect(triggers[1]).toContain('Every action');
 	expect(triggers[2]).toContain('Everything');
 	expect(mocks.readLedger).toHaveBeenLastCalledWith(
 		expect.objectContaining({ kind: undefined, verb: undefined, decisions: undefined, offset: 0 })

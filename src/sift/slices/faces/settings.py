@@ -144,8 +144,8 @@ def _register_the_switch() -> None:
         ),
         # The promise stays in the help, which is always drawn: it is what decides the switch.
         help=(
-            "Find and group the faces in your library so you name a person once, and faces never "
-            "leave this device."
+            "Group the faces in your library to name each person once, and faces never leave "
+            "the computer running Sift."
         ),
         # Off until somebody says yes, here on the Identify pane: never being asked decides nothing.
     )
@@ -282,7 +282,7 @@ def _register_limits_and_names() -> None:
         scope="app",
         default=True,
         section="Identify",
-        label="Create people from these fingerprints as their faces are recognized",
+        label="Create people as faces are recognized",
         help=(
             "Add a person when faces in your library match someone in a facial fingerprints file "
             "or an imported folder."
@@ -309,11 +309,11 @@ def _register_device_use() -> None:
         choices=BUDGETS,
         choice_labels=("Share", "Fixed number"),
         choice_notes={
-            "share": "Uses the share of this device you set below",
+            "share": "Uses the share you set below",
             "threads": "Checks as many files at the same time as you choose",
         },
         disclosure="When recognition runs is set under Tasks.",
-        help="Choose how much of this device face recognition uses.",
+        help="Choose how much of the computer running Sift face recognition uses.",
     )
     register_setting(
         key=CORE_SHARE_KEY,
@@ -323,7 +323,7 @@ def _register_device_use() -> None:
         minimum=10,
         maximum=100,
         unit="%",
-        label="Share of this device to use",
+        label="Share of the PC running Sift to use",
         disclosure=(
             "In eco mode, this is a share of what Sift uses then. You set that in "
             "Settings > Performance > System resource usage in eco mode."
@@ -340,8 +340,8 @@ def _register_device_use() -> None:
         label="Files searched at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "This number holds whatever else this device is doing. Choose a number only if you "
-            "have measured this device and want a different one from Sift's."
+            "This number holds whatever else the computer running Sift is doing. Choose a number "
+            "only if you have measured it and want a different one from Sift's."
         ),
         help="Choose how many files recognition checks at the same time when it uses a Fixed number.",
     )

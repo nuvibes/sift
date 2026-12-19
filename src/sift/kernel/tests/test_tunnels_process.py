@@ -683,7 +683,7 @@ async def test_ports_that_are_taken_every_time_give_up_and_say_so(
     monkeypatch.setattr(tunnels, "start_long_lived", spawn)
     monkeypatch.setattr(TunnelProcess, "_read_handshake", lambda _self: _none())
     tunnel = TunnelProcess(spec)
-    with pytest.raises(TunnelError, match="another program on this device"):
+    with pytest.raises(TunnelError, match="another program on the computer running Sift"):
         await tunnel.start(_CONFIG)
     assert not tunnel.running() and holders.ended == []
 

@@ -1679,7 +1679,8 @@ async def test_a_family_of_two_kinds_says_each_ones_figure_in_its_own_words(
 
     identify = (await _families(work, None, Switchboard()))["identify"]
 
-    assert identify.total == 200000, "the sum is still sent, for the bar a one-part family draws"
+    # The row counts files, each once: done only where every part is, so none of them yet.
+    assert (identify.done, identify.total) == (0, 100000), "the library counted once"
     assert [(part.caption, part.done, part.total) for part in identify.parts] == [
         ("files looked at for faces", 9000, 100000),
         ("files read for watermarks", 0, 100000),

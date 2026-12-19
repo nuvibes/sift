@@ -149,7 +149,7 @@
 				icon="first_page"
 				size="small"
 				tone="ghost"
-				aria-label="First page"
+				aria-label="Go to the first page"
 				disabled={atStart}
 				onclick={turning(onfirst)}
 			/>
@@ -181,8 +181,10 @@
 							class={mark.page === page ? 'number current' : 'number'}
 							aria-label="Show page {mark.page}"
 							aria-current={mark.page === page ? 'page' : undefined}
-							onclick={() => toPage(mark.page)}>{count(mark.page)}</Button
+							onclick={() => toPage(mark.page)}
 						>
+							{count(mark.page)}
+						</Button>
 					{:else}
 						<span class="gap" aria-hidden="true">{'\u2026'}</span>
 					{/if}
@@ -245,7 +247,7 @@
 				icon="last_page"
 				size="small"
 				tone="ghost"
-				aria-label="Last page"
+				aria-label="Go to the last page"
 				disabled={atEnd}
 				onclick={turning(onlast)}
 			/>

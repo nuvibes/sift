@@ -61,10 +61,13 @@ describe('the Log settings', () => {
 });
 
 describe('the filter', () => {
-	it('stands in the row s control column, beside the level', () => {
-		const row = source.slice(source.indexOf('<LabelledRow label={COPY.level}'));
-		const closed = row.indexOf('</LabelledRow>');
-		expect(row.indexOf('<NarrowBox')).toBeGreaterThan(-1);
-		expect(row.indexOf('<NarrowBox')).toBeLessThan(closed);
+	it('stands in the toolbar beside the level, ahead of the presses, never a settings row', () => {
+		const bar = source.slice(source.indexOf('<div class="doing">'));
+		const level = bar.indexOf('label={COPY.level}');
+		const box = bar.indexOf('<NarrowBox');
+		expect(level).toBeGreaterThan(-1);
+		expect(box).toBeGreaterThan(level);
+		expect(bar.indexOf('{COPY.refresh}')).toBeGreaterThan(box);
+		expect(source).not.toContain('<LabelledRow label={COPY.level}');
 	});
 });

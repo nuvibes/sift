@@ -755,7 +755,7 @@ def test_making_people_from_fingerprints_is_on_by_default() -> None:
 
     declared = get_registered(face_settings.PEOPLE_FROM_FILES_KEY)
     assert declared is not None and declared.default is True
-    assert declared.label == "Create people from these fingerprints as their faces are recognized"
+    assert declared.label == "Create people as faces are recognized"
 
 
 # --- end to end -----------------------------------------------------------------------------------

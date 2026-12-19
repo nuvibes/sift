@@ -9,6 +9,8 @@ const MOST_PLACES = 5;
 export const COPY = {
 	/* Where the duplicate settings filed under this pane are drawn: Organize's Near duplicates card. */
 	duplicatesScreen: 'Near duplicates',
+	/** The first group: the acts that delete nothing, apart from Cleanup below. */
+	upkeep: { name: 'Database, thumbnails and previews' },
 	cleanup: {
 		name: 'Cleanup',
 		help: 'Permanently delete the records and files left behind by things you already did, once you see what each row holds.'
@@ -138,6 +140,11 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'optimize settle vacuum analyze database faster slow compact'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
+	{
+		name: COPY.upkeep.name,
+		section: 'maintenance',
+		keywords: 'database previews thumbnails upkeep optimize generate again'
+	},
 	{
 		name: COPY.restyle.name,
 		section: 'maintenance',

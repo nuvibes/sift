@@ -60,6 +60,9 @@ export const COPY = {
 		ownRule: 'Your own rule',
 		keep: "The Site's own file name",
 		siftsName: "Sift's default name",
+		/** The fold the words are kept under, counted. */
+		tokensFold: (count: number) =>
+			count === 1 ? 'Show the word you can add' : `Show the ${count} words you can add`,
 		tokens: 'Choose one to add it to the name.',
 		tokensFor: (site: string) =>
 			`Choose one to add it to the name. These are the words ${site} can fill.`,

@@ -7,7 +7,7 @@ export const INSIGHTS_WORDS = {
 	title: 'Insights',
 	/** "this device" is Sift's word for the machine it runs on. */
 	headLine:
-		'Your library, your viewing and your organizing, in numbers. Nothing here leaves this device.',
+		'Your library, your viewing and your organizing, in numbers. Nothing here leaves the computer running Sift.',
 	/** What the row of tabs is, for anybody who cannot see that the words belong together. */
 	periods: 'Which period to show',
 	/** The arrows either side of the tabs: the period before this one, and the one after. */

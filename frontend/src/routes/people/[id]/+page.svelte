@@ -385,7 +385,7 @@
 								},
 								{
 									id: 'share',
-									label: 'Sharing',
+									label: 'Edit sharing',
 									icon: 'group' as const,
 									run: () => (shareOpen = true)
 								},
@@ -597,9 +597,9 @@
 		message="That person couldn't be loaded. They are still there — try again in a moment."
 	/>
 {:else if !person}
-	<Empty scope="page" icon="person" title="That person isn't here"
-		>They may have been deleted, or merged into another person.</Empty
-	>
+	<Empty scope="page" icon="person" title="That person isn't here">
+		They may have been deleted, or merged into another person.
+	</Empty>
 {:else}
 	<!-- Their files are the `AssetGrid` Browse draws, asking `people=` as the Filters and the search
 	     box do. The tabs sit in `beside`, inline after the title: a press changes what the word says
@@ -806,7 +806,7 @@
 								<ContextMenuItem
 									label={person?.cover_asset_id === item.id
 										? 'This is the cover'
-										: 'Use as the cover'}
+										: 'Choose as the cover'}
 									icon="star"
 									disabled={person?.cover_asset_id === item.id}
 									onselect={() => void makeCover(item.id)}

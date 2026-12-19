@@ -158,7 +158,11 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
         WORK, pictures.handler, name="Making a stand-in picture", family=Family.GENERATE
     )
     register_handler(
-        BENCHMARK, measure, name="Benchmarking this device", alone=True, exclusive=True
+        BENCHMARK,
+        measure,
+        name="Benchmarking the computer running Sift",
+        alone=True,
+        exclusive=True,
     )
     book = Ledger(temp_db, families_of={WORK: Family.GENERATE})
     await book.start()
@@ -280,7 +284,11 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
         )
 
     register_handler(
-        BENCHMARK, measure, name="Benchmarking this device", alone=True, exclusive=True
+        BENCHMARK,
+        measure,
+        name="Benchmarking the computer running Sift",
+        alone=True,
+        exclusive=True,
     )
     pool = WorkerPool(job_queue, concurrency=2, poll_interval=0.02, watchdog=False)
     await pool.start()
@@ -415,7 +423,11 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
         await job_queue.enqueue(WORK, {"scan": True})
 
     register_handler(
-        BENCHMARK, measure, name="Benchmarking this device", alone=True, exclusive=True
+        BENCHMARK,
+        measure,
+        name="Benchmarking the computer running Sift",
+        alone=True,
+        exclusive=True,
     )
     register_handler(WORK, _done, name="Reading a stand-in folder")
     job_queue.listen_for_settled(BENCHMARK, ThenScan(queue=job_queue, first=first, scan=scan))
@@ -481,7 +493,11 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
         pressed.append(time.monotonic())
 
     register_handler(
-        BENCHMARK, measure, name="Benchmarking this device", alone=True, exclusive=True
+        BENCHMARK,
+        measure,
+        name="Benchmarking the computer running Sift",
+        alone=True,
+        exclusive=True,
     )
     register_handler(WORK, scan, name="Reading a stand-in folder")
     quiet = WhenQuiet(
@@ -575,7 +591,11 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
         )
 
     register_handler(
-        BENCHMARK, measure, name="Benchmarking this device", alone=True, exclusive=True
+        BENCHMARK,
+        measure,
+        name="Benchmarking the computer running Sift",
+        alone=True,
+        exclusive=True,
     )
     pool = WorkerPool(job_queue, concurrency=2, poll_interval=0.02, watchdog=False)
     await pool.start()

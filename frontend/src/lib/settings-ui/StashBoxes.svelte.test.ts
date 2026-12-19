@@ -132,3 +132,20 @@ it('promises, in its own words, that nothing here is written to a stash-box', as
 	expect(said).toContain('only ever reads');
 	expect(said).toContain('Nothing here is saved to your library');
 });
+
+it('folds Add a stash-box once there is one, and draws it open while there is none', async () => {
+	let screen = await shown();
+	const fold = [...screen.querySelectorAll('details')].find(
+		(one) => one.querySelector(':scope > summary')?.textContent?.trim() === 'Add a stash-box'
+	);
+	expect(fold, 'the form is folded under its name').toBeTruthy();
+	expect(fold?.hasAttribute('open')).toBe(false);
+	// The promise about the key stays with the form it is about.
+	expect(fold?.textContent).toContain('never shows it again');
+
+	screen.remove();
+	screen = await shown([]);
+	const summaries = [...screen.querySelectorAll('summary')].map((one) => one.textContent?.trim());
+	expect(summaries).not.toContain('Add a stash-box');
+	expect(screen.querySelector('input[type="password"]')).not.toBeNull();
+});

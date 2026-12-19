@@ -133,7 +133,7 @@ SIFT_FROM: Mapping[str, str] = {
     "update": "Sift, updating to a new version",
     "music_lookup": "Sift, looking up songs",
     "backup": "Sift, from Backup and restore",
-    "benchmark": "Sift, from the benchmark of this device",
+    "benchmark": "Sift, from the benchmark",
     "insights": "Sift, adding up Insights",
 }
 

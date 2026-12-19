@@ -25,8 +25,8 @@ export function addressOf(tunnel: Tunnel): string | null {
 /** The phrase `ExitAddress` builds its control's name from, for a tunnel: one wording everywhere. */
 export function addressPhrase(name: string, when: 'now' | 'then' = 'now'): string {
 	return when === 'now'
-		? `the address of the server ${name} is connected to`
-		: `the address of the server ${name} was connected to`;
+		? `the address of the VPN server ${name} is connected to`
+		: `the address of the VPN server ${name} was connected to`;
 }
 
 function reason(error: unknown): string {

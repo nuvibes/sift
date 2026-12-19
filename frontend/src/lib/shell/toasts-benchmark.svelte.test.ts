@@ -17,13 +17,13 @@ import { jobChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 const RUNNING =
-	'Benchmarking this device so Sift can make the best use of it. It takes about 15 minutes, longer while other programs keep this device busy.';
+	'Benchmarking the computer running Sift so Sift can make the best use of it. It takes about 15 minutes, longer while other programs keep the computer running Sift busy.';
 const SET = 'Sift set 2 settings from the benchmark.';
 const FAILED =
-	"Sift couldn't benchmark this device because the video encoder couldn't be run. You can run it from Settings > Performance.";
+	"Sift couldn't run the benchmark because the video encoder couldn't be run. You can run it from Settings > Performance.";
 
 const GAVE_WAY =
-	"Sift stopped the full benchmark because this device is in use. It runs again by itself once Sift has nothing else to do and nobody's using this device.";
+	"Sift stopped the full benchmark because the computer running Sift is in use. It runs again by itself once Sift has nothing else to do and nobody's using the computer running Sift.";
 
 const HELD = 'Your folder is added, and its files appear once this device has been benchmarked.';
 

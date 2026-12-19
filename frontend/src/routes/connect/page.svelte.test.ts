@@ -100,7 +100,7 @@ describe('in the desktop client', () => {
 		flushSync();
 		expect((where.querySelector('input') as HTMLInputElement).value).toBe('http://10.0.0.9:5171');
 
-		(where.querySelector('[aria-label="Forget http://10.0.0.5:5171"]') as HTMLElement).click();
+		(where.querySelector('[aria-label="Remove http://10.0.0.5:5171"]') as HTMLElement).click();
 		await vi.waitFor(() => {
 			flushSync();
 			expect(window.sift?.forgetServer).toHaveBeenCalledWith('http://10.0.0.5:5171');

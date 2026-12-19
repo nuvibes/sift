@@ -12,17 +12,18 @@ import json
 import os
 import time
 import weakref
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from fastapi import HTTPException, status
+from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import Response
 
 from sift.kernel import media, svg_raster
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, ShownCover, Viewer
 from sift.kernel.access.default_covers import standing
 from sift.kernel.config import Settings
 from sift.kernel.content.identity import DerivativeKind
@@ -34,6 +35,10 @@ from sift.kernel.log import get_logger
 from sift.kernel.records import Subject
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
+from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, history_event
+
+if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
+    from sift.kernel.access.history_line import Event
 
 log = get_logger(__name__)
 
@@ -631,3 +636,116 @@ async def _in_its_frame(
     if framed is None:
         return source, False
     return framed, True
+
+
+# A History line's "Show each" names people and tags by chip. Each chip asks for its picture only
+# where its row has one, so a page of chips is one read per kind rather than a request per chip.
+
+
+class CoveredLink(HistoryLink):
+    """One thing under a History line's "Show each", with the cover columns its wall's row carries,
+    read for this viewer, so a chip asks for a picture only where there is one."""
+
+    #: Whether it has a picture to ask for; null where its cover was not read (a kind whose
+    #: picture is not only its cover, such as a Site's shipped logo), so the chip asks as before.
+    pictured: bool | None = None
+    cover_asset_id: str | None = None
+    cover_upload_id: str | None = None
+    cover_at_ms: int | None = None
+    cover_frame: CoverFrame | None = None
+    #: The reader's token for the picture, as every wall's row carries it.
+    art: str | None = None
+
+
+class CoveredDetail(HistoryDetail):
+    """One group under a History line's "Show each", its things carrying their covers."""
+
+    entries: list[CoveredLink] = Field(default=[])  # type: ignore[assignment]
+
+
+class CoveredEvent(HistoryEvent):
+    """One History line whose "Show each" carries its things' covers."""
+
+    detail: list[CoveredDetail] = Field(default=[])  # type: ignore[assignment]
+
+
+class _Shown(Protocol):
+    """A History line of any page: its groups, copied with new ones."""
+
+    @property
+    def detail(self) -> Sequence[HistoryDetail]: ...
+    def model_copy(
+        self, *, update: Mapping[str, Any] | None = None, deep: bool = False
+    ) -> Self: ...
+
+
+#: The kinds whose picture is their cover alone. A Site is answered with its shipped logo where
+#: nobody chose a cover, so its chip asks as before.
+_COVERED_KINDS = ("person", "tag")
+
+
+async def history_covered(
+    access: Repository, viewer: Viewer, events: Sequence[Event]
+) -> list[CoveredEvent]:
+    """An entity's or a file's History lines on the wire, their "Show each" carrying covers."""
+    lines = [
+        CoveredEvent.model_validate(history_event(one), from_attributes=True) for one in events
+    ]
+    return await covered_lines(access, viewer, lines)
+
+
+async def covered_lines[Line: _Shown](
+    access: Repository | None, viewer: Viewer, items: list[Line]
+) -> list[Line]:
+    """The page with each person and tag under "Show each" carrying its cover columns, read once
+    per kind for the whole page by the walls' own rows with their covers alone (`covers_by_ids`),
+    so a cover this viewer may not see is absent as it is there. One deleted since is left as it
+    was drawn."""
+    wanted: dict[str, set[str]] = {kind: set() for kind in _COVERED_KINDS}
+    for one in (one for item in items for group in item.detail for one in group.entries):
+        if one.kind in wanted and one.id and not one.gone:
+            wanted[one.kind].add(one.id)
+    if access is None or not any(wanted.values()):
+        return items
+    found: dict[str, Mapping[str, ShownCover]] = {}
+    if wanted["person"]:
+        found["person"] = await access.people_covers(viewer, sorted(wanted["person"]))
+    if wanted["tag"]:
+        found["tag"] = await access.tag_covers(viewer, sorted(wanted["tag"]))
+    art = face_version(viewer.cache_stamp)
+
+    def pictured(one: HistoryLink) -> HistoryLink:
+        if one.kind not in found or one.gone:
+            return one
+        return _with_cover(one, found[one.kind].get(one.id), art)
+
+    return [
+        item.model_copy(
+            update={
+                "detail": [
+                    group.model_copy(update={"entries": [pictured(one) for one in group.entries]})
+                    for group in item.detail
+                ]
+            }
+        )
+        if item.detail
+        else item
+        for item in items
+    ]
+
+
+def _with_cover(one: HistoryLink, cover: ShownCover | None, art: str) -> HistoryLink:
+    """One entry carrying the cover read for it, or saying it has none to ask for. One this viewer
+    may not see is read as none: its cover address would answer nothing either."""
+    if cover is None:
+        return one.model_copy(update={"pictured": False})
+    return one.model_copy(
+        update={
+            "pictured": cover.cover_asset_id is not None or cover.cover_upload_id is not None,
+            "cover_asset_id": cover.cover_asset_id,
+            "cover_upload_id": cover.cover_upload_id,
+            "cover_at_ms": cover.cover_at_ms,
+            "cover_frame": cover.cover_frame,
+            "art": art,
+        }
+    )

@@ -1,0 +1,536 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Moving a file to another disk, where a rename cannot: copied beside its new place under a
+staging name, read back and compared, given its name without overwriting, its location repointed,
+and only then removed from where it was.
+
+An archive moves the same way, as one file, and every picture indexed from it is repointed in the
+same write as the others, so no reader sees some of them moved and some not.
+
+Every step is written down first (`kernel.content.transfers`), so a stop at any moment leaves at
+least one whole copy, and `recover` finishes the move or takes it back. Only the staging copy and,
+once the location names the new place, the first copy are ever removed: never the file at the
+target."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+import shutil
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from contextvars import ContextVar
+from pathlib import Path
+from typing import cast
+
+from blake3 import blake3
+
+from sift.kernel import uncached
+from sift.kernel.content import ContentStore, LibraryStore, Location
+from sift.kernel.content.transfers import Step, Transfer, TransferStore
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
+from sift.kernel.log import get_logger
+from sift.kernel.paths import PathEscape, confine
+
+log = get_logger(__name__)
+
+#: What a scratch file in a library folder is called: no media extension, so the walk skips it, and
+#: an id, so two operations never share one.
+WORKING_SUFFIX = ".sift-part"
+
+#: How much of a file is read or written at a time.
+CHUNK = 4 * 1024 * 1024
+
+#: How often a move left waiting for a disk is tried again, in seconds.
+SETTLE_EVERY = 300.0
+
+
+#: What a moved archive takes with it that is not a location: what a scan remembers about it, told
+#: as (from library folder, from path, to library folder, to path). Asked again after a stop, so it
+#: does nothing the second time.
+Carried = Callable[[str, str, str, str], Awaitable[None]]
+
+
+async def nothing_carried(*where: str) -> None:
+    """Nothing a scan remembers is carried: a move made without the scanner."""
+    del where
+
+
+def working_name(filename: str, token: str) -> str:
+    """The scratch name a file is built or copied under, before it is given its real one."""
+    return f".{filename}.{token}{WORKING_SUFFIX}"
+
+
+class TransferRefused(LibraryWriteRefused):
+    """A move between disks did not happen, and the file is still where it was."""
+
+
+class _Changed(Exception):
+    """The file changed while it was being copied."""
+
+
+NOT_THE_SAME = (
+    "The copy Sift made didn't match the file when it was read back, so the file stays where it "
+    "was. Try again."
+)
+CHANGED = "The file changed while Sift was copying it, so it stays where it was. Try again later."
+NO_ROOM = "There isn't enough free space there for this file, so it stays where it was."
+
+
+def name_taken(name: str) -> str:
+    return f"There's already something called '{name}' in that folder. Sift won't write over it."
+
+
+def copy_checked(source: Path, staging: Path) -> tuple[int, str]:
+    """Copy `source` to a new file at `staging`, flushed to the disk, with its modified time; the
+    size and digest of the bytes read. Refuses a file that changed while it was read. Blocking."""
+    before = os.stat(source)
+    hasher = blake3()
+    size = 0
+    with open(source, "rb") as reading, open(staging, "xb") as writing:
+        while chunk := reading.read(CHUNK):
+            hasher.update(chunk)
+            writing.write(chunk)
+            size += len(chunk)
+        writing.flush()
+        os.fsync(writing.fileno())
+    after = os.stat(source)
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns) or (
+        size != after.st_size
+    ):
+        raise _Changed(source.name)
+    # The same modified time, so a scan of the new place finds the file it already knows.
+    os.utime(staging, ns=(after.st_atime_ns, after.st_mtime_ns))
+    return size, hasher.hexdigest()
+
+
+def digest_of(path: Path) -> tuple[int, str]:
+    """The size and digest of the whole file as it is on the disk now. Blocking."""
+    hasher = blake3()
+    size = 0
+    with open(path, "rb") as reading:
+        while chunk := reading.read(CHUNK):
+            hasher.update(chunk)
+            size += len(chunk)
+    return size, hasher.hexdigest()
+
+
+def read_back(path: Path) -> tuple[int, str]:
+    """The size and digest of the copy as the disk it is on holds it, read past this machine's
+    cache, so the check is of the disk and not of what was just written. Blocking."""
+    size, digested, past_the_cache = uncached.digest(path)
+    if not past_the_cache:
+        log.info("organize.read_back_cached", path_name=path.name)
+    return size, digested
+
+
+#: Whether a copy is read back whole: off only inside `checking(whole=False)`, for a rule that
+#: says so. Every other move, a Move pressed and Change location among them, reads it all.
+_WHOLE: ContextVar[bool] = ContextVar("whole_check", default=True)
+
+
+@contextlib.contextmanager
+def checking(*, whole: bool) -> Iterator[None]:
+    """The moves made inside, each copy checked whole or by its size and both ends."""
+    token = _WHOLE.set(whole)
+    try:
+        yield
+    finally:
+        _WHOLE.reset(token)
+
+
+def copy_is_right(staging: Path, source: Path, size: int, digest: str, *, whole: bool) -> bool:
+    """Whether the copy is the file. Whole: read back past the cache and compared by digest.
+    Otherwise its size, and its first and last `uncached.STRETCH` bytes read back past the cache
+    and compared with the file's: damage in the middle of a large file is not seen. Blocking."""
+    if whole:
+        return read_back(staging) == (size, digest)
+    got, head, tail, past_the_cache = uncached.ends(staging)
+    if not past_the_cache:
+        log.info("organize.read_back_cached", path_name=staging.name)
+    with open(source, "rb") as reading:
+        first = reading.read(uncached.STRETCH)
+        reading.seek(max(0, size - uncached.STRETCH))
+        last = reading.read()
+    return (got, head, tail) == (size, first, last)
+
+
+def place(staging: Path, destination: Path) -> None:
+    """Give the checked copy its real name, refusing with `FileExistsError` where the name is
+    taken. Windows' rename never replaces; elsewhere a hard link is the call that refuses."""
+    if os.name == "nt":
+        os.rename(staging, destination)
+        return
+    os.link(staging, destination)  # pragma: no cover - not reached on Windows
+    os.unlink(staging)  # pragma: no cover
+
+
+def room_for(directory: Path, size: int) -> bool:
+    """Whether the disk holding `directory` has space for `size` more bytes. Blocking."""
+    return shutil.disk_usage(directory).free > size
+
+
+def _unlink_quietly(path: Path) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(path)
+
+
+def _size_of(path: Path) -> int | None:
+    try:
+        return os.stat(path).st_size
+    except OSError:
+        return None
+
+
+class Transferer:
+    """The organizer's move between two disks, and the settling of one a stop interrupted."""
+
+    def __init__(
+        self,
+        database: Database,
+        content: ContentStore,
+        library: LibraryStore,
+        *,
+        now: Callable[[], int],
+        carried: Carried = nothing_carried,
+    ) -> None:
+        self._store = TransferStore(database)
+        self._content = content
+        self._library = library
+        self._now = now
+        self._carried = carried
+        #: The moves this process is making now, which settling leaves alone.
+        self._active: set[str] = set()
+
+    async def move(
+        self,
+        location: Location,
+        *,
+        source: Path,
+        destination: Path,
+        to_root_id: str,
+        to_rel_path: str,
+        to_folder_id: str | None,
+    ) -> Location:
+        """Move one file to `destination` on another disk, and repoint its location there."""
+        token = new_id()
+        transfer = Transfer(
+            id=token,
+            location_id=location.id,
+            asset_id=location.asset_id,
+            from_root_id=location.root_id,
+            from_rel_path=location.rel_path,
+            to_root_id=to_root_id,
+            to_rel_path=to_rel_path,
+            to_folder_id=to_folder_id,
+            staging=working_name(destination.name, token),
+            step=Step.INTENT,
+        )
+        return cast(Location, await self._carry_out(transfer, source, destination))
+
+    async def move_archive(
+        self,
+        members: Sequence[Location],
+        *,
+        source: Path,
+        destination: Path,
+        to_root_id: str,
+        to_rel_path: str,
+        to_folder_id: str | None,
+    ) -> int:
+        """Move an archive to `destination` on another disk, every picture indexed from it
+        repointed together; how many were."""
+        first = members[0]
+        token = new_id()
+        transfer = Transfer(
+            id=token,
+            location_id=first.id,
+            asset_id=first.asset_id,
+            from_root_id=first.root_id,
+            from_rel_path=first.archive_rel_path or first.rel_path,
+            to_root_id=to_root_id,
+            to_rel_path=to_rel_path,
+            to_folder_id=to_folder_id,
+            staging=working_name(destination.name, token),
+            step=Step.INTENT,
+            archive=True,
+        )
+        return cast(int, await self._carry_out(transfer, source, destination))
+
+    async def _carry_out(
+        self, transfer: Transfer, source: Path, destination: Path
+    ) -> Location | int:
+        """Every step of one move, its row written before anything is copied."""
+        size = await asyncio.to_thread(_size_of, source)
+        if size is not None and not await asyncio.to_thread(room_for, destination.parent, size):
+            raise TransferRefused(NO_ROOM)
+        self._active.add(transfer.id)
+        try:
+            await self._store.begin(transfer, now=self._now())
+            await self._copy_and_place(transfer, source, destination)
+            await self._store.placed(transfer.id, now=self._now())
+            moved = await self._repoint(transfer)
+            await self._remove_first(transfer)
+        finally:
+            self._active.discard(transfer.id)
+        return moved
+
+    async def _copy_and_place(self, transfer: Transfer, source: Path, destination: Path) -> None:
+        """Copy, read back, compare, and name; anything refused takes the move back."""
+        staging = destination.parent / transfer.staging
+        try:
+            size, digest = await asyncio.to_thread(copy_checked, source, staging)
+            whole = _WHOLE.get()
+            if not await asyncio.to_thread(
+                copy_is_right, staging, source, size, digest, whole=whole
+            ):
+                raise TransferRefused(NOT_THE_SAME)
+            await self._store.verified(transfer.id, size=size, digest=digest, now=self._now())
+            await asyncio.to_thread(place, staging, destination)
+        except FileExistsError as taken:
+            await self._take_back(transfer, staging)
+            raise TransferRefused(name_taken(destination.name)) from taken
+        except _Changed as changed:
+            await self._take_back(transfer, staging)
+            raise TransferRefused(CHANGED) from changed
+        except TransferRefused:
+            await self._take_back(transfer, staging)
+            raise
+        except OSError as failure:
+            await self._take_back(transfer, staging)
+            raise TransferRefused(
+                f"Sift couldn't copy the file there ({failure.strerror}), so it stays where it was."
+            ) from failure
+
+    async def _take_back(self, transfer: Transfer, staging: Path) -> None:
+        """Remove the staging copy, never the target, and forget the move."""
+        await asyncio.to_thread(_unlink_quietly, staging)
+        await self._store.finish(transfer.id)
+        log.info("organize.transfer_taken_back", transfer_id=transfer.id)
+
+    async def _repoint(self, transfer: Transfer) -> Location | int:
+        """The location names the new place, in the same write that records it."""
+        if transfer.archive:
+            return await self._repoint_archive(transfer)
+        moved = await self._content.relocate(
+            transfer.location_id,
+            root_id=transfer.to_root_id,
+            rel_path=transfer.to_rel_path,
+            folder_id=transfer.to_folder_id,
+            then=TransferStore.repointed(transfer.id, now=self._now()),
+        )
+        if moved is None:
+            # Removed from the library meanwhile: the copy at the target is left for a scan.
+            await self._store.finish(transfer.id)
+            raise TransferRefused("That file is no longer in your library.")
+        log.info("organize.transfer_repointed", transfer_id=transfer.id)
+        return moved
+
+    async def _repoint_archive(self, transfer: Transfer) -> int:
+        """Every picture of the archive names the new place, in the write that records it; then
+        what a scan remembers of the archive follows it."""
+        moved = await self._content.relocate_archive(
+            transfer.from_root_id,
+            transfer.from_rel_path,
+            to_root_id=transfer.to_root_id,
+            to_rel_path=transfer.to_rel_path,
+            folder_id=transfer.to_folder_id,
+            then=TransferStore.repointed(transfer.id, now=self._now()),
+        )
+        if not moved:
+            # Every picture removed from the library meanwhile: the copy at the target is a scan's.
+            await self._store.finish(transfer.id)
+            raise TransferRefused("That archive's pictures are no longer in your library.")
+        await self._carry_memory(transfer)
+        log.info("organize.transfer_repointed", transfer_id=transfer.id, pictures=moved)
+        return moved
+
+    async def _carry_memory(self, transfer: Transfer) -> None:
+        await self._carried(
+            transfer.from_root_id,
+            transfer.from_rel_path,
+            transfer.to_root_id,
+            transfer.to_rel_path,
+        )
+
+    async def _still_at_first(self, transfer: Transfer) -> bool:
+        """Whether the library still names the first copy, which is then never removed."""
+        if transfer.archive:
+            left = await self._content.archive_members(
+                transfer.from_root_id, transfer.from_rel_path
+            )
+            return bool(left)
+        location = await self._content.location(transfer.location_id)
+        return location is None or (location.root_id, location.rel_path) != (
+            transfer.to_root_id,
+            transfer.to_rel_path,
+        )
+
+    async def _remove_first(self, transfer: Transfer) -> bool:
+        """Remove the first copy, only while the location names the target; whether the move is
+        finished. A copy that cannot go yet is tried again at the next start."""
+        if await self._still_at_first(transfer):
+            log.warning("organize.transfer_not_repointed", transfer_id=transfer.id)
+            return False
+        source = await self._path(transfer.from_root_id, transfer.from_rel_path)
+        if source is None:
+            return False
+        try:
+            await check_folder_may_change(source.parent)
+            await asyncio.to_thread(_unlink_quietly, source)
+        except (LibraryWriteRefused, OSError) as kept:
+            log.warning(
+                "organize.transfer_first_copy_kept", transfer_id=transfer.id, error=str(kept)
+            )
+            return False
+        await self._store.finish(transfer.id)
+        log.info("organize.transfer_finished", transfer_id=transfer.id)
+        return True
+
+    async def _path(self, root_id: str, rel_path: str) -> Path | None:
+        """Where a path of a library folder is on the disk, or None while it cannot be said: a
+        drive that is not answering is never read as a file that is gone."""
+        root = await self._library.get_root(root_id)
+        if root is None:
+            return None
+        base = Path(root.abs_path)
+        if not await asyncio.to_thread(base.is_dir):
+            return None
+        try:
+            return await asyncio.to_thread(confine, base, base / rel_path)
+        except PathEscape:  # pragma: no cover - the rows hold paths checked when they were written
+            return None
+
+    async def recover(self) -> int:
+        """Finish or take back every move a stop interrupted; how many are still open after. One
+        whose disk does not answer is left for the next start."""
+        left = 0
+        for transfer in await self._store.open():
+            if transfer.id in self._active:
+                left += 1
+                continue
+            try:
+                settled = await self._settle(transfer)
+            except TransferRefused:
+                settled = True
+            except OSError as failure:
+                log.warning(
+                    "organize.transfer_unsettled", transfer_id=transfer.id, error=str(failure)
+                )
+                settled = False
+            left += 0 if settled else 1
+        return left
+
+    async def keep_settling(self, stop: asyncio.Event, *, every: float = SETTLE_EVERY) -> None:
+        """Settle interrupted moves at the start, and again while any waits for a disk to answer."""
+        while not stop.is_set():
+            try:
+                await self.recover()
+            except Exception:
+                log.exception("organize.transfer_settling_failed")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), every)
+
+    async def _settle(self, transfer: Transfer) -> bool:
+        """One interrupted move, from the step it reached."""
+        if transfer.step is Step.REPOINTED:
+            if transfer.archive:
+                await self._carry_memory(transfer)
+            return await self._remove_first(transfer)
+        target = await self._path(transfer.to_root_id, transfer.to_rel_path)
+        if target is None:
+            return False
+        staging = target.parent / transfer.staging
+        # The rename may have happened before its step was written: the target says.
+        if (
+            transfer.step is Step.VERIFIED
+            and not await asyncio.to_thread(staging.exists)
+            and await asyncio.to_thread(_whole, target, transfer)
+        ):
+            await self._store.placed(transfer.id, now=self._now())
+            return await self._finish_placed(transfer, target)
+        if transfer.step is Step.PLACED:
+            return await self._finish_placed(transfer, target)
+        await self._take_back(transfer, staging)
+        return True
+
+    async def _finish_placed(self, transfer: Transfer, target: Path) -> bool:
+        """The copy has its name at the target: repoint and remove the first, or, if the target is
+        gone, forget the move, the first copy untouched."""
+        if await asyncio.to_thread(_size_of, target) != transfer.size_bytes:
+            await self._store.finish(transfer.id)
+            log.warning("organize.transfer_target_gone", transfer_id=transfer.id)
+            return True
+        await self._repoint(transfer)
+        return await self._remove_first(transfer)
+
+
+def carry_loose(
+    source_dir: Path, target_dir: Path, token: str, kept: set[str]
+) -> tuple[int, int, str | None]:
+    """Move every file under `source_dir` the library has no row for (`kept` are paths inside it
+    that do, left alone) to the same place under `target_dir`: copied under a staging name, read
+    back and compared, named without overwriting, then removed. A file already at the target with
+    the same bytes is a stop's work finished. How many moved, how many stayed, and the first
+    reason. Blocking."""
+    moved = left = 0
+    why: str | None = None
+    for here, _dirs, names in os.walk(source_dir):
+        for name in sorted(names):
+            source = Path(here) / name
+            inside = source.relative_to(source_dir).as_posix()
+            if name.endswith(WORKING_SUFFIX) or inside in kept:
+                continue
+            said = _carry_one(source, target_dir / inside, token)
+            if said is None:
+                moved += 1
+            else:
+                left += 1
+                why = why or said
+    return moved, left, why
+
+
+def _carry_one(source: Path, destination: Path, token: str) -> str | None:
+    """One file with no row: moved, or the sentence why it stayed. Blocking."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.path.lexists(destination):
+            if digest_of(source) != digest_of(destination):
+                return name_taken(destination.name)
+            os.unlink(source)
+            return None
+        staging = destination.parent / working_name(destination.name, token)
+        _unlink_quietly(staging)
+        try:
+            size, digest = copy_checked(source, staging)
+            if read_back(staging) != (size, digest):
+                return NOT_THE_SAME
+            place(staging, destination)
+        except _Changed:
+            return CHANGED
+        finally:
+            _unlink_quietly(staging)
+        os.unlink(source)
+    except FileExistsError:
+        return name_taken(destination.name)
+    except OSError as failure:
+        return f"Sift couldn't copy {source.name} there ({failure.strerror})."
+    return None
+
+
+def prune_empty(directory: Path) -> bool:
+    """Remove the folders left empty under `directory`, deepest first, and it too if empty;
+    whether it is gone. Blocking."""
+    for here, _dirs, _names in sorted(os.walk(directory), key=lambda one: -len(one[0])):
+        with contextlib.suppress(OSError):
+            os.rmdir(here)
+    return not os.path.lexists(directory)
+
+
+def _whole(target: Path, transfer: Transfer) -> bool:
+    """Whether the file at the target is the checked copy. Blocking."""
+    try:
+        return digest_of(target) == (transfer.size_bytes, transfer.digest)
+    except OSError:
+        return False

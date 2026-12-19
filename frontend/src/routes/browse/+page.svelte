@@ -275,13 +275,13 @@
 	{#snippet folderTools()}
 		{#if session.isAdmin}
 			<!-- The same verb the band's background menu carries. -->
-			<Tooltip label="New folder">
+			<Tooltip label="Create folder">
 				<!-- Outlined at rest and FILLED under the pointer, in the folder yellow. -->
 				<Button
 					tone="ghost"
 					class="new-folder"
 					icon="create_new_folder"
-					aria-label="New folder"
+					aria-label="Create folder"
 					onclick={() => explorer?.newFolder()}
 				/>
 			</Tooltip>
@@ -291,29 +291,29 @@
 			of its own above the band.
 		-->
 		<div class="views" role="group" aria-label="How to show the folders">
-			<Tooltip label="Folders as a list">
+			<Tooltip label="Show folders as a list">
 				<Button
 					tone="ghost"
 					icon="menu"
-					aria-label="Folders as a list"
+					aria-label="Show folders as a list"
 					pressed={view === 'list'}
 					onclick={() => (view = 'list')}
 				/>
 			</Tooltip>
-			<Tooltip label="Folders in columns">
+			<Tooltip label="Show folders in columns">
 				<Button
 					tone="ghost"
 					icon="view_column"
-					aria-label="Folders in columns"
+					aria-label="Show folders in columns"
 					pressed={view === 'columns'}
 					onclick={() => (view = 'columns')}
 				/>
 			</Tooltip>
-			<Tooltip label="Folders as tiles">
+			<Tooltip label="Show folders as tiles">
 				<Button
 					tone="ghost"
 					icon="grid_view"
-					aria-label="Folders as tiles"
+					aria-label="Show folders as tiles"
 					pressed={view === 'thumbs'}
 					onclick={() => (view = 'thumbs')}
 				/>
@@ -366,7 +366,7 @@
 			<RecapLine />
 		{/snippet}
 		{#snippet beside()}
-			<Tooltip label="Folders">
+			<Tooltip label="Show folders">
 				<!--
 					FILLED, like every other folder in the app: the disk picker in Settings, the rows
 					in the explorer this opens, the folder on a tile.
@@ -376,7 +376,7 @@
 					class="folders"
 					icon="folder"
 					iconFilled
-					aria-label="Folders"
+					aria-label="Show folders"
 					onclick={() => explore(null)}
 				/>
 			</Tooltip>

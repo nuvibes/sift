@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
-from sift.kernel.content.library import names_for_assets
+from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database
 from sift.kernel.jobs import Job, JobQueue, StepCounts, folded_state
 from sift.kernel.jobs.failure_words import in_one_line

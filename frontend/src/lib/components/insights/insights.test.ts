@@ -151,7 +151,7 @@ describe('a figure on a card', () => {
 describe('the words', () => {
 	it('say the head line the contracts give, word for word', () => {
 		expect(INSIGHTS_WORDS.headLine).toBe(
-			'Your library, your viewing and your organizing, in numbers. Nothing here leaves this device.'
+			'Your library, your viewing and your organizing, in numbers. Nothing here leaves the computer running Sift.'
 		);
 		expect(INSIGHTS_WORDS.title).toBe('Insights');
 	});

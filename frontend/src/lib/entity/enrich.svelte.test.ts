@@ -176,7 +176,7 @@ it('says the maker in the words the header draws, for every kind of maker', () =
 
 	expect(madeBySaid(made('you'))).toBe('Created by you');
 	expect(madeBySaid(made('another_user'))).toBe('Created by another user');
-	expect(madeBySaid(made('somebody'))).toBe('Created by somebody');
+	expect(madeBySaid(made('somebody'))).toBe('Created by someone');
 	expect(madeBySaid(made('sift'))).toBe('Created by Sift');
 	expect(madeBySaid(made('sift', 'folder'))).toBe('Created by Sift, from a folder name');
 	expect(madeBySaid(made('stash_box', null, 'FansDB'))).toBe('Created by FansDB');

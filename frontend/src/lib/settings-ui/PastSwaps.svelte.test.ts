@@ -84,7 +84,9 @@ describe('past swaps', () => {
 		await draw();
 		expect(read).toHaveBeenCalledWith(0, 25);
 		const text = said();
-		expect(text).toContain('Hollis (ABCD-EFGH)');
+		// The name alone in the cell; the device code is in its tooltip.
+		expect(text).toContain('Hollis');
+		expect(text).not.toContain('Hollis (ABCD-EFGH)');
 		expect(text).toContain('Sent');
 		expect(text).toContain('Received');
 		expect(text).toContain('Sent and received');
@@ -121,6 +123,25 @@ describe('past swaps', () => {
 		read.mockRejectedValue(new Error('offline'));
 		await draw();
 		expect(said()).toContain("Past swaps couldn't be loaded.");
+	});
+
+	it('shows the five newest, and the rest behind Show all with its count', async () => {
+		read.mockResolvedValue({ swaps: Array.from({ length: 7 }, (_, n) => swap(n)), total: 7 });
+		await draw();
+		const receipts = () =>
+			[...host.querySelectorAll('button')].filter((one) => one.textContent?.trim() === 'Receipt');
+		expect(receipts()).toHaveLength(5);
+		const fold = host.querySelector('details summary');
+		expect(fold?.textContent?.trim()).toBe('Show all 7 swaps');
+		(fold as HTMLElement).click();
+		await settle();
+		expect(receipts()).toHaveLength(7);
+	});
+
+	it('draws no Show all where five or fewer have ended', async () => {
+		read.mockResolvedValue({ swaps: Array.from({ length: 5 }, (_, n) => swap(n)), total: 5 });
+		await draw();
+		expect(host.querySelector('details')).toBeNull();
 	});
 
 	it('pages through more than one page', async () => {

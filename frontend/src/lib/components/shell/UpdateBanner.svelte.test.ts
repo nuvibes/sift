@@ -65,7 +65,7 @@ describe('when an update is available', () => {
 
 		expect(host.querySelector('code, pre')).toBeNull();
 		expect(host.querySelectorAll('button')).toHaveLength(1);
-		expect(host.querySelector('button')?.textContent?.trim()).toBe('Dismiss');
+		expect(host.querySelector('button')?.textContent?.trim()).toBe('Close');
 	});
 
 	it('goes away when dismissed', async () => {

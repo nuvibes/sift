@@ -34,6 +34,8 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 		job_id: null,
 		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
+		// Why a held download waits; null unless one is held.
+		waiting: null,
 		username: null,
 		asset_id: null,
 		created_at: 0,
@@ -250,6 +252,23 @@ describe('a read after the file landed that its tunnel refused', () => {
 		expect(host.querySelector('.refused')).toBeNull();
 		render(item('running', { reads_refused: said }));
 		expect(host.querySelector('.refused')).toBeNull();
+	});
+});
+
+describe('a download held for room on a full disk', () => {
+	const said =
+		'The disk is nearly full, so Sift is moving finished files off it. This carries on after.';
+
+	it('says why in one quiet line under a row still to run', () => {
+		render(item('queued', { waiting: said }));
+		expect(words(host.querySelector('.held-why'))).toBe(said);
+		render(item('running', { waiting: said }));
+		expect(words(host.querySelector('.held-why'))).toBe(said);
+	});
+
+	it('is not said on a row that has ended', () => {
+		render(item('done', { asset_id: 'a1', waiting: said }));
+		expect(host.querySelector('.held-why')).toBeNull();
 	});
 });
 

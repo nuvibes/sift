@@ -66,6 +66,7 @@ export function reminderOwed(report: SigningReport | null): boolean {
 
 export const COPY = {
 	heading: 'Signing on network shares',
+	help: 'Signing proves nobody on the network changed your files on their way.',
 	what: 'Windows asks every NAS or PC it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way.',
 	whole:
 		'Turning it off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Do it only on a network you trust.',

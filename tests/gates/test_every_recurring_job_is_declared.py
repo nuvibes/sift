@@ -173,6 +173,7 @@ PROCESS_LOOPS: dict[str, str] = {
     "boot.after_ready": "the work after ready",
     "client.files": "the client's file list",
     "jobs.say_time_left": "the time left said while a run lives",
+    "organize.keep_going": "the moves a stop left settled",
 }
 
 #: The lifespan, where the process's own loops are started.

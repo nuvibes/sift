@@ -18,6 +18,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import FolderGround from '$lib/library/FolderGround.svelte';
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
+	import FolderNewLocation from '$lib/library/FolderNewLocation.svelte';
 	import { folderMarks, folderMenuParts, refusedOf } from '$lib/library/folder-verbs';
 	import { session } from '$lib/shell/session.svelte';
 	import { setHidden } from '$lib/library/hiding';
@@ -412,6 +413,9 @@
 	let typed = $state('');
 	let refusal = $state<string | null>(null);
 	let movingOpen = $state(false);
+	/* Change location: the folder becomes a library folder of its own elsewhere. */
+	let relocating = $state<Folder | null>(null);
+	let relocatingOpen = $state(false);
 
 	/* Add to's host gets an empty selection: a folder's menu acts on its files, not the wall's picks. */
 	const nothingPicked = new Selection();
@@ -667,6 +671,14 @@
 					label={'Move to\u2026'}
 					onselect={() => askToMove(folder)}
 				/>
+				<ContextMenuItem
+					icon="drive_file_move"
+					label={'Change location\u2026'}
+					onselect={() => {
+						relocating = folder;
+						relocatingOpen = true;
+					}}
+				/>
 				<ContextMenuItem icon="edit_square" label="Rename" onselect={() => askToRename(folder)} />
 				<ContextMenuItem
 					icon="edit_square"
@@ -728,11 +740,15 @@
 		if (!open) about = null;
 	}}
 	title={about?.name ?? 'This folder'}
-	description="What Sift knows about this folder."
+	description="What Sift has recorded about this folder."
 	sheetClass="folder-facts"
 	scrolls={false}
 >
-	<DataRows items={aboutFacts} key={(fact) => fact.name} label="What Sift knows about this folder">
+	<DataRows
+		items={aboutFacts}
+		key={(fact) => fact.name}
+		label="What Sift has recorded about this folder"
+	>
 		{#snippet row(fact)}
 			<DataRow>
 				{fact.name}
@@ -743,6 +759,7 @@
 </Modal>
 
 <FolderSheets bind:this={sheets} />
+<FolderNewLocation bind:open={relocatingOpen} folder={relocating} onstarted={() => void load()} />
 <BatchRename bind:open={renameFilesOpen} folderId={renamingFiles} />
 
 <!-- One dialog for both: what should this folder be called; the heading says which. -->
@@ -789,8 +806,8 @@
 	bind:open={deleteOpen}
 	title="Delete {deleting?.name ?? 'this folder'}?"
 	consequence={deletingCount === null
-		? 'This deletes the folder and everything Sift has indexed inside it from your disk. There is no bin and no way back.'
-		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. There is no bin and no way back.`}
+		? "This deletes the folder and everything Sift has indexed inside it from your disk. There's no bin and no way back."
+		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. There's no bin and no way back.`}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const folder = deleting;

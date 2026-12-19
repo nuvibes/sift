@@ -281,3 +281,30 @@ describe('eco mode, under the strip', () => {
 		expect(host.querySelector('.stepping-back')).toBeNull();
 	});
 });
+
+describe('the steps behind the tabs, under the strip', () => {
+	/* The tabs count tasks; the rows still to finish under them are the server's `counts`. */
+	it('says how many steps the tasks still to finish hold', async () => {
+		await open();
+		// In progress and Blocked, three and two tasks, are thirty and twenty rows; Failed is done.
+		expect(host.querySelector('.folding')?.textContent).toContain(
+			'5 tasks still to finish, 50 with their steps.'
+		);
+	});
+
+	it('is not said where the tasks fold nothing', async () => {
+		const flat = { ...EVERYTHING, counts: { running: 3, blocked: 2, failed: 40 } };
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (url: URL) =>
+				url.toString().includes('/api/jobs')
+					? ({ ok: true, status: 200, json: async () => flat } as Response)
+					: ({ ok: false, status: 503, json: async () => ({}) } as Response)
+			)
+		);
+		await open();
+		// The failed count is still said there: only the steps sentence goes.
+		expect(host.querySelector('.folding')?.textContent).not.toContain('still to finish');
+		expect(host.querySelector('.folding')?.textContent).toContain('4 tasks failed.');
+	});
+});

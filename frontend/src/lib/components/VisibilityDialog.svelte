@@ -88,7 +88,7 @@
 		}
 		if (outside.swap_refused_here) return 'Never offered in a swap, and never said to be here.';
 		if (outside.swap_refused && outside.enrich_refused) {
-			return "Kept out of swaps too, because Don't enrich keeps everything about it on this device.";
+			return "Kept out of swaps too, because Don't enrich keeps everything about it on the computer running Sift.";
 		}
 		if (outside.swap_refused && refusalKind === 'folder') {
 			return "Kept out of swaps by a folder it's inside.";
@@ -312,7 +312,7 @@
 	{/if}
 
 	{#if outside}
-		<SectionHeading band>Outside this device</SectionHeading>
+		<SectionHeading band>Outside the computer running Sift</SectionHeading>
 		<div class="outside">
 			<LabelledRow label="Don't enrich" help={enrichWords}>
 				<Switch

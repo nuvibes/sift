@@ -3,14 +3,20 @@
 	import { onMount } from 'svelte';
 	import { ConfirmDialog, MoreAbout, Problem } from '$lib/components/common';
 	import { api } from '$lib/api/client';
-	import { showSettingsSection } from '$lib/settings-ui/settings-view';
 	import ActionRow from './ActionRow.svelte';
-	import { fetchSettingValues, saveSettings } from '$lib/settings-ui/settings';
+	import { saveSettings } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import FailedSignIns from './FailedSignIns.svelte';
+	import NetworkSharing from './NetworkSharing.svelte';
+	import ServerFirewall from './ServerFirewall.svelte';
+	import ServerSharing from './ServerSharing.svelte';
+	import { bridge } from '$lib/bridge';
+	import { readServerDesktop, reachesServer, type ServerDesktop } from '$lib/desktop/server-shell';
+	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
+	import { COPY as GENERAL } from './General.search';
 	import { COPY } from './Privacy.search';
 	import { PUBLIC_ADDRESS_KEY } from './invite-link';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -30,12 +36,8 @@
 		type VaultPreferences
 	} from '$lib/shell/vault-preferences';
 
-	// Registered in the Privacy section by the app itself.
-	const GUESTS_MAY_SAVE_KEY = 'guests.can_save_to_device';
 	/* How long a sign-in lasts. */
 	const SESSION_DAYS_KEY = 'sessions.stay_signed_in_days';
-	/* Whether a guest may change their own sign-in, for a guest several people share. */
-	const GUESTS_CHANGE_KEY = 'guests.can_change_sign_in';
 	/* How long Sift keeps its notes about searches. The install's rule, so an admin's row. */
 	const SEARCH_RECORDS_KEY = 'search.keep_records_days';
 	/* Whether a full path names the account Sift runs as. */
@@ -79,39 +81,43 @@
 	const declarations = new SettingsPanel();
 
 	let prefs = $state<VaultPreferences | null>(null);
-	let guestsMaySave = $state(false);
 	let loadFailed = $state(false);
 
 	async function load() {
 		try {
 			prefs = await readVaultPreferences();
-			const values = await fetchSettingValues();
-			guestsMaySave = Boolean(values.get(GUESTS_MAY_SAVE_KEY));
 			loadFailed = false;
 		} catch {
 			loadFailed = true;
 		}
 	}
 
+	/* The computer running Sift, for a window on another computer: its sharing switch and its
+	   firewall are drawn with the public address, as who can reach Sift is one question. */
+	let desk = $state<ServerDesktop | null>(null);
+	const fromAfar = $derived(reachesServer(desk) ? desk : null);
+
 	onMount(() => {
 		void declarations.load();
 		void load();
+		if (session.isAdmin) void readServerDesktop().then((answer) => (desk = answer));
 	});
+
+	/* Network sharing is drawn only where it can act: the app on the computer running Sift, or
+	   from another computer whose app is open there. A link to it anywhere else says where. */
+	$effect(() =>
+		explainAbsentRows((key) => {
+			if (key !== 'privacy.network_sharing' || bridge.canShareOnNetwork()) return null;
+			const because = fromAfar?.sharing
+				? GENERAL.server.help(fromAfar.machine)
+				: GENERAL.sharingInTheApp;
+			return { because, near: 'privacy.reaching' };
+		})
+	);
 
 	/* And again when a setting moves somewhere else: this account in a browser, a second window,
 	 * or another admin changing one the installation shares. */
 	whenChanged(settingChanges, () => void load());
-
-	async function saveGuestsMaySave(on: boolean) {
-		const previous = guestsMaySave;
-		guestsMaySave = on;
-		try {
-			await saveSettings({ [GUESTS_MAY_SAVE_KEY]: on });
-		} catch {
-			guestsMaySave = previous;
-			toasts.show("That couldn't be saved", { tone: 'error' });
-		}
-	}
 
 	async function save(key: keyof VaultPreferences, value: unknown) {
 		if (!prefs) return;
@@ -158,19 +164,17 @@
 			door rather than the inner one.
 		-->
 		{#if session.isAdmin}
-			<!-- How long a sign-in lasts, where Sift answers from outside, and who may change a
-			     guest's sign-in: the outer door, all of it. -->
+			<!-- How long a sign-in lasts and who tried: the outer door. What each guest may do is on
+			     User Management, beside the guests. -->
 			<SettingGroup heading="Sign-in">
-				{#each [SESSION_DAYS_KEY, PUBLIC_ADDRESS_KEY, GUESTS_CHANGE_KEY] as key (key)}
-					{@const entry = declarations.entry(key)}
-					{#if entry}
-						<SettingRow
-							{entry}
-							value={declarations.value(key)}
-							onchange={(next: unknown) => void declarations.save(key, next)}
-						/>
-					{/if}
-				{/each}
+				{@const sessionDays = declarations.entry(SESSION_DAYS_KEY)}
+				{#if sessionDays}
+					<SettingRow
+						entry={sessionDays}
+						value={declarations.value(SESSION_DAYS_KEY)}
+						onchange={(next: unknown) => void declarations.save(SESSION_DAYS_KEY, next)}
+					/>
+				{/if}
 				<FailedSignIns />
 				<ActionRow
 					id="privacy.sign_out_everyone"
@@ -183,7 +187,29 @@
 					onclick={() => (signingOut = true)}
 				/>
 			</SettingGroup>
+
+			<!-- Who can reach Sift at all: from outside at the public address, and on the home
+			     network, with what Windows lets through. -->
+			<SettingGroup id="privacy.reaching" heading={COPY.reaching.heading} help={COPY.reaching.help}>
+				{@const address = declarations.entry(PUBLIC_ADDRESS_KEY)}
+				{#if address}
+					<SettingRow
+						entry={address}
+						value={declarations.value(PUBLIC_ADDRESS_KEY)}
+						onchange={(next: unknown) => void declarations.save(PUBLIC_ADDRESS_KEY, next)}
+					/>
+				{/if}
+				{#if fromAfar?.sharing && !bridge.canShareOnNetwork()}
+					<ServerSharing machine={fromAfar.machine} sharing={fromAfar.sharing} />
+				{/if}
+				{#if fromAfar?.sharing?.enabled}
+					<ServerFirewall machine={fromAfar.machine} port={fromAfar.sharing.port} />
+				{/if}
+			</SettingGroup>
 		{/if}
+		<!-- The switch on the computer running Sift, drawn only in the app there. It continues the
+		     group above for an admin, and stands under its own heading for anybody else. -->
+		<NetworkSharing continues={session.isAdmin} />
 
 		<SettingGroup heading="Hidden" help={COPY.hidden.help}>
 			{@const entry = declarations.entry(CONCEALMENT_KEY)}
@@ -199,7 +225,10 @@
 
 		<!-- Four answers to one question (when should this shut by itself?), so they are a table
 		     rather than four headings with a paragraph each. -->
-		<SettingGroup heading="Auto-lock">
+		<SettingGroup
+			heading="Auto-lock"
+			help="Press Ctrl + H to lock Hidden right away, or Ctrl + L to lock Sift."
+		>
 			{#each [LOCK_AFTER_IDLE_KEY, LOCK_ON_BLUR_KEY, LOCK_ON_LAUNCH_KEY, LOCK_ON_CLOSE_KEY] as key (key)}
 				{@const entry = declarations.entry(key)}
 				{#if entry}
@@ -213,12 +242,10 @@
 					/>
 				{/if}
 			{/each}
+			<MoreAbout
+				text="Both keys work from anywhere in Sift. Restarting Sift always locks Hidden, whatever these settings say."
+			/>
 		</SettingGroup>
-
-		<p class="note">
-			Ctrl + H locks Hidden right away, from anywhere in Sift, and Ctrl + L locks Sift. Restarting
-			Sift always locks Hidden, whatever these settings say.
-		</p>
 
 		<SettingGroup heading="Sift lock" help={COPY.siftLock.help}>
 			{@const enabledEntry = declarations.entry(APP_LOCK_ENABLED_KEY)}
@@ -254,6 +281,19 @@
 					onchange={(next: unknown) => void declarations.save(KEEP_HISTORY_KEY, next)}
 				/>
 			{/if}
+			<!-- How long searches are kept: the install's rule, so an admin's row, among the history it
+			     keeps. The clean-up that deletes the older ones runs on its own, so it has no row. -->
+			{#if session.isAdmin}
+				{@const searches = declarations.entry(SEARCH_RECORDS_KEY)}
+				{#if searches}
+					<SettingRow
+						entry={searches}
+						value={declarations.value(SEARCH_RECORDS_KEY)}
+						onchange={(next: unknown) => void declarations.save(SEARCH_RECORDS_KEY, next)}
+					/>
+				{/if}
+			{/if}
+			<!-- Last: the one press here that deletes. -->
 			<ActionRow
 				id="privacy.clear_history"
 				label={COPY.yourHistory.clear.label}
@@ -265,31 +305,8 @@
 				onclick={() => (clearing = true)}
 			/>
 		</SettingGroup>
-
-		<!--
-			The one setting on this pane that is about the install rather than about you, so it is the
-			one the pane hides from a guest.
-		-->
+		<!-- How a full path reads: an admin's, as only an admin sees a full path. -->
 		{#if session.isAdmin}
-			<SettingGroup heading="Save to device">
-				{@const entry = declarations.entry(GUESTS_MAY_SAVE_KEY)}
-				{#if entry}
-					<SettingRow
-						{entry}
-						value={guestsMaySave}
-						onchange={(next: unknown) => saveGuestsMaySave(next === true)}
-					/>
-				{/if}
-				<!-- A door to Activity, drawn as every door on a pane is: the bordered press. -->
-				<ActionRow
-					id="privacy.saved"
-					label={COPY.saved.label}
-					help={COPY.saved.help}
-					action={COPY.saved.open}
-					actionLabel={COPY.saved.link}
-					onclick={() => showSettingsSection('tasks', 'activity.saved')}
-				/>
-			</SettingGroup>
 			<SettingGroup heading={COPY.locations.heading}>
 				{@const entry = declarations.entry(HIDE_ACCOUNT_NAME_KEY)}
 				{#if entry}
@@ -297,18 +314,6 @@
 						{entry}
 						value={declarations.value(HIDE_ACCOUNT_NAME_KEY)}
 						onchange={(next: unknown) => void declarations.save(HIDE_ACCOUNT_NAME_KEY, next)}
-					/>
-				{/if}
-			</SettingGroup>
-			<!-- How long searches are kept. The clean-up that deletes the older ones runs in the
-			     background on its own, so it has no row to set. -->
-			<SettingGroup id="privacy.search_history" heading={COPY.searchHistory.heading}>
-				{@const entry = declarations.entry(SEARCH_RECORDS_KEY)}
-				{#if entry}
-					<SettingRow
-						{entry}
-						value={declarations.value(SEARCH_RECORDS_KEY)}
-						onchange={(next: unknown) => void declarations.save(SEARCH_RECORDS_KEY, next)}
 					/>
 				{/if}
 			</SettingGroup>
@@ -334,18 +339,7 @@
 
 <style>
 	/* No width of its own: the shell caps the content once, for every pane. */
-	.lede,
-	.note {
-		margin: var(--space-2) 0 0;
-	}
-
 	.lede {
-		margin-block-end: var(--space-6);
-	}
-
-	/* SEPARATE from the rule above on purpose, and `shared-rules.test.ts` is what says so. */
-	.note {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
+		margin: var(--space-2) 0 var(--space-6);
 	}
 </style>

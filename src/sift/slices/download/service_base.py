@@ -42,13 +42,17 @@ _AIM_OF_DOWNLOAD = "SELECT aimed_kind, aimed_id, aimed_by FROM downloads WHERE i
 _GET_DOWNLOAD = "SELECT * FROM downloads WHERE id = ?"
 
 # Two shapes for setting a state, and which one is used says whether the download has STOPPED.
-_SET_STATE = "UPDATE downloads SET state = ?, finished_at = NULL WHERE id = ?"
+_SET_STATE = "UPDATE downloads SET state = ?, finished_at = NULL, waiting = NULL WHERE id = ?"
 
 #
 # Every write that ENDS a row clears `seen_at` as well: an ending is what the Downloads rail's dot
 # is about, so a row that ends (for the first time, or again after a retry) is unseen until
 # somebody looks. See `rail`.
-_SET_STATE_FINISHED = "UPDATE downloads SET state = ?, finished_at = ?, seen_at = NULL WHERE id = ?"
+_SET_STATE_FINISHED = (
+    "UPDATE downloads SET state = ?, finished_at = ?, seen_at = NULL, waiting = NULL WHERE id = ?"
+)
+
+_SET_WAITING = "UPDATE downloads SET waiting = ? WHERE id = ?"
 
 _URL_FOR_DOWNLOAD = "SELECT id FROM downloads WHERE id = ?"
 

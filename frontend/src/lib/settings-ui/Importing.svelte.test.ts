@@ -485,21 +485,24 @@ it('files "Create Photo Sets from shoots" on the Scan page beside its sisters', 
 	expect(host.querySelector('[id="photo_sets.from_folders"]')).not.toBeNull();
 });
 
-it("opens Identify's page for a link to one of the three recognition switches", async () => {
-	/* Faces, Smart Search and Watermarks each point at their switch here ("Change in
-	   Importing"). */
-	const { RECOGNITION_SWITCHES } = await import('./recognition-switches');
-	expect([...RECOGNITION_SWITCHES]).toEqual([
-		'faces.enabled',
-		'semantic.enabled',
-		'watermarks.enabled'
-	]);
-	await draw();
-	for (const key of RECOGNITION_SWITCHES) {
-		expect(drilldown.reveal(key), `nothing on this pane owns ${key}`).toBe(true);
-		expect(drilldown.title, key).toBe('Identify settings');
-		drilldown.close();
+it("sends a link to a recognition switch to its feature's own pane, and the group to Identify's page", async () => {
+	/* Each switch has one home, its feature's pane; Identify's page only says where each stands. */
+	const { resolveAddress } = await import('./sections');
+	for (const [key, home] of [
+		['faces.enabled', 'faces'],
+		['semantic.enabled', 'semantic'],
+		['watermarks.enabled', 'watermarks']
+	]) {
+		expect(resolveAddress('tasks', key)).toEqual({ section: home, key });
+		expect(resolveAddress('importing', key)).toEqual({ section: home, key });
 	}
+	await draw();
+	for (const key of ['faces.enabled', 'semantic.enabled', 'watermarks.enabled']) {
+		expect(drilldown.reveal(key), `this pane still claims ${key}`).toBe(false);
+	}
+	expect(drilldown.reveal('importing.recognition')).toBe(true);
+	expect(drilldown.title).toBe('Identify settings');
+	drilldown.close();
 });
 
 it("gives each stage its task's own line, the one Tasks draws under the same task", async () => {
@@ -647,9 +650,11 @@ it('links the benchmark sentence to the row it runs from, by its breadcrumb', as
 		if (found === null) throw new Error('no link to the benchmark');
 		return found;
 	});
-	expect(link.textContent?.trim()).toBe('Settings > Performance > Benchmark this device');
+	expect(link.textContent?.trim()).toBe(
+		'Settings > Performance > Benchmark the computer running Sift'
+	);
 	expect(link.getAttribute('href')).toContain('performance.measure');
 	expect(link.parentElement?.textContent?.replace(/\s+/g, ' ')).toContain(
-		"This device hasn't been benchmarked yet."
+		"The computer running Sift hasn't been benchmarked yet."
 	);
 });

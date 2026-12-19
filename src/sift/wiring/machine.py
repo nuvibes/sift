@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -194,6 +195,39 @@ async def model_passes(
     ]
 
 
+async def _notify(app: FastAPI, changed: set[str]) -> None:
+    """Tell the reactions which settings an automatic run moved. Looked up at set time: the
+    reactions are assembled after the workers start."""
+    react = wiring.part_of_app_or_none(app, wiring.ON_SETTINGS_CHANGED)
+    if react is not None:
+        await react(changed)
+
+
+async def _root_count(store: Storage) -> int:
+    return len(await store.library.roots())
+
+
+async def _storage_of_root(store: Storage, root_id: str) -> StorageToMeasure | None:
+    """The storage a library folder is on, or None where the folder is gone."""
+    root = await store.library.get_root(root_id)
+    if root is None:
+        return None
+    where = await asyncio.to_thread(storage_of, Path(root.abs_path))
+    return StorageToMeasure(
+        storage=where.key, label=root.name, remote=where.remote, roots=(Path(root.abs_path),)
+    )
+
+
+async def _scan(queue: JobQueue, root_id: str, requested_by: str | None) -> None:
+    with contextlib.suppress(JobSwitchedOff):
+        await library_roots.queue_scan(queue, {"root_id": root_id}, requested_by=requested_by)
+
+
+async def _run_benchmark(context: JobContext, **parts: Any) -> None:
+    """The benchmark job, the slice's function read when it runs rather than when it is wired."""
+    await performance.run_benchmark(context, **parts)
+
+
 def build_benchmark(
     app: FastAPI,
     store: Storage,
@@ -202,53 +236,33 @@ def build_benchmark(
     workbench: Workbench,
 ) -> None:
     """The benchmark job (`wiring.ON_FOLDER_ADDED`, then once nothing waits), the folder's scan
-    after it, and its Undo. Built after the self-test's runner and before the workers start."""
+    after it, a storage with no number measured again (`StorageWatch`), and its Undo. Built after
+    the self-test's runner and before the workers start."""
     runner = wiring.part_of_app(app, performance.SELF_TEST_RUNNER)
     first = performance.FirstBenchmark()
     provide(app, performance.FIRST_BENCHMARK, first)
-
-    async def notify(changed: set[str]) -> None:
-        # Looked up at set time: the reactions are assembled after the workers start.
-        react = wiring.part_of_app_or_none(app, wiring.ON_SETTINGS_CHANGED)
-        if react is not None:
-            await react(changed)
-
-    async def roots() -> int:
-        return len(await store.library.roots())
-
-    async def storage(root_id: str) -> StorageToMeasure | None:
-        root = await store.library.get_root(root_id)
-        if root is None:
-            return None
-        where = await asyncio.to_thread(storage_of, Path(root.abs_path))
-        return StorageToMeasure(
-            storage=where.key, label=root.name, remote=where.remote, roots=(Path(root.abs_path),)
-        )
-
-    async def scan(root_id: str, requested_by: str | None) -> None:
-        with contextlib.suppress(JobSwitchedOff):
-            await library_roots.queue_scan(queue, {"root_id": root_id}, requested_by=requested_by)
-
-    async def measure_and_set(context: JobContext) -> None:
-        await performance.run_benchmark(
-            context,
+    notify = partial(_notify, app)
+    storage = partial(_storage_of_root, store)
+    watch = performance.StorageWatch(runner=runner, queue=queue, first=first)
+    register_handler(
+        performance.BENCHMARK,
+        partial(
+            _run_benchmark,
             runner=runner,
             first=first,
             saves=hub,
             current=partial(performance.current_settings, hub),
             notify=notify,
             storage_of=storage,
-        )
-
-    register_handler(
-        performance.BENCHMARK,
-        measure_and_set,
+            storages=watch,
+        ),
         name=performance.BENCHMARK_NAME,
         alone=True,
         exclusive=True,
     )
     queue.listen_for_settled(
-        performance.BENCHMARK, performance.ThenScan(queue=queue, first=first, scan=scan)
+        performance.BENCHMARK,
+        performance.ThenScan(queue=queue, first=first, scan=partial(_scan, queue)),
     )
     quiet = performance.WhenQuiet(
         runner=runner,
@@ -256,6 +270,7 @@ def build_benchmark(
         first=first,
         kinds=registered_handlers,
         since_played=player.PLAYED.seconds_since,
+        storages=watch.look,
     )
     quiet.listen()
     queue.listen_for_settled(performance.BENCHMARK, quiet.ended)
@@ -267,7 +282,7 @@ def build_benchmark(
         performance.FirstFolder(
             runner=runner,
             queue=queue,
-            roots=roots,
+            roots=partial(_root_count, store),
             first=first,
             storage=storage,
             give_way=quiet.give_way_to_folder,

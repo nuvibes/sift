@@ -59,11 +59,8 @@
 </script>
 
 {#if accel}
+	<!-- The card's name is the device table's GPU row, so it is not said again here. -->
 	<SettingGroup id="performance.graphics_card" heading={COPY.name} {help} />
-
-	{#if accel.card}
-		<FactRow label={COPY.gpu} fact={accel.card} />
-	{/if}
 
 	{#if accelWatch.running}
 		<!-- The bar is the one thing here with no row shape, because it is not a row: it is the state
@@ -96,7 +93,10 @@
 			note={COPY.install.note(size, room)}
 			onclick={() => void card.install()}
 		>
-			<MoreAbout text={COPY.install.more} />
+			<MoreAbout>
+				<p>{COPY.why}</p>
+				<p>{COPY.install.more}</p>
+			</MoreAbout>
 		</ActionRow>
 	{/if}
 

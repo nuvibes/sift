@@ -51,6 +51,9 @@ BOUNDED: dict[str, str] = {
         "the library's roots"
     ),
     "kernel/content/library.py::upsert_folder::chain": "the depth of one folder's path",
+    "kernel/content/rehoming.py::register::inherit": (
+        "the slices that carry their own rows to a folder's new library folder, one hook each"
+    ),
     "kernel/content/relocation.py::relocate::resolved": (
         "the library folders of one Change location, which a person chose one by one"
     ),

@@ -9,7 +9,6 @@ import { COPY } from './Performance.search';
 import { drilldown } from './drilldown.svelte';
 import { readFileSync } from 'node:fs';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
-import paneSource from './SettingsPane.svelte?raw';
 
 /* The Performance screen: the device, the benchmark, whether Sift is keeping up, and the figures
  * for a bug report. */
@@ -295,7 +294,7 @@ describe('the performance screen', () => {
 		await render([PERFORMANCE]);
 		const rows = [...host.querySelectorAll<HTMLElement>('.readings > div')];
 		expect(rows.length).toBeGreaterThan(1);
-		applyStyles(readFileSync('src/lib/settings-ui/Performance.svelte', 'utf8'), rows[0]);
+		applyStyles(readFileSync('src/lib/settings-ui/Readings.svelte', 'utf8'), rows[0]);
 		try {
 			// The unit environment keeps a logical border as written, so it is read that way.
 			const line = (element: Element) =>
@@ -562,6 +561,7 @@ const MEASURED: SelfTest = {
 	held_while_measuring: 0,
 	full_while_measuring: 0,
 	notes: [],
+	warnings: [],
 	card: null,
 	models: [],
 	measurement: {
@@ -635,6 +635,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: null,
@@ -664,6 +665,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: null,
@@ -691,6 +693,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: null,
@@ -717,6 +720,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: null,
@@ -744,6 +748,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			progress: {
@@ -764,7 +769,7 @@ describe('testing this machine', () => {
 		/* And a bar, because a sentence that changes every twenty seconds is easy to miss and a
 		   bar that moves is not. */
 		const bar = panel()?.querySelector(
-			'[role="progressbar"][aria-label="Benchmarking this device"]'
+			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('2');
 		expect(bar?.getAttribute('aria-valuemax')).toBe('5');
@@ -788,6 +793,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: null,
@@ -824,6 +830,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			progress: {
@@ -841,7 +848,7 @@ describe('testing this machine', () => {
 		expect(said).toContain('Encoding rounds done: 5 of up to 5');
 		/* The bar is full and stays full: the ladder is over, not the run. */
 		const bar = panel()?.querySelector(
-			'[role="progressbar"][aria-label="Benchmarking this device"]'
+			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('5');
 	});
@@ -864,6 +871,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			progress: {
@@ -927,16 +935,22 @@ describe('testing this machine', () => {
 		expect(after.some((one) => one.textContent?.trim() === 'Cancel')).toBe(false);
 	});
 
-	it('says how long a whole run takes here, and the line on what helps before it runs', async () => {
+	it('says how long a whole run takes here, and folds what helps until a run is going', async () => {
 		await withTest({ ...MEASURED, whole_seconds: 224, whole_timed: true });
-		expect(panel()?.textContent).toContain(
-			'On this device it took 4 min last time, and never takes more than 10 min.'
+		const about = panel()?.querySelector('[id="performance.benchmark"] details');
+		expect(about?.textContent).toContain(
+			'On the computer running Sift it took 4 min last time, and never takes more than 10 min.'
 		);
+		expect(about?.textContent).toContain(COPY.measure.quiet);
+		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')).toBeNull();
+		await withTest({ ...MEASURED, running: true });
 		expect(panel()?.querySelector('[data-testid="self-test-quiet"]')?.textContent).toBe(
 			COPY.measure.quiet
 		);
 		await withTest({ ...MEASURED, whole_seconds: 600, whole_timed: false });
-		expect(panel()?.textContent).toContain('It takes up to 10 min and keeps this device busy');
+		expect(panel()?.textContent).toContain(
+			'It takes up to 10 min and keeps the computer running Sift busy'
+		);
 	});
 
 	/* Right after a press the run is queued or pausing work: no rung of it is measured yet, and
@@ -947,7 +961,7 @@ describe('testing this machine', () => {
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
 		expect(said).toContain('Round 1 of up to 5');
 		const bar = panel()?.querySelector(
-			'[role="progressbar"][aria-label="Benchmarking this device"]'
+			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('0');
 		expect(panel()?.textContent).toContain('How many previews are built at the same time');
@@ -972,6 +986,8 @@ describe('testing this machine', () => {
 
 		expect(panel()?.textContent).toContain('How many previews are built at the same time');
 		expect(panel()?.textContent).toContain('Nothing is changed until you press that');
+		// The numbers are on Concurrency's page, and the sentence says so.
+		expect(panel()?.textContent).toContain('You can change any of them later under Concurrency.');
 		expect(saveSettings).not.toHaveBeenCalled();
 	});
 
@@ -987,20 +1003,22 @@ describe('testing this machine', () => {
 		expect(COPY.measure.decode(1480, 27, true)).toContain('On a network share');
 	});
 
-	it("wraps each suggestion's reason at the pane's one reading measure", async () => {
+	it('draws a suggestion as a row: its name, one line, the change, and the reason folded', async () => {
 		await withTest(MEASURED);
-		host.classList.add('section-body');
-		applyStyles(paneSource);
-		try {
-			const reason = panel()?.querySelector('.suggestion .reason') as HTMLElement;
-			expect(reason.textContent).toBe('Measured directly.');
-			expect(reason.localName).toBe('p');
-			expect(getComputedStyle(reason).getPropertyValue('max-inline-size')).toBe(
-				'var(--reading-measure)'
-			);
-		} finally {
-			removeStyles();
-		}
+		const row = panel()?.querySelector('.suggestion .row') as HTMLElement;
+		expect(row.querySelector('.name')?.textContent).toBe(
+			'How many previews are built at the same time'
+		);
+		expect(row.querySelector('.help')?.textContent).toBe(COPY.measure.measuredHere);
+		const reason = row.querySelector('details') as HTMLDetailsElement;
+		expect(reason.open).toBe(false);
+		expect(reason.querySelector('p')?.textContent).toBe('Measured directly.');
+	});
+
+	it('gives no line of help to a reason that is not a measurement', async () => {
+		const judged = { ...MEASURED.recommendations[0], reason: 'A judgment, not a reading.' };
+		await withTest({ ...MEASURED, recommendations: [judged] });
+		expect(panel()?.querySelector('.suggestion .help')).toBeNull();
 	});
 
 	it('draws the change from one number to the next with the arrow character', async () => {
@@ -1081,15 +1099,15 @@ describe('testing this machine', () => {
 		const said = () => panel()?.querySelector('[data-testid="self-test-set-by-sift"]');
 		const notSet = () => panel()?.querySelector('[data-testid="self-test-not-set"]');
 		const labels = (testid: string) =>
-			[...(panel()?.querySelectorAll(`[data-testid="${testid}"] dt`) ?? [])].map(
+			[...(panel()?.querySelectorAll(`[data-testid="${testid}"] :is(.row .name, dt)`) ?? [])].map(
 				(one) => one.textContent
 			);
 
 		it('claims the row it set, and offers the one it only suggested with Apply', async () => {
 			await after('set', TASKS_SET, [TASKS, PREVIEWS]);
 
-			expect(said()?.textContent).toContain('set this number from it');
-			expect(labels('self-test-set')).toEqual([TASKS.label]);
+			expect(said()?.textContent).toContain('set one number from it');
+			expect(labels('self-test-matching')).toEqual([TASKS.label]);
 			expect(notSet()?.textContent?.trim()).toBe("Sift didn't set this number.");
 			expect(labels('self-test-suggested')).toEqual([PREVIEWS.label]);
 			expect(applyButton()?.textContent).toContain('Apply this number');
@@ -1099,8 +1117,8 @@ describe('testing this machine', () => {
 			const both = { ...PREVIEWS, current: 6, changes_anything: false };
 			await after('set', [...TASKS_SET, { key: PREVIEWS.key, after: 6 }], [TASKS, both]);
 
-			expect(said()?.textContent).toContain('set these numbers from it');
-			expect(labels('self-test-set')).toEqual([TASKS.label, PREVIEWS.label]);
+			expect(said()?.textContent).toContain('set 2 numbers from it');
+			expect(labels('self-test-matching')).toEqual([TASKS.label, PREVIEWS.label]);
 			expect(notSet()).toBeNull();
 			expect(applyButton()).toBeNull();
 		});
@@ -1147,6 +1165,7 @@ describe('testing this machine', () => {
 			held_while_measuring: 0,
 			full_while_measuring: 0,
 			notes: [],
+			warnings: [],
 			card: null,
 			models: [],
 			measurement: {
@@ -1194,27 +1213,85 @@ describe('testing this machine', () => {
 		}
 	} as unknown as SelfTest;
 
-	it('says what a share was measured at and what Sift is reading it at', async () => {
-		await withTest(ON_A_SHARE);
+	/* One storage's row: its name, the count of folders, and the two figures at its end. */
+	function drives(): HTMLElement[] {
+		return [
+			...(panel()?.querySelectorAll<HTMLElement>('[data-testid="self-test-storages"] .storage') ??
+				[])
+		];
+	}
+	const said = (element: Element | null | undefined) =>
+		(element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	/* A list of figures as name and value, read the way the screen pairs them. */
+	function facts(within: Element | null | undefined): [string, string][] {
+		return [...(within?.querySelectorAll('.readings > div') ?? [])].map((row) => [
+			said(row.querySelector('dt')),
+			said(row.querySelector('dd'))
+		]);
+	}
 
-		// Whitespace collapsed: the markup wraps the sentence across lines and a person reads one
-		// sentence, not the indentation it was written at.
-		const said = (
-			panel()?.querySelector('[data-testid="self-test-share-reads"]')?.textContent ?? ''
-		).replace(/\s+/g, ' ');
-		expect(said).toContain('Sift opens 2 files at the same time from every share');
-		expect(said).toContain('reading is the slow part');
-		const curve = (
-			panel()?.querySelector('[data-testid="self-test-storages"]')?.textContent ?? ''
-		).replace(/\s+/g, ' ');
-		expect(curve).toContain('Quickest at 1 at a time.');
-		expect(curve).toContain(
-			'Quickest at 1 at a time. Files read per share is set to 2, so 2 are read at a time here.'
+	it('draws each storage as one row: its name, its folders, its top speed and its readers', async () => {
+		const share = ON_A_SHARE.measurement?.storages?.[0];
+		await withTest({
+			...ON_A_SHARE,
+			share_reads_now: 0,
+			measurement: {
+				...ON_A_SHARE.measurement,
+				storages: [
+					{ ...share, folder_count: 17, ceiling_mb_per_second: 34.6 },
+					{
+						...share,
+						storage: 'C:\\',
+						label: 'drive C:',
+						remote: false,
+						folder_count: 1,
+						best_at_once: 16,
+						ceiling_mb_per_second: 5259.4,
+						levels: [{ at_once: 16, seconds: 4, megabytes: 900, megabytes_per_second: 5259.4 }]
+					}
+				]
+			}
+		} as unknown as SelfTest);
+
+		const [nas, nvme] = drives();
+		expect(nas.querySelectorAll('.row')).toHaveLength(1);
+		expect(said(nas.querySelector('.name'))).toBe('\\\\nas\\media');
+		expect(said(nas.querySelector('.help'))).toBe('17 library folders');
+		expect(said(nas.querySelector('[data-testid="storage-glance"]'))).toBe(
+			'Up to 34.6 MB/s Reads 1 file at a time'
 		);
-		expect(curve).toContain('\\\\nas\\media Library folders on it: Clips, Trips.');
+		// A local drive is not held to its quickest, so it says where it was quickest.
+		expect(said(nvme.querySelector('.name'))).toBe('Drive C:');
+		expect(said(nvme.querySelector('.help'))).toBe('1 library folder');
+		expect(said(nvme.querySelector('[data-testid="storage-glance"]'))).toBe(
+			'Up to 5,259 MB/s Quickest at 16 simultaneous reads'
+		);
+		// The figures are seeks into files, not a copy, and the screen says so once for them all.
+		expect(panel()?.querySelectorAll('[data-testid="self-test-seek-speeds"]')).toHaveLength(1);
+		expect(said(panel()?.querySelector('[data-testid="self-test-seek-speeds"]'))).toBe(
+			COPY.measure.seekSpeeds
+		);
 	});
 
-	it('says the share setting under a share and never under a local drive beside it', async () => {
+	it('keeps every figure of a storage under Details, shut until opened', async () => {
+		await withTest(ON_A_SHARE);
+
+		const [nas] = drives();
+		const details = nas.querySelector('details') as HTMLDetailsElement;
+		expect(said(details.querySelector('summary'))).toBe('Details');
+		expect(details.open).toBe(false);
+		expect(facts(details.querySelector('[data-testid="storage-ladder"]'))).toEqual([
+			['1 read', '22 MB/s'],
+			['8 simultaneous reads', '26 MB/s']
+		]);
+		// The quickest level is the one drawn bold.
+		expect(said(details.querySelector('[data-testid="storage-ladder"] .best dt'))).toBe('1 read');
+		expect(said(details.querySelector('[data-testid="storage-folders"]'))).toBe(
+			'Library folders Clips, Trips'
+		);
+	});
+
+	it('says what a share is read at, under the share and never under a local drive', async () => {
 		const share = ON_A_SHARE.measurement?.storages?.[0];
 		await withTest({
 			...ON_A_SHARE,
@@ -1224,18 +1301,28 @@ describe('testing this machine', () => {
 			}
 		} as unknown as SelfTest);
 
-		const [onShare, onDrive] = [
-			...(panel()?.querySelectorAll('[data-testid="self-test-storages"] .storage') ?? [])
-		].map((one) => (one.textContent ?? '').replace(/\s+/g, ' '));
-		expect(onShare).toContain('Files read per share is set to 2');
-		expect(onDrive).toContain('Quickest at 1 at a time.');
-		expect(onDrive).not.toContain('Files read per share');
+		const reads = said(panel()?.querySelector('[data-testid="self-test-share-reads"]'));
+		expect(reads).toContain('Sift uses 2 simultaneous reads on every share');
+		expect(reads).toContain('reading is the slow part');
+		const [onShare, onDrive] = drives();
+		expect(said(onShare.querySelector('[data-testid="storage-glance"]'))).toContain(
+			'Sift uses 2 simultaneous reads'
+		);
+		expect(facts(onShare.querySelector('[data-testid="storage-rates"]'))).toContainEqual([
+			'Files read per share',
+			'2'
+		]);
+		expect(said(onDrive.querySelector('[data-testid="storage-glance"]'))).toContain(
+			'Quickest reading 1 file at a time'
+		);
+		expect(said(onDrive)).not.toContain('Files read per share');
 	});
 
 	it('shows what each storage can give beside what Sift achieves from it', async () => {
 		const share = ON_A_SHARE.measurement?.storages?.[0];
 		await withTest({
 			...ON_A_SHARE,
+			share_reads_now: 0,
 			measurement: {
 				...ON_A_SHARE.measurement,
 				storages: [
@@ -1247,20 +1334,56 @@ describe('testing this machine', () => {
 						listed_per_second: 1650,
 						achieved_mb_per_second: 11.5,
 						achieved_percent: 50,
-						read_megabytes: 2500
+						read_megabytes: 4159.2
 					},
 					{ ...share, storage: 'D:\\', label: 'drive D:', remote: true, read_megabytes: null }
 				]
 			}
 		} as unknown as SelfTest);
 
-		const [read, unread] = [
-			...(panel()?.querySelectorAll('[data-testid="self-test-storage-rates"]') ?? [])
-		].map((one) => (one.textContent ?? '').replace(/\s+/g, ' ').trim());
-		expect(read).toBe(
-			"It can give up to 23 MB/s. Opens 4.5 photos a second (3 MB/s). Lists about 1,650 files and folders a second. Sift's own reads here: 11.5 MB/s over its last ten minutes of reading, 50% of what it can give. 2,500 MB read since Sift started."
+		const [read, unread] = drives().map((one) =>
+			facts(one.querySelector('[data-testid="storage-rates"]'))
 		);
-		expect(unread).toBe("Sift hasn't read from it since it started.");
+		expect(said(drives()[0].querySelector('[data-testid="storage-glance"]'))).toContain(
+			'Up to 23 MB/s'
+		);
+		expect(read).toEqual([
+			['Photos opened a second', '4.5 (3 MB/s)'],
+			['Files and folders listed a second', '1,650'],
+			["Sift's own reads, last ten minutes", '11.5 MB/s, 50% of the top speed'],
+			['Read since Sift started', '4.2 GB']
+		]);
+		expect(unread).toEqual([['Read since Sift started', 'Nothing yet']]);
+	});
+
+	it('names a storage not measured yet with why, and no figures', async () => {
+		const share = ON_A_SHARE.measurement?.storages?.[0];
+		await withTest({
+			...ON_A_SHARE,
+			measurement: {
+				...ON_A_SHARE.measurement,
+				storages: [
+					{
+						...share,
+						storage: 'E:\\',
+						label: 'drive E:',
+						remote: false,
+						folder_count: 2,
+						failed: 'Sift measures it by itself once nothing else is reading it',
+						best_at_once: null,
+						levels: []
+					}
+				]
+			}
+		} as unknown as SelfTest);
+
+		const [waiting] = drives();
+		expect(said(waiting.querySelector('.help'))).toBe('2 library folders');
+		expect(said(waiting.querySelector('[data-testid="storage-glance"]'))).toBe('Not measured');
+		expect(said(waiting.querySelector('[data-testid="self-test-unmeasured-storage"]'))).toBe(
+			'Not measured \u2014 Sift measures it by itself once nothing else is reading it.'
+		);
+		expect(waiting.querySelector('[data-testid="storage-ladder"]')).toBeNull();
 	});
 
 	it('says nothing of the share setting where only a local drive was measured', async () => {
@@ -1286,8 +1409,27 @@ describe('testing this machine', () => {
 		expect(said).toEqual(notes);
 	});
 
+	it('says how many readings were disturbed in view, and every note folded', async () => {
+		const busy = 'Faces at 4 at the same time was measured while other programs were busy.';
+		const quiet = 'Sift tried 1 other mix.';
+		await withTest({ ...MEASURED, notes: [busy, quiet], warnings: [busy] });
+
+		const notes = [...(panel()?.querySelectorAll('[data-testid="self-test-note"]') ?? [])];
+		const folded = (one: Element) => one.closest('details') !== null;
+		expect(notes.filter((one) => !folded(one))).toEqual([]);
+		expect(notes.filter(folded).map((one) => one.textContent)).toEqual([busy, quiet]);
+		const line = panel()?.querySelector('[data-testid="self-test-disturbed"]');
+		expect(line?.closest('details')).toBeNull();
+		expect(line?.textContent).toBe(
+			'1 reading was taken while other programs were busy, so it may be off.'
+		);
+	});
+
 	it.each([
-		[true, "runs by itself once Sift has nothing else to do and nobody's using this device"],
+		[
+			true,
+			"runs by itself once Sift has nothing else to do and nobody's using the computer running Sift"
+		],
 		[false, "The full benchmark hasn't run yet."]
 	])(
 		'says a first measure is all there is until the full run (by itself: %s)',
@@ -1341,15 +1483,27 @@ describe('testing this machine', () => {
 			panel()?.querySelector('[data-testid="self-test-card"]')?.textContent ?? ''
 		).replace(/\s+/g, ' ');
 		expect(card).toContain('Previews on your GPU');
-		expect(card).toContain('4 at the same time: 1.26 previews a second');
-		expect(panel()?.querySelector('[data-testid="self-test-card"] li.best')?.textContent).toContain(
-			'4 at'
+		expect(facts(panel()?.querySelector('[data-testid="self-test-card"]'))).toEqual([
+			['4 at the same time', '1.26 previews a second'],
+			['8 at the same time', '1.29 previews a second']
+		]);
+		expect(said(panel()?.querySelector('[data-testid="self-test-card"] .best dt'))).toBe(
+			'4 at the same time'
 		);
 		const models = (
 			panel()?.querySelector('[data-testid="self-test-models"]')?.textContent ?? ''
 		).replace(/\s+/g, ' ');
 		expect(models).toContain('Faces on the GPU');
-		expect(models).toContain('4 at the same time: 0.35 files a second');
+		expect(facts(panel()?.querySelector('[data-testid="self-test-models"]'))).toEqual([
+			['4 at the same time', '0.35 files a second']
+		]);
+		// Everything here is folded under one line, shut until opened.
+		const found = panel()?.querySelector<HTMLDetailsElement>('[id="performance.found"]');
+		expect(said(found?.querySelector('summary'))).toBe(COPY.measure.found);
+		expect(found?.open).toBe(false);
+		expect(
+			found?.contains(panel()?.querySelector('[data-testid="self-test-models"]') ?? null)
+		).toBe(true);
 		expect(models).toContain(
 			'About 11.5 seconds of one task for each file. Loading it took 1,257 MB of memory and 596 MB on the GPU.'
 		);
@@ -1479,7 +1633,7 @@ describe('the machine blocks', () => {
 			gpu_cards: [{ name: 'AMD Radeon(TM) Graphics', vram_bytes: 2_147_483_648 }]
 		});
 
-		expect(shown.textContent).toContain('Device running Sift');
+		expect(shown.textContent).toContain('The PC running Sift');
 		expect(shown.textContent).toContain('This device');
 		const block = shown.querySelector('[data-testid="local-hardware"]')?.textContent ?? '';
 		expect(block).toContain('A laptop processor');
@@ -1501,7 +1655,7 @@ describe('the machine blocks', () => {
 	it('does not call the server "this machine" when read in a browser', async () => {
 		const shown = await drawn(null, false);
 
-		expect(shown.textContent).toContain('Device running Sift');
+		expect(shown.textContent).toContain('The PC running Sift');
 		expect(shown.textContent).not.toContain('This device');
 		expect(shown.querySelector('[data-testid="local-hardware"]')).toBeNull();
 	});

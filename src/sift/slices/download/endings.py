@@ -93,7 +93,7 @@ def _disk_full_message() -> str:
 def _animated_webp_message() -> str:
     return (
         "Sift couldn't read this animated WebP, so it was quarantined instead of added. The file "
-        "is kept. It may be incomplete, or the WebP tools may be missing from this device. Save it "
+        "is kept. It may be incomplete, or the WebP tools may be missing from the computer running Sift. Save it "
         "as a GIF or MP4 and import that instead."
     )
 

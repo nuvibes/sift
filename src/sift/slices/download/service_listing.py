@@ -86,6 +86,8 @@ class DownloadView:
     files_offered: int | None = None
     files_left_out: int | None = None
     reads_refused: str | None = None
+    #: Why the row is held, while it waits for room on a full disk.
+    waiting: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +299,7 @@ SELECT d.id, d.state, d.dest_folder_id,
        d.asset_id, d.error, d.created_at, d.finished_at, d.error_code, d.error_tier, d.via,
        d.via_address, d.folder_id,
        d.url, d.filename AS remembered_filename, d.files_offered, d.files_left_out, d.reads_refused,
+       d.waiting,
        d.site_id AS site_id,
        d.person_id AS person_id,
        d.job_id,
@@ -725,6 +728,7 @@ class DownloadListing(DownloadBase):
                 files_offered=row["files_offered"],
                 files_left_out=row["files_left_out"],
                 reads_refused=row["reads_refused"],
+                waiting=row["waiting"],
             )
             for row in rows
         ]
@@ -869,4 +873,5 @@ class DownloadListing(DownloadBase):
             files_offered=row["files_offered"],
             files_left_out=row["files_left_out"],
             reads_refused=row["reads_refused"],
+            waiting=row["waiting"],
         )

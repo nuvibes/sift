@@ -5,7 +5,7 @@ they make up, and how sure each chosen number is."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Protocol
 
 from sift.slices.performance import choosing
@@ -17,7 +17,7 @@ NEAR_BEST = 0.95
 #: Above this the application was not keeping up: the quarter second the server warns at.
 TOO_BUSY_SECONDS = 0.25
 
-BUSY = "measured while other programs were busy"
+BUSY = f"measured while {choosing.DISTURBED}"
 
 
 async def steady[T](
@@ -26,10 +26,6 @@ async def steady[T](
     """A level, marked where other programs were busy: once, as the run's time is kept to."""
     level = await take()
     return mark(level) if busy() else level
-
-
-def _marked[T: (Level, StorageLevel)](level: T) -> T:
-    return replace(level, busy=True)
 
 
 def middle_by[T](runs: Sequence[T], *, key: Callable[[T], float]) -> T:
@@ -77,7 +73,7 @@ def sureness(low: float | None, high: float | None, figure: float, unit: str) ->
 
 #: Why a choice could not be made, said after "Sift couldn't tell".
 CANT_TELL = {
-    choosing.BUSY: "other programs were busy for most of the time it had",
+    choosing.BUSY: f"{choosing.DISTURBED} for most of the time it had",
     choosing.OUT_OF_TIME: "its time ran out before it had read each number often enough",
     choosing.TOO_CLOSE: "the readings were too close together for the spread between them",
     choosing.NONE_FIT: "none of the numbers it tried finished without Sift falling behind",
@@ -155,19 +151,6 @@ class Level:
         """Whether the application stayed usable at this level."""
         worst = max(self.worst_lag_seconds, self.worst_wait_seconds)
         return worst < TOO_BUSY_SECONDS and not self.fell_behind
-
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "at_once": self.at_once,
-            "seconds": round(self.seconds, 2),
-            "finished": self.finished,
-            "per_second": round(self.throughput, 3),
-            "low": self.low,
-            "high": self.high,
-            "responsive": self.responsive,
-            "fell_behind": self.fell_behind,
-            "busy": self.busy,
-        }
 
 
 #: A level where one reader waits this long a seek is not advised: every other reader waits as long.

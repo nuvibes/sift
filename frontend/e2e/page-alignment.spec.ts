@@ -124,7 +124,7 @@ test('a full-bleed screen visited once does not poison an unrelated one afterwar
 	await expect(page).toHaveURL(/\/people\//);
 
 	await destination('Tags').click();
-	await expect(page).toHaveURL(/\/tags$/);
+	await expect(page).toHaveURL(/\/tags(\?|$)/);
 	expect(await titleLeft(), "a framed screen lost its inset after a person's own page").toBe(
 		framed
 	);
@@ -274,6 +274,9 @@ test('the chip in a tile corner centres its LETTERS, not its line box', async ({
 	await page.route('**/api/assets/*/thumb', (route) =>
 		route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
 	);
+	/* On a library with no folders Browse suggests the models in a panel that arrives after the
+	 * tiles and is a fractional height, so it can land the chips on a half pixel mid-measure. */
+	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 
 	/* The ladder's top size: a size off the ladder falls back to automatic. */
 	await page.addInitScript(
@@ -282,6 +285,9 @@ test('the chip in a tile corner centres its LETTERS, not its line box', async ({
 	);
 	await page.goto('/browse');
 	await expect(page.locator('.duration')).toHaveCount(2);
+	// The tiles rise into place and the face may still be loading: both end before a photograph.
+	await settled(page.locator('main'));
+	await page.evaluate(() => document.fonts.ready);
 
 	/* Pixels, not a rect: rounded text metrics hide the defect. The page decodes its own
 	 * screenshot, so no PNG library is added. */

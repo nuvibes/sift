@@ -203,7 +203,7 @@ GOALS: tuple[GoalRule, ...] = (
         "add_library",
         "Add your library",
         "Choose the folders your library is in. Nothing in them is moved or changed. Adding the "
-        "first one benchmarks this device, so Sift can make the best use of it.",
+        "first one benchmarks the computer running Sift, so Sift can make the best use of it.",
         "/settings/library",
         None,
         admins=True,

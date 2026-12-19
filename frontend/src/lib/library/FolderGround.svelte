@@ -30,7 +30,7 @@
 <!-- The parts: making something here, what may leave this device, who sees it, what this is. -->
 <ContextMenuGroup>
 	{#if onnew && session.isAdmin}
-		<ContextMenuItem icon="create_new_folder" label="New folder" onselect={onnew} />
+		<ContextMenuItem icon="create_new_folder" label="Create folder" onselect={onnew} />
 	{/if}
 </ContextMenuGroup>
 {#each parts as part (part[0].id)}

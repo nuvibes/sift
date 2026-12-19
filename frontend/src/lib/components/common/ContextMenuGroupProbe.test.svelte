@@ -17,7 +17,7 @@
 
 {#snippet own()}
 	{#if extra === 'rows'}
-		<ContextMenuItem label="Use as the cover" onselect={() => {}} />
+		<ContextMenuItem label="Choose as the cover" onselect={() => {}} />
 	{/if}
 {/snippet}
 

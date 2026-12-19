@@ -13,7 +13,7 @@ The InsightFace models, or YuNet and ArcFace when you choose Permissive, run on 
 
 ## On this pane
 
-The first rows, with no heading, hold the switch, how thorough Sift is, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws these groups, in this order:
+The first rows, with no heading, hold the switch, how thorough Sift is, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws these groups, in this order:
 
 - <a id="faces.people"></a>**People Sift can recognize**: everyone with confirmed faces or starter pictures, so you can check before adding someone. Type in the box over the list to find someone by name.
 - <a id="faces.waiting"></a>**Waiting for a matching face**: people from a facial fingerprints file or a folder that no face in your library matches yet. Each line shows how many faces it holds, how many were confirmed, and the file or folder it came from.
@@ -38,7 +38,7 @@ The first rows, with no heading, hold the switch, how thorough Sift is, when it 
 
 ### Recognize faces in your library
 
-Find and group the faces in your library so you name a person once, and faces never leave this device.
+Group the faces in your library to name each person once, and faces never leave the computer running Sift.
 
 Sift ships no face models. When you choose Download the models, Sift downloads the default set, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
 
@@ -122,12 +122,12 @@ When the time runs out, Sift saves its place and finishes the file later.
 
 <a id="faces.people_from_files"></a>
 
-### Create people from these fingerprints as their faces are recognized
+### Create people as faces are recognized
 
 Add a person when faces in your library match someone in a facial fingerprints file or an imported folder.
 
 Turning it on does the same now for the fingerprints you added before. Sift never goes by the name alone, and if the faces already belong to someone here, the fingerprints are added to that person. When off, each group that looks like someone in the file waits for your answer, as people from a swap always do.
 
-- **Path**: [Settings > Faces > Create people from these fingerprints as their faces are recognized](/settings/faces#faces.people_from_files)
+- **Path**: [Settings > Faces > Create people as faces are recognized](/settings/faces#faces.people_from_files)
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift

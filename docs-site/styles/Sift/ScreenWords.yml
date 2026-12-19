@@ -11,7 +11,7 @@ swap:
   '(?<=\S)\.\.\.(?!\.)': 'the ellipsis character (\u2026 in a script, &hellip; in markup)'
   '\b(?:actually|really|simply|quietly)\b': 'leave it out'
   '\b(?:analy|paraly|cataly)s(?:e|es|ed|ing|ers?)\b': 'analyze'
-  '\b(?:bring(?:s|ing)?|brought) in\b': 'Import, Importing or Imported, the Importing pane''s own words (a step that added a thing says added)'
+  '\b(?:bring(?:s|ing)?|brought) in\b': 'Import, Importing or Imported, the screen''s own words (a step that added a thing says added)'
   '\b(?:centi|milli|kilo)?metres?\b': 'meter'
   '\b(?:cheques?|aluminium|sulphur|ploughs?|draughts?|moulds?|mouldy|storeys?|tyres?|kerbs?|pyjamas|cosy|sceptic(?:s|al|ism)?)\b': 'check, aluminum, sulfur, plow, draft, mold, story, tire, curb, pajamas, cozy, skeptic'
   '\b(?:defence|offence|pretence)s?\b': 'defense, offense, pretense'

@@ -75,7 +75,10 @@
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { enrichFolder } from '$lib/entity/enrich-many.svelte';
 	import ChangeLocation from '$lib/library/ChangeLocation.svelte';
-	import { startOf } from '$lib/library/change-location.svelte';
+	import MoveRules from '$lib/library/MoveRules.svelte';
+	import ImportingFolders from '$lib/settings-ui/ImportingFolders.svelte';
+	import { COPY as FOLDER_IMPORT } from '$lib/settings-ui/ImportingFolders.search';
+	import { oneFolder } from '$lib/library/change-location.svelte';
 	import { COPY } from '$lib/settings-ui/Library.search';
 
 	/* The library: where your files are, and what is in them. */
@@ -126,18 +129,14 @@
 	/* Adding a folder (the button and its dialog) is `AddFolder`, shared with the empty Browse
 	   wall of an install that has no folders yet. */
 
-	/* Change location, from one library folder's row: the old place offered is that folder, or the
-	   folder it sits in when other library folders sit there too, so they can move with it. */
+	/* Change location, from one library folder's row: that folder's own place, and that folder
+	   alone. Several move together only when several are picked. */
 	let relocating = $state(false);
 	let relocateFrom = $state('');
 	let relocatePicked = $state<string[]>([]);
 
 	function askWhereItMoved(root: Root) {
-		relocateFrom = startOf(
-			root.path,
-			library.roots.map((one) => one.path)
-		);
-		relocatePicked = [];
+		({ from: relocateFrom, picked: relocatePicked } = oneFolder(root));
 		relocating = true;
 	}
 
@@ -150,7 +149,7 @@
 	/* What the local badge says, and it names the COMPUTER where the machine will say what it is
 	 * called. */
 	function localLabel(machine: string | null | undefined): string {
-		return machine ? `On ${machine}` : 'On a disk in this device';
+		return machine ? `On ${machine}` : 'On a disk in the computer running Sift';
 	}
 
 	function askToRemove(root: Root) {
@@ -315,6 +314,9 @@
 	 * opens. */
 	let sheets = $state<FolderSheets | null>(null);
 
+	/* Each folder's own import settings, under the list; its menu opens one folder's page. */
+	let importing = $state<ImportingFolders | null>(null);
+
 	function askToShare(id: string, name: string) {
 		sheets?.share([{ id, name }]);
 	}
@@ -380,6 +382,13 @@
 		verbs.push(
 			scanVerb('Scan now', () => void library.rescan(root, { scanOnly: true }), 'split_scene')
 		);
+		verbs.push({
+			id: 'import-settings',
+			label: FOLDER_IMPORT.menu,
+			icon: 'edit',
+			group: 'change',
+			run: () => void importing?.editRoot(root.id)
+		});
 		// Where downloads go is not here, and that is deliberate.
 		verbs.push({
 			id: 'moved',
@@ -401,7 +410,7 @@
 				...folderVerbs({
 					isAdmin: session.isAdmin,
 					hidden: hiddenFolders.has(folder.id),
-					shareLabel: 'Sharing',
+					shareLabel: 'Edit sharing',
 					keptLocal: marks.keptLocal,
 					keptFromSwaps: marks.keptFromSwaps,
 					handlers: {
@@ -659,6 +668,9 @@
 				<Empty scope="block">No folders yet. Add one and Sift will read what is in it.</Empty>
 			{/if}
 		</section>
+		<!-- Where each folder's files go once Sift has finished with them. -->
+		<MoveRules />
+		<ImportingFolders bind:this={importing} />
 	{/if}
 
 	<!--

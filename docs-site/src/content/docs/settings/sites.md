@@ -16,7 +16,6 @@ The pane draws these groups, in this order:
 - <a id="sites.cookies"></a>**Cookies**: the cookies your browser already holds for a Site, so Sift can download what the Site shows only when you're signed in. **Edit cookies** adds, replaces or deletes them.
 - <a id="sites.tunnels"></a>**Tunnels**: your WireGuard tunnels. **Import a tunnel** takes a `.conf` file from your provider: drop it, or **Choose a file**, give it a **Name**, and choose **Import tunnel**.
 - <a id="sites.routing"></a>**Site tunnels**: which tunnel each Site uses. **Default for every Site** is what a Site uses when you haven't chosen. **Choose a tunnel for each Site** sets one Site at a time.
-- <a id="sites.swap_tunnels"></a>**Swap tunnels**: the tunnel a swap goes through. A swap never uses your own connection.
 - <a id="sites.supported"></a>**Supported Sites**: every Site Sift recognizes a link from, and how well each works. **Show all Sites** opens the whole list.
 
 ## What the Supported Sites marks mean
@@ -28,14 +27,4 @@ The pane draws these groups, in this order:
 - **Partial**: public content downloads without cookies, and some needs them.
 - **Not required**: everything downloads without cookies.
 
-## Every setting
-
-<a id="sites.swap_join"></a>
-
-### Tunnel for joining a swap
-
-Choose the tunnel your side of a swap goes through when you join one.
-
-- **Path**: [Settings > Sites and Tunnels > Tunnel for joining a swap](/settings/sites#sites.swap_join)
-- **Default**: empty
-- **Who sets it**: an admin, for everyone on this Sift
+Nothing on this pane is a stored setting.

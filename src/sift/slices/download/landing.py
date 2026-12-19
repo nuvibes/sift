@@ -7,13 +7,17 @@ import asyncio
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NoReturn
 
+from sift.kernel.destination import resolve_destination
 from sift.kernel.ingress import IngressRejected, NoDestination, Origin, Reason
 from sift.kernel.jobs import (
     JobContext,
 )
+from sift.kernel.jobs.retrying import WaitingForSpace
+from sift.kernel.seams import MakeRoom
 from sift.slices.download import naming
-from sift.slices.download.attempt import Reach, on_route
+from sift.slices.download.attempt import ROOM_WAIT_SECONDS, Reach, _free_bytes, on_route
 from sift.slices.download.endings import (
     _animated_webp_message,
     _give_up,
@@ -21,7 +25,12 @@ from sift.slices.download.endings import (
     _retry_or_give_up,
     _truncated_message,
 )
-from sift.slices.download.job_seams import CreatorReader, ImportFile, ImportOutcome
+from sift.slices.download.job_seams import (
+    _MIN_FREE_DISK_BYTES,
+    CreatorReader,
+    ImportFile,
+    ImportOutcome,
+)
 from sift.slices.download.service import DownloadService
 from sift.slices.download.site_options import SiteOptions
 from sift.slices.download.sources.registry import Attribution
@@ -90,6 +99,8 @@ async def land(
     username: str | None,
     dest_folder_id: str | None,
     hash_value: str,
+    make_room: MakeRoom | None = None,
+    floor: int = _MIN_FREE_DISK_BYTES,
 ) -> Landed | None:
     """Every file, named and then handed to the shared pipeline; None once the gate quarantined one.
 
@@ -125,9 +136,13 @@ async def land(
             fetched_file, options.naming or naming.DEFAULT_TEMPLATE, landed.named_from
         )
         confine_to(staging, produced)
-        outcome = await _let_in(
-            context, service, import_file, produced, download_id, dest_folder_id
-        )
+        try:
+            outcome = await _let_in(
+                context, service, import_file, produced, download_id, dest_folder_id
+            )
+        except WaitingForSpace as full:
+            held = (service, download_id)
+            await _wait_for_room(context, make_room, (dest_folder_id, floor), produced, full, held)
         if outcome is None:
             return None
         earlier[produced.relative_to(staging).as_posix()] = (
@@ -172,6 +187,32 @@ def _note_landed(staging: Path, landed: dict[str, tuple[str, bool]]) -> None:
     partial.write_text(json.dumps({name: list(one) for name, one in landed.items()}), "utf-8")
     # The tool's own note beside its folder, written whole then named.
     partial.replace(note)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
+async def _wait_for_room(
+    context: JobContext,
+    make_room: MakeRoom | None,
+    into: tuple[str | None, int],
+    produced: Path,
+    full: WaitingForSpace,
+    held: tuple[DownloadService, str],
+) -> NoReturn:
+    """The library folder's disk is below the free-space floor with this file on it: waited out
+    while finished files move off that disk, the file kept where it arrived; otherwise the wait
+    the pipeline asked for. Either way the row says why until it runs again."""
+    dest_folder_id, floor = into
+    service, download_id = held
+    if make_room is not None:
+        destination = await resolve_destination(context.library, dest_folder_id)
+        disk = Path(destination.root.abs_path)
+        size = (await asyncio.to_thread(produced.stat)).st_size
+        if await asyncio.to_thread(_free_bytes, disk) < size + floor:
+            room = await make_room(disk, size + floor)
+            if room is not None and room.coming:
+                await service.mark_waiting(download_id, room.said)
+                raise WaitingForSpace(room.said, retry_in=ROOM_WAIT_SECONDS) from full
+    await service.mark_waiting(download_id, str(full))
+    raise full
 
 
 async def _let_in(

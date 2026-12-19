@@ -21,6 +21,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError, ReadRates
 from sift.kernel.wiring import Part
 from sift.slices.performance import (
+    choosing,
     measure_encoder,
     measure_models,
     measure_together,
@@ -233,6 +234,9 @@ class SelfTestRunner:
         """The run going's clock and stages; None when none goes."""
         self._held = Pending(Measurement(cores=hardware.cpu_count))
         self._holding: list[asyncio.Future[None]] = []
+        self._one_at_a_time = asyncio.Lock()
+        self.unmeasured: dict[str, str] = {}
+        """Why each storage measured by itself (`storage_watch`) has no number yet."""
 
     def start(self, *, since: float | None = None) -> bool:
         """Begin a run unless one is going; `since` starts its clock, the drain included."""
@@ -334,9 +338,9 @@ class SelfTestRunner:
         """This hardware's rates, or None where it has never been measured."""
         return await self._rates.load(self._hardware.profile)
 
-    async def folders(self) -> dict[str, str]:
-        """The library folders on each storage now, which outlive no measurement."""
-        return {one.storage: one.label for one in await self._storages()}
+    async def storages(self) -> Sequence[StorageToMeasure]:
+        """Every storage the library sits on now, with its folders."""
+        return await self._storages()
 
     async def read_rates(self, path: Path) -> ReadRates | None:
         """This machine's rates for reading `path`, its share's own where measured; None if never."""
@@ -351,8 +355,10 @@ class SelfTestRunner:
         await self._ask(None)
 
     async def run(self, *, since: float | None = None) -> None:
-        """Run the test and wait for it: the one in flight if there is one, a new one if not."""
-        self.start(since=since)
+        """Run the test and wait for it: the one in flight if there is one, a new one if not. A
+        storage being measured by itself finishes first, so the two never read each other."""
+        async with self._one_at_a_time:
+            self.start(since=since)
         # Not shielded: a caller canceled cancels the run, and waits here while its tools end.
         if self._task is not None:  # pragma: no branch (the task is always held by here)
             await self._task
@@ -677,15 +683,20 @@ class SelfTestRunner:
 
     async def measure_storage(self, storage: str) -> StorageCurve | None:
         """Measure one storage and keep its number beside this hardware's rates, the rest kept.
-        None where no library folder is on it any more."""
-        one = next((each for each in await self._storages() if each.storage == storage), None)
-        if one is None:
-            return None
+        None where no library folder is on it any more, or a whole run is going."""
+        async with self._one_at_a_time:
+            one = next((each for each in await self._storages() if each.storage == storage), None)
+            if one is None or self.state.running:
+                return None
+            return await self._measure_one(one)
+
+    async def _measure_one(self, one: StorageToMeasure) -> StorageCurve:
+        storage = one.storage
         state = self.state
         state.running = True
         before = self._stalls()
         try:
-            curve = await selftest.measure_storage(one)
+            curve = await _alone(one)
             kept = await self._rates.load(self._hardware.profile)
             earlier = kept.measurement if kept is not None else None
             if earlier is None:
@@ -727,6 +738,17 @@ class SelfTestRunner:
 
 #: Seconds of the all-together stage kept back from the search, for its windows' ends.
 SEARCH_SPARE = 10.0
+
+
+async def _alone(one: StorageToMeasure) -> StorageCurve:
+    """One storage measured by itself, with Sift's own readers paused: they never make it busy, and
+    after `GIVE_UP_SECONDS` of anything else reading it, it is left unmeasured."""
+    quiet = selftest.StorageQuiet(one.storage, count_ours=False, give_up=selftest.GIVE_UP_SECONDS)
+    try:
+        return await selftest.measure_storage(one, quiet=quiet)
+    except selftest.ReadByOthers:
+        log.info("performance.selftest.storage_read_by_others", storage=one.storage)
+        return StorageCurve(one.storage, one.label, one.remote, why=choosing.BUSY, sure=False)
 
 
 def room_for(

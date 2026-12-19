@@ -43,7 +43,7 @@ import ts from 'typescript';
 /**
  * How a string reads from where it sits (see `classify`).
  *
- * @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean }} Reading
+ * @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean, offWhen?: string }} Reading
  */
 
 /** @typedef {{ offset: number, text: string, kind: string, control: boolean }} CodeString A copy string, by its offset into the code it was found in. */
@@ -302,6 +302,140 @@ function isAControl(object) {
 }
 
 /**
+ * Whether an object literal is a row of another row's `children`: a submenu under a verb, whose
+ * label names what the verb is aimed at ("All 12 on this page" under Confirm), not a second verb.
+ *
+ * @param {ts.ObjectLiteralExpression} object
+ * @returns {boolean}
+ */
+function isASubmenuRow(object) {
+	let at = object.parent;
+	while (at && TRANSPARENT.has(at.kind)) at = at.parent;
+	return Boolean(at && ts.isPropertyAssignment(at) && nameOf(at) === 'children');
+}
+
+/**
+ * The functions whose rows are a submenu: each called as `children: rowsOf(...)`, so its rows sit
+ * under a parent row, beside each other as the objects of the parent's verb ("All stash-boxes",
+ * "StashDB" under Auto-enrich). Filled by the caller from the whole tree (`submenuCalls`), since
+ * the function and its parent are written in different files.
+ *
+ * @type {Set<string>}
+ */
+let submenuBuilders = new Set();
+
+/** @param {Iterable<string>} names */
+export function readRowsOf(names) {
+	submenuBuilders = new Set(names);
+}
+
+/**
+ * Every `children: name(...)` in a source, with the label of the row it sits in:
+ * `{ name, parent }`. Read as text, so a .svelte file's markup is read too; the caller keeps the
+ * ones whose parent starts with an agreed verb.
+ *
+ * @param {string} source
+ * @returns {{ name: string, parent: string }[]}
+ */
+export function submenuCalls(source) {
+	/** @type {{ name: string, parent: string }[]} */
+	const found = [];
+	for (const call of source.matchAll(/\bchildren:\s*([A-Za-z_$][\w$]*)\(/g)) {
+		// The row the call sits in: the nearest object literal around it that has a label of its
+		// own. A spread (`...(boxes ? { children: rows() } : { run })`) is part of the row around it.
+		let open = call.index;
+		for (let level = 0; level < 3 && open > 0; level += 1) {
+			let depth = 0;
+			for (; open > 0; open -= 1) {
+				const char = source[open - 1];
+				if (char === '}') depth += 1;
+				else if (char === '{' && depth-- === 0) break;
+			}
+			if (open === 0) break;
+			depth = 0;
+			let close = open;
+			for (; close < source.length; close += 1) {
+				const char = source[close];
+				if (char === '{') depth += 1;
+				else if (char === '}' && depth-- === 0) break;
+			}
+			// Its own label, at its own depth: a nested row's label is not the parent's.
+			let own = source.slice(open, close);
+			for (let before = ''; before !== own;) {
+				before = own;
+				own = own.replace(/\{[^{}]*\}/g, '');
+			}
+			const label = /\blabel:\s*(['"`])([^'"`]*)\1/.exec(own);
+			if (label) {
+				found.push({ name: call[1], parent: label[2] });
+				break;
+			}
+			open -= 1;
+		}
+	}
+	return found;
+}
+
+/**
+ * Whether an object literal is a row a submenu function returns: written in the array literal a
+ * function in `submenuBuilders` returns.
+ *
+ * @param {ts.ObjectLiteralExpression} object
+ * @returns {boolean}
+ */
+function isABuiltSubmenuRow(object) {
+	if (submenuBuilders.size === 0) return false;
+	// Out through the array (TRANSPARENT holds it) to what holds the array.
+	let inner = /** @type {ts.Node} */ (object);
+	let returned = object.parent;
+	let throughAnArray = false;
+	while (returned && TRANSPARENT.has(returned.kind)) {
+		if (ts.isArrayLiteralExpression(returned)) throughAnArray = true;
+		inner = returned;
+		returned = returned.parent;
+	}
+	if (!returned || !throughAnArray) return false;
+	const isReturned =
+		ts.isReturnStatement(returned) || (ts.isArrowFunction(returned) && returned.body === inner);
+	return isReturned && submenuBuilders.has(enclosingFunctionName(returned));
+}
+
+/**
+ * Whether a label is the branch a control wears while it is turned off: `off ? 'Hidden item' :
+ * 'Open'` beside `disabled={off}` says why nothing can be pressed, and names no act. `branches`
+ * are the conditionals the label sits in, each with the side it is on.
+ *
+ * @param {{ condition: string, whenTrue: boolean }[]} branches
+ * @param {string | undefined} offWhen the control's `disabled` expression, as written
+ * @returns {boolean}
+ */
+function saysWhyItIsOff(branches, offWhen) {
+	if (!offWhen) return false;
+	const plain = (/** @type {string} */ text) => text.replace(/\s+/g, '');
+	const off = plain(offWhen);
+	return branches.some(({ condition, whenTrue }) =>
+		whenTrue
+			? plain(condition) === off
+			: off === `!${plain(condition)}` || off === `!(${plain(condition)})`
+	);
+}
+
+/**
+ * The `disabled` expression an object literal control carries, as written, if any.
+ *
+ * @param {ts.ObjectLiteralExpression} object
+ * @returns {string | undefined}
+ */
+function offWhenOf(object) {
+	for (const property of object.properties) {
+		if (ts.isPropertyAssignment(property) && nameOf(property) === 'disabled') {
+			return property.initializer.getText();
+		}
+	}
+	return undefined;
+}
+
+/**
  * How one string literal reads, from where it sits: `null` for never copy, else
  * `{ strength: 'position' | 'shape', kind, control }`.
  *
@@ -315,11 +449,18 @@ function isAControl(object) {
 function classify(literal, top) {
 	let child = literal;
 	let at = literal.parent;
+	/** @type {{ condition: string, whenTrue: boolean }[]} */
+	const branches = [];
+	/** @param {Reading | null} reading */
+	const unlessOff = (reading) =>
+		reading && reading.control && saysWhyItIsOff(branches, reading.offWhen)
+			? { ...reading, control: false }
+			: reading;
 	for (;;) {
-		if (!at || ts.isSourceFile(at)) return top;
+		if (!at || ts.isSourceFile(at)) return unlessOff(top);
 		if (ts.isExpressionStatement(at)) {
 			// A markup expression is parsed as one statement: reaching it is reaching the markup.
-			return ts.isSourceFile(at.parent) && top ? top : null;
+			return ts.isSourceFile(at.parent) && top ? unlessOff(top) : null;
 		}
 		if (TRANSPARENT.has(at.kind)) {
 			child = at;
@@ -328,6 +469,7 @@ function classify(literal, top) {
 		}
 		if (ts.isConditionalExpression(at)) {
 			if (child === at.condition) return null;
+			branches.push({ condition: at.condition.getText(), whenTrue: child === at.whenTrue });
 			child = at;
 			at = at.parent;
 			continue;
@@ -360,7 +502,12 @@ function classify(literal, top) {
 				name === 'confirmLabel' ||
 				name === 'cancelLabel' ||
 				name === 'actionLabel' ||
-				(name === 'label' && ts.isObjectLiteralExpression(at.parent) && isAControl(at.parent));
+				(name === 'label' &&
+					ts.isObjectLiteralExpression(at.parent) &&
+					isAControl(at.parent) &&
+					!isASubmenuRow(at.parent) &&
+					!isABuiltSubmenuRow(at.parent) &&
+					!saysWhyItIsOff(branches, offWhenOf(at.parent)));
 			return { strength: 'position', kind: `field:${name}`, control };
 		}
 		return { strength: 'shape', kind: `table:${name}`, control: false };
@@ -661,13 +808,29 @@ function copyInSvelte(source, resolveModule) {
 			return;
 		}
 		if ('attributes' in node && Array.isArray(node.attributes)) {
-			const isControl = CONTROL_ELEMENTS.test(node.name ?? '');
+			const attributes = node.attributes.filter((one) => one.type === 'Attribute');
+			const has = (/** @type {string} */ name) => attributes.some((one) => one.name === name);
+			const disabled = attributes.find((one) => one.name === 'disabled');
+			// THREE CONTROLS WHOSE LABEL NAMES NO ACT. One always turned off (a bare `disabled`) says
+			// why it can't be pressed. A toggle (`pressed`) names the option it holds, and keeps that
+			// name whichever way it is pressed. A handle dragged along a track (pressed down, never
+			// clicked) names the place it marks: "Loop start, at 0:12".
+			const namesNoAct =
+				disabled?.value === true || has('pressed') || (has('onpointerdown') && !has('onclick'));
+			const isControl = CONTROL_ELEMENTS.test(node.name ?? '') && !namesNoAct;
+			// A control turned off now and then: the label it wears while off says why.
+			const offValue = disabled && disabled.value !== true ? disabled.value : null;
+			const offTag = Array.isArray(offValue) ? offValue[0] : offValue;
+			const offWhen =
+				offTag && offTag.type === 'ExpressionTag'
+					? source.slice(spanOf(offTag.expression).start, spanOf(offTag.expression).end)
+					: undefined;
 			for (const attribute of node.attributes) {
 				if (attribute.type !== 'Attribute') continue;
 				const name = attribute.name;
 				if (NOT_COPY_NAMES.has(name) || /^on/.test(name)) continue;
 				const copy = COPY_NAMES.has(name);
-				const namesTheControl =
+				const namesTheValue =
 					CONTROL_ATTRIBUTES.has(name) ||
 					(isControl && (name === 'label' || name === 'aria-label'));
 				const parts = Array.isArray(attribute.value)
@@ -686,7 +849,7 @@ function copyInSvelte(source, resolveModule) {
 						.join('');
 					const text = mixed[0].type === 'Text' ? words.trim() : ` ${words.trim()}`;
 					if (copy ? hasWords(text) : sentenceShaped(text)) {
-						push(mixed[0].start, text, `attribute:${name}`, namesTheControl);
+						push(mixed[0].start, text, `attribute:${name}`, namesTheValue);
 					}
 				}
 				for (const part of parts) {
@@ -694,9 +857,12 @@ function copyInSvelte(source, resolveModule) {
 						if (mixed) continue;
 						const text = part.data.replace(/\s+/g, ' ').trim();
 						if (copy ? hasWords(text) : sentenceShaped(text)) {
-							push(part.start, text, `attribute:${name}`, namesTheControl);
+							push(part.start, text, `attribute:${name}`, namesTheValue);
 						}
 					} else if (part.type === 'ExpressionTag') {
+						// Only a value's FIRST part names the control: in "Delete {n} {copies}" the
+						// substitution's words come after the verb.
+						const namesTheControl = namesTheValue && (!mixed || part === mixed[0]);
 						const words = namesTheControl ? referenced(part) : null;
 						if (words !== null) {
 							push(part.start, words, `copy-module:${name}`, true);
@@ -704,7 +870,12 @@ function copyInSvelte(source, resolveModule) {
 						}
 						/** @type {Reading} */
 						const top = copy
-							? { strength: 'position', kind: `attribute:${name}`, control: namesTheControl }
+							? {
+									strength: 'position',
+									kind: `attribute:${name}`,
+									control: namesTheControl,
+									offWhen
+								}
 							: { strength: 'shape', kind: `attribute:${name}`, control: false };
 						expression(part, top);
 					}

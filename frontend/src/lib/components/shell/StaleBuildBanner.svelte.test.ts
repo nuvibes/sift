@@ -47,7 +47,7 @@ describe('a window running a version the server no longer serves', () => {
 		draw();
 
 		expect(host.textContent).toContain('Sift has been updated');
-		expect(host.querySelector('button')?.textContent?.trim()).toContain('Reload');
+		expect(host.querySelector('button')?.textContent?.trim()).toContain('Refresh');
 	});
 
 	it('reloads through the store rather than touching the window itself', () => {

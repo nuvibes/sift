@@ -13,7 +13,7 @@ SigLIP 2 describes your files on the computer running Sift.
 
 ## On this pane
 
-The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
+The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws one group:
 
 - **Start over**: delete every description Sift made.
 
@@ -30,7 +30,7 @@ The first rows, with no heading, hold the switch, how many files are described, 
 
 Search your library by describing what you want, and see files that look alike.
 
-A small AI model runs on this device. Sift ships no search models. When you choose Download the models, Sift downloads SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. The download is about 755 MB.
+A small AI model runs on the computer running Sift. Sift ships no search models. When you choose Download the models, Sift downloads SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. The download is about 755 MB.
 
 - **Path**: [Settings > Smart Search > Search using natural language and similarity](/settings/semantic#semantic.enabled)
 - **Default**: Off

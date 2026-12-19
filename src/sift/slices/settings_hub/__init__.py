@@ -22,7 +22,7 @@ register_setting(
     key="guests.can_save_to_device",
     scope="app",
     default=False,
-    section="Privacy and Security",
+    section="User Management",
     label="Guests can save files",
     help="Let guests save a copy of what you share with them.",
     disclosure=(
@@ -35,7 +35,7 @@ register_setting(
     key="guests.can_change_sign_in",
     scope="app",
     default=False,
-    section="Privacy and Security",
+    section="User Management",
     label="Guests can change their own sign-in",
     help="Let a guest change their username, password and PIN, and turn on sign-in codes.",
     disclosure="Leave it off if several people share one guest, so none can lock out the rest.",
@@ -82,7 +82,7 @@ register_setting(
     help=("Blur the name of your Windows profile folder wherever a file's full location is shown."),
     disclosure=(
         "Your Windows sign-in name is often that folder's name. Sift removes it before a path "
-        "reaches your browser. Only paths inside your profile folder on this device change, since "
+        "reaches your browser. Only paths inside your profile folder on the computer running Sift change, since "
         "that's the only place the name appears. A file on another drive or on a network share, "
         "such as a NAS, is shown with its path as it is."
     ),

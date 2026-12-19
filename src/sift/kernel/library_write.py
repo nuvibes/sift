@@ -10,7 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.access import ObjectType, Repository
-from sift.kernel.content.library import LibraryError, LibraryStore, Root, check_folder_writable
+from sift.kernel.content.library import (
+    LIBRARY_COST,
+    LibraryError,
+    LibraryStore,
+    Root,
+    check_folder_writable,
+)
 from sift.kernel.filenames import InvalidFilename, check_folder_name
 
 
@@ -44,6 +50,15 @@ class Placed:
     path: Path
 
 
+@dataclass(frozen=True, slots=True)
+class Room:
+    """What can be done about a full disk: files on their way off it, or why they wait."""
+
+    said: str
+    #: Files are being moved off the disk, so whatever needs the room can wait and look again.
+    coming: bool
+
+
 async def forget_folder(library: LibraryStore, access: Repository, folder_id: str) -> bool:
     """Forget a folder and its subtree; grants go first, as a leftover could name a reused id."""
     folder = await library.get_folder(folder_id)
@@ -64,10 +79,10 @@ async def require_root(library: LibraryStore, root_id: str) -> Root:
     return root
 
 
-async def check_folder_may_change(directory: Path) -> None:
+async def check_folder_may_change(directory: Path, *, so: str = LIBRARY_COST) -> None:
     """Refuse in a sentence unless Sift may write into this folder (never its parent) now."""
     try:
-        await asyncio.to_thread(check_folder_writable, directory)
+        await asyncio.to_thread(check_folder_writable, directory, so=so)
     except LibraryError as refusal:
         raise LibraryWriteRefused(str(refusal)) from refusal
 

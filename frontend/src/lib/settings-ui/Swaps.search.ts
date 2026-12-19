@@ -8,6 +8,7 @@ export const COPY = {
 		heading: 'Past swaps',
 		help: 'Open any swap that has ended, newest first, to read its receipt and undo it.',
 		none: "You haven't finished a swap yet.",
+		all: (count: number) => `Show all ${count.toLocaleString()} swaps`,
 		cannotLoad: "Past swaps couldn't be loaded. Reload the page to try again.",
 		noun: 'swaps',
 		one: 'swap',
@@ -18,11 +19,23 @@ export const COPY = {
 		received: 'Received',
 		both: 'Sent and received'
 	},
-	/* Where the tunnels a swap goes through are chosen: they stay with Sites. */
+	/* The tunnel a join goes through. Which tunnels can host one is said on Sites and Tunnels. */
 	tunnels: {
 		heading: 'Tunnels',
-		help: 'Choose under Sites and Tunnels which of your tunnels can host a swap, and which one a join goes through.',
-		link: 'Open Sites and Tunnels'
+		help: 'Choose the tunnel your side of a swap goes through when you join one.',
+		more: 'A swap always goes through one of your tunnels, never your own connection.',
+		hosting:
+			'To host one, the tunnel must be made on a P2P VPN server with port forwarding on. Each tunnel says whether it can, in',
+		link: 'Sites and Tunnels',
+		join: {
+			name: 'Tunnel for joining a swap',
+			chosen: (tunnel: string) => `Joins through ${tunnel}.`,
+			unchosen: 'Not chosen yet. You choose it on the swap screen when you join a swap.',
+			gone: 'The tunnel it used has been deleted. Choose another on the swap screen.',
+			unread: "Your tunnels couldn't be read. The swap screen shows the one you chose.",
+			open: 'Open',
+			openLabel: 'Open the swap screen'
+		}
 	},
 	/* The id a swap tells another Sift about this install, and its reset. */
 	deviceId: {
@@ -103,6 +116,13 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'swaps.tunnels',
 		section: 'swaps',
 		help: COPY.tunnels.help,
-		keywords: 'swap tunnel tunnels host join vpn route'
+		keywords: 'swap tunnel tunnels host join vpn route port forwarding p2p exchange another sift'
+	},
+	{
+		name: COPY.tunnels.join.name,
+		key: 'swaps.join_tunnel',
+		section: 'swaps',
+		help: COPY.tunnels.help,
+		keywords: 'swap join guest tunnel dial connect through vpn'
 	}
 ];

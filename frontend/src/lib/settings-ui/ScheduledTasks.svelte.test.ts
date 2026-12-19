@@ -148,7 +148,7 @@ it('draws quiet hours first, as one row saying the range', async () => {
 	// Above every task: the range is what every "During quiet hours" below is read against.
 	expect(quiet!.compareDocumentPosition(scan!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	expect(quiet?.textContent).toContain('Quiet hours are on now');
-	expect(quiet?.textContent).toContain('This device is being kept awake');
+	expect(quiet?.textContent).toContain('The computer running Sift is being kept awake');
 	// The two times are the row's page, not rows on the pane.
 	expect(host.querySelector('[id="tasks.quiet_from"]')).toBeNull();
 });
@@ -187,11 +187,15 @@ it('puts the three stages first and folds every other task under them', async ()
 		expect(fold?.querySelector(`[id="tasks.${id}.when"]`), id).not.toBeNull();
 	}
 	expect(fold?.open).toBe(false);
-	expect(fold?.querySelector('summary')?.textContent).toBe('Other tasks');
-	/* Under the stages, before Folder-specific import settings, which are not tasks. */
-	const folders = host.querySelector('[id="importing.folders"]')!;
+	expect(fold?.querySelector('summary')?.textContent).toBe('When other tasks run');
+	/* A folder's own settings are on Folders: here only the last row of Import tasks says how many,
+	   with a link, and the group itself is not drawn. */
+	const pointer = stages?.querySelector('[id="tasks.folder-settings"]');
+	expect(pointer?.querySelector('a')?.getAttribute('href')).toBe(
+		'/settings/library#importing.folders'
+	);
+	expect(host.querySelector('[id="importing.folders"]')).toBeNull();
 	expect(stages!.compareDocumentPosition(fold!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-	expect(fold!.compareDocumentPosition(folders) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	// The one fold, not a disclosure drawn by hand.
 	expect(fold?.classList.contains('fold')).toBe(true);
 });
@@ -366,13 +370,19 @@ it('opens Other tasks and rings the row for a link that arrives before the list 
 	expect(host.querySelectorAll('[id="tasks.faces.when"]')).toHaveLength(1);
 });
 
-it('says the quiet-hours times the way the range says them, never a second shape', async () => {
+it('says the start of quiet hours once, in the range, while they are not on', async () => {
 	const closed = tasks(task('scan'));
 	closed.quiet_hours = { ...closed.quiet_hours, open: false, opens_at: NOW + 7200 };
+	closed.awake_now = false;
 	await draw(closed, [{ name: SECTION, settings: QUIET }]);
 
 	const quiet = host.querySelector<HTMLElement>('[id="tasks.quiet-hours"]');
-	expect(quiet?.textContent).toContain('Quiet hours start at 11 PM.');
+	const said = quiet?.textContent ?? '';
+	expect(said).toContain('11 PM to 7 AM');
+	expect(said.split('11 PM').length - 1, 'the start said twice').toBe(1);
+	expect(said, 'a foot under the range while quiet hours are off').not.toMatch(
+		/Quiet hours (start|are on)/
+	);
 });
 
 it('says when open quiet hours end in the same shape as the range', async () => {

@@ -172,7 +172,7 @@ test('nothing travels for somebody who asked Sift to follow a machine wanting le
 	await page.getByRole('link', { name: 'Settings', exact: true }).click();
 
 	/* The panel first, or "nothing travelling" is read off an empty page. */
-	await expect(page.locator('.panel')).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 	const moving = await travelling(page);
 
 	expect(moving, 'something is still travelling').toBe(false);

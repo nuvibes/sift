@@ -6,7 +6,16 @@
 	 * was undone; its press opens the receipt under it, the same card History opens, with its Undo.
 	 */
 	import { onMount } from 'svelte';
-	import { Button, DataRow, DataRows, Empty, Pager, Problem } from '$lib/components/common';
+	import {
+		Button,
+		DataRow,
+		DataRows,
+		Empty,
+		Fold,
+		Pager,
+		Problem,
+		Tooltip
+	} from '$lib/components/common';
 	import type { Column } from '$lib/components/common/DataRows.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { headlineWords, deviceWords } from '$lib/components/swap/receipt';
@@ -23,8 +32,13 @@
 
 	/** How many past swaps one page holds. */
 	const PAGE = 25;
+	/** How many of the newest are shown before the list is opened in full. */
+	const NEWEST = 5;
 
 	let swaps = $state<PastSwap[] | null>(null);
+	/* Opened in full by the fold under the newest: a press, never remembered. */
+	let all = $state(false);
+	const shown = $derived(all ? (swaps ?? []) : (swaps ?? []).slice(0, NEWEST));
 	let total = $state(0);
 	let offset = $state(0);
 	let problem = $state<string | null>(null);
@@ -69,6 +83,11 @@
 		{ id: 'how', width: '14rem' }
 	];
 	const PHONE_COLUMNS: Column[] = [{ id: 'who', width: 'minmax(0, 1fr)' }];
+
+	/* The device by the name given it here, else its id; the id in full is the name's tooltip. */
+	function nameOf(one: PastSwap): string {
+		return one.device_name ?? one.device ?? deviceWords(one);
+	}
 </script>
 
 <SettingGroup id="swaps.past" heading={COPY.heading} help={COPY.help}>
@@ -79,7 +98,7 @@
 		<Empty icon="swap_horiz" scope="block">{COPY.none}</Empty>
 	{:else}
 		<DataRows
-			items={swaps}
+			items={shown}
 			key={(one: PastSwap) => one.session_id}
 			label={COPY.heading}
 			columns={phoneWidth.yes ? PHONE_COLUMNS : COLUMNS}
@@ -90,7 +109,7 @@
 				{#snippet when()}<span class="figure">{exactly(one.started_at)}</span>{/snippet}
 				{#snippet who()}
 					<span class="who">
-						<span class="name">{deviceWords(one)}</span>
+						<Tooltip label={deviceWords(one)}><span class="name">{nameOf(one)}</span></Tooltip>
 						<span class="context">{wayOf(one)}</span>
 						{#if phoneWidth.yes}
 							<span class="context">{exactly(one.started_at)}, {moved(one)}</span>
@@ -127,20 +146,24 @@
 				</DataRow>
 			{/snippet}
 		</DataRows>
-		{#if total > PAGE}
-			<Pager
-				{offset}
-				shown={swaps.length}
-				{total}
-				noun={COPY.noun}
-				one={COPY.one}
-				perPage={PAGE}
-				onfirst={() => void turnTo(0)}
-				onprevious={() => void turnTo(offset - PAGE)}
-				onnext={() => void turnTo(offset + PAGE)}
-				onlast={() => void turnTo(Math.floor((total - 1) / PAGE) * PAGE)}
-				onjump={(position) => void turnTo(Math.floor((position - 1) / PAGE) * PAGE)}
-			/>
+		{#if total > NEWEST}
+			<Fold summary={COPY.all(total)} ontoggle={(open: boolean) => (all = open)}>
+				{#if total > PAGE}
+					<Pager
+						{offset}
+						shown={swaps.length}
+						{total}
+						noun={COPY.noun}
+						one={COPY.one}
+						perPage={PAGE}
+						onfirst={() => void turnTo(0)}
+						onprevious={() => void turnTo(offset - PAGE)}
+						onnext={() => void turnTo(offset + PAGE)}
+						onlast={() => void turnTo(Math.floor((total - 1) / PAGE) * PAGE)}
+						onjump={(position) => void turnTo(Math.floor((position - 1) / PAGE) * PAGE)}
+					/>
+				{/if}
+			</Fold>
 		{/if}
 	{/if}
 </SettingGroup>

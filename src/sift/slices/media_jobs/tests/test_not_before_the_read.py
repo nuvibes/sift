@@ -191,7 +191,8 @@ async def test_once_every_folder_is_counted_the_files_left_include_the_unread_on
     generate = families["generate"]
     assert generate.time_unknown is None
     assert generate.quick_seconds is not None and generate.quick_seconds >= 77129
-    assert (generate.done, generate.total) == (0, 23167 + 77129 + 23167 + 7713)
+    # The row itself counts files once: the parts are made for the same files.
+    assert (generate.done, generate.total) == (0, 23167 + 77129)
 
 
 async def test_a_product_switched_off_is_given_no_unread_files() -> None:
@@ -320,6 +321,14 @@ def test_a_share_is_named_only_when_its_readers_waited_most_of_the_last_minute()
     stale.busiest(_readings(nas=0.0), 0.0)
     assert stale.busiest(_readings(nas=500.0), 10 * PACE_WINDOW_SECONDS) is None
     assert stale.busiest(_readings(nas=500.0), 11 * PACE_WINDOW_SECONDS) is None, "begun again"
+
+    # Read every half minute, the minute slides: a long wait that has aged out no longer counts.
+    sliding = ShareWaits()
+    half = PACE_WINDOW_SECONDS / 2
+    sliding.busiest(_readings(nas=0.0), 0.0)
+    sliding.busiest(_readings(nas=30.0), half)
+    assert sliding.busiest(_readings(nas=60.0), 2 * half) == "nas"
+    assert sliding.busiest(_readings(nas=45.0), 3 * half) is None, "fifteen seconds of the last"
 
 
 async def test_a_pass_says_how_many_of_its_tasks_run_now() -> None:

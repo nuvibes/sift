@@ -17,7 +17,7 @@ A folder can be on the computer running Sift, on another drive, or on a network 
 2. In the Sift app, choose the folder in the Windows folder window. In a browser, click through the list to the folder you want, then click **Add folder**.
 3. Sift imports the folder's files, and new ones as they appear in it.
 
-In a browser, the list starts at **Folders Sift already has**. Click **Browse this device** to see the drives of the computer running Sift, and **Back to the folders Sift has** to return.
+In a browser, the list starts at **Folders Sift already has**. Click **Browse the computer running Sift** to see its drives, and **Back to the folders Sift has** to return.
 
 > **Note:** A folder Sift can't write in still works. You see everything in it, and Sift can't delete or move anything there.
 

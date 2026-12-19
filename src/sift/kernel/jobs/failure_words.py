@@ -91,8 +91,8 @@ KINDS: tuple[FailureKind, ...] = (
     _kind(
         "untrusted-date",
         r"a secure connection to \S+ couldn't be made, because its certificate isn't valid at",
-        "A secure connection couldn't be made, because the certificate isn't valid at this "
-        "device's date and time. Check the device's clock.",
+        "A secure connection couldn't be made, because the certificate isn't valid at the date "
+        "and time on the computer running Sift. Check its clock.",
     ),
     _kind(
         "untrusted",

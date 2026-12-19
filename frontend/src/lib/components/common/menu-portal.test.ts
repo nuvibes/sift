@@ -30,7 +30,7 @@ describe('the doors', () => {
 		// Both halves together, or the flyouts go back to the document.
 		const menuButton = source('MenuButton.svelte');
 		expect(menuButton).toContain('<DropdownMenu.Portal to={portalTo ?? undefined}>');
-		expect(menuButton).toContain('ownsTheMenu({ where: () => portalTo })');
+		expect(menuButton).toContain('ownsTheMenu({ where: () => portalTo,');
 	});
 
 	it('is handed down by the door that composes another', () => {

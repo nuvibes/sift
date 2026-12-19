@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* Settings > Music: which song a file uses. Two halves of one feature behind one door. */
 	import MusicLookupSection from './MusicLookup.svelte';
-	import { COPY as POINTER } from './SwitchPointer.svelte';
+	import { COPY as POINTER } from './FeatureSwitch.svelte';
 	import { LOOKUP_KEY } from './music-lookup.svelte';
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
 	import { MoreAbout, SettingLink } from '$lib/components/common';

@@ -65,7 +65,7 @@ A saved filter can name a tag, person, Site, collection, Photo Set, song or fold
 **Sort by** offers **Name A-Z**, **Name Z-A**, **Longest**, **Shortest**, **Largest file**, **Smallest file**, **Recently viewed**, **Most viewed** and **Highest O count**. These need a word:
 
 - **Closest match**: the files that best match your search words first. It's offered while you search.
-- **Similarity**: the files closest to a Smart Search or to one file first. It's available after a Smart Search or **Similar to this** on a file.
+- **Similarity**: the files closest to a Smart Search or to one file first. It's available after a Smart Search or **Show similar** on a file.
 - **Newest first** and **Oldest first**: by when a file was imported into your library.
 - **Recently edited**: the files whose name, fields, cover, tags or stars changed most recently first.
 - **Favorites first**: the files in your Favorites first, newest first among them, then the rest.
@@ -78,7 +78,7 @@ Sift keeps the order you choose for every wall of files. On [Favorites](/favorit
 
 Click the folder beside the **Browse** heading to see your library as folders instead of tiles. Inside a folder, the wall shows its files, with the folders inside it above them. Click **Back to tiles** to return.
 
-Three buttons beside the folders show them as a list, in columns or as tiles. An admin also sees **New folder**.
+Three buttons beside the folders show them as a list, in columns or as tiles. An admin also sees **Create folder**.
 
 Right-click a folder for its menu. Most rows match a file's menu (see [A file's menu](/library/browse/#a-files-menu)) and act on every file under the folder. These are the folder's own:
 
@@ -94,7 +94,7 @@ A folder you added in [Settings > Folders](/settings/library) has no Move to, Re
 
 Right-click a tile, or click the three dots on the file page, to open a file's menu. Some rows appear only on one file, and some only for an admin. The ones that need more than their name:
 
-- **Similar to this**: shows the files that look most like this one, closest first.
+- **Show similar**: shows the files that look most like this one, closest first.
 - **Pin**: keeps the file at the top of the wall it's pinned on.
 - **Copy link**: copies the file's address in Sift.
 - **Open in Explorer**: opens the file's folder in Windows Explorer with the file selected. It's only in the Sift app, for an admin. When the app shows a library on another computer, it works only on a network share you can reach.

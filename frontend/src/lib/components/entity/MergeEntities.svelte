@@ -38,9 +38,9 @@
 
 	/** The keeper when it is somebody else, in each kind's own word. */
 	const ANOTHER: Record<MergeableKind, { into: string; pick: string }> = {
-		person: { into: 'somebody', pick: 'Pick somebody else' },
-		site: { into: 'another Site', pick: 'Pick another Site' },
-		song: { into: 'another song', pick: 'Pick another song' }
+		person: { into: 'another person', pick: 'Choose another person' },
+		site: { into: 'another Site', pick: 'Choose another Site' },
+		song: { into: 'another song', pick: 'Choose another song' }
 	};
 
 	/** A song as a row of this sheet: its name, its picture where one was chosen, its files. */

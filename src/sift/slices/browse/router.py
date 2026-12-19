@@ -56,6 +56,7 @@ from sift.kernel.content import (
 )
 from sift.kernel.content.identity import MUSIC_SHARED, music_provenance
 from sift.kernel.content.user_state import resume_minimum_ms, resume_point
+from sift.kernel.covers import history_covered
 from sift.kernel.db import Database
 from sift.kernel.ingress import media_name
 from sift.kernel.jobs.failure_words import why_left_out
@@ -67,7 +68,7 @@ from sift.kernel.reach import refuse_one, require_reachable
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.serving import keeps, serve_file
-from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint, history_event
+from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint
 from sift.kernel.wiring import FILTER_ENGINE, SETTINGS_HUB, part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -491,8 +492,7 @@ async def random_asset(
 ) -> AssetSummary:
     """Something else to look at, chosen at random out of the set the address describes.
 
-    **The query in the address narrows the draw, exactly as it narrows a page.**
-    """
+    **The query in the address narrows the draw, exactly as it narrows a page.**"""
     # `constrain` rather than `narrow`: the words are answered by the index, not by a model.
     asset_filter = await _wall_filter(request, engine, viewer, username)
     view = await service.something_else(viewer, avoiding=avoiding, asset_filter=asset_filter)
@@ -794,7 +794,7 @@ async def get_history(
         database, access, viewer, resolved, limit=MAX_LIMIT, final_queues=final, bench=workbench
     )
     page = await unshown_said(database, access, viewer, every[-limit:])
-    return FileHistoryPage(items=[history_event(event) for event in page], total=len(every))
+    return FileHistoryPage(items=await history_covered(access, viewer, page), total=len(every))
 
 
 @router.get("/assets/{asset_id}/thumb")

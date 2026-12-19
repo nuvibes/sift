@@ -7,6 +7,7 @@ full run, so its first import runs on what was measured; Skip lets it go on the 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Sequence
@@ -34,7 +35,7 @@ from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Preview, Recorded, Worded
 from sift.slices.performance import selftest
 from sift.slices.performance.runner import SelfTestRunner
-from sift.slices.performance.selftest import StorageCurve, StorageToMeasure
+from sift.slices.performance.selftest import StorageToMeasure
 
 log = get_logger(__name__)
 
@@ -42,30 +43,25 @@ log = get_logger(__name__)
 BENCHMARK: Final = "performance_benchmark"
 
 #: What the queue calls it on Activity: the Performance screen's own heading for a run.
-BENCHMARK_NAME: Final = "Benchmarking this device"
+BENCHMARK_NAME: Final = "Benchmarking the computer running Sift"
 
 #: The name its receipts are taken back under (`kernel.workbench.Reverser`).
 RECEIPTS: Final = "benchmark"
 
 # --- the words: the job's note on Activity and every admin window's toasts read them from here ----
 
-#: What a whole run does, and what a run of the storage a new folder is on does.
-WHOLE: Final = "Benchmarking this device so Sift can make the best use of it."
-ONE_STORAGE: Final = (
-    "Measuring the storage your new folder is on to find the fastest way to read it."
-)
+#: What a whole run does.
+WHOLE: Final = "Benchmarking the computer running Sift so Sift can make the best use of it."
 
-#: Until a run of its kind here: a full run never past `budget.WHOLE_SECONDS`; one storage, 1 to
-#: 28 s.
+#: Until a run here: a full run never past `budget.WHOLE_SECONDS`.
 RUNNING: Final = f"{WHOLE} It takes up to 10 minutes."
-MEASURING_STORAGE: Final = f"{ONE_STORAGE} Under a minute."
 
 #: The payload key of a quick first part an earlier version queued: run as a full run now.
 FIRST_PART: Final = "first_part"
 
 #: A first folder's run: the full benchmark, before any of its files is imported.
 FIRST: Final = (
-    "Benchmarking this device and the storage your new folder is on, so Sift imports its files "
+    "Benchmarking the computer running Sift and the storage your new folder is on, so Sift imports its files "
     "on the best settings for it."
 )
 MEASURING_FIRST: Final = f"{FIRST} It takes up to 10 minutes."
@@ -87,11 +83,9 @@ LOOK_SECONDS: Final = 5.0
 
 FOLDER_ADDED: Final = "Sift stopped the full benchmark to import the files in your new folder."
 ASKED_FOR: Final = "Sift stopped the full benchmark so the task you asked for can run."
-IN_USE: Final = "Sift stopped the full benchmark because this device is in use."
+IN_USE: Final = "Sift stopped the full benchmark because the computer running Sift is in use."
 PLAYING: Final = "Sift stopped the full benchmark because a video is playing in Sift."
-AGAIN: Final = (
-    "It runs again by itself once Sift has nothing else to do and nobody's using this device."
-)
+AGAIN: Final = "It runs again by itself once Sift has nothing else to do and nobody's using the computer running Sift."
 
 #: The payload key of a run of only the storage its folder (`root_id`) is on, and its kind.
 STORAGE: Final = "storage"
@@ -104,13 +98,24 @@ PRESSED: Final = "pressed"
 DRAIN_SECONDS: Final = 20.0
 
 #: While it waits or runs, of the folder whose add queued it: none of it is read until it settles.
-HELD: Final = "Your folder is added, and its files appear once this device has been benchmarked."
+HELD: Final = "Your folder is added, and its files appear once the computer running Sift has been benchmarked."
 
 #: Finished, and every value it would choose was already chosen.
-AGREED: Final = "The benchmark found your settings already suit this device."
+AGREED: Final = "The benchmark found your settings already suit the computer running Sift."
 
-#: A run of one storage that measured it and had nothing to suggest, as on a local disk.
-STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and kept what it found."
+#: The payload key of a run of one storage named by its `storage_id`, not by a folder
+#: (`storage_watch`).
+ON: Final = "on"
+
+#: What a run of the storage a new folder is on does, and how long it takes: the drain's wait, the
+#: walk, and readings that give up after `selftest.GIVE_UP_SECONDS` of anything else reading it.
+ONE_STORAGE: Final = (
+    "Measuring the storage your new folder is on to find the fastest way to read it."
+)
+MEASURING_STORAGE: Final = f"{ONE_STORAGE} It takes about a minute."
+
+#: A run of one storage that found no library folder on it any more.
+GONE: Final = "No library folder is on that storage any more, so there was nothing to measure."
 
 #: The short run after a press that downloads models: the passes it measures.
 TUNE: Final = "tune"
@@ -119,24 +124,21 @@ TUNED_NEW: Final = "Sift measured the new models on the GPU."
 
 #: Finished where the readings could not tell what suits this device: nothing is moved.
 UNSURE: Final = (
-    "Sift couldn't tell for sure what suits this device, so it kept your settings. It measures "
-    "again by itself when this device is quiet."
+    "Sift couldn't tell for sure what suits the computer running Sift, so it kept your "
+    "settings. It measures again by itself when the computer is quiet."
 )
 
 #: Finished on a device measured before it was claimed, by a pressed run.
-ALREADY: Final = "This device was benchmarked already, so there was nothing to run."
+ALREADY: Final = "The computer running Sift was benchmarked already, so there was nothing to run."
 
 #: Why a run found nothing to go on: no level finished in time.
-TOO_BUSY: Final = "this device was too busy to measure"
+TOO_BUSY: Final = "the computer running Sift was too busy to measure"
 
 #: Why a run that raised did not finish.
 WENT_WRONG: Final = "something went wrong while it ran"
 
 #: Why a run taken off the queue before it ended did not finish.
 STOPPED: Final = "it was stopped"
-
-#: Why a run of one storage found nothing to measure.
-GONE: Final = "no library folder is on that storage any more"
 
 #: The end of a run that suggests.
 SUGGESTED: Final = "The benchmark finished. What it suggests is on Settings > Performance."
@@ -149,11 +151,18 @@ def length_said(seconds: float) -> str:
     return "about a minute" if minutes == 1 else f"about {minutes} minutes"
 
 
-def running_said(*, storage: bool, last: float | None) -> str:
-    """The note while a run waits and runs, with how long the last run of its kind here took."""
+def running_said(*, last: float | None) -> str:
+    """The note while a run waits and runs, with how long the last whole run here took."""
     if last is None:
-        return MEASURING_STORAGE if storage else RUNNING
-    return f"{ONE_STORAGE if storage else WHOLE} The last one here took {length_said(last)}."
+        return RUNNING
+    return f"{WHOLE} The last one here took {length_said(last)}."
+
+
+def storage_said(*, last: float | None) -> str:
+    """The note while a run of one storage waits and runs, with how long the last one took."""
+    if last is None:
+        return MEASURING_STORAGE
+    return f"{ONE_STORAGE} The last one here took {length_said(last)}."
 
 
 def set_sentence(count: int) -> str:
@@ -164,7 +173,7 @@ def set_sentence(count: int) -> str:
 def failed_sentence(why: str) -> str:
     """The end of a run that could not finish, with why, and where it can be run by hand."""
     return (
-        f"Sift couldn't benchmark this device because {why}. "
+        f"Sift couldn't run the benchmark because {why}. "
         "You can run it from Settings > Performance."
     )
 
@@ -182,7 +191,7 @@ def receipt_title(changes: Sequence[selftest.Recommendation]) -> str:
         for one in changes
     ]
     listed = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
-    return f"Sift set {listed} from the benchmark of this device"
+    return f"Sift set {listed} from the benchmark"
 
 
 RECEIPT_DETAIL: Final = (
@@ -196,8 +205,8 @@ QUIET_RECEIPT_DETAIL: Final = (
 )
 
 STORAGE_RECEIPT_DETAIL: Final = (
-    "Sift measured the storage a new library folder is on by itself when the folder was added. "
-    "Undo puts back the value the setting had before, where nobody has changed it since."
+    "Sift measured the storage a new library folder is on, with its other work paused. Undo "
+    "puts back the value the setting had before, where nobody has changed it since."
 )
 
 
@@ -258,7 +267,8 @@ WHEN_QUIET: Part[WhenQuiet] = Part("when_quiet")
 
 
 class FirstFolder:
-    """A folder added: the first part on a device never measured, or a run of its new storage."""
+    """A folder added: the whole run on a device never measured, before its first folder's files;
+    on one measured before, a run of only the storage it is on where that has no number yet."""
 
     def __init__(
         self,
@@ -292,11 +302,12 @@ class FirstFolder:
             if await self._roots() != 1:
                 return False
         else:
+            # A device measured before: only a storage with no number yet is measured, by itself.
             where = await self._storage(root_id)
             if where is None or where.storage in rates.storages:
                 return False
             payload[STORAGE] = True
-            said = running_said(storage=True, last=await self._runner.lasted(STORAGE))
+            said = storage_said(last=await self._runner.lasted(STORAGE))
         job_id = await self._queue.enqueue(
             BENCHMARK, payload, requested_by=requested_by, max_attempts=1
         )
@@ -330,6 +341,7 @@ class WhenQuiet:
         kinds: Callable[[], Iterable[str]],
         since_input: Callable[[], float | None] = attention.seconds_since_input,
         since_played: Callable[[], float | None] = lambda: None,
+        storages: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._runner = runner
         self._queue = queue
@@ -337,6 +349,9 @@ class WhenQuiet:
         self._kinds = kinds
         self._since_input = since_input
         self._since_played = since_played
+        #: The look for a storage with no number yet (`storage_watch.StorageWatch.look`), on the
+        #: same clock.
+        self._storages = storages
         self._heard: set[str] = {BENCHMARK}
         self._gave_way: set[str] = set()
         self._asking = asyncio.Lock()
@@ -356,6 +371,8 @@ class WhenQuiet:
             try:
                 self.listen()
                 await self.look()
+                if self._storages is not None:
+                    await self._storages()
             except Exception:
                 log.exception("performance.benchmark.look_failed")
             with suppress(TimeoutError):
@@ -398,7 +415,7 @@ class WhenQuiet:
             if any((await self._queue.due_by_type()).values()):
                 return
             job_id = await self._queue.enqueue(BENCHMARK, {QUIET: True}, max_attempts=1)
-            said = running_said(storage=False, last=await self._runner.lasted(WHOLE_RUN))
+            said = running_said(last=await self._runner.lasted(WHOLE_RUN))
             self._first.now(AutomaticRun(job_id=job_id, state="waiting", said=said, holds=False))
             log.info("performance.benchmark.asked_when_quiet", job_id=job_id)
 
@@ -554,6 +571,18 @@ class _SavesAsSift(Protocol):
     ) -> str | None: ...
 
 
+class _MeasuresOne(Protocol):
+    async def run_one(
+        self,
+        context: JobContext,
+        storage: str,
+        *,
+        saves: _SavesAsSift,
+        current: Callable[[], Awaitable[dict[str, int]]],
+        notify: Callable[[set[str]], Awaitable[None]],
+    ) -> None: ...
+
+
 async def run_benchmark(
     context: JobContext,
     *,
@@ -563,9 +592,11 @@ async def run_benchmark(
     current: Callable[[], Awaitable[dict[str, int]]],
     notify: Callable[[set[str]], Awaitable[None]],
     storage_of: Callable[[str], Awaitable[StorageToMeasure | None]],
+    storages: _MeasuresOne | None = None,
 ) -> None:
     """Measure with the queue drained, then, for a run Sift started, set what was found through the
-    one door and say so. A pressed run only suggests."""
+    one door and say so. A pressed run only suggests. A run of one storage is `storages`' to run
+    (`storage_watch.StorageWatch.run_one`), which tries again where it could not measure."""
     job_id = context.job.id
     if context.payload.get(TUNE):
         await context.set_note(TUNING_NEW)
@@ -577,28 +608,29 @@ async def run_benchmark(
     if context.payload.get(PRESSED):
         await _suggest_only(context, runner)
         return
-    quiet = bool(context.payload.get(QUIET))
-    storage: str | None = None
     if context.payload.get(STORAGE):
-        where = await storage_of(str(context.payload.get("root_id")))
-        if where is None:
-            _fail(first, job_id, GONE)
-        storage = where.storage
+        storage = await _storage_named(context, runner, storage_of)
+        if storage is None or storages is None:
+            first.now(AutomaticRun(job_id=job_id, state="already", said=GONE, holds=False))
+            await context.set_note(GONE)
+            return
+        await storages.run_one(context, storage, saves=saves, current=current, notify=notify)
+        return
+    quiet = bool(context.payload.get(QUIET))
     done = not await runner.whole_to_come() if quiet else await runner.measured()
-    if storage is None and done and not runner.state.running:
+    if done and not runner.state.running:
         first.now(AutomaticRun(job_id=job_id, state="already", said=ALREADY, holds=not quiet))
         await context.set_note(ALREADY)
         return
-    kind = STORAGE if storage else WHOLE_RUN
-    note = await _begin(context, runner, first, kind, quiet)
+    note = await _begin(context, runner, first, quiet)
     left = await runner.first_values() if quiet else {}
     try:
-        drained, curve = await _measure(context, runner, storage, note, kind)
+        drained = await _measure(context, runner, note)
     except Exception:
         log.exception("performance.benchmark.raised", job_id=job_id)
         _fail(first, job_id, WENT_WRONG)
     await context.raise_if_canceled()
-    found = _found(first, job_id, runner, storage, curve, await current())
+    found = _found(first, job_id, runner, await current())
     # A full run after a short kept result moves only what that result left as it was; the rest
     # stays a suggestion.
     changes = [
@@ -610,14 +642,11 @@ async def run_benchmark(
     ]
     if not changes:
         measured = runner.state.measurement
-        kept = UNSURE if measured is not None and not measured.sure else AGREED
-        ended = kept if storage is None else STORAGE_KEPT
+        ended = UNSURE if measured is not None and not measured.sure else AGREED
         first.now(AutomaticRun(job_id=job_id, state="agreed", said=ended, holds=not quiet))
         await context.set_note(" ".join([ended, *drained.said()]))
         return
-    await _set(
-        context, first, saves, notify, changes, storage=storage, quiet=quiet, drained=drained
-    )
+    await _set(context, first, saves, notify, changes, quiet=quiet, drained=drained)
 
 
 async def _set(
@@ -627,19 +656,17 @@ async def _set(
     notify: Callable[[set[str]], Awaitable[None]],
     changes: Sequence[selftest.Recommendation],
     *,
-    storage: str | None,
     quiet: bool,
     drained: Drain,
 ) -> None:
     """Set what was found through the one door, and say so on Activity and to the toasts."""
     job_id = context.job.id
-    detail = QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL
     receipt = await saves.apply_as_sift(
         {one.key: one.suggested for one in changes},
         via=VIA_BENCHMARK,
         queue=RECEIPTS,
         title=receipt_title(changes),
-        detail=STORAGE_RECEIPT_DETAIL if storage else detail,
+        detail=QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL,
     )
     await notify({one.key for one in changes})
     said = set_sentence(len(changes))
@@ -662,13 +689,13 @@ async def _set(
 
 
 async def _begin(
-    context: JobContext, runner: SelfTestRunner, first: FirstBenchmark, kind: str, quiet: bool
+    context: JobContext, runner: SelfTestRunner, first: FirstBenchmark, quiet: bool
 ) -> str:
     """Say the run has begun, on Activity and to the toasts; the note it measures under."""
-    if kind == WHOLE_RUN and not quiet and context.payload.get("root_id"):
+    if not quiet and context.payload.get("root_id"):
         said = MEASURING_FIRST
     else:
-        said = running_said(storage=kind == STORAGE, last=await runner.lasted(kind))
+        said = running_said(last=await runner.lasted(WHOLE_RUN))
     first.now(AutomaticRun(job_id=context.job.id, state="running", said=said, holds=not quiet))
     note = said if quiet else f"{said} {HELD}"
     await context.set_note(note)
@@ -676,9 +703,9 @@ async def _begin(
 
 
 async def _suggest_only(context: JobContext, runner: SelfTestRunner) -> None:
-    said = running_said(storage=False, last=await runner.lasted(WHOLE_RUN))
+    said = running_said(last=await runner.lasted(WHOLE_RUN))
     await context.set_note(said)
-    drained, _ = await _measure(context, runner, None, said, WHOLE_RUN)
+    drained = await _measure(context, runner, said)
     measurement = runner.state.measurement
     if measurement is None or measurement.failed is not None:
         why = WENT_WRONG if measurement is None else measurement.failed
@@ -691,53 +718,35 @@ def _found(
     first: FirstBenchmark,
     job_id: str,
     runner: SelfTestRunner,
-    storage: str | None,
-    curve: StorageCurve | None,
     current: dict[str, int],
 ) -> list[selftest.Recommendation]:
     """What a finished automatic run recommends, failing the run where it found nothing."""
     measurement = runner.state.measurement
     if measurement is None:
         _fail(first, job_id, WENT_WRONG)
-    if storage is None:
-        if measurement.failed is not None:
-            _fail(first, job_id, measurement.failed)
-        found = runner.recommend(measurement, current=current)
-    else:
-        if curve is None:
-            _fail(first, job_id, GONE)
-        if curve.failed is not None:
-            _fail(first, job_id, curve.failed)
-        if curve.best is None:
-            _fail(first, job_id, TOO_BUSY)
-        share = selftest.recommend_share_reads(measurement.storages, current=current)
-        return [] if share is None else [share]
+    if measurement.failed is not None:
+        _fail(first, job_id, measurement.failed)
+    found = runner.recommend(measurement, current=current)
     if not found and (measurement.why is None or measurement.sure):
         _fail(first, job_id, TOO_BUSY)
     return found
 
 
-async def _measure(
-    context: JobContext, runner: SelfTestRunner, storage: str | None, note: str, kind: str
-) -> tuple[Drain, StorageCurve | None]:
-    """The run, its first part or one storage and its curve, with everything else paused."""
+async def _measure(context: JobContext, runner: SelfTestRunner, note: str) -> Drain:
+    """The whole run, with everything else paused."""
     began = time.monotonic()
     drained = await drain(context)
     if drained.paused:
         await context.set_note(f"{note} {drained.holding()}")
-    curve = None
     try:
-        if storage is None:
-            await runner.run(since=began)
-        else:
-            curve = await runner.measure_storage(storage)
+        await runner.run(since=began)
     finally:
         await undrain(context.queue, drained)
     runner.notes.extend(drained.said())
     measured = runner.state.measurement
-    if (curve.failed is None) if curve is not None else (measured and not measured.failed):
-        await runner.keep_length(kind, time.monotonic() - began)
-    return drained, curve
+    if measured and not measured.failed:
+        await runner.keep_length(WHOLE_RUN, time.monotonic() - began)
+    return drained
 
 
 def _fail(first: FirstBenchmark, job_id: str, why: str) -> NoReturn:
@@ -746,6 +755,26 @@ def _fail(first: FirstBenchmark, job_id: str, why: str) -> NoReturn:
     first.now(AutomaticRun(job_id=job_id, state="failed", said=said))
     log.info("performance.benchmark.failed", job_id=job_id, why=why)
     raise JobFailedPermanently(said)
+
+
+def storage_id(storage: str) -> str:
+    """A storage named in a payload (`ON`), which carries ids, never a path."""
+    return hashlib.sha256(storage.encode()).hexdigest()[:16]
+
+
+async def _storage_named(
+    context: JobContext,
+    runner: SelfTestRunner,
+    storage_of: Callable[[str], Awaitable[StorageToMeasure | None]],
+) -> str | None:
+    """The storage a run of one storage measures: named (`storage_id`), or the one its folder is
+    on. None where no library folder is on it any more."""
+    named = context.payload.get(ON)
+    if named:
+        on = await runner.storages()
+        return next((one.storage for one in on if storage_id(one.storage) == named), None)
+    where = await storage_of(str(context.payload.get("root_id")))
+    return None if where is None else where.storage
 
 
 class ThenScan:
@@ -842,7 +871,7 @@ class BenchmarkReceipts:
             return None
         listed = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
         return Worded(
-            said=(DOER, f" set {listed} from the benchmark of this device"),
+            said=(DOER, f" set {listed} from the benchmark"),
             more=(recorded.detail,) if recorded.detail else (),
         )
 

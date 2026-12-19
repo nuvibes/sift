@@ -491,9 +491,9 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		{#if identify && session.isAdmin}
 			{@const pass = identify}
 			<Tooltip label={pass.help} placement="top">
-				<Button tone="ghost" size="small" onclick={() => void runNow([id], pass.key)}
-					>{pass.label}</Button
-				>
+				<Button tone="ghost" size="small" onclick={() => void runNow([id], pass.key)}>
+					{pass.label}
+				</Button>
 			</Tooltip>
 		{/if}
 	</section>
@@ -522,7 +522,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	<PickDialog
 		bind:open={naming}
 		title="Who is this?"
-		subject="Naming a face files this file under them and takes the face out of the pile waiting to be identified."
+		subject="Naming a face files this file under them and takes the face out of the group waiting to be identified."
 		choices={personChoices}
 		onsearch={searchPeople}
 		placeholder="Who"

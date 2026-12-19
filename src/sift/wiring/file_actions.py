@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from functools import partial
 
 from fastapi import FastAPI
 
@@ -11,11 +12,14 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import DuplicateReads
+from sift.kernel.content.transfers import FolderChange
+from sift.kernel.db import Connection
 from sift.kernel.jobs import JobQueue
 from sift.kernel.wiring import provide
 from sift.slices import (
     dedup,
     delete,
+    importing,
     library_roots,
     loops,
     media_edit,
@@ -100,7 +104,14 @@ def build_file_actions(
     )
 
     # The one thing in Sift that renames or moves a file somebody else put there.
-    organizer = organize.Organizer(store.database, store.content, store.library, store.access)
+    # A moved archive takes what the scanner remembers of it along.
+    organizer = organize.Organizer(
+        store.database,
+        store.content,
+        store.library,
+        store.access,
+        carried=wiring.part_of_app(app, library_roots.SERVICE).archive_moved,
+    )
     provide(app, organize.ORGANIZER, organizer)
     organize.register_handlers(
         organizer=organizer,
@@ -108,6 +119,33 @@ def build_file_actions(
         recorder=recorder,
         access=store.access,
         touched=wiring.part_of_app(app, wiring.REINDEXER).touched_many,
+    )
+    # Moves to another disk and folders' rules, on the queue; what counts as finished is handed
+    # in once the products are built (`lifespan`).
+    mover = organize.Mover(
+        organizer,
+        organize.RuleStore(store.database, store.library),
+        store.content,
+        store.library,
+        queue,
+        store.access,
+        store.database,
+        touched=wiring.part_of_app(app, wiring.REINDEXER).touched_many,
+    )
+    provide(app, organize.MOVER, mover)
+    organize.register_mover(mover)
+    # A folder becoming a library folder of its own elsewhere, run by the same task.
+    mover.changer = organize.FolderChanger(
+        store.database,
+        organizer,
+        store.content,
+        store.library,
+        queue,
+        mover.rules,
+        settings,
+        inherit=(_import_answers,),
+        scanning=partial(_scanning, app),
+        arrived=partial(_folder_arrived, app, queue),
     )
 
     # Duplicate-finding, handed the deleter so it can remove a copy no other way.
@@ -122,6 +160,25 @@ def build_file_actions(
     dedup.register_handlers(service=duplicates)
 
     _build_media_edit(app, settings, store, queue, hub, organizer, duplicates)
+
+
+async def _import_answers(connection: Connection, change: FolderChange) -> None:
+    """A folder made a library folder of its own answers the import questions as before."""
+    await importing.copy_answers(connection, change.from_root_id, change.to_root_id)
+
+
+async def _scanning(app: FastAPI, root_id: str) -> bool:
+    relocations = wiring.part_of_app(app, library_roots.SERVICE).relocations
+    return await relocations.scans_running({root_id})
+
+
+async def _folder_arrived(app: FastAPI, queue: JobQueue, root_id: str, finished: bool) -> None:
+    """The watcher follows a new library folder; once every file is there, a scan reads it."""
+    watcher = wiring.part_of_app_or_none(app, library_roots.WATCHER)
+    if watcher is not None:
+        await watcher.refresh()
+    if finished:
+        await library_roots.queue_scan(queue, {"root_id": root_id}, requested_by=None)
 
 
 class _RemovalSeam:

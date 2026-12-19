@@ -2,12 +2,9 @@
 	import type { Searchable } from '$lib/settings-ui/search';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 
-	/** The words this row writes itself. The switch's own name is its registered label. */
+	/** The words this row writes itself. The switch's own name and help are its registered ones. */
 	export const COPY = {
-		help: "Turned on and off on Identify's page under Import tasks, with the other recognition switches.",
-		on: 'On',
-		off: 'Off',
-		go: 'Change in Identify settings'
+		off: 'Off'
 	} as const;
 
 	/** Rows drawn only while on, by key, under a setting's label or the search entry's name. */
@@ -27,21 +24,23 @@
 </script>
 
 <script lang="ts">
-	/* Where a recognition feature's switch is, on the feature's own pane. */
-	import { SettingLink } from '$lib/components/common';
-	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	/* A recognition feature's switch, first on the feature's own pane. The same setting is drawn on
+	 * Identify's page too (`RecognitionSection`): one stored value, read again wherever it changes. */
 	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
+	import SettingRow from './SettingRow.svelte';
 
 	interface Props {
-		/** The switch's registered declaration: its key and its name. */
+		/** The switch's registered declaration: its key, name and help. */
 		entry: SettingEntry;
 		/** Whether it is on now. */
 		on: boolean;
+		/** Saves the switch, the pane's own write, so its rollback is the pane's. */
+		onchange: (on: boolean) => void;
 		/** Rows drawn only while it is on (`namesOf`): a link to one rings this row instead. */
 		hides?: Record<string, string>;
 	}
 
-	let { entry, on, hides = {} }: Props = $props();
+	let { entry, on, onchange, hides = {} }: Props = $props();
 
 	$effect(() =>
 		explainAbsentRows((key) => {
@@ -52,16 +51,4 @@
 	);
 </script>
 
-<!-- The way to the switch first and the state last, so On or Off ends the row on its far edge,
-     where every other row's value sits, and the link reads as the way to change it. -->
-<LabelledRow id={entry.key} label={entry.label ?? entry.key} help={COPY.help} looseColumn>
-	<SettingLink section="importing" setting={entry.key}>{COPY.go}</SettingLink>
-	<span class="state">{on ? COPY.on : COPY.off}</span>
-</LabelledRow>
-
-<style>
-	.state {
-		color: var(--sift-ink-2);
-		font: var(--text-body);
-	}
-</style>
+<SettingRow {entry} value={on} onchange={(next: unknown) => onchange(next === true)} />

@@ -16,9 +16,13 @@ const WATCH = [' Watch it in ', place('Activity', '/settings/tasks?show=now'), '
 /** What kind of thing is being enriched. The server names the same three. */
 export type EnrichSubject = 'person' | 'site' | 'tag';
 
-/** Ask about these, and say what happened. */
-export async function enrichMany(subject: EnrichSubject, ids: string[], box = ''): Promise<void> {
-	if (ids.length === 0) return;
+/** Ask about these, say what happened, and answer whether they were asked about. */
+export async function enrichMany(
+	subject: EnrichSubject,
+	ids: string[],
+	box = ''
+): Promise<boolean> {
+	if (ids.length === 0) return false;
 	try {
 		const started = await api.post<components['schemas']['EnrichStarted']>('/stash-boxes/enrich', {
 			// The flyout's answer: a box's word, `EVERY_BOX` for every switched-on box, or nothing
@@ -28,8 +32,10 @@ export async function enrichMany(subject: EnrichSubject, ids: string[], box = ''
 		const asked = started.asked ?? ids.length;
 		const about = asked === 1 ? 'it' : asked.toLocaleString();
 		toasts.show([`Asking the stash-boxes about ${about}.`, ...WATCH], { tone: 'success' });
+		return true;
 	} catch (error) {
 		toasts.show(why(error, "Those couldn't be asked about"), { tone: 'error' });
+		return false;
 	}
 }
 
@@ -49,9 +55,10 @@ export async function enrichFolder(folderId: string, name: string): Promise<void
 /** The most files one press of the lookup names. The server refuses more, with the same figure. */
 const LOOKED_UP_PER_ASK = 500;
 
-/** Ask AcoustID which song each of these files is: the lookup task, pressed for THESE files. */
-export async function lookUpSongs(ids: string[], again = false): Promise<void> {
-	if (ids.length === 0) return;
+/** Ask AcoustID which song each of these files is: the lookup task, pressed for THESE files;
+ * answers whether every press was taken. */
+export async function lookUpSongs(ids: string[], again = false): Promise<boolean> {
+	if (ids.length === 0) return false;
 	try {
 		/* Five hundred a press, the route's own ceiling and every bulk write's: a bigger selection
 		   is several presses, each its own walk on Activity, and each says what it queued. */
@@ -67,8 +74,10 @@ export async function lookUpSongs(ids: string[], again = false): Promise<void> {
 			);
 			toasts.show(pressed.said, { tone: pressed.queued > 0 ? 'success' : 'info' });
 		}
+		return true;
 	} catch (error) {
 		toasts.show(why(error, "Sift couldn't ask AcoustID about those"), { tone: 'error' });
+		return false;
 	}
 }
 

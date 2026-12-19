@@ -99,7 +99,7 @@ def test_a_report_always_fits_its_note_and_counts_what_it_stopped_naming() -> No
 def test_a_report_with_nothing_to_do_says_so_and_why_a_part_cannot_run() -> None:
     plan = Plan(files=0, refusals=("Recognition needs its models.",))
     assert plan.report("Identify") == (
-        "Identify would do nothing on this device now. Recognition needs its models. "
+        "Identify would do nothing on the computer running Sift now. Recognition needs its models. "
         "Nothing was changed."
     )
     assert Plan(files=0).report("Generate") == (

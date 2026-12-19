@@ -74,7 +74,7 @@ it('ends every pick in the editor crop, held to 3:4, and hands the page its fram
 		new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true })
 	);
 	flushSync();
-	button('Use this picture')?.click();
+	button('Choose this picture')?.click();
 
 	await vi.waitFor(() => expect(onpick).toHaveBeenCalled());
 	const [assetId, atMs, frame] = onpick.mock.calls[0] as unknown as [

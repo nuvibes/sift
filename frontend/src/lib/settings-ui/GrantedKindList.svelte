@@ -1,0 +1,98 @@
+<script lang="ts">
+	/* One kind's things shared with, or restricted for, one User: a page at a time, each named,
+	 * opening its own page, with Edit sharing at the end of the row. */
+	import { onMount } from 'svelte';
+	import { Button, DataRow, DataRows, Pager, Problem } from '$lib/components/common';
+	import { counted, filesSaid } from '$lib/entity/entity-counts';
+	import type { ShareTarget, ShareableType } from '$lib/library/sharing';
+	import { sayAgo } from '$lib/shell/when';
+	import {
+		GrantedList,
+		grantedHref,
+		type GrantEffect,
+		type GrantedThing
+	} from './user-grants.svelte';
+
+	interface Props {
+		user: string;
+		kind: ShareableType;
+		effect: GrantEffect;
+		/** How many there are, from the summary. */
+		total: number;
+		/** The kind's words, one and many, for the pager. */
+		noun: [string, string];
+		/** Open the sharing panel on one thing. */
+		onedit: (target: ShareTarget) => void;
+	}
+
+	let { user, kind, effect, total, noun, onedit }: Props = $props();
+
+	// svelte-ignore state_referenced_locally
+	const list = new GrantedList(user, kind, effect, () => total, noun);
+	onMount(() => void list.read(0));
+
+	function labelOf(thing: GrantedThing): string {
+		return thing.name ?? 'Deleted';
+	}
+
+	/* What they can see of it, when it was decided, and what takes it back. */
+	function detailOf(thing: GrantedThing): string {
+		const now = Date.now() / 1000;
+		if (effect === 'restrict') return `Restricted ${sayAgo(thing.created_at, now)}`;
+		const parts = [filesSaid(thing.files)];
+		if (thing.hidden_files > 0) parts[0] += `, and ${counted(thing.hidden_files)} in their Hidden`;
+		parts.push(`Shared ${sayAgo(thing.created_at, now)}`);
+		if (thing.hidden) parts.push('They hid it');
+		if (thing.restricted) parts.push('A restrict takes some or all of it away');
+		return parts.join('. ');
+	}
+</script>
+
+{#if list.failed}
+	<Problem message="These couldn't be loaded. Reload the page to try again." />
+{:else if list.loaded}
+	<DataRows items={list.things} key={(thing: GrantedThing) => thing.id} label={noun[1]} edges>
+		{#snippet row(thing: GrantedThing)}
+			{@const href = grantedHref(kind, thing)}
+			<DataRow>
+				<span class="thing">
+					{#if href}<a class="name" {href}>{labelOf(thing)}</a>{:else}<span class="name">
+							{labelOf(thing)}
+						</span>{/if}
+					{#if thing.within}<span class="detail">In {thing.within}</span>{/if}
+					<span class="detail">{detailOf(thing)}</span>
+				</span>
+				{#snippet trailing()}
+					<Button
+						tone="ghost"
+						size="small"
+						icon="edit"
+						aria-label="Edit sharing for {labelOf(thing)}"
+						onclick={() => onedit({ type: kind, id: thing.id, label: labelOf(thing) })}
+					>
+						Edit sharing
+					</Button>
+				{/snippet}
+			</DataRow>
+		{/snippet}
+	</DataRows>
+	{#if list.paged}<Pager {...list.pager} />{/if}
+{/if}
+
+<style>
+	.thing {
+		display: flex;
+		flex-direction: column;
+		min-inline-size: 0;
+	}
+
+	.name {
+		font: var(--text-body);
+		color: var(--sift-ink);
+	}
+
+	.detail {
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
+	}
+</style>

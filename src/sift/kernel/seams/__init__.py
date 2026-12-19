@@ -11,7 +11,7 @@ from sift.kernel.access import AssetFilter, Viewer
 from sift.kernel.attribution import FolderFaces, FolderStamp
 from sift.kernel.db import Connection, Params, Row
 from sift.kernel.forgetting import RemovedFile
-from sift.kernel.library_write import Placed, Staged
+from sift.kernel.library_write import Placed, Room, Staged
 from sift.kernel.records import SourceAnswer, SourceLink, Subject
 from sift.kernel.vocabulary import SubjectKind
 
@@ -182,6 +182,10 @@ class FilingSeam(Protocol):
     async def file_under(
         self, *, kind: str, target_id: str, asset_ids: Sequence[str], for_user: str
     ) -> int: ...
+
+
+#: Room made on the disk holding a path for this many bytes, or None where nothing can help.
+MakeRoom = Callable[[Path, int], Awaitable[Room | None]]
 
 
 @runtime_checkable

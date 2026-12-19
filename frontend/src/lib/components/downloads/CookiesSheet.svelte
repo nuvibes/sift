@@ -349,9 +349,9 @@
 										size="small"
 										disabled={cookies.busy}
 										onclick={() => void check(entry.row)}
-										aria-label="Check the {entry.name} cookies"
+										aria-label="Test the {entry.name} cookies"
 									>
-										Check
+										Test
 									</Button>
 									<Button
 										tone="secondary"
@@ -459,9 +459,10 @@
 					</p>
 				{/if}
 
-				<Popover label="How do I get this?" side="top" align="start">
+				<!-- Below its press, over the sheet's foot: nothing there is needed while reading the steps. -->
+				<Popover label="Show how to get this" side="bottom" align="start">
 					{#snippet trigger({ props })}
-						<Button {...props} tone="ghost" size="small" type="button">How do I get this?</Button>
+						<Button {...props} tone="ghost" size="small" type="button">Show how to get this</Button>
 					{/snippet}
 					<ol class="steps">
 						<li>Open {name} in your browser and use it as you usually do.</li>

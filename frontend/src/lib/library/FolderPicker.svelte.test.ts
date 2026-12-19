@@ -177,7 +177,7 @@ describe('one chooser for every place', () => {
 	it('offers the rest of this device beside the folders Sift has, only where asked', () => {
 		const look = vi.fn();
 		const offered = render(picker({ ...TOP, look }), false);
-		expect(offered.textContent).not.toContain('Browse this device');
+		expect(offered.textContent).not.toContain('Browse the computer running Sift');
 		if (mounted) void unmount(mounted);
 		host.remove();
 
@@ -190,7 +190,7 @@ describe('one chooser for every place', () => {
 		flushSync();
 		expect(host.querySelector('#label')?.textContent).toBe('Folders Sift already has');
 		const toggle = [...host.querySelectorAll('button')].find((one) =>
-			one.textContent?.includes('Browse this device')
+			one.textContent?.includes('Browse the computer running Sift')
 		);
 		toggle?.click();
 		expect(look).toHaveBeenCalledWith('machine');

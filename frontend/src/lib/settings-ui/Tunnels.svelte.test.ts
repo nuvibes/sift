@@ -60,7 +60,7 @@ describe("a tunnel's address in Settings", () => {
 		const server = host.querySelector('.server');
 		expect(words(server)).toMatch(/^Tunnel server 198\./);
 		expect(server?.querySelector('button')?.getAttribute('aria-label')).toBe(
-			'Show the whole of the address of the server Sweden is connected to'
+			'Show the whole of the address of the VPN server Sweden is connected to'
 		);
 	});
 
@@ -211,5 +211,25 @@ describe('the Import a tunnel form', () => {
 		config!.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		expect(button()?.disabled).toBe(false);
+	});
+});
+
+describe('Import a tunnel at rest', () => {
+	it('is folded under its name once there is a tunnel, and open while there is none', () => {
+		show([tunnel()]);
+		const fold = [...host.querySelectorAll('details')].find(
+			(one) => words(one.querySelector(':scope > summary')) === COPY.tunnels.import
+		);
+		expect(fold, 'the form is folded under its name').toBeTruthy();
+		expect(fold?.hasAttribute('open')).toBe(false);
+		expect(fold?.querySelector('textarea')).not.toBeNull();
+		unmount(showing as Record<string, unknown>);
+		showing = null;
+		host.remove();
+
+		show([]);
+		const summaries = [...host.querySelectorAll('summary')].map((one) => words(one));
+		expect(summaries).not.toContain(COPY.tunnels.import);
+		expect(host.querySelector('textarea')).not.toBeNull();
 	});
 });

@@ -18,9 +18,6 @@ export const COPY = {
 	locations: {
 		heading: 'File locations'
 	},
-	searchHistory: {
-		heading: 'Search history'
-	},
 	/* Your own history of use: the switch that pauses it is the registry's row; clearing it is a
 	   press, behind a confirm naming what goes and what stays. */
 	yourHistory: {
@@ -51,25 +48,18 @@ export const COPY = {
 		done: 'Everyone else is signed out',
 		failed: "Sift couldn't sign everyone out. Try again."
 	},
-	/* A pointer, not a list: what left this device is Activity's History filtered to saves,
-	   which keeps every save and says who saved what. */
-	saved: {
-		label: 'Copies saved to a device',
-		help: 'See every copy saved to a device in Tasks and Activity, under App History.',
-		link: 'Show the copies saved to a device',
-		open: 'Open'
+	/* Who can reach Sift: at the public address from outside, and on the home network. */
+	reaching: {
+		heading: 'Reaching Sift',
+		help: 'Choose who can reach Sift: devices on your home network, and anyone outside it at your public address.'
 	}
 } as const;
 
 export const FAILED = {
 	name: 'Failed sign-ins',
 	help: 'See the sign-ins refused in the last 7 days, for any username.',
-	count: (tries: number, outside: number) =>
-		tries === 0
-			? 'None'
-			: outside === 0
-				? `${tries}`
-				: `${tries}, ${outside} from outside your network`,
+	count: (tries: number) => (tries === 0 ? 'None' : tries.toLocaleString()),
+	outside: (outside: number) => `${outside.toLocaleString()} came from outside your network.`,
 	last: (ago: string) =>
 		`See the sign-ins refused in the last 7 days, for any username, the last of them ${ago}.`,
 	passwordKnown: (tries: number) =>
@@ -113,26 +103,17 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'lock sift pin password shut'
 	},
 	{
-		name: 'Save to device',
+		name: COPY.reaching.heading,
+		key: 'privacy.reaching',
 		section: 'privacy',
-		keywords: 'save to device download copy phone strip location'
-	},
-	{
-		name: COPY.saved.label,
-		key: 'privacy.saved',
-		section: 'privacy',
-		keywords: 'copies saved device downloads record'
+		help: COPY.reaching.help,
+		keywords:
+			'reach outside internet public address network sharing lan firewall exposed tunnel proxy'
 	},
 	{
 		name: COPY.locations.heading,
 		section: 'privacy',
 		keywords: 'file locations paths profile folder hide'
-	},
-	{
-		name: COPY.searchHistory.heading,
-		key: 'privacy.search_history',
-		section: 'privacy',
-		keywords: 'search history recent searches forget clear keep'
 	},
 	{
 		name: COPY.yourHistory.heading,

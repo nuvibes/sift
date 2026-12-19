@@ -98,7 +98,7 @@ it('opens the rest of the record under More, inside the fold that moves', () => 
 		record: createRawSnippet(() => ({ render: () => '<p class="probe-record">Record</p>' }))
 	});
 	const more = [...host.querySelectorAll('button')].find(
-		(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === 'More'
+		(one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim() === 'Show more'
 	);
 	vi.mocked(reveal).mockClear();
 	more?.click();

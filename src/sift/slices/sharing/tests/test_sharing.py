@@ -1182,6 +1182,41 @@ def test_asking_the_report_about_a_shape_that_cannot_exist_is_refused(
     assert client.get("/api/sharing/reach", params={"object_type": "tag"}).status_code == 422
 
 
+def test_a_guest_s_own_collection_cannot_be_shared_with_another_guest(
+    client: TestClient, library: Library
+) -> None:
+    """A guest's collection is theirs alone: a grant would hand one guest's shelf to another, so
+    it is refused as no such collection, and nothing is stored or reaches the other guest."""
+    owner = sign_in(client, "guest", username="shelf-owner")
+    other = sign_in(client, "guest", username="shelf-other")
+    shelf = "01HX0000000000000000SHELF1"
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO collections (id, name, owner_id, created_at) VALUES (?, ?, ?, 0)",
+                (shelf, "Kept for later", owner),
+            )
+        ],
+    )
+    sign_in(client, "admin")
+
+    answer = client.put(
+        "/api/sharing",
+        json={
+            "object_type": "collection",
+            "object_id": shelf,
+            "subject_user_id": other,
+            "effect": "share",
+        },
+    )
+
+    assert answer.status_code == 404, answer.text
+    assert answer.json()["detail"] == "there's no such collection"
+    panel = client.get("/api/sharing", params={"object_type": "collection", "object_id": shelf})
+    assert panel.status_code == 200 and panel.json() == []
+
+
 # --- a thing that has gone ------------------------------------------------------------------------
 
 

@@ -88,6 +88,10 @@ _SKIP = ("kernel/ledger.py", "schema.py", "schema_steps.py", "migrations.py", "/
 #: The writes that deliberately record nothing, each a promise that what it writes is not an ACT:
 #: a measurement, a cache, a row Sift read off a file, or a helper whose caller records.
 NOT_AN_ACT: dict[str, str] = {
+    # Change location: what already reached the folder from above, written on the folder itself.
+    "kernel.content.rehoming._give_what_reached_it": "the sharing and Hidden a folder already had from above, written on the folder as it becomes a library folder: nobody's view changes",
+    # A held download's reason, cleared when it runs: the disk's state, not an act.
+    "slices.download.service_ledger.mark_waiting": "why a held download waits, shown on its row and cleared once it runs: the state of a disk, not an act",
     # A derived set re-tied to its folder or archive that came back; its making and filling record.
     "slices.photo_sets.service.from_folder": "a derived set re-tied to the folder that came back: nobody decided it; its making and filling record their events",
     "slices.photo_sets.service.from_archive": "a derived set re-tied to the archive that came back: nobody decided it; its making and filling record their events",

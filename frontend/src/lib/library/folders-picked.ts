@@ -171,7 +171,7 @@ export async function keepFoldersLocal(
 		{
 			went: (count) =>
 				kept
-					? `Kept ${foldersSaid(count)} local. They won't be sent outside this device.`
+					? `Kept ${foldersSaid(count)} local. They won't be sent outside the computer running Sift.`
 					: `${foldersSaid(count)} can be enriched from a stash-box again`,
 			not: 'changed'
 		},

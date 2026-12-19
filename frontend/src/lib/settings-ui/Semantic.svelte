@@ -12,7 +12,7 @@
 	} from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingRow from './SettingRow.svelte';
-	import SwitchPointer, { namesOf } from './SwitchPointer.svelte';
+	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, NOTHING_TO_DELETE } from '$lib/settings-ui/settings-anchor.svelte';
 	import {
 		SEMANTIC_ENABLED_KEY as ENABLED_KEY,
@@ -26,7 +26,7 @@
 		type SemanticStatus
 	} from '$lib/search/semantic.svelte';
 	// The two runs are followed OUTSIDE this component.
-	import { describing, modelFetch } from '$lib/jobs/semantic-runs.svelte';
+	import { availability, describing, modelFetch } from '$lib/jobs/semantic-runs.svelte';
 	import { indexRemoval } from '$lib/jobs/watch-removal.svelte';
 	import { sayLeft } from '$lib/jobs/family';
 	import { joinCounts } from '$lib/entity/entity-counts';
@@ -117,6 +117,15 @@
 			// cannot drive is refused with a sentence saying so, and a generic toast would hide it.
 			toasts.show(refusalOf(error), { tone: 'error' });
 		}
+	}
+
+	/* The switch: the pane follows it at once, and falls back if the save is refused. */
+	async function turn(next: boolean) {
+		enabled = next;
+		await save(ENABLED_KEY, next);
+		enabled = Boolean(entries.get(ENABLED_KEY)?.value);
+		// The search box offers Smart Search only while it is on, so it hears immediately.
+		await availability.refresh();
 	}
 
 	async function getModels(again = false) {
@@ -242,8 +251,10 @@
 		{pages}
 	>
 		{#snippet consent()}
-			<!-- The switch itself is under Importing; this says where. -->
-			{#if consentEntry}<SwitchPointer entry={consentEntry} on={enabled} hides={offRows} />{/if}
+			<!-- The switch, the same setting Identify's page draws. -->
+			{#if consentEntry}
+				<FeatureSwitch entry={consentEntry} on={enabled} onchange={turn} hides={offRows} />
+			{/if}
 		{/snippet}
 		{#snippet setup()}
 			{#if needsModels || (enabled && status?.supported && modelFetch.running)}

@@ -34,13 +34,6 @@ export const COPY = {
 		locked: 'On, but the key is locked until you unlock it at the top of this page.',
 		on: 'On. Files are looked up on AcoustID when the task below runs, and the song on each is named.'
 	},
-	/* The page that holds what is set once, if ever: which way the lookup goes out. */
-	more: {
-		label: 'More settings',
-		title: 'More settings',
-		help: 'Choose which connection Sift uses to reach AcoustID.',
-		open: 'Edit'
-	},
 	key: {
 		label: 'AcoustID key',
 		/* Said while there is no key: what to type, and what happens to it. */

@@ -2,15 +2,24 @@
 	/* One folder answering differently from the rest of the library. */
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { Fold, Note, Select } from '$lib/components/common';
+	import { Fold, Note, Select, SettingLink } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { drilldown } from './drilldown.svelte';
+	import { labelFor as sectionLabel } from './sections';
 	import { refusalOf } from '$lib/settings-ui/settings';
 	import { fetchFolderAnswers, setFolderAnswers, type FolderAnswers } from '$lib/library/importing';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { COPY } from './ImportingFolders.search';
+
+	interface Props {
+		/** Drawn on Tasks, where the group used to be: one row saying how many folders answer for
+		 *  themselves, with a link to Folders, where they are set. */
+		pointer?: boolean;
+	}
+
+	let { pointer = false }: Props = $props();
 
 	const FOLLOW = '__follow__';
 
@@ -25,6 +34,7 @@
 	let labels = $state<Record<string, string>>({});
 	let helps = $state<Record<string, string>>({});
 	let open = $state<string | null>(null);
+	let loaded = $state(false);
 
 	onMount(() => void load());
 	/* A folder's answer changed on another tab: the settings bell (`importing.store`). */
@@ -37,6 +47,7 @@
 			keys = answered.keys;
 			labels = answered.labels ?? {};
 			helps = answered.helps ?? {};
+			loaded = true;
 		} catch {
 			// Left empty.
 		}
@@ -84,6 +95,18 @@
 		drilldown.open(folder.name, page, COPY.edit);
 	}
 
+	/** Open one library folder's page by its root, as its menu on Folders does. */
+	export async function editRoot(rootId: string): Promise<void> {
+		if (!loaded) await load();
+		const folder = folders.find((one) => one.root_id === rootId);
+		if (folder) edit(folder);
+	}
+
+	/* How many folders answer something for themselves: what the row on Tasks says. */
+	const answering = $derived(
+		loaded ? folders.filter((folder) => differences(folder) > 0).length : null
+	);
+
 	/* The folder being edited, read out of the list rather than copied into a field of its own,
 	   so an answer saved on the sub-page is the same object the row behind it reads. */
 	const editing = $derived(folders.find((one) => one.root_id === open) ?? null);
@@ -106,22 +129,31 @@
 	{/if}
 {/snippet}
 
-<!-- Always drawn, so its address lands on a library with no folders yet; the folders fold under
-     the heading, so Import tasks reads as its own rows first, as the Sites under a tunnel do. -->
-<SettingGroup id="importing.folders" heading={COPY.heading} help={COPY.intro}>
-	{#if folders.length === 0}
-		<Note>{COPY.none}</Note>
-	{:else}
-		<Fold summary={COPY.fold(folders.length)} id="importing-folders">
-			{#each folders as folder (folder.root_id)}
-				<ActionRow
-					label={folder.name}
-					action={COPY.edit}
-					actionLabel={COPY.editNamed(folder.name)}
-					note={differences(folder) === 0 ? COPY.follows : COPY.own(differences(folder))}
-					onclick={() => edit(folder)}
-				/>
-			{/each}
-		</Fold>
-	{/if}
-</SettingGroup>
+{#if pointer}
+	<LabelledRow id="tasks.folder-settings" label={COPY.heading} help={COPY.pointer.help(answering)}>
+		<SettingLink section="library" setting="importing.folders">
+			{COPY.pointer.link}
+			{sectionLabel('library')}
+		</SettingLink>
+	</LabelledRow>
+{:else}
+	<!-- Always drawn, so its address lands on a library with no folders yet; the folders fold
+	     under the heading, so the folder list above reads first. -->
+	<SettingGroup id="importing.folders" heading={COPY.heading} help={COPY.intro}>
+		{#if folders.length === 0}
+			<Note>{COPY.none}</Note>
+		{:else}
+			<Fold summary={COPY.fold(folders.length)} id="importing-folders">
+				{#each folders as folder (folder.root_id)}
+					<ActionRow
+						label={folder.name}
+						action={COPY.edit}
+						actionLabel={COPY.editNamed(folder.name)}
+						note={differences(folder) === 0 ? COPY.follows : COPY.own(differences(folder))}
+						onclick={() => edit(folder)}
+					/>
+				{/each}
+			</Fold>
+		{/if}
+	</SettingGroup>
+{/if}

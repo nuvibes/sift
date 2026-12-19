@@ -90,7 +90,9 @@ async def test_a_download_that_failed_is_said_by_its_kind(
             what="detector model",
             session_factory=lambda: Unreached(error),
         )
-    found = kind_of(f"WeightError: {failed.value} Or copy the file to this device yourself.")
+    found = kind_of(
+        f"WeightError: {failed.value} Or copy the file to the computer running Sift yourself."
+    )
     assert found is not None
     assert found.name == _DOWNLOADS[why]
 

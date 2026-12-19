@@ -29,7 +29,7 @@
 	<ShellBanner>
 		Sift has been updated. This window is still showing the older version.
 		{#snippet action()}
-			<Button tone="primary" onclick={() => build.reload()}>Reload</Button>
+			<Button tone="primary" icon="cached" onclick={() => build.reload()}>Refresh</Button>
 		{/snippet}
 	</ShellBanner>
 {/if}

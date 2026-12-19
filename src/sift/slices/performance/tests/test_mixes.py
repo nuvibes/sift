@@ -203,3 +203,48 @@ def test_only_a_step_that_could_decide_is_read() -> None:
     assert mixes.decisive(mix, more_previews, full=(resources.PROCESSOR,))
     assert mixes.decisive(mix, wider, full=(resources.PROCESSOR,))
     assert not mixes.decisive(mix, wider, full=(share,))
+
+
+def test_no_step_where_nothing_can_move() -> None:
+    """One task cannot go lower nor a single preview; a storage at a width never tried and one
+    typed by a person stay as they are."""
+    alone = Mix(1, 1, reads=(("s", 3), ("t", 1)))
+    room = Room(
+        most_tasks=1, most_previews=1, readers={"s": (1, 2, 4), "t": (1, 2)}, typed=frozenset({"t"})
+    )
+    assert mixes.steps(alone, room) == []
+    typed = Room(most_tasks=8, most_previews=4, typed=frozenset({"tasks", "previews"}))
+    assert mixes.steps(Mix(4, 2), typed) == []
+    assert mixes._fewer(Mix(4, 2), typed) is None and mixes._fewer(Mix(1, 1), room) is None
+
+
+def test_the_same_mix_decides_nothing_against_itself_and_counts_as_decisive() -> None:
+    mix = Mix(4, 2, reads=(("s", 2),))
+    assert mixes.decisive(mix, mix, ())
+
+
+async def test_a_search_where_one_task_still_falls_behind_ends_where_it_started() -> None:
+    ran: list[Mix] = []
+
+    async def run(mix: Mix, _seconds: float) -> mixes.Ran:
+        ran.append(mix)
+        return {"encodes": 1.0}, 1.0, True, resources.Use(processor=99.0)
+
+    advised = Mix(1, 1)
+    found = await mixes.search(advised, Room(most_tasks=4, most_previews=1), run, seconds=60.0)
+    assert (found.advised, found.settled, ran) == (advised, advised, [advised])
+    assert found.tried[0].unfit == mixes.FELL_BEHIND and found.tried[0].full == (
+        resources.PROCESSOR,
+    )
+    assert found.said() == [f"Even at 1 tasks, {mixes.FELL_BEHIND}."]
+    assert mixes.Search(advised, advised).said() == []
+
+
+def test_a_search_that_kept_the_advice_and_tried_nothing_else_says_nothing_was_full() -> None:
+    advised = Mix(4, 2)
+    kept = mixes.Tried(advised, "", 1.0, kept=True)
+    assert mixes.Search(advised, advised, (kept,)).said() == [
+        "Run together as advised, nothing was full."
+    ]
+    unscored = mixes.Tried(advised, "", kept=True)
+    assert mixes.Search(advised, advised, (unscored,)).said() == []

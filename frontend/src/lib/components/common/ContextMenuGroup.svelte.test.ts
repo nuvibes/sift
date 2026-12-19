@@ -83,7 +83,7 @@ describe('a menu drawn from a declared list', () => {
 	it("puts the surface's own rows in a group of their own, in front of Delete", async () => {
 		await open({ verbs: VERBS, extra: 'rows' });
 
-		expect(rows().slice(-2)).toEqual(['Use as the cover', 'Delete']);
+		expect(rows().slice(-2)).toEqual(['Choose as the cover', 'Delete']);
 		expect(lines()).toHaveLength(4);
 	});
 

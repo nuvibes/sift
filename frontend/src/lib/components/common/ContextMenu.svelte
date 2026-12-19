@@ -19,6 +19,7 @@
 	import Scroller from './Scroller.svelte';
 	import PageShield from './PageShield.svelte';
 	import { ownsTheMenu } from './menu-portal';
+	import { menuClosings } from './menu-chain';
 	import { escapeWhileClosing } from './menu-closing.svelte';
 	import { WHOLE_MENU } from '$lib/components/common/menu-whole';
 	import { phoneWidth } from './phone-width.svelte';
@@ -52,7 +53,8 @@
 	/*
 	 * Every layer this menu owns, flyouts included, goes and dresses as it does (menu-portal.ts).
 	 */
-	ownsTheMenu({ where: () => portalTo });
+	const closings = menuClosings();
+	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed });
 
 	/* Escape while the menu leaves belongs to it (menu-closing.svelte.ts). */
 	const closingMenu = escapeWhileClosing();
@@ -72,6 +74,7 @@
 		sheet.reset();
 		closingMenu.changed(next);
 		onOpenChange?.(next);
+		if (!next) closings.closed();
 	}
 </script>
 

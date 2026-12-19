@@ -18,6 +18,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, JobState, register_handler, registered_handlers
 from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs.failure_words import in_plain_words
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET, WHEN_PRESS, WHEN_QUIET, WHEN_WORK
 from sift.kernel.jobs.schedules import get_schedule, when_key
 from sift.kernel.settings_registry import get_registered
@@ -441,6 +442,19 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     both = await lasts()
     assert both["faces"] == both["watermarks"]
     assert both["watermarks"] is not None
+
+    # A run still open says Running now, not when the run before it ended: after its last task and
+    # before the ledger closes it too. Only the task whose product it makes.
+    async def running() -> dict[str, bool]:
+        return {s.task.id: s.running for s in await service.states(viewer)}
+
+    book.started("face_scan")
+    book.finished("face_scan", duration_ms=5.0, ok=True)
+    going = await running()
+    assert going["faces"], "its run is open: running"
+    assert not going["watermarks"], "a run of faces alone is not Watermarks' run"
+    await book.settle({}, settings={})
+    assert not (await running())["faces"], "closed: the row says when it finished"
 
 
 async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
@@ -1468,3 +1482,24 @@ async def test_a_paused_run_is_neither_running_nor_waiting_on_the_rows_it_names(
     faces = (await _rows(service))["faces"]
 
     assert (faces.running, faces.waiting) == (False, 1)
+
+
+async def test_a_press_is_said_paused_only_for_a_row_still_waiting_that_the_pause_holds(
+    queue: JobQueue, temp_db: Database
+) -> None:
+    """A run already going, a row gone and a row nothing holds are not paused; a waiting row whose
+    every product is held is."""
+    service = _working(queue, temp_db)
+    held = Pause(products=frozenset({"faces"}))
+    going = await queue.enqueue(
+        "identify_file", {"asset_id": "a-1", "products": ["faces"]}, require_handler=False
+    )
+    await temp_db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (going,))
+    free = await queue.enqueue("scan", {"root_id": "r"}, require_handler=False)
+
+    assert not await service.any_paused([going, "gone", free], held)
+
+    waiting = await queue.enqueue(
+        "identify_file", {"asset_id": "a-2", "products": ["faces"]}, require_handler=False
+    )
+    assert await service.any_paused([going, waiting], held)

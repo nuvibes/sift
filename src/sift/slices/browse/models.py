@@ -6,8 +6,9 @@ from __future__ import annotations
 from pydantic import Field
 
 from sift.kernel.access import AssetView, GrantMark
+from sift.kernel.covers import CoveredEvent
 from sift.kernel.jobs.failure_words import why_left_out
-from sift.kernel.wire import AdminNote, FacetCounts, HistoryEvent, UndoPoint, Wire
+from sift.kernel.wire import AdminNote, FacetCounts, UndoPoint, Wire
 
 
 class FacetColumns(Wire):
@@ -225,7 +226,7 @@ class SaveRecord(Wire):
 class FileHistoryPage(Wire):
     """The newest lines of a file's History, oldest first, and how many lines it has in all."""
 
-    items: list[HistoryEvent] = Field(default=[])
+    items: list[CoveredEvent] = Field(default=[])
     total: int = 0
 
 

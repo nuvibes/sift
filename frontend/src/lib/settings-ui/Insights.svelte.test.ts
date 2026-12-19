@@ -69,3 +69,10 @@ it('draws a switch a period, day to year, whatever order the server declared the
 	expect(links[0][1]).toContain('privacy.your_history');
 	expect(links[1][1]).toContain('playback.screenshot_folder');
 });
+
+it('says the pane in one short sentence, and what turning a recap off keeps under Recaps', async () => {
+	const { COPY } = await import('./Insights.search');
+	expect(COPY.lede.split(/\s+/).length).toBeLessThanOrEqual(15);
+	expect(COPY.lede.match(/[.!?](\s|$)/g)).toHaveLength(1);
+	expect(COPY.recaps.help).toContain('the ones it already created stay');
+});

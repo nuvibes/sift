@@ -64,7 +64,7 @@ class NotAStashDatabase(Exception):
 
 #: Said when the copy of the database fills the disk: the database itself is fine.
 NO_ROOM_FOR_THE_COPY = (
-    "There isn't room on this device's disk for a copy of the Stash database. Free some space, "
+    "There isn't room on the disk of the computer running Sift for a copy of the Stash database. Free some space, "
     "then read it again."
 )
 

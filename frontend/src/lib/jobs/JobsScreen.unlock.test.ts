@@ -143,12 +143,12 @@ describe('a task parked for the password, on Now', () => {
 
 describe('a benchmark Sift stopped for other work', () => {
 	const STOPPED =
-		"Sift stopped the full benchmark because this device is in use. It runs again by itself once Sift has nothing else to do and nobody's using this device.";
-	const RUNNING = 'Benchmarking this device so Sift can make the best use of it.';
+		"Sift stopped the full benchmark because the computer running Sift is in use. It runs again by itself once Sift has nothing else to do and nobody's using the computer running Sift.";
+	const RUNNING = 'Benchmarking the computer running Sift so Sift can make the best use of it.';
 	const canceled = (id: string, error: string | null): Job => ({
 		...job(id, '', false),
 		state: 'canceled',
-		name: 'Benchmarking this device',
+		name: 'Benchmarking the computer running Sift',
 		type: 'performance_benchmark',
 		error,
 		note: RUNNING

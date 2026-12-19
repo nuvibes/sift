@@ -23,17 +23,20 @@
     "records.show_every_field"
   ],
   "backup": [
-    "backup.duplicate",
+    "backup.at",
+    "backup.automatic",
+    "backup.every_days",
     "backup.folder",
     "backup.import",
+    "backup.import_library",
     "backup.include_detected_faces",
     "backup.keep",
     "backup.keep_days",
     "backup.now",
     "backup.restore",
     "backup.stash",
-    "backup.switcher",
-    "backup.unmarked"
+    "backup.unmarked",
+    "tasks.backup.when"
   ],
   "documentation": [],
   "downloads": [
@@ -94,13 +97,15 @@
     "editing.remove.ask",
     "general.closing_the_window",
     "general.confirmations",
+    "general.duplicate",
+    "general.libraries",
     "general.library_location",
     "general.links_open_in",
+    "general.new_library",
     "general.restart",
     "general.run_setup",
     "general.server",
-    "general.start_with_windows",
-    "privacy.network_sharing"
+    "general.start_with_windows"
   ],
   "get-to-know": [],
   "insights": [
@@ -110,6 +115,7 @@
     "insights.recap_year"
   ],
   "library": [
+    "importing.folders",
     "library.save_folder",
     "library.storage_folders"
   ],
@@ -143,6 +149,7 @@
     "performance.step_back_while_busy",
     "performance.step_back_while_used",
     "performance.suggest_models",
+    "performance.suggesting",
     "performance.worker_count"
   ],
   "playback": [
@@ -161,14 +168,12 @@
     "theater.timer_seconds"
   ],
   "privacy": [
-    "guests.can_change_sign_in",
-    "guests.can_save_to_device",
     "history.keep",
     "network.public_address",
     "paths.hide_account_name",
     "privacy.clear_history",
-    "privacy.saved",
-    "privacy.search_history",
+    "privacy.network_sharing",
+    "privacy.reaching",
     "privacy.sign_out_everyone",
     "privacy.your_history",
     "search.keep_records_days",
@@ -205,8 +210,6 @@
     "sites.cookies-saved",
     "sites.routing",
     "sites.supported",
-    "sites.swap_join",
-    "sites.swap_tunnels",
     "sites.tunnels",
     "sites.unlock"
   ],
@@ -265,6 +268,7 @@
   "swaps": [
     "swaps.device",
     "swaps.device_id",
+    "swaps.join_tunnel",
     "swaps.partners",
     "swaps.past",
     "swaps.tunnels"
@@ -275,10 +279,7 @@
     "activity.log",
     "activity.runs",
     "activity.saved",
-    "backup.at",
-    "backup.every_days",
     "download.verbose",
-    "importing.folders",
     "importing.generate-settings",
     "importing.identify-settings",
     "importing.recognition",
@@ -306,6 +307,7 @@
     "tasks.keep_awake",
     "tasks.music-lookup.when",
     "tasks.music.when",
+    "tasks.queue",
     "tasks.quiet-hours",
     "tasks.quiet_from",
     "tasks.quiet_until",
@@ -327,8 +329,13 @@
     "updates.version"
   ],
   "users": [
+    "guests.can_change_sign_in",
+    "guests.can_save_to_device",
+    "users.grants",
+    "users.guest_rules",
     "users.guests",
-    "users.invent"
+    "users.invent",
+    "users.saved"
   ],
   "watermarks": [
     "watermarks.device",

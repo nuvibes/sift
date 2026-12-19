@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ChangeLocation,
-	startOf,
+	oneFolder,
 	type FolderCheck,
 	type LocationCheck
 } from './change-location.svelte';
@@ -31,11 +31,11 @@ function done(...folders: FolderCheck[]): LocationCheck {
 }
 
 describe('Change location', () => {
-	it('offers the folder several library folders share, and the folder itself when alone', () => {
-		const roots = ['\\\\nas\\Stash\\Films', '\\\\nas\\Stash\\Clips', 'D:\\Photos'];
-		expect(startOf(roots[0], roots)).toBe('\\\\nas\\Stash');
-		expect(startOf(roots[2], roots)).toBe('D:\\Photos');
-		expect(startOf('/media/one', ['/media/one'])).toBe('/media/one');
+	it("opens from one folder's menu on that folder's own place, and on that folder alone", () => {
+		expect(oneFolder({ id: 'films', path: '\\\\nas\\Stash\\Films' })).toEqual({
+			from: '\\\\nas\\Stash\\Films',
+			picked: ['films']
+		});
 	});
 
 	it('changes nothing until the check is done and none of the chosen folders is refused', () => {

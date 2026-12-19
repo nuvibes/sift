@@ -1,4 +1,4 @@
-/* Backup and restore. The Database Switcher is drawn on this pane, so a search for it finds a heading. */
+/* Backup and restore: the backups, when they run, and importing a library. */
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
@@ -125,6 +125,9 @@ vi.mock('./panel.svelte', () => ({
 				return { key, value: 3, default: 7, minimum: 1, maximum: 30, label: 'Backups to keep' };
 			}
 			if (key === 'backup.folder') return { key, value: '', default: '', label: 'Backup folder' };
+			if (key === 'backup.every_days') {
+				return { key, value: 1, default: 1, minimum: 1, maximum: 90, label: 'How often' };
+			}
 			return undefined;
 		}
 		async save() {}
@@ -139,16 +142,44 @@ const backupRow = vi.hoisted(() => ({
 	running: false,
 	saving: false,
 	/* What the server says runs. */
-	working: null as string | null
+	working: null as string | null,
+	/* The task's settings drawn under its When. */
+	drawn: [] as string[],
+	/* The row is there with nothing else set, for a test of its When alone. */
+	shown: false,
+	when: 'daily'
 }));
 
 vi.mock('$lib/jobs/tasks.svelte', () => ({
 	taskList: {
 		row: (id: string) =>
-			id === 'backup' && (backupRow.last || backupRow.running)
-				? { id, last: backupRow.last, running: backupRow.running }
+			id === 'backup' &&
+			(backupRow.shown || backupRow.last || backupRow.running || backupRow.drawn.length > 0)
+				? {
+						id,
+						last: backupRow.last,
+						running: backupRow.running,
+						drawn_keys: backupRow.drawn,
+						setting_keys: ['backup.every_days', 'backup.at'],
+						when_key: 'tasks.backup.when',
+						cadence: 'Only when you press it',
+						title: 'Back up the library',
+						when: backupRow.when,
+						whens: [
+							{ value: 'daily', label: 'Every day' },
+							{ value: 'manual', label: 'Only when you press it' }
+						],
+						off: null,
+						next_run: null,
+						waiting: 0,
+						held: 0
+					}
 				: undefined,
 		pressing: {},
+		/* What the When row reads to size its press; nothing here is drawn from it. */
+		tasks: [],
+		view: null,
+		whenLabel: (_value: string, label: string) => label,
 		failed: false,
 		ensure: async () => {},
 		setWhen: async () => {}
@@ -175,6 +206,9 @@ afterEach(() => {
 	backupRow.running = false;
 	backupRow.saving = false;
 	backupRow.working = null;
+	backupRow.drawn = [];
+	backupRow.shown = false;
+	backupRow.when = 'daily';
 	savedNow.backup = null;
 	savedNow.copied = [];
 	Object.assign(savingTask, { running: false, waiting: false, fraction: 0, position: null });
@@ -188,20 +222,25 @@ async function draw() {
 	flushSync();
 }
 
-it('draws the Database Switcher as its own section, after restoring', async () => {
+it('draws importing a library as its own section, after restoring, and the libraries nowhere', async () => {
 	await draw();
 
 	const headings = [...host.querySelectorAll('h2')].map((one) => one.id || one.textContent);
-	expect(headings).toContain('backup.switcher');
-	expect(headings.indexOf('backup.switcher')).toBeGreaterThan(headings.indexOf('backup.restore'));
+	expect(headings).toContain('backup.import_library');
+	expect(headings.indexOf('backup.import_library')).toBeGreaterThan(
+		headings.indexOf('backup.restore')
+	);
+	// Opening and creating libraries is on General.
+	expect(host.querySelector('[id="general.libraries"]')).toBeNull();
 });
 
 /* A browser is not told to go to the app: the switcher asks the SERVER, which is on the computer
    holding the libraries wherever the page is read from. */
-it('draws the switcher in a browser too, reading the list from the server', async () => {
+it('draws importing a library in a browser too, reading the list from the server', async () => {
 	await draw();
 
-	expect(host.textContent).toContain('Sift opens one library at a time');
+	expect(host.textContent).toContain('Import a library');
+	expect(host.textContent).not.toContain('Sift opens one library at a time');
 	expect(get).toHaveBeenCalledWith('/libraries');
 });
 
@@ -285,12 +324,22 @@ it('reads no more once every figure is in', async () => {
 	expect(loadContents).not.toHaveBeenCalled();
 });
 
-it('draws how many to keep and where, editable, while the cadence under Tasks is off', async () => {
-	/* The cadence is edited under Tasks. A row here greyed by a choice made there reads as a
-	   broken control, so the two rows about the file stay live and the line above them says
-	   where the cadence is. */
+it('draws when it runs, then how many to keep and where, all editable here', async () => {
+	/* The schedule is set where the backups are: the task's When and its How often, the same
+	   controls Tasks draws under the task, then the two rows about the file, never greyed. */
 	declared.rows = true;
+	backupRow.drawn = ['backup.every_days'];
 	await draw();
+
+	const when = host.querySelector('[id="tasks.backup.when"]');
+	const often = host.querySelector('[id="backup.every_days"]');
+	expect(when).not.toBeNull();
+	expect(often).not.toBeNull();
+	expect(when!.compareDocumentPosition(often!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	const { resolveAddress } = await import('./sections');
+	for (const key of ['tasks.backup.when', 'backup.every_days', 'backup.at']) {
+		expect(resolveAddress('tasks', key)).toEqual({ section: 'backup', key });
+	}
 
 	const keep = host.querySelector('[id="backup.keep"]');
 	const folder = host.querySelector('[id="backup.folder"]');
@@ -300,7 +349,7 @@ it('draws how many to keep and where, editable, while the cadence under Tasks is
 		expect(row?.classList.contains('inert')).toBe(false);
 		expect(row?.querySelector('input:disabled, button:disabled')).toBeNull();
 	}
-	expect(host.textContent).toContain('Choose how often backups run under');
+	expect(host.textContent).not.toContain('Choose how often backups run under');
 });
 
 it('saves a rule the moment it changes, with no Save press after it', async () => {
@@ -320,7 +369,7 @@ it('saves a rule the moment it changes, with no Save press after it', async () =
 	expect(host.textContent).not.toContain('Save backup settings');
 });
 
-it('says when the last automatic backup ran, from the task on record, beside where to set it', async () => {
+it('says when the last automatic backup ran, from the task on record', async () => {
 	backupRow.last = {
 		ended_at: Math.floor(Date.now() / 1000) - 3 * 3600,
 		outcome: 'done',
@@ -329,16 +378,27 @@ it('says when the last automatic backup ran, from the task on record, beside whe
 	await draw();
 
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		'The last automatic backup ran 3 hours ago. Choose how often backups run under'
+		'The last automatic backup ran 3 hours ago.'
 	);
 });
 
-it('says how the count and the age read together, under the rows', async () => {
+it('says nothing under the rows that only repeats them', async () => {
+	declared.rows = true;
 	await draw();
 
-	expect(host.querySelector('[data-kept]')?.textContent).toBe(
-		'Sift keeps the newest 3 automatic backups, and none older than 7 days.'
+	expect(host.textContent).not.toContain('Sift keeps the newest');
+});
+
+it('keeps one sentence above the pane, the media files named in it and the rest folded', async () => {
+	await draw();
+
+	const lede = host.querySelector('.lede > p');
+	expect(lede?.textContent).toBe(
+		'A backup holds your Sift library, not your media files, so backing those up is up to you.'
 	);
+	const folded = host.querySelector('.lede details');
+	expect(folded?.hasAttribute('open')).toBe(false);
+	expect(folded?.textContent).toContain('admin password');
 });
 
 it('draws nothing about unmarked backups where the folder holds none', async () => {
@@ -362,6 +422,34 @@ it('answers a link to the unmarked backups where there are none by ringing Save 
 		);
 		await vi.waitFor(() =>
 			expect(host.querySelector<HTMLElement>('[id="backup.now"]')?.dataset.siftFound).toBe('')
+		);
+	} finally {
+		Element.prototype.scrollIntoView = scrolled;
+		said.mockRestore();
+	}
+});
+
+it('answers a link to How often while the When leaves it out by ringing the When and naming its answer', async () => {
+	host.className = 'section-body';
+	declared.rows = true;
+	backupRow.shown = true;
+	backupRow.when = 'manual';
+	await draw();
+	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
+	const { toasts } = await import('$lib/shell/toasts.svelte');
+	const { revealSetting } = await import('./settings-anchor.svelte');
+	const said = vi.spyOn(toasts, 'show');
+	const scrolled = Element.prototype.scrollIntoView;
+	Element.prototype.scrollIntoView = vi.fn();
+	try {
+		await expect(revealSetting('backup.every_days')).resolves.toBe(true);
+		expect(said).toHaveBeenCalledWith(
+			'\u201cHow often\u201d is hidden while \u201cBack up the library\u201d is set to \u201cOnly when you press it\u201d.'
+		);
+		await vi.waitFor(() =>
+			expect(host.querySelector<HTMLElement>('[id="tasks.backup.when"]')?.dataset.siftFound).toBe(
+				''
+			)
 		);
 	} finally {
 		Element.prototype.scrollIntoView = scrolled;

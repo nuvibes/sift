@@ -5,7 +5,6 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 import type { PackImported } from '$lib/people/fingerprint-packs';
-import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import faces from './Faces.svelte?raw';
 import { noServerAt } from '../../test-setup';
 
@@ -150,6 +149,9 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 }));
 
 import Faces from './Faces.svelte';
+
+/** The list of People Sift can recognize, by the name it is read out by. */
+const KNOWN = 'ul.rows[aria-label="People Sift can recognize"]';
 import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
 
@@ -509,27 +511,16 @@ it("says why the people it knows are not listed in the server's words while it d
 	expect(said).not.toContain("Couldn't load this list.");
 });
 
-it('stands the people it knows on the pane edges, with room inside the scroller for the overhang', async () => {
+it('stands the people it knows on the pane edges, a page on the pane and no scroll of its own', async () => {
 	mocks.knownPeople.mockResolvedValue({
 		items: [{ id: 'p1', name: 'Ada Byron', faces: 3, starters: 0 }],
 		total: 1
 	});
 	await draw(true, {});
 
-	const list = host.querySelector('.known-box ul.rows')!;
+	const list = host.querySelector(KNOWN)!;
 	expect(list.classList.contains('edges'), 'the list is not on the pane edges').toBe(true);
-	/* The option pulls the list out by a row's padding; the scroller's root clips, so the same
-	   amounts are given as padding on the box the list stands in. */
-	const room = list.parentElement!;
-	expect(room.classList.contains('known-room')).toBe(true);
-	applyStyles(faces, host.querySelector('.known-box'));
-	try {
-		expect(getComputedStyle(room).getPropertyValue('padding-inline').trim()).toBe(
-			'var(--space-2) var(--space-3)'
-		);
-	} finally {
-		removeStyles();
-	}
+	expect(list.closest('.scroll-root'), 'the list scrolls inside the pane').toBeNull();
 });
 
 it('draws the people it knows as a table: each count in its own column, a zero as a quiet dash', async () => {
@@ -542,7 +533,7 @@ it('draws the people it knows as a table: each count in its own column, a zero a
 	});
 	await draw(true, {});
 
-	const list = host.querySelector('.known-box ul.rows')!;
+	const list = host.querySelector(KNOWN)!;
 	expect(list).not.toBeNull();
 	const heads = [...list.querySelectorAll('.heads .head')].map((one) => one.textContent?.trim());
 	expect(heads).toEqual(['', 'Confirmed faces', 'Starters']);
@@ -1089,7 +1080,7 @@ it.each([true, false])(
 		} satisfies PackImported);
 		await draw(true, {}, [
 			entry('faces.people_from_files', {
-				label: 'Create people from these fingerprints as their faces are recognized',
+				label: 'Create people as faces are recognized',
 				value: on
 			})
 		]);
@@ -1180,7 +1171,7 @@ describe('the people Sift can recognize, when there are many', () => {
 			starters: 0
 		}));
 	const names = () =>
-		[...host.querySelectorAll('.known-box .row.columned a.who')].map((one) => one.textContent);
+		[...host.querySelectorAll(`${KNOWN} .row.columned a.who`)].map((one) => one.textContent);
 
 	it('draws one page of them, with a pager through the rest', async () => {
 		mocks.knownPeople.mockResolvedValue({ items: many(120), total: 120 });
@@ -1221,5 +1212,49 @@ describe('the people Sift can recognize, when there are many', () => {
 		await vi.waitFor(() => expect(signals).toHaveLength(2), { interval: 1 });
 		expect(signals[0].aborted, 'the older read was left running').toBe(true);
 		expect(signals[1].aborted).toBe(false);
+	});
+});
+
+describe('the list of who Sift can recognize', () => {
+	it('is folded under its count when long, with its search box inside, and drawn open when short', async () => {
+		const people = (count: number) =>
+			Array.from({ length: count }, (_, n) => ({
+				id: `p${n}`,
+				name: `Person ${n}`,
+				faces: 1,
+				starters: 0
+			}));
+		mocks.knownPeople.mockResolvedValue({ items: people(12), total: 12 });
+		await draw(true, {});
+		await vi.waitFor(() => {
+			flushSync();
+			const summaries = [
+				...(host
+					.querySelector('[id="faces.people"]')
+					?.closest('section')
+					?.querySelectorAll('summary') ?? [])
+			].map((one) => one.textContent?.trim());
+			expect(summaries).toContain('Show all 12 people');
+		});
+		const group = host.querySelector('[id="faces.people"]')!.closest('section')!;
+		const fold = [...group.querySelectorAll('details')].find((one) =>
+			one.querySelector(':scope > summary')?.textContent?.includes('Show all')
+		)!;
+		expect(fold.hasAttribute('open')).toBe(false);
+		expect(fold.querySelector('input')).not.toBeNull();
+
+		unmount(drawn as Record<string, unknown>);
+		drawn = null;
+		host.replaceChildren();
+		mocks.knownPeople.mockResolvedValue({ items: people(4), total: 4 });
+		await draw(true, {});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.textContent).toContain('Person 3');
+		});
+		const short = host.querySelector('[id="faces.people"]')!.closest('section')!;
+		expect([...short.querySelectorAll('summary')].map((one) => one.textContent)).not.toContain(
+			'Show all 4 people'
+		);
 	});
 });

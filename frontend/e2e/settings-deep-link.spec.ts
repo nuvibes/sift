@@ -154,6 +154,64 @@ test('a task row named on the old Activity address opens the Tasks tab and rings
 	await expect(page.getByRole('tab', { name: 'Tasks', selected: true })).toBeVisible();
 });
 
+/* A row that moved to another pane keeps its old address: a bookmark or a link written before
+   the move lands on the row's new home and rings it there. One per move. */
+const MOVED: { what: string; old: string; lands: string; key: string }[] = [
+	{
+		what: 'a recognition switch, on its own pane',
+		old: '/settings/tasks#faces.enabled',
+		lands: '/settings/faces#faces.enabled',
+		key: 'faces.enabled'
+	},
+	{
+		what: 'the backup schedule, on Backup and restore',
+		old: '/settings/schedule#tasks.backup.when',
+		lands: '/settings/backup#tasks.backup.when',
+		key: 'tasks.backup.when'
+	},
+	{
+		what: "a folder's own import settings, on Folders",
+		old: '/settings/importing#importing.folders',
+		lands: '/settings/library#importing.folders',
+		key: 'importing.folders'
+	},
+	{
+		what: 'what guests can do, on User Management',
+		old: '/settings/privacy#guests.can_change_sign_in',
+		lands: '/settings/users#guests.can_change_sign_in',
+		key: 'guests.can_change_sign_in'
+	},
+	{
+		/* The switch itself is drawn only in the app on the computer running Sift; in a browser the
+		   group it belongs to is rung, with a sentence saying where the switch is. */
+		what: 'network sharing, in Reaching Sift on Privacy and Security',
+		old: '/settings/general#privacy.network_sharing',
+		lands: '/settings/privacy#privacy.network_sharing',
+		key: 'privacy.reaching'
+	},
+	{
+		what: 'the libraries, on General',
+		old: '/settings/backup#backup.switcher',
+		lands: '/settings/general#general.libraries',
+		key: 'general.libraries'
+	},
+	{
+		what: 'the swap tunnel, on Swaps',
+		old: '/settings/sites#sites.swap_join',
+		lands: '/settings/swaps#swaps.join_tunnel',
+		key: 'swaps.join_tunnel'
+	}
+];
+
+for (const move of MOVED) {
+	test(`an old address lands on its new home: ${move.what}`, async ({ page }) => {
+		await page.goto(move.old);
+
+		await expect(page).toHaveURL(new RegExp(`${move.lands.replace(/[.?]/g, '\\$&')}$`));
+		await rung(page, move.key);
+	});
+}
+
 /*
  * EVERY ADDRESS SETTINGS GIVES OUT, walked: each registered setting and each row a pane declares
  * for itself, opened by its address. Each lands on its row, open, on screen and rung, or the pane

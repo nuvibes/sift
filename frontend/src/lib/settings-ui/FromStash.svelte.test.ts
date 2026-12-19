@@ -145,7 +145,7 @@ it('chooses the database file in the chooser, never a folder, and grants a folde
 
 	press('Choose');
 	await settle();
-	press('Browse this device');
+	press('Browse the computer running Sift');
 	await settle();
 	expect(calls.get).toHaveBeenLastCalledWith('/library/browse', {
 		query: { scope: 'machine', files: expect.arrayContaining(['stash-go.sqlite*', 'config.yml']) }

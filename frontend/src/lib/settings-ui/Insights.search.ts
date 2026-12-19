@@ -11,9 +11,10 @@ export const RECAP_KEYS = [
 ] as const;
 
 export const COPY = {
-	lede: 'A recap is a few cards about a day, a week, a month or a year, ready once it has ended. Turned off, Sift creates no new recaps of that kind, and the ones it already created stay.',
+	lede: 'Recaps are cards about each day, week, month or year, ready once it ends.',
 	recaps: {
-		heading: 'Recaps'
+		heading: 'Recaps',
+		help: 'Turned off, Sift creates no new recaps of that kind, and the ones it already created stay.'
 	},
 	history: {
 		label: 'Pause or clear your history',

@@ -21,11 +21,10 @@ test('Smart Search is a pane of its own, and says the models are not included', 
 	// The consent sentence is the feature: it reaches the internet and downloads hundreds of MB.
 	const unsupported = await page.locator('.unavailable').count();
 	if (unsupported === 0) {
-		await expect(page.getByRole('link', { name: 'Change in Identify settings' })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Change in Identify settings' })).toHaveAttribute(
-			'href',
-			/\/settings\/tasks#semantic\./
-		);
+		// The switch has one home, this pane.
+		await expect(
+			page.getByRole('switch', { name: /Search using natural language and similarity/i })
+		).toBeVisible();
 	}
 });
 

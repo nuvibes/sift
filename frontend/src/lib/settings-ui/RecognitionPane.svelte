@@ -47,7 +47,7 @@
 	interface Props {
 		/** The anchor on the top block, for the search result that names the feature itself. */
 		id: string;
-		/** The top row: the feature's switch, or where it is switched (`SwitchPointer`). */
+		/** The top row: the feature's switch (`FeatureSwitch`). */
 		consent: Snippet;
 		/** Whether it is switched on. Off, the page is the switch, the status and the way out. */
 		on: boolean;

@@ -23,15 +23,18 @@
 	const panel = new SettingsPanel();
 
 	const BLOCKS: SettingBlock[] = [
-		/* The pair, together: one says whether a place is kept at all and the other says for
-		   which videos, and reading either alone leaves the question the other answers. */
+		/* Whether a place is kept and for which videos, read together, then the playthrough. */
 		{
-			keys: ['playback.resume_enabled', 'playback.resume_minimum_seconds'],
+			heading: COPY.leftOff,
+			keys: [
+				'playback.resume_enabled',
+				'playback.resume_minimum_seconds',
+				'playback.dwell_pictures'
+			],
 			dependsOn: { 'playback.resume_minimum_seconds': 'playback.resume_enabled' }
 		},
-		{ keys: ['playback.dwell_pictures', 'playback.max_transcode_height'] },
-		/* What the converting costs in disk, beside what it costs in quality. */
-		{ keys: ['playback.cache_max_gb'] }
+		/* What converting costs in quality, beside what it costs in disk. */
+		{ heading: COPY.converted, keys: ['playback.max_transcode_height', 'playback.cache_max_gb'] }
 	];
 
 	/* What a screenshot does, taken from the player's drawer: copied, or saved into the library. */

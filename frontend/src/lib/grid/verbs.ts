@@ -290,7 +290,7 @@ function keepVerbs(context: FileVerbsContext, saving: SaveWording): Verb[] {
 	if (handlers.similar && !subject?.concealed) {
 		verbs.push({
 			id: 'similar',
-			label: 'Similar to this',
+			label: 'Show similar',
 			icon: 'image_search',
 			group: 'open',
 			singleOnly: true,

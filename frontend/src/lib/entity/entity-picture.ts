@@ -26,7 +26,7 @@ type EntityPicture = ChipPicture & { src: string };
 
 /** What a History link says of its picture: its cover columns, and whether it has one at all
  * (`pictured`), absent where they were not read. */
-export type LinkCover = CoverOf & { pictured?: boolean | null };
+type LinkCover = CoverOf & { pictured?: boolean | null };
 
 /** A History chip's picture: its cover where the link says it has one, the letter alone where it
  * says it has none, so nothing is asked that would answer 404, and asked for as before where the

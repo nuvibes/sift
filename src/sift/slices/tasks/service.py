@@ -382,7 +382,7 @@ class TasksService:
                     next_run=self._next(task, values, quiet, work.holding, moment),
                     waiting=waiting,
                     held=held_now,
-                    running=work.running,
+                    running=work.running or self._run_open(task),
                     switched_off=task.switched_off(values),
                     drawn_keys=task.drawn_keys(values),
                     dry_run=rehearsed.get(task.id),
@@ -542,6 +542,20 @@ class TasksService:
         for task in one_job:
             lasts[task.id] = _last_job_of(finished.get(task.job_type or ""))
         return lasts
+
+    def _run_open(self, task: ScheduledTask) -> bool:
+        """Whether a run of this task's pass is open: from its first task until the ledger closes
+        it, a little after its last, so the row says it is running rather than when the run before
+        it ended. A task making products owns an open run that is making one of them, as its last
+        run is read (`_lasts`); any other, its pass's."""
+        ledger = self._ledger
+        if ledger is None or task.records_runs or task.job_type is None:
+            return False
+        if products := set(self._products.get(task.id, ())):
+            opened = (ledger.open_run(family) for family in LONG_PASSES)
+            return any(run is not None and products & run.made_for for run in opened)
+        family = family_of(task.job_type)
+        return family in LONG_PASSES and ledger.open_run(family) is not None
 
     # --- running one -------------------------------------------------------------------------
 

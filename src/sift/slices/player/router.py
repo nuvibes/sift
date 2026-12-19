@@ -303,11 +303,11 @@ async def _unread(
     if plan.route is policy.Route.UNREAD:
         given_up = await content.verdict_of(asset.id, VerdictProduct.PROBE)
         if given_up is not None and not given_up.transient:
-            # A tool's own words can name a path: only an admin reads them.
-            said = (
-                given_up.reason if viewer.is_admin else why_left_out(given_up.code, given_up.reason)
-            )
-            plan = replace(plan, reason=f"Sift couldn't read this file: {said}")
+            # A tool's own words can name a path: only an admin reads them, after the code's sentence.
+            said = why_left_out(given_up.code, given_up.reason)
+            if viewer.is_admin:
+                said = f"{said} Details: {given_up.reason}"
+            plan = replace(plan, reason=said)
         else:
             await _read(request, asset.id)
     return plan

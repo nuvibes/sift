@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The phrasing check over the server's copy: the shapes of a sentence a person would not write.
 
-`phrasing` in `data/vocabulary.json` is ratcheted per file by `test_copy_vocabulary.py`, the same
-way as the word lists. These prove each pattern on a planted server string, read the way that gate
+`phrasing` in `data/vocabulary.json` is held at zero by `test_copy_vocabulary.py`, the same way
+as the word lists. These prove each pattern on a planted server string, read the way that gate
 reads a module, and prove the rewrite of the shipped sentence it was drawn from passes.
 """
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from tests.gates import server_copy, vocabulary
-from tests.gates.test_copy_vocabulary import compare, counts
+from tests.gates.test_copy_vocabulary import held_at_zero
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
@@ -39,8 +39,8 @@ PAIRS = (
 )
 
 
-def test_phrasing_is_ratcheted_with_the_word_lists() -> None:
-    assert "phrasing" in vocabulary.CHECKS
+def test_phrasing_is_held_at_zero_with_the_word_lists() -> None:
+    assert "phrasing" in vocabulary.HELD_AT_ZERO
 
 
 @pytest.mark.parametrize(("shipped", "rewritten"), PAIRS)
@@ -49,16 +49,17 @@ def test_a_planted_server_string_is_found_and_its_rewrite_passes(
 ) -> None:
     planted = server_copy.copy_in(f"refuse(detail={shipped!r})\n", "src/sift/planted.py")
     assert planted, "the reader did not read the planted string"
-    assert counts(planted)["phrasing"].get("src/sift/planted.py", 0) >= 1
+    assert any("src/sift/planted.py" in line for line in held_at_zero(planted))
     assert vocabulary.offences("phrasing", rewritten) == []
 
 
-def test_a_planted_string_is_a_rise_the_ratchet_refuses() -> None:
+def test_a_planted_string_is_refused_by_the_hold() -> None:
     planted = server_copy.copy_in(
         'refuse(detail="Press one again to take it out.")\n', "src/sift/planted.py"
     )
-    rises, _falls = compare(counts(planted)["phrasing"], {})
-    assert rises == ["src/sift/planted.py: 1, recorded 0"]
+    assert [line.strip().split("  ")[0] for line in held_at_zero(planted)] == [
+        "src/sift/planted.py:1"
+    ]
 
 
 def test_twenty_five_words_pass_and_the_twenty_sixth_is_found() -> None:

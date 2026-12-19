@@ -30,6 +30,10 @@ SOURCE = REPO / "src" / "sift"
 #: Tables that hold an asset id on purpose and are not cleared when the asset ends: each entry says
 #: why a row about a file is still TRUE after the file has gone. It stays short.
 KEEPS_ITS_IDS: dict[str, str] = {
+    "file_transfers": (
+        "A move between disks in flight: finished or taken back at the next start, then removed. A "
+        "key would take the row, and with it the way back, with the file part way."
+    ),
     "semantic_unrecorded": (
         "A file whose numbers are still held after its record went: the orphans Maintenance counts "
         "and the sweep's prune clears. A key would take the row with the file, which is the one "

@@ -42,7 +42,7 @@ export const COPY = {
 		againHelp: 'Download the models again only if a file is damaged.',
 		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
 		couldNotStart:
-			"Couldn't start the download. Check that this device is connected to the internet."
+			"Couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	previous: (count: number) =>
 		`${count.toLocaleString()} of those were described by the previous model and are left out of Smart Search until Sift describes them again.`,
@@ -108,7 +108,7 @@ export function switchOffer(offer: SemanticSwitch): string {
 	const disk = offer.disk_bytes > 0 ? size(offer.disk_bytes) : null;
 	if (disk) costs.push(`takes about ${disk} of extra space until the switch`);
 	const time = sayWindow(offer.seconds_low, offer.seconds_high);
-	if (time !== NOT_ENOUGH_TO_SAY) costs.push(`takes ${time} on this device`);
+	if (time !== NOT_ENOUGH_TO_SAY) costs.push(`takes ${time} on the computer running Sift`);
 	const cost = costs.length ? ` ${sentence(costs)}.` : '';
 	return `${gain} ${how}${cost}`;
 }

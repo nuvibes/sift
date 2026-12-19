@@ -24,9 +24,10 @@
 	} from '$lib/shell/selftest';
 	import { FACES_DEVICE_KEY } from '$lib/people/faces.svelte';
 	import { SEMANTIC_DEVICE_KEY } from '$lib/search/semantic.svelte';
-	import Icon from '$lib/components/Icon.svelte';
 	import Button from '$lib/components/common/Button.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
+	import Fold from '$lib/components/common/Fold.svelte';
 	import Problem from '$lib/components/common/Problem.svelte';
 	import Empty from '$lib/components/common/Empty.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -36,6 +37,9 @@
 	import KeepingUp from './KeepingUp.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import SmbSigning from './SmbSigning.svelte';
+	import PerformanceDrives from './PerformanceDrives.svelte';
+	import PerformanceMeasured from './PerformanceMeasured.svelte';
+	import Readings, { type Reading } from './Readings.svelte';
 
 	/* The graphics card, read once for the block that describes it and the row that deletes it. */
 	const gpu = new GraphicsCardState();
@@ -204,9 +208,13 @@
 		}
 	}
 
+	/* A suggestion that changes something, and one that only says the setting already matches. */
+	const changing = (all: Recommendation[]) => all.filter((one) => one.changes_anything);
+	const matching = (all: Recommendation[]) => all.filter((one) => !one.changes_anything);
+
 	/* Through the ordinary settings save: the same validation and rollback as a typed number. */
 	async function applyAll(recommendations: Recommendation[]) {
-		const changes = recommendations.filter((one) => one.changes_anything);
+		const changes = changing(recommendations);
 		if (changes.length === 0) return;
 		applying = true;
 		try {
@@ -243,163 +251,107 @@
 		if (value === 'auto') return 'Automatic';
 		return null;
 	}
+
+	type Card = Pick<components['schemas']['GpuCard'], 'name' | 'vram_bytes'> & {
+		can_compute?: boolean;
+	};
+
+	/* A row per card: a machine can have more than one, and naming one is quietly wrong. */
+	function cardRows(cards: Card[], mark: boolean): Reading[] {
+		return cards.map((card, at) => ({
+			name: at === 0 ? COPY.hardware.gpu : COPY.hardware.alsoInstalled,
+			value: `${card.name ?? COPY.hardware.unnamedGpu}${
+				card.vram_bytes ? ` \u2014 ${readableMemory(card.vram_bytes)}` : ''
+			}${mark && card.can_compute && cards.length > 1 ? COPY.hardware.usesThisOne : ''}`
+		}));
+	}
+
+	/* CPU, memory and GPU in view, the rest under More about this; Copy reads both. */
+	const serverRows = $derived.by((): { shown: Reading[]; folded: Reading[] } => {
+		if (!hardware) return { shown: [], folded: [] };
+		const unnamed = hardware.cuda || hardware.rocm;
+		const cards = hardware.gpu_cards?.length
+			? cardRows(hardware.gpu_cards, true)
+			: [
+					{
+						name: COPY.hardware.gpu,
+						value: unnamed ? COPY.hardware.unnamedPresent : COPY.hardware.noGpu
+					}
+				];
+		const encoders = hardware.transcode_encoders;
+		return {
+			shown: [
+				{ name: COPY.hardware.cpu, value: hardware.cpu_model ?? COPY.hardware.unknown },
+				{ name: COPY.hardware.memory, value: memory },
+				cards[0]
+			],
+			folded: [
+				{ name: COPY.hardware.threads, value: String(hardware.cpu_count) },
+				...runningOn.map((one) => ({ name: one.what, value: one.where })),
+				...cards.slice(1),
+				...(hardware.gpu_driver
+					? [{ name: COPY.hardware.driver, value: hardware.gpu_driver }]
+					: []),
+				{
+					name: COPY.hardware.encoders,
+					value: encoders.length > 0 ? encoders.join(', ') : COPY.hardware.noEncoders
+				}
+			]
+		};
+	});
+
+	const hereRows = $derived(
+		here
+			? [
+					{ name: COPY.hardware.cpu, value: here.cpu_model ?? COPY.hardware.unknown },
+					{ name: COPY.hardware.threads, value: String(here.thread_count) },
+					{ name: COPY.hardware.memory, value: readableMemory(here.installed_ram_bytes) },
+					...cardRows(here.gpu_cards, false)
+				]
+			: []
+	);
 </script>
 
 <section class="performance">
 	<p class="lede">{COPY.lede}</p>
 
-	<!-- What the machine is, before anything that tunes it. -->
-	{#if hardware}
-		<div class="machine" data-testid="hardware" bind:this={machineEl}>
-			<!-- WHOSE MACHINE. -->
-			<SectionHeading>
-				{serverBlockName}
-				{#snippet actions()}
-					<!-- Somebody asking for help with Sift is asked what their machine is, and reading a
-					     table back by hand is how a wrong answer gets given. -->
-					<Tooltip label={copied ? COPY.hardware.copied : COPY.hardware.copy}>
-						<Button
-							tone="ghost"
-							size="small"
-							icon={copied ? 'check' : 'content_copy'}
-							aria-label={COPY.hardware.copyDetails}
-							onclick={() => void copyMachine()}
-						/>
-					</Tooltip>
-				{/snippet}
-			</SectionHeading>
-			<dl class="readings">
-				<div>
-					<dt>{COPY.hardware.cpu}</dt>
-					<dd>{hardware.cpu_model ?? COPY.hardware.unknown}</dd>
-				</div>
-				<div>
-					<dt>{COPY.hardware.threads}</dt>
-					<dd>{hardware.cpu_count}</dd>
-				</div>
-				<div>
-					<dt>{COPY.hardware.memory}</dt>
-					<dd>{memory}</dd>
-				</div>
-				<!--
-					A ROW PER ADAPTER, because a machine can have more than one and naming only one is
-					a description of somebody's computer that is quietly wrong.
-				-->
-				{#if hardware.gpu_cards && hardware.gpu_cards.length > 0}
-					{#each hardware.gpu_cards as card, at (`${at}-${card.name}`)}
-						<div>
-							<dt>{at === 0 ? COPY.hardware.gpu : COPY.hardware.alsoInstalled}</dt>
-							<dd>
-								{card.name ?? COPY.hardware.unnamedGpu}{card.vram_bytes
-									? ` \u2014 ${readableMemory(card.vram_bytes)}`
-									: ''}{card.can_compute && hardware.gpu_cards.length > 1
-									? COPY.hardware.usesThisOne
-									: ''}
-							</dd>
-						</div>
-					{/each}
-				{:else}
-					<div>
-						<dt>{COPY.hardware.gpu}</dt>
-						<dd>
-							{#if hardware.cuda || hardware.rocm}
-								{COPY.hardware.unnamedPresent}
-							{:else}
-								{COPY.hardware.noGpu}
-							{/if}
-						</dd>
-					</div>
-				{/if}
-				{#if hardware.gpu_driver}
-					<div>
-						<dt>{COPY.hardware.driver}</dt>
-						<dd>{hardware.gpu_driver}</dd>
-					</div>
-				{/if}
-				<div>
-					<dt>{COPY.hardware.encoders}</dt>
-					<dd>
-						{hardware.transcode_encoders.length > 0
-							? hardware.transcode_encoders.join(', ')
-							: COPY.hardware.noEncoders}
-					</dd>
-				</div>
-				{#each runningOn as one (one.what)}
-					<div>
-						<dt>{one.what}</dt>
-						<dd>{one.where}</dd>
-					</div>
-				{/each}
-			</dl>
-			<!--
-				What Sift noticed about this machine, not a failure of anything anybody did, so it is
-				not a `Problem` and is deliberately not announced as one.
-			-->
-			{#each hardware.warnings as note, at (`${at}:${note}`)}
-				<p class="note">{note}</p>
-			{/each}
-		</div>
+	<!-- First, the question this pane is opened with. It is read again as settings change, so it
+	     also answers "did that help" after a change below. -->
+	{#if health}
+		<KeepingUp {health} {selfTest} />
 	{/if}
 
-	{#if here}
-		<!--
-			THE COMPUTER THE PERSON IS ACTUALLY SITTING AT, and only when it is a different one.
-		-->
-		<div class="machine" data-testid="local-hardware">
-			<SectionHeading>{COPY.hardware.thisDevice}</SectionHeading>
-			<dl class="readings">
-				<div>
-					<dt>{COPY.hardware.cpu}</dt>
-					<dd>{here.cpu_model ?? COPY.hardware.unknown}</dd>
-				</div>
-				<div>
-					<dt>{COPY.hardware.threads}</dt>
-					<dd>{here.thread_count}</dd>
-				</div>
-				<div>
-					<dt>{COPY.hardware.memory}</dt>
-					<dd>{readableMemory(here.installed_ram_bytes)}</dd>
-				</div>
-				<!-- Named, though none of it does work for Sift. -->
-				{#each here.gpu_cards as card, at (`${at}-${card.name}`)}
-					<div>
-						<dt>{at === 0 ? COPY.hardware.gpu : COPY.hardware.alsoInstalled}</dt>
-						<dd>
-							{card.name ?? COPY.hardware.unnamedGpu}{card.vram_bytes
-								? ` \u2014 ${readableMemory(card.vram_bytes)}`
-								: ''}
-						</dd>
-					</div>
-				{/each}
-			</dl>
-			<p class="note">{COPY.hardware.elsewhere}</p>
-		</div>
-	{/if}
+	<!-- What a person changes here: how much Sift does at the same time, and how much less while
+	     somebody works. -->
+	<Concurrency />
 
-	<!-- Straight after the table that names the card: this says what to do when it isn't used. -->
-	<GraphicsCard card={gpu} />
-
-	<!-- Every model in one press: what Browse suggests on a new install, kept here for later. -->
-	<ModelsOffer placed="settings" />
-	<SuggestModels />
-
-	<!-- The benchmark, under the device it measures; its advice goes through the settings save. -->
+	<!-- The benchmark; its advice goes through the settings save. -->
 	{#if selfTest}
 		<div class="block" data-testid="self-test">
 			<SectionHeading id={MEASURE_ANCHOR}>{COPY.measure.name}</SectionHeading>
 			<div class="self-test">
-				<!-- The benchmark as a row; what it measures is the row's More about this. -->
-				<!-- What waits on the benchmark; `measured`, not `finished`, as rates outlive a restart. -->
-				{#snippet unmeasured()}
-					<span data-testid="self-test-unmeasured">{COPY.measure.unmeasured}</span>
+				<!-- While it runs, what helps it; before the first, what waits on it. `measured`, not
+				     `finished`, as rates outlive a restart. -->
+				{#snippet waiting()}
+					{#if selfTest?.running || testing}
+						<span data-testid="self-test-quiet">{COPY.measure.quiet}</span>
+					{:else}
+						<span data-testid="self-test-unmeasured">{COPY.measure.unmeasured}</span>
+					{/if}
 				{/snippet}
+				<!-- A suggestion as a row: the change at the end, the server's reason folded. Only one
+				     that changes something; the rest are listed under the fold. -->
 				{#snippet suggestions(rows: Recommendation[], testid: string)}
 					{#if rows.length > 0}
-						<dl class="suggestions" data-testid={testid}>
+						<div data-testid={testid}>
 							{#each rows as one (one.key)}
-								<div class="suggestion" class:unchanged={!one.changes_anything}>
-									<dt>{one.label}</dt>
-									<dd>
+								<div class="suggestion" data-key={one.key}>
+									<LabelledRow
+										label={one.label}
+										help={one.reason.startsWith('Measured') ? COPY.measure.measuredHere : undefined}
+										disclosure={one.reason}
+										looseColumn
+									>
 										<!-- The arrow character, not "-&gt;": what is on screen is typeset. -->
 										<span class="numbers">
 											{one.current === 0 ? COPY.measure.automatic : one.current} &rarr;
@@ -407,11 +359,10 @@
 												{one.suggested === 0 ? COPY.measure.automatic : one.suggested}
 											</strong>
 										</span>
-										<p class="reason">{one.reason}</p>
-									</dd>
+									</LabelledRow>
 								</div>
 							{/each}
-						</dl>
+						</div>
 					{/if}
 				{/snippet}
 				<LabelledRow
@@ -419,7 +370,7 @@
 					label={COPY.measure.row}
 					help={COPY.measure.help}
 					disclosure={COPY.measure.about(selfTest.whole_seconds, selfTest.whole_timed)}
-					foot={selfTest.running || testing || selfTest.measured ? undefined : unmeasured}
+					foot={selfTest.running || testing || !selfTest.measured ? waiting : undefined}
 				>
 					<Button
 						tone="secondary"
@@ -456,8 +407,6 @@
 							onstopped={() => void refresh()}
 						/>
 					</div>
-				{:else}
-					<p class="verdict" data-testid="self-test-quiet">{COPY.measure.quiet}</p>
 				{/if}
 
 				{#if selfTest.measurement?.failed}
@@ -467,36 +416,40 @@
 						{COPY.measure.failed(selfTest.measurement.failed)}
 					</p>
 				{:else if selfTest.finished && selfTest.recommendations.length > 0}
-					{@const changes = selfTest.recommendations.filter((one) => one.changes_anything)}
-					{@const set = selfTest.recommendations.filter(wasSet)}
-					{@const rest = selfTest.recommendations.filter((one) => !wasSet(one))}
+					{@const changes = changing(selfTest.recommendations)}
+					{@const set = matching(selfTest.recommendations).filter(wasSet)}
+					{@const same = matching(selfTest.recommendations).length}
 					{#if set.length > 0}
 						<p class="verdict" data-testid="self-test-set-by-sift">
 							{COPY.measure.setBySift(set.length)}
 						</p>
-						{@render suggestions(set, 'self-test-set')}
-						{#if rest.length > 0}
+						{#if changes.length > 0}
 							<p class="verdict apart" data-testid="self-test-not-set">
-								{COPY.measure.notSet(rest.length)}
+								{COPY.measure.notSet(changes.length)}
 							</p>
 						{/if}
 					{/if}
-					{@render suggestions(rest, 'self-test-suggested')}
+					{@render suggestions(changes, 'self-test-suggested')}
 					<!-- Not on a pane held read only: applying is a change to how hard the computer works. -->
 					{#if changes.length > 0 && !held()}
-						<Button
-							tone="primary"
-							onclick={() => applyAll(selfTest?.recommendations ?? [])}
-							disabled={applying}
-						>
-							{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
-						</Button>
-						<p class="verdict">
-							{COPY.measure.nothingYet}
-						</p>
-					{:else}
+						<div class="apply">
+							<Button
+								tone="primary"
+								onclick={() => applyAll(selfTest?.recommendations ?? [])}
+								disabled={applying}
+							>
+								{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
+							</Button>
+							<p class="verdict">{COPY.measure.nothingYet}</p>
+						</div>
+					{:else if changes.length === 0}
 						<p class="verdict" data-testid="self-test-agrees">
 							{COPY.measure.agrees}
+						</p>
+					{/if}
+					{#if changes.length > 0 && same > 0}
+						<p class="verdict quiet-line" data-testid="self-test-matched">
+							{COPY.measure.matched(same)}
 						</p>
 					{/if}
 				{:else if selfTest.finished}
@@ -505,149 +458,75 @@
 					</p>
 				{/if}
 
-				{#each selfTest.finished ? selfTest.notes : [] as note (note)}
-					<p class="verdict" data-testid="self-test-note">{note}</p>
-				{/each}
 				{#if selfTest.whole_to_come && !selfTest.running}
 					<p class="verdict" data-testid="self-test-whole">
 						{COPY.measure.wholeToCome(selfTest.whole_due)}
 					</p>
 				{/if}
 
-				{#if selfTest.finished && selfTest.measurement?.decode}
-					<!-- The two rates Generate and Identify read every file by. -->
-					<p class="verdict" data-testid="self-test-decode">
-						{COPY.measure.decode(
-							Math.round(selfTest.measurement.decode.frames_per_second),
-							Math.round(selfTest.measurement.decode.seek_seconds * 1000),
-							selfTest.measurement.storages.some((one) => one.remote)
-						)}
-					</p>
+				{#if selfTest.finished}
+					<PerformanceMeasured {selfTest} same={matching(selfTest.recommendations)} />
 				{/if}
 
 				{#if selfTest.finished && (selfTest.measurement?.storages?.length ?? 0) > 0}
-					<!-- Each storage's curve, so the number above is read off what it came from. -->
-					<div class="storages" data-testid="self-test-storages">
-						<SectionHeading level={3}>{COPY.measure.shares}</SectionHeading>
-						{#if shareReads > 0}
-							<p class="verdict" data-testid="self-test-share-reads">
-								{COPY.measure.shareReads(shareReads)}
-							</p>
-						{/if}
-						{#each selfTest.measurement?.storages ?? [] as curve (curve.storage)}
-							<div class="storage">
-								<p class="storage-name">{curve.label}</p>
-								{#if curve.folders}
-									<p class="storage-name">{COPY.measure.folders(curve.folders)}</p>
-								{/if}
-								{#if curve.failed}
-									<p class="verdict">{COPY.measure.notMeasured(curve.failed)}</p>
-								{:else}
-									<ul class="storage-levels">
-										{#each curve.levels as level (level.at_once)}
-											<li class:best={level.at_once === curve.best_at_once}>
-												{COPY.measure.level(level.at_once, level.megabytes_per_second)}
-											</li>
-										{/each}
-									</ul>
-									{#if curve.best_at_once !== null && curve.best_at_once !== undefined}
-										<p class="storage-name">
-											{COPY.measure.quickest(curve.best_at_once)}{curve.remote &&
-											shareReads > 0 &&
-											curve.best_at_once !== shareReads
-												? COPY.measure.readingAt(shareReads)
-												: ''}
-										</p>
-									{/if}
-								{/if}
-								<!-- What the storage can give beside what Sift's own reads get from it. -->
-								<div data-testid="self-test-storage-rates">
-									{#if curve.ceiling_mb_per_second}
-										<p class="storage-name">{COPY.measure.canGive(curve.ceiling_mb_per_second)}</p>
-									{/if}
-									{#if curve.small_files_per_second && curve.small_mb_per_second}
-										<p class="storage-name">
-											{COPY.measure.small(curve.small_files_per_second, curve.small_mb_per_second)}
-										</p>
-									{/if}
-									{#if curve.listed_per_second}
-										<p class="storage-name">{COPY.measure.listed(curve.listed_per_second)}</p>
-									{/if}
-									{#if curve.achieved_mb_per_second}
-										<p class="storage-name">
-											{COPY.measure.achieved(curve.achieved_mb_per_second, curve.achieved_percent)}
-										</p>
-									{/if}
-									{#if curve.read_megabytes}
-										<p class="storage-name">{COPY.measure.readSince(curve.read_megabytes)}</p>
-									{:else if curve.remote}
-										<p class="storage-name">{COPY.measure.notReadYet}</p>
-									{/if}
-								</div>
-							</div>
-						{/each}
-					</div>
+					<PerformanceDrives storages={selfTest.measurement?.storages ?? []} {shareReads} />
 				{/if}
 
 				<!-- Beside what the benchmark says of the drives: the one setting of Windows' that limits
 				     reading from a network share. -->
 				<SmbSigning />
-
-				{#if selfTest.finished && selfTest.card && !selfTest.card.failed}
-					{@const card = selfTest.card}
-					<div class="storages" data-testid="self-test-card">
-						<SectionHeading level={3}>{COPY.measure.gpu}</SectionHeading>
-						<ul class="storage-levels">
-							{#each card.levels as level (level.at_once)}
-								<li class:best={level.at_once === card.best_at_once}>
-									{COPY.measure.previews(level.at_once, level.per_second)}
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-
-				{#if selfTest.finished && selfTest.models.some((one) => !one.failed)}
-					<!-- A model not measured is said in the notes above, so only the measured are listed. -->
-					<div class="storages" data-testid="self-test-models">
-						<SectionHeading level={3}>{COPY.measure.models}</SectionHeading>
-						{#each selfTest.models.filter((one) => !one.failed) as model (model.name)}
-							<div class="storage">
-								<p class="storage-name">{COPY.measure.modelOn(model.name, model.device)}</p>
-								<ul class="storage-levels">
-									{#each model.levels as level (level.at_once)}
-										<li class:best={level.at_once === model.best_at_once}>
-											{COPY.measure.files(level.at_once, level.files_per_second)}
-										</li>
-									{/each}
-								</ul>
-								{#if model.seconds_per_file !== null && model.seconds_per_file !== undefined}
-									<p class="storage-name">
-										{COPY.measure.perFile(
-											model.seconds_per_file,
-											model.megabytes,
-											model.card_megabytes
-										)}
-									</p>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				{/if}
 			</div>
 		</div>
 	{/if}
 
-	<!--
-		Read-only, and below the controls on purpose: it is the answer to "did that change help", which
-		is a question you ask after touching something above.
-	-->
-	{#if health}
-		<KeepingUp {health} {selfTest} />
+	<!-- What the machine is: read for a bug report more than to decide anything. -->
+	{#if hardware}
+		<div class="machine" data-testid="hardware" bind:this={machineEl}>
+			<!-- WHOSE MACHINE. -->
+			<SectionHeading>
+				{serverBlockName}
+				{#snippet actions()}
+					<!-- Somebody asking for help with Sift is asked what their machine is, and reading a
+					     table back by hand is how a wrong answer gets given. -->
+					<Tooltip label={copied ? COPY.hardware.copied : COPY.hardware.copy}>
+						<Button
+							tone="ghost"
+							size="small"
+							icon={copied ? 'check' : 'content_copy'}
+							aria-label={COPY.hardware.copyDetails}
+							onclick={() => void copyMachine()}
+						/>
+					</Tooltip>
+				{/snippet}
+			</SectionHeading>
+			<Readings rows={serverRows.shown} />
+			<MoreAbout><Readings rows={serverRows.folded} /></MoreAbout>
+			<!--
+				What Sift noticed about this machine, not a failure of anything anybody did, so it is
+				not a `Problem` and is deliberately not announced as one.
+			-->
+			{#each hardware.warnings as note, at (`${at}:${note}`)}
+				<p class="note">{note}</p>
+			{/each}
+		</div>
 	{/if}
 
-	<!-- How much Sift does at the same time, and how much less while somebody works. -->
-	<Concurrency />
+	{#if here}
+		<!-- THE COMPUTER THE PERSON IS ACTUALLY SITTING AT, and only when it is a different one. -->
+		<div class="machine" data-testid="local-hardware">
+			<SectionHeading>{COPY.hardware.thisDevice}</SectionHeading>
+			<Readings rows={hereRows} />
+			<p class="note">{COPY.hardware.elsewhere}</p>
+		</div>
+	{/if}
+
+	<!-- Straight after the table that names the card: this says what to do when it isn't used. -->
+	<GraphicsCard card={gpu} />
+
+	<!-- Every model in one press: what Browse suggests on a new install, kept here for later. -->
+	<ModelsOffer placed="settings" />
+	<!-- A switch set once per install, so folded; a search for it opens the fold. -->
+	<Fold summary={COPY.suggesting} id="performance.suggesting"><SuggestModels /></Fold>
 
 	<!-- LAST, whatever else the pane holds: the one act here that takes something away sits where
 	     nobody reaches it on the way to something else. -->
@@ -662,70 +541,28 @@
 		gap: var(--space-3);
 	}
 
-	.suggestions {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		margin: 0;
-	}
-
-	.suggestion.unchanged {
-		opacity: 0.55;
-	}
-
-	.suggestion dt {
-		font-weight: 600;
-	}
-
-	.suggestion dd {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		margin: 0;
+	/* A suggestion's wrapper only carries its key: the row inside lays itself out. */
+	.suggestion {
+		display: contents;
 	}
 
 	.numbers {
-		font-variant-numeric: tabular-nums;
-	}
-
-	.reason {
-		margin: 0;
 		color: var(--sift-ink-2);
-		font: var(--text-body-sm);
-	}
-
-	/* Each share's curve, under the suggestions it produced. */
-	.storages {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	.storage {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-	}
-
-	.storage-name {
-		margin: 0;
-		color: var(--sift-ink-2);
-		font: var(--text-body-sm);
-	}
-
-	.storage-levels {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		font: var(--text-body-sm);
+		font: var(--text-body);
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 
-	.storage-levels .best {
+	.numbers strong {
+		color: var(--sift-ink);
 		font-weight: 600;
+	}
+
+	.apply {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
 	}
 
 	/* No width of its own: the shell caps the content once, for every pane. */
@@ -753,56 +590,6 @@
 		margin-block-end: var(--space-8);
 	}
 
-	/* The one control on this pane that is an icon and nothing else. */
-	/* One row per fact, in the shape every fact on a settings pane has (`FactRow`): the name in
-	 * semibold full ink on the left, the value in quieter ink against the right edge, both on
-	 * one baseline. */
-	.readings {
-		margin: var(--space-3) 0 0;
-	}
-
-	.readings > div {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: baseline;
-		column-gap: var(--space-6);
-		padding-block: var(--space-4);
-	}
-
-	/* A line only BETWEEN two facts, drawn by the lower one: the last fact draws none, so the
-	   next group's heading keeps the only line between the two groups. */
-	.readings > div + div {
-		border-block-start: 1px solid var(--sift-line);
-	}
-
-	.readings dt {
-		color: var(--sift-ink);
-		font: var(--text-body);
-		font-weight: 600;
-		line-height: 1.3;
-	}
-
-	.readings dd {
-		margin: 0;
-		color: var(--sift-ink-2);
-		font: var(--text-body);
-		font-variant-numeric: tabular-nums;
-		text-align: end;
-	}
-
-	/* At a phone's width a fact stacks as a settings row does: the value under its name,
-	   starting where the name starts. */
-	@media (max-width: 767px) {
-		.readings > div {
-			grid-template-columns: minmax(0, 1fr);
-			row-gap: var(--space-1);
-		}
-
-		.readings dd {
-			text-align: start;
-		}
-	}
-
 	.verdict {
 		margin: 0;
 		color: var(--sift-ink-2);
@@ -811,6 +598,11 @@
 
 	.verdict.apart {
 		margin-block-start: var(--space-4);
+	}
+
+	.verdict.quiet-line {
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	/* The bar, the count under it and the wait's time and press, as one block held off the

@@ -150,7 +150,7 @@ test.beforeEach(async ({ page }) => {
 
 /* Choosing a shape through the screen bar's menu, which shuts on the choice. */
 async function chooseLayout(page: Page, named: string) {
-	await page.getByRole('combobox', { name: 'Layouts', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).click();
 	await page.getByRole('option', { name: named, exact: true }).click();
 }
 
@@ -187,7 +187,7 @@ test('a feed is removed from its own menu, and the last one stays', async ({ pag
 test('the controls survive filling the screen, and stay above it', async ({ page }) => {
 	/* Fullscreen draws only the fullscreen element, so the shared bar has to be inside it. */
 	await page.goto('/theater');
-	const layout = page.getByRole('combobox', { name: 'Layouts', exact: true });
+	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
 	await expect(layout).toBeVisible();
 
 	const before = await layout.boundingBox();
@@ -218,7 +218,7 @@ test('the bar goes quiet while filled, and reaching for it brings it back', asyn
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 
-	const layout = page.getByRole('combobox', { name: 'Layouts', exact: true });
+	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
 	/* The wall, not a cell: a width-limited cell does not grow with the wall. */
 	const wall = page.locator('.wall');
 
@@ -243,7 +243,7 @@ test('the cells ease down with the top bar rather than jump', async ({ page }) =
 	await expect(cells(page)).toHaveCount(2);
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	const layout = page.getByRole('combobox', { name: 'Layouts', exact: true });
+	const layout = page.getByRole('combobox', { name: 'Choose layout', exact: true });
 	await page.keyboard.press('b');
 	await expect(layout).toBeHidden();
 	await settled(page);
@@ -313,7 +313,7 @@ test('a layout is chosen from the menu and applies immediately', async ({ page }
 	await expect(cells(page)).toHaveCount(2);
 
 	/* Retired shapes stay accepted by the server, since saved walls are filed under them. */
-	await page.getByRole('combobox', { name: 'Layouts', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).click();
 	for (const gone of ['One', 'Stacked', 'Stacked three', 'One above two', 'Two above one']) {
 		await expect(page.getByRole('option', { name: gone, exact: true })).toHaveCount(0);
 	}
@@ -680,6 +680,16 @@ test('pointing at a facet value washes the cell it will narrow, and only that on
 			body: JSON.stringify({ facet, values: [{ value: 'runway', count: 1 }] })
 		});
 	});
+	/* The panel asks for its columns together; each answers with the one value. */
+	await page.route('**/api/assets/facets/columns*', (route) => {
+		const asked = new URL(route.request().url()).searchParams.getAll('facet');
+		const columns = asked.map((facet) => ({ facet, values: [{ value: 'runway', count: 1 }] }));
+		return route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ columns })
+		});
+	});
 	await page.goto('/theater');
 	await expect(cells(page)).toHaveCount(2);
 
@@ -726,7 +736,7 @@ test('the keyboard is told Portrait and Landscape, as the pointer is', async ({ 
 	await expect(cells(page)).toHaveCount(2);
 	await page.mouse.move(1, 1);
 
-	await page.getByRole('combobox', { name: 'Layouts', exact: true }).focus();
+	await page.getByRole('combobox', { name: 'Choose layout', exact: true }).focus();
 	await page.keyboard.press('Enter');
 	await page.keyboard.press('Home');
 	const highlighted = page.locator('[role=option][data-highlighted]');
@@ -770,7 +780,7 @@ test('a filled 1x1 Portrait cell rises as the bars leave and never dips first', 
 
 	await page.keyboard.press('f');
 	await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
-	await reachFor(page, 'top', page.getByRole('combobox', { name: 'Layouts', exact: true }));
+	await reachFor(page, 'top', page.getByRole('combobox', { name: 'Choose layout', exact: true }));
 	await settled(page);
 	await stopped(page, cells(page).first());
 

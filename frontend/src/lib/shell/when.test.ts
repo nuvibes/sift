@@ -338,32 +338,50 @@ describe('sayWindow', () => {
 	const DAY = 86_400;
 
 	/* The shapes the rule names, each from the bounds that should produce it. */
-	it('says a window in words, rounded out to a step that grows with the wait', () => {
+	it('says a range in one unit, both ends rounded out to a step that grows with the wait', () => {
 		expect(sayWindow(20, 50)).toBe('under a minute');
 		expect(sayWindow(70, 4 * MINUTE)).toBe('under 5 minutes');
 		expect(sayWindow(12 * MINUTE, 12 * MINUTE)).toBe('about 10 to 15 minutes');
 		expect(sayWindow(33 * MINUTE, 44 * MINUTE)).toBe('about 30 to 45 minutes');
 		expect(sayWindow(4 * MINUTE, 50 * MINUTE)).toBe('under 50 minutes');
 		expect(sayWindow(4 * MINUTE, 58 * MINUTE)).toBe('under an hour');
-		expect(sayWindow(8 * MINUTE, 50 * MINUTE)).toBe('about 5 to 50 minutes');
-		expect(sayWindow(40 * MINUTE, 55 * MINUTE)).toBe('about 40 to 55 minutes');
-		expect(sayWindow(40 * MINUTE, 58 * MINUTE)).toBe('about 40 minutes to an hour');
+		expect(sayWindow(2 * HOUR, 30 * HOUR)).toBe('about 2 to 30 hours');
+		expect(sayWindow(40 * MINUTE, 58 * MINUTE)).toBe('about 40 to 60 minutes');
 		expect(sayWindow(HOUR, HOUR)).toBe('about an hour');
 		expect(sayWindow(2.2 * HOUR, 4.6 * HOUR)).toBe('about 2 to 5 hours');
-		expect(sayWindow(100 * MINUTE, 130 * MINUTE)).toBe('about 1 to 3 hours');
 		expect(sayWindow(18 * HOUR, 26 * HOUR)).toBe('about 18 to 27 hours');
 		expect(sayWindow(2.5 * DAY, 2.9 * DAY)).toBe('about 2 to 3 days');
-	});
-
-	it('never rounds a low end of five minutes or more to nothing', () => {
-		expect(sayWindow(20 * MINUTE, 70 * MINUTE)).toBe('about 20 minutes to 2 hours');
-		expect(sayWindow(7 * MINUTE, 3 * HOUR)).toBe('about 5 minutes to 3 hours');
-		expect(sayWindow(4 * MINUTE, 70 * MINUTE)).toBe('under 2 hours');
-	});
-
-	it('says one figure only where both ends land on the same step', () => {
 		expect(sayWindow(2 * HOUR, 2 * HOUR)).toBe('about 2 hours');
-		expect(sayWindow(2 * HOUR, 2.1 * HOUR)).toBe('about 2 to 3 hours');
+	});
+
+	/* The figures of one night, before and after: "about 125 minutes to 4 days" put minutes beside
+	   days, and "495 minutes to 13 days" too. Activity sends its figure over 1.3 to its figure
+	   times 1.3. */
+	it("always says the low end: in its own unit where it is nothing in the high end's", () => {
+		expect(sayWindow(12 * HOUR, 27 * HOUR)).toBe('about 12 to 27 hours');
+		expect(sayWindow(125 * MINUTE, 4 * DAY)).toBe('about 2 hours to 4 days');
+		expect(sayWindow(495 * MINUTE, 13 * DAY)).toBe('about 8 hours to 13 days');
+		expect(sayWindow((12 * HOUR) / 1.3, 12 * HOUR * 1.3)).toBe('about 9 to 18 hours');
+		expect(sayWindow(20 * MINUTE, 5 * HOUR)).toBe('about 20 minutes to 5 hours');
+		expect(sayWindow(57 * MINUTE, 3 * DAY)).toBe('about 55 minutes to 3 days');
+		expect(sayWindow(2.5 * DAY, 9 * DAY)).toBe('about 2 to 9 days');
+		/* Only a low end under the smallest step is nothing. */
+		expect(sayWindow(3 * MINUTE, 5 * HOUR)).toBe('under 5 hours');
+		expect(sayWindow(0, 4 * DAY)).toBe('under 4 days');
+	});
+
+	/* The scored window (`time_left.window_of`: the high end rounded up on its band's step, the low
+	   end down, and never to nothing from five minutes) lies inside what the words say. */
+	it('says words that hold the window the estimate is scored against', () => {
+		expect(sayWindow(125 * MINUTE, 4 * DAY)).toMatch(/^about 2 hours/);
+		expect(sayWindow(7 * MINUTE, 3 * HOUR)).toBe('about 5 minutes to 3 hours');
+		expect(sayWindow(20 * MINUTE, 70 * MINUTE)).toBe('about 20 minutes to 2 hours');
+	});
+
+	it('says it is slower in eco mode beside a time, and only beside a time', () => {
+		expect(sayWindow(10 * HOUR, 12 * HOUR, true)).toBe('about 9 to 12 hours, slower in eco mode');
+		expect(sayWindow(20, 50, true)).toBe('under a minute');
+		expect(sayWindow(null, 50, true)).toBe(NOT_ENOUGH_TO_SAY);
 	});
 
 	it('never says a figure to the minute, and never "0 minutes"', () => {

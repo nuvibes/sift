@@ -116,7 +116,7 @@ export const VERBS: Record<string, { label: string }> = {
 	deleted: { label: 'Deleted' },
 	forgot: { label: 'Deleted what Sift knew' },
 	downloaded: { label: 'Downloaded' },
-	download_failed: { label: 'Could not download' },
+	download_failed: { label: "Couldn't download" },
 	paused: { label: 'Paused' },
 	resumed: { label: 'Resumed' },
 	cookies_saved: { label: 'Cookies saved' },
@@ -154,15 +154,15 @@ export const ANY = 'all';
 /** THE TWO FILTERS, BUILT FROM THE TABLES THEMSELVES rather than from a list beside them. */
 export function kindChoices(): { value: string; label: string }[] {
 	return [
-		{ value: ANY, label: 'Everything' },
+		{ value: ANY, label: 'Every type' },
 		...Object.entries(KINDS).map(([value, said]) => ({ value, label: said.many }))
 	];
 }
 
-/** Every act, in the order the table declares them, with "Everything" first, as Type has. */
+/** Every act, in the order the table declares them, "Every action" first, as Type has its own. */
 export function verbChoices(): { value: string; label: string }[] {
 	return [
-		{ value: ANY, label: 'Everything' },
+		{ value: ANY, label: 'Every action' },
 		...Object.entries(VERBS).map(([value, act]) => ({ value, label: act.label }))
 	];
 }

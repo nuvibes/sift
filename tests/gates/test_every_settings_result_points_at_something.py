@@ -79,10 +79,6 @@ OPENS_THE_PANE: dict[str, str] = {
     "routes/downloads/DownloadOptions.svelte:downloads": (
         "the Options menu's Open settings: the whole Downloads pane is what it offers"
     ),
-    "lib/settings-ui/Backup.svelte:tasks": (
-        "the backup's When is a task row on Tasks and Activity, drawn from the task list under the"
-        " task's title, not a key the pane rings"
-    ),
 }
 
 

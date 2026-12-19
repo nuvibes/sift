@@ -127,7 +127,7 @@
 			? [
 					{
 						id: 'share',
-						label: 'Sharing',
+						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
 					},
@@ -493,7 +493,7 @@
 								</ContextMenuGroup>
 								<ContextMenuGroup>
 									<ContextMenuItem
-										label="Use as this song's cover"
+										label="Choose as this song's cover"
 										icon={MUSIC}
 										onselect={() => void useAsCover(item.id)}
 									/>

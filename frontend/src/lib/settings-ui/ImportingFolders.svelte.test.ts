@@ -96,7 +96,7 @@ it("draws the server's folder words for a key and the help under it", async () =
 		labels: { 'music.fingerprint': 'Fingerprint music as files are imported' },
 		helps: {
 			'music.fingerprint':
-				"Reads the file's sound once as it's imported, on this device, when Generate runs for this folder."
+				"Reads the file's sound once as it's imported, on the computer running Sift, when Generate runs for this folder."
 		}
 	});
 
@@ -137,4 +137,46 @@ it('draws its heading on a library with no folders yet, so its address still lan
 		'the group keeps its address'
 	).not.toBeNull();
 	expect(host.querySelector('details'), 'nothing to fold').toBeNull();
+});
+
+it("opens one folder's page by its root, as the folder's menu on Folders does", async () => {
+	mocks.fetchFolderAnswers.mockResolvedValue({
+		folders: [
+			{ root_id: 'root-1', name: 'Holiday', answers: {} },
+			{ root_id: 'root-2', name: 'Beach', answers: { 'importing.generate': false } }
+		],
+		keys: ['importing.generate'],
+		labels: { 'importing.generate': 'Generate thumbnails and previews' }
+	});
+	const group = mount(ImportingFolders, { target: host }) as {
+		editRoot(id: string): Promise<void>;
+	};
+	drawn = group as unknown as Record<string, unknown>;
+
+	await group.editRoot('root-2');
+
+	expect(drilldown.title, 'the menu opened no page').toBe('Beach');
+});
+
+it('says on Tasks how many folders answer for themselves, with a link to Folders', async () => {
+	mocks.fetchFolderAnswers.mockResolvedValue({
+		folders: [
+			{ root_id: 'root-1', name: 'Holiday', answers: {} },
+			{ root_id: 'root-2', name: 'Beach', answers: { 'importing.generate': false } }
+		],
+		keys: [],
+		labels: {}
+	});
+	drawn = mount(ImportingFolders, { target: host, props: { pointer: true } }) as Record<
+		string,
+		unknown
+	>;
+	await vi.waitFor(() => expect(host.textContent).toContain('1 library folder has'), {
+		interval: 1
+	});
+
+	const link = host.querySelector('[id="tasks.folder-settings"] a');
+	expect(link?.getAttribute('href')).toBe('/settings/library#importing.folders');
+	expect(host.querySelector('[id="importing.folders"]'), 'the group is drawn twice').toBeNull();
+	expect(host.querySelector('button'), 'a setting is changed here').toBeNull();
 });

@@ -170,7 +170,9 @@ def _types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
 def _running_pool(request: Request) -> WorkerPool:
     pool: WorkerPool | None = part_or_none(request, wiring.POOL)
     if pool is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Tasks aren't running on this device.")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Tasks aren't running on the computer running Sift."
+        )
     return pool
 
 

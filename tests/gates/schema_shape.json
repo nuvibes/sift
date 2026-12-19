@@ -9,7 +9,7 @@
     "catalog": 99,
     "dedup": 8,
     "jobs": 23,
-    "download": 38,
+    "download": 39,
     "faces": 51,
     "file_moves": 5,
     "importing": 1,
@@ -39,7 +39,9 @@
     "swap": 11,
     "tidy": 1,
     "tunnels": 1,
-    "watermarks": 8
+    "watermarks": 8,
+    "file_transfers": 1,
+    "move_rules": 2
   },
   "tables": {
     "acl_grants": {
@@ -666,7 +668,8 @@
         "requested_by": "text references users ( id ) on delete set null",
         "site_id": "text references sites ( id ) on delete set null",
         "person_id": "text references people ( id ) on delete set null",
-        "reads_refused": "text"
+        "reads_refused": "text",
+        "waiting": "text"
       },
       "constraints": [],
       "options": ""
@@ -1134,6 +1137,27 @@
         "reason": "text",
         "moved_at": "integer not null",
         "undone_at": "integer"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "file_transfers": {
+      "columns": {
+        "id": "text primary key",
+        "location_id": "text not null",
+        "asset_id": "text not null",
+        "from_root_id": "text not null",
+        "from_rel_path": "text not null",
+        "to_root_id": "text not null",
+        "to_rel_path": "text not null",
+        "to_folder_id": "text",
+        "staging": "text not null",
+        "step": "text not null",
+        "size_bytes": "integer",
+        "digest": "text",
+        "whole_archive": "integer not null default 0",
+        "started_at": "integer not null",
+        "updated_at": "integer not null"
       },
       "constraints": [],
       "options": ""
@@ -3303,6 +3327,39 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "move_rules": {
+      "columns": {
+        "id": "text primary key",
+        "folder_id": "text not null unique",
+        "target_folder_id": "text not null",
+        "timing": "text not null check ( timing in ( 'finished' , 'pressed' ) )",
+        "said": "text",
+        "waits": "integer not null default 0",
+        "wait_until": "integer not null default 0",
+        "checked": "integer not null default 1",
+        "created_at": "integer not null",
+        "updated_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
+    },
+    "folder_transfers": {
+      "columns": {
+        "id": "text primary key",
+        "folder_id": "text not null",
+        "from_root_id": "text not null",
+        "from_rel_path": "text not null",
+        "to_root_id": "text not null",
+        "to_abs_path": "text not null",
+        "step": "text not null",
+        "made_target": "integer not null default 0",
+        "requested_by": "text",
+        "started_at": "integer not null",
+        "updated_at": "integer not null"
+      },
+      "constraints": [],
+      "options": ""
     }
   },
   "virtual": {
@@ -3404,6 +3461,8 @@
     "ix_file_departures_ended": "create index ix_file_departures_ended on file_departures ( ended_at )",
     "ix_file_moves_asset": "create index ix_file_moves_asset on file_moves ( asset_id )",
     "ix_file_moves_moved_at": "create index ix_file_moves_moved_at on file_moves ( moved_at )",
+    "ix_file_transfers_from": "create index ix_file_transfers_from on file_transfers ( from_root_id , from_rel_path )",
+    "ix_file_transfers_to": "create index ix_file_transfers_to on file_transfers ( to_root_id , to_rel_path )",
     "ix_file_verdicts_product": "create index ix_file_verdicts_product on file_verdicts ( product , transient )",
     "ix_folder_ancestry_ancestor": "create index ix_folder_ancestry_ancestor on folder_ancestry ( ancestor_id , folder_id )",
     "ix_folder_claims_name": "create index ix_folder_claims_name on folder_claims ( name_key )",

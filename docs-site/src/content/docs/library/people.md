@@ -69,11 +69,11 @@ The tabs under the header are **Files**, **Photo Sets**, **Loops**, **Tags**, **
 
 Select cards on **Seen with**, **Tags** or **Sites** to filter the **Files** tab to the files with them. The count beside the tab names shows how many you picked, and its cross clears them.
 
-On the **Files** tab, **Use as the cover** on a tile makes that file the person's cover.
+On the **Files** tab, **Choose as the cover** on a tile makes that file the person's cover.
 
 ## Options
 
-**Options** at the top of a person's page holds the stash-box rows, **Sharing**, **Visibility** and **Delete**, as on the wall, and these:
+**Options** at the top of a person's page holds the stash-box rows, **Edit sharing**, **Visibility** and **Delete**, as on the wall, and these:
 
 - **Merge into&hellip;**: folds this person into another one you pick. Their files, usernames, aliases, links and confirmed faces move across, and empty fields are filled in. You can't undo a merge.
 - **Hide them**: moves the person into Hidden. On a hidden person the row reads **Stop hiding them**.

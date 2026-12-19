@@ -115,6 +115,28 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/organize/rename"): Case(
         Policy.ADMIN, body={"asset_ids": [AN_ASSET], "template": "{name}"}
     ),
+    # Where a folder's finished files go: two folders on the server's disks, so admin at the door.
+    ("GET", "/api/organize/rules"): Case(Policy.ADMIN),
+    ("PUT", "/api/organize/rules"): Case(
+        Policy.ADMIN, body={"folder_path": "/nowhere/that/exists", "target_path": "/nowhere"}
+    ),
+    # The id names no rule, so an admin's answer is the 404 of nothing to remove.
+    ("DELETE", "/api/organize/rules/{rule_id}"): Case(
+        Policy.ADMIN,
+        params={"rule_id": "01HX0000000000000000000199"},
+        destructive=True,
+        answers_anyway=404,
+    ),
+    ("POST", "/api/organize/rules/move"): Case(Policy.ADMIN),
+    # Makes a folder a library folder of its own elsewhere and moves its files. The id names no
+    # folder, so an admin's answer is the 404 of nothing to move.
+    ("POST", "/api/organize/folders/{folder_id}/change-location"): Case(
+        Policy.ADMIN,
+        params={"folder_id": "01HX0000000000000000000199"},
+        body={"target": "/nowhere/that/exists"},
+        destructive=True,
+        answers_anyway=404,
+    ),
     # Works the machine hard and recommends instance-wide settings; starting one starts one.
     ("POST", "/api/performance/self-test"): Case(Policy.ADMIN, destructive=True),
     ("GET", "/api/performance/self-test"): Case(Policy.ADMIN),

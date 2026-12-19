@@ -125,7 +125,7 @@
 			? [
 					{
 						id: 'share',
-						label: 'Sharing',
+						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
 					},

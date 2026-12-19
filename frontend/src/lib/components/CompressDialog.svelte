@@ -238,7 +238,7 @@
 		? 'This file is stored in more than one place. The smaller copy is saved in the same folder as the copy you choose. Nothing you already have is changed or replaced.'
 		: 'Each one is copied smaller, beside the original. Nothing you already have is changed or replaced.'}
 	confirmLabel={starting
-		? 'Starting'
+		? 'Starting\u2026'
 		: willRun === 0
 			? 'Nothing to compress'
 			: `Compress ${counted(willRun)}`}
@@ -297,7 +297,7 @@
 			{#if assetIds.length === 1 && !asking && answer && willRun > 0}
 				<div class="sample">
 					<Button onclick={() => void showASample()} disabled={sampling}>
-						{sampling ? 'Encoding a few seconds' : 'Show me a few seconds'}
+						{sampling ? 'Encoding\u2026' : 'Show me a few seconds'}
 					</Button>
 					{#if sampleAt}
 						<!-- svelte-ignore a11y_media_has_caption -->

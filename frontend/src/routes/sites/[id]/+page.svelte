@@ -284,7 +284,7 @@
 					},
 					{
 						id: 'share',
-						label: 'Sharing',
+						label: 'Edit sharing',
 						icon: 'group' as const,
 						run: () => (shareOpen = true)
 					},
@@ -466,9 +466,9 @@
 {:else if subject.unreadable}
 	<Problem message="That Site couldn't be loaded. It's still there — try again in a moment." />
 {:else if !site}
-	<Empty scope="page" icon="public" title="That Site isn't here"
-		>It may have been deleted, or merged into another Site.</Empty
-	>
+	<Empty scope="page" icon="public" title="That Site isn't here">
+		It may have been deleted, or merged into another Site.
+	</Empty>
 {:else}
 	<!-- Its media, which is what the page is about. -->
 	<!-- Whose page this is, drawn on EVERY tab: what is being shown OF a site changes, and which
@@ -640,7 +640,7 @@
 								<ContextMenuItem
 									label={site?.cover_asset_id === item.id
 										? 'This is the cover'
-										: 'Use as the cover'}
+										: 'Choose as the cover'}
 									icon="star"
 									disabled={site?.cover_asset_id === item.id}
 									onselect={() => void makeCover(item.id)}

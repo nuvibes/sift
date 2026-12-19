@@ -18,7 +18,6 @@ import pytest
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.content import ContentStore
 from sift.kernel.ledger import Actor
-from sift.slices.organize import service as organize_service
 from sift.slices.organize.service import (
     NotAllowed,
     NotFound,
@@ -165,28 +164,6 @@ async def test_a_move_into_another_library_folder_on_the_same_disk_works(
     assert (location.root_id, location.rel_path) == (second_managed.root.id, "clip.mp4")
 
 
-async def test_a_move_to_a_folder_on_a_different_disk_is_refused(
-    organizer: Organizer,
-    library_store: Any,
-    managed: Library,
-    second_managed: Library,
-    add_file: Any,
-    admin: Viewer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Across two real disks a move is a copy of every byte and a delete. Refused, not half-done."""
-    added = await add_file(managed, "clip.mp4")
-    elsewhere = await library_store.root_folder(second_managed.root.id)
-
-    # A test cannot conjure a second filesystem, so the question is answered rather than staged.
-    monkeypatch.setattr(organize_service, "same_filesystem", lambda one, other: False)
-
-    with pytest.raises(OrganizeRefused, match="different disk"):
-        await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
-
-    assert (managed.path / "clip.mp4").is_file(), "the file moved despite the refusal"
-
-
 async def test_a_move_to_a_folder_in_another_library_is_refused(
     organizer: Organizer,
     library_store: Any,
@@ -197,7 +174,7 @@ async def test_a_move_to_a_folder_in_another_library_is_refused(
 ) -> None:
     """A folder Sift was never given read-write is refused, whichever library folder it is in.
 
-    Two roots CAN be two disks, and that refusal is its own test. This one is the other reason a
+    Two roots CAN be two disks, and that move is its own test (`test_transfer`). This one is the other reason a
     move into another library folder can be turned down: the target has to have been marked
     managed, exactly as the source does, because the
     file is arriving there.

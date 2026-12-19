@@ -1,7 +1,8 @@
 <script lang="ts">
-	/* Signing on network shares, drawn from a report: what signing does, what turning it off
-	 * means, what Windows says now, and the one press. While it is off, a caution stands above it. */
-	import { Button, Note, SectionHeading } from '$lib/components/common';
+	/* Signing on network shares, drawn from a report as one row: what signing proves, what Windows
+	 * says now and the one press, the rest under More about this. While it is off, a caution
+	 * stands above it; while it is on, what turning it off reaches stays beside the press. */
+	import { Button, LabelledRow, Note } from '$lib/components/common';
 	import { COPY, type SigningReport } from './smb-signing';
 
 	interface Props {
@@ -18,17 +19,23 @@
 </script>
 
 <div class="signing" data-testid="smb-signing">
-	<SectionHeading level={3}>{COPY.heading}</SectionHeading>
 	{#if off}
 		<div data-testid="smb-signing-off">
 			<Note tone="caution">{COPY.stillOff}</Note>
 		</div>
 	{/if}
-	<p class="verdict">{COPY.what}</p>
-	<p class="verdict">{COPY.whole} {COPY.speed}</p>
-	<p class="verdict">{COPY.reconnect} {COPY.nas}</p>
-	<div class="act">
-		<p class="verdict" data-testid="smb-signing-state">{COPY.state[report.state]}</p>
+	<LabelledRow
+		label={COPY.heading}
+		help={COPY.help}
+		disclosure={`${COPY.what} ${COPY.speed} ${COPY.reconnect} ${COPY.nas}`}
+	>
+		{#snippet foot()}
+			<span class="said" data-testid="smb-signing-state">{COPY.state[report.state]}</span>
+			{#if report.state === 'required'}<span class="said">{COPY.whole}</span>{/if}
+			{#if said}
+				<span class="said" role="status" data-testid="smb-signing-said">{said}</span>
+			{/if}
+		{/snippet}
 		{#if report.state !== 'unknown'}
 			<Button
 				tone={off ? 'primary' : 'secondary'}
@@ -39,10 +46,7 @@
 				{off ? (report.offFromSift ? COPY.turnBackOn : COPY.turnOn) : COPY.turnOff}
 			</Button>
 		{/if}
-	</div>
-	{#if said}
-		<p class="verdict" role="status" data-testid="smb-signing-said">{said}</p>
-	{/if}
+	</LabelledRow>
 </div>
 
 <style>
@@ -51,20 +55,9 @@
 		flex-direction: column;
 		gap: var(--space-2);
 		margin-block-start: var(--space-4);
-		max-inline-size: var(--reading-measure);
 	}
 
-	.verdict {
-		margin: 0;
-		color: var(--sift-ink-2);
-		font: var(--text-body);
-	}
-
-	.act {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		flex-wrap: wrap;
+	.said {
+		display: block;
 	}
 </style>

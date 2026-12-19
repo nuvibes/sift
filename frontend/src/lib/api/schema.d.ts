@@ -213,7 +213,9 @@ export interface paths {
          *     Every file is moved through the same service call, one at a time: the disk first and the
          *     index after, with the folder's write access checked on each. A refusal does not stop the run:
          *     one file that cannot be moved should not leave the other hundred where they were, and the
-         *     counts say what happened. The service still takes a `location_id` naming which COPY to move,
+         *     counts say what happened. A file that goes to another disk is copied and checked, which a
+         *     share can take minutes over: those go to one task, and the answer says how many and which
+         *     task, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,
          *     for a screen that shows copies; this route does not.
          */
         post: operations["move_many_api_assets_move_post"];
@@ -5997,6 +5999,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organize/folders/{folder_id}/change-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Folder Location
+         * @description Make a folder inside a library folder a library folder of its own at another place, its
+         *     files moved there by a task; refused in one sentence where it can't go.
+         */
+        post: operations["change_folder_location_api_organize_folders__folder_id__change_location_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organize/rename": {
         parameters: {
             query?: never;
@@ -6039,6 +6062,70 @@ export interface paths {
          */
         post: operations["preview_batch_api_organize_rename_preview_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organize/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rules
+         * @description Every folder's rule for where its finished files go.
+         */
+        get: operations["rules_api_organize_rules_get"];
+        /**
+         * Put Rule
+         * @description Give a folder its rule, or change the one it has.
+         */
+        put: operations["put_rule_api_organize_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organize/rules/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Now
+         * @description Move finished files now: one rule's, or every rule's without `rule_id`.
+         */
+        post: operations["move_now_api_organize_rules_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organize/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Rule
+         * @description Take a folder's rule away; files already moved stay where they are.
+         */
+        delete: operations["remove_rule_api_organize_rules__rule_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7676,6 +7763,46 @@ export interface paths {
          * @description Share this thing with somebody, or restrict it from them; answers the whole panel.
          */
         put: operations["share_api_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/granted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Granted
+         * @description Everything one User has been granted, counted by kind, and the files they can see.
+         */
+        get: operations["granted_api_sharing_granted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/granted/things": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Granted Page
+         * @description One page of the things of one kind shared with, or restricted for, one User.
+         */
+        get: operations["granted_page_api_sharing_granted_things_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13128,6 +13255,107 @@ export interface components {
             y: number;
         };
         /**
+         * CoveredDetail
+         * @description One group under a History line's "Show each", its things carrying their covers.
+         */
+        CoveredDetail: {
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["CoveredLink"][];
+            /** Kind */
+            kind: string;
+            /** Words */
+            words: string;
+        };
+        /**
+         * CoveredEvent
+         * @description One History line whose "Show each" carries its things' covers.
+         */
+        CoveredEvent: {
+            /** Actor */
+            actor: string;
+            /** Actor Name */
+            actor_name: string | null;
+            /** At */
+            at: number | null;
+            away: components["schemas"]["HistoryAway"] | null;
+            /**
+             * Detail
+             * @default []
+             */
+            detail: components["schemas"]["CoveredDetail"][];
+            /** Files */
+            files: number | null;
+            /** How */
+            how: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Means
+             * @default
+             */
+            means: string;
+            /**
+             * More
+             * @default
+             */
+            more: string;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: components["schemas"]["HistoryPiece"][];
+            /** Press */
+            press: string | null;
+            /** Receipt */
+            receipt: string | null;
+            /**
+             * Reversed
+             * @default false
+             */
+            reversed: boolean;
+            /** Since */
+            since: number | null;
+            undo: components["schemas"]["UndoPoint"] | null;
+            /** Via */
+            via: string | null;
+            /** What */
+            what: string;
+        };
+        /**
+         * CoveredLink
+         * @description One thing under a History line's "Show each", with the cover columns its wall's row carries,
+         *     read for this viewer, so a chip asks for a picture only where there is one.
+         */
+        CoveredLink: {
+            /** Art */
+            art: string | null;
+            /** Cover Asset Id */
+            cover_asset_id: string | null;
+            /** Cover At Ms */
+            cover_at_ms: number | null;
+            cover_frame: components["schemas"]["CoverFrame"] | null;
+            /** Cover Upload Id */
+            cover_upload_id: string | null;
+            /**
+             * Gone
+             * @default false
+             */
+            gone: boolean;
+            /** Href */
+            href: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Pictured */
+            pictured: boolean | null;
+        };
+        /**
          * CreatorsWithArt
          * @description The usernames Sift has a creator picture for. Asked once by a screen full of People.
          */
@@ -13498,6 +13726,8 @@ export interface components {
             via: string | null;
             /** Via Address */
             via_address: string | null;
+            /** Waiting */
+            waiting: string | null;
         };
         /**
          * DownloadProgress
@@ -14417,7 +14647,7 @@ export interface components {
              * Items
              * @default []
              */
-            items: components["schemas"]["HistoryEvent"][];
+            items: components["schemas"]["CoveredEvent"][];
             /**
              * Total
              * @default 0
@@ -14911,6 +15141,22 @@ export interface components {
             };
         };
         /**
+         * FolderLocationRequest
+         * @description Where a folder inside a library folder goes, as a library folder of its own.
+         */
+        FolderLocationRequest: {
+            /** Target */
+            target: string;
+        };
+        /**
+         * FolderLocationStarted
+         * @description The task that carries the change out, on Tasks and Activity.
+         */
+        FolderLocationStarted: {
+            /** Job Id */
+            job_id: string;
+        };
+        /**
          * FolderProperties
          * @description What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable.
          */
@@ -15160,6 +15406,67 @@ export interface components {
             object_type: components["schemas"]["ObjectType"];
             /** Subject User Id */
             subject_user_id: string;
+        };
+        /**
+         * GrantedKind
+         * @description How many things of one kind are shared with one User, and how many are restricted.
+         */
+        GrantedKind: {
+            kind: components["schemas"]["ObjectType"];
+            /** Restricted */
+            restricted: number;
+            /** Shared */
+            shared: number;
+        };
+        /**
+         * GrantedReport
+         * @description What one User has been granted, by kind, and how many files that comes to.
+         */
+        GrantedReport: {
+            /** Files */
+            files: number;
+            /** Hidden Files */
+            hidden_files: number;
+            /** Kinds */
+            kinds: components["schemas"]["GrantedKind"][];
+            /** Role */
+            role: string;
+            /** User Id */
+            user_id: string;
+            /** Username */
+            username: string;
+        };
+        /**
+         * GrantedThingResponse
+         * @description One thing shared with, or restricted for, one User, and what they can see of it.
+         */
+        GrantedThingResponse: {
+            /** Created At */
+            created_at: number;
+            /** Files */
+            files: number;
+            /** Hidden */
+            hidden: boolean;
+            /** Hidden Files */
+            hidden_files: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Place */
+            place: string | null;
+            /** Restricted */
+            restricted: boolean;
+            /** Within */
+            within: string | null;
+        };
+        /**
+         * GrantedThings
+         * @description One page of one kind's things for one User, newest grant first.
+         */
+        GrantedThings: {
+            /** Items */
+            items: components["schemas"]["GrantedThingResponse"][];
         };
         /**
          * GrantsView
@@ -15558,76 +15865,6 @@ export interface components {
             href: string;
             /** Label */
             label: string;
-        };
-        /**
-         * HistoryDetail
-         * @description One group of things a folded line stands for, headed by the sentence's own words.
-         */
-        HistoryDetail: {
-            /**
-             * Entries
-             * @default []
-             */
-            entries: components["schemas"]["HistoryLink"][];
-            /** Kind */
-            kind: string;
-            /** Words */
-            words: string;
-        };
-        /**
-         * HistoryEvent
-         * @description One thing that happened to a history's subject, ready to draw.
-         */
-        HistoryEvent: {
-            /** Actor */
-            actor: string;
-            /** Actor Name */
-            actor_name: string | null;
-            /** At */
-            at: number | null;
-            away: components["schemas"]["HistoryAway"] | null;
-            /**
-             * Detail
-             * @default []
-             */
-            detail: components["schemas"]["HistoryDetail"][];
-            /** Files */
-            files: number | null;
-            /** How */
-            how: string | null;
-            /** Kind */
-            kind: string;
-            /**
-             * Means
-             * @default
-             */
-            means: string;
-            /**
-             * More
-             * @default
-             */
-            more: string;
-            /**
-             * Pieces
-             * @default []
-             */
-            pieces: components["schemas"]["HistoryPiece"][];
-            /** Press */
-            press: string | null;
-            /** Receipt */
-            receipt: string | null;
-            /**
-             * Reversed
-             * @default false
-             */
-            reversed: boolean;
-            /** Since */
-            since: number | null;
-            undo: components["schemas"]["UndoPoint"] | null;
-            /** Via */
-            via: string | null;
-            /** What */
-            what: string;
         };
         /**
          * HistoryFilesPage
@@ -17760,6 +17997,39 @@ export interface components {
             /** Track Ids */
             track_ids?: string[];
         };
+        /**
+         * MoveManyDone
+         * @description A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`
+         *     because they go to another disk.
+         */
+        MoveManyDone: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
         /** MoveManyRequest */
         MoveManyRequest: {
             /** Asset Ids */
@@ -17768,6 +18038,73 @@ export interface components {
             folder_id: string;
             /** Location Id */
             location_id?: string | null;
+        };
+        /**
+         * MoveNowDone
+         * @description How many rules were handed to the task.
+         */
+        MoveNowDone: {
+            /** Queued */
+            queued: number;
+        };
+        /**
+         * MoveRuleRequest
+         * @description Where a folder's files go once Sift has finished with them, and when.
+         */
+        MoveRuleRequest: {
+            /**
+             * Checked
+             * @default true
+             */
+            checked: boolean;
+            /** Folder Path */
+            folder_path: string;
+            /** Target Path */
+            target_path: string;
+            /**
+             * Timing
+             * @default finished
+             * @enum {string}
+             */
+            timing: "finished" | "pressed";
+        };
+        /**
+         * MoveRuleView
+         * @description One folder's rule, both folders as the computer running Sift names them.
+         */
+        MoveRuleView: {
+            /**
+             * Checked
+             * @default true
+             */
+            checked: boolean;
+            /** Folder Id */
+            folder_id: string;
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Said */
+            said: string | null;
+            /** Target Folder Id */
+            target_folder_id: string;
+            /** Target Path */
+            target_path: string;
+            /**
+             * Timing
+             * @enum {string}
+             */
+            timing: "finished" | "pressed";
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
+        };
+        /** MoveRules */
+        MoveRules: {
+            /** Rules */
+            rules: components["schemas"]["MoveRuleView"][];
         };
         /**
          * MoveStorage
@@ -21265,6 +21602,11 @@ export interface components {
             /** Step */
             step: string | null;
             /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+            /**
              * Whole Due
              * @default false
              */
@@ -22505,6 +22847,11 @@ export interface components {
             /** Failed */
             failed: string | null;
             /**
+             * Folder Count
+             * @default 0
+             */
+            folder_count: number;
+            /**
              * Folders
              * @default
              */
@@ -23631,7 +23978,7 @@ export interface components {
             reads: string[];
             /**
              * Running
-             * @description Whether any of its work is running this moment.
+             * @description Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.
              */
             running: boolean;
             /**
@@ -25166,7 +25513,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["MoveManyDone"];
                 };
             };
             /** @description Validation Error */
@@ -28367,7 +28714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */
@@ -34048,6 +34395,41 @@ export interface operations {
             };
         };
     };
+    change_folder_location_api_organize_folders__folder_id__change_location_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderLocationStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_batch_api_organize_rename_post: {
         parameters: {
             query?: never;
@@ -34102,6 +34484,119 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RenamePreview"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rules_api_organize_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRules"];
+                };
+            };
+        };
+    };
+    put_rule_api_organize_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveRuleView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_now_api_organize_rules_move_post: {
+        parameters: {
+            query?: {
+                rule_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveNowDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_rule_api_organize_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -34709,7 +35204,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */
@@ -35717,7 +36212,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */
@@ -37170,6 +37665,72 @@ export interface operations {
             };
         };
     };
+    granted_api_sharing_granted_get: {
+        parameters: {
+            query: {
+                user: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantedReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    granted_page_api_sharing_granted_things_get: {
+        parameters: {
+            query: {
+                user: string;
+                kind: components["schemas"]["ObjectType"];
+                effect: components["schemas"]["Effect"];
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantedThings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     vault_sources_api_sharing_hidden_by_get: {
         parameters: {
             query: {
@@ -38322,7 +38883,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */
@@ -39019,7 +39580,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */
@@ -42027,7 +42588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HistoryEvent"][];
+                    "application/json": components["schemas"]["CoveredEvent"][];
                 };
             };
             /** @description Validation Error */

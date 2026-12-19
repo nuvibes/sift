@@ -45,6 +45,9 @@ from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
 from sift.kernel.wiring import Part
+from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
+from sift.slices.organize.transfer import Carried, Transferer, TransferRefused, nothing_carried
+from sift.slices.organize.transfer import working_name as working_name
 
 log = get_logger(__name__)
 
@@ -143,16 +146,6 @@ def claim_and_move(source: Path, destination: Path) -> None:
         ) from failure
 
 
-#: What a scratch file in a library folder is called: no media extension, so the walk skips it, and
-#: an id, so two operations never share one.
-WORKING_SUFFIX = ".sift-part"
-
-
-def working_name(filename: str, token: str) -> str:
-    """The scratch name a produced file is built under, before it is given its real one."""
-    return f".{filename}.{token}{WORKING_SUFFIX}"
-
-
 _INSERT_MOVE = """
 INSERT INTO file_moves
   (id, kind, location_id, asset_id, root_id, from_root_id, from_rel_path, from_folder_id,
@@ -183,12 +176,17 @@ class Organizer:
         access: Repository,
         *,
         clock: Callable[[], float] = time.time,
+        carried: Carried | None = None,
     ) -> None:
         self._db = database
         self._content = content
         self._library = library
         self._access = access
         self._clock = clock
+        self._carried: Carried = carried or nothing_carried
+        self._transfers = Transferer(
+            database, content, library, now=self.now, carried=self._carried
+        )
 
     def now(self) -> int:
         return int(self._clock())
@@ -230,8 +228,41 @@ class Organizer:
         location_id: str | None = None,
     ) -> Organized:
         """Put a file in a different folder, under the name it already has."""
-        location, location_root = await self._target(asset_id, location_id, actor)
-        root = location_root
+        location, root, to_rel_path, folder = await self._planned_move(
+            asset_id, folder_id, actor, location_id
+        )
+        return await self._relocate(
+            location,
+            root,
+            to_rel_path=to_rel_path,
+            to_folder_id=folder,
+            kind="move",
+            mover=actor.id,
+        )
+
+    async def across_disks(
+        self,
+        asset_id: str,
+        *,
+        folder_id: str,
+        actor: Viewer,
+        location_id: str | None = None,
+    ) -> bool:
+        """Whether this Move would copy the file to another disk, refused as `move` refuses: a move
+        that copies runs as a task rather than holding the request open."""
+        location, root, to_rel_path, _folder = await self._planned_move(
+            asset_id, folder_id, actor, location_id
+        )
+        root_path = Path(root.abs_path)
+        source = await self._path_of(location)
+        destination = await self._confined(root_path, root_path / to_rel_path)
+        return not await asyncio.to_thread(same_filesystem, source.parent, destination.parent)
+
+    async def _planned_move(
+        self, asset_id: str, folder_id: str, actor: Viewer, location_id: str | None
+    ) -> tuple[Location, Root, str, str]:
+        """The file a Move is about, the library folder and path it goes to, and the folder row."""
+        location, root = await self._target(asset_id, location_id, actor)
         # No folder named is an incomplete request, not a missing folder.
         if not folder_id:
             raise OrganizeRefused("Say which folder to move the file to.")
@@ -239,31 +270,125 @@ class Organizer:
         if folder is None:
             raise NotFound("There's no such folder.")
 
-        # Into another library folder: allowed where the two are on the same filesystem, where a
-        # move is a rename.
+        # Into another library folder, on this disk or another (`_relocate`).
         if folder.root_id != location.root_id:
             root = await self._writable_root(folder.root_id)
-            if not await asyncio.to_thread(
-                same_filesystem, Path(location_root.abs_path), Path(root.abs_path)
-            ):
-                raise OrganizeRefused(
-                    "That folder is on a different disk, and Sift can't move files between disks "
-                    "yet. Move the file into a folder on the same disk, or copy it across yourself "
-                    "and Sift will find it."
-                )
 
         to_rel_path = subtree_prefix(folder.rel_path) + location.filename
         if root.id == location.root_id and to_rel_path == location.rel_path:
-            raise OrganizeRefused("The file is already in that folder.")
+            raise OrganizeRefused(ALREADY_THERE)
+        return location, root, to_rel_path, folder.id
 
+    async def move_to(
+        self, location_id: str, *, root_id: str, rel_path: str, record: bool = True
+    ) -> Organized:
+        """Sift's own move of one file to a path of a library folder, the folders on the way made
+        first: what a folder's rule does once the file is finished. Refused as a Move is. Without
+        `record`, no history line: a folder changing location is one change, not one per file."""
+        location = await self._content.location(location_id)
+        if location is None:
+            raise NotFound(OUT_OF_REACH)
+        root = await self._writable_root(root_id)
+        try:
+            rel_path = check_rel_path(rel_path)
+        except ValueError as refusal:
+            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+        if (root.id, rel_path) == (location.root_id, location.rel_path):
+            raise OrganizeRefused(ALREADY_THERE)
+        destination, folder = await self._made_way(root, rel_path)
+        del destination
         return await self._relocate(
             location,
             root,
-            to_rel_path=to_rel_path,
-            to_folder_id=folder.id,
+            to_rel_path=rel_path,
+            to_folder_id=folder,
             kind="move",
-            mover=actor.id,
+            mover=None,
+            record=record,
         )
+
+    async def _made_way(self, root: Root, rel_path: str) -> tuple[Path, str | None]:
+        """Where a path of a library folder is, the folders on the way made, and its folder row."""
+        root_path = Path(root.abs_path)
+        destination = await self._confined(root_path, root_path / rel_path)
+        parent = _parent_rel_path(rel_path)
+        if parent:
+            await self._check_writable(root_path)
+            await asyncio.to_thread(destination.parent.mkdir, parents=True, exist_ok=True)
+            return destination, (await self._library.upsert_folder(root.id, parent)).id
+        top = await self._library.root_folder(root.id)
+        return destination, None if top is None else top.id
+
+    async def move_archive_to(
+        self, from_root_id: str, archive_rel_path: str, *, root_id: str, rel_path: str
+    ) -> list[str]:
+        """Sift's own move of an archive, every picture indexed from it going with it and keeping
+        its id: what a folder's rule does once every one of them is finished. The pictures moved."""
+        members = await self._content.archive_members(from_root_id, archive_rel_path)
+        if not members:
+            raise NotFound(OUT_OF_REACH)
+        root = await self._writable_root(root_id)
+        try:
+            rel_path = check_rel_path(rel_path)
+        except ValueError as refusal:
+            raise OrganizeRefused("That isn't a name Sift can store.") from refusal
+        if (root.id, rel_path) == (from_root_id, archive_rel_path):
+            raise OrganizeRefused(ALREADY_THERE)
+        source = await self._path_of_archive(members[0])
+        destination, folder = await self._made_way(root, rel_path)
+        await self._check_writable(source.parent)
+        await self._check_writable(destination.parent)
+        if await asyncio.to_thread(same_filesystem, source.parent, destination.parent):
+            await asyncio.to_thread(claim_and_move, source, destination)
+            await self._content.relocate_archive(
+                from_root_id,
+                archive_rel_path,
+                to_root_id=root.id,
+                to_rel_path=rel_path,
+                folder_id=folder,
+            )
+            await self._carried(from_root_id, archive_rel_path, root.id, rel_path)
+        else:
+            await self._archive_across_disks(
+                members, source, destination, root.id, rel_path, folder
+            )
+        log.info("organize.archive_moved", pictures=len(members))
+        return [one.asset_id for one in members]
+
+    async def _archive_across_disks(
+        self,
+        members: Sequence[Location],
+        source: Path,
+        destination: Path,
+        root_id: str,
+        rel_path: str,
+        folder: str | None,
+    ) -> None:
+        if await asyncio.to_thread(os.path.lexists, destination):
+            raise OrganizeRefused(
+                f"There's already something called '{destination.name}' in that folder. "
+                "Sift won't write over it."
+            )
+        try:
+            await self._transfers.move_archive(
+                members,
+                source=source,
+                destination=destination,
+                to_root_id=root_id,
+                to_rel_path=rel_path,
+                to_folder_id=folder,
+            )
+        except TransferRefused as refused:
+            raise OrganizeRefused(str(refused)) from refused
+
+    async def _path_of_archive(self, member: Location) -> Path:
+        """The archive file itself, never a picture pulled out of it."""
+        try:
+            return await self._content.container_path_of(member)
+        except (LookupError, ValueError) as failure:
+            raise OrganizeRefused(
+                "Sift can't find that file where it expects it to be."
+            ) from failure
 
     async def _say(self, sql: str, params: tuple[object, ...]) -> None:
         """Write, and tell every admin's screens that list what changed, after the write."""
@@ -583,11 +708,15 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
 
-        await asyncio.to_thread(claim_and_move, source, destination)
-
-        moved = await self._content.relocate(
-            location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
-        )
+        if await asyncio.to_thread(same_filesystem, source.parent, destination.parent):
+            await asyncio.to_thread(claim_and_move, source, destination)
+            moved = await self._content.relocate(
+                location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
+            )
+        else:
+            moved = await self._across_disks(
+                location, source, destination, root.id, to_rel_path, to_folder_id
+            )
         if moved is None:  # pragma: no cover - the row was read moments ago in the same request
             raise OrganizeRefused("That file is no longer in your library.")
 
@@ -609,6 +738,42 @@ class Organizer:
             folder_id=moved.folder_id,
             move_id=move_id,
         )
+
+    async def _across_disks(
+        self,
+        location: Location,
+        source: Path,
+        destination: Path,
+        root_id: str,
+        rel_path: str,
+        folder: str | None,
+    ) -> Location:
+        """A move a rename cannot make: copied, checked, named, repointed, then removed."""
+        taken = await asyncio.to_thread(os.path.lexists, destination)
+        if taken:
+            raise OrganizeRefused(
+                f"There's already something called '{destination.name}' in that folder. "
+                "Pick a different name."
+            )
+        try:
+            return await self._transfers.move(
+                location,
+                source=source,
+                destination=destination,
+                to_root_id=root_id,
+                to_rel_path=rel_path,
+                to_folder_id=folder,
+            )
+        except TransferRefused as refused:
+            raise OrganizeRefused(str(refused)) from refused
+
+    async def settle_moves(self) -> int:
+        """Finish or take back the moves between disks a stop interrupted; how many are left."""
+        return await self._transfers.recover()
+
+    async def keep_settling(self, stop: asyncio.Event) -> None:
+        """`settle_moves` at the start and while any is left waiting for a disk."""
+        await self._transfers.keep_settling(stop)
 
     async def _record(
         self,
@@ -703,6 +868,9 @@ class Organizer:
                 "Sift can't find that file where it expects it to be."
             ) from failure
 
+
+#: Why a Move to the folder a file is in does nothing.
+ALREADY_THERE = "The file is already in that folder."
 
 #: Why a file stored inside an archive is never renamed, moved or written beside.
 INSIDE_AN_ARCHIVE = "This picture is inside an archive, so it keeps its name."

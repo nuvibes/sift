@@ -229,7 +229,7 @@ test('and the actions that were on it really do open on the right button', async
 
 	/* "Remove from this collection" is this wall's own verb, added to the shared ones. */
 	await expect(page.getByRole('menuitem', { name: 'Remove from this collection' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: 'Use as the cover' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Choose as the cover' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Move earlier' })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: 'Move later' })).toHaveCount(0);
 

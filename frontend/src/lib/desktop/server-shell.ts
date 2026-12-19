@@ -3,10 +3,11 @@
  * another computer: what an admin changes about the install happens there. Acts that restart
  * Sift wait for a new run (`followSwitch`); each names the asking device.
  */
-import { ApiError, api } from '$lib/api/client';
+import { ApiError, api, type ApiPath } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { bridge } from '$lib/bridge';
 import { serverBootId } from '$lib/shell/health';
+import { session } from '$lib/shell/session.svelte';
 import { followSwitch } from '$lib/settings-ui/follow-switch';
 
 export type ServerDesktop = components['schemas']['DesktopView'];
@@ -30,18 +31,31 @@ function naming<O extends object>(options: O, device: string | null): O {
 	return device ? { ...options, query: { device } } : options;
 }
 
-/** Read the computer running Sift, or null where it cannot be read (not an admin, no answer). */
-export async function readServerDesktop(): Promise<ServerDesktop | null> {
+/** An admin's read, or null where it cannot be read: a guest isn't asked what the server refuses
+ *  them, and no answer is no answer. */
+async function adminRead<T>(path: ApiPath): Promise<T | null> {
+	if (session.viewer && !session.isAdmin) return null;
 	try {
-		return await api.get<ServerDesktop>('/desktop');
+		return await api.get<T>(path);
 	} catch {
 		return null;
 	}
 }
 
+/** Read the computer running Sift, or null where it cannot be read (not an admin, no answer). */
+export function readServerDesktop(): Promise<ServerDesktop | null> {
+	return adminRead<ServerDesktop>('/desktop');
+}
+
 /** Whether an answer names a computer this window can act on: an app is running Sift there. */
 export function offersServer(desk: ServerDesktop | null): desk is ServerDesktop {
 	return desk?.has_app === true;
+}
+
+/** Whether this window changes the computer running Sift from elsewhere: the app is open there,
+ *  and this window is not that app itself, which answers its own rows. */
+export function reachesServer(desk: ServerDesktop | null): desk is ServerDesktop {
+	return offersServer(desk) && !(bridge.canStartWithWindows() && bridge.canRestartApp());
 }
 
 /** Turn starting with Windows on or off there, answering what is true afterwards. */
@@ -53,12 +67,8 @@ export async function setServerStartsWithWindows(on: boolean): Promise<ServerDes
 }
 
 /** Whether Windows there lets other computers reach Sift. */
-export async function readServerFirewall(): Promise<ServerFirewall | null> {
-	try {
-		return await api.get<ServerFirewall>('/desktop/firewall');
-	} catch {
-		return null;
-	}
+export function readServerFirewall(): Promise<ServerFirewall | null> {
+	return adminRead<ServerFirewall>('/desktop/firewall');
 }
 
 /** Ask Windows there to let other computers through; the prompt appears there. */
@@ -126,12 +136,8 @@ export async function setServerSharing(on: boolean): Promise<ServerTaken> {
 }
 
 /** Where Sift keeps its two folders there, or null where it cannot be read. */
-export async function readServerStorage(): Promise<ServerStorage | null> {
-	try {
-		return await api.get<ServerStorage>('/desktop/storage');
-	} catch {
-		return null;
-	}
+export function readServerStorage(): Promise<ServerStorage | null> {
+	return adminRead<ServerStorage>('/desktop/storage');
 }
 
 /** Move both storage folders there into a folder the server's own browser handed back. */
@@ -156,12 +162,8 @@ export function readServerAppLog(lines: number): Promise<ServerAppLog> {
 }
 
 /** The libraries the Sift app there has opened, or null where they cannot be read. */
-export async function readServerLibraries(): Promise<ServerLibraries | null> {
-	try {
-		return await api.get<ServerLibraries>('/desktop/libraries');
-	} catch {
-		return null;
-	}
+export function readServerLibraries(): Promise<ServerLibraries | null> {
+	return adminRead<ServerLibraries>('/desktop/libraries');
 }
 
 /** Open a library the app there has opened before, by its data folder as listed. */

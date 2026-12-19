@@ -6,7 +6,7 @@ SigLIP 2 describes your files on the computer running Sift.
 
 ## On this pane
 
-The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. Turn it on or off in [Settings > Tasks and Activity > Import tasks > Identify settings](/settings/tasks#importing.recognition). Then the pane draws one group:
+The first rows, with no heading, hold the switch, how many files are described, when it runs, and **More settings**. The switch is only here. Identify settings on Tasks and Activity says whether it's on. Then the pane draws one group:
 
 - **Start over**: delete every description Sift made.
 

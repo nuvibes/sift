@@ -6,9 +6,10 @@
 The process's own loops (The write-ahead checkpoint, the statistics refresh, the job watchdog's
 sweep, a worker's heartbeat, the pool's reconfigure, the keep-awake request, the look for a quiet
 moment, the settings pushed onto the running process, the work after ready, the client's file
-list, the time left said while a run lives): timers that keep the process alive, with no cadence
-anybody chooses. Insights' adder-up (`slices/insights/rollup.py`): a derived count whose only right
-time is soon. The settle waits, log rotation (by size) and the self-test (pressed).
+list, the time left said while a run lives, the moves a stop left settled): timers that keep the
+process alive, with no cadence anybody chooses. Insights' adder-up
+(`slices/insights/rollup.py`): a derived count whose only right time is soon. The settle waits,
+log rotation (by size) and the self-test (pressed).
 
 ## Each task has one When
 

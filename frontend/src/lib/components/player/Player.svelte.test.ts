@@ -321,7 +321,7 @@ describe('a file Sift has not read', () => {
 		expect(host.textContent).toContain('has not read this file yet');
 		expect(host.querySelector('video')).toBeNull();
 		expect(attach).not.toHaveBeenCalled();
-		expect(host.textContent).not.toContain('Try anyway');
+		expect(host.textContent).not.toContain('Play anyway');
 	});
 
 	it('asks again when files move, and plays once the read has landed', async () => {

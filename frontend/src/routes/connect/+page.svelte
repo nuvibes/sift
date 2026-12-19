@@ -121,7 +121,7 @@
 								tone="ghost"
 								size="small"
 								icon="close"
-								aria-label="Forget {one.label}"
+								aria-label="Remove {one.label}"
 								onclick={() => void forget(one)}
 							/>
 						</Tooltip>

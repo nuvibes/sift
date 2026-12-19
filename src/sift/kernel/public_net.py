@@ -696,7 +696,7 @@ class ToolProxy:
         security_event("ssrf_blocked", reason=reason, destination=request.destination, via="tool")
         return _Answer(
             REFUSED_STATUS,
-            "Sift doesn't let a download reach this device or its private network.",
+            "Sift doesn't let a download reach the computer running Sift or its private network.",
             Refusal(request.destination, reason),
         )
 

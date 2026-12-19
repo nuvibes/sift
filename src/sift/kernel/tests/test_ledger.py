@@ -1053,7 +1053,7 @@ async def test_a_done_scan_that_left_a_folder_unread_says_so_in_its_report(
 
     assert said[said.index("Tasks: 2 done, 0 failed") + 1 :][:2] == [
         f"Ended with: {unread}",
-        "Pace: 2.0 jobs/min",
+        "Pace: 2.0 tasks/min",
     ]
     assert not any("files to read" in line for line in said)
     assert "Files:" not in "\n".join(said) and "bytes/min" not in "\n".join(said)

@@ -74,7 +74,7 @@ export const COPY = {
 	},
 	models: {
 		label: 'Models',
-		help: 'Download the models once from their publisher, or copy the files to this device yourself.',
+		help: 'Download the models once from their publisher, or copy the files to the computer running Sift yourself.',
 		download: 'Download the models',
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
@@ -85,10 +85,10 @@ export const COPY = {
 		/* Said when a search or a link lands on a row drawn only once the models are here: the
 		   press that brings them is rung in its place. */
 		notReady: (row: string) =>
-			`\u201c${row}\u201d is shown once the models are on this device. \u201cDownload the models\u201d puts them there.`,
+			`\u201c${row}\u201d is shown once the models are on the computer running Sift. \u201cDownload the models\u201d puts them there.`,
 		size: 'The download is a few hundred megabytes. You can leave this screen and follow or cancel it in Activity. A canceled download keeps what it already has, so starting again downloads only the rest.',
 		couldNotStart:
-			"Couldn't start the download. Check that this device is connected to the internet, or copy the model files to this device yourself."
+			"Couldn't start the download. Check that the computer running Sift is connected to the internet, or copy the model files to it yourself."
 	},
 	sweep: {
 		label: 'Identifying all files again',
@@ -110,7 +110,10 @@ export const COPY = {
 		confirmed: CONFIRMED_FACES,
 		packs: FACIAL_FINGERPRINTS,
 		folder: CREATING_FINGERPRINTS,
-		waiting: WAITING_FOR_A_FACE
+		waiting: WAITING_FOR_A_FACE,
+		/** A list this long is folded, so the pane opens short; under it, the list is drawn open. */
+		foldAt: 10,
+		showAll: (count: number) => `Show all ${count.toLocaleString()} people`
 	},
 	pack: {
 		/** The line under the export: who the file would carry, recognized and waiting. */
@@ -164,7 +167,7 @@ export const COPY = {
 		picturesHelp:
 			'Let a Sift with a different face model use the file, by measuring the faces again from the pictures.',
 		picturesMore:
-			"Facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. Without the pictures, no picture of a real face leaves this device.",
+			"Facial fingerprints are numbers made by one face model, and a Sift set to a different model can't compare them. Without the pictures, no picture of a real face leaves the computer running Sift.",
 		/** The saved file's name: the library's, what it holds, and the day it was made. */
 		fileName: (library: string, day: string) => `${library} facial fingerprints ${day}.zip`,
 		notOne: "That file isn't a file of facial fingerprints.",

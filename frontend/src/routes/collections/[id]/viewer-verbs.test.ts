@@ -123,7 +123,7 @@ async function menuRows(): Promise<string[]> {
 		rows = [...document.querySelectorAll('.ui-menu [role^="menuitem"]')].map((row) =>
 			(row.textContent ?? '').trim()
 		);
-		expect(rows.some((row) => row.includes('Similar to this'))).toBe(true);
+		expect(rows.some((row) => row.includes('Show similar'))).toBe(true);
 	});
 	return rows;
 }
@@ -132,14 +132,14 @@ describe("a collection's own verbs", () => {
 	it('offers a guest neither the cover nor the remove', async () => {
 		await open('guest');
 		const rows = (await menuRows()).join(' | ');
-		expect(rows).not.toContain('Use as the cover');
+		expect(rows).not.toContain('Choose as the cover');
 		expect(rows).not.toContain('Remove from this collection');
 	});
 
 	it('offers an admin both', async () => {
 		await open('admin');
 		const rows = (await menuRows()).join(' | ');
-		expect(rows).toContain('Use as the cover');
+		expect(rows).toContain('Choose as the cover');
 		expect(rows).toContain('Remove from this collection');
 	});
 

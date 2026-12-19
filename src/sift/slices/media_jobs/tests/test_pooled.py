@@ -689,3 +689,30 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
     bounds = pooled._bounds(both, figs, (), ledger, workers=1)
     # Identify's 100 files at Generate's 2 worker seconds a file, not its unsettled 1,800.
     assert bounds[Family.GENERATE] == pytest.approx((600 / rate, 800 / rate), rel=1e-3)
+
+
+def test_a_paced_pass_with_nothing_priced_is_timed_by_its_files_left_and_never_before_the_read() -> (
+    None
+):
+    """With its own pace measured and no worker seconds priced, a pass's files left at the files a
+    second it finishes are its time; the read it waits on still ends first."""
+    rates = {time_left.WORK: 2.0, time_left.ITEMS: 0.5}
+    ledger: Any = SimpleNamespace(
+        rate=lambda family, of=time_left.ITEMS, over=None: (
+            SimpleNamespace(per_second=rates[of]) if of in rates else None
+        )
+    )
+    job: Any = SimpleNamespace()
+
+    def priced(read: float | None, files: float) -> pooled.Priced:
+        return pooled._seconds(
+            Family.GENERATE, ledger, job, read, {}, False, {}, {Family.GENERATE: files}
+        )
+
+    assert priced(60.0, 100.0) == pooled.Priced(200.0, False, 2.0, None, None, 60.0)
+    assert priced(500.0, 100.0).seconds == 500.0, "not before the read"
+    assert priced(None, 100.0).seconds == 200.0
+    # No files counted, or no files a second measured: it waits for its first figure.
+    assert priced(60.0, 0.0).seconds is None
+    del rates[time_left.ITEMS]
+    assert priced(60.0, 100.0).seconds is None

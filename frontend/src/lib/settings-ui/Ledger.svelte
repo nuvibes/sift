@@ -16,7 +16,6 @@
 		DataRows,
 		Empty,
 		HistorySentence,
-		LabelledRow,
 		Note,
 		Select,
 		Skeleton,
@@ -363,45 +362,43 @@
 <SettingGroup id="activity.history" heading={COPY.all.name} help={COPY.all.help} />
 
 <!-- The narrowing carries the addresses the two narrowed doors land on ("Saved to a device" here,
-     "How long tasks take" on the Action row), so the ring falls on the choice that was made for the
-     reader, which is the thing worth seeing. -->
+     "How long tasks take" on Action), so the ring falls on the choice that was made for the reader.
+     One line of three choosers over the list, each first choice naming it ("Every type") and its
+     help on the hover, as the Task Queue's Type has: filters on what is shown, never settings rows.
+     Each address is written out on its element, where the settings search's gate reads it. -->
+{#snippet chooser(
+	said: { label: string; help: string },
+	value: string,
+	options: { value: string; label: string }[],
+	chosen: (next: string) => void
+)}
+	<Select
+		label={said.label}
+		{value}
+		{options}
+		onValueChange={(next) => {
+			chosen(next);
+			void start();
+		}}
+	/>
+{/snippet}
+
 <div class="filters" id="activity.saved" {@attach keepPlace}>
-	<LabelledRow label={COPY.type.label} help={COPY.type.help}>
-		<Select
-			label={COPY.type.label}
-			value={kind}
-			options={KIND_CHOICES}
-			onValueChange={(next) => {
-				kind = next;
-				void start();
-			}}
-		/>
-	</LabelledRow>
-	<LabelledRow id="activity.runs" label={COPY.action.label} help={COPY.action.help}>
-		<Select
-			label={COPY.action.label}
-			value={verb}
-			options={VERB_CHOICES}
-			onValueChange={(next) => {
-				verb = next;
-				void start();
-			}}
-		/>
-	</LabelledRow>
-	<!-- Everything, or the decisions alone: the record Organize's answers and Sift's own filings
-	     make, each line with its Undo, kept here rather than on a screen of its own so there is one
-	     place to look for what happened. "Decisions" on Organize lands here, on this choice. -->
-	<LabelledRow id="activity.decisions" label={COPY.show.label} help={COPY.show.help}>
-		<Select
-			label={COPY.show.label}
-			value={showing}
-			options={SHOW_CHOICES}
-			onValueChange={(next) => {
-				showing = next;
-				void start();
-			}}
-		/>
-	</LabelledRow>
+	<Tooltip label={COPY.type.help}>
+		<span>{@render chooser(COPY.type, kind, KIND_CHOICES, (next) => (kind = next))}</span>
+	</Tooltip>
+	<Tooltip label={COPY.action.help}>
+		<span id="activity.runs">
+			{@render chooser(COPY.action, verb, VERB_CHOICES, (next) => (verb = next))}
+		</span>
+	</Tooltip>
+	<!-- Everything, or the decisions alone, each with its Undo: "Decisions" on Organize lands
+	     here, on this choice. -->
+	<Tooltip label={COPY.show.help}>
+		<span id="activity.decisions">
+			{@render chooser(COPY.show, showing, SHOW_CHOICES, (next) => (showing = next))}
+		</span>
+	</Tooltip>
 </div>
 
 {#if failed}
@@ -592,10 +589,13 @@
 />
 
 <style>
-	/* The two narrowings, one row each, in the pane's row shape: the line between them runs the
-	   pane's width like every other line between two settings rows. */
+	/* The three choosers on one line under the group's heading, wrapping on a narrow window. */
 	.filters {
-		display: block;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-4);
+		margin-block-end: var(--space-4);
 	}
 
 	/* `what` and not `line`: `DataRow` puts `class="line"` on the `<li>` it draws, so the name

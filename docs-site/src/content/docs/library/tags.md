@@ -39,4 +39,4 @@ The page shows every file that carries the tag, with the tabs **Files**, **Photo
 - **Part of**: the broader tag this one is filed under. Filtering by that tag finds this one too.
 - **Description**: what the tag means, so everyone uses it the same way.
 
-On the **Files** tab, **Use as the cover** on a tile makes that file the tag's cover. **Options** at the top of the page holds **Auto-enrich**, **Enrich**, **Don't enrich** and **Delete**, as on the wall.
+On the **Files** tab, **Choose as the cover** on a tile makes that file the tag's cover. **Options** at the top of the page holds **Auto-enrich**, **Enrich**, **Don't enrich** and **Delete**, as on the wall.

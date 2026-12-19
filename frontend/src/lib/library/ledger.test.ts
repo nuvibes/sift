@@ -7,13 +7,13 @@ import { ANY, KINDS, VERBS, kindChoices, verbChoices } from './ledger';
 describe('the filter row is the vocabulary itself', () => {
 	it('offers every act, and offers asking for all of them first', () => {
 		const choices = verbChoices();
-		expect(choices[0]).toEqual({ value: ANY, label: 'Everything' });
+		expect(choices[0]).toEqual({ value: ANY, label: 'Every action' });
 		expect(choices.slice(1).map((one) => one.value)).toEqual(Object.keys(VERBS));
 	});
 
 	it('offers every kind of thing, named the way its wall names it', () => {
 		const choices = kindChoices();
-		expect(choices[0]).toEqual({ value: ANY, label: 'Everything' });
+		expect(choices[0]).toEqual({ value: ANY, label: 'Every type' });
 		expect(choices.slice(1).map((one) => one.label)).toEqual(
 			Object.values(KINDS).map((one) => one.many)
 		);

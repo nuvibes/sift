@@ -6,7 +6,7 @@
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { goto } from '$app/navigation';
 import { api, ApiError, type ApiPath } from '$lib/api/client';
-import type { ChoicePicture, VerbPick } from '$lib/components/common/verbs';
+import { lettingGoOn, type ChoicePicture, type VerbPick } from '$lib/components/common/verbs';
 import { enrichMany, type EnrichSubject } from '$lib/entity/enrich-many.svelte';
 import { EntityEnrichment, sayKeptLocal, setKeptLocal } from '$lib/entity/enrichment.svelte';
 import { tagPickerFor, type EntityKind as TagWall } from '$lib/entity/entity-tags.svelte';
@@ -334,8 +334,11 @@ export class WallVerbs {
 	get tagPick(): VerbPick | null {
 		const facts = this.facts;
 		if (!facts.tagWall) return null;
-		/* Not cleared after a pick: the flyout stays up for the next one. */
-		return tagPickerFor(facts.tagWall, facts.many, () => this.#around.changed());
+		/* Kept while the flyout is up for the next pick; let go once its menu closes. */
+		return {
+			...tagPickerFor(facts.tagWall, facts.many, () => this.#around.changed()),
+			finished: () => this.applied()
+		};
 	}
 
 	/** Every verb as handlers; a getter, since one tab strip draws five kinds. */
@@ -358,12 +361,14 @@ export class WallVerbs {
 			handlers.rate = (ids, stars) => void this.rateAll(ids, stars);
 		}
 		const asking = facts.enrichAs;
+		/* An act that answers lets the picks go on success (`lettingGoOn`). */
+		const letGo = () => this.#around.clear();
 		if (asking) {
 			const stands = this.enrichment(asking);
 			// The flyout's box, so a per-box row asks only that box.
 			handlers.enrich = (ids, box) => {
 				if (stands.anyRefused(ids)) return void sayKeptLocal();
-				void enrichMany(asking, ids, box ?? '');
+				lettingGoOn(enrichMany(asking, ids, box ?? ''), letGo);
 			};
 			/* To its own page with the chooser open, rather than a second copy of that screen. */
 			handlers.lookUp = (ids) => {
@@ -376,9 +381,17 @@ export class WallVerbs {
 			 * reverses.
 			 */
 			handlers.keepLocal = (ids, kept) => {
-				for (const id of ids) {
-					void setKeptLocal(asking, id, kept).then((state) => stands.mark([id], state));
-				}
+				/* A refusal is said by `setKeptLocal` and answered as null. */
+				const each = ids.map((id) =>
+					setKeptLocal(asking, id, kept).then((state) => {
+						stands.mark([id], state);
+						return state !== null;
+					})
+				);
+				lettingGoOn(
+					Promise.all(each).then((went) => went.every(Boolean)),
+					letGo
+				);
 			};
 		}
 		const field = FILTERED_AS[this.#around.kind()];

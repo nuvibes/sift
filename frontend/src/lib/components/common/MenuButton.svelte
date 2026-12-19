@@ -27,6 +27,7 @@
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import PageShield from '$lib/components/common/PageShield.svelte';
 	import { ownsTheMenu } from '$lib/components/common/menu-portal';
+	import { menuClosings } from '$lib/components/common/menu-chain';
 	import { escapeWhileClosing } from '$lib/components/common/menu-closing.svelte';
 	import {
 		CHOOSER_MENU,
@@ -83,7 +84,8 @@
 	/*
 	 * A row's flyout goes and dresses as this door does, inside the filled box when there is one.
 	 */
-	ownsTheMenu({ where: () => portalTo });
+	const closings = menuClosings();
+	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed });
 
 	/* Escape while the menu leaves belongs to it (menu-closing.svelte.ts). */
 	const closingMenu = escapeWhileClosing();
@@ -115,6 +117,7 @@
 		sheet.reset();
 		closingMenu.changed(next);
 		onOpenChange?.(next);
+		if (!next) closings.closed();
 	}
 </script>
 

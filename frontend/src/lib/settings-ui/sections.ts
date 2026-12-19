@@ -129,8 +129,10 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	/* "How long tasks take" left Performance for App History, narrowed to the runs. */
 	'performance.scan_history': { section: 'tasks', show: 'history', key: 'activity.runs' },
 	'downloads.supported': { section: 'sites', key: 'sites.supported' },
-	/* Drawn beside the tunnels, where the Swap tunnels block says which one a join goes through. */
-	'swap.guest_tunnel': { section: 'sites', key: 'sites.swap_join' },
+	/* Drawn on Swaps, where a swap is set up; each tunnel on Sites and Tunnels says if it can host. */
+	'swap.guest_tunnel': { section: 'swaps', key: 'swaps.join_tunnel' },
+	'sites.swap_join': { section: 'swaps', key: 'swaps.join_tunnel' },
+	'sites.swap_tunnels': { section: 'swaps', key: 'swaps.tunnels' },
 	'downloads.tools': { section: 'updates', key: 'updates.download_tools' },
 	'downloads.tools.yt-dlp': { section: 'updates', key: 'updates.download_tools.yt-dlp' },
 	/* Quiet hours are the one clock and every arrival switch is its task's When. */
@@ -149,6 +151,8 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	'tasks.update-check.when': { section: 'updates', key: 'updates.check_for_new_versions' },
 	/* Rows that moved onto an import stage's page, and the quarantine rows onto Maintenance. */
 	'shoots.auto_file': { section: 'tasks', key: 'shoots.auto_file' },
+	/* A folder's own import settings are on Folders, under the folder list and in each menu. */
+	'importing.folders': { section: 'library', key: 'importing.folders' },
 	/* How much Sift does at the same time is Concurrency's page on Performance. */
 	'performance.generation_limit': { section: 'performance', key: 'performance.generation_limit' },
 	'performance.scan_limit': { section: 'performance', key: 'performance.scan_limit' },
@@ -165,7 +169,7 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	},
 	'quarantine.keep_days': { section: 'maintenance', key: 'quarantine.keep_days' },
 	'tasks.quarantine-prune.when': { section: 'maintenance', key: 'maintenance.quarantine' },
-	'tasks.search-records-prune.when': { section: 'privacy', key: 'privacy.search_history' },
+	'tasks.search-records-prune.when': { section: 'privacy', key: 'search.keep_records_days' },
 	'importing.identify': { section: 'schedule', key: 'tasks.identify.when' },
 	'importing.scan-now': { section: 'tasks', key: 'tasks.scan.when' },
 	'importing.generate-now': { section: 'tasks', key: 'tasks.generate.when' },
@@ -183,8 +187,14 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	/* The two confirmations are about the whole app rather than about editing, so General. */
 	'editing.delete.ask': { section: 'general', key: 'editing.delete.ask' },
 	'editing.remove.ask': { section: 'general', key: 'editing.remove.ask' },
-	/* Who can reach the library over the network, and where the library is: General too. */
-	'privacy.network_sharing': { section: 'general', key: 'privacy.network_sharing' },
+	/* Who can reach Sift, on the network and from outside, is one group on Privacy and Security. */
+	'privacy.network_sharing': { section: 'privacy', key: 'privacy.network_sharing' },
+	/* What every guest may do is decided beside the guests, on User Management. */
+	'guests.can_change_sign_in': { section: 'users', key: 'guests.can_change_sign_in' },
+	'guests.can_save_to_device': { section: 'users', key: 'guests.can_save_to_device' },
+	'privacy.saved': { section: 'users', key: 'users.saved' },
+	/* Search history is a row of Your history now, not a group of its own. */
+	'privacy.search_history': { section: 'privacy', key: 'search.keep_records_days' },
 	'music.lookup': { section: 'music', key: 'music.lookup' },
 	'music.lookup_route': { section: 'music', key: 'music.lookup_route' },
 	'stash-boxes.music': { section: 'music', key: 'music.acoustid' },
@@ -199,6 +209,18 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	'updates.device_id': { section: 'swaps', key: 'swaps.device_id' },
 	'updates.swaps': { section: 'swaps', key: 'swaps.device' },
 	'updates.swap_partners': { section: 'swaps', key: 'swaps.partners' },
+	/* When automatic backups run is set on Backup and restore, with what they keep. */
+	'tasks.backup.when': { section: 'backup', key: 'tasks.backup.when' },
+	'backup.every_days': { section: 'backup', key: 'backup.every_days' },
+	'backup.at': { section: 'backup', key: 'backup.at' },
+	/* Which library Sift opens, and making one, are on General beside Library location. */
+	'backup.switcher': { section: 'general', key: 'general.libraries' },
+	'backup.new': { section: 'general', key: 'general.new_library' },
+	'backup.duplicate': { section: 'general', key: 'general.duplicate' },
+	/* Each recognition switch has one home, its feature's own pane. */
+	'faces.enabled': { section: 'faces', key: 'faces.enabled' },
+	'semantic.enabled': { section: 'semantic', key: 'semantic.enabled' },
+	'watermarks.enabled': { section: 'watermarks', key: 'watermarks.enabled' },
 	'about.sift': { section: 'updates', key: 'updates.version' },
 	'updates.about': { section: 'updates', key: 'updates.version' }
 };
@@ -252,6 +274,7 @@ export const REGISTRY_HOME: Readonly<Record<string, string>> = {
 	   Activity. */
 	Logs: 'logs',
 	'Privacy and Security': 'privacy',
+	'User Management': 'users',
 	Insights: 'insights',
 	Appearance: 'appearance',
 	Backup: 'backup',

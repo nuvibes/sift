@@ -40,6 +40,7 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.seams import MakeRoom
 from sift.slices.download.attempt import _free_bytes as _free_bytes
 from sift.slices.download.attempt import _PauseWanted, attempt
 from sift.slices.download.endings import _animated_webp_message as _animated_webp_message
@@ -182,6 +183,7 @@ def register_handlers(
     read_site_options: OptionReader | None = None,
     keep_art: ArtKeeper | None = None,
     file_under: Filer | None = None,
+    make_room: MakeRoom | None = None,
 ) -> None:
     """Claim the download job type, with everything it needs bound in. Called once, at boot.
 
@@ -206,6 +208,7 @@ def register_handlers(
             read_site_options=read_site_options,
             keep_art=keep_art,
             file_under=file_under,
+            make_room=make_room,
         ),
         name="Downloading",
     )
@@ -229,6 +232,7 @@ async def download(
     read_site_options: OptionReader | None = None,
     keep_art: ArtKeeper | None = None,
     file_under: Filer | None = None,
+    make_room: MakeRoom | None = None,
 ) -> None:
     """Run one download from its ledger row. The row id is in the payload; the URL is in the row."""
     download_id = _download_id(context)
@@ -270,6 +274,7 @@ async def download(
         router=router or _direct_only(),
         keep_art=keep_art,
         file_under=file_under,
+        make_room=make_room,
     )
     await _in_workspace(
         context,
@@ -426,6 +431,8 @@ async def _run(
             username=who.username,
             dest_folder_id=dest_folder_id,
             hash_value=hash_value,
+            make_room=seams.make_room,
+            floor=floor_bytes(await seams.read_disk_floor()),
         )
         if landed is None:
             return

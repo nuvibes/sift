@@ -259,10 +259,11 @@
 			{/if}
 			{#if row.running}
 				<!-- The In progress chip, the one every screen draws for work under way (Activity's
-				     rows, Downloads): a run going now is a state, never a phrase of its own. -->
-				<span data-fact="running"><Badge state="running" /></span>
+				     rows, Downloads), its word saying which run: this one, open until a little after
+				     its last task. While it is, the run before it is not the news. -->
+				<span data-fact="running"><Badge state="running" label={COPY.when.runningNow} /></span>
 			{/if}
-			{#if row.last}
+			{#if row.last && !row.running}
 				{@const said = lastSaid(row)}
 				<Tooltip
 					label={row.last.said

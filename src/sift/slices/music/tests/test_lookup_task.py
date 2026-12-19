@@ -296,7 +296,9 @@ def test_the_lookup_is_a_task_beside_the_fingerprints_pressed_only_and_refused_i
     assert portal is not None
     service = wiring.part_of_app(client.app, tasks.SERVICE)  # type: ignore[arg-type]
     report = portal.call(service.rehearse, LOOKUP_TASK, tasks.EVERYTHING, user_id)
-    assert report.said.startswith("Name songs with AcoustID would do nothing on this device now.")
+    assert report.said.startswith(
+        "Name songs with AcoustID would do nothing on the computer running Sift now."
+    )
     assert report.refusals == (NOT_READY,)
 
     switchboard = wiring.part_of_app(client.app, wiring.QUEUE).switchboard  # type: ignore[arg-type]

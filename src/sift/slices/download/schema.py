@@ -15,7 +15,7 @@ from sift.slices.download.sources.registry import site_key
 log = get_logger(__name__)
 
 DOWNLOAD_COMPONENT = "download"
-DOWNLOAD_VERSION = 38
+DOWNLOAD_VERSION = 39
 
 
 # `state` has no 'blocked': waiting for cookies is the job's state; `paused` survives a restart.
@@ -323,6 +323,16 @@ async def _add_reads_refused(connection: Connection) -> None:
         await connection.execute(_READS_REFUSED)
 
 
+# Version 39: why a queued or running download is waiting (a full disk), cleared when it runs.
+_HAS_WAITING = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'waiting'"
+_WAITING = "ALTER TABLE downloads ADD COLUMN waiting TEXT"
+
+
+async def _add_waiting(connection: Connection) -> None:
+    if not list(await connection.execute_fetchall(_HAS_WAITING)):
+        await connection.execute(_WAITING)
+
+
 async def initialize_download(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -353,6 +363,8 @@ async def _later_steps(connection: Connection, on_disk: int) -> None:
         await _drop_photo_sets(connection)
     if on_disk < 38:
         await _add_reads_refused(connection)
+    if on_disk < 39:
+        await _add_waiting(connection)
 
 
 # The tables these keys name are built first.

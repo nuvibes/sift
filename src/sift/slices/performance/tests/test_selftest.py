@@ -191,7 +191,7 @@ def test_the_reason_says_the_ladder_stopped_because_more_finished_no_more_work()
     )
 
     assert reason.startswith(
-        "Measured: this device encoded 2 clips at the same time without falling behind, and "
+        "Measured: the computer running Sift encoded 2 clips at the same time without falling behind, and "
         "running more than that finished no more work, within 5%."
     )
     assert "fell behind" not in reason
@@ -204,7 +204,7 @@ def test_the_reason_says_the_ladder_stopped_because_sift_fell_behind_not_for_no_
     )
 
     assert reason.startswith(
-        "Measured: this device encoded 2 clips at the same time without falling behind. At 4 "
+        "Measured: the computer running Sift encoded 2 clips at the same time without falling behind. At 4 "
         "clips at the same time it finished 30% more work, but Sift fell behind."
     )
     assert "no more work" not in reason

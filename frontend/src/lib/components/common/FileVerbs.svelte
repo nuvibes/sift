@@ -61,6 +61,8 @@
 	} from '$lib/grid/verbs';
 	import {
 		landedOf,
+		lettingGo,
+		lettingGoOn,
 		type OnAlready,
 		type PickChoice,
 		type PickLanded,
@@ -358,78 +360,83 @@
 		return { choices: asked.items.map(row), more: Math.max(0, asked.total - asked.items.length) };
 	}
 
+	/* The selection stands while a pick is being made and lets go once its menu closes. */
 	const places: Pick<
 		FileVerbHandlers,
 		'tag' | 'assign' | 'site' | 'collect' | 'photoSet' | 'song'
-	> = {
-		tag: {
-			kind: 'tag',
-			plural: 'tags',
-			ask: async (typed) => pageOf(await tagStore.choices(typed), tagRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).tags),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.tag(ids, [choice], how)),
-			unpick: (ids, choice) =>
-				takeOff(ids, choice, 'tag', () => tagStore.assign(ids, [choice.id], false)),
-			create: async (name: string) => {
-				const made = await tagStore.create(name);
-				return { id: made.id, name: made.name };
+	> = lettingGo(
+		{
+			tag: {
+				kind: 'tag',
+				plural: 'tags',
+				ask: async (typed) => pageOf(await tagStore.choices(typed), tagRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).tags),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.tag(ids, [choice], how)),
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'tag', () => tagStore.assign(ids, [choice.id], false)),
+				create: async (name: string) => {
+					const made = await tagStore.create(name);
+					return { id: made.id, name: made.name };
+				}
+			},
+			assign: {
+				kind: 'person',
+				plural: 'people',
+				ask: async (typed) => pageOf(await peopleStore.choices(typed), personRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).people),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.assign(ids, [choice], how)),
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'person', () => peopleStore.assign(ids, [choice.id], false)),
+				create: makePerson
+			},
+			site: {
+				kind: 'site',
+				plural: 'Sites',
+				ask: async (typed) => pageOf(await siteStore.choices(typed), siteRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).sites),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.site(ids, [choice], how)),
+				/* Bulk removal of a Site filing, by `add`, as the tag and person writes. */
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'site', () => peopleStore.filedUnder(ids, [choice.id], false)),
+				create: (name: string) => siteStore.create(name)
+			},
+			collect: {
+				kind: 'collection',
+				plural: 'collections',
+				ask: async (typed) => pageOf(await collectionStore.choices(typed), collectionRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).collections),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.collect(ids, [choice], how)),
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'collection', () => collectionStore.removeItems(choice.id, ids)),
+				create: (name: string) => collectionStore.create(name)
+			},
+			photoSet: {
+				kind: 'photo_set',
+				plural: 'Photo Sets',
+				ask: async (typed) => pageOf(await photoSetStore.choices(typed), photoSetRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).photo_sets),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.photoSet(ids, [choice], how)),
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'photo_set', () => photoSetStore.remove(choice.id, ids)),
+				create: (name: string) => photoSetStore.create(name)
+			},
+			/* A file carries one song: picking another moves it. */
+			song: {
+				kind: 'song',
+				plural: 'songs',
+				ask: async (typed) => pageOf(await songStore.choices(typed), songRow),
+				already: async (ids) => onAlready((await membershipsOf(ids)).songs),
+				pick: (ids, choice) => wentOn(ids, (how) => actions.song(ids, [choice], how)),
+				unpick: (ids, choice) =>
+					takeOff(ids, choice, 'song', () => songStore.remove(choice.id, ids)),
+				create: async (name: string) => {
+					const made = await songStore.create(name);
+					return { id: made.id, name: made.name };
+				}
 			}
 		},
-		assign: {
-			kind: 'person',
-			plural: 'people',
-			ask: async (typed) => pageOf(await peopleStore.choices(typed), personRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).people),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.assign(ids, [choice], how)),
-			unpick: (ids, choice) =>
-				takeOff(ids, choice, 'person', () => peopleStore.assign(ids, [choice.id], false)),
-			create: makePerson
-		},
-		site: {
-			kind: 'site',
-			plural: 'Sites',
-			ask: async (typed) => pageOf(await siteStore.choices(typed), siteRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).sites),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.site(ids, [choice], how)),
-			/* Bulk removal of a Site filing, by `add`, as the tag and person writes. */
-			unpick: (ids, choice) =>
-				takeOff(ids, choice, 'site', () => peopleStore.filedUnder(ids, [choice.id], false)),
-			create: (name: string) => siteStore.create(name)
-		},
-		collect: {
-			kind: 'collection',
-			plural: 'collections',
-			ask: async (typed) => pageOf(await collectionStore.choices(typed), collectionRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).collections),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.collect(ids, [choice], how)),
-			unpick: (ids, choice) =>
-				takeOff(ids, choice, 'collection', () => collectionStore.removeItems(choice.id, ids)),
-			create: (name: string) => collectionStore.create(name)
-		},
-		photoSet: {
-			kind: 'photo_set',
-			plural: 'Photo Sets',
-			ask: async (typed) => pageOf(await photoSetStore.choices(typed), photoSetRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).photo_sets),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.photoSet(ids, [choice], how)),
-			unpick: (ids, choice) =>
-				takeOff(ids, choice, 'photo_set', () => photoSetStore.remove(choice.id, ids)),
-			create: (name: string) => photoSetStore.create(name)
-		},
-		/* A file carries one song: picking another moves it. */
-		song: {
-			kind: 'song',
-			plural: 'songs',
-			ask: async (typed) => pageOf(await songStore.choices(typed), songRow),
-			already: async (ids) => onAlready((await membershipsOf(ids)).songs),
-			pick: (ids, choice) => wentOn(ids, (how) => actions.song(ids, [choice], how)),
-			unpick: (ids, choice) => takeOff(ids, choice, 'song', () => songStore.remove(choice.id, ids)),
-			create: async (name: string) => {
-				const made = await songStore.create(name);
-				return { id: made.id, name: made.name };
-			}
-		}
-	};
+		() => around.selection.clear()
+	);
 
 	/** Create a person from the typed name, without a toast: the write reports once. */
 	async function makePerson(name: string): Promise<Choice> {
@@ -549,6 +556,9 @@
 				});
 	}
 
+	/* An act that answers whether it worked lets the selection go on success (`lettingGoOn`). */
+	const done = (worked: Promise<boolean>) => lettingGoOn(worked, () => around.selection.clear());
+
 	const handlers = {
 		...places,
 		favorite: (ids: string[]) => void actions.favorite(ids),
@@ -583,7 +593,7 @@
 				sayKeptLocal();
 				return;
 			}
-			void enrichFiles(ids, { box: box ?? '', auto: true });
+			done(enrichFiles(ids, { box: box ?? '', auto: true }).then((refused) => refused === null));
 		},
 		/* Enrich: one file opens the chooser, several queue to the pile under Organize. */
 		enrich: (ids: string[]) => {
@@ -597,31 +607,39 @@
 				matchesOpen = true;
 				return;
 			}
-			void enrichFiles(ids);
+			done(enrichFiles(ids).then((refused) => refused === null));
 		},
 		/* AcoustID, by the sound; the server refuses kept-local or shut Hidden files. */
-		lookUpSongs: (ids: string[]) => void lookUpSongs(ids),
+		lookUpSongs: (ids: string[]) => done(lookUpSongs(ids)),
 		/* And again, for a file AcoustID did not know: the server says when it knew it. */
-		lookUpSongsAgain: (ids: string[]) => void lookUpSongs(ids, true),
+		lookUpSongsAgain: (ids: string[]) => done(lookUpSongs(ids, true)),
 		/* Kept local, for the whole selection; the answer reverses the row in place. */
 		keepLocal: (ids: string[], kept: boolean) => {
-			void Promise.all(ids.map((id) => setKeptLocal('asset', id, kept))).then(() => {
+			/* A refusal is said by `setKeptLocal` and answered as null. */
+			const local = Promise.all(ids.map((id) => setKeptLocal('asset', id, kept))).then((states) => {
 				for (const id of ids) enrichment[id] = { ...enrichment[id], keptLocal: kept };
+				return states.every((state) => state !== null);
 			});
+			done(local);
 		},
 		/* Kept out of swaps, as `keepLocal`. */
 		keepFromSwaps: (ids: string[], kept: boolean) => {
-			void Promise.all(ids.map((id) => setKeptFromSwaps('asset', id, kept))).then(
+			const out = Promise.all(ids.map((id) => setKeptFromSwaps('asset', id, kept))).then(
 				(answers) => {
 					for (const one of answers)
 						enrichment[one.id] = { ...enrichment[one.id], keptOut: one.kept_out_here };
 					toasts.show(kept ? 'Kept out of swaps' : 'Can be swapped again');
+					return true;
 				},
-				() => toasts.show("That couldn't be changed", { tone: 'error' })
+				() => {
+					toasts.show("That couldn't be changed", { tone: 'error' });
+					return false;
+				}
 			);
+			done(out);
 		},
 		/* Run the named pass on these files; the server's sentence is the toast. */
-		runNow: (ids: string[], run: string) => void runNow(ids, run),
+		runNow: (ids: string[], run: string) => done(runNow(ids, run)),
 		remove: (ids: string[]) => askToDelete(ids)
 	};
 

@@ -329,10 +329,11 @@
 			plural="collections"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
-			onadd={session.isAdmin ? () => void goto('/collections/new') : undefined}
+			onadd={() => void goto('/collections/new')}
 		/>
 		<!-- No rename form here: Rename opens the registry's box (`EntityWallFlows`), the one every
-		     wall and every tab uses. Add opens the blank record at `/collections/new`. -->
+		     wall and every tab uses. Add opens the blank record at `/collections/new`; a guest's
+		     collection is their own. -->
 	{/snippet}
 
 	{#each shown as collection (collection.id)}

@@ -44,7 +44,7 @@ def register() -> None:
         help="Search your library by describing what you want, and see files that look alike.",
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
-            "A small AI model runs on this device. Sift ships no search models. When you choose Download the models, Sift downloads "
+            "A small AI model runs on the computer running Sift. Sift ships no search models. When you choose Download the models, Sift downloads "
             "SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. "
             "The download is about 755 MB."
         ),

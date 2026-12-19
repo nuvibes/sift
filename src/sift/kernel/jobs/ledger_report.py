@@ -85,7 +85,7 @@ def report_text(run: RunRecord) -> str:
     took = run.seconds
     if took and took > 0 and run.jobs_done:
         moved = f", {_size(int(run.bytes_total * 60 / took))}/min" if run.bytes_total else ""
-        lines.append(f"Pace: {run.jobs_done * 60 / took:.1f} jobs/min{moved}")
+        lines.append(f"Pace: {run.jobs_done * 60 / took:.1f} tasks/min{moved}")
     for kind, one in sorted(known.items()):
         n = int(one.get("n", 0))
         if n:

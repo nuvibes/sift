@@ -28,7 +28,7 @@ MODELS_NOT_INSTALLED = "The recognition models haven't been downloaded yet. This
 #: What a refused press says when the models are missing: it queued nothing, so it promises no run.
 MODELS_MISSING_REFUSAL = (
     "Sift hasn't downloaded the {family} recognition models yet, so nothing was started. Choose"
-    " Download the models under Faces, or copy the model files to this device."
+    " Download the models under Faces, or copy the model files to the computer running Sift."
 )
 
 #: The first page of measuring again, small because nothing has been timed yet.

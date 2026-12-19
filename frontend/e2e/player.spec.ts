@@ -194,7 +194,7 @@ test('a file that would stall says so instead of spinning, and offers to try any
 	await expect(page.getByText('it would keep pausing to catch up')).toBeVisible();
 	await expect(page.locator('video')).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Try anyway' }).click();
+	await page.getByRole('button', { name: 'Play anyway' }).click();
 
 	await expect(page.locator('video')).toBeVisible();
 });

@@ -48,6 +48,13 @@
 
 	const COPY = PANE.switcher;
 
+	interface Props {
+		/** Which half: the libraries and making one (General), or importing one (Backup). */
+		part: 'libraries' | 'import';
+	}
+
+	let { part }: Props = $props();
+
 	type LibrariesView = components['schemas']['LibrariesView'];
 	type ServerLibrary = components['schemas']['LibraryEntry'];
 	type SwitchView = components['schemas']['SwitchView'];
@@ -425,261 +432,275 @@
 	}
 </script>
 
-<SectionHeading id="backup.switcher">{COPY.name}</SectionHeading>
-<p class="lede">{COPY.lede}</p>
+<!-- Two halves of one reader: General draws the libraries and making one, Backup and restore
+     importing one. -->
+{#if part === 'libraries'}
+	<SectionHeading id="general.libraries">{COPY.name}</SectionHeading>
+	<p class="lede">{COPY.lede}</p>
 
-{#if server !== null && !canSwitch}
-	<p class="note">{COPY.byHand}</p>
-{/if}
+	{#if server !== null && !canSwitch}
+		<p class="note">{COPY.byHand}</p>
+	{/if}
 
-{#if switchingTo !== null}
-	<p class="note" role="status">{COPY.starting(switchingTo)}</p>
-{/if}
+	{#if switchingTo !== null}
+		<p class="note" role="status">{COPY.starting(switchingTo)}</p>
+	{/if}
 
-{#if server}
-	{#each server.libraries ?? [] as one (one.id)}
-		<!-- The reading's own sentence under a library that can't be read, where it has one: the
+	{#if server}
+		{#each server.libraries ?? [] as one (one.id)}
+			<!-- The reading's own sentence under a library that can't be read, where it has one: the
 		     mark alone says the same of a stranger's file and of a library an older Sift can bring
 		     up to date. -->
-		{#snippet where()}<span class="path">
-				<PathText path={one.data_dir} />
-			</span>{#if one.verdict === 'unreadable' && one.detail}<span class="why">
-					{one.detail}
-				</span>{/if}{#if one.opens_at_start}<span class="start">
-					{COPY.opensAtStart}
-				</span>{/if}{/snippet}
-		<!-- Two parts: which library opens at start, then the row that takes this one away, last
+			{#snippet where()}<span class="path">
+					<PathText path={one.data_dir} />
+				</span>{#if one.verdict === 'unreadable' && one.detail}<span class="why">
+						{one.detail}
+					</span>{/if}{#if one.opens_at_start}<span class="start">
+						{COPY.opensAtStart}
+					</span>{/if}{/snippet}
+			<!-- Two parts: which library opens at start, then the row that takes this one away, last
 		     and below its own line. -->
-		{#snippet more()}
-			<ContextMenuGroup>
-				{#if one.opens_at_start}
-					<ContextMenuItem
-						label={COPY.openLastAtStart}
-						icon="history"
-						onselect={() => void chooseOpening(null)}
-					/>
-				{:else}
-					<ContextMenuItem
-						label={COPY.openAtStart}
-						icon="keep"
-						onselect={() => void chooseOpening(one.id)}
-					/>
-				{/if}
-			</ContextMenuGroup>
-			<ContextMenuGroup>
-				{#if !one.current && one.in_folder}
-					<ContextMenuItem
-						label={COPY.remove.begin}
-						icon="delete"
-						destructive
-						onselect={() => askToDelete(one)}
-					/>
-				{:else if !one.current}
-					<ContextMenuItem
-						label={COPY.forget}
-						icon="close"
-						onselect={() => void forgetServer(one)}
-					/>
-				{/if}
-			</ContextMenuGroup>
-		{/snippet}
+			{#snippet more()}
+				<ContextMenuGroup>
+					{#if one.opens_at_start}
+						<ContextMenuItem
+							label={COPY.openLastAtStart}
+							icon="history"
+							onselect={() => void chooseOpening(null)}
+						/>
+					{:else}
+						<ContextMenuItem
+							label={COPY.openAtStart}
+							icon="keep"
+							onselect={() => void chooseOpening(one.id)}
+						/>
+					{/if}
+				</ContextMenuGroup>
+				<ContextMenuGroup>
+					{#if !one.current && one.in_folder}
+						<ContextMenuItem
+							label={COPY.remove.begin}
+							icon="delete"
+							destructive
+							onselect={() => askToDelete(one)}
+						/>
+					{:else if !one.current}
+						<ContextMenuItem
+							label={COPY.forget}
+							icon="close"
+							onselect={() => void forgetServer(one)}
+						/>
+					{/if}
+				</ContextMenuGroup>
+			{/snippet}
+			<ActionRow
+				label={one.name}
+				note={markFor(one)}
+				action={COPY.open}
+				icon="folder"
+				busy={busy === one.id}
+				disabled={busy !== null || !canSwitch}
+				actDisabled={!openable(one)}
+				onclick={() => open(one)}
+				trailingIcon="expand_more"
+				trailingLabel={COPY.more(one.name)}
+				trailingMenu={more}
+				children={where}
+			/>
+			{#if upgrading === one.id}
+				<div class="ask" role="group" aria-label={COPY.upgradeAsk(one.name)}>
+					<p class="note">{COPY.upgradeSays(one.name)}</p>
+					<div class="buttons">
+						<Button onclick={() => open(one)} disabled={busy !== null}>{COPY.upgrade}</Button>
+						<Button tone="ghost" onclick={() => (upgrading = null)}>{COPY.cancel}</Button>
+					</div>
+				</div>
+			{/if}
+		{/each}
+	{/if}
+
+	{#if offered || fromAfar}
+		{#each remembered as one (one.dataDir)}
+			{#snippet where()}<span class="path"><PathText path={one.dataDir} /></span>{/snippet}
+			{#if offered}
+				<ActionRow
+					label={one.name}
+					action={COPY.open}
+					icon="folder"
+					busy={busy === one.dataDir}
+					disabled={busy !== null}
+					trailingIcon="close"
+					trailingLabel={COPY.forget}
+					ontrailing={() => void forget(one.dataDir)}
+					onclick={() => void openRemembered(one.dataDir, one.name)}
+					children={where}
+				/>
+			{:else}
+				<!-- From another computer: opened through the app there, and forgotten only there. -->
+				<ActionRow
+					label={one.name}
+					action={COPY.open}
+					icon="folder"
+					busy={busy === one.dataDir}
+					disabled={busy !== null}
+					onclick={() => void openRemembered(one.dataDir, one.name)}
+					children={where}
+				/>
+			{/if}
+		{/each}
+	{/if}
+
+	{#if server?.libraries?.length === 1 && remembered.length === 0}
+		<Empty scope="block">{COPY.none}</Empty>
+	{/if}
+
+	<Problem message={problem} />
+	{#if deletedNote !== null}
+		<p class="note" role="status">{deletedNote}</p>
+	{/if}
+
+	{#if server}
+		<!-- Rows, each with its control on the right where every press on the pane is: the name box
+	     and Create for a new library, Duplicate, and the file to import. -->
+		{@const folder = server.folder}
+		{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
+				<PathText path={folder} />
+			</span>.{/snippet}
+		<LabelledRow id="general.new_library" help={COPY.createdHelp} foot={createdIn} wide besideField>
+			<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
+			{#snippet name()}<label class="name" for="switcher-new-name">{COPY.newLabel}</label>{/snippet}
+			<TextInput
+				id="switcher-new-name"
+				bind:value={newName}
+				maxlength={64}
+				placeholder={COPY.newPlaceholder}
+				disabled={busy !== null || !canSwitch}
+				onkeydown={onEnter(make, () => busy === null && canSwitch && newName.trim() !== '')}
+			/>
+			<Button
+				icon="add"
+				onclick={make}
+				disabled={busy !== null || !canSwitch || newName.trim() === ''}
+			>
+				{COPY.create}
+			</Button>
+		</LabelledRow>
+
+		{#snippet copyState()}<span role="status">{copyStatus}</span>{/snippet}
+		{#snippet copyLast()}<span role="status">
+				<LastRun run={lastCopy} words={LAST_COPY} />
+			</span>{/snippet}
 		<ActionRow
-			label={one.name}
-			note={markFor(one)}
-			action={COPY.open}
-			icon="folder"
-			busy={busy === one.id}
-			disabled={busy !== null || !canSwitch}
-			actDisabled={!openable(one)}
-			onclick={() => open(one)}
-			trailingIcon="expand_more"
-			trailingLabel={COPY.more(one.name)}
-			trailingMenu={more}
-			children={where}
+			id="general.duplicate"
+			label={DUPLICATE.name}
+			help={DUPLICATE.help}
+			action={DUPLICATE.begin}
+			icon="content_copy"
+			disabled={busy !== null || duplicating || copying.running}
+			onclick={() => void openDuplicate()}
+			children={copying.running ? copyState : lastCopy && !copying.outcome ? copyLast : undefined}
 		/>
-		{#if upgrading === one.id}
-			<div class="ask" role="group" aria-label={COPY.upgradeAsk(one.name)}>
-				<p class="note">{COPY.upgradeSays(one.name)}</p>
+		<div class="make">
+			{#if duplicating && !copying.running}
+				<p class="note">{DUPLICATE.lede}</p>
+				<label class="label" for="switcher-duplicate-name">{DUPLICATE.nameLabel}</label>
+				<TextInput
+					id="switcher-duplicate-name"
+					bind:value={copyName}
+					maxlength={64}
+					disabled={copyStarting}
+					onkeydown={onEnter(
+						() => void duplicate(),
+						() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
+					)}
+				/>
+				<!-- The whole width, so the switch sits on the pane's control column with the rows above. -->
+				<div class="whole">
+					<LabelledRow label={DUPLICATE.pictures} help={DUPLICATE.picturesHelp(picturesSize)}>
+						<Switch
+							label={DUPLICATE.pictures}
+							bind:checked={copyPictures}
+							disabled={copyStarting}
+						/>
+					</LabelledRow>
+				</div>
+				<p class="warning">{DUPLICATE.warning}</p>
+				{#if plan !== null}
+					<p class="note">{DUPLICATE.room(size(plan.free_bytes) ?? '')}</p>
+				{/if}
 				<div class="buttons">
-					<Button onclick={() => open(one)} disabled={busy !== null}>{COPY.upgrade}</Button>
-					<Button tone="ghost" onclick={() => (upgrading = null)}>{COPY.cancel}</Button>
+					<Button
+						icon="content_copy"
+						onclick={() => void duplicate()}
+						disabled={copyStarting || copyName.trim() === '' || plan?.refusal != null}
+					>
+						{DUPLICATE.start}
+					</Button>
+					<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
+				</div>
+			{/if}
+			<Problem message={copyProblem} />
+			{#if copying.outcome && !copying.running}
+				<p class="note" role="status">{copying.outcome}</p>
+			{/if}
+		</div>
+	{/if}
+{/if}
+
+{#if part === 'import'}
+	<SectionHeading id="backup.import_library">{COPY.importLibrary}</SectionHeading>
+	<Problem message={problem} />
+	{#if server}
+		<FromStash />
+	{/if}
+
+	{#if offered}
+		<ActionRow
+			id="backup.import"
+			label={COPY.importFile}
+			help={COPY.chooseSays}
+			action={COPY.chooseFile}
+			disabled={busy !== null}
+			onclick={() => void choose()}
+		/>
+	{:else if server !== null}
+		<LabelledRow id="backup.import" label={COPY.importFile} help={COPY.importSays}>
+			<ChooseFile
+				accept=".zip,.sqlite3"
+				disabled={busy !== null || !canSwitch}
+				label={COPY.importFile}
+				onchoose={pickImport}
+			>
+				{COPY.importChoose}
+			</ChooseFile>
+		</LabelledRow>
+		{#if fromAfar}
+			<p class="note">{COPY.pickThere(desk?.machine ?? null)}</p>
+		{/if}
+		{#if importing !== null}
+			<div class="make">
+				<label class="label" for="switcher-import-name">{COPY.importName(importing.name)}</label>
+				<div class="line">
+					<TextInput
+						id="switcher-import-name"
+						bind:value={importName}
+						maxlength={64}
+						disabled={busy !== null}
+						onkeydown={onEnter(
+							importNow,
+							() => busy === null && canSwitch && importName.trim() !== ''
+						)}
+					/>
+					<Button
+						icon="upload"
+						onclick={importNow}
+						disabled={busy !== null || !canSwitch || importName.trim() === ''}
+					>
+						{COPY.importOpen}
+					</Button>
 				</div>
 			</div>
 		{/if}
-	{/each}
-{/if}
-
-{#if offered || fromAfar}
-	{#each remembered as one (one.dataDir)}
-		{#snippet where()}<span class="path"><PathText path={one.dataDir} /></span>{/snippet}
-		{#if offered}
-			<ActionRow
-				label={one.name}
-				action={COPY.open}
-				icon="folder"
-				busy={busy === one.dataDir}
-				disabled={busy !== null}
-				trailingIcon="close"
-				trailingLabel={COPY.forget}
-				ontrailing={() => void forget(one.dataDir)}
-				onclick={() => void openRemembered(one.dataDir, one.name)}
-				children={where}
-			/>
-		{:else}
-			<!-- From another computer: opened through the app there, and forgotten only there. -->
-			<ActionRow
-				label={one.name}
-				action={COPY.open}
-				icon="folder"
-				busy={busy === one.dataDir}
-				disabled={busy !== null}
-				onclick={() => void openRemembered(one.dataDir, one.name)}
-				children={where}
-			/>
-		{/if}
-	{/each}
-{/if}
-
-{#if server?.libraries?.length === 1 && remembered.length === 0}
-	<Empty scope="block">{COPY.none}</Empty>
-{/if}
-
-<Problem message={problem} />
-{#if deletedNote !== null}
-	<p class="note" role="status">{deletedNote}</p>
-{/if}
-
-{#if server}
-	<!-- Rows, each with its control on the right where every press on the pane is: the name box
-	     and Create for a new library, Duplicate, and the file to import. -->
-	{@const folder = server.folder}
-	{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
-			<PathText path={folder} />
-		</span>.{/snippet}
-	<LabelledRow id="backup.new" help={COPY.createdHelp} foot={createdIn} wide besideField>
-		<!-- DRESSED BY: .name (LabelledRow styles the label snippet its caller writes) -->
-		{#snippet name()}<label class="name" for="switcher-new-name">{COPY.newLabel}</label>{/snippet}
-		<TextInput
-			id="switcher-new-name"
-			bind:value={newName}
-			maxlength={64}
-			placeholder={COPY.newPlaceholder}
-			disabled={busy !== null || !canSwitch}
-			onkeydown={onEnter(make, () => busy === null && canSwitch && newName.trim() !== '')}
-		/>
-		<Button
-			icon="add"
-			onclick={make}
-			disabled={busy !== null || !canSwitch || newName.trim() === ''}
-		>
-			{COPY.create}
-		</Button>
-	</LabelledRow>
-
-	{#snippet copyState()}<span role="status">{copyStatus}</span>{/snippet}
-	{#snippet copyLast()}<span role="status">
-			<LastRun run={lastCopy} words={LAST_COPY} />
-		</span>{/snippet}
-	<ActionRow
-		id="backup.duplicate"
-		label={DUPLICATE.name}
-		help={DUPLICATE.help}
-		action={DUPLICATE.begin}
-		icon="content_copy"
-		disabled={busy !== null || duplicating || copying.running}
-		onclick={() => void openDuplicate()}
-		children={copying.running ? copyState : lastCopy && !copying.outcome ? copyLast : undefined}
-	/>
-	<div class="make">
-		{#if duplicating && !copying.running}
-			<p class="note">{DUPLICATE.lede}</p>
-			<label class="label" for="switcher-duplicate-name">{DUPLICATE.nameLabel}</label>
-			<TextInput
-				id="switcher-duplicate-name"
-				bind:value={copyName}
-				maxlength={64}
-				disabled={copyStarting}
-				onkeydown={onEnter(
-					() => void duplicate(),
-					() => !copyStarting && copyName.trim() !== '' && plan?.refusal == null
-				)}
-			/>
-			<!-- The whole width, so the switch sits on the pane's control column with the rows above. -->
-			<div class="whole">
-				<LabelledRow label={DUPLICATE.pictures} help={DUPLICATE.picturesHelp(picturesSize)}>
-					<Switch label={DUPLICATE.pictures} bind:checked={copyPictures} disabled={copyStarting} />
-				</LabelledRow>
-			</div>
-			<p class="warning">{DUPLICATE.warning}</p>
-			{#if plan !== null}
-				<p class="note">{DUPLICATE.room(size(plan.free_bytes) ?? '')}</p>
-			{/if}
-			<div class="buttons">
-				<Button
-					icon="content_copy"
-					onclick={() => void duplicate()}
-					disabled={copyStarting || copyName.trim() === '' || plan?.refusal != null}
-				>
-					{DUPLICATE.start}
-				</Button>
-				<Button tone="ghost" onclick={() => (duplicating = false)}>{DUPLICATE.cancel}</Button>
-			</div>
-		{/if}
-		<Problem message={copyProblem} />
-		{#if copying.outcome && !copying.running}
-			<p class="note" role="status">{copying.outcome}</p>
-		{/if}
-	</div>
-
-	<FromStash />
-{/if}
-
-{#if offered}
-	<ActionRow
-		id="backup.import"
-		label={COPY.importFile}
-		help={COPY.chooseSays}
-		action={COPY.chooseFile}
-		disabled={busy !== null}
-		onclick={() => void choose()}
-	/>
-{:else if server !== null}
-	<LabelledRow id="backup.import" label={COPY.importFile} help={COPY.importSays}>
-		<ChooseFile
-			accept=".zip,.sqlite3"
-			disabled={busy !== null || !canSwitch}
-			label={COPY.importFile}
-			onchoose={pickImport}
-		>
-			{COPY.importChoose}
-		</ChooseFile>
-	</LabelledRow>
-	{#if fromAfar}
-		<p class="note">{COPY.pickThere(desk?.machine ?? null)}</p>
-	{/if}
-	{#if importing !== null}
-		<div class="make">
-			<label class="label" for="switcher-import-name">{COPY.importName(importing.name)}</label>
-			<div class="line">
-				<TextInput
-					id="switcher-import-name"
-					bind:value={importName}
-					maxlength={64}
-					disabled={busy !== null}
-					onkeydown={onEnter(
-						importNow,
-						() => busy === null && canSwitch && importName.trim() !== ''
-					)}
-				/>
-				<Button
-					icon="upload"
-					onclick={importNow}
-					disabled={busy !== null || !canSwitch || importName.trim() === ''}
-				>
-					{COPY.importOpen}
-				</Button>
-			</div>
-		</div>
 	{/if}
 {/if}
 

@@ -145,7 +145,9 @@ async def _check_downloads_can_land_there(library: LibraryStore, folder_id: str)
     if root is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That folder isn't there any more.")
     try:
-        await check_folder_may_change(Path(root.abs_path) / folder.rel_path)
+        await check_folder_may_change(
+            Path(root.abs_path) / folder.rel_path, so="it can't save downloads in it"
+        )
     except LibraryWriteRefused as refusal:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
 

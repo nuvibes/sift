@@ -64,7 +64,7 @@ describe('a page turn from the bar at the foot', () => {
 	});
 
 	it('does the same for the way back, the first and the last page', () => {
-		for (const label of ['Previous page', 'First page', 'Last page']) {
+		for (const label of ['Previous page', 'Go to the first page', 'Go to the last page']) {
 			draw();
 			press(label);
 			expect(box.scrollTop, label).toBe(0);

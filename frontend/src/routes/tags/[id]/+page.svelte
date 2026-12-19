@@ -517,7 +517,9 @@
 									The same verb, in the same place, as a person's and a site's.
 								-->
 								<ContextMenuItem
-									label={tag?.cover_asset_id === item.id ? 'This is the cover' : 'Use as the cover'}
+									label={tag?.cover_asset_id === item.id
+										? 'This is the cover'
+										: 'Choose as the cover'}
 									icon="star"
 									disabled={tag?.cover_asset_id === item.id}
 									onselect={() => void makeCover(item.id)}

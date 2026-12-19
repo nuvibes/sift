@@ -273,7 +273,7 @@
 <!-- Both rows wrap rather than widen the sheet. -->
 <div class="tools">
 	<Button size="small" icon={playing ? 'pause' : 'play_arrow'} pressed={playing} onclick={playClip}>
-		{playing ? 'Stop' : 'Preview selection'}
+		{playing ? 'Stop' : 'Play selection'}
 	</Button>
 	<div class="modes" role="group" aria-label="How long a clip">
 		<span class="lengths-label"><Icon name="content_cut" size={18} /> Clip</span>

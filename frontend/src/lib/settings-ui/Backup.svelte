@@ -6,6 +6,7 @@
 		ChooseFile,
 		ConfirmDialog,
 		LabelledRow,
+		MoreAbout,
 		Problem,
 		SectionHeading,
 		Skeleton
@@ -18,8 +19,8 @@
 	import SettingRow from './SettingRow.svelte';
 	import FolderChoice from './FolderChoice.svelte';
 	import { SettingsPanel } from './panel.svelte';
-	import { showSettingsSection } from '$lib/settings-ui/settings-view';
-	import { COPY, keptSaid } from './Backup.search';
+	import { COPY } from './Backup.search';
+	import TaskWhen from './TaskWhen.svelte';
 	import { onRecord } from '$lib/shell/when';
 	import type { UnmarkedBackup } from './backup-state.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
@@ -27,7 +28,7 @@
 	import { taskList } from '$lib/jobs/tasks.svelte';
 	import { runWords } from '$lib/jobs/last-run';
 	import { bridge } from '$lib/bridge';
-	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
+	import { explainAbsentRows, hiddenByTaskWhen } from '$lib/settings-ui/settings-anchor.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { sayWaiting } from '$lib/jobs/watch-download.svelte';
 
@@ -36,6 +37,8 @@
 	const LAST_BACKUP = runWords('The last automatic backup');
 
 	const view = backup;
+	/* The backup task's settings that mean something under its When now: How often, Time of day. */
+	const scheduleKeys = $derived(taskList.row(BACKUP_TASK)?.drawn_keys ?? []);
 	/* A save elsewhere or the task's own run holds its lock; any such work refuses a restore. */
 	const taskSaving = $derived(taskList.row(BACKUP_TASK)?.running === true);
 	const saving = $derived(view.exporting || view.working === SAVING || taskSaving);
@@ -49,6 +52,21 @@
 				? { because: NONE_UNMARKED, near: 'backup.now' }
 				: null
 		)
+	);
+	/* How often and Time of day, left out under the When chosen now, are still searched for and
+	   linked to: the When row is rung in their place, saying which answer hides them, as on Tasks. */
+	$effect(() =>
+		explainAbsentRows((key) => {
+			const task = taskList.row(BACKUP_TASK);
+			return declarations.loading || !task
+				? null
+				: hiddenByTaskWhen(
+						key,
+						[task],
+						(one) => declarations.entry(one)?.label,
+						(value, label) => taskList.whenLabel(value, label)
+					);
+		})
 	);
 
 	/* The Sift app on the computer running Sift shows the saved file in its folder; anywhere
@@ -147,11 +165,15 @@
 </script>
 
 <section>
-	<p class="lede">
-		{COPY.holds} <strong>{COPY.notMedia}</strong>
-		{COPY.mediaYours}
-	</p>
-	<p class="lede">{COPY.comesBack}</p>
+	<!-- One sentence, and the one thing a person must know stays in it: the media files are not in
+	     a backup. What else a backup holds and how it comes back are folded under it. -->
+	<div class="lede">
+		<p>{COPY.lede[0]}<strong>{COPY.lede[1]}</strong>{COPY.lede[2]}</p>
+		<MoreAbout>
+			<p>{COPY.holds}</p>
+			<p>{COPY.comesBack}</p>
+		</MoreAbout>
+	</div>
 
 	<Problem message={view.problem} />
 	{#if view.done}
@@ -190,16 +212,20 @@
 						tone="secondary"
 						size="small"
 						icon="folder"
-						onclick={() => void bridge.showInFolder(saved.path)}>{COPY.now.show}</Button
+						onclick={() => void bridge.showInFolder(saved.path)}
 					>
+						{COPY.now.show}
+					</Button>
 				{:else}
 					<Button
 						tone="secondary"
 						size="small"
 						icon="download"
 						aria-label={COPY.now.copyLabel(saved.name)}
-						onclick={() => view.copyOf(saved.name)}>{COPY.now.copy}</Button
+						onclick={() => view.copyOf(saved.name)}
 					>
+						{COPY.now.copy}
+					</Button>
 				{/if}
 			</div>
 		{/if}
@@ -217,33 +243,31 @@
 	</SettingGroup>
 
 	<!-- -------------------------------------------------------------------- scheduled -->
-	<SectionHeading>{COPY.automatic}</SectionHeading>
+	<SectionHeading id="backup.automatic">{COPY.automatic}</SectionHeading>
 	{#if view.loading}
 		<Skeleton lines={3} />
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem message={COPY.notLoaded} />
 	{:else}
-		<!-- The cadence is not here: How often and Time of day are drawn on Tasks, beside every other
-		     thing Sift does on a clock, and nowhere else, since two copies of one control is how two screens
-		     come to disagree about what is switched on. What stays is what is about the FILE rather
-		     than about when: how many to keep, and where to put them, live whatever the cadence. -->
-		<p class="hint">
-			<LastRun task={BACKUP_TASK} words={LAST_BACKUP} />
-			{COPY.howOften.before}
-			<a
-				href="/settings/tasks"
-				onclick={(event) => {
-					event.preventDefault();
-					showSettingsSection('tasks');
-				}}>{COPY.howOften.link}</a
-			>{COPY.howOften.after}
-		</p>
+		<!-- When it runs first, then what is about the file: how many to keep and where. The When
+		     and its two rows are the task's own, the same controls Tasks draws under the task. -->
+		<p class="hint"><LastRun task={BACKUP_TASK} words={LAST_BACKUP} /></p>
 		<SettingGroup>
+			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" press={false} />
+			{#each scheduleKeys as key (key)}
+				{@const entry = declarations.entry(key)}
+				{#if entry}
+					<SettingRow
+						{entry}
+						value={declarations.value(key)}
+						onchange={(next: unknown) => void declarations.save(key, next)}
+					/>
+				{/if}
+			{/each}
 			{@const keep = declarations.entry(KEEP_KEY)}
 			{#if keep}
-				<!-- Never greyed by the cadence: that is edited under Tasks, and a row dimmed by a
-				     choice on another page reads as broken here. The line above says where it is. -->
+				<!-- About the file whatever the When, so never greyed by it. -->
 				<SettingRow
 					entry={keep}
 					value={view.keep}
@@ -273,9 +297,6 @@
 				/>
 			{/if}
 		</SettingGroup>
-
-		<!-- How the count and the age read together, from the values above as they stand. -->
-		<p class="hint" data-kept>{keptSaid(view.keep, view.keepDays)}</p>
 
 		{#if view.besideSiftData}
 			<!-- True only because a chosen folder is confined to the folders Sift has been given, and
@@ -324,10 +345,10 @@
 		</LabelledRow>
 	</SettingGroup>
 
-	<!-- ------------------------------------------------------------ database switcher -->
-	<!-- Opening a library rather than replacing this one's contents: a backup copy can be looked
-	     at in a library of its own, beside the file, without restoring it over this one. -->
-	<DatabaseSwitcher />
+	<!-- -------------------------------------------------------------- import a library -->
+	<!-- A backup or Stash imported as a library of its own, beside this one, rather than restored
+	     over it. Opening and creating libraries is on General. -->
+	<DatabaseSwitcher part="import" />
 </section>
 
 <ConfirmDialog
@@ -357,6 +378,10 @@
 		margin: 0 0 var(--space-4);
 		color: var(--sift-ink-2);
 		font: var(--text-body);
+	}
+
+	.lede > p {
+		margin: 0;
 	}
 
 	.done {

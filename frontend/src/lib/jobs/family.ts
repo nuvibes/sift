@@ -1,5 +1,5 @@
 import type { components } from '$lib/api/schema';
-import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
+import { NOT_ENOUGH_TO_SAY, SLOWER_IN_ECO, sayWindow } from '$lib/shell/when';
 import { sayDuration } from './labels';
 import {
 	CALCULATING,
@@ -23,9 +23,9 @@ export type RunPress = components['schemas']['RunPress'];
 /** THE NOW TAB'S COLUMNS, declared once and read by both of its lists: the passes and
  * housekeeping above, and the queue below. */
 export const ACTIVITY_COLUMNS: readonly Column[] = [
-	{ id: 'name', width: 'minmax(0, 2.2fr)' },
+	{ id: 'name', width: 'minmax(0, 1.6fr)' },
 	{ id: 'status', label: COPY.columns.status, width: 'minmax(17rem, 2.2fr)' },
-	{ id: 'left', label: COPY.columns.left, width: 'minmax(0, 1.4fr)' },
+	{ id: 'left', label: COPY.columns.left, width: 'minmax(11rem, 2.4fr)' },
 	{ id: 'bar', label: COPY.columns.progress, width: 'minmax(0, 1fr)' },
 	{ id: 'count', label: COPY.columns.done, width: 'minmax(0, 1.4fr)', align: 'end' }
 ];
@@ -81,13 +81,33 @@ export function shownState(job: Job): Job['state'] {
 	return job.steps?.state ?? job.state;
 }
 
+const TO_FINISH = ['queued', 'running', 'blocked', 'paused'];
+
 /** How many of a family's steps are still to finish: what a cancel on its top calls off. */
 export function stepsLeft(steps: Steps | null | undefined): number {
 	if (!steps) return 0;
-	return ['queued', 'running', 'blocked', 'paused'].reduce(
-		(sum, state) => sum + (steps.by_state[state] ?? 0),
-		0
-	);
+	return TO_FINISH.reduce((sum, state) => sum + (steps.by_state[state] ?? 0), 0);
+}
+
+/** Under the tabs, which count tasks (`tallies`), the rows they fold (`counts`), over the whole
+ * queue: "3 tasks still to finish, 219,848 with their steps". */
+function stepsToFinish(page: JobsPage | null, folded: boolean): string | null {
+	if (!page || !folded) return null;
+	const sum = (by: Record<string, number>) =>
+		TO_FINISH.reduce((total, state) => total + (by[state] ?? 0), 0);
+	const [tasks, rows] = [sum(page.tallies ?? {}), sum(page.counts)];
+	if (rows <= tasks) return null;
+	return pile(rows, tasks, tasks === 1 ? 'task still to finish' : 'tasks still to finish');
+}
+
+/** Said over the Task Queue whether it is open or shut: the steps still to finish, and how many
+ * failed, so a failure is never folded away. Empty when there is neither. */
+export function queueGlance(page: JobsPage | null, folded: boolean): string {
+	const steps = stepsToFinish(page, folded);
+	const failed = page?.tallies?.failed ?? 0;
+	return [steps ? `${steps}.` : null, failed > 0 ? COPY.list.failed(failed) : null]
+		.filter(Boolean)
+		.join(' ');
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -202,6 +222,7 @@ const CHANGE_IN_IMPORTING = 'Turn on in Import tasks';
 
 /** The passes the server declared, each with its state, its range, its bar and its press. */
 export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
+	const eco = inEcoMode(page);
 	return FAMILY_ORDER.flatMap((family) => {
 		const declared = page?.families?.[family];
 		if (!declared) return [];
@@ -210,13 +231,13 @@ export function passes(page: JobsPage | null, around: Around = {}): Pass[] {
 		const ready = declared.ready !== false;
 		const total = declared.total ?? 0;
 		const finished = Math.min(declared.done ?? 0, total);
-		const range = rangeOf(declared);
+		const range = rangeOf(declared, eco);
 		// Of what waits, the files nothing queued or on its way is about: they start when the task
 		// is run.
 		const forTask = Math.min(waiting, declared.waiting_for_task ?? 0);
-		/* Up to date is a pass with nothing it would start by itself: nothing queued or running,
-		   and of what waits only files that start when its task is run. What it left out, and
-		   those files, are said beside the state, never in its place. */
+		/* Idle is a pass with nothing it would start by itself: nothing queued or running, and of
+		   what waits only files that start when its task is run. It is up to date only with none
+		   of those: files waiting for a press are said as the state, whichever read counted them. */
 		const idle = outstanding === 0 && waiting <= forTask && !declared.time_unknown;
 		const { failed, why } = failureOf(declared, { on, ready, outstanding });
 		const { leftOutOf, leftOut, when } = aroundOf(family, declared, around);
@@ -265,7 +286,11 @@ function workOf(
 		// A task of a product-carrying kind counts under the family of what it MAKES, so a
 		// pressed Smart Search run is Smart Search's work here and not Identify's, whatever its
 		// task type is called.
-		return { outstanding: declared.outstanding, waiting: declared.waiting };
+		// Its own task running between two batches of its files is the pass at work, not at rest.
+		return {
+			outstanding: Math.max(declared.outstanding, declared.running ?? 0),
+			waiting: declared.waiting
+		};
 	}
 	let outstanding = 0;
 	let waiting = 0;
@@ -308,22 +333,33 @@ export function stageTime(page: JobsPage | null, products: readonly string[]): s
 		high = Math.max(high, slow);
 		ranged += 1;
 	}
-	return ranged > 0 ? sayWindow(low, high) : null;
+	return ranged > 0 ? sayWindow(low, high, inEcoMode(page)) : null;
 }
 
-/** A `stageTime` answer as a status line says it, before its full stop: "About 10 to 15 minutes
- * left", or the pass's own sentence ("Waiting for Generate"). */
+/** Whether Sift keeps to a share of the device now (eco mode), so every time it says is slower on
+ * purpose: stepping back, and turbo mode not pressed. */
+function inEcoMode(page: Pick<JobsPage, 'stepping_back' | 'turbo_mode'> | null): boolean {
+	return page?.stepping_back === true && page.turbo_mode !== true;
+}
+
+/** A `stageTime` answer as a status line says it, before its full stop: "About 12 hours left", "About
+ * 12 hours left, slower in eco mode", or the pass's own sentence ("Waiting for Generate"). */
 export function sayLeft(said: string): string {
 	if (/^[A-Z]/.test(said)) return said.replace(/\.$/, '');
-	return `${said.charAt(0).toUpperCase()}${said.slice(1)} left`;
+	const eco = `, ${SLOWER_IN_ECO}`;
+	const time = said.endsWith(eco) ? said.slice(0, -eco.length) : said;
+	return `${time.charAt(0).toUpperCase()}${time.slice(1)} left${time === said ? '' : eco}`;
 }
 
-/** The pass's time left as a range standing alone in its cell. */
-function rangeOf(declared: {
-	quick_seconds?: number | null;
-	slow_seconds?: number | null;
-}): string {
-	const said = sayWindow(declared.quick_seconds, declared.slow_seconds);
+/** The pass's time left as a figure standing alone in its cell. */
+function rangeOf(
+	declared: {
+		quick_seconds?: number | null;
+		slow_seconds?: number | null;
+	},
+	eco = false
+): string {
+	const said = sayWindow(declared.quick_seconds, declared.slow_seconds, eco);
 	return said === NOT_ENOUGH_TO_SAY ? NOT_ENOUGH : standsAlone(said);
 }
 
@@ -375,9 +411,12 @@ function timeLeft(
 	const timeless = held && !declared.time_unknown && !priced(declared);
 	const quiet = (how.outstanding === 0 && !held) || range === UNDER_A_MINUTE || timeless;
 	const unknown = declared.time_unknown === MEASURING ? range : declared.time_unknown;
-	/* Files only a press starts are not "Nothing waiting": they wait, and the press is what for. */
-	const resting = how.forTask > 0 ? COPY.waiting(how.forTask, 'press') : null;
-	let when = how.idle ? (resting ?? NOTHING_WAITING) : (unknown ?? (quiet ? '' : range));
+	// Files only a press starts are said in the Status column; nothing here counts down to it.
+	let when = how.idle
+		? how.forTask > 0
+			? ''
+			: NOTHING_WAITING
+		: (unknown ?? (quiet ? '' : range));
 	// What sets the pace is a line of the row's own (`Pass.pace`), never part of this cell.
 	if (declared.for_task)
 		when = when ? `${when.replace(/\.$/, '')}. ${declared.for_task}` : declared.for_task;
@@ -461,7 +500,8 @@ function nowWord(declared: JobsPage['families'][string], how: How): string {
 		return declared.reason.replace(/\.$/, '');
 	if (how.outstanding > 0) return inProgress(declared.running ?? 0);
 	if (how.failed > 0) return failedWord(how.failed);
-	if (how.idle) return 'Up to date';
+	if (how.idle && how.waiting === 0) return 'Up to date';
+	if (how.idle) return COPY.waiting(how.waiting, 'press') ?? 'Not started';
 	// Nothing queued: what waits, and what starts it ("48 waiting, runs as files arrive").
 	return COPY.waiting(how.waiting, how.when) ?? 'Not started';
 }
@@ -475,7 +515,7 @@ function nowTone(how: How & { reason: string | null }): PassTone {
 	if (how.outstanding > 0 && how.reason && how.reason !== NOTHING_WAITING) return 'warn';
 	if (how.outstanding > 0) return 'accent';
 	if (how.failed > 0) return 'warn';
-	if (how.idle) return 'good';
+	if (how.idle) return how.waiting === 0 ? 'good' : 'plain';
 	return how.reason && how.reason !== NOTHING_WAITING ? 'warn' : 'plain';
 }
 

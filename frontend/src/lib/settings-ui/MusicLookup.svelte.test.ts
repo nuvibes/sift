@@ -238,13 +238,14 @@ it('offers no test until there is a key to test', async () => {
 	);
 });
 
-it('draws the route under its own address on More settings, starting from your own connection', async () => {
+it('draws the route on the pane, the last row under the switch, starting from your own connection', async () => {
 	await shown();
-	// Set once, if ever, so it is one level in rather than on the pane.
-	expect(host.querySelector('[id="music.lookup_route"]')).toBeNull();
-
-	button('Edit').click();
-	await settle();
+	// No page one level in for one row: the route is on the pane, in the switch's group.
+	expect([...host.querySelectorAll('button')].map((one) => one.textContent?.trim())).not.toContain(
+		'Edit'
+	);
+	const group = host.querySelector('[id="music.acoustid"]');
+	expect(group?.querySelector('[id="music.lookup_route"]')).not.toBeNull();
 
 	const row = host.querySelector('[id="music.lookup_route"]');
 	expect(row, 'the route row has no address a search can ring').not.toBeNull();

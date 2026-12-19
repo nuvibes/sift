@@ -41,7 +41,7 @@ When you download from a Site, Sift adds the username in the link too. [Settings
 
 ## Options
 
-**Options** at the top of a Site's page holds the stash-box rows, **Sharing**, **Visibility** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
+**Options** at the top of a Site's page holds the stash-box rows, **Edit sharing**, **Visibility** and **Delete**, as on the wall, and **Merge into&hellip;**. A merge moves the Site's files, usernames, aliases and links into the Site you pick, with the Sites published under it. You can't undo a merge.
 
 ## Tunnels and cookies
 

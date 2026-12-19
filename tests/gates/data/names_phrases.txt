@@ -549,3 +549,7 @@ The Huffman
 Undo Sift
 Ask Sift
 Runs Windows
+Open Faces
+Open Smart Search
+Open Watermarks
+Reaching Sift

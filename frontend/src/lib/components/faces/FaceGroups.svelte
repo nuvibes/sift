@@ -477,7 +477,7 @@
 {:else if groups.length === 0}
 	<Empty scope="block">
 		{status === 'open'
-			? "Nothing is waiting. Faces that Sift can't place appear here, grouped, so naming somebody is one question rather than hundreds."
+			? "Nothing is waiting. Faces that Sift can't place appear here, grouped, so naming a person is one question rather than hundreds."
 			: 'Nothing has been discarded. A group you put here stays listed, and you can restore it.'}
 	</Empty>
 {:else}

@@ -29,6 +29,8 @@ function item(over: Partial<DownloadItem> = {}): DownloadItem {
 		job_id: null,
 		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
+		// Why a queued row is held, in the server's words; null for every other row.
+		waiting: null,
 		id: 'd1',
 		status: 'done',
 		dest_folder_id: null,

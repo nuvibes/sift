@@ -37,13 +37,20 @@ export function sayWhen(at: number, now: number): string {
 }
 
 /*
- * --- HOW LONG SOMETHING STILL HAS TO GO: a window in words, never a figure, both ends rounded OUT
- * to a step that grows with the wait. `check_one_estimate_format.js` refuses one worded elsewhere.
+ * --- HOW LONG SOMETHING STILL HAS TO GO: the estimate's window as a range, both ends rounded OUT so
+ * the words hold the whole window. Both ends in the high end's unit where the low end is something in
+ * it ("about 12 to 27 hours"; one step said once, "about 12 hours"); else the low end in its own unit
+ * ("about 2 hours to 4 days"). Only a low end under the smallest step says "under".
+ * `check_one_estimate_format.js` refuses one worded elsewhere.
  */
 
 export const NOT_ENOUGH_TO_SAY = 'Not enough to say yet';
 
-/* `kernel/jobs/time_left.py` `window_of` rounds the same, and scores it against the real finish. */
+/** What follows a time while Sift keeps to a share of the device (eco mode). */
+export const SLOWER_IN_ECO = 'slower in eco mode';
+
+/* By the high end: minutes in fives up to an hour, hours up to two days, then days.
+   `kernel/jobs/time_left.py` `window_of` rounds the same, and scores it against the real finish. */
 const STEPS: readonly { upTo: number; step: number; unit: number; name: string }[] = [
 	{ upTo: HOUR, step: 5 * MINUTE, unit: MINUTE, name: 'minute' },
 	{ upTo: 6 * HOUR, step: HOUR, unit: HOUR, name: 'hour' },
@@ -51,12 +58,30 @@ const STEPS: readonly { upTo: number; step: number; unit: number; name: string }
 	{ upTo: Number.POSITIVE_INFINITY, step: DAY, unit: DAY, name: 'day' }
 ];
 
+/* A low end said in its own unit, rounded down to a whole one: minutes in fives below an hour,
+   hours below two days, then days. */
+const LOW_UNITS: readonly { below: number; size: number; name: string }[] = [
+	{ below: HOUR, size: 5 * MINUTE, name: 'minute' },
+	{ below: 2 * DAY, size: HOUR, name: 'hour' },
+	{ below: Number.POSITIVE_INFINITY, size: DAY, name: 'day' }
+];
+
+/** A count of a unit in words; sixty minutes is the hour it is. */
+function many(n: number, name: string): string {
+	return name === 'minute' && n === 60 ? 'an hour' : `${counted(n)} ${name}${n === 1 ? '' : 's'}`;
+}
+
 function outOfOrder(low: number, high: number): boolean {
 	return !Number.isFinite(low) || !Number.isFinite(high) || low < 0 || high < low;
 }
 
-/** In SECONDS; missing, reversed or negative bounds are `NOT_ENOUGH_TO_SAY`. */
-export function sayWindow(low: number | null | undefined, high: number | null | undefined): string {
+/** In SECONDS; missing, reversed or negative bounds are `NOT_ENOUGH_TO_SAY`. `eco` adds that the
+ * pace is held back on purpose, so a time that grows does not read as a fault. */
+export function sayWindow(
+	low: number | null | undefined,
+	high: number | null | undefined,
+	eco = false
+): string {
 	if (low === null || low === undefined || high === null || high === undefined) {
 		return NOT_ENOUGH_TO_SAY;
 	}
@@ -65,30 +90,31 @@ export function sayWindow(low: number | null | undefined, high: number | null | 
 	}
 	if (high < MINUTE) return 'under a minute';
 	if (high <= 5 * MINUTE) return 'under 5 minutes';
-	return inSteps(low, high);
+	const said = inSteps(low, high);
+	return eco ? `${said}, ${SLOWER_IN_ECO}` : said;
 }
 
-/** Both ends rounded out to the step of the band `high` falls in; `high` is over five minutes. */
+/** The high end rounded up to the step of the band it falls in, the low end down, said in that
+ * band's unit, or the low end in its own where it is nothing in that one; `high` is over five
+ * minutes. */
 function inSteps(low: number, high: number): string {
 	const band = STEPS.find((one) => high <= one.upTo) ?? STEPS[STEPS.length - 1];
-	const top = Math.ceil(high / band.step) * band.step;
-	const bottom = Math.floor(low / band.step) * band.step;
 	const count = (seconds: number) => Math.round(seconds / band.unit);
-	const units = (n: number) => `${counted(n)} ${band.name}${n === 1 ? '' : 's'}`;
-	/* A low end of five minutes or more is never rounded to nothing: to the finest step instead. */
-	const finest = STEPS[0].step;
-	if (bottom === 0 && low >= finest) {
-		const minutes = Math.round((Math.floor(low / finest) * finest) / MINUTE);
-		return top === HOUR
-			? `about ${counted(minutes)} minutes to an hour`
-			: `about ${counted(minutes)} minutes to ${units(count(top))}`;
+	const top = count(Math.ceil(high / band.step) * band.step);
+	const bottom = count(Math.floor(low / band.step) * band.step);
+	const to = many(top, band.name);
+	if (bottom === 0) {
+		if (low < STEPS[0].step) return `under ${to}`;
+		/* The last unit has no end, so one is always found. */
+		const own = LOW_UNITS.find((one) => low < one.below) ?? LOW_UNITS[LOW_UNITS.length - 1];
+		const n = Math.floor(low / own.size) * (own.name === 'minute' ? 5 : 1);
+		return own.name === band.name
+			? `about ${counted(n)} to ${to}`
+			: `about ${many(n, own.name)} to ${to}`;
 	}
-	if (bottom === 0) return top === HOUR ? 'under an hour' : `under ${units(count(top))}`;
-	if (top === HOUR) {
-		return bottom === HOUR ? 'about an hour' : `about ${counted(count(bottom))} minutes to an hour`;
-	}
-	if (bottom === top) return `about ${units(count(top))}`;
-	return `about ${counted(count(bottom))} to ${units(count(top))}`;
+	if (bottom === top) return `about ${to}`;
+	if (band.name === 'minute' && top === 60) return `about ${counted(bottom)} to 60 minutes`;
+	return `about ${counted(bottom)} to ${to}`;
 }
 
 /** A moment KNOWN TO BE PAST, never "any moment" when the clock beside it lags a little. */

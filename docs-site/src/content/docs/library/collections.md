@@ -15,7 +15,7 @@ Sift never makes a collection for you. A file can be in any number of collection
 
 ## A guest's own collections
 
-A guest can make collections too, from **Add to** > **Collection** on any file they can see.
+A guest can make collections too, with **Add collection** on Collections, or from **Add to** > **Collection** on any file they can see. A guest's collection has no picture of its own.
 
 A guest's collection is theirs alone. No other guest sees it, its name, or how many files it holds. A guest can fill, rename and delete their own collections, but never one an admin made. A guest can make 200 collections, each holding up to 10,000 files.
 
@@ -41,6 +41,6 @@ The tabs are **Files**, **Loops**, **People**, **Tags**, **Sites**, **Music** an
 
 On **Files**, **Sort by** offers the same orders as on Browse (see [Sort the wall](/library/browse/#sort-the-wall)). A file you pinned stays before the rest in every order. **Search files** searches the whole collection, and takes everything the search box on Browse takes.
 
-A file's menu on this page has two more rows, which only an admin sees. **Use as the cover** makes the file the collection's cover, and **Remove from this collection** takes the file out of this collection and nothing else.
+A file's menu on this page has two more rows, which only an admin sees. **Choose as the cover** makes the file the collection's cover, and **Remove from this collection** takes the file out of this collection and nothing else.
 
 **Options** at the top of the page holds **Hide it**, which moves the collection into Hidden, or **Stop hiding it**.

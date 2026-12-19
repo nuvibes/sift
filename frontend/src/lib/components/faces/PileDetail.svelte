@@ -651,9 +651,9 @@
 <ConfirmDialog
 	bind:open={confirmRemove}
 	title="Delete these faces?"
-	consequence={"These faces are deleted for good, and Sift won't find them again in the same " +
-		'file. Use it for something that was never a face, or a crop too poor to be any use to ' +
-		"anybody. This can't be undone. No file is deleted."}
+	consequence={"These faces are deleted permanently, and Sift won't find them again in the same " +
+		'file. Use it for something that was never a face, or a crop too poor to be of any use. ' +
+		"This can't be undone. No file is deleted."}
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}

@@ -12,6 +12,7 @@ from sift.kernel.ingress import Origin
 from sift.kernel.jobs import (
     JobContext,
 )
+from sift.kernel.seams import MakeRoom
 from sift.kernel.tunnels import EgressRouter
 from sift.slices.download.site_options import SiteOptions
 from sift.slices.download.sources import progress
@@ -175,3 +176,5 @@ class Seams:
     router: Router | None = None
     keep_art: ArtKeeper | None = None
     file_under: Filer | None = None
+    #: Moving finished files off a disk that is nearly full; absent in a test and where unwired.
+    make_room: MakeRoom | None = None

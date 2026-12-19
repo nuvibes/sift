@@ -39,4 +39,4 @@ The page shows the pictures in the set, with the tabs **Pictures**, **People**, 
 
 A picture's menu on this page has two more rows. **Remove from this Photo Set** takes the picture out of the set and leaves the picture itself as it is. **Use as this set's cover** makes it the cover.
 
-**Options** at the top of the page holds **Sharing**, **Visibility** and **Delete**, as on the wall.
+**Options** at the top of the page holds **Edit sharing**, **Visibility** and **Delete**, as on the wall.

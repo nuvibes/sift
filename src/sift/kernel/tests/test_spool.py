@@ -17,6 +17,7 @@ from sift.kernel import subprocess as tools
 from sift.kernel.config import Settings
 from sift.kernel.content import identity_places
 from sift.kernel.content.identity import ContentStore
+from sift.kernel.content.identity_places import _disk_of
 from sift.kernel.content.mounts import Storage
 from sift.kernel.log import JobCost, costing
 from sift.kernel.ml import pictures
@@ -208,5 +209,6 @@ async def test_a_picture_resolved_for_decoding_from_a_share_is_the_cache_copy(
 
 
 def test_the_disk_is_asked_where_the_cache_will_be_made(tmp_path: Path) -> None:
-    total, free = identity_places._disk_of(tmp_path / "not" / "yet")
+    # The real one: every other test here stands a roomy disk in for it.
+    total, free = _disk_of(tmp_path / "not" / "yet")
     assert total >= free > 0

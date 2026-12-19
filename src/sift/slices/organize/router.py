@@ -23,14 +23,21 @@ from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
-from sift.kernel.reach import BulkWriteDone, ConcealedByVault, vault_locked
+from sift.kernel.reach import ConcealedByVault, vault_locked
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.organize.batch import PREVIEW_ROWS, WORDS, BatchRenamer
 from sift.slices.organize.models import (
+    FolderLocationRequest,
+    FolderLocationStarted,
+    MoveManyDone,
     MoveManyRequest,
+    MoveNowDone,
+    MoveRuleRequest,
+    MoveRules,
+    MoveRuleView,
     OrganizeCopy,
     OrganizeDone,
     OrganizeOptions,
@@ -40,6 +47,8 @@ from sift.slices.organize.models import (
     RenameRequest,
     RenameRow,
 )
+from sift.slices.organize.moving import MOVER, Mover
+from sift.slices.organize.rules import Rule, RuleRefused, Spot, Timing
 from sift.slices.organize.service import (
     ORGANIZER,
     NotAllowed,
@@ -57,6 +66,10 @@ router = APIRouter(tags=["organize"])
 
 def _organizer(request: Request) -> Organizer:
     return part_of(request, ORGANIZER)
+
+
+def _mover(request: Request) -> Mover:
+    return part_of(request, MOVER)
 
 
 def _refusal(error: OrganizeRefused) -> HTTPException:
@@ -169,8 +182,9 @@ async def move_many(
     body: MoveManyRequest,
     organizer: Annotated[Organizer, Depends(_organizer)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    mover: Annotated[Mover, Depends(_mover)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> BulkWriteDone:
+) -> MoveManyDone:
     """Move a selection into one folder, in ONE request.
 
     Admin at the door, like every route that changes a file somebody else put there. The
@@ -181,15 +195,23 @@ async def move_many(
     Every file is moved through the same service call, one at a time: the disk first and the
     index after, with the folder's write access checked on each. A refusal does not stop the run:
     one file that cannot be moved should not leave the other hundred where they were, and the
-    counts say what happened. The service still takes a `location_id` naming which COPY to move,
+    counts say what happened. A file that goes to another disk is copied and checked, which a
+    share can take minutes over: those go to one task, and the answer says how many and which
+    task, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,
     for a screen that shows copies; this route does not.
     """
     moved: list[str] = []
+    later: list[str] = []
     skipped = 0
     reason: str | None = None
     locked = False
     for asset_id in dict.fromkeys(body.asset_ids):
         try:
+            if await organizer.across_disks(
+                asset_id, folder_id=body.folder_id, actor=viewer, location_id=body.location_id
+            ):
+                later.append(asset_id)
+                continue
             organized = await organizer.move(
                 asset_id, folder_id=body.folder_id, actor=viewer, location_id=body.location_id
             )
@@ -205,8 +227,22 @@ async def move_many(
         # The path is indexed as well as the name, so moving a file changes what finds it. Once
         # for the whole selection rather than once per file.
         await reindexer.touched_many(moved)
-    log.info("organize.moved_many", moved=len(moved), skipped=skipped, locked=locked)
-    return BulkWriteDone(changed=len(moved), skipped=skipped, reason=reason, vault_locked=locked)
+    job_id = None
+    if later:
+        job_id = await mover.queue_move(
+            later, folder_id=body.folder_id, by=viewer.id, location_id=body.location_id
+        )
+    log.info(
+        "organize.moved_many", moved=len(moved), queued=len(later), skipped=skipped, locked=locked
+    )
+    return MoveManyDone(
+        changed=len(moved),
+        skipped=skipped,
+        reason=reason,
+        vault_locked=locked,
+        queued=len(later),
+        job_id=job_id,
+    )
 
 
 def _renamer(
@@ -294,3 +330,119 @@ async def undo(
         return _done(organized)
     except OrganizeRefused as refused:
         raise _refusal(refused) from refused
+
+
+# --- where a folder's files go once Sift has finished with them --------------------------------
+#
+# Admin at the door: a rule names two folders on the server's disks, and a guest learns no path.
+
+
+async def _view(request: Request, viewer: Viewer, mover: Mover, rule: Rule) -> MoveRuleView:
+    source = await mover.rules.spot(rule.folder_id)
+    target = await mover.rules.spot(rule.target_folder_id)
+    places = [(one.root_id, one.rel_path) for one in (source, target) if one is not None]
+    said = await wiring.whereabouts(request, viewer, places=places)
+
+    def shown(spot: Spot | None) -> str:
+        return "" if spot is None else said.of(spot.root_id, spot.rel_path, None)
+
+    return MoveRuleView(
+        id=rule.id,
+        folder_id=rule.folder_id,
+        path=shown(source),
+        target_folder_id=rule.target_folder_id,
+        target_path=shown(target),
+        timing=rule.timing.value,
+        said=rule.said,
+        waiting=rule.wait_until > 0,
+        checked=rule.checked,
+    )
+
+
+@router.get("/organize/rules")
+async def rules(
+    request: Request,
+    mover: Annotated[Mover, Depends(_mover)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> MoveRules:
+    """Every folder's rule for where its finished files go."""
+    return MoveRules(
+        rules=[await _view(request, viewer, mover, rule) for rule in await mover.rules.all()]
+    )
+
+
+@router.put("/organize/rules", dependencies=[Depends(csrf_protect)])
+async def put_rule(
+    body: MoveRuleRequest,
+    request: Request,
+    mover: Annotated[Mover, Depends(_mover)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> MoveRuleView:
+    """Give a folder its rule, or change the one it has."""
+    try:
+        source = await mover.rules.folder_at(body.folder_path)
+    except RuleRefused as refused:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    try:
+        target = await mover.rules.folder_at(body.target_path)
+    except RuleRefused as refused:
+        # Named, so the sheet can offer to add the folder to the library and save again.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, str(refused), headers={"Sift-Field": "target_path"}
+        ) from refused
+    try:
+        rule = await mover.rules.put(
+            source, target, Timing(body.timing), now=mover.now(), checked=body.checked
+        )
+    except RuleRefused as refused:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    log.info("organize.rule_set", rule_id=rule.id, timing=rule.timing.value)
+    return await _view(request, viewer, mover, rule)
+
+
+@router.delete(
+    "/organize/rules/{rule_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def remove_rule(
+    rule_id: str,
+    mover: Annotated[Mover, Depends(_mover)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> None:
+    """Take a folder's rule away; files already moved stay where they are."""
+    if not await mover.rules.remove(rule_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such rule.")
+    log.info("organize.rule_removed", rule_id=rule_id, by=viewer.id)
+
+
+@router.post("/organize/rules/move", dependencies=[Depends(csrf_protect)])
+async def move_now(
+    mover: Annotated[Mover, Depends(_mover)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    rule_id: str | None = None,
+) -> MoveNowDone:
+    """Move finished files now: one rule's, or every rule's without `rule_id`."""
+    queued = await mover.press(rule_id, by=viewer.id)
+    if rule_id is not None and not queued:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such rule.")
+    return MoveNowDone(queued=len(queued))
+
+
+@router.post("/organize/folders/{folder_id}/change-location", dependencies=[Depends(csrf_protect)])
+async def change_folder_location(
+    folder_id: str,
+    body: FolderLocationRequest,
+    mover: Annotated[Mover, Depends(_mover)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> FolderLocationStarted:
+    """Make a folder inside a library folder a library folder of its own at another place, its
+    files moved there by a task; refused in one sentence where it can't go."""
+    if mover.changer is None:  # pragma: no cover - built with the mover at boot
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such folder.")
+    try:
+        job_id = await mover.changer.start(folder_id, body.target, by=viewer.id)
+    except OrganizeRefused as refused:
+        raise _refusal(refused) from refused
+    log.info("organize.folder_change_queued", folder_id=folder_id, job_id=job_id)
+    return FolderLocationStarted(job_id=job_id)

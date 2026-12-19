@@ -16,6 +16,7 @@ applying it goes through the ordinary settings route, with its validation and it
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import math
 import shutil
 from typing import Annotated
@@ -41,7 +42,7 @@ from sift.kernel.wiring import (
 )
 from sift.slices import performance
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.performance import models_offer, selftest, selftest_time
+from sift.slices.performance import choosing, models_offer, selftest, selftest_time
 from sift.slices.performance.benchmark import BENCHMARK, FIRST_BENCHMARK, HELD
 from sift.slices.performance.jobs import ACCEL_INSTALL
 from sift.slices.performance.measure_encoder import CardCurve
@@ -68,7 +69,7 @@ from sift.slices.performance.models import (
     card_view,
     model_views,
 )
-from sift.slices.performance.runner import SELF_TEST_RUNNER, current_settings
+from sift.slices.performance.runner import SELF_TEST_RUNNER, SelfTestRunner, current_settings
 from sift.slices.performance.settings import SUGGEST_MODELS_KEY
 
 log = get_logger(__name__)
@@ -76,8 +77,13 @@ log = get_logger(__name__)
 router = APIRouter(tags=["performance"])
 
 
-def _storage_view(curve: selftest.StorageCurve, folders: dict[str, str]) -> StorageCurveView:
+#: Each storage the library sits on now, by its key, with the library folders on it.
+_On = dict[str, selftest.StorageToMeasure]
+
+
+def _storage_view(curve: selftest.StorageCurve, folders: _On) -> StorageCurveView:
     ceiling, small = curve.ceiling, curve.small
+    on = folders.get(curve.storage)
     reads = lanes.installed()
     lane = (reads.readings() if reads is not None else {}).get(curve.storage, {})
     achieved = lane.get("achieved_mb_per_second")
@@ -96,7 +102,8 @@ def _storage_view(curve: selftest.StorageCurve, folders: dict[str, str]) -> Stor
         read_megabytes=round(nbytes / 1_000_000, 1) if isinstance(nbytes, int) and nbytes else None,
         storage=curve.storage,
         label=curve.name,
-        folders=folders.get(curve.storage, ""),
+        folders="" if on is None else on.label,
+        folder_count=0 if on is None else len(on.roots),
         remote=curve.remote,
         failed=curve.failed,
         best_at_once=curve.best.at_once if curve.best is not None else None,
@@ -124,14 +131,21 @@ def _view(
     models: tuple[ModelCurve, ...] = (),
     caused: tuple[int, int] = (0, 0),
     progress: selftest.Measurement | None = None,
-    folders: dict[str, str] | None = None,
+    folders: _On | None = None,
     whole: tuple[bool, bool] = (False, False),
     timing: tuple[str | None, float | None, tuple[float, bool]] = (None, None, (0.0, False)),
     job_id: str | None = None,
+    unmeasured: tuple[selftest.StorageCurve, ...] = (),
 ) -> SelfTestView:
     """The run, built field by field so a field reaches the wire only when added here. `current`
-    is read now, so an applied recommendation stops being offered; `waiting` is a queued run."""
+    is read now, so an applied recommendation stops being offered; `waiting` is a queued run.
+    `unmeasured` are the storages with no number yet, each with why, in place of their curves."""
     measurement = state.measurement
+    if measurement is not None and unmeasured:
+        named = {one.storage for one in unmeasured}
+        kept = tuple(one for one in measurement.storages if one.storage not in named)
+        measurement = dataclasses.replace(measurement, storages=(*kept, *unmeasured))
+    said = [*(notes or ()), *(measurement.not_measured() if measurement is not None else ())]
     step, left, (whole_seconds, whole_timed) = timing
     return SelfTestView(
         running=state.running or waiting,
@@ -145,7 +159,8 @@ def _view(
         full_while_measuring=caused[1],
         whole_to_come=whole[0],
         whole_due=whole[1],
-        notes=[*(notes or ()), *(measurement.not_measured() if measurement is not None else ())],
+        notes=said,
+        warnings=[one for one in said if choosing.DISTURBED in one],
         finished=state.finished_at is not None,
         measured=measured,
         rounds=rounds,
@@ -169,9 +184,7 @@ def _view(
     )
 
 
-def _measurement_view(
-    measurement: selftest.Measurement, folders: dict[str, str]
-) -> MeasurementView:
+def _measurement_view(measurement: selftest.Measurement, folders: _On) -> MeasurementView:
     return MeasurementView(
         cores=measurement.cores,
         failed=measurement.failed,
@@ -211,6 +224,7 @@ async def _read(request: Request) -> SelfTestView:
     newest = await part_of(request, QUEUE).newest_of(BENCHMARK, limit=3)
     live = [job for job in newest if job.state in (JobState.QUEUED, JobState.RUNNING)]
     left, whole = runner.left(), await runner.whole_length()
+    on = {one.storage: one for one in await runner.storages()}
     return _view(
         runner.state,
         current=await _current_settings(request),
@@ -224,8 +238,20 @@ async def _read(request: Request) -> SelfTestView:
         models=runner.models,
         caused=runner.caused,
         progress=runner.progress,
-        folders=await runner.folders(),
+        folders=on,
         whole=(await runner.whole_to_come(), await runner.whole_due()),
+        unmeasured=_unmeasured(runner, on),
+    )
+
+
+def _unmeasured(runner: SelfTestRunner, on: _On) -> tuple[selftest.StorageCurve, ...]:
+    """Each storage the library sits on with no number yet, as a curve that says why."""
+    return tuple(
+        selftest.StorageCurve(
+            one.storage, one.label, one.remote, failed=runner.unmeasured[one.storage]
+        )
+        for one in on.values()
+        if one.storage in runner.unmeasured
     )
 
 

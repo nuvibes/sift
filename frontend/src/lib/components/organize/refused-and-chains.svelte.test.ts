@@ -119,7 +119,9 @@ describe('Quarantine', () => {
 		button(where, 'Delete beach clip.mp4 permanently').click();
 		await settle();
 		expect(removed).not.toHaveBeenCalled();
-		expect(said(document.body)).toContain('beach clip.mp4 is deleted from this device.');
+		expect(said(document.body)).toContain(
+			'beach clip.mp4 is deleted from the computer running Sift.'
+		);
 
 		button(document.body, 'Delete permanently').click();
 		await settle();

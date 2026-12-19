@@ -15,6 +15,7 @@ The pane holds these, in this order:
 
 - **Add a folder**: opens the folder chooser. The folder you choose is added to your library and its files are imported.
 - **Your folders**: one row for each folder in your library, with its location. Click a row to see the folders inside it.
+- <a id="importing.folders"></a>**Folder-specific import settings**: gives one library folder its own import settings, or lets it follow the ones under Import tasks on Tasks and Activity. **Edit** beside a folder, or **Edit import settings** on its menu, opens them.
 - <a id="library.storage_folders"></a>**Sift data**: in the Sift app on the computer running Sift, the two folders where Sift keeps its own data, separate from your media.
 - <a id="library.save_folder"></a>**Save files to**: in the Sift app, the folder a file you save from Sift goes to. It's your Downloads folder unless you choose another.
 
@@ -25,10 +26,11 @@ Pick several folders with Ctrl+click, Shift+click or a long press, and the bar a
 Click **More** at the end of a folder's row, or right-click the row, to choose one of these:
 
 - **Scan now**: reads the folder again for new, changed and removed files.
+- **Edit import settings**: opens the folder's own import settings, the ones it answers differently from the rest of the library.
 - **Change location**: points this folder, and the library folders beside it, at a copy of their files somewhere else. See below.
 - **Auto-enrich this folder**: looks up the folder's files on your stash-boxes. Only an admin sees it.
 - **Hide** or **Unhide**: takes the folder's files into Hidden, or brings them back.
-- **Sharing**: chooses which guests can see the folder and everything in it.
+- **Edit sharing**: chooses which guests can see the folder and everything in it.
 - **Visibility**: shows who can see the folder and what decides it.
 - **Don't enrich** or **Allow enrichment**: keeps the folder's files from being looked up on a stash-box, or lets them be looked up again.
 - **Don't swap** or **Allow swapping**: keeps the folder's files out of a swap, or lets them be sent again.

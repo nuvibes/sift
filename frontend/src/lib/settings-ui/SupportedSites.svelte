@@ -77,57 +77,53 @@
 	<SectionHeading id="sites.supported">{COPY.name}</SectionHeading>
 	<p class="lede">{COPY.lede}</p>
 
-	<!--
-		The three words the Support and Bulk downloads columns use, said once, drawn with the same
-		badges the rows are drawn with.
-	-->
-	<ul class="answer-key">
-		<li>
-			<Badge state="done" label={COPY.supported} />
-			<span>{COPY.supportedSays}</span>
-		</li>
-		<li>
-			<Badge state="canceled" icon="error" label={COPY.routing} />
-			<span>{COPY.routingSays}</span>
-		</li>
-		<li>
-			<Badge state="canceled" label={COPY.single} />
-			<span>{COPY.singleSays}</span>
-		</li>
-		<!-- The Cookies column's three words, from the same table the column and the cookies sheet
-		     draw. Each Site's own sentence says which of its content "Partial" covers. -->
-		<li>
-			<Badge
-				state={NEED_BADGE.required.state}
-				icon={NEED_BADGE.required.icon}
-				label={NEED_BADGE.required.label}
-			/>
-			<span>{COPY.requiredSays}</span>
-		</li>
-		<li>
-			<Badge
-				state={NEED_BADGE.partial.state}
-				icon={NEED_BADGE.partial.icon}
-				label={NEED_BADGE.partial.label}
-			/>
-			<span>{COPY.partialSays}</span>
-		</li>
-		<li>
-			<Badge
-				state={NEED_BADGE.not_needed.state}
-				icon={NEED_BADGE.not_needed.icon}
-				label={NEED_BADGE.not_needed.label}
-			/>
-			<span>{COPY.notNeededSays}</span>
-		</li>
-	</ul>
-
 	<Problem message={problem} />
 
 	<!-- Every row of reference material, folded away under words that say how many Sites are
 	     behind them: the count is the reason it is folded. -->
 	{#if sites.length > 0}
 		<Fold summary={COPY.showAll(sites.length)}>
+			<!-- What the badges in the rows mean, read with the rows, so folded with them. -->
+			<ul class="answer-key">
+				<li>
+					<Badge state="done" label={COPY.supported} />
+					<span>{COPY.supportedSays}</span>
+				</li>
+				<li>
+					<Badge state="canceled" icon="error" label={COPY.routing} />
+					<span>{COPY.routingSays}</span>
+				</li>
+				<li>
+					<Badge state="canceled" label={COPY.single} />
+					<span>{COPY.singleSays}</span>
+				</li>
+				<!-- The Cookies column's three words, from the same table the column and the cookies sheet
+				     draw. Each Site's own sentence says which of its content "Partial" covers. -->
+				<li>
+					<Badge
+						state={NEED_BADGE.required.state}
+						icon={NEED_BADGE.required.icon}
+						label={NEED_BADGE.required.label}
+					/>
+					<span>{COPY.requiredSays}</span>
+				</li>
+				<li>
+					<Badge
+						state={NEED_BADGE.partial.state}
+						icon={NEED_BADGE.partial.icon}
+						label={NEED_BADGE.partial.label}
+					/>
+					<span>{COPY.partialSays}</span>
+				</li>
+				<li>
+					<Badge
+						state={NEED_BADGE.not_needed.state}
+						icon={NEED_BADGE.not_needed.icon}
+						label={NEED_BADGE.not_needed.label}
+					/>
+					<span>{COPY.notNeededSays}</span>
+				</li>
+			</ul>
 			{#if phoneWidth.yes}
 				<!-- One card per Site on a phone: the name, then each column's heading beside what the
 				     table's row says under it. See the header. -->

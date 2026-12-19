@@ -168,11 +168,7 @@ function refusalOf(error: unknown): string {
 	return UNREACHABLE;
 }
 
-/** Where a library folder's start is: the folder it sits in when others share it, else itself. */
-export function startOf(path: string, others: string[]): string {
-	const cut = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'));
-	if (cut <= 0) return path;
-	const parent = path.slice(0, cut);
-	const shared = others.some((other) => other !== path && other.startsWith(parent + path[cut]));
-	return shared ? parent : path;
+/** Opened from one library folder's menu: that folder's own place, and that folder alone. */
+export function oneFolder(root: { id: string; path: string }): { from: string; picked: string[] } {
+	return { from: root.path, picked: [root.id] };
 }

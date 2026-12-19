@@ -37,7 +37,14 @@ from sift.kernel.wiring import part_of_app
 from sift.kernel.workbench import DOER, Recorded
 from sift.main import create_app
 from sift.slices import player
-from sift.slices.performance import benchmark, measure_encoder, measure_together, selftest
+from sift.slices.performance import (
+    benchmark,
+    choosing,
+    measure_encoder,
+    measure_together,
+    selftest,
+    storage_watch,
+)
 from sift.slices.performance.benchmark import (
     BENCHMARK,
     PRESSED,
@@ -61,6 +68,7 @@ from sift.slices.performance.selftest import (
     StorageLevel,
     StorageToMeasure,
 )
+from sift.slices.performance.storage_watch import StorageWatch
 from sift.slices.performance.tests.test_runner import (
     a_machine,
     a_measurement,
@@ -107,7 +115,7 @@ async def a_trigger(
     on: str = "C:\\",
     remote: bool = False,
 ) -> tuple[FirstFolder, FirstBenchmark]:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store)
     if measured:
@@ -185,24 +193,25 @@ async def test_nobody_s_press_and_a_run_already_waiting_do_not_queue_it(
     assert await _waiting(job_queue, BENCHMARK) == 1
 
 
+@pytest.mark.parametrize("folders", [1, 2], ids=["its only folder", "a second folder"])
 @pytest.mark.parametrize(
     ("on", "remote"), [(NEW_SHARE, True), ("C:\\", False)], ids=["share", "local disk"]
 )
-async def test_a_folder_on_a_storage_never_measured_queues_a_run_of_that_storage(
-    tmp_path: Path, job_queue: JobQueue, on: str, remote: bool
+async def test_a_folder_on_a_storage_never_measured_holds_its_scan_behind_a_run_of_it_alone(
+    tmp_path: Path, job_queue: JobQueue, on: str, remote: bool, folders: int
 ) -> None:
-    """A device measured with no folder measures a storage when its first folder is added."""
+    """On a device measured before, the run of that storage alone comes first, with the queue to
+    itself; the folder's scan follows it (`ThenScan`), on what it measured."""
     trigger, first = await a_trigger(
-        tmp_path, job_queue, folders=2, measured=True, on=on, remote=remote
+        tmp_path, job_queue, folders=folders, measured=True, on=on, remote=remote
     )
 
-    assert await trigger("root-2", "admin-1", True) is True
+    assert await trigger("root-2", "admin-1", True) is True, "the scan waits for it"
 
-    assert first.run is not None
-    assert (first.run.state, first.run.said) == ("waiting", benchmark.MEASURING_STORAGE)
+    assert first.run is not None and first.run.state == "waiting" and first.run.holds
+    assert first.run.said == benchmark.MEASURING_STORAGE
     job = await job_queue.get(first.run.job_id)
-    assert job is not None
-    assert job.payload == {"root_id": "root-2", "scan": True, STORAGE: True}
+    assert job is not None and job.payload == {"root_id": "root-2", "scan": True, STORAGE: True}
 
 
 @pytest.mark.parametrize(
@@ -222,7 +231,7 @@ async def test_a_folder_on_a_measured_storage_or_gone_queues_nothing(
 async def test_a_press_queues_one_whole_run_even_behind_a_storage_run(
     job_queue: JobQueue,
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     await job_queue.enqueue(BENCHMARK, {"root_id": "r", "scan": True, STORAGE: True})
 
     asked = await ask_for_run(job_queue, requested_by="admin-1")
@@ -351,6 +360,7 @@ class Measures:
         self.to_come = False
         self.left: dict[str, int] = {}
         self.parts: list[bool] = []
+        self.unmeasured: dict[str, str] = {}
 
     async def measured(self) -> bool:
         return self.is_measured
@@ -377,6 +387,10 @@ class Measures:
         self.state.measurement = self.measurement
         self.is_measured = self.measurement is not None and self.measurement.failed is None
 
+    async def storages(self) -> list[StorageToMeasure]:
+        found = self.measurement.storages if self.measurement is not None else ()
+        return [StorageToMeasure(one.storage, one.label, one.remote, ()) for one in found]
+
     async def measure_storage(self, storage: str) -> StorageCurve | None:
         self.state.measurement = self.measurement
         found = self.measurement.storages if self.measurement is not None else ()
@@ -391,7 +405,7 @@ async def a_run(
     payload: dict[str, Any] | None = None,
     on: str = KNOWN_SHARE,
 ) -> tuple[FirstBenchmark, SettingsService, list[set[str]], Any]:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     await job_queue.enqueue(
         BENCHMARK, payload or {"root_id": "root-1", "scan": True}, requested_by=None
     )
@@ -422,6 +436,7 @@ async def a_run(
             current=lambda: current_settings(hub),
             notify=notify,
             storage_of=storage_of,
+            storages=StorageWatch(runner=runner, queue=job_queue, first=first),  # type: ignore[arg-type]
         )
 
     return first, hub, told, go
@@ -455,7 +470,7 @@ async def test_the_automatic_run_sets_what_it_found_as_one_receipt_sift_took(
     assert (line["actor_kind"], line["actor_id"], line["verb"]) == ("sift", VIA_BENCHMARK, "edited")
     assert line["title"].startswith("Sift set how many tasks run at the same time to ")
     assert "(it was automatic)" in line["title"]
-    assert line["title"].endswith("from the benchmark of this device")
+    assert line["title"].endswith("from the benchmark")
     assert first.run is not None and first.run.state == "set"
     assert first.run.said == benchmark.set_sentence(len(expected))
     assert first.run.receipt_id == line["id"]
@@ -486,7 +501,7 @@ async def test_the_receipt_is_worded_from_what_it_recorded(
     # By the name the setting has on Settings today, which is what a reader can go and find.
     assert said.startswith(" set tasks at the same time to ")
     assert "(it was automatic)" in said
-    assert said.endswith(" from the benchmark of this device")
+    assert said.endswith(" from the benchmark")
     unread = Recorded(id="x", queue=RECEIPTS, payload="{}", title="", detail="", decided_at=0)
     assert receipts.worded(unread) is None
 
@@ -540,23 +555,52 @@ async def test_a_pressed_run_that_could_not_measure_fails_with_why(
     assert str(raised.value) == benchmark.failed_sentence("the video encoder couldn't be run")
 
 
-async def test_a_storage_run_keeps_its_number_and_sets_nothing_while_shares_read_as_measured(
+#: What a new share reads at, sure: two readers serve it best.
+NEW_SHARE_LEVELS = (
+    StorageLevel(at_once=1, seconds=2.0, bytes_read=20 << 20, seeks=12),
+    StorageLevel(at_once=2, seconds=2.0, bytes_read=60 << 20, seeks=24),
+    StorageLevel(at_once=4, seconds=4.0, bytes_read=60 << 20, seeks=48),
+)
+
+
+def _with(curve: StorageCurve) -> Measurement:
+    return dataclasses.replace(a_measurement(), storages=(*a_measurement().storages, curve))
+
+
+async def _note(job_queue: JobQueue) -> str | None:
+    [job] = (await job_queue.list(job_type=BENCHMARK)).jobs
+    return job.note
+
+
+async def test_a_storage_run_sets_the_number_it_found_as_a_receipt_and_its_folder_waited(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
+    curve = StorageCurve(NEW_SHARE, "Clips", True, levels=NEW_SHARE_LEVELS)
+    runner = Measures(_with(curve))
+    runner.unmeasured[NEW_SHARE] = "named before"
     first, hub, told, go = await a_run(
         temp_db,
         job_queue,
-        a_measurement(),
+        None,
+        runner=runner,
         payload={"root_id": "root-2", "scan": True, STORAGE: True},
+        on=NEW_SHARE,
     )
+    # One number typed for every share: the new share's own number moves it back to automatic.
+    await hub.apply(await create_user(temp_db, Role.ADMIN), {selftest.SHARE_READS_KEY: 8})
 
     await go()
 
-    assert first.run is not None and first.run.state == "agreed"
-    assert told == []
-    assert await hub.get_app(selftest.SHARE_READS_KEY) == 0
-    assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0, "the device's own numbers stay"
-    assert await _receipts(temp_db) == []
+    assert first.run is not None and (first.run.state, first.run.holds) == ("set", True)
+    assert first.run.said == benchmark.set_sentence(1)
+    assert told == [{selftest.SHARE_READS_KEY}]
+    assert await hub.get_app(selftest.SHARE_READS_KEY) != 8
+    receipts = await temp_db.fetch_all(
+        "SELECT detail FROM workbench_decisions WHERE queue = ?", (RECEIPTS,)
+    )
+    assert [row["detail"] for row in receipts] == [benchmark.STORAGE_RECEIPT_DETAIL]
+    assert runner.unmeasured == {}, "named as measured on the screen"
+    assert STORAGE in runner.lengths, "its length is kept for the next run's note"
 
 
 async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
@@ -584,22 +628,82 @@ async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
     await go()
 
     assert first.run is not None
-    assert (first.run.state, first.run.said) == ("agreed", benchmark.STORAGE_KEPT)
+    assert (first.run.state, first.run.said) == ("agreed", storage_watch.STORAGE_KEPT)
     assert told == [] and await _receipts(temp_db) == []
-    assert benchmark.STORAGE in runner.lengths, "its length is kept for the next run's note"
 
 
 @pytest.mark.parametrize(
-    ("storage", "root", "why"),
+    ("curve", "why"),
     [
-        ("\\\\nas\\b\\", "root-2", "too few"),
-        (NEW_SHARE, "root-2", benchmark.GONE),
-        (NEW_SHARE, "gone", benchmark.GONE),
+        (
+            StorageCurve(NEW_SHARE, "Clips", True, chosen=2, why=choosing.BUSY, sure=False),
+            storage_watch.READ_BY_OTHERS,
+        ),
+        (
+            StorageCurve(NEW_SHARE, "Clips", True, failed="too few large files to seek into"),
+            "too few large files to seek into",
+        ),
     ],
-    ids=["could not read it", "no folder on it", "its folder removed"],
+    ids=["read by something else", "could not read it"],
 )
-async def test_a_storage_run_that_could_not_measure_says_why(
-    temp_db: Database, job_queue: JobQueue, storage: str, root: str, why: str
+async def test_a_storage_run_that_could_not_measure_says_why_reads_the_folder_and_tries_again(
+    temp_db: Database, job_queue: JobQueue, curve: StorageCurve, why: str
+) -> None:
+    """Never a failure: the folder's scan follows it on the usual numbers, and the storage is
+    handed to the next try (`StorageWatch.missed`)."""
+    runner = Measures(_with(curve))
+    first, hub, told, go = await a_run(
+        temp_db,
+        job_queue,
+        None,
+        runner=runner,
+        payload={"root_id": "root-2", "scan": True, STORAGE: True},
+        on=NEW_SHARE,
+    )
+
+    await go()
+
+    told_why = f"{why}. {storage_watch.TRIES_AGAIN}"
+    said = f"{storage_watch.NOT_MEASURED} {told_why}. {storage_watch.READ_NOW}"
+    assert first.run is not None and (first.run.state, first.run.said) == ("gave_way", said)
+    assert not first.run.holds
+    assert await _note(job_queue) == said
+    assert runner.unmeasured == {NEW_SHARE: told_why}, "named on the screen with why"
+    assert told == [] and await hub.get_app(selftest.SHARE_READS_KEY) == 0
+    assert STORAGE not in runner.lengths, "a try that measured nothing is no run's length"
+
+
+class RaisesOnStorage(Measures):
+    async def measure_storage(self, storage: str) -> StorageCurve | None:
+        raise OSError("gone")
+
+
+async def test_a_storage_run_that_broke_says_so_and_still_reads_the_folder(
+    temp_db: Database, job_queue: JobQueue
+) -> None:
+    runner = RaisesOnStorage(a_measurement())
+    first, _hub, _told, go = await a_run(
+        temp_db,
+        job_queue,
+        None,
+        runner=runner,
+        payload={"root_id": "root-2", "scan": True, STORAGE: True},
+        on=NEW_SHARE,
+    )
+
+    await go()
+
+    told_why = f"{benchmark.WENT_WRONG}. {storage_watch.TRIES_AGAIN}"
+    assert first.run is not None and first.run.state == "gave_way"
+    assert first.run.said == f"{storage_watch.NOT_MEASURED} {told_why}. {storage_watch.READ_NOW}"
+    assert runner.unmeasured == {NEW_SHARE: told_why}
+
+
+@pytest.mark.parametrize(
+    ("storage", "root"), [(NEW_SHARE, "root-2"), (NEW_SHARE, "gone")], ids=["no folder", "removed"]
+)
+async def test_a_storage_run_with_no_folder_on_it_ends_with_nothing_to_measure(
+    temp_db: Database, job_queue: JobQueue, storage: str, root: str
 ) -> None:
     first, _hub, _told, go = await a_run(
         temp_db,
@@ -609,29 +713,101 @@ async def test_a_storage_run_that_could_not_measure_says_why(
         on=storage,
     )
 
-    with pytest.raises(JobFailedPermanently):
-        await go()
+    await go()
 
-    assert first.run is not None and first.run.said == benchmark.failed_sentence(why)
+    assert first.run is not None and (first.run.state, first.run.said) == (
+        "already",
+        benchmark.GONE,
+    )
+    assert await _note(job_queue) == benchmark.GONE
 
 
-async def test_a_storage_run_on_a_share_that_recommends_nothing_is_too_busy(
+async def test_a_storage_run_the_watch_asked_for_names_its_storage_and_holds_no_folder(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    empty = StorageCurve(storage=NEW_SHARE, label="Clips", remote=True)
+    curve = StorageCurve(NEW_SHARE, "Clips", True, chosen=2, why=choosing.BUSY, sure=False)
     first, _hub, _told, go = await a_run(
         temp_db,
         job_queue,
-        Measurement(cores=8, storages=(empty,)),
-        payload={"root_id": "root-2", "scan": True, STORAGE: True},
-        on=NEW_SHARE,
+        _with(curve),
+        payload={STORAGE: True, benchmark.ON: benchmark.storage_id(NEW_SHARE)},
+        on="never asked",
     )
 
-    with pytest.raises(JobFailedPermanently):
-        await go()
+    await go()
 
-    assert first.run is not None
-    assert first.run.said == benchmark.failed_sentence(benchmark.TOO_BUSY)
+    said = (
+        f"{storage_watch.NOT_MEASURED} {storage_watch.READ_BY_OTHERS}. {storage_watch.TRIES_AGAIN}."
+    )
+    assert first.run is not None and first.run.said == said, "no folder waited to be read"
+
+
+async def test_a_storage_run_pauses_what_is_running_and_starts_it_again_after(
+    temp_db: Database, job_queue: JobQueue
+) -> None:
+    """The queue to itself, as a whole run has it: the task that heard the pause runs again."""
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
+    register_handler("listens", _nothing, name="Listening for a pause")
+    listens = await job_queue.enqueue("listens", {})
+    assert await job_queue.claim("worker-a") is not None
+    await job_queue.enqueue(
+        BENCHMARK, {STORAGE: True, benchmark.ON: benchmark.storage_id(NEW_SHARE)}
+    )
+    bench = await job_queue.claim("worker-c")
+    assert bench is not None
+    listener = await job_queue.get(listens)
+    assert listener is not None and listener.claimed_by is not None
+    runner = Measures(_with(StorageCurve(NEW_SHARE, "Clips", True, levels=NEW_SHARE_LEVELS)))
+    first = FirstBenchmark()
+    paused: list[JobState] = []
+
+    async def measured(storage: str) -> StorageCurve | None:
+        job = await job_queue.get(listens)
+        assert job is not None
+        paused.append(job.state)
+        return await Measures.measure_storage(runner, storage)
+
+    runner.measure_storage = measured  # type: ignore[method-assign]
+
+    async def hears_it() -> None:
+        await asyncio.sleep(0.3)
+        await job_queue.pause_running(listens, str(listener.claimed_by), "asked")
+
+    heard = asyncio.create_task(hears_it())
+    hub = SettingsService(temp_db)
+    await run_benchmark(
+        JobContext(job=bench, worker_id="worker-c", queue=job_queue),
+        runner=runner,  # type: ignore[arg-type]
+        first=first,
+        saves=hub,
+        current=lambda: _current(hub),
+        notify=_told,
+        storage_of=_no_folder,
+        storages=StorageWatch(runner=runner, queue=job_queue, first=first),  # type: ignore[arg-type]
+    )
+    await heard
+
+    assert paused and paused[0] is not JobState.RUNNING, "paused while it measured"
+    started_again = await job_queue.get(listens)
+    assert started_again is not None and started_again.state is JobState.QUEUED
+    note = await job_queue.get(bench.id)
+    assert note is not None and "Sift paused 1 task while it measured" in (note.note or "")
+
+
+async def _current(hub: SettingsService) -> dict[str, int]:
+    from sift.slices.performance.runner import current_settings
+
+    return await current_settings(hub)
+
+
+async def _told(_changed: set[str]) -> None:
+    return None
+
+
+async def _no_folder(_root_id: str) -> StorageToMeasure | None:
+    return None
 
 
 async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
@@ -646,7 +822,7 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
     said = benchmark.failed_sentence("the video encoder couldn't be run")
     assert str(raised.value) == said
     assert said == (
-        "Sift couldn't benchmark this device because the video encoder couldn't be run. "
+        "Sift couldn't run the benchmark because the video encoder couldn't be run. "
         "You can run it from Settings > Performance."
     )
     assert first.run is not None and (first.run.state, first.run.said) == ("failed", said)
@@ -789,7 +965,7 @@ async def test_undo_with_every_value_changed_since_puts_nothing_back(
 async def test_the_scan_follows_the_settled_run_named_for_who_added_the_folder(
     job_queue: JobQueue,
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     job_id = await job_queue.enqueue(
         BENCHMARK, {"root_id": "root-1", "scan": True}, requested_by="admin-1"
     )
@@ -810,7 +986,7 @@ async def test_a_folder_added_without_a_scan_gets_none_after_the_run(
     job_queue: JobQueue,
 ) -> None:
     """The setup steps add a folder without reading it yet; the benchmark does not read it either."""
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     job_id = await job_queue.enqueue(
         BENCHMARK, {"root_id": "root-1", "scan": False}, requested_by="admin-1"
     )
@@ -832,7 +1008,9 @@ async def test_an_ordinary_job_queued_beside_a_running_benchmark_stays_queued(
 ) -> None:
     """The benchmark measures the machine, so nothing runs beside it: a job queued ahead of it
     waits, and so does one queued while it runs, until it has settled."""
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device", exclusive=True)
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
     register_handler("ordinary", _nothing, name="Doing something ordinary")
     ahead = await job_queue.enqueue("ordinary", {})
     bench = await job_queue.enqueue(BENCHMARK, {})
@@ -947,7 +1125,9 @@ async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
 ) -> None:
     """A job that hears the pause stops and is started again after; one that does not is named,
     and the seconds the run waited are kept."""
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device", exclusive=True)
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
     register_handler("listens", _nothing, name="Listening for a pause")
     register_handler("ignores", _nothing, name="Ignoring a pause")
     listens = await job_queue.enqueue("listens", {})
@@ -989,7 +1169,9 @@ async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
 async def test_what_a_run_paused_is_started_by_the_boot_after_a_run_cut_short(
     job_queue: JobQueue,
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device", exclusive=True)
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
     register_handler("listens", _nothing, name="Listening for a pause")
     listens = await job_queue.enqueue("listens", {})
     assert await job_queue.claim("worker-a") is not None
@@ -1006,7 +1188,9 @@ async def test_what_a_run_paused_is_started_by_the_boot_after_a_run_cut_short(
 async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it_again(
     job_queue: JobQueue,
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device", exclusive=True)
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
     register_handler("ordinary", _nothing, name="Doing something ordinary")
     waiting = await job_queue.enqueue("ordinary", {"n": 1})
     later = await job_queue.enqueue("ordinary", {"n": 2}, run_after=int(time.time()) + 3600)
@@ -1032,12 +1216,12 @@ async def test_a_run_pauses_the_waiting_work_it_holds_back_and_its_end_starts_it
 
 
 def test_the_note_says_how_long_the_last_run_of_its_kind_took_here() -> None:
-    assert benchmark.running_said(storage=False, last=724.0) == (
-        "Benchmarking this device so Sift can make the best use of it. "
+    assert benchmark.running_said(last=724.0) == (
+        "Benchmarking the computer running Sift so Sift can make the best use of it. "
         "The last one here took about 12 minutes."
     )
-    assert benchmark.running_said(storage=True, last=1.2).endswith("took under a minute.")
-    assert benchmark.running_said(storage=False, last=None) == benchmark.RUNNING
+    assert benchmark.running_said(last=1.2).endswith("took under a minute.")
+    assert benchmark.running_said(last=None) == benchmark.RUNNING
     assert "One to three minutes" not in benchmark.RUNNING
 
 
@@ -1056,7 +1240,9 @@ async def test_a_finished_run_keeps_its_length_and_one_that_failed_does_not(
 
 
 async def test_a_run_with_nothing_running_waits_for_nothing(job_queue: JobQueue) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device", exclusive=True)
+    register_handler(
+        BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
+    )
     await job_queue.enqueue(BENCHMARK, {PRESSED: True})
     bench = await job_queue.claim("worker-c")
     assert bench is not None
@@ -1083,7 +1269,7 @@ class Watches(Measures):
 
 
 async def test_a_press_while_a_first_part_waits_queues_the_whole_run(job_queue: JobQueue) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     await job_queue.enqueue(BENCHMARK, {"root_id": "r", "scan": True, benchmark.FIRST_PART: True})
 
     assert await ask_for_run(job_queue, requested_by="admin-1") is not None
@@ -1196,7 +1382,7 @@ async def _finish(queue: JobQueue, worker: str) -> None:
 async def test_the_full_run_is_asked_for_once_the_first_time_nothing_waits(
     tmp_path: Path, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     register_handler(WORK, _nothing, name="A stand-in task")
     store = await a_store(tmp_path)
     runner = a_runner(tmp_path, store)
@@ -1259,7 +1445,7 @@ async def test_the_full_run_is_asked_for_once_the_first_time_nothing_waits(
 async def test_two_tasks_ending_together_ask_for_one_full_run(
     tmp_path: Path, job_queue: JobQueue
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     store = await a_store(tmp_path)
     quick = MachineRates.from_measurement(a_machine().profile, a_measurement(), now=0)
     await store.save(dataclasses.replace(quick, first_part=True))
@@ -1300,7 +1486,7 @@ async def _state(queue: JobQueue, job_id: str) -> JobState:
 async def test_the_full_run_waits_for_nobody_at_the_device_and_stops_when_somebody_comes_back(
     tmp_path: Path, job_queue: JobQueue
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     runner = await _quick(tmp_path)
     first = FirstBenchmark()
     here = Input(30.0)
@@ -1338,7 +1524,7 @@ async def test_the_full_run_waits_for_nobody_at_the_device_and_stops_when_somebo
 async def test_the_full_run_waits_while_a_clip_plays_from_this_sift(
     tmp_path: Path, job_queue: JobQueue, since_clip: float | None, asks: bool
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     quiet = WhenQuiet(
         runner=await _quick(tmp_path),
         queue=job_queue,
@@ -1354,7 +1540,7 @@ async def test_the_full_run_waits_while_a_clip_plays_from_this_sift(
 async def test_a_clip_played_during_the_full_run_stops_it_and_one_before_it_does_not(
     tmp_path: Path, job_queue: JobQueue
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     first = FirstBenchmark()
     clip = Input(benchmark.AWAY_SECONDS)
     quiet = WhenQuiet(
@@ -1399,7 +1585,7 @@ def test_the_quiet_check_is_wired_to_the_players_clock(idle_app: TestClient) -> 
 async def test_work_a_person_asks_for_stops_the_full_run_and_sifts_own_does_not(
     tmp_path: Path, job_queue: JobQueue, asked: dict[str, Any], stops: bool
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     register_handler(WORK, _nothing, name="A stand-in task")
     first = FirstBenchmark()
     quiet = WhenQuiet(
@@ -1424,7 +1610,7 @@ async def test_work_a_person_asks_for_stops_the_full_run_and_sifts_own_does_not(
 async def test_a_full_run_cut_off_by_a_restart_or_a_shutdown_is_asked_for_again(
     tmp_path: Path, temp_db: Database, job_queue: JobQueue
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     runner = await _quick(tmp_path)
 
     def booted() -> tuple[JobQueue, WhenQuiet]:
@@ -1454,7 +1640,7 @@ async def test_a_full_run_cut_off_by_a_restart_or_a_shutdown_is_asked_for_again(
 async def test_a_full_run_that_failed_by_itself_is_not_started_again(
     tmp_path: Path, job_queue: JobQueue, here: bool
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     register_handler(WORK, _nothing, name="A stand-in task")
     runner = await _quick(tmp_path)
     first = FirstBenchmark()
@@ -1479,7 +1665,7 @@ async def test_a_full_run_that_failed_by_itself_is_not_started_again(
 async def test_the_quiet_moment_is_looked_for_on_a_clock_and_a_failed_look_is_not_the_end(
     tmp_path: Path, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    register_handler(BENCHMARK, _nothing, name="Benchmarking this device")
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     quiet = WhenQuiet(
         runner=await _quick(tmp_path),
         queue=job_queue,

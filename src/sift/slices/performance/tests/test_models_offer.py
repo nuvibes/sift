@@ -585,3 +585,68 @@ def test_each_line_and_the_total_count_only_what_is_still_to_download(
     lines = [models_offer.still_to_download(one, settings) for one in (faces, marks)]
     assert lines == [400, 10] and faces.download_bytes == 404
     assert sum(lines) == models_offer.missing_bytes(settings, None)
+
+
+@dataclass
+class _Queue:
+    asked: list[tuple[str, dict[str, Any], str | None]] = field(default_factory=list)
+
+    async def enqueue(
+        self, job_type: str, payload: dict[str, Any], *, requested_by: str | None, **_: Any
+    ) -> str:
+        self.asked.append((job_type, payload, requested_by))
+        return "tuning-1"
+
+
+@dataclass
+class _WithQueue(Context):
+    queue: _Queue = field(default_factory=_Queue)
+
+
+class _NamedAdmin:
+    is_admin = True
+    id = ADMIN
+
+
+async def _named_admin(user_id: str) -> Any:
+    return _NamedAdmin() if user_id == ADMIN else None
+
+
+@pytest.mark.parametrize("card", [True, False])
+async def test_models_fetched_beside_a_ready_card_ask_for_their_own_tuning_run(
+    settings: Settings,
+    three: list[Offer],
+    fetched: list[str],
+    quick: None,
+    monkeypatch: pytest.MonkeyPatch,
+    card: bool,
+) -> None:
+    from sift.slices.performance import benchmark
+
+    monkeypatch.setattr(accel, "installed", lambda _s: True)
+    context = _WithQueue()
+    await _press(
+        context,
+        settings=settings,
+        hardware=_machine(cuda=card),
+        switches=Switches(),
+        viewers=_named_admin,
+    )
+    tuning = [
+        (benchmark.BENCHMARK, {benchmark.TUNE: ["Watermarks", "Smart Search", "Faces"]}, ADMIN)
+    ]
+    assert context.queue.asked == (tuning if card else [])
+
+
+def test_a_feature_with_no_model_read_together_says_only_its_card(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.ml import child
+
+    monkeypatch.setattr(child, "DEVICES", child.DeviceQuestion(lambda _s: ()))
+    monkeypatch.setattr(child, "FELL_BACK", {})
+    monkeypatch.setattr(accel, "installed", lambda _s: True)
+    marks = Offer("watermarks", "Watermarks", "marks", "marks", (_weight("w", 10),), "w.on", "w.d")
+    monkeypatch.setattr(offers, "_OFFERS", {marks.key: marks})
+    card = _machine(cuda=True, gpu_cards=(Card(name="NVIDIA Test Card", can_compute=True),))
+    assert models_offer.runs_on("nvidia", settings, card, "Watermarks") == "GPU: NVIDIA Test Card"

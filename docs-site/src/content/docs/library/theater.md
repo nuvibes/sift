@@ -17,7 +17,7 @@ The bar under the wall drives one cell at a time. See [The bar under the wall](/
 
 ## Choose a layout
 
-Click **Layouts** and choose a shape. Each is named rows by columns, and the two pairs carry a letter for the files they suit. **1x2 (P)** puts two cells side by side for portrait files, and **1x2 (L)** stacks two cells for landscape files. The others are **1x1**, **1x3** and **2x2**.
+Click **Choose layout**, then a shape. Each is named rows by columns, and the two pairs carry a letter for the files they suit. **1x2 (P)** puts two cells side by side for portrait files, and **1x2 (L)** stacks two cells for landscape files. The others are **1x1**, **1x3** and **2x2**.
 
 ## The bar under the wall
 

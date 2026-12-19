@@ -145,4 +145,4 @@ def test_a_database_in_a_library_folder_is_read_without_a_grant(
             "/api/stash-migration/read", json={"path": str(outside / "stash-go.sqlite")}
         )
         assert refused.status_code == 422
-        assert "Browse this device" in refused.text
+        assert "Browse the computer running Sift" in refused.text

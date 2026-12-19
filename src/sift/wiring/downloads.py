@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from functools import partial
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -14,6 +15,7 @@ from sift.kernel.access.creator_studios import account_for
 from sift.kernel.config import Settings
 from sift.kernel.enrichment import Enricher
 from sift.kernel.jobs import JobQueue, hold_on
+from sift.kernel.library_write import Room
 from sift.kernel.ml.child import LOST_DEVICE_HOLD_SECONDS
 from sift.kernel.ml.runtime import DeviceLost
 from sift.kernel.tunnels import EGRESS, TUNNELS, EgressRouter, TunnelStore
@@ -24,6 +26,7 @@ from sift.slices import (
     collections,
     download,
     faces,
+    organize,
     people,
     photo_sets,
     search,
@@ -145,6 +148,11 @@ def _download_stores(
     return watching, site_options, site_art
 
 
+async def _make_room(app: FastAPI, path: Path, wanted: int) -> Room | None:
+    """Room on a nearly full disk, asked of the mover when it is needed rather than at boot."""
+    return await wiring.part_of_app(app, organize.MOVER).make_room(path, wanted)
+
+
 def build_download_handlers(
     app: FastAPI,
     settings: Settings,
@@ -186,4 +194,6 @@ def build_download_handlers(
             songs=wiring.part_of_app(app, songs.SERVICE),
             user_state=store.user_state,
         ).file_under,
+        # Finished files moved off a full disk by the folder rules, so the download waits for room.
+        make_room=partial(_make_room, app),
     )

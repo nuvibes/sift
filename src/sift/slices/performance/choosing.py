@@ -29,6 +29,9 @@ KEPT = "kept"
 """The kept choice stands: nothing was proven better, nor proven as good for less."""
 BUSY = "busy"
 """Other programs were busy for too much of the time allowed: too few good readings."""
+DISTURBED = "other programs were busy"
+"""The words in every sentence of a run that says a reading may be wrong for it: the view marks
+each such sentence as a warning by them."""
 OUT_OF_TIME = "out_of_time"
 """The time allowed ran out before enough readings were taken."""
 TOO_CLOSE = "too_close"
@@ -136,10 +139,6 @@ class Choice:
     """The fit candidates no other was proven to beat: where the choice could still be."""
     leaning: int | None = None
     """Where nothing is sure, what the smaller-wins rule picks from every candidate read (`lean`)."""
-
-    @property
-    def sure(self) -> bool:
-        return self.chosen is not None
 
     def settled(self, held: int, *, kept: bool = False) -> tuple[int, bool]:
         """What to run, and whether it is sure: the choice. Else, not sure, to be measured again:

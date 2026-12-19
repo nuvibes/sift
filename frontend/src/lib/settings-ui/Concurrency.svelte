@@ -93,20 +93,21 @@
 		{#if holds(NIGHTLY)}
 			<p class="note-line" data-testid="quiet-hours-link">
 				{COPY.much.quietHours}
-				<SettingLink section="schedule" setting="tasks.quiet-hours"
-					>{COPY.much.quietHoursLink}</SettingLink
-				>
+				<SettingLink section="schedule" setting="tasks.quiet-hours">
+					{COPY.much.quietHoursLink}
+				</SettingLink>
 			</p>
 		{/if}
 	</SettingGroup>
 {/snippet}
 
 {#if panel.pick(...AT_ONCE_KEYS, ...STEP_BACK).length > 0}
-	<SettingGroup>
+	<SettingGroup heading={COPY.much.atOnce}>
 		{#if panel.pick(...AT_ONCE_KEYS).length > 0}
 			<LabelledRow id={CONCURRENCY_ANCHOR} label={COPY.much.name} help={COPY.much.help}>
-				<Button icon="edit" onclick={open} aria-label={COPY.much.editLabel}>{COPY.much.edit}</Button
-				>
+				<Button icon="edit" onclick={open} aria-label={COPY.much.editLabel}>
+					{COPY.much.edit}
+				</Button>
 			</LabelledRow>
 		{/if}
 		{#each panel.pick(...STEP_BACK) as entry (entry.key)}

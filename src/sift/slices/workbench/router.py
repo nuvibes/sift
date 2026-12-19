@@ -13,7 +13,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
-from sift.kernel.access import Repository, ShownCover, Viewer
+from sift.kernel.access import Repository, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import Link, face_sures, is_face_match
 from sift.kernel.access.history_boxes import named_of_events
@@ -34,6 +34,7 @@ from sift.kernel.access.history_feed import Press, press_of, presses_recent
 from sift.kernel.access.history_removals import removals_named
 from sift.kernel.access.sentences import today_words, username_opens
 from sift.kernel.access.worded import StoredRow, worded_or_stored
+from sift.kernel.covers import covered_lines
 from sift.kernel.db import Database, in_clause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.ledger import ACTOR_SIFT
@@ -270,6 +271,7 @@ SETTINGS_PANES: Mapping[str, str] = {
     "Maintenance": "maintenance",
     "Logs": "logs",
     "Privacy and Security": "privacy",
+    "User Management": "users",
     "Insights": "insights",
     "Appearance": "appearance",
     "Backup": "backup",
@@ -411,68 +413,6 @@ def _entry(kind: str, one: say.Piece) -> LedgerLink:
     if one.kind is None and one.gone:
         return LedgerLink(kind=kind, id=one.id or "", name=one.text, gone=True)
     return LedgerLink(kind=one.kind or "", id=one.id or "", name=one.text, href=one.href)
-
-
-#: The kinds whose picture is their cover alone, read for a page's "Show each" in one statement
-#: each. A Site is answered with its shipped logo where nobody chose a cover, so it asks as before.
-_COVERED_KINDS = ("person", "tag")
-
-
-async def _covered(
-    access: Repository | None, viewer: Viewer, items: list[LedgerEventView]
-) -> list[LedgerEventView]:
-    """The page with each person and tag under "Show each" carrying its cover columns, read once
-    per kind for the whole page by the walls' own rows with their covers alone (`covers_by_ids`),
-    so a cover this viewer may not see is absent as it is there. One deleted since is left as it
-    was drawn."""
-    wanted: dict[str, set[str]] = {kind: set() for kind in _COVERED_KINDS}
-    for one in (one for item in items for group in item.detail for one in group.entries):
-        if one.kind in wanted and one.id and not one.gone:
-            wanted[one.kind].add(one.id)
-    if access is None or not any(wanted.values()):
-        return items
-    found: dict[str, Mapping[str, ShownCover]] = {}
-    if wanted["person"]:
-        found["person"] = await access.people_covers(viewer, sorted(wanted["person"]))
-    if wanted["tag"]:
-        found["tag"] = await access.tag_covers(viewer, sorted(wanted["tag"]))
-    art = face_version(viewer.cache_stamp)
-
-    def pictured(one: LedgerLink) -> LedgerLink:
-        if one.kind not in found or one.gone:
-            return one
-        return _with_cover(one, found[one.kind].get(one.id), art)
-
-    return [
-        item.model_copy(
-            update={
-                "detail": [
-                    group.model_copy(update={"entries": [pictured(one) for one in group.entries]})
-                    for group in item.detail
-                ]
-            }
-        )
-        if item.detail
-        else item
-        for item in items
-    ]
-
-
-def _with_cover(one: LedgerLink, cover: ShownCover | None, art: str) -> LedgerLink:
-    """One entry carrying the cover read for it, or saying it has none to ask for. One this viewer
-    may not see is read as none: its cover address would answer nothing either."""
-    if cover is None:
-        return one.model_copy(update={"pictured": False})
-    return one.model_copy(
-        update={
-            "pictured": cover.cover_asset_id is not None or cover.cover_upload_id is not None,
-            "cover_asset_id": cover.cover_asset_id,
-            "cover_upload_id": cover.cover_upload_id,
-            "cover_at_ms": cover.cover_at_ms,
-            "cover_frame": cover.cover_frame,
-            "art": art,
-        }
-    )
 
 
 def _one_fill(press: Press) -> LedgerEvent | None:
@@ -763,7 +703,7 @@ async def ledger(
             else _with_fold(press, view, viewer, present, called, usernames)
         )
     items = await _decisions_worded(database, bench, viewer, presses, items)
-    items = await _covered(access, viewer, items)
+    items = await covered_lines(access, viewer, items)
     if decisions and access is not None:
         stills = await _stills(bench, access, viewer, presses)
         items = [

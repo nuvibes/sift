@@ -107,7 +107,7 @@ test('a library past one page moves by position, not by page number', async ({ p
 	await expect(readout).not.toHaveText(before);
 	await expect.poll(() => asks.at(-1)?.offset).toBeGreaterThan(0);
 
-	await pager.getByRole('button', { name: 'First page' }).click();
+	await pager.getByRole('button', { name: 'Go to the first page' }).click();
 	await expect(readout).toContainText('1-');
 });
 

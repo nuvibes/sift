@@ -314,3 +314,37 @@ describe('a link made and not yet used', () => {
 		expect(buttons().some((each) => each.textContent?.trim() === 'Cancel')).toBe(false);
 	});
 });
+
+describe("where one guest's form opens", () => {
+	/* Rename and Reset password open under the guest list, not below the rules for every guest,
+	   where they would open out of sight. */
+	it.each([
+		['Rename', 'Rename sam'],
+		['Reset password', 'New password for sam']
+	])('opens %s between the guests and the rules for every guest', async (verb, heading) => {
+		await show([ADMIN, GUEST]);
+		await press(verb);
+		await until(() => text().includes(heading.toLowerCase()));
+		const form = [...host.querySelectorAll('h2, h3')].find((each) =>
+			each.textContent?.includes(heading)
+		);
+		const guests = host.querySelector('[id="users.guests"]');
+		const rules = host.querySelector('[id="users.guest_rules"]');
+		expect(form && guests && rules).toBeTruthy();
+		const after = (a: Node, b: Node) =>
+			(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+		expect(after(guests!, form!)).toBe(true);
+		expect(after(form!, rules!)).toBe(true);
+	});
+});
+
+describe('what a guest can see', () => {
+	it("opens that guest's own page from their row, titled with their name", async () => {
+		const { drilldown } = await import('./drilldown.svelte');
+		await show([ADMIN, GUEST]);
+		await press('Show what they can see');
+		expect(drilldown.title).toBe('What sam can see');
+		expect(drilldown.door).toBe('Show what they can see');
+		drilldown.close();
+	});
+});

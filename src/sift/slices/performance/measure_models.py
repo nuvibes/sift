@@ -201,10 +201,6 @@ def _per_second(level: ModelLevel) -> float:
     return level.files_per_second
 
 
-def _marked(level: ModelLevel) -> ModelLevel:
-    return replace(level, busy=True)
-
-
 # --- memory ---------------------------------------------------------------------------------------
 
 
@@ -636,7 +632,7 @@ def recommend_share(
     )
     return Recommendation(
         key=found.share_key,
-        label="Share of this device recognition uses (%)",
+        label="Recognition's share of the computer running Sift (%)",
         current=current.get(found.share_key, share),
         suggested=share,
         reason=(

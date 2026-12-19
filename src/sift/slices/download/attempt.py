@@ -23,6 +23,7 @@ from sift.kernel.jobs import (
     JobFailedPermanently,
     JobPaused,
 )
+from sift.kernel.jobs.retrying import WaitingForSpace
 from sift.kernel.log import get_logger
 from sift.kernel.tunnels import DIRECT, Route, TunnelError
 from sift.slices.download.endings import (
@@ -84,6 +85,10 @@ class Reach:
 #: The word the queue uses for a stop that keeps what has arrived. Read from `JobContext.stopping`,
 #: which answers this, `cancel`, or nothing at all.
 _PAUSE = "pause"
+
+
+#: How long a download waits for finished files to move off its disk before it looks again.
+ROOM_WAIT_SECONDS = 120.0
 
 
 class _DiskLow(Exception):
@@ -207,6 +212,7 @@ async def attempt(
 
     # Bound before the route is taken, so a failure on the way to it reads as a direct one.
     proxy: str | None = None
+    floor = _MIN_FREE_DISK_BYTES
     way_out = seams.router or _direct_only()
     async with contextlib.AsyncExitStack() as held:
         try:
@@ -223,6 +229,7 @@ async def attempt(
                 )
             )
             await _walk(job.url, proxy)
+            floor = floor_bytes(await seams.read_disk_floor())
             fetched = await _fetch_guarding_disk(
                 downloader,
                 job.url,
@@ -231,15 +238,33 @@ async def attempt(
                 proxy=proxy,
                 # Only for a link whose contents change; a permalink was settled by its address.
                 already_have=already_have if mutable else None,
-                floor=floor_bytes(await seams.read_disk_floor()),
+                floor=floor,
                 report=report,
                 stopping=context.stopping,
             )
         except Exception as exc:
             await held.aclose()
+            if isinstance(exc, _DiskLow):
+                await _wait_for_room(seams, service, download_id, staging, floor)
             await _fetch_failed(context, service, download_id, exc, direct=proxy is None)
         # The tunnel asked again by id, never the Site's setting: a stopped one refuses.
         yield fetched, Reach(partial(way_out.through, taken.tunnel_id))
+
+
+async def _wait_for_room(
+    seams: Seams, service: DownloadService, download_id: str, staging: Path, floor: int
+) -> None:
+    """A disk too full to go on: waited out while finished files move off it, keeping what has
+    arrived; where they move only when asked, ended saying so. Returns where nothing can help."""
+    if seams.make_room is None:
+        return
+    room = await seams.make_room(staging, floor)
+    if room is None:
+        return
+    if room.coming:
+        await service.mark_waiting(download_id, room.said)
+        raise WaitingForSpace(room.said, retry_in=ROOM_WAIT_SECONDS)
+    await _give_up(service, download_id, room.said)
 
 
 async def _fetch_failed(

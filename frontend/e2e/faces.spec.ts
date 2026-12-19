@@ -84,18 +84,45 @@ async function theIdentifyPage(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Edit Identify' }).click();
 }
 
+async function theFacesPane(page: Page): Promise<void> {
+	await page.goto('/settings/faces');
+}
+
+test("Identify's page says where the switch stands, and its link lands beside the switch", async ({
+	page
+}) => {
+	const row = page
+		.locator('.row')
+		.filter({ has: page.getByRole('link', { name: 'Open Faces settings' }) });
+
+	await setFaces(page, false);
+	await theIdentifyPage(page);
+	await expect(row.locator('.state')).toHaveText('Off');
+
+	await setFaces(page, true);
+	await theIdentifyPage(page);
+	await expect(row.locator('.state')).toHaveText('On');
+
+	await row.getByRole('link', { name: 'Open Faces settings' }).click();
+	await expect(page).toHaveURL(/\/settings\/faces#faces\.enabled$/);
+	const turned = page.getByRole('switch', { name: /Recognize faces in your library/i });
+	await expect(turned).toBeVisible();
+	await expect(turned).toBeChecked();
+	await setFaces(page, false);
+});
+
 test('the switch is drawn as a consent gate, and says what stays on the machine', async ({
 	page
 }) => {
 	await setFaces(page, false);
-	await theIdentifyPage(page);
+	await theFacesPane(page);
 
 	await expect(
 		page.getByRole('switch', { name: /Recognize faces in your library/i })
 	).toBeVisible();
 
 	// The promise is the feature: this is what somebody reads to decide.
-	await expect(page.getByText(/never\s+leave\s+this\s+device/i)).toBeVisible();
+	await expect(page.getByText(/never\s+leave\s+the\s+computer\s+running\s+Sift/i)).toBeVisible();
 
 	// Off on a fresh install: the pane's controls are absent, one row opens the tuning page.
 	await page.goto('/settings/faces');
@@ -111,7 +138,7 @@ test('switching it on does not claim it is ready, because no model ships with Si
 }) => {
 	// Pressed here, because the press is the subject.
 	await setFaces(page, false);
-	await theIdentifyPage(page);
+	await theFacesPane(page);
 	await page.getByRole('switch', { name: /Recognize faces in your library/i }).click();
 
 	// What `ready` exists for: a fresh install must not read as broken.
@@ -123,11 +150,16 @@ test('switching it on does not claim it is ready, because no model ships with Si
 test('the way to delete everything is separate from the switch, and says so', async ({ page }) => {
 	await setFaces(page, false);
 	await page.goto('/settings/faces');
-	// The switch is named here and stands elsewhere.
+	// The switch has one home, this pane; Identify's page says where it stands and links here.
+	await expect(page.getByRole('switch', { name: /Recognize faces in your library/i })).toHaveCount(
+		1
+	);
+	await theIdentifyPage(page);
 	await expect(page.getByRole('switch', { name: /Recognize faces in your library/i })).toHaveCount(
 		0
 	);
-	await expect(page.getByRole('link', { name: 'Change in Identify settings' })).toBeVisible();
+	await page.getByRole('link', { name: 'Open Faces settings' }).click();
+	await expect(page).toHaveURL(/\/settings\/faces#faces\.enabled/);
 
 	// What was collected is kept, so this must not be reachable by accident.
 	await expect(page.getByText(/already\s+found\s+are\s+kept/i)).toBeVisible();

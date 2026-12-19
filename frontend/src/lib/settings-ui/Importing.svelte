@@ -15,7 +15,6 @@
 		whenChanged
 	} from '$lib/library/changes.svelte';
 	import RecognitionSection from './RecognitionSection.svelte';
-	import { RECOGNITION_SWITCHES } from './recognition-switches';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import ImportingFolders from './ImportingFolders.svelte';
@@ -190,10 +189,10 @@
 	}
 	$effect(() => drilldown.own([...SCAN_KEYS, SHOOTS_KEY], openScan));
 	$effect(() => drilldown.own([...GENERATE_KEYS, PREVIEW_SHAPE_KEY], openGenerate));
-	/* The three recognition switches are on Identify's page, which each feature's own pane links
-	   to, and so is the group they sit in, which the search finds by name. */
+	/* Identify's page says where each recognition feature stands, as one group the search finds by
+	   name. Each switch is on its feature's own pane (`sections.ts` sends a link to one there). */
 	const RECOGNITION_GROUP = 'importing.recognition';
-	$effect(() => drilldown.own([RECOGNITION_GROUP, ...RECOGNITION_SWITCHES], openIdentify));
+	$effect(() => drilldown.own([RECOGNITION_GROUP], openIdentify));
 </script>
 
 {#snippet scanPage()}
@@ -224,24 +223,30 @@
 		id="importing.scan-settings"
 		icon="edit"
 		onclick={openScan}
-		aria-label={COPY.editStage(COPY.scan.heading)}>{COPY.edit}</Button
+		aria-label={COPY.editStage(COPY.scan.heading)}
 	>
+		{COPY.edit}
+	</Button>
 {/snippet}
 {#snippet generateEdit()}
 	<Button
 		id="importing.generate-settings"
 		icon="edit"
 		onclick={openGenerate}
-		aria-label={COPY.editStage(COPY.generate.heading)}>{COPY.edit}</Button
+		aria-label={COPY.editStage(COPY.generate.heading)}
 	>
+		{COPY.edit}
+	</Button>
 {/snippet}
 {#snippet identifyEdit()}
 	<Button
 		id="importing.identify-settings"
 		icon="edit"
 		onclick={openIdentify}
-		aria-label={COPY.editStage(COPY.identify.heading)}>{COPY.edit}</Button
+		aria-label={COPY.editStage(COPY.identify.heading)}
 	>
+		{COPY.edit}
+	</Button>
 {/snippet}
 
 <!-- What each stage still has to do, on its row's foot line after the task's own facts. -->
@@ -274,13 +279,13 @@
 		<!-- The sentence's last word rides with the press, so a narrow line breaks inside the
 		     sentence and never leaves the press alone under it. -->
 		<span class="sentence">
-			<span data-left-out={row.key}
-				><TasksLeftOut products={[row]} title={row.label}
-					>{COPY.leftOut(row.cannot, row.cannot === 1)}</TasksLeftOut
-				></span
-			>
-			{words.slice(0, lastBreak + 1)}<span class="with-press"
-				>{words.slice(lastBreak + 1)}
+			<span data-left-out={row.key}>
+				<TasksLeftOut products={[row]} title={row.label}>
+					{COPY.leftOut(row.cannot, row.cannot === 1)}
+				</TasksLeftOut>
+			</span>
+			{words.slice(0, lastBreak + 1)}<span class="with-press">
+				{words.slice(lastBreak + 1)}
 				<Button
 					tone="link"
 					size="small"
@@ -288,8 +293,8 @@
 					onclick={() => void retry(row.key)}
 				>
 					{retrying === row.key ? COPY.tryingAgain : COPY.tryAgain}
-				</Button></span
-			>
+				</Button>
+			</span>
 		</span>
 	{/each}
 {/snippet}
@@ -297,12 +302,12 @@
 {#if sheet?.measure_first}
 	<!-- The note stands a group apart from the heading under it, as every block on a pane does. -->
 	<div class="note-block">
-		<Note tone="info"
-			>{COPY.notMeasured.said}
-			<SettingLink section={COPY.notMeasured.section} setting={COPY.notMeasured.setting}
-				>{COPY.notMeasured.link}</SettingLink
-			>.</Note
-		>
+		<Note tone="info">
+			{COPY.notMeasured.said}
+			<SettingLink section={COPY.notMeasured.section} setting={COPY.notMeasured.setting}>
+				{COPY.notMeasured.link}
+			</SettingLink>.
+		</Note>
 	</div>
 {/if}
 
@@ -327,11 +332,11 @@
 		{/if}
 		{@render rows?.(task)}
 	{/each}
+	<!-- A folder's own answers are set on Folders, from its menu; here, how many and a link. -->
+	<ImportingFolders pointer />
 </SettingGroup>
 
 {@render after?.()}
-
-<ImportingFolders />
 
 <style>
 	/* A count is a figure, in tabular figures so it does not jitter as it moves. */

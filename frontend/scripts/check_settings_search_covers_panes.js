@@ -50,18 +50,12 @@ const NOT_A_PANE = /\.test\.svelte$|Probe/;
  * @type {Record<string, Record<string, string>>}
  */
 const EXCUSED = {
-	'ApplicationLog.svelte': { Show: "the log view's level filter, not a setting" },
 	'GraphicsCard.svelte': {
 		'What the GPU reported': 'the answer to Test the GPU, found by that row',
 		'Last download': 'the answer to Download the GPU runtime, found by that row'
 	},
 	'SwapPartners.svelte': { Name: 'the box of the Rename form for one device, found by its group' },
-	'Ledger.svelte': {
-		Type: 'a filter on the history shown, not a setting',
-		Action: 'a filter on the history shown, not a setting'
-	},
 	'NetworkSharing.svelte': { Address: 'a fact of Network sharing, found by that heading' },
-	'Performance.svelte': { 'Your drives and shares': 'a result of Benchmark this device' },
 	'Profile.svelte': {
 		'Current password': 'a box of the Password form, found by Password',
 		'New password': 'a box of the Password form, found by Password',

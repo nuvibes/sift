@@ -1,13 +1,4 @@
 {
 	"_note": "Server copy, counted per check per file against tests/gates/data/vocabulary.json. Each number may only FALL. Record a fall with: python -m tests.gates.test_copy_vocabulary --record",
-	"wrong_words": {},
-	"retired_words": {
-		"src/sift/slices/importing/router.py": 1
-	},
-	"insider_phrases": {},
-	"contractions": {
-		"src/sift/kernel/db_damage.py": 1
-	},
-	"phrasing": {},
-	"lower_case_names": {}
+	"wrong_words": {}
 }

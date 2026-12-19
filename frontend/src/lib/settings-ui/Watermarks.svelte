@@ -24,7 +24,7 @@
 	} from '$lib/library/watermarks.svelte';
 	import { modelFetch } from '$lib/jobs/watermarks-runs.svelte';
 	import SettingRow from './SettingRow.svelte';
-	import SwitchPointer, { namesOf } from './SwitchPointer.svelte';
+	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, NOTHING_TO_DELETE } from '$lib/settings-ui/settings-anchor.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import ActionRow from './ActionRow.svelte';
@@ -91,6 +91,13 @@
 			// cannot drive is refused with a sentence saying so, and a generic message would hide it.
 			toasts.show(refusalOf(error), { tone: 'error' });
 		}
+	}
+
+	/* The switch: the pane follows it at once, and falls back if the save is refused. */
+	async function turn(next: boolean) {
+		enabled = next;
+		await save(ENABLED_KEY, next);
+		enabled = Boolean(entries.get(ENABLED_KEY)?.value);
 	}
 
 	async function getModels(again = false) {
@@ -191,8 +198,10 @@
 		{pages}
 	>
 		{#snippet consent()}
-			<!-- The switch itself is under Importing; this says where. -->
-			{#if consentEntry}<SwitchPointer entry={consentEntry} on={enabled} hides={offRows} />{/if}
+			<!-- The switch, the same setting Identify's page draws. -->
+			{#if consentEntry}
+				<FeatureSwitch entry={consentEntry} on={enabled} onchange={turn} hides={offRows} />
+			{/if}
 		{/snippet}
 		{#snippet work()}
 			{#if enabled && status}

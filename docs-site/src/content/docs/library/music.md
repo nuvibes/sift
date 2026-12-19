@@ -38,7 +38,7 @@ Only an admin sees Merge, Rename, Share, Visibility and Delete.
 
 The page shows every file that carries the song, with the tabs **Files**, **Loops**, **People**, **Tags**, **Sites**, **Collections** and **History**. Its **Tags** tab shows the tags on its files.
 
-A file's menu on this page has two more rows, **Remove from this song** and **Use as this song's cover**. **Options** at the top of the page holds **Sharing**, **Visibility**, **Merge into&hellip;**, **Delete**, and **Hide it** or **Stop hiding it**.
+A file's menu on this page has two more rows, **Remove from this song** and **Choose as this song's cover**. **Options** at the top of the page holds **Edit sharing**, **Visibility**, **Merge into&hellip;**, **Delete**, and **Hide it** or **Stop hiding it**.
 
 ## Same music on a file
 

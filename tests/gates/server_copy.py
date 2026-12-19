@@ -149,6 +149,16 @@ SENTENCE_CALLS = frozenset({"PlanLine", "Skipped", "Reached", "say"})
 #: Names an assignment gives to copy, whatever their case: a tidying's `title` and `detail`.
 COPY_NAMES = frozenset({"title", "detail", "label", "help", "group_title", "question", "check"})
 
+#: UPPER_CASE constants that hold words no screen shows, by `path:name`, each with why.
+NOT_COPY_CONSTANTS = frozenset(
+    {
+        # The key the ledger files the worker count under: stored, looked up, never drawn.
+        "src/sift/slices/importing/router.py:JOBS_AT_ONCE",
+        # SQLite's own error text, matched against what the driver raised, never said.
+        "src/sift/kernel/db_damage.py:_DAMAGE_WORDS",
+    }
+)
+
 #: The files whose sentence-shaped strings are all copy.
 COPY_MODULES = (
     "src/sift/kernel/access/sentences.py",
@@ -598,6 +608,8 @@ def copy_in(source: str, where: str) -> list[Copy]:
             for target in targets:
                 name = _target_name(target)
                 if name is None:
+                    continue
+                if f"{where}:{name}" in NOT_COPY_CONSTANTS:
                     continue
                 if name in COPY_NAMES or name.lstrip("_").isupper():
                     # A table's KEYS are what it is looked up by, never what it says: the stale

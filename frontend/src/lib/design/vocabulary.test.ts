@@ -3,12 +3,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { copyIn } from '../../../scripts/lib/copy.js';
+import { copyIn, readRowsOf, submenuCalls } from '../../../scripts/lib/copy.js';
 import {
 	compilePattern,
 	everyExample,
 	everyPass,
 	isBusyLabel,
+	isReportLabel,
 	labelShaped,
 	loadVocabulary,
 	notSentenceCase,
@@ -515,8 +516,8 @@ describe('British spelling is held at zero, not ratcheted', () => {
 	});
 
 	it('says nothing about a clean tree, or about a ratcheted check', () => {
-		expect(heldAtZero([], { retired_words: { 'lib/X.svelte': 2 } })).toEqual([]);
-		expect(heldAtZero([{ ...colour, check: 'retired_words' }], {})).toEqual([]);
+		expect(heldAtZero([], { row_errors: { 'lib/X.svelte': 2 } })).toEqual([]);
+		expect(heldAtZero([{ ...colour, check: 'row_errors' }], {})).toEqual([]);
 	});
 });
 
@@ -602,6 +603,76 @@ describe('a count before the word it counts goes through counted()', () => {
 		expect(found('`Sift names ${site} files`')).toEqual([]);
 		expect(found('<Said what={first.question} links={first.links} />')).toEqual([]);
 		expect(found("'Pick 120 files'")).toEqual([]);
+	});
+});
+
+describe('a control whose label names no act is not read as one', () => {
+	const controls = (svelte: string) =>
+		copyIn(svelte, 'lib/X.svelte')
+			.filter((one: { control: boolean }) => one.control)
+			.map((one: { text: string }) => one.text);
+
+	it('skips one always turned off, and still reads the real button beside it', () => {
+		expect(
+			controls(`<Button aria-label="A picture has one size" disabled />
+<Button aria-label="Open the file" onclick={go} />`)
+		).toEqual(['Open the file']);
+		// The same label on a control that can be pressed is read, and refused.
+		expect(controls(`<Button aria-label="A picture has one size" onclick={go} />`)).toEqual([
+			'A picture has one size'
+		]);
+	});
+
+	it('skips the branch a control wears while turned off, and only that branch', () => {
+		const svelte = `<button aria-label={off ? 'Hidden item' : 'Open it'} disabled={off} onclick={go}></button>
+<button aria-label={ready ? 'Open it' : 'Nothing here can open it'} disabled={!ready} onclick={go}></button>
+<button aria-label={other ? 'Hidden item' : 'Open it'} disabled={off} onclick={go}></button>`;
+		expect(controls(svelte)).toEqual(['Open it', 'Open it', 'Hidden item', 'Open it']);
+		const verbs = `<script lang="ts">const rows = [{ label: on ? 'This is the cover' : 'Choose as the cover', disabled: on, run: go }];</script>`;
+		expect(controls(verbs)).toEqual(['Choose as the cover']);
+	});
+
+	it('skips a toggle and a dragged handle, never a clicked button', () => {
+		expect(
+			controls(`<Button pressed={all} aria-label="Controls for all cells" onclick={go}>All</Button>
+<button aria-label="Loop start, at {at}" onpointerdown={grab}></button>
+<button aria-label="Loop start" onpointerdown={grab} onclick={go}></button>`)
+		).toEqual(['Loop start']);
+	});
+
+	it("reads a submenu function's rows as the objects of a verb-led parent, and nothing else", () => {
+		const rows = `export function boxRows(): Verb[] {
+	return [{ id: 'all', label: 'All stash-boxes', run: () => go() }];
+}
+export const top = [{ id: 'all', label: 'All stash-boxes', run: () => go() }];`;
+		const read = () =>
+			copyIn(rows, 'lib/x.ts')
+				.filter((one: { control: boolean }) => one.control)
+				.map((one: { line: number }) => one.line);
+		const parents = (source: string) =>
+			submenuCalls(source)
+				.filter(({ parent }) => startsWithAVerb(parent))
+				.map(({ name }) => name);
+		try {
+			// Under a verb-led parent: its rows are the verb's objects; the top-level row is counted.
+			readRowsOf(
+				parents(`const v = { label: 'Auto-enrich', ...(n ? { children: boxRows() } : {}) };`)
+			);
+			expect(read()).toEqual([4]);
+			// Under a parent that names no act: both rows are counted.
+			readRowsOf(parents(`const v = { label: 'Boxes', children: boxRows() };`));
+			expect(read()).toEqual([2, 4]);
+		} finally {
+			readRowsOf([]);
+		}
+	});
+
+	it('knows a report: one past-tense word, or Nothing to and a verb, and nothing more', () => {
+		expect(isReportLabel('Copied')).toBe(true);
+		expect(isReportLabel('Nothing to compress')).toBe(true);
+		expect(isReportLabel('Copied files')).toBe(false);
+		expect(isReportLabel('Nothing')).toBe(false);
+		expect(isReportLabel('Copy')).toBe(false);
 	});
 });
 

@@ -33,7 +33,7 @@ const FORBIDDEN = [
 	/^Restrict\b/i,
 	/^Add (guest|collection|tag|folder)/i,
 	/^Create/i,
-	/^Use as the cover/i,
+	/^Choose as the cover/i,
 	/^Block$/i,
 	/^Reset password/i
 ];
@@ -120,10 +120,11 @@ async function pressableLabels(page: Page): Promise<string[]> {
 	});
 }
 
-/* Profile's Rename and Create PIN are the guest's own, accepted from a guest; named by screen
- * and label so a Rename anywhere else still counts. */
+/* Profile's Rename and Create PIN are the guest's own, accepted from a guest, and so is a
+ * collection of their own; named by screen and label so a Rename anywhere else still counts. */
 const THEIRS: Record<string, RegExp[]> = {
-	'/settings/profile': [/^Rename$/i, /^(Create|Save) PIN$/i]
+	'/settings/profile': [/^Rename$/i, /^(Create|Save) PIN$/i],
+	'/collections': [/^Add collection$/i]
 };
 
 function offending(labels: string[], where = ''): string[] {
@@ -179,7 +180,8 @@ test('a guest asks for nothing the server refuses them, on any screen', async ({
 		// The sign-in page's own question about who is signed in is asked before anybody is.
 		said.length = 0;
 
-		for (const where of REACHABLE) {
+		// The Settings panes a guest has too, beside rows about the computer running Sift.
+		for (const where of [...REACHABLE, '/settings/general', '/settings/privacy']) {
 			await guest.goto(where);
 			await expect(guest.locator('h1').first()).toBeVisible();
 			// Long enough for a screen's first reads and anything that follows them.
@@ -271,6 +273,79 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 	}
 });
 
+/* The admin's places for where files go and who reaches Sift: none is drawn for a guest, on the
+ * screens a guest can open, and a folder's menu offers no new place for it. */
+test('a guest sees no rule, no new place, no way in from outside, no guest rules', async ({
+	page,
+	browser
+}) => {
+	await ensureGuest(page);
+
+	const theirs = await browser.newContext();
+	const guest = await theirs.newPage();
+	try {
+		await signInAsGuest(guest);
+
+		for (const where of ['/settings/library', '/settings/privacy', '/settings/users']) {
+			await guest.goto(where);
+			await expect(guest.locator('h1').first()).toBeVisible();
+			for (const words of ['Move finished files', 'Reaching Sift', 'What guests can do']) {
+				await expect(guest.getByText(words), `${where} shows a guest ${words}`).toHaveCount(0);
+			}
+		}
+		// The other direction: Privacy is a guest's screen, so the check above read a real one.
+		await guest.goto('/settings/privacy');
+		await expect(guest.getByRole('heading', { name: 'Auto-lock' })).toBeVisible();
+
+		/* A folder inside a library folder, as a guest is shown one: its menu opens, and has no
+		   Change location in it. */
+		const json = (body: unknown) => ({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(body)
+		});
+		await guest.route('**/api/library/roots', (route) =>
+			route.fulfill(json({ roots: [{ id: 'r1', name: 'Media' }] }))
+		);
+		await guest.route('**/api/library/folders', (route) =>
+			route.fulfill(
+				json({
+					folders: [
+						{
+							id: 'f1',
+							name: 'Outer',
+							path: '/m/Outer',
+							rel_path: 'Outer',
+							parent_id: null,
+							root_id: 'r1'
+						},
+						{
+							id: 'f2',
+							name: 'Holiday',
+							path: '/m/Outer/Holiday',
+							rel_path: 'Outer/Holiday',
+							parent_id: 'f1',
+							root_id: 'r1'
+						}
+					]
+				})
+			)
+		);
+		await guest.goto('/browse');
+		await guest.getByRole('button', { name: 'Folders' }).click();
+		await guest.getByRole('button', { name: 'Outer', exact: true }).click();
+		const holiday = guest.getByRole('button', { name: 'Holiday', exact: true });
+		await expect(holiday).toBeVisible();
+		await holiday.click({ button: 'right' });
+		const menu = guest.getByRole('menu');
+		await expect(menu).toBeVisible();
+		await expect(menu.getByRole('menuitem').first()).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: /Change location/ })).toHaveCount(0);
+	} finally {
+		await theirs.close();
+	}
+});
+
 /* A guest's own collection: made from Add to on a file they are shown, ticked, on their own
  * Collections page, and told to nobody else; the admin sees it only on asking. */
 test("a guest's own collection is theirs alone", async ({ page, browser }) => {
@@ -334,6 +409,14 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await first.keyboard.press('Escape');
 		await first.goto('/collections');
 		await expect(first.getByText(shelf)).toBeVisible();
+
+		// And from the Collections page's own Add, with no picture offered: that is an admin's.
+		await first.getByRole('button', { name: 'Add collection' }).click();
+		await expect(first).toHaveURL(/\/collections\/new/);
+		await expect(first.getByText('Choose a picture')).toHaveCount(0);
+		await first.getByLabel('Name').fill(`${stem}-added`);
+		await first.locator('form').getByRole('button', { name: 'Save' }).click();
+		await expect(first).toHaveURL(/\/collections\/(?!new)[^/]+$/);
 		await first.context().close();
 
 		// The second guest, shown the same file, sees nothing of it.

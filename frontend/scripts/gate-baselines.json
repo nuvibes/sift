@@ -11,8 +11,8 @@
 	},
 	"client-coverage": {
 		"untouched": 0,
-		"lines": 86.99,
-		"uncovered_lines": 5854
+		"lines": 87.24,
+		"uncovered_lines": 5993
 	},
 	"state-matrix": {
 		"undrawn": 0
@@ -64,90 +64,6 @@
 		"written": 0
 	},
 	"vocabulary": {
-		"retired_words": {
-			"lib/design/icon-uses-more.ts": 3,
-			"lib/design/icon-uses.ts": 14,
-			"lib/settings-ui/tunnels-state.svelte.ts": 2,
-			"routes/+layout.svelte": 1
-		},
-		"insider_phrases": {
-			"lib/components/entity/MergeEntities.svelte": 1,
-			"lib/components/faces/FaceGroups.svelte": 1,
-			"lib/components/faces/PileDetail.svelte": 2,
-			"lib/components/FacesInThis.svelte": 1,
-			"lib/components/record/LinkToStashBox.svelte": 1,
-			"lib/design/fixtures.svelte.ts": 2,
-			"lib/design/icon-uses-more.ts": 11,
-			"lib/design/icon-uses.ts": 8,
-			"lib/entity/enrich.svelte.ts": 1,
-			"lib/library/FolderExplorer.svelte": 2
-		},
-		"contractions": {
-			"lib/design/icon-uses-more.ts": 9,
-			"lib/design/icon-uses.ts": 18,
-			"lib/library/AddFolder.svelte": 3,
-			"lib/library/FolderExplorer.svelte": 2,
-			"lib/library/ledger.ts": 1,
-			"lib/settings-ui/Sites.search.ts": 1
-		},
-		"phrasing": {},
-		"verbs": {
-			"lib/components/AssetView.svelte": 2,
-			"lib/components/common/ColorPicker.svelte": 1,
-			"lib/components/common/EntityRow.svelte": 2,
-			"lib/components/common/Pager.svelte": 3,
-			"lib/components/common/Tree.svelte": 2,
-			"lib/components/CompressDialog.svelte": 4,
-			"lib/components/downloads/CookiesSheet.svelte": 5,
-			"lib/components/edit/ClipPanel.svelte": 4,
-			"lib/components/EditDialog.svelte": 1,
-			"lib/components/entity/EntityHeader.svelte": 1,
-			"lib/components/entity/PickPicture.svelte": 3,
-			"lib/components/entity/verbs.ts": 1,
-			"lib/components/EntityBand.svelte": 2,
-			"lib/components/faces/PileDetail.svelte": 7,
-			"lib/components/organize/CopiesPanel.svelte": 1,
-			"lib/components/organize/IdentifiedForPerson.svelte": 7,
-			"lib/components/organize/ShootsPanel.svelte": 1,
-			"lib/components/player/PlayerState.svelte": 1,
-			"lib/components/player/Scrubber.svelte": 2,
-			"lib/components/player/StageProbe.svelte": 1,
-			"lib/components/player/StillView.svelte": 5,
-			"lib/components/record/LinkToStashBox.svelte": 2,
-			"lib/components/ShareDialog.svelte": 1,
-			"lib/components/shell/FacetPanel.svelte": 4,
-			"lib/components/shell/nav.ts": 1,
-			"lib/components/shell/SavedFilterButton.svelte": 1,
-			"lib/components/shell/StaleBuildBanner.svelte": 1,
-			"lib/components/shell/TopBar.svelte": 2,
-			"lib/components/shell/UpdateBanner.svelte": 1,
-			"lib/components/suggestions/FolderSuggestions.svelte": 1,
-			"lib/components/theater/CellChoice.svelte": 2,
-			"lib/components/theater/CellControls.svelte": 2,
-			"lib/components/theater/PresetPill.svelte": 1,
-			"lib/components/theater/StallBar.svelte": 3,
-			"lib/components/Tile.svelte": 1,
-			"lib/entity/enrichment.svelte.ts": 1,
-			"lib/grid/verbs.ts": 2,
-			"lib/library/FolderPicker.svelte": 1,
-			"lib/settings-ui/NetworkSharing.svelte": 2,
-			"routes/browse/+page.svelte": 5,
-			"routes/collections/[id]/+page.svelte": 2,
-			"routes/connect/+page.svelte": 2,
-			"routes/locked/+page.svelte": 2,
-			"routes/people/[id]/+page.svelte": 2,
-			"routes/photo-sets/[id]/+page.svelte": 1,
-			"routes/sites/[id]/+page.svelte": 2,
-			"routes/songs/[id]/+page.svelte": 1,
-			"routes/tags/[id]/+page.svelte": 1,
-			"routes/theater/+page.svelte": 1
-		},
-		"title_case": {
-			"lib/components/downloads/CookiesSheet.svelte": 1,
-			"lib/settings-ui/NameTemplateField.svelte": 4,
-			"lib/settings-ui/NetworkSharing.svelte": 4,
-			"lib/shell/shortcuts.ts": 17
-		},
 		"row_errors": {},
 		"row_warnings": {}
 	},

@@ -43,8 +43,10 @@ from sift.kernel.changes import AssetOpinion
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.content.user_state import UserStateStore
 from sift.kernel.covers import (
+    CoveredEvent,
     CoverPictures,
     forget_displaced,
+    history_covered,
     receive_cover,
     serve_cover,
     upload_kept_by_put,
@@ -55,7 +57,7 @@ from sift.kernel.paging import resume_at
 from sift.kernel.reach import BulkWriteDone, require_reachable
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.serving import face_version
-from sift.kernel.wire import FacetCounts, FacetValue, HistoryEvent, history_event
+from sift.kernel.wire import FacetCounts, FacetValue
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
 from sift.slices.auth import csrf_protect, current_viewer, require_admin, require_vault_pin
@@ -345,18 +347,16 @@ async def history_of_a_tag(
     workbench: Annotated[Workbench, Depends(wiring.workbench)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-) -> list[HistoryEvent]:
+) -> list[CoveredEvent]:
     """What happened to this tag, oldest first; a tag this viewer may not be shown is a 404."""
     if await access.visible_tag(viewer, tag_id) is None:
         raise _missing()
     # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    return [
-        history_event(event)
-        for event in await history_of_tag(
-            database, viewer, tag_id, limit=limit, final_queues=final, bench=workbench
-        )
-    ]
+    events = await history_of_tag(
+        database, viewer, tag_id, limit=limit, final_queues=final, bench=workbench
+    )
+    return await history_covered(access, viewer, events)
 
 
 @router.post("/tags", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)])

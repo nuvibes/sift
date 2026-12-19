@@ -27,6 +27,8 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 		job_id: null,
 		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
+		// Why a held download waits; null unless one is held.
+		waiting: null,
 		username: null,
 		asset_id: null,
 		created_at: 0,
@@ -114,7 +116,7 @@ describe('the facts', () => {
 		const covered = shown?.querySelector('.covered');
 		expect(covered?.textContent).toBe('0.2.44');
 		expect(shown?.querySelector('button')?.getAttribute('aria-label')).toBe(
-			'Show the whole of the address of the server Iceland was connected to'
+			'Show the whole of the address of the VPN server Iceland was connected to'
 		);
 		// No address recorded: the name alone, and no control or label pretending there is one.
 		render(item('failed', { via: 'Iceland', via_address: null }));
@@ -225,6 +227,25 @@ describe('the held card', () => {
 		expect(host.querySelector('.held')).toBeNull();
 		render(item('failed'), { sentence: 'The Site refused the request.', onresume: vi.fn() });
 		expect(host.querySelector('.held')).toBeNull();
+	});
+});
+
+describe('a download held for room', () => {
+	const said =
+		'The disk is nearly full, so Sift is moving finished files off it. This carries on after.';
+
+	it('says why first, on a row still to run', () => {
+		render(item('queued', { waiting: said }));
+		expect(words(host.querySelector('.waits .consequence'))).toBe(said);
+		render(item('running', { waiting: said }));
+		expect(words(host.querySelector('.waits'))).toBe(said);
+	});
+
+	it('says nothing once the row has ended, or where nothing waits', () => {
+		render(item('failed', { waiting: said, sentence: 'The disk is full.' }));
+		expect(host.querySelector('.waits')).toBeNull();
+		render(item('queued', { waiting: null }));
+		expect(host.querySelector('.waits')).toBeNull();
 	});
 });
 

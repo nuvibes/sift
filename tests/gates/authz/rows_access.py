@@ -87,6 +87,11 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN,
         query={"object_type": "person", "object_id": A_PERSON, "user": A_GUEST_USER},
     ),
+    # What one User can see, by kind and named: somebody else's access, so an admin's alone.
+    ("GET", "/api/sharing/granted"): Case(Policy.ADMIN, query={"user": A_GUEST_USER}),
+    ("GET", "/api/sharing/granted/things"): Case(
+        Policy.ADMIN, query={"user": A_GUEST_USER, "kind": "folder", "effect": "share"}
+    ),
     # Names what the CALLER has hidden, and answers nothing while their Hidden is shut.
     ("GET", "/api/sharing/hidden-by"): Case(Policy.AUTHENTICATED),
     ("PUT", "/api/sharing"): Case(Policy.ADMIN),

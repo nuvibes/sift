@@ -229,14 +229,14 @@ def _register_step_back() -> None:
         section="Performance",
         label="Use less system resources while you're working",
         disclosure=(
-            "Sift is then in eco mode, so this device stays quick. Sift checks every few seconds. "
+            "Sift is then in eco mode, so the computer running Sift stays quick. Sift checks every few seconds. "
             "After a minute with no keyboard, mouse or video playing in "
             "Sift, it goes back to its usual number of tasks. Reading the keyboard and mouse works "
             "only on Windows."
         ),
         help=(
-            "Give background tasks only a share of this device while you type, move the mouse or "
-            "watch in Sift."
+            "Give background tasks less of the computer running Sift while you type, move the mouse "
+            "or watch in Sift."
         ),
     )
     register_setting(
@@ -251,7 +251,8 @@ def _register_step_back() -> None:
             "to its usual number of tasks. This works only on Windows."
         ),
         help=(
-            "Give background tasks only a share of this device while other programs keep it busy."
+            "Give background tasks only a share of the computer running Sift while other programs "
+            "keep it busy."
         ),
     )
     register_setting(
@@ -268,7 +269,7 @@ def _register_step_back() -> None:
             "busy, as the two settings above choose. Every kind of task shares this amount. A task's own share, such as the one for "
             "recognizing faces, is a share of it."
         ),
-        help="Choose how much of this device background tasks use in eco mode.",
+        help="Choose how much of the computer running Sift background tasks use in eco mode.",
     )
 
 

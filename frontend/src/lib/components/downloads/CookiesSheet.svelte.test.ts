@@ -395,11 +395,11 @@ describe('the two asks', () => {
 		expect(mocks.del).not.toHaveBeenCalled();
 	});
 
-	it('repeats what the Site itself said when Check is pressed', async () => {
+	it('repeats what the Site itself said when Test is pressed', async () => {
 		mocks.post.mockResolvedValueOnce({ accepted: true, said: 'Sunhollow still accepts these.' });
 		await render();
 
-		await press('Check the Sunhollow cookies');
+		await press('Test the Sunhollow cookies');
 
 		expect(mocks.post).toHaveBeenCalledWith('/site-connections/c-1/check');
 		expect(words()).toContain('Sunhollow still accepts these.');
@@ -560,4 +560,10 @@ describe('the stack', () => {
 		await escape();
 		expect(props.open).toBe(false);
 	});
+});
+
+it('opens the steps below their press, off the paste box and the line under it', () => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const sheet = readFileSync(join(here, 'CookiesSheet.svelte'), 'utf8');
+	expect(sheet).toMatch(/<Popover label="Show how to get this" side="bottom" align="start">/);
 });

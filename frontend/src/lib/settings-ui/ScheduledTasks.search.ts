@@ -4,7 +4,7 @@ import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
 export const COPY = {
-	lede: 'When each task runs. A task can run as files are imported or on a schedule, wait for quiet hours, or run only when you press it.',
+	lede: 'Choose when each task runs, and see what Sift is doing.',
 	cannotLoad: "Couldn't load the tasks. Refresh the page to try again.",
 	quiet: {
 		heading: 'Quiet hours',
@@ -15,15 +15,14 @@ export const COPY = {
 		editShort: 'Edit',
 		openNow: (until: string) => `Quiet hours are on now, until ${until}.`,
 		allDay: 'Quiet hours are on all day, because they start and end at the same time.',
-		nextAt: (at: string) => `Quiet hours start at ${at}.`,
-		awakeNow: 'This device is being kept awake for quiet-hours tasks.'
+		awakeNow: 'The computer running Sift is being kept awake for quiet-hours tasks.'
 	},
 	stages: {
 		heading: 'Import tasks',
 		help: "The three things Sift does with each file as it's imported, in the order it does them."
 	},
 	others: {
-		name: 'Other tasks',
+		name: 'When other tasks run',
 		help: 'Work Sift does for the library as a whole, such as finding duplicates and creating backups.'
 	},
 	activity: {
@@ -62,7 +61,9 @@ export const COPY = {
 		mixed: 'Mixed',
 		off: (title: string) => `${title} is off.`,
 		turnOn: 'Turn it on under',
-		lastRan: (when: string) => `Last ran ${when}`,
+		lastRan: (when: string) => `Last finished ${when}`,
+		/* A run open now, on the In progress chip: from its first task until a little after its last. */
+		runningNow: 'Running now',
 		lastFailed: (when: string) => `Last run failed ${when}`,
 		lastCanceled: (when: string) => `Last run canceled ${when}`,
 		next: (when: string) => `Next ${when}`,
@@ -103,6 +104,13 @@ export const SEARCHABLE: Searchable[] = [
 		key: 'tasks.activity',
 		section: 'tasks',
 		keywords: 'activity task queue running waiting queued failed canceled done jobs progress'
+	},
+	{
+		/* Activity's list, folded: a search for it opens the fold (`JobsScreen`). */
+		name: 'Task Queue',
+		key: 'tasks.queue',
+		section: 'tasks',
+		keywords: 'task queue list failed canceled done retry try again clear jobs rows'
 	},
 	{
 		name: COPY.other.name,

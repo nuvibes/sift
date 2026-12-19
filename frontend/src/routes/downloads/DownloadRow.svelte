@@ -324,6 +324,11 @@
 	/* Reads after the file landed that its tunnel refused; the row stays done. */
 	const refused = $derived(settled ? (item.reads_refused ?? '') : '');
 
+	/* Why a row still to run is held, such as a disk too full; the server says it only then. */
+	const waiting = $derived(
+		item.status === 'queued' || item.status === 'running' ? (item.waiting ?? '') : ''
+	);
+
 	/* The way it went out, recorded as it went: a tunnel by name. */
 	const via = $derived.by(() => {
 		if (!item.via) return null;
@@ -658,6 +663,7 @@
 			{/if}
 		</span>
 		{#if refused}<span class="whose refused">{refused}</span>{/if}
+		{#if waiting}<span class="whose held-why">{waiting}</span>{/if}
 	</span>
 {/snippet}
 
@@ -984,7 +990,8 @@
 		color: var(--sift-warn);
 	}
 
-	.refused {
+	.refused,
+	.held-why {
 		font: var(--text-body-sm);
 	}
 </style>

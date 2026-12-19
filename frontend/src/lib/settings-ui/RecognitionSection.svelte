@@ -1,8 +1,11 @@
 <script lang="ts" module>
-	/** The words this block writes itself. The three switches carry their own. */
+	/** The words this block writes itself. Each row is named by its switch's own label. */
 	export const COPY = {
 		heading: 'Recognition',
-		help: 'Choose what Sift works out from your files by itself, each downloading its models once from its own page.',
+		help: 'See whether face recognition, Smart Search and watermark reading are on, each linked to its own page.',
+		on: 'On',
+		off: 'Off',
+		open: (pane: string) => `Open ${pane} settings`,
 		models: 'Download the models in',
 		device: 'Choose another device in',
 		failed: "These switches couldn't be loaded. Reload the page to try again."
@@ -10,18 +13,12 @@
 </script>
 
 <script lang="ts">
-	/* The three Recognition switches in one place: recognizing faces, describing files for Smart
-	 * Search, and reading watermarks, each with where it stands in the shaded box under it. */
+	/* Where the three Recognition features stand: recognizing faces, describing files for Smart
+	 * Search and reading watermarks, each with a link to its own pane, where its switch is. */
 	import { onMount } from 'svelte';
 	import { Problem, SettingLink } from '$lib/components/common';
-	import {
-		fetchSettings,
-		refusalOf,
-		saveSettings,
-		type SettingEntry
-	} from '$lib/settings-ui/settings';
+	import { fetchSettings, type SettingEntry } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		FACES_DEVICE_KEY,
 		FACES_ENABLED_KEY,
@@ -34,7 +31,6 @@
 		semanticStatus,
 		type SemanticStatus
 	} from '$lib/search/semantic.svelte';
-	import { availability } from '$lib/jobs/semantic-runs.svelte';
 	import {
 		WATERMARKS_DEVICE_KEY,
 		WATERMARKS_ENABLED_KEY,
@@ -42,7 +38,7 @@
 		type WatermarkStatus
 	} from '$lib/library/watermarks.svelte';
 	import SettingGroup from './SettingGroup.svelte';
-	import SettingRow from './SettingRow.svelte';
+	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import RecognitionNote from './RecognitionNote.svelte';
 	import { deviceWords } from './RecognitionPane.svelte';
 	import { labelFor } from './sections';
@@ -63,7 +59,7 @@
 		key: string;
 		/** Null while its route has not answered, so nothing is claimed before it has. */
 		status: string | null;
-		/** False where this device cannot run it at all: no switch, only the sentence saying so. */
+		/** False where this device cannot run it at all: no row, only the sentence saying so. */
 		offered: boolean;
 		ready: boolean;
 		caution: boolean;
@@ -76,9 +72,6 @@
 	let semantic = $state<SemanticStatus | null>(null);
 	let watermarks = $state<WatermarkStatus | null>(null);
 	let loadFailed = $state(false);
-
-	/* A read still in flight must not undo a press made while it was in flight. */
-	let generation = 0;
 
 	const on = (key: string): boolean => Boolean(entries.get(key)?.value);
 
@@ -147,12 +140,10 @@
 		void load();
 	});
 
-	/* And again when a setting moves somewhere else: the same switch pressed on its own section,
-	   in a second window, or by another admin. */
+	/* And again when a switch moves on its feature's pane, in a second window or by another admin. */
 	whenChanged(settingChanges, () => void load());
 
 	async function load() {
-		const mine = generation;
 		try {
 			const sections = await fetchSettings();
 			const all = sections.flatMap((section) => section.settings ?? []);
@@ -162,46 +153,28 @@
 				semanticStatus().catch(() => null),
 				watermarkStatus().catch(() => null)
 			]);
-			if (mine !== generation) return;
 			entries = new Map(all.map((entry) => [entry.key, entry]));
 			faces = face;
 			semantic = meaning;
 			watermarks = marks;
 		} catch {
-			if (mine === generation) loadFailed = true;
-		}
-	}
-
-	/* The feature's own answer again, after its switch moved: turning one on does not make it
-	   ready, so the line is re-read rather than guessed at. */
-	async function reread(key: string) {
-		if (key === FACES_ENABLED_KEY) faces = await faceSettings().catch(() => faces);
-		if (key === SEMANTIC_ENABLED_KEY) {
-			semantic = await semanticStatus().catch(() => semantic);
-			// The search box offers Smart Search only while it is on, so it hears immediately.
-			await availability.refresh();
-		}
-		if (key === WATERMARKS_ENABLED_KEY)
-			watermarks = await watermarkStatus().catch(() => watermarks);
-	}
-
-	async function save(key: string, value: boolean) {
-		generation += 1;
-		const entry = entries.get(key);
-		const previous = entry?.value;
-		if (entry) entries.set(key, { ...entry, value });
-		entries = new Map(entries);
-		try {
-			await saveSettings({ [key]: value });
-			await reread(key);
-		} catch (error) {
-			if (entry) entries.set(key, { ...entry, value: previous });
-			entries = new Map(entries);
-			// The server's own words when it sent any, so a refusal says why.
-			toasts.show(refusalOf(error), { tone: 'error' });
+			loadFailed = true;
 		}
 	}
 </script>
+
+<!-- The way to each switch, one literal link per feature, for the gate that follows every link. -->
+{#snippet openPane(key: string)}
+	{#if key === FACES_ENABLED_KEY}
+		<SettingLink section="faces" setting={key}>{COPY.open(labelFor('faces'))}</SettingLink>
+	{:else if key === SEMANTIC_ENABLED_KEY}
+		<SettingLink section="semantic" setting={key}>{COPY.open(labelFor('semantic'))}</SettingLink>
+	{:else}
+		<SettingLink section="watermarks" setting={key}>
+			{COPY.open(labelFor('watermarks'))}
+		</SettingLink>
+	{/if}
+{/snippet}
 
 <!-- The way to what is left to do, one literal link per feature, so the gate that follows every
      settings link to its row can read each of them. -->
@@ -232,11 +205,10 @@
 		{#each said as one (one.key)}
 			{@const entry = entries.get(one.key)}
 			{#if entry && one.offered}
-				<SettingRow
-					{entry}
-					value={on(one.key)}
-					onchange={(next: unknown) => void save(one.key, next === true)}
-				/>
+				<LabelledRow label={entry.label ?? entry.key} looseColumn>
+					{@render openPane(one.key)}
+					<span class="state">{on(one.key) ? COPY.on : COPY.off}</span>
+				</LabelledRow>
 			{/if}
 			{#if one.status !== null}
 				<RecognitionNote status={one.status} ready={one.ready} caution={one.caution}>
@@ -248,3 +220,10 @@
 		{/each}
 	</SettingGroup>
 {/if}
+
+<style>
+	.state {
+		color: var(--sift-ink-2);
+		font: var(--text-body);
+	}
+</style>

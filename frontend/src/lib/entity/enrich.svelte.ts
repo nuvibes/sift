@@ -28,7 +28,7 @@ export function madeBySaid(made: Maker): string {
 	if (made.kind === 'stash_box') return `Created by ${made.box_name ?? 'a stash-box'}`;
 	if (made.kind === 'you') return 'Created by you';
 	if (made.kind === 'another_user') return 'Created by another user';
-	if (made.kind !== 'sift') return 'Created by somebody';
+	if (made.kind !== 'sift') return 'Created by someone';
 	if (!made.via) return 'Created by Sift';
 	/* The pass's own row out of the one table that names passes: `facet-labels.ts`, which the
 	 * Enriched by column and the glyph beside these words both read. */

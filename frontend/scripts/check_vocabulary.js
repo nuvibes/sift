@@ -59,7 +59,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import { copyIn } from './lib/copy.js';
+import { copyIn, readRowsOf, submenuCalls } from './lib/copy.js';
 import {
 	BASELINES,
 	RATCHET_FELL,
@@ -73,6 +73,7 @@ import {
 	CHECKS,
 	HELD_AT_ZERO,
 	isBusyLabel,
+	isReportLabel,
 	labelShaped,
 	loadVocabulary,
 	notSentenceCase,
@@ -113,16 +114,15 @@ const GATE = 'vocabulary';
  */
 const ALL_CHECKS = [
 	...CHECKS.filter((check) => check !== 'wrong_words'),
-	'verbs',
-	'title_case',
 	'row_errors',
 	'row_warnings'
 ];
 /**
- * Every check held at ZERO: the word lists `lib/vocabulary.js` holds there, and `raw_count`, which
- * starts held rather than recorded: a ratchet would let `--record` write a regression down.
+ * Every check held at ZERO: the word lists `lib/vocabulary.js` holds there, `raw_count`, which
+ * starts held rather than recorded: a ratchet would let `--record` write a regression down, and
+ * `title_case` and `verbs`, ratchets until they reached zero.
  */
-const HELD = [...HELD_AT_ZERO, 'raw_count', 'wrong_words'];
+const HELD = [...HELD_AT_ZERO, 'raw_count', 'wrong_words', 'title_case', 'verbs'];
 /** Every check read off each string: the recorded ones, and the ones held at zero. */
 const COUNTED = [...CHECKS, ...HELD_AT_ZERO];
 /** Every check a count is kept for, for the totals line and `--survey`. */
@@ -136,11 +136,13 @@ const REPORTED = [...ALL_CHECKS, ...HELD];
 const GALLERY = 'routes/design/';
 
 /**
- * Not counted: a test, a generated declaration, or the gallery.
+ * Not counted: a test, a generated declaration, the gallery, or a component only a test mounts
+ * (`StageHarness.svelte`, `StageProbe.svelte`), which the application never draws.
  *
  * @param {string} where
  */
-const skipped = (where) => /\.test\.|\.d\.ts$/.test(where) || where.startsWith(GALLERY);
+const skipped = (where) =>
+	/\.test\.|\.d\.ts$|(?:Harness|Probe)\.svelte$/.test(where) || where.startsWith(GALLERY);
 
 /**
  * Files whose every value is a name, so sentence case is not a question they can be asked: the
@@ -149,6 +151,19 @@ const skipped = (where) => /\.test\.|\.d\.ts$/.test(where) || where.startsWith(G
  * @param {string} where
  */
 const allNames = (where) => where === 'lib/people/countries.ts';
+
+/**
+ * Text that is not words to put in sentence case, because each capital is somebody else's: a key
+ * combination names each key as it is printed ("Ctrl + Shift + Z", "M + Up"), a command is typed
+ * as the program spells it (`Remove-NetFirewallRule -DisplayName`), and another program's own line
+ * shown as a hint keeps its spelling ("# Netscape HTTP Cookie File").
+ *
+ * @param {string} text
+ */
+export const notCased = (text) =>
+	/^\S+(?: \+ \S+(?: arrow)?)+$/.test(text.trim()) ||
+	/^[A-Z][a-z]+-[A-Z][A-Za-z]+(?:\s|$)/.test(text.trim()) ||
+	/^# /.test(text.trim());
 
 /**
  * `{ copy, counts, unreadable }` for the whole tree: counts[check][file] = occurrences.
@@ -170,7 +185,17 @@ export async function readTree() {
 	const unreadable = [];
 	let strings = 0;
 	let files = 0;
-	for (const path of await everyFile(SOURCE, ['.svelte', '.ts'])) {
+	const paths = await everyFile(SOURCE, ['.svelte', '.ts']);
+	// A submenu's rows built by a function in one file and hung under a row in another: the rows are
+	// the objects of the parent's verb when the parent starts with one (`submenuCalls`).
+	const builders = new Set();
+	for (const path of paths) {
+		for (const call of submenuCalls(await readFile(path, 'utf8'))) {
+			if (startsWithAVerb(call.parent, fromSource(path))) builders.add(call.name);
+		}
+	}
+	readRowsOf(builders);
+	for (const path of paths) {
 		const file = fromSource(path);
 		if (skipped(file)) continue;
 		const source = await readFile(path, 'utf8');
@@ -217,10 +242,12 @@ export async function readTree() {
 			}
 			// A label that opens with a substitution (`${n} more`) starts with data, not a verb.
 			// A busy state ("Saving\u2026") is the control mid-press, not what it does: `isBusyLabel`.
+			// A report ("Copied", "Nothing to compress") is the control on itself: `isReportLabel`.
 			if (
 				one.control &&
 				!/^\s/.test(one.text) &&
 				!isBusyLabel(one.text) &&
+				!isReportLabel(one.text) &&
 				!startsWithAVerb(one.text, file)
 			) {
 				counts.verbs[file] = (counts.verbs[file] ?? 0) + 1;
@@ -249,7 +276,10 @@ export async function readTree() {
 					text: one.text
 				});
 			}
-			const shouted = allNames(file) || !labelShaped(one.text) ? [] : notSentenceCase(one.text);
+			const shouted =
+				allNames(file) || notCased(one.text) || !labelShaped(one.text)
+					? []
+					: notSentenceCase(one.text);
 			if (shouted.length > 0) {
 				counts.title_case[file] = (counts.title_case[file] ?? 0) + 1;
 				where.push({

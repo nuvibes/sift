@@ -48,7 +48,7 @@
 		<span class="label" id={labelledBy}>{listName}</span>
 		{#if picker.scope === 'granted'}
 			<Button tone="quiet" size="small" onclick={() => void picker.look('machine')}>
-				Browse this device
+				Browse the computer running Sift
 			</Button>
 		{:else}
 			<Button tone="quiet" size="small" onclick={() => void picker.look('granted')}>

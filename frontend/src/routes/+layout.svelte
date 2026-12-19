@@ -494,7 +494,7 @@
 {:else if unreachable}
 	<main class="broken">
 		<h1>Sift isn't answering</h1>
-		<p>The server didn't respond. It may still be starting up.</p>
+		<p>The computer running Sift didn't respond. Sift may still be starting up.</p>
 		<Button onclick={() => location.reload()}>Try again</Button>
 	</main>
 {:else if ready && onAuthScreen}

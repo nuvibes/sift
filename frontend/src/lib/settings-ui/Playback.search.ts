@@ -6,6 +6,9 @@ export const COPY = {
 	cannotLoad: "These settings couldn't be loaded. Reload the page to try again.",
 	/* Theater's group. What a wall STARTS as; every cell can be changed on the wall itself. */
 	theater: 'Theater',
+	/** The first two groups: where a video is picked up again, and the copies made to play one. */
+	leftOff: 'Where you left off',
+	converted: 'Converted videos',
 	popout: 'Popout',
 	/* The drawer's Screenshot press. Both rows' words are the registry's; this is the group's. */
 	screenshots: 'Screenshots',
@@ -48,6 +51,16 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'remote phone control cast pair tab browser laptop'
 	},
 	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
+	{
+		name: COPY.leftOff,
+		section: 'playback',
+		keywords: 'resume continue where you left off playthrough photos pictures'
+	},
+	{
+		name: COPY.converted,
+		section: 'playback',
+		keywords: 'converted transcode videos largest size space disk cache copies'
+	},
 	{
 		name: COPY.popout,
 		section: 'playback',

@@ -154,8 +154,8 @@
 				{#if picker.selected && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
-							? 'This folder was handed to Sift as read-only. Sift can read everything in it and will not be able to delete or move anything there.'
-							: 'Sift is not allowed to write in this folder, so it can read everything in it but cannot delete or move anything there.'}
+							? "This folder was handed to Sift as read-only. Sift can read everything in it and won't be able to delete or move anything there."
+							: "Sift isn't allowed to write in this folder, so it can read everything in it but can't delete or move anything there."}
 					</p>
 				{/if}
 			</div>

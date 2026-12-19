@@ -85,6 +85,8 @@
 		filterAt?: 'top' | 'bottom';
 		/** A quiet note at the end of a row about that choice. */
 		hint?: Snippet<[PickChoice]>;
+		/** The picks are over: the menu closed after at least one of them landed. */
+		onfinished?: () => void;
 	}
 
 	let {
@@ -100,7 +102,8 @@
 		already,
 		oncreate,
 		filterAt = 'top',
-		hint
+		hint,
+		onfinished
 	}: Props = $props();
 
 	let typed = $state('');
@@ -267,14 +270,41 @@
 		const mine = opening;
 		const reply = off ? onunpick?.(choice) : onpick(choice);
 		/* `void` is landed; a throw is refused. */
-		void Promise.resolve(reply).then(
-			(landed) => {
+		const landing = Promise.resolve(reply).then(
+			(landed): PickLanded => {
 				const said = typeof landed === 'string' ? landed : 'landed';
 				if (said !== 'refused') noteUse(kind, { id: choice.id, name: choice.name });
 				settle(choice.id, said, { turn, mine, before, wasPicked });
+				return said;
 			},
-			() => settle(choice.id, 'refused', { turn, mine, before, wasPicked })
+			(): PickLanded => {
+				settle(choice.id, 'refused', { turn, mine, before, wasPicked });
+				return 'refused';
+			}
 		);
+		heldUntilClosed(landing);
+	}
+
+	/* This menu's picks not yet reported to `onfinished`, and whether its close is awaited. */
+	let landings: Promise<PickLanded>[] = [];
+	let awaitingClose = false;
+
+	/** Held until the whole menu closes, then `onfinished` once if anything landed. */
+	function heldUntilClosed(landing: Promise<PickLanded>): void {
+		if (!onfinished) return;
+		landings.push(landing);
+		if (awaitingClose) return;
+		awaitingClose = true;
+		const finish = () => {
+			const these = landings;
+			landings = [];
+			awaitingClose = false;
+			void Promise.all(these).then((said) => {
+				if (said.some((one) => one !== 'refused')) onfinished?.();
+			});
+		};
+		if (menu.whenClosed) menu.whenClosed(finish);
+		else finish();
 	}
 
 	/** Put a row's mark where the answer says: kept, put back, or asked again when partly. */

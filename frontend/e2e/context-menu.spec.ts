@@ -119,7 +119,7 @@ test('tagging is one of the places a file goes, not a row in front of them', asy
 	await page.locator('.tile').first().click({ button: 'right' });
 	const words = (await menu(page).getByRole('menuitem').allInnerTexts()).map((line) => line.trim());
 
-	// Add to is a row (after Similar to this); Tag never stands beside it.
+	// Add to is a row (after Show similar); Tag never stands beside it.
 	expect(words.some((word) => word.includes('Add to'))).toBe(true);
 	expect(words.some((word) => word === 'Tag')).toBe(false);
 });

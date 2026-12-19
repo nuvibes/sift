@@ -129,7 +129,9 @@ describe('in a browser', () => {
 
 		const head = document.querySelector('.list-head');
 		expect(head?.querySelector('#picker-label')?.textContent).toBe('Folders Sift already has');
-		expect(head?.querySelector('button')?.textContent?.trim()).toBe('Browse this device');
+		expect(head?.querySelector('button')?.textContent?.trim()).toBe(
+			'Browse the computer running Sift'
+		);
 	});
 
 	it('warns about the list only once Add is pressed on it, and adds nothing', async () => {

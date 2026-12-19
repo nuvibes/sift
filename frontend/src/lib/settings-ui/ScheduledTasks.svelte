@@ -12,7 +12,7 @@
 	import { SettingsPanel } from './panel.svelte';
 	import { COPY } from './ScheduledTasks.search';
 	import Fold from '$lib/components/common/Fold.svelte';
-	import { explainAbsentRows, hiddenWhile } from '$lib/settings-ui/settings-anchor.svelte';
+	import { explainAbsentRows, hiddenByTaskWhen } from '$lib/settings-ui/settings-anchor.svelte';
 
 	interface Props {
 		/** The queue, Activity, drawn under Other tasks. Tasks and Activity hands it in. */
@@ -70,26 +70,25 @@
 	/* A task's setting its When leaves out (`drawn_keys`) is still searched for and pasted: the
 	   task's When is rung in its place, and the sentence names the answer that hides it. */
 	$effect(() =>
-		explainAbsentRows((key) => {
-			if (panel.loading) return null;
-			const task = taskList.tasks.find(
-				(one) => one.setting_keys.includes(key) && !one.drawn_keys.includes(key)
-			);
-			const label = panel.entry(key)?.label;
-			if (!task || !label) return null;
-			const chosen = task.whens.find((one) => one.value === task.when);
-			const answer = chosen ? taskList.whenLabel(chosen.value, chosen.label) : task.cadence;
-			return { because: hiddenWhile(label, task.title, answer), near: task.when_key };
-		})
+		explainAbsentRows((key) =>
+			panel.loading
+				? null
+				: hiddenByTaskWhen(
+						key,
+						taskList.tasks,
+						(one) => panel.entry(one)?.label,
+						(value, label) => taskList.whenLabel(value, label)
+					)
+		)
 	);
 
-	/* Where quiet hours stand this moment, in one sentence. */
+	/* Where quiet hours stand this moment, in one sentence; while they are not on, the range in
+	   the row already says when they start, so nothing is said twice. */
 	const quietNow = $derived.by(() => {
 		const quiet = taskList.view?.quiet_hours;
-		if (!quiet) return null;
-		if (quiet.open && quiet.closes_at === null) return COPY.quiet.allDay;
-		if (quiet.open) return COPY.quiet.openNow(quietTime(quiet.ends));
-		return COPY.quiet.nextAt(quietTime(quiet.starts));
+		if (!quiet?.open) return null;
+		if (quiet.closes_at === null) return COPY.quiet.allDay;
+		return COPY.quiet.openNow(quietTime(quiet.ends));
 	});
 
 	onMount(() => {
@@ -99,12 +98,10 @@
 </script>
 
 {#snippet quietState()}
-	{#if quietNow}
-		<span>
-			{quietNow}
-			{#if taskList.view?.awake_now}{COPY.quiet.awakeNow}{/if}
-		</span>
-	{/if}
+	<span>
+		{quietNow ?? ''}
+		{#if taskList.view?.awake_now}{COPY.quiet.awakeNow}{/if}
+	</span>
 {/snippet}
 
 <!-- The quiet-hours row's page: the two times and whether the device is kept awake for them. -->
@@ -157,7 +154,7 @@
 			label={COPY.quiet.heading}
 			help={COPY.quiet.help}
 			disclosure={COPY.quiet.more}
-			foot={quietNow ? quietState : undefined}
+			foot={quietNow || taskList.view?.awake_now ? quietState : undefined}
 		>
 			<div class="quiet-hours">
 				<span class="range">{range}</span>

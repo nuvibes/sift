@@ -23,7 +23,7 @@ const FIRST_ICON_USES = {
 	find_in_page: {
 		what: 'Read what is in it',
 		where:
-			'The Read it button under Migrate from Stash. Sift reads a copy of the database and lists what it holds. Nothing is imported until you press Import.'
+			'The Read it button under Migrate from Stash. Sift copies the database and lists what it holds. Nothing is imported until you press Import.'
 	},
 	screenshot_region: {
 		what: 'Screenshot',
@@ -50,14 +50,14 @@ const FIRST_ICON_USES = {
 			"At the foot of a face on one person's wall under Organize > Faces, on the faces in the tab that needs your input."
 	},
 	person_alert: {
-		what: 'A name already on a file, and the face in it does not agree.',
+		what: "A name already on a file, and the face in it doesn't agree.",
 		where:
 			'The Disagreements tab under Organize > Faces, and its card on the board. The plain figure beside it means a person; this one means a question about one.'
 	},
 	view_column: {
 		what: 'Names flowed down a column and then across, rather than one per line.',
 		where:
-			"Browse's folder view, as the middle of the three view buttons on the toolbar — between the plain list and the pictures. It is the one that fills the width of a wide window."
+			"Browse's folder view, as the middle of the three view buttons on the toolbar — between the plain list and the pictures. It's the one that fills the width of a wide window."
 	},
 	assignment_add: {
 		what: 'Put what is on the clipboard into the library, without opening anything first.',
@@ -66,7 +66,7 @@ const FIRST_ICON_USES = {
 	},
 	gpp_maybe: {
 		what: 'Quarantined: held at the door with something about it unresolved.',
-		where: "A download's badge on the queue, and the same state on the Jobs list."
+		where: "A download's badge on the queue, and the same state on the Activity list."
 	},
 	hard_disk: {
 		what: 'A disk: where a folder sits, and how much room a file takes on one',
@@ -75,18 +75,18 @@ const FIRST_ICON_USES = {
 	},
 	apps: {
 		what: 'All of them, with nothing filtered out.',
-		where: "The Jobs screen's All tally, beside the tallies for each single state."
+		where: "The Activity screen's All tally, beside the tallies for each single state."
 	},
 	playlist_add_check: {
 		what: 'Queued: waiting its turn, with nothing wrong.',
-		where: "A job's badge on the Jobs list, and a download's badge on the queue."
+		where: "A task's badge on the Activity list, and a download's badge on the queue."
 	},
 	check_circle: {
-		what: 'Done: the work finished and there is nothing to do about it.',
-		where: "A job's badge on the Jobs list, and a download's badge on the queue."
+		what: "Done: the work finished and there's nothing to do about it.",
+		where: "A task's badge on the Activity list, and a download's badge on the queue."
 	},
 	do_not_disturb_on: {
-		what: 'Blocked: stopped, waiting for a person rather than for the machine.',
+		what: 'Blocked: stopped, waiting for a person rather than for Sift.',
 		where:
 			"A job's badge on the Jobs list, wherever a job cannot go on by itself; Don't swap in a menu; and in swap mode, the mark on a card or a tile that will not go."
 	},
@@ -97,12 +97,12 @@ const FIRST_ICON_USES = {
 	cookie: {
 		what: 'The cookies a Site was given, so Sift may download from it as you.',
 		where:
-			'The Add cookies button on a blocked download, the Cookies door on the Downloads page, and the Sites section of Settings. Beside the waiting glyph on the same row, which says a Site is asking and this says what it is asking for.'
+			"The Add cookies button on a blocked download, the Cookies door on the Downloads page, and the Sites section of Settings. Beside the waiting glyph on the same row, which shows a Site is asking and this shows what it's asking for."
 	},
 	cancel: {
-		what: 'Failed: the work was attempted and did not work — or, outlined, taking something out.',
+		what: "Failed: the work was attempted and didn't work — or, outlined, taking something out.",
 		where:
-			"A job's badge on the Jobs list, a download's badge on the queue, and (outlined) the Remove from Sift card on the delete sheet."
+			"A task's badge on the Activity list, a download's badge on the queue, and (outlined) the Remove from Sift card on the delete sheet."
 	},
 	water_drop: {
 		what: 'The O counter — how many times you have pressed it on this file.',
@@ -110,7 +110,7 @@ const FIRST_ICON_USES = {
 			"The file's action row, beside the heart and the stars. Also the O count column in the filter panel, and the mark on a tile beside the watched count."
 	},
 	toll: {
-		what: 'Already in the library: two of the same thing, so this one was not added again.',
+		what: "Already in the library: two of the same thing, so this one wasn't added again.",
 		where: "A download's badge on the queue, on a link that turned out to be a repeat."
 	},
 	photo_library: {
@@ -152,7 +152,7 @@ const FIRST_ICON_USES = {
 	readiness_score: {
 		what: 'Performance',
 		where:
-			'The Settings section for how hard the computer running Sift is working and how well it is keeping up.'
+			"The Settings section for how hard the computer running Sift is working and how well it's keeping up."
 	},
 	mop: {
 		what: 'Maintenance',
@@ -169,11 +169,11 @@ const FIRST_ICON_USES = {
 	},
 	videocam: {
 		what: 'This cell plays one clip',
-		where: "On a theater cell's drawer, for the source that is a single file."
+		where: "On a theater cell's drawer, for the source that's a single file."
 	},
 	video_camera_back_add: {
 		what: 'This cell plays a set',
-		where: "On a theater cell's drawer, for the source that is a search or a collection."
+		where: "On a theater cell's drawer, for the source that's a search or a collection."
 	},
 	timer: {
 		what: 'How long before it moves on',
@@ -220,7 +220,7 @@ const FIRST_ICON_USES = {
 	auto_fix_high: {
 		what: 'Auto-enriching from a stash-box',
 		where:
-			'The Auto-enrich verb on the People, Sites and Tags walls and on a library folder. Also the pile waiting to be enriched under Organize, and the Stash-boxes button that does the whole library. A wand: it fills things in without asking.'
+			'The Auto-enrich verb on the People, Sites and Tags walls and on a library folder. Also the group waiting to be enriched under Organize, and the Stash-boxes button that does the whole library. A wand: it fills things in without asking.'
 	},
 	backlight_low: {
 		what: 'Enrich: ask a stash-box about this one thing, and choose',
@@ -250,7 +250,7 @@ const FIRST_ICON_USES = {
 	quick_reference: {
 		what: 'Enriched by Sift, from file metadata',
 		where:
-			"The mark on the Enriched by facet's metadata row, and on the History line of a file this pass filed. Sift read two fields inside a few of one username's files, Artist and ImageDescription. That told it which username the ID in the file's name belongs to. It says where the copy came from, never who is in it."
+			"The mark on the Enriched by facet's metadata row, and on the History line of a file this task filed. Sift read two fields inside a few of one username's files, Artist and ImageDescription. That told it which username the ID in the file's name belongs to. It says where the copy came from, never who is in it."
 	},
 	position_bottom_right: {
 		what: 'Enriched by Sift, from a watermark on the picture',
@@ -260,31 +260,31 @@ const FIRST_ICON_USES = {
 	document_scanner: {
 		what: "Enriched by Sift, from the file's own name",
 		where:
-			"The mark on the Enriched by facet's filename row, and on the Enriched from filenames card. Sift read the Site's own signature in the filename and filed the file under that username. It's a page under a reader, not a pen, because this pass renames nothing. The name was read, not written."
+			"The mark on the Enriched by facet's filename row, and on the Enriched from filenames card. Sift read the Site's own signature in the filename and filed the file under that username. It's a page under a reader, not a pen, because this task renames nothing. The name was read, not written."
 	},
 	error_med: {
 		what: 'Generate: make the pictures and fingerprints that are missing',
-		where: "Generate now under a file's Run task, with Generate all and every pass under it."
+		where: "Generate now under a file's Run task, with Generate all and every part under it."
 	},
 	split_scene: {
 		what: 'Scan: read the folders for new files',
 		where:
-			"A library folder's Scan now, and Scan now under a file's Run task with Scan all and its pass. The refresh spinner on the rail and the re-grouping of faces are a different act — look again — and wear the arrows."
+			"A library folder's Scan now, and Scan now under a file's Run task with Scan all and its part. The refresh spinner on the rail and the re-grouping of faces are a different act — look again — and wear the arrows."
 	},
 	expand_circle_up: {
-		what: 'There is more down here',
+		what: "There's more down here",
 		where:
 			'The sliver at the foot of a wall in Theater, while its bar is down — pointing at it brings the bar up.'
 	},
 	bolt_boost: {
 		what: 'Turbo mode',
 		where:
-			"The sidebar's bolt, above the rule, in yellow. Background work is in turbo mode, using all of this device although it's in use, because you pressed for it. On a phone, the same row heads More."
+			"The sidebar's bolt, above the rule, in yellow. Background work is in turbo mode, using all of the computer running Sift although it's in use, because you pressed for it. On a phone, the same row heads More."
 	},
 	energy_savings_leaf: {
-		what: 'Using less of this device',
+		what: 'Using less of the computer running Sift',
 		where:
-			"The sidebar's leaf, above the rule, in green: background work using a share of this device, a quarter unless you chose otherwise, because it's in use. Pressed, it becomes the bolt; on a phone, the same row heads More."
+			"The sidebar's leaf, above the rule, in green: background work using a share of the computer running Sift, a quarter unless you chose otherwise, because it's in use. Pressed, it becomes the bolt; on a phone, the same row heads More."
 	},
 	block: {
 		what: 'Turn off',
@@ -293,7 +293,7 @@ const FIRST_ICON_USES = {
 	group_off: {
 		what: 'Restricted',
 		where:
-			'The state, wherever it is shown rather than set, drawn as the group glyph with a line through it.'
+			"The state, wherever it's shown rather than set, drawn as the group glyph with a line through it."
 	},
 	cached: {
 		what: 'Look again',
@@ -301,11 +301,12 @@ const FIRST_ICON_USES = {
 	},
 	call_split: {
 		what: 'Split this apart',
-		where: 'Taking faces out of a group, and separating a suggestion from the pile it was found in.'
+		where:
+			'Taking faces out of a group, and separating a suggestion from the group it was found in.'
 	},
 	groups: {
-		what: 'A whole pile of faces, as what a verb is aimed at',
-		where: 'The "All N in this group" half of the split rows on a pile\'s own screen.'
+		what: 'A whole group of faces, as what a verb is aimed at',
+		where: 'The "All N in this group" half of the split rows on a group\'s own screen.'
 	},
 	check: {
 		what: 'Yes, done, chosen',
@@ -317,13 +318,13 @@ const FIRST_ICON_USES = {
 			'The right-click menu of the Downloads row on the rail, as Mark downloads as seen. Two ticks rather than one, because it acknowledges every finished or failed download the dot is lighting.'
 	},
 	check_box: {
-		what: 'A setting in a menu that is switched ON.',
+		what: "A setting in a menu that's switched ON.",
 		where:
-			"A menu row that is a preference rather than an act, such as Compact rows in the Jobs screen's Options. It isn't the tick beside it. A tick that comes and goes shifts the words next to it, and a box that fills or empties doesn't."
+			"A menu row that's a preference rather than an act, such as Compact rows in the Activity screen's Options. It isn't the tick beside it. A tick that comes and goes shifts the words next to it, and a box that fills or empties doesn't."
 	},
 	check_box_outline_blank: {
 		what: 'The same setting, switched off.',
-		where: 'Beside its filled twin above, on the menu rows that are preferences.'
+		where: 'Beside its filled counterpart above, on the menu rows that are preferences.'
 	},
 	chevron_left: {
 		what: 'Previous',
@@ -369,7 +370,7 @@ const FIRST_ICON_USES = {
 	aspect_ratio: {
 		what: 'The shape of the box, rather than of what is in it',
 		where:
-			"A Theater cell's menu, where it opens the list of shapes one cell can be held to. One of them is Dynamic, the shape of whatever it is playing."
+			"A Theater cell's menu, where it opens the list of shapes one cell can be held to. One of them is Dynamic, the shape of whatever it's playing."
 	},
 	crop: {
 		what: 'Crop the picture',
@@ -388,7 +389,7 @@ const FIRST_ICON_USES = {
 	rotate_right: { what: 'Turn it right', where: "The editor's picture panel." },
 	flip: { what: 'Mirror it', where: "The editor's picture panel." },
 	delete: {
-		what: 'Delete for good',
+		what: 'Delete permanently',
 		where:
 			'The destructive verb, on a file, a person, a collection and a saved search. Always last in a menu.'
 	},
@@ -408,7 +409,7 @@ const FIRST_ICON_USES = {
 	edit_square: {
 		what: 'Give this a different name',
 		where:
-			'Every Rename row in Sift: a file, a folder, a person, a user, a saved search, a wall. It is the one glyph that means a NAME is changing and nothing else about the thing is.'
+			"Every Rename row in Sift: a file, a folder, a person, a user, a saved search, a wall. It's the one glyph that means a NAME is changing and nothing else about the thing is."
 	},
 	gif_box: {
 		what: 'Create a GIF from this clip',
@@ -430,7 +431,7 @@ const FIRST_ICON_USES = {
 	},
 	error: {
 		what: 'Something failed',
-		where: 'A toast that reports a failure, a file that would not probe, a download that gave up.'
+		where: "A toast that reports a failure, a file that wouldn't probe, a download that gave up."
 	},
 	expand_less: {
 		what: 'Fold this up',
@@ -487,7 +488,7 @@ const FIRST_ICON_USES = {
 		where: 'Its card on the Organize board, and the screen behind it.'
 	},
 	rule_folder: {
-		what: 'Skipped Files: files in your own folders that Sift read and would not take.',
+		what: "Skipped Files: files in your own folders that Sift read and couldn't import.",
 		where: 'Its card on the Organize board, and the screen behind it.'
 	},
 	fullscreen: {
@@ -505,7 +506,7 @@ const FIRST_ICON_USES = {
 	slideshow: {
 		what: 'What a cell plays',
 		where:
-			'The theater bar, on the panel choosing which files each cell draws from. Not the funnel beside it: that one filters a wall of FILES by the query language, and it is dimmed on the theater screen.'
+			"The theater bar, on the panel choosing which files each cell draws from. Not the funnel beside it: that one filters a wall of FILES by the query language, and it's dimmed on the theater screen."
 	},
 	save: {
 		what: 'A copy kept on your device',

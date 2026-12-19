@@ -13,7 +13,14 @@ from typing import TYPE_CHECKING, NamedTuple
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now, telling
-from sift.kernel.content import ROOT_REL_PATH, FolderRow, LibraryStore, Root, RootKind
+from sift.kernel.content import (
+    ROOT_REL_PATH,
+    FolderRow,
+    LibraryError,
+    LibraryStore,
+    Root,
+    RootKind,
+)
 from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Database, IntegrityError, Params, in_clause
 from sift.kernel.filenames import InvalidFilename, check_folder_name
@@ -32,6 +39,7 @@ from sift.kernel.library_write import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import confine
 from sift.kernel.wiring import Part
+from sift.slices.library_roots.walking import FolderMoving
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.relocating import Relocations
@@ -86,6 +94,10 @@ ON CONFLICT(root_id, rel_path) DO UPDATE SET
 _REJECTION_AT = """
 SELECT size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ? AND rel_path = ?
 """
+
+FOLDER_STILL_MOVING = (
+    "A folder here is still changing location. Remove this library folder once it has finished."
+)
 
 # The refusal is about the bytes at the path, so it goes when they do. A file removed from Sift is
 # remembered by what it is until somebody brings it back: its row stays, marked as not on disk.
@@ -197,6 +209,20 @@ UPDATE scan_archives
    AND (rel_path = :old OR substr(rel_path, 1, :prefix_length) = :prefix)
 """
 
+# An archive moved to another library folder: the pictures removed from Sift inside it stay out,
+# and a pass finding it as it was still opens nothing. Run again after a stop, it finds nothing.
+_CARRY_REJECTIONS = """
+UPDATE OR REPLACE scan_rejections
+   SET root_id = :to_root, rel_path = :to || substr(rel_path, :cut)
+ WHERE root_id = :root AND substr(rel_path, 1, :prefix_length) = :prefix
+"""
+
+_CARRY_ARCHIVE = """
+UPDATE OR REPLACE scan_archives
+   SET root_id = :to_root, rel_path = :to
+ WHERE root_id = :root AND rel_path = :old
+"""
+
 
 class TakenWhole(NamedTuple):
     """An archive as it was when every picture in it was last taken in (`scan_archives`)."""
@@ -241,6 +267,13 @@ class LibraryService:
 
         await relocation_owed.settle(self._db, self._library, [root_id])
 
+    async def ready_to_read(self, root_id: str) -> None:
+        """Before a scan or catch-up: what a Change location owes paid, and held while a folder of
+        it changes location, so no scan reads a folder half moved."""
+        await self.pay_what_a_move_owes(root_id)
+        if await self._library.folder_moving(root_id):
+            raise FolderMoving()
+
     async def stop_checks(self) -> None:
         """Sift is stopping: end every check of a new place still listing it."""
         if self._relocations is not None:
@@ -282,6 +315,8 @@ class LibraryService:
         root = await self._library.get_root(root_id)
         if root is None:
             return False
+        if await self._library.folder_moving(root_id):
+            raise LibraryError(FOLDER_STILL_MOVING)
 
         for folder_id in await self._library.folder_ids_in_root(root_id):
             await self._access.forget_object(ObjectType.FOLDER, folder_id)
@@ -552,6 +587,25 @@ class LibraryService:
         # (`scan_archives_removed_moved`), and moving with it changes nothing.
         async with self._db.write() as connection:
             await connection.execute(_MOVE_ARCHIVES, said)
+
+    async def archive_moved(
+        self, from_root_id: str, from_rel_path: str, to_root_id: str, to_rel_path: str
+    ) -> None:
+        """An archive Sift moved, perhaps to another library folder: what a scan remembers of it
+        follows it, the refusals inside it first, since moving one forgets the archive's memory."""
+        prefix = from_rel_path + "/"
+        said = {
+            "root": from_root_id,
+            "old": from_rel_path,
+            "prefix": prefix,
+            "prefix_length": len(prefix),
+            "cut": len(from_rel_path) + 1,
+            "to_root": to_root_id,
+            "to": to_rel_path,
+        }
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await connection.execute(_CARRY_REJECTIONS, said)
+            await connection.execute(_CARRY_ARCHIVE, said)
 
     async def archives_taken_whole(self, root_id: str) -> dict[str, TakenWhole]:
         """Every archive under a root whose last take-in was whole, by path; read once per pass."""

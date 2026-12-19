@@ -252,6 +252,53 @@ async def lacking_on_page(
     return found
 
 
+async def unfinished_among(
+    registry: ProductRegistry,
+    content: ContentStore,
+    asset_ids: Sequence[str],
+    *,
+    wanted: Callable[[str, str], Awaitable[bool]],
+) -> set[str]:
+    """Which of these files still lack something the library makes for arriving files: a product
+    switched on and ready, that the import policy wants for the file (`wanted(job_type, asset_id)`)
+    and has not given up on. The rest are finished, as far as making things goes."""
+    keys = [
+        product.key
+        for product in registry
+        if await product.switched_on() and await product.lack() is not None
+    ]
+    lacking = await lacking_on_page(registry, keys, asset_ids, content)
+    unfinished: set[str] = set()
+    for asset_id, missing in lacking.by_file.items():
+        for key in missing:
+            governed = registry.get(key).governed_by  # type: ignore[union-attr]
+            if governed is None or await wanted(governed, asset_id):
+                unfinished.add(asset_id)
+                break
+    return unfinished
+
+
+class Wanted(Protocol):
+    """The import policy, as finishing needs it: whether this work is wanted for this file."""
+
+    async def allows(self, job_type: str, asset_id: str | None = None) -> bool: ...
+
+
+class FinishedFiles:
+    """`unfinished_among` over the library's own products and import policy: the question a
+    feature that moves finished files asks, handed to it by the composition root."""
+
+    def __init__(self, registry: ProductRegistry, policy: Wanted, content: ContentStore) -> None:
+        self._registry = registry
+        self._policy = policy
+        self._content = content
+
+    async def unfinished_among(self, asset_ids: Sequence[str]) -> set[str]:
+        return await unfinished_among(
+            self._registry, self._content, asset_ids, wanted=self._policy.allows
+        )
+
+
 async def lacking_files_page(
     registry: ProductRegistry,
     keys: Sequence[str],

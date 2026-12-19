@@ -392,7 +392,7 @@
 			tone="ghost"
 			size="small"
 			icon="chevron_left"
-			aria-label="Earlier filters"
+			aria-label="Show earlier filters"
 			disabled={from === 0}
 			onclick={() => pageBy(-COLUMNS)}
 		/>
@@ -469,7 +469,7 @@
 						class="more"
 						onclick={() => (expanded[facet] = !expanded[facet])}
 					>
-						{expanded[facet] ? 'View fewer' : `View ${counted(hiddenCount(facet))} more`}
+						{expanded[facet] ? 'Show fewer' : `Show ${counted(hiddenCount(facet))} more`}
 					</Button>
 				{/if}
 
@@ -490,7 +490,7 @@
 			tone="ghost"
 			size="small"
 			icon="chevron_right"
-			aria-label="Further filters"
+			aria-label="Show further filters"
 			disabled={from >= ORDER.length - COLUMNS}
 			onclick={() => pageBy(COLUMNS)}
 		/>

@@ -46,7 +46,7 @@ SOURCE_HEIGHT = 1080
 SOURCE_SECONDS = 30
 SOURCE_RATE = 30
 
-NO_CARD = "this device has no GPU encoder that previews would use"
+NO_CARD = "the computer running Sift has no GPU encoder that previews would use"
 
 #: The previews-at-once candidates on the card, read in turns. A card's encoder takes a few
 #: sessions; the widths past its limit fail and are not counted.
@@ -469,16 +469,12 @@ class _CardRun:
 
     def _videos_for(self, at_once: int) -> list[Video]:
         """The next `at_once` videos in turn, so every one is built from across a run."""
-        if not self.videos:
-            return []
         taken = [self.videos[(self.turn + at) % len(self.videos)] for at in range(at_once)]
         self.turn += at_once
         return taken
 
     def worth(self, videos: Sequence[Video], pieces: int, finished: int) -> float:
         """The previews finished, in whole previews' worth: each one's share of its own pieces."""
-        if not videos:
-            return finished * pieces / len(preview_pieces()) if pieces else float(finished)
         shares = [
             (min(pieces, whole) if pieces else whole) / whole
             for whole in (len(preview_pieces(video.duration_ms)) for video in videos)

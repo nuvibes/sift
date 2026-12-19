@@ -72,6 +72,17 @@ it('refuses a planted name the index does not declare', () => {
 	);
 });
 
+it('reads a row that draws its name as a label of its own, in a name snippet', () => {
+	const row = (words: string) =>
+		pane(
+			`<LabelledRow id="x" help="y">\n\t{#snippet name()}<label for="b">${words}</label>{/snippet}\n\t<input id="b" />\n</LabelledRow>`
+		);
+	expect(unfoundIn(row('{COPY.pack.create}'), declared, load)).toEqual([]);
+	expect(unfoundIn(row('A row nobody declared'), declared, load).map((one) => one.words)).toEqual([
+		'A row nobody declared'
+	]);
+});
+
 it('lets an excused name pass, and skips names decided while the screen runs', () => {
 	const markup = pane(
 		[
@@ -107,4 +118,14 @@ it('finds "import a structured fol" in the real settings index', () => {
 	expect(found.flatMap((group) => group.entries.map((one) => one.key))).toContain(
 		'faces.folder-import'
 	);
+});
+
+it('finds "New library" as its own row, landing on it, and Duplicate this library beside it', () => {
+	for (const [typed, key] of [
+		['new library', 'general.new_library'],
+		['duplicate this library', 'general.duplicate']
+	]) {
+		const found = grouped(indexOf([]), everySection(), typed);
+		expect(found.flatMap((group) => group.entries.map((one) => one.key))).toContain(key);
+	}
 });

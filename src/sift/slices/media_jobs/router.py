@@ -16,7 +16,8 @@ from sift.kernel import attention, device_load, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.attention import stepping_back, turbo_mode
 from sift.kernel.content import ContentStore
-from sift.kernel.content.library import LibraryStore, names_for_assets, names_for_roots
+from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
+from sift.kernel.content.library import LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import (
     DEFAULT_PAGE_SIZE,
@@ -533,7 +534,7 @@ async def say_while_running(
 ) -> None:
     """The rows of every live run priced and said on their own clock: a run's `ledger.said` lines
     are what its row says, whether or not a screen is open to ask."""
-    while not stop.is_set():
+    while True:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), every)
         if stop.is_set():

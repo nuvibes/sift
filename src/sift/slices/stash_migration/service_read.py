@@ -66,7 +66,7 @@ class ReadMixin(StashBase):
         if found is None:
             raise StashRefused(
                 f"Sift can only read a file in a folder it has. Choose {what} again, through "
-                "Browse this device if it isn't in one of them."
+                "Browse the computer running Sift if it isn't in one of them."
             )
         return found
 

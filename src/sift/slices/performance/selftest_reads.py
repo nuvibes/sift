@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel import lanes
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.slices.performance import uncached
@@ -121,21 +122,19 @@ def _shares(found: dict[tuple[str, int], int], wanted: int) -> dict[tuple[str, i
     wanted = min(wanted, total)
     counts = dict.fromkeys(list(found)[:wanted], 1)
     left = wanted - len(counts)
-    while left > 0:
+    if left > 0:
         room = {kind: found[kind] - counts.get(kind, 0) for kind in found}
         open_total = sum(room.values())
+        # `left` is at most `open_total`, so no kind's share passes its room; the remainders add up
+        # to what the whole parts leave, one each for the largest.
         exact = {kind: left * room[kind] / open_total for kind in found if room[kind]}
-        whole = {kind: min(room[kind], int(share)) for kind, share in exact.items()}
-        given = sum(whole.values())
-        for kind in sorted(exact, key=lambda kind: exact[kind] - int(exact[kind]), reverse=True):
-            if given >= left:
-                break
-            if whole[kind] < room[kind]:
-                whole[kind] += 1
-                given += 1
+        whole = {kind: int(share) for kind, share in exact.items()}
+        short = left - sum(whole.values())
+        by_remainder = sorted(exact, key=lambda kind: exact[kind] - whole[kind], reverse=True)
+        for kind in by_remainder[:short]:
+            whole[kind] += 1
         for kind, more in whole.items():
             counts[kind] = counts.get(kind, 0) + more
-        left -= given
     return counts
 
 
@@ -195,6 +194,100 @@ class StorageToMeasure:
     label: str
     remote: bool
     roots: tuple[Path, ...]
+
+
+#: Bytes a second that something besides the measurement may move on a storage while it is quiet,
+#: or this share of what the measurement itself moved, whichever is more.
+OTHERS_FLOOR_BYTES = 1_000_000
+OTHERS_SHARE = 0.05
+
+#: The shortest span a rate is taken over: two asks a moment apart never read a file's opening as
+#: a stream of traffic.
+SPAN_FLOOR_SECONDS = 0.5
+
+
+def sift_reading(storage: str) -> tuple[int, int]:
+    """Sift's own readers holding a place on `storage` now, and the bytes they have read in all."""
+    installed = lanes.installed()
+    lane = (installed.readings() if installed is not None else {}).get(storage, {})
+    active, nbytes = lane.get("active"), lane.get("bytes_read")
+    return (active if isinstance(active, int) else 0, nbytes if isinstance(nbytes, int) else 0)
+
+
+#: How long in all a storage measured by itself may be found read by something else before the
+#: measurement gives up (`StorageQuiet`'s `give_up`): a folder held for it waits no longer.
+GIVE_UP_SECONDS = 20.0
+
+
+class ReadByOthers(Exception):
+    """Something else read the storage for `give_up` seconds in all while it was measured."""
+
+
+class StorageQuiet:
+    """Whether anything besides the measurement reads a storage: Sift's own readers there, and on
+    a drive anybody at all, by the drive's own counters less the bytes the measurement `took`. A
+    share's other clients are out of sight; the readings' own spread judges them (`choosing`).
+    How busy the CPU, the GPU or memory are does not come into it.
+
+    Without `count_ours`, Sift's own readers never make it busy: Sift pauses them for the
+    measurement, and a drive's counters less their bytes still show anyone else. With `give_up`,
+    the seconds between an answer and a busy one after it add up, and past it `ReadByOthers`."""
+
+    def __init__(
+        self,
+        storage: str,
+        *,
+        moved: Callable[[str], int | None] | None = None,
+        ours: Callable[[str], tuple[int, int]] = sift_reading,
+        count_ours: bool = True,
+        give_up: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._storage = storage
+        self._moved = moved
+        self._ours = ours
+        self._count_ours = count_ours
+        self._give_up = give_up
+        self._clock = clock
+        self._taken = 0
+        self._asked: float | None = None
+        self.busy_seconds = 0.0
+        self._last = self._read()
+
+    def _read(self) -> tuple[float, int | None, int, int, int]:
+        active, read_by_sift = self._ours(self._storage)
+        moved = (self._moved or uncached.moved)(self._storage)
+        return self._clock(), moved, read_by_sift, self._taken, active
+
+    def took(self, nbytes: int) -> None:
+        """The measurement read `nbytes` from the storage, which is not somebody else's traffic."""
+        self._taken += nbytes
+
+    def __call__(self) -> bool:
+        now = self._read()
+        busy = self._busy(self._last, now)
+        self._last = now
+        if self._give_up is not None:
+            if busy and self._asked is not None:
+                self.busy_seconds += now[0] - self._asked
+            self._asked = now[0]
+            if self.busy_seconds >= self._give_up:
+                raise ReadByOthers
+        return busy
+
+    def _busy(
+        self,
+        last: tuple[float, int | None, int, int, int],
+        now: tuple[float, int | None, int, int, int],
+    ) -> bool:
+        span = max(SPAN_FLOOR_SECONDS, now[0] - last[0])
+        own = now[3] - last[3]
+        sift = now[2] - last[2]
+        others = sift if self._count_ours else 0
+        if now[1] is not None and last[1] is not None:
+            others = max(others, now[1] - last[1] - own - (0 if self._count_ours else sift))
+        ours_reading = self._count_ours and now[4] > 0
+        return ours_reading or others / span > max(OTHERS_FLOOR_BYTES, OTHERS_SHARE * own / span)
 
 
 @dataclass(frozen=True)

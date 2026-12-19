@@ -7,7 +7,6 @@
 	import Routing from './Routing.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SupportedSitesSection from './SupportedSites.svelte';
-	import SwapTunnels from './SwapTunnels.svelte';
 	import { Connections } from './connections-state.svelte';
 	import TunnelsSection from './Tunnels.svelte';
 	import { Tunnels } from './tunnels-state.svelte';
@@ -52,9 +51,6 @@
 
 <!-- Which Site goes out through which tunnel, directly under the tunnels it names. -->
 <Routing />
-
-<!-- The tunnels a swap goes through: which can host one, and the one a join dials through. -->
-<SwapTunnels {tunnels} />
 
 <!-- What each Site supports, needs and is known to refuse. -->
 <SupportedSitesSection />

@@ -24,6 +24,7 @@ from sift.slices.download.service_base import (
     _GET_DOWNLOAD,
     _SET_STATE,
     _SET_STATE_FINISHED,
+    _SET_WAITING,
 )
 from sift.slices.download.service_controls import DownloadControls
 from sift.slices.download.service_sites import (
@@ -272,6 +273,10 @@ class DownloadLedger(DownloadControls):
 
     async def mark_running(self, download_id: str) -> None:
         await self._say(_SET_STATE, ("running", download_id), About.DOWNLOADS)
+
+    async def mark_waiting(self, download_id: str, said: str) -> None:
+        """Why the row is held, said on it until it runs again (`_SET_STATE` clears it)."""
+        await self._say(_SET_WAITING, (said, download_id), About.DOWNLOADS)
 
     async def mark_skipped(self, download_id: str) -> None:
         await self._say(

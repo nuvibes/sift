@@ -16,7 +16,7 @@
 	import { tileMarks } from '$lib/grid/tile-marks.svelte';
 	import { RATING_SCALE_KEY } from '$lib/library/rating.svelte';
 	import { ACCENT_HEX_KEY, ACCENT_SWATCHES_KEY, theme } from '$lib/theme/theme.svelte';
-	import SharingLegend from '$lib/settings-ui/SharingLegend.svelte';
+	import SharingLegend, { TILE_SIZE_NOTE } from '$lib/settings-ui/SharingLegend.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		DEFAULT_RAIL_ORDER,
@@ -285,17 +285,15 @@
 
 		<TileMarksPicture {declarations} />
 
-		<p class="note">
-			At the smallest tile size, Sift leaves off the marks along the top whatever you choose, so
-			small tiles stay readable.
-		</p>
-
 		<!--
 			Admin-only, and a courtesy rather than a control: the server fills the sharing marks for an
-			admin and for nobody else, so this explains glyphs a guest never sees.
+			admin and for nobody else, so this explains glyphs a guest never sees. The tile-size note
+			is said once: in the legend's fold, or on its own where there is no legend.
 		-->
 		{#if session.isAdmin}
 			<SharingLegend />
+		{:else}
+			<p class="note">{TILE_SIZE_NOTE}</p>
 		{/if}
 	</section>
 

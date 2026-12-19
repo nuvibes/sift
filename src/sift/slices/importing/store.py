@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.wiring import Part
 
 ROOT_PREFS: Part[RootPreferences] = Part("importing_root_prefs")
@@ -33,6 +33,18 @@ _CLEAR = "DELETE FROM root_import_prefs WHERE root_id = ? AND key = ?"
 _ANSWERS_TO = "SELECT root_id, value FROM root_import_prefs WHERE key = ?"
 
 _CLEAR_ALL = "DELETE FROM root_import_prefs WHERE root_id = ?"
+
+_COPY = """
+INSERT INTO root_import_prefs (root_id, key, value, updated_at)
+SELECT ?, key, value, updated_at FROM root_import_prefs WHERE root_id = ?
+ON CONFLICT(root_id, key) DO NOTHING
+"""
+
+
+async def copy_answers(connection: Connection, from_root_id: str, to_root_id: str) -> None:
+    """A new library folder made from a folder of another starts with that one's answers, in the
+    write that makes it."""
+    await connection.execute(_COPY, (to_root_id, from_root_id))
 
 
 class RootPreferences:

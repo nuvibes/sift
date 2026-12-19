@@ -14,10 +14,10 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 - <a id="tasks.stages"></a>**Import tasks**: Scan, Generate and Identify, the three things Sift does with each file as it's imported, in the order Sift runs them. Each row shows when it runs and what is still waiting for it, and **Edit** opens the stage's settings. The count of files a stage left out opens them, each with the reason.
 - <a id="importing.scan-stage"></a>**Scan**: finds new, changed and removed files in your library folders.
 - <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews, scrubber strips and fingerprints for new files.
-- <a id="importing.identify-stage"></a>**Identify**: recognizes faces, describes files for Smart Search and reads watermarks. Its settings hold the three recognition switches.
-- **Other tasks**: work Sift does for the library as a whole, such as finding duplicates and creating backups.
-- <a id="importing.folders"></a>**Folder-specific import settings**: gives one library folder its own settings, or lets it follow the default. **Edit** beside a folder opens them.
-- <a id="tasks.activity"></a>**Activity**: what is running and what ran, under **Library tasks** and **Other tasks**. A task with nothing running shows what waits and what starts it (**48 waiting, runs as files are imported**), or **Up to date**. It can also show how many files it left out (**1 left out**), which opens them. Time left shows nothing for under a minute of work or for work nothing has started. Under it the **Task Queue**, twenty a page, with **Options** and **Type** to show one type of task.
+- <a id="importing.identify-stage"></a>**Identify**: recognizes faces, describes files for Smart Search and reads watermarks. Its settings say whether each recognition feature is on, with a link to the pane where its switch is.
+- **Folder-specific import settings**: says how many library folders have settings of their own. **Open Folders** goes to where they're set.
+- **When other tasks run**: work Sift does for the library as a whole, such as finding duplicates and creating backups.
+- <a id="tasks.activity"></a>**Activity**: what is running and what ran, under **Library tasks** and **Other tasks**. A task with nothing running shows what waits and what starts it (**48 waiting, runs as files are imported**), or **Up to date**. It can also show how many files it left out (**1 left out**), which opens them. Time left shows nothing for under a minute of work or for work nothing has started. Under it the <a id="tasks.queue"></a>**Task Queue**, folded until you open it, twenty a page, with **Options** and **Type** to show one type of task. While it's folded, the number of failed tasks stays in sight over it, with **Show the failed tasks**.
 - **Other settings**: settings filed with the tasks that belong to no task above.
 
 ## On the App History tab

@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 
 # The rule's own constant, so the bound cannot drift from it.
 from sift.kernel.filenames import MAX_FILENAME_LENGTH
+from sift.kernel.reach import BulkWriteDone
 from sift.kernel.wire import Wire
 from sift.slices.organize.batch import MOST_FILES
 
@@ -120,3 +121,59 @@ class OrganizeOptions(Wire):
     #: What `undo_move_id` would take back, so the press can say so.
     undo_kind: Literal["rename", "move"] | None = None
     copies: list[OrganizeCopy] = Field(default_factory=list)
+
+
+class MoveManyDone(BulkWriteDone):
+    """A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`
+    because they go to another disk."""
+
+    queued: int = 0
+    job_id: str | None = None
+
+
+class MoveRuleRequest(Wire):
+    """Where a folder's files go once Sift has finished with them, and when."""
+
+    #: Both folders as the folder picker names them, each inside one of the library folders.
+    folder_path: str = Field(min_length=1, max_length=4096)
+    target_path: str = Field(min_length=1, max_length=4096)
+    timing: Literal["finished", "pressed"] = "finished"
+    checked: bool = True
+
+
+class MoveRuleView(Wire):
+    """One folder's rule, both folders as the computer running Sift names them."""
+
+    id: str
+    folder_id: str
+    path: str
+    target_folder_id: str
+    target_path: str
+    timing: Literal["finished", "pressed"]
+    #: What the last run said: why the rule is waiting, or which files it left; None when all went.
+    said: str | None = None
+    #: Whether the rule is waiting for its target to answer or to have room.
+    waiting: bool = False
+    checked: bool = True
+
+
+class MoveRules(Wire):
+    rules: list[MoveRuleView]
+
+
+class MoveNowDone(Wire):
+    """How many rules were handed to the task."""
+
+    queued: int
+
+
+class FolderLocationRequest(Wire):
+    """Where a folder inside a library folder goes, as a library folder of its own."""
+
+    target: str = Field(min_length=1, max_length=4096)
+
+
+class FolderLocationStarted(Wire):
+    """The task that carries the change out, on Tasks and Activity."""
+
+    job_id: str

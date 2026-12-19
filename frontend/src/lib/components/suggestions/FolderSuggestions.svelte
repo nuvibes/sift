@@ -433,7 +433,7 @@
 									<!-- A couple of dozen, the rest a press away. -->
 									{#if row.dissenting.length > SHEET && !expanded.has(row.id)}
 										<Button onclick={() => expand(row.id)}>
-											and {counted(row.dissenting.length - SHEET)} more
+											Show {counted(row.dissenting.length - SHEET)} more
 										</Button>
 									{/if}
 								</fieldset>

@@ -19,6 +19,7 @@ from sift.kernel.access import Role, ShownCover, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_events import FEED_FOLD_SHOWN, LedgerEvent, Thing
 from sift.kernel.access.history_feed import Press
+from sift.kernel.covers import covered_lines
 from sift.kernel.serving import face_version
 from sift.slices.workbench.models import (
     LedgerActorView,
@@ -29,7 +30,6 @@ from sift.slices.workbench.models import (
 )
 from sift.slices.workbench.router import (
     _by,
-    _covered,
     _detail,
     _face_pairs,
     _piece,
@@ -128,7 +128,7 @@ def test_a_person_deleted_since_reads_as_words_and_is_listed_as_gone() -> None:
 
 
 class _Covers:
-    """The two scoped reads `_covered` asks, counted, answering from what was put in."""
+    """The two scoped reads `covered_lines` asks, counted, answering from what was put in."""
 
     def __init__(self, people: dict[str, ShownCover], tags: dict[str, ShownCover]) -> None:
         self.people, self.tags, self.asked = people, tags, 0
@@ -174,7 +174,7 @@ async def test_show_each_carries_each_cover_read_once_a_kind_for_the_whole_page(
             LedgerLink(kind="site", id="s-1", name="Lumen"),
         ),
     ]
-    first, second = await _covered(covers, ME, page)  # type: ignore[arg-type]
+    first, second = await covered_lines(covers, ME, page)  # type: ignore[arg-type]
     ada, bea, cai = first.detail[0].entries
     gone, dusk, site = second.detail[0].entries
     assert covers.asked == 2
@@ -192,7 +192,7 @@ async def test_show_each_carries_each_cover_read_once_a_kind_for_the_whole_page(
 async def test_a_page_with_nothing_to_picture_asks_nothing() -> None:
     covers = _Covers(people={}, tags={})
     page = [_item(LedgerLink(kind="site", id="s-1", name="Lumen"))]
-    assert await _covered(covers, ME, page) == page  # type: ignore[arg-type]
+    assert await covered_lines(covers, ME, page) == page  # type: ignore[arg-type]
     assert covers.asked == 0
 
 

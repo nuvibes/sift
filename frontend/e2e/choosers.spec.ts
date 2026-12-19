@@ -45,7 +45,7 @@ test('Add a folder lists every folder Sift has, and the rest of the device a pre
 		await dialog.getByRole('button', { name: '.chooser-typed', exact: true }).click();
 		await expect(dialog.getByRole('button', { name: 'inside', exact: true })).toBeVisible();
 
-		await dialog.getByRole('button', { name: 'Browse this device' }).click();
+		await dialog.getByRole('button', { name: 'Browse the computer running Sift' }).click();
 		await expect(dialog.getByText('Drives where Sift runs')).toBeVisible();
 		await expect(
 			dialog.getByRole('button', { name: 'Back to the folders Sift has' })
@@ -73,7 +73,9 @@ test('Migrate from Stash chooses the database file, and reads that file, never i
 		const row = page.locator('.from-stash');
 		await row.getByRole('button', { name: 'Choose\u2026' }).click();
 		const dialog = page.getByRole('dialog', { name: "Choose Stash's database file" });
-		await expect(dialog.getByRole('button', { name: 'Browse this device' })).toBeVisible();
+		await expect(
+			dialog.getByRole('button', { name: 'Browse the computer running Sift' })
+		).toBeVisible();
 
 		await dialog.getByRole('button', { name: '.chooser-stash', exact: true }).click();
 		await expect(dialog.getByText('Which file')).toBeVisible();

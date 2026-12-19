@@ -122,3 +122,43 @@ class ReachThroughReport(Wire):
     reasons: list[ReachReasonResponse]
     files: int
     complete: bool
+
+
+class GrantedKind(Wire):
+    """How many things of one kind are shared with one User, and how many are restricted."""
+
+    kind: ObjectType
+    shared: int
+    restricted: int
+
+
+class GrantedReport(Wire):
+    """What one User has been granted, by kind, and how many files that comes to."""
+
+    user_id: str
+    username: str
+    role: str
+    #: Files they can see with their Hidden shut, and the ones their own hides keep back.
+    files: int
+    hidden_files: int
+    kinds: list[GrantedKind]
+
+
+class GrantedThingResponse(Wire):
+    """One thing shared with, or restricted for, one User, and what they can see of it."""
+
+    id: str
+    name: str | None
+    within: str | None
+    place: str | None
+    created_at: int
+    files: int
+    hidden_files: int
+    hidden: bool
+    restricted: bool
+
+
+class GrantedThings(Wire):
+    """One page of one kind's things for one User, newest grant first."""
+
+    items: list[GrantedThingResponse]

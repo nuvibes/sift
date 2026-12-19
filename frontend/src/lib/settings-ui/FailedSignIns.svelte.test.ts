@@ -42,7 +42,10 @@ describe('failed sign-ins', () => {
 	it('counts those from outside, and cautions where the password was right', async () => {
 		const last_at = Math.floor(Date.now() / 1000) - 3 * 3600;
 		await draw(Promise.resolve({ tries: 12, outside: 9, password_right: 1, last_at }), '12');
-		expect(host.textContent).toContain('12, 9 from outside your network');
+		// The control column holds the bare count; where they came from is said under the row.
+		expect(host.querySelector('.fact')?.textContent?.trim()).toBe('12');
+		expect(host.textContent).toContain('9 came from outside your network.');
+		expect(host.textContent).not.toContain('12, 9 from outside');
 		expect(host.textContent).toContain('3 hours ago');
 		expect(host.querySelector('.caution')?.textContent).toContain(FAILED.passwordKnown(1));
 	});

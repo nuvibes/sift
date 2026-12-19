@@ -1,0 +1,597 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Moves that copy a file to another disk, run as tasks on the queue rather than inside a request.
+
+Two kinds of task, one job type, one running at a time:
+
+    a Move a person pressed, whose files are on another disk: the request answers at once, the
+    task shows on Tasks and Activity with its files and bytes, and each file's Undo still works.
+
+    a folder's rule (`rules`): every finished file under the folder, oldest first, to the rule's
+    target. An archive goes as one file, once every picture indexed from it is finished. "As files finish" is looked for here every few minutes; "only when pressed" waits
+    for Move finished files now.
+
+A file is finished when nothing the library makes for arriving files is still lacking from it
+(a file a pass gave up on counts as finished) and nothing is queued or running for it. A target
+that does not answer, or has no room, holds the task: the rule says why, the task row says why,
+and the next try waits longer each time up to an hour. Within a task, small files are copied
+several at once where the target's storage takes them faster so (`flight`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Any, Protocol
+
+from sift.kernel.access import Repository, Viewer
+from sift.kernel.content import ContentStore, LibraryStore, Location, Root
+from sift.kernel.content.tree import TreeReads
+from sift.kernel.db import Database
+from sift.kernel.jobs import (
+    STOP_TO_PAUSE,
+    JobContext,
+    JobHeld,
+    JobPaused,
+    JobQueue,
+    register_handler,
+)
+from sift.kernel.jobs.families import Family
+from sift.kernel.library_write import Room
+from sift.kernel.log import get_logger
+from sift.kernel.paths import same_filesystem
+from sift.kernel.wiring import Part
+from sift.slices.organize import transfer
+from sift.slices.organize.flight import Flight, Held, Pace, pace_for
+from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
+from sift.slices.organize.service import Organizer, OrganizeRefused
+
+log = get_logger(__name__)
+
+#: The task, by the name the queue knows it by.
+MOVE_FILES = "organize_move_files"
+
+#: The first wait for a target that cannot take files, and the longest, in seconds.
+FIRST_WAIT = 60
+LONGEST_WAIT = 3600
+
+#: How often the rules that move files as they finish are looked at, in seconds.
+LOOK_EVERY = 300.0
+
+#: How many files are asked about at a time.
+PAGE = 500
+
+#: How long one rule's task runs while another move waits, in seconds, before it goes again
+#: behind it: one move runs at a time, and a long one to a slow disk never holds the others for good.
+TURN = 600
+
+AWAY = "The folder to move to isn't answering. Sift will try again by itself."
+FULL = "The folder to move to is full. Sift will try again by itself once there's room."
+NOTHING_READY = "Nothing in that folder is finished yet."
+GAVE_WAY = "The rest moves after the other moves waiting."
+RULE_GONE = "That rule is gone, so nothing was moved."
+FOLDER_GONE = "The folder or the folder to move to is no longer in your library."
+NOBODY = "Whoever asked for this no longer exists."
+MAKING_ROOM = (
+    "The disk is nearly full, so Sift is moving finished files off it. This carries on after."
+)
+ONLY_WHEN_ASKED = (
+    "The disk is nearly full, and its finished files move only when you ask. Press Move "
+    "now under Move finished files in Settings, then try again."
+)
+
+
+class Finished(Protocol):
+    """What the library still owes a file, as the import policy says: asked by the composition
+    root of the features that know, since this one imports none of them."""
+
+    async def unfinished_among(self, asset_ids: Sequence[str]) -> set[str]: ...
+
+
+class NothingOwed:
+    """Every file finished: what a mover has until the composition root hands it the real
+    question, and what a test that is not about finishing gets."""
+
+    async def unfinished_among(self, asset_ids: Sequence[str]) -> set[str]:
+        return set()
+
+
+Touched = Callable[[Sequence[str]], Awaitable[None]]
+
+#: The payload key of a folder changing location, run by this task (`changing`).
+FOLDER_CHANGE = "folder_change"
+
+
+class Changing(Protocol):
+    """Folders changing location: run as this task, and settled where a stop left one."""
+
+    async def start(self, folder_id: str, typed: str, *, by: str | None) -> str: ...
+
+    async def run(self, context: JobContext) -> None: ...
+
+    async def settle(self) -> int: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Ready:
+    """One finished file of a rule and where it goes: for an archive, its first picture, and
+    the archive's own path in `archive`."""
+
+    location: Location
+    to_rel_path: str
+    size: int
+    archive: str | None = None
+
+
+#: The target cannot take files now, said in a sentence.
+_Wait = Held
+
+
+def size_said(size: int) -> str:
+    """A size in the unit a person reads it in."""
+    for unit, scale in (("GB", 1_000_000_000), ("MB", 1_000_000)):
+        if size >= scale:
+            return f"{size / scale:.1f} {unit}"
+    return f"{max(size, 0) // 1000} kB"
+
+
+def waited(waits: int) -> int:
+    """How long the `waits`th wait in a row lasts: doubling from a minute, up to an hour."""
+    return int(min(FIRST_WAIT * 2 ** max(waits - 1, 0), LONGEST_WAIT))
+
+
+class Mover:
+    """The task that moves files to another disk, and the look for rules with files ready."""
+
+    def __init__(
+        self,
+        organizer: Organizer,
+        rules: RuleStore,
+        content: ContentStore,
+        library: LibraryStore,
+        queue: JobQueue,
+        access: Repository,
+        database: Database,
+        *,
+        finished: Finished | None = None,
+        touched: Touched,
+    ) -> None:
+        self._organizer = organizer
+        self._rules = rules
+        self._content = content
+        self._library = library
+        self._queue = queue
+        self._access = access
+        self._tree = TreeReads(database)
+        self.finished: Finished = finished or NothingOwed()
+        self._touched = touched
+        #: Waits in a row per target library folder, for the Moves people pressed.
+        self._waits: dict[str, int] = {}
+        #: Folders changing location, run by the same task (`changing`); set by whoever built it.
+        self.changer: Changing | None = None
+
+    def now(self) -> int:
+        """The organizer's clock."""
+        return self._organizer.now()
+
+    @property
+    def rules(self) -> RuleStore:
+        """The rules this mover follows, for the screen that sets them."""
+        return self._rules
+
+    # --- what is ready -------------------------------------------------------------------------
+
+    async def ready(self, placed: Placed, *, most: int | None = None) -> list[Ready]:
+        """The finished files this rule moves, oldest first: never one a deeper rule moves, or one
+        with anything lacking or under way. An archive is one file, ready once every picture
+        indexed from it is."""
+        every = await self._rules.every_placed()
+        ids = await self._tree.assets_present_under(placed.rule.folder_id)
+        busy = set(await self._queue.live_files())
+        found: list[Ready] = []
+        archives: set[tuple[str, str]] = set()
+        for start in range(0, len(ids), PAGE):
+            page = [one for one in ids[start : start + PAGE] if one not in busy]
+            unfinished = await self.finished.unfinished_among(page) if page else set()
+            for asset_id, locations in (await self._content.locations_of(page)).items():
+                for location in _ruled(placed, every, locations):
+                    if location.archive_rel_path is not None:
+                        archives.add((location.root_id, location.archive_rel_path))
+                    elif asset_id not in unfinished:
+                        size = location.size_bytes or 0
+                        found.append(Ready(location, placed.destination(location.rel_path), size))
+            if most is not None and len(found) >= most:
+                break
+        for root_id, archive in sorted(archives):
+            if (whole := await self._archive_ready(placed, root_id, archive, busy)) is not None:
+                found.append(whole)
+        found.sort(key=lambda one: (one.location.first_seen_at, one.location.id))
+        return found if most is None else found[:most]
+
+    async def _archive_ready(
+        self, placed: Placed, root_id: str, archive: str, busy: set[str]
+    ) -> Ready | None:
+        """An archive, if every picture indexed from it is finished and nothing is under way for
+        any of them: the archive is one file, so one picture still owed something holds it."""
+        members = await self._content.archive_members(root_id, archive)
+        ids = sorted({one.asset_id for one in members})
+        if not ids or busy.intersection(ids) or await self.finished.unfinished_among(ids):
+            return None
+        try:
+            path = await self._content.container_path_of(members[0])
+        except (LookupError, ValueError):
+            return None
+        size = await asyncio.to_thread(_size_or_none, path)
+        if size is None:
+            return None
+        return Ready(members[0], placed.destination(archive), size, archive=archive)
+
+    # --- pressing and looking ------------------------------------------------------------------
+
+    async def press(self, rule_id: str | None, *, by: str) -> list[str]:
+        """Move finished files now, for one rule or for every one: a task each, never two."""
+        rules = await self._rules.all()
+        chosen = [rule for rule in rules if rule_id is None or rule.id == rule_id]
+        return [await self._queue_rule(rule, by=by) for rule in chosen]
+
+    async def _queue_rule(self, rule: Rule, *, by: str | None) -> str:
+        return await self._queue.enqueue(
+            MOVE_FILES, {"rule_id": rule.id}, dedupe=True, requested_by=by
+        )
+
+    async def look(self) -> int:
+        """Queue each rule that moves files as they finish and has one ready; how many."""
+        now = self._organizer.now()
+        queued = 0
+        for placed in await self._rules.every_placed():
+            rule = placed.rule
+            if rule.timing is not Timing.FINISHED or rule.wait_until > now:
+                continue
+            if await self.ready(placed, most=1):
+                await self._queue_rule(rule, by=None)
+                queued += 1
+        return queued
+
+    async def make_room(self, path: Path, wanted: int) -> Room | None:
+        """Move finished files off the disk holding `path`, oldest first, for whatever is waiting
+        for room there; a rule that moves only when asked is named rather than run."""
+        del wanted  # every finished file of a rule goes, oldest first, as its task runs
+        asked_only = False
+        coming = False
+        for placed in await self._rules.every_placed():
+            if not await self._frees(placed, path) or not await self.ready(placed, most=1):
+                continue
+            if placed.rule.timing is Timing.PRESSED:
+                asked_only = True
+                continue
+            await self._queue_rule(placed.rule, by=None)
+            coming = True
+        if coming:
+            return Room(MAKING_ROOM, coming=True)
+        return Room(ONLY_WHEN_ASKED, coming=False) if asked_only else None
+
+    async def _frees(self, placed: Placed, path: Path) -> bool:
+        """Whether moving this rule's files takes them off the disk holding `path`."""
+        source = await self._library.get_root(placed.source.root_id)
+        target = await self._library.get_root(placed.target.root_id)
+        if source is None or target is None:
+            return False
+        here = partial(same_filesystem, path)
+        return await asyncio.to_thread(here, Path(source.abs_path)) and not await asyncio.to_thread(
+            here, Path(target.abs_path)
+        )
+
+    async def keep_going(self, stop: asyncio.Event, *, every: float = LOOK_EVERY) -> None:
+        """Settle moves a stop interrupted, and look for files ready to move, until told to stop."""
+        while not stop.is_set():
+            try:
+                await self._organizer.settle_moves()
+                if self.changer is not None:
+                    await self.changer.settle()
+                await self.look()
+            except Exception:
+                log.exception("organize.looking_failed")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), every)
+
+    async def queue_move(
+        self, asset_ids: Sequence[str], *, folder_id: str, by: str, location_id: str | None
+    ) -> str:
+        """Hand a Move whose files go to another disk to the task."""
+        payload: dict[str, Any] = {"actor_id": by, "folder_id": folder_id, "asset_ids": asset_ids}
+        if location_id is not None:
+            payload["location_id"] = location_id
+        return await self._queue.enqueue(MOVE_FILES, payload, requested_by=by)
+
+    # --- the target ---------------------------------------------------------------------------
+
+    async def _cannot_take(self, root: Root | None, rel_path: str, size: int) -> str | None:
+        return await cannot_take(root, rel_path, size)
+
+    # --- the task -----------------------------------------------------------------------------
+
+    async def run(self, context: JobContext) -> None:
+        """One task: a rule's finished files, a Move somebody pressed, or a folder changing
+        location."""
+        rule_id = context.payload.get("rule_id")
+        if self.changer is not None and isinstance(context.payload.get(FOLDER_CHANGE), str):
+            await self.changer.run(context)
+        elif isinstance(rule_id, str):
+            await self._drain(context, rule_id)
+        else:
+            await self._carry(context)
+
+    async def _drain(self, context: JobContext, rule_id: str) -> None:
+        """Every finished file of one rule, oldest first, each checked at the target."""
+        rule = await self._rules.get(rule_id)
+        placed = None if rule is None else await self._rules.placed(rule)
+        if placed is None:
+            await context.set_note(RULE_GONE if rule is None else FOLDER_GONE)
+            return
+        root = await self._library.get_root(placed.target.root_id)
+        ready = await self.ready(placed)
+        if not ready:
+            await self._rules.say(rule_id, None, now=self._organizer.now())
+            await context.set_note(NOTHING_READY)
+            return
+        tally = _Tally(context, total=sum(one.size for one in ready))
+        await context.set_units(len(ready))
+        started = self._organizer.now()
+        try:
+            async with Flight(await pace_of(root)) as flight:
+                for one in ready:
+                    if await self._turn_over(placed.rule, started):
+                        tally.gave_way = True
+                        break
+                    await _between(context)
+                    await flight.start(
+                        partial(self._one_ready, one, placed, root, tally),
+                        size=one.size,
+                        key=one.to_rel_path.casefold(),
+                        room=partial(self._cannot_take, root, one.to_rel_path),
+                    )
+        except _Wait as waiting:
+            await self._touched(tally.assets)
+            waits = placed.rule.waits + 1
+            retry = waited(waits)
+            now = self._organizer.now()
+            await self._rules.say(
+                rule_id, str(waiting), waits=waits, wait_until=now + retry, now=now
+            )
+            raise JobHeld(str(waiting), retry_in=retry) from waiting
+        await self._touched(tally.assets)
+        await self._rules.say(rule_id, tally.what_stayed(), now=self._organizer.now())
+        await context.set_note(tally.said())
+
+    async def _turn_over(self, rule: Rule, started: int) -> bool:
+        """Whether this rule has had its turn while another move waits: it is queued again, behind
+        that one, and this run ends."""
+        if self._organizer.now() - started < TURN:
+            return False
+        mine = {"rule_id": rule.id}
+        if not any(one != mine for one in await self._queue.queued_payloads(MOVE_FILES)):
+            return False
+        await self._queue_rule(rule, by=None)
+        return True
+
+    async def _one_ready(
+        self, one: Ready, placed: Placed, root: Root | None, tally: _Tally
+    ) -> None:
+        """One file of a rule, moved or left with the reason; a target that cannot take it holds
+        the rule."""
+        try:
+            moved = await self._move_ready(one, placed)
+        except OrganizeRefused as refused:
+            if (why := await self._cannot_take(root, one.to_rel_path, 0)) is not None:
+                raise _Wait(why) from refused
+            tally.left(str(refused))
+            return
+        await tally.moved(moved, one.size)
+
+    async def _move_ready(self, one: Ready, placed: Placed) -> list[str]:
+        """One finished file to its place under the rule's target, its copy checked as the rule
+        says; the pictures that moved."""
+        root_id = placed.target.root_id
+        with transfer.checking(whole=placed.rule.checked):
+            if one.archive is not None:
+                return await self._organizer.move_archive_to(
+                    one.location.root_id, one.archive, root_id=root_id, rel_path=one.to_rel_path
+                )
+            moved = await self._organizer.move_to(
+                one.location.id, root_id=root_id, rel_path=one.to_rel_path
+            )
+        return [moved.asset_id]
+
+    async def _carry(self, context: JobContext) -> None:
+        """A Move somebody pressed whose files go to another disk, small files several at once."""
+        actor = await self._access.load_viewer(
+            context.require_str("actor_id", "this task needs the user that asked for it"),
+            show_hidden=True,
+        )
+        folder_id = context.require_str("folder_id", "this task needs the folder to move to")
+        folder = await self._library.get_folder(folder_id)
+        if actor is None or folder is None:
+            await context.set_note(NOBODY if actor is None else FOLDER_GONE)
+            return
+        raw = context.payload.get("asset_ids")
+        asset_ids = [one for one in raw if isinstance(one, str)] if isinstance(raw, list) else []
+        location_id = context.payload.get("location_id")
+        copy = location_id if isinstance(location_id, str) else None
+        located = await self._content.locations_of(asset_ids)
+        sizes = {
+            one: sum(each.size_bytes or 0 for each in located.get(one, [])) for one in asset_ids
+        }
+        root = await self._library.get_root(folder.root_id)
+        tally = _Tally(context, total=sum(sizes.values()))
+        await context.set_units(len(asset_ids))
+        name = f"{folder.rel_path}/x" if folder.rel_path else "x"
+        try:
+            async with Flight(await pace_of(root)) as flight:
+                for asset_id in asset_ids:
+                    await _between(context)
+                    here = located.get(asset_id, [])
+                    if _already_in(here, folder.root_id, folder.rel_path, copy):
+                        await tally.moved([asset_id], sizes[asset_id])
+                        continue
+                    pressed = partial(
+                        self._one_pressed, asset_id, folder_id, actor, copy, sizes[asset_id], tally
+                    )
+                    await flight.start(
+                        pressed,
+                        size=sizes[asset_id],
+                        key=_name_of(here, copy),
+                        room=partial(self._cannot_take, root, name),
+                    )
+        except _Wait as waiting:
+            await self._touched(tally.assets)
+            waits = self._waits.get(folder.root_id, 0) + 1
+            self._waits[folder.root_id] = waits
+            raise JobHeld(str(waiting), retry_in=waited(waits)) from waiting
+        self._waits.pop(folder.root_id, None)
+        await self._touched(tally.assets)
+        await context.set_note(tally.said())
+
+    async def _one_pressed(
+        self,
+        asset_id: str,
+        folder_id: str,
+        actor: Viewer,
+        copy: str | None,
+        size: int,
+        tally: _Tally,
+    ) -> None:
+        """One file of a Move somebody pressed, moved or left with the reason."""
+        try:
+            await self._organizer.move(asset_id, folder_id=folder_id, actor=actor, location_id=copy)
+        except OrganizeRefused as refused:
+            tally.left(str(refused))
+            return
+        await tally.moved([asset_id], size)
+
+
+async def pace_of(root: Root | None) -> Pace:
+    """How many files of a move to `root` go at once, as moves there found; one where it is gone."""
+    if root is None:
+        return Pace()
+    # Any file in the library folder: its storage is what the pace is kept by.
+    return await asyncio.to_thread(pace_for, Path(root.abs_path) / "file")
+
+
+def _name_of(locations: list[Location], copy: str | None) -> str:
+    """The name the file keeps in the folder it goes to: two of the same are never in flight."""
+    for location in locations:
+        if copy is None or location.id == copy:
+            return location.filename.casefold()
+    return ""
+
+
+async def cannot_take(root: Root | None, rel_path: str, size: int) -> str | None:
+    """Why the target cannot take this file now, or None when it can."""
+    # A library folder taken out of the library meanwhile is away for good; said the same.
+    base = Path(root.abs_path) if root is not None else None
+    if base is None or not await asyncio.to_thread(base.is_dir):
+        return AWAY
+    directory = await asyncio.to_thread(_nearest_existing, base, base / rel_path)
+    if not await asyncio.to_thread(transfer.room_for, directory, size):
+        return FULL
+    return None
+
+
+def _already_in(
+    locations: list[Location], root_id: str, folder_rel_path: str, copy: str | None
+) -> bool:
+    """Whether the file is in the folder already: moved by an earlier run of a held task."""
+    for location in locations:
+        if copy is not None and location.id != copy:
+            continue
+        parent = location.rel_path.rpartition("/")[0]
+        if (location.root_id, parent) == (root_id, folder_rel_path):
+            return True
+    return False
+
+
+class _Tally:
+    """What a task moved and left, said as it goes in files and bytes."""
+
+    def __init__(self, context: JobContext, *, total: int) -> None:
+        self._context = context
+        self._total = total
+        self._done = 0
+        self._files = 0
+        self.assets: list[str] = []
+        self._left = 0
+        self._why: str | None = None
+        #: Another move waited, so the rest goes after it.
+        self.gave_way = False
+
+    async def moved(self, asset_ids: Sequence[str], size: int) -> None:
+        """One file moved: an archive is one file, however many pictures went with it."""
+        self.assets.extend(asset_ids)
+        self._files += 1
+        self._done += size
+        await self._context.report_progress(self._done / self._total if self._total else 1.0)
+
+    def left(self, why: str) -> None:
+        self._left += 1
+        self._why = self._why or why
+
+    def what_stayed(self) -> str | None:
+        """What a rule says after a run: the files it left, and the first reason."""
+        if not self._left:
+            return None
+        files = "1 file" if self._left == 1 else f"{self._left} files"
+        return f"{files} stayed where they were: {self._why}"
+
+    def said(self) -> str:
+        moved = self._files
+        head = f"Moved {'1 file' if moved == 1 else f'{moved} files'} ({size_said(self._done)})."
+        stayed = self.what_stayed()
+        said = head if stayed is None else f"{head} {stayed}"
+        return f"{said} {GAVE_WAY}" if self.gave_way else said
+
+
+def _ruled(placed: Placed, every: list[Placed], locations: list[Location]) -> Iterator[Location]:
+    """The copies of one file this rule moves: a picture inside an archive by the archive's path,
+    which is the file that moves."""
+    for location in locations:
+        path = location.archive_rel_path or location.rel_path
+        if not placed.source.holds(location.root_id, path):
+            continue
+        ruling = nearest(every, location.root_id, path)
+        if ruling is not None and ruling.rule.id == placed.rule.id:
+            yield location
+
+
+def _size_or_none(path: Path) -> int | None:
+    """The size of the file at `path`, or None where it cannot be read now. Blocking."""
+    try:
+        return os.stat(path).st_size
+    except OSError:
+        return None
+
+
+def _nearest_existing(base: Path, path: Path) -> Path:
+    """The deepest folder on the way to `path` that is there, for asking its disk about room."""
+    candidate = path.parent
+    while base in candidate.parents and not os.path.isdir(candidate):
+        candidate = candidate.parent
+    return candidate
+
+
+async def _between(context: JobContext) -> None:
+    """Between two files: stop where asked, without losing a file part way."""
+    await context.raise_if_canceled()
+    if context.stopping() == STOP_TO_PAUSE:
+        raise JobPaused("paused between two files")
+
+
+def register_mover(mover: Mover) -> None:
+    """Claim the task. Called once, at boot, by whoever built the mover."""
+    register_handler(MOVE_FILES, mover.run, name="Moving files", family=Family.OTHER, alone=True)
+
+
+MOVER: Part[Mover] = Part("organize_mover")

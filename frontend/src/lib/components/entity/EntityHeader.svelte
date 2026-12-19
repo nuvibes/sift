@@ -398,7 +398,7 @@
 		onclick={() => (band.on = !band.on)}
 		aria-expanded={band.on}
 	>
-		{band.on ? 'Less' : 'More'}
+		{band.on ? 'Show less' : 'Show more'}
 	</Button>
 {/snippet}
 

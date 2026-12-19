@@ -27,7 +27,7 @@ interface FolderVerbsContext {
 	isAdmin: boolean;
 	/** Whether the folder is hidden now, so the row offers the way back out. */
 	hidden?: boolean;
-	/** The library rows say "Sharing", the panel it opens. */
+	/** The library rows say "Edit sharing", for the panel it opens. */
 	shareLabel?: string;
 	/** The folder's own "Don't enrich" and "Don't swap", so each row offers the way back out. */
 	keptLocal?: boolean;

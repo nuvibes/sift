@@ -138,7 +138,7 @@ describe('the Insights screen', () => {
 		mocks.insights.mockResolvedValue(page());
 		const screen = await open({ period: 'month', at: null });
 		expect(words(screen.querySelector('.lede'))).toBe(
-			'Your library, your viewing and your organizing, in numbers. Nothing here leaves this device.'
+			'Your library, your viewing and your organizing, in numbers. Nothing here leaves the computer running Sift.'
 		);
 		expect(slots(screen)).toEqual([
 			'headline',

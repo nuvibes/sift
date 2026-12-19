@@ -211,6 +211,8 @@ def _item(
         files_offered=view.files_offered,
         files_left_out=view.files_left_out,
         reads_refused=view.reads_refused,
+        # Only on a row still to run: an ended row is not waiting for anything.
+        waiting=view.waiting if view.status in ("queued", "running") else None,
         position=view.position,
         folder=(folders or {}).get(view.id),
     )

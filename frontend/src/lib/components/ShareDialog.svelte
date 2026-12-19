@@ -447,7 +447,7 @@
 	<div class="buttons">
 		<!-- ONE BUTTON when there is nothing to decide. -->
 		{#if nothingToDecide}
-			<Button tone="primary" onclick={cancel}>Dismiss</Button>
+			<Button tone="primary" onclick={cancel}>Close</Button>
 		{:else}
 			<Button onclick={cancel}>Cancel</Button>
 			<Button tone="primary" disabled={saving || loading} onclick={() => void apply()}>

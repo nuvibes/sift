@@ -45,7 +45,9 @@ CACHE_DAYS = 30
 
 #: What somebody is told when they ask for a thing kept local to be enriched. It names the switch
 #: on the thing itself, not a pane, and says what to do; the row that does it is on the same menu.
-KEPT_LOCAL = "Kept local \u2014 not sent outside this device. Allow enrichment on it first."
+KEPT_LOCAL = (
+    "Kept local \u2014 not sent outside the computer running Sift. Allow enrichment on it first."
+)
 
 #: The same refusal in the words a MENU ROW has room for, under a row drawn refused.
 KEPT_LOCAL_WHY = "Kept local"

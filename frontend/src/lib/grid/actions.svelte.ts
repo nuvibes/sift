@@ -640,17 +640,27 @@ export class AssetActions<Item extends Actionable> {
 		if (ids.length === 0 || !folderId) return;
 		// One request per chunk; a refusal is reported once at the end. A copy is named for one file.
 		const copy = ids.length === 1 && locationId !== null ? { location_id: locationId } : {};
-		const done = await overChunks(ids, (chunk) =>
-			api.post<BulkWriteDone>('/assets/move', {
+		/* Files going to another drive are copied and checked by a task; the answer says how many. */
+		let queued = 0;
+		const done = await overChunks(ids, async (chunk) => {
+			const answer = await api.post<components['schemas']['MoveManyDone']>('/assets/move', {
 				body: { asset_ids: chunk, folder_id: folderId, ...copy }
-			})
-		);
+			});
+			queued += answer.queued;
+			return answer;
+		});
 		this.#selection.clear();
 		if (done.changed > 0) {
 			libraryChanges.changed();
 			toasts.show(`Moved ${done.changed === 1 ? 'the file' : `${counted(done.changed)} files`}`, {
 				tone: 'success'
 			});
+		}
+		if (queued > 0) {
+			toasts.show(
+				`Moving ${queued === 1 ? 'the file' : `${counted(queued)} files`} to another drive. You can follow it under Tasks and Activity in Settings.`,
+				{ tone: 'success' }
+			);
 		}
 		if (done.skipped > 0) {
 			// The server's sentence says how to fix it.

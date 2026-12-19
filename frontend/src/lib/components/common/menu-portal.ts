@@ -25,6 +25,8 @@ const WHAT_THE_MENU_SAYS = Symbol('sift:menu');
 interface MenuSays {
 	/** Where the layers this menu owns are drawn. Null is the end of the document. */
 	where: () => Element | null | undefined;
+	/** Run `then` once, when this whole menu next closes, flyouts and all. */
+	whenClosed?: (then: () => void) => void;
 }
 
 /** Said by a menu, once, for every row in it. */

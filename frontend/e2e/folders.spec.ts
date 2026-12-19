@@ -270,10 +270,10 @@ test('the columns view uses the width of the window and the list does not', asyn
 	/* A list puts every name at the same x. */
 	expect(await columnsUsed(page), 'the list view is already in columns').toBe(1);
 
-	await page.getByRole('button', { name: 'Folders in columns' }).click();
+	await page.getByRole('button', { name: 'Show folders in columns' }).click();
 	await expect.poll(() => columnsUsed(page), { timeout: 5000 }).toBeGreaterThan(1);
 
-	await page.getByRole('button', { name: 'Folders as a list' }).click();
+	await page.getByRole('button', { name: 'Show folders as a list' }).click();
 	await expect.poll(() => columnsUsed(page), { timeout: 5000 }).toBe(1);
 });
 
@@ -327,7 +327,7 @@ test('right-clicking the empty ground of the band offers what the folder itself 
 
 	await page.mouse.click(ground?.x ?? 0, ground?.y ?? 0, { button: 'right' });
 
-	await expect(page.getByRole('menuitem', { name: 'New folder' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Create folder' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Properties' })).toBeVisible();
 });
 

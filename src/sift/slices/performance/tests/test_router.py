@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import functools
+import importlib
 import threading
 import time
 from collections.abc import Iterator
@@ -614,6 +615,47 @@ def test_the_folders_on_each_storage_are_read_from_the_library_never_kept_with_t
     assert [one["folders"] for one in body["measurement"]["storages"]] == ["Added since", ""]
 
 
+def test_each_storage_counts_its_folders_rather_than_leaving_the_names_to_be_split(
+    client: TestClient,
+) -> None:
+    """A folder named with a comma is still one folder."""
+    runner = part_of_app(client.app, SELF_TEST_RUNNER)  # type: ignore[arg-type]
+    runner.state = a_finished_run()
+    runner.state.measurement = Measurement(
+        cores=8,
+        storages=(selftest.StorageCurve(storage="C:\\", label="Local", remote=False),),
+    )
+    roots = (Path("C:/Trips, 2024"), Path("C:/Clips"))
+
+    async def now_on() -> list[selftest.StorageToMeasure]:
+        return [selftest.StorageToMeasure("C:\\", "Trips, 2024, Clips", False, roots)]
+
+    runner._storages = now_on
+
+    body = _as_admin(client).get("/api/performance/self-test").json()
+
+    [local] = body["measurement"]["storages"]
+    assert (local["folders"], local["folder_count"]) == ("Trips, 2024, Clips", 2)
+
+
+def test_a_storage_with_no_number_yet_is_named_with_why(client: TestClient) -> None:
+    runner = part_of_app(client.app, SELF_TEST_RUNNER)  # type: ignore[arg-type]
+    runner.state = a_finished_run()
+    runner.state.measurement = Measurement(cores=8)
+
+    async def now_on() -> list[selftest.StorageToMeasure]:
+        return [selftest.StorageToMeasure(storage="E:\\", label="Clips", remote=False, roots=())]
+
+    runner._storages = now_on
+    runner.unmeasured["E:\\"] = "Sift measures it by itself once nothing else is reading it"
+
+    body = _as_admin(client).get("/api/performance/self-test").json()
+
+    [named] = body["measurement"]["storages"]
+    assert (named["storage"], named["folders"], named["levels"]) == ("E:\\", "Clips", [])
+    assert named["failed"] == runner.unmeasured["E:\\"]
+
+
 def test_a_first_part_is_said_until_the_full_run_and_toasts_keep_asking_for_it(
     client: TestClient,
 ) -> None:
@@ -700,3 +742,19 @@ def test_each_storage_shows_what_sift_achieves_against_what_it_can_give(
     assert shown[0]["listed_per_second"] == 1650
     assert shown[1]["achieved_mb_per_second"] is None and shown[1]["achieved_percent"] is None
     assert shown[1]["read_megabytes"] is None and shown[1]["small_files_per_second"] is None
+
+
+def test_a_note_that_a_reading_was_disturbed_is_marked_a_warning() -> None:
+    view = importlib.import_module("sift.slices.performance.router")._view(
+        SelfTest(),
+        current={},
+        rounds=3,
+        measured=True,
+        notes=[f"Faces at 4 at the same time was {selftest.BUSY}.", "Sift tried 1 other mix."],
+    )
+
+    assert view.notes == [
+        f"Faces at 4 at the same time was {selftest.BUSY}.",
+        "Sift tried 1 other mix.",
+    ]
+    assert view.warnings == [f"Faces at 4 at the same time was {selftest.BUSY}."]

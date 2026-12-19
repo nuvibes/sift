@@ -68,7 +68,9 @@ describe('the rows', () => {
 			tools: [{ key: 'yt-dlp', name: 'yt-dlp', version: '2026.03.17', shipped: false }]
 		});
 
-		expect(text()).toContain('own copy');
+		expect(text()).toContain(
+			"A copy already on the computer running Sift, because Sift didn't find its own."
+		);
 		expect(text()).not.toContain('Shipped with Sift.');
 	});
 

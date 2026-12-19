@@ -9,5 +9,5 @@ tokens:
   - '(?i:\byour computer\b)'
   - '(?i:\bthe computer (?:your library is on|Sift runs on|that holds it)\b)'
   - '(?i:\bthe device Sift runs on\b)'
-  - '\bthe PC\b'
+  - '\bthe PC\b(?! running Sift\b)'
   - '(?i:\bthis machine\b)'

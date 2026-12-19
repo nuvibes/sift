@@ -128,7 +128,10 @@ class TaskView(Wire):
     unit: str = Field(description="What one of `waiting` is, said once: file, or run.")
     units: str = Field(description="The same, said of several: files, or runs.")
     held: int = Field(description="Of that, the work held to quiet hours.")
-    running: bool = Field(description="Whether any of its work is running this moment.")
+    running: bool = Field(
+        description="Whether a run of it is going: any of its work running this moment, or its "
+        "pass's run still open in the work ledger, which closes a little after its last task."
+    )
     off: SwitchedOff | None = Field(
         description="The switch its feature is turned off by, or null when nothing is switched off."
     )

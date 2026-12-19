@@ -170,7 +170,7 @@ it('puts the address a connected tunnel is on beside its name, covered as Settin
 	const harborline = items.find((one) => words(one).includes('Harborline')) as Element;
 	expect(harborline.querySelector('.covered')?.textContent).toBe('51.100.23');
 	expect(harborline.querySelector('button')?.getAttribute('aria-label')).toBe(
-		'Show the whole of the address of the server Harborline is connected to'
+		'Show the whole of the address of the VPN server Harborline is connected to'
 	);
 	const stillwater = items.find((one) => words(one).includes('Stillwater')) as Element;
 	expect(stillwater.querySelector('.covered')).toBeNull();
