@@ -10,6 +10,7 @@ import threading
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -587,16 +588,21 @@ def test_a_pass_read_too_scattered_is_never_priced_from_it() -> None:
 
 
 async def test_the_widths_are_chosen_by_the_measuring_core_and_a_failing_one_is_unfit(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Two files side by side are twice as quick as one; at four, files fail. The core reads
     the widths in turns, two is chosen and four, with its failures, is never the answer."""
     active = [0]
+    # A played clock: files begun together end together, with no timer's step in the reading.
+    gone = [0.0]
+    monkeypatch.setattr(mm, "time", SimpleNamespace(monotonic=lambda: gone[0]))
 
     async def file(*_args: Any, **_kwargs: Any) -> bool:
         active[0] += 1
         width = active[0]
-        await asyncio.sleep(0.01)
+        begun = gone[0]
+        await asyncio.sleep(0)
+        gone[0] = max(gone[0], begun + 0.01)
         await asyncio.sleep(0)
         active[0] -= 1
         return width < 3

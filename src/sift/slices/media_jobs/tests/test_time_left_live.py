@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
@@ -59,6 +60,8 @@ async def test_the_rows_are_said_only_while_a_run_lives_and_no_screen_has(
             raise RuntimeError("a read that failed")
 
     monkeypatch.setattr(router, "_say_now", said)
+    # A logger bound here, so the capture sees it whichever test used the router's own first.
+    monkeypatch.setattr(router, "log", structlog.get_logger("said"))
     monkeypatch.setattr(pooled, "_LAST_SAID", [float("-inf")])
     book = _Book()
     stop = asyncio.Event()

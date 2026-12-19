@@ -37,7 +37,7 @@ async def test_history_lines_carry_each_persons_cover_and_a_bare_line_stays_bare
                 words="2 people",
                 links=(
                     Link(kind="person", id="p1", name="Ada Lumen"),
-                    Link(kind="person", id="p2", name="Bea Lumen"),
+                    Link(kind="person", id="p2", name="Ada Fennimore"),
                 ),
             ),
         ),

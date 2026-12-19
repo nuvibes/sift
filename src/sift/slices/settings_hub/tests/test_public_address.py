@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Public address setting keeps a host name and nothing else."""
+"""The setting for the public address keeps a host name and nothing else."""
 
 from __future__ import annotations
 

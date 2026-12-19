@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whose Loops a viewer is shown: their own, the machine's and an admin's, never another guest's."""
+"""The Loops a viewer is shown: their own, the machine's and an admin's, never another guest's."""
 
 from __future__ import annotations
 

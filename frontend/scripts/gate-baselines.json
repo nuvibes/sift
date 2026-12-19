@@ -12,7 +12,7 @@
 	"client-coverage": {
 		"untouched": 0,
 		"lines": 87.24,
-		"uncovered_lines": 5993
+		"uncovered_lines": 5995
 	},
 	"state-matrix": {
 		"undrawn": 0
