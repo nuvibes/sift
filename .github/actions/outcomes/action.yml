@@ -1,0 +1,26 @@
+name: outcomes
+description: Lists the tests that failed, and those that passed only when run again, in the job's summary, and uploads the lists.
+
+# Reads the folder `pytest --outcomes` and `.github/scripts/outcomes.py browser` write into, and
+# leaves it as the artifact `outcomes-<name>` for the job that combines every job's lists.
+
+inputs:
+  name:
+    description: What this job's lists are called, unique within the run.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/outcomes"
+        uv run python .github/scripts/outcomes.py job "$RUNNER_TEMP/outcomes" >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: outcomes-${{ inputs.name }}
+        path: ${{ runner.temp }}/outcomes/
+        if-no-files-found: ignore
+        overwrite: true
+        retention-days: 30

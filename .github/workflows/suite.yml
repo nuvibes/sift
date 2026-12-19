@@ -9,6 +9,11 @@ name: suite
 #
 # Windows for every job that runs Sift: the coverage gates hold every module at 100% as measured
 # where Sift ships, and the suite's platform branches are the installer's.
+#
+# A test that fails here is run again, twice at most. One that fails every time fails its job;
+# one that passes on another try does not, and is named in its job's summary and in the list the
+# last job combines (the artifact `flaky-tests`). Nothing else runs a test twice: a run on a
+# checkout, quick.yml and hunt.yml report the first failure.
 
 on:
   push:
@@ -55,7 +60,11 @@ jobs:
           set -euo pipefail
           mapfile -t files < <(uv run python .github/scripts/shard_tests.py \
             "${{ strategy.job-index }}" "${{ strategy.job-total }}")
-          uv run pytest -n auto "${files[@]}"
+          uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.shard }}
 
   # The statement ledger's record for the runner's own SQLite build, which differs from a
   # checkout's: run by hand, and its file merged into tests/gates/data/statement_ledger.json.
@@ -97,7 +106,11 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(uv run python .github/scripts/shard_tests.py --alone)
-          uv run pytest -n auto "${files[@]}"
+          uv run pytest -n auto --reruns 2 -rR --outcomes "$RUNNER_TEMP/outcomes" "${files[@]}"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: authz
 
   # The per-module gates at 100%, declared once in scripts/coverage_gates.sh for this job and
   # scripts/ci-local.sh alike, in ten shards dealt by how long each gate takes
@@ -139,7 +152,13 @@ jobs:
 
       - name: The coverage gates hold at 100 percent
         if: ${{ !cancelled() }}
-        run: SIFT_CI_JOBS="$(nproc)" bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/10"
+        run: |
+          COV_PYTEST_ARGS="--reruns 2 -rR --outcomes $RUNNER_TEMP/outcomes" SIFT_CI_JOBS="$(nproc)" \
+            bash scripts/coverage_gates.sh --shard "${{ matrix.shard }}/10"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-${{ matrix.shard }}
 
   # The app in a real browser, served by the real server: the one check of the assembly, where a
   # policy refusing the app's own script is a blank page behind a perfectly good 200.
@@ -153,6 +172,7 @@ jobs:
       # Two browsers at the same time: the runner's four cores are shared with the server under test, and
       # more than it can serve together ends in timeouts that read as failures.
       E2E_WORKERS: "2"
+      E2E_RETRIES: "2"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -178,9 +198,20 @@ jobs:
           Get-NetTCPConnection | Group-Object State | Select-Object Name, Count | Format-Table
           Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory, TotalVisibleMemorySize | Format-List
 
-      # What each failed test left: the page as it stood when the assertion gave up.
+      - name: Which tests failed, and which passed only when run again
+        if: ${{ !cancelled() }}
+        run: |
+          uv run python .github/scripts/outcomes.py browser frontend/test-results/report.json \
+            "$RUNNER_TEMP/outcomes"
+      - uses: ./.github/actions/outcomes
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e
+
+      # What each failed try left: the page as it stood when the assertion gave up, and for a test
+      # run again, the recording of its second try.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: browser-test-results
           path: frontend/test-results/
@@ -229,3 +260,30 @@ jobs:
       - name: Measuring the machine runs on the ffmpeg that ships
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_selftest.py
+
+  # Every job's flaky tests in one list: in this job's summary, and as the artifact `flaky-tests`.
+  flaky:
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [tests, authz, coverage, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Every job's lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/outcomes"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'outcomes-*' \
+            --dir "$RUNNER_TEMP/outcomes" || echo "::warning::No job uploaded its lists."
+          python3 .github/scripts/outcomes.py run "$RUNNER_TEMP/outcomes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: flaky-tests
+          path: ${{ runner.temp }}/outcomes/flaky-tests.txt
+          retention-days: 30

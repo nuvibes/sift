@@ -174,7 +174,11 @@ _cov() {  # _cov <test-path>... <--cov=...>...
     own="$(mktemp "${TMPDIR:-/tmp}/sift-cov.XXXXXX" 2>/dev/null)" || own="$PWD/.coverage.sift-cov.$$"
     export COVERAGE_FILE="$own"
   fi
-  "$UV" run pytest "$@" "${split[@]}" --cov-branch --cov-report=term-missing --cov-fail-under=100
+  # More pytest arguments for every gate, split on spaces. The hosted suite asks through this for
+  # a failed test to be run again; unset, as on a checkout, the first failure is the result.
+  local more=()
+  [ -n "${COV_PYTEST_ARGS:-}" ] && read -ra more <<<"$COV_PYTEST_ARGS"
+  "$UV" run pytest "$@" "${split[@]}" "${more[@]}" --cov-branch --cov-report=term-missing --cov-fail-under=100
   rc=$?
   if [ -n "$own" ]; then
     unset COVERAGE_FILE

@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A test that passes only on another try is named, and only the hosted suite gives it one.
+
+The suite runs a failed test again so that one slow moment on a shared machine does not fail a
+run, and that is safe only while every test that needed it is listed where somebody reads it. So
+the pieces are pinned together: what `--outcomes` records, how the lists combine, that the suite
+asks for both in every job that runs tests, and that nothing else asks for a second try.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any
+
+import pytest
+import yaml
+
+pytestmark = [pytest.mark.gate, pytest.mark.unit]
+
+REPO = Path(__file__).resolve().parents[2]
+WORKFLOWS = REPO / ".github" / "workflows"
+SUITE = WORKFLOWS / "suite.yml"
+HUNT = WORKFLOWS / "hunt.yml"
+
+#: What asks for a failed test to be run again: pytest's flag, and the browser run's variable.
+SECOND_TRY = re.compile(r"--reruns|E2E_RETRIES")
+
+
+def load(path: Path, name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def outcomes() -> ModuleType:
+    return load(REPO / ".github" / "scripts" / "outcomes.py", "outcomes_under_test")
+
+
+def jobs(path: Path) -> dict[str, Any]:
+    found: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+    return found
+
+
+def scripts(job: dict[str, Any]) -> str:
+    return "\n".join(str(step.get("run", "")) for step in job["steps"])
+
+
+def uses(job: dict[str, Any], action: str) -> bool:
+    return any(step.get("uses") == action for step in job["steps"])
+
+
+# ------------------------------------------------------------------------------ what is recorded
+
+
+def session(folder: Path | None, *, worker: bool = False) -> Any:
+    config = SimpleNamespace(getoption=lambda name: str(folder) if folder else None)
+    if worker:
+        config.workerinput = {}
+    return SimpleNamespace(config=config)
+
+
+def test_a_session_writes_what_failed_and_what_passed_on_another_try(tmp_path: Path) -> None:
+    recorder = load(REPO / "conftest.py", "conftest_under_test")
+    report = SimpleNamespace
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", outcome="rerun", failed=False))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::slow", outcome="passed", failed=False))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::broken", outcome="rerun", failed=False))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::broken", outcome="failed", failed=True))
+    recorder.pytest_runtest_logreport(report(nodeid="t.py::fine", outcome="passed", failed=False))
+    recorder.pytest_collectreport(report(nodeid="unread.py", failed=True))
+
+    recorder.pytest_sessionfinish(session(None))
+    recorder.pytest_sessionfinish(session(tmp_path, worker=True))
+    assert not list(tmp_path.iterdir()), "a session not asked, or a worker, wrote lists"
+
+    recorder.pytest_sessionfinish(session(tmp_path))
+    recorder.pytest_sessionfinish(session(tmp_path))
+    flaky = sorted(tmp_path.glob("*.flaky"))
+    failed = sorted(tmp_path.glob("*.failed"))
+    assert len(flaky) == len(failed) == 2, "two sessions in one folder share a file"
+    assert flaky[0].read_text(encoding="utf-8") == "t.py::slow\n"
+    assert failed[0].read_text(encoding="utf-8") == "t.py::broken\nunread.py\n"
+
+
+def test_a_browser_report_becomes_the_same_lists(outcomes: ModuleType, tmp_path: Path) -> None:
+    def spec(title: str, status: str) -> dict[str, Any]:
+        return {"title": title, "file": "a.spec.ts", "tests": [{"status": status}]}
+
+    report = {
+        "suites": [
+            {
+                "title": "a.spec.ts",
+                "file": "a.spec.ts",
+                "specs": [spec("opens", "expected"), spec("hovers", "flaky")],
+                "suites": [
+                    {
+                        "title": "a dialog",
+                        "file": "a.spec.ts",
+                        "specs": [spec("shuts", "unexpected")],
+                    }
+                ],
+            }
+        ]
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    outcomes.browser(tmp_path / "report.json", tmp_path / "out")
+    assert outcomes.read(tmp_path / "out", "flaky") == {"a.spec.ts > hovers"}
+    assert outcomes.read(tmp_path / "out", "failed") == {"a.spec.ts > a dialog > shuts"}
+
+
+def lists(root: Path, artifact: str, *, flaky: str = "", failed: str = "") -> None:
+    folder = root / artifact
+    folder.mkdir()
+    (folder / "x.flaky").write_text(flaky, encoding="utf-8")
+    (folder / "x.failed").write_text(failed, encoding="utf-8")
+
+
+def test_a_run_names_each_flaky_test_with_the_jobs_it_was_flaky_in(
+    outcomes: ModuleType, tmp_path: Path
+) -> None:
+    lists(tmp_path, "outcomes-tests-3", flaky="t.py::slow\n", failed="t.py::broken\n")
+    lists(tmp_path, "outcomes-coverage-9", flaky="t.py::slow\nu.py::late\n")
+    said = outcomes.run(tmp_path)
+    assert (tmp_path / "flaky-tests.txt").read_text(encoding="utf-8") == (
+        "t.py::slow  (coverage-9, tests-3)\nu.py::late  (coverage-9)\n"
+    )
+    assert "Passed only when run again: 2" in said and "broken" not in said
+
+    one = outcomes.job(tmp_path / "outcomes-tests-3")
+    assert "run again: 1" in one and "`t.py::slow`" in one and "Failed: 1" in one
+    assert "missing" in outcomes.job(tmp_path), (
+        "a job with no lists reads as a job with no flaky tests"
+    )
+
+
+def test_a_hunt_counts_the_copies_a_test_failed_in(outcomes: ModuleType, tmp_path: Path) -> None:
+    lists(tmp_path, "outcomes-1-tests-3", failed="t.py::often\nt.py::once\n")
+    lists(tmp_path, "outcomes-2-tests-3", failed="t.py::often\n")
+    # The same test in two jobs of one copy is one copy.
+    lists(tmp_path, "outcomes-2-authz", failed="t.py::often\n", flaky="t.py::never\n")
+    lists(tmp_path, "outcomes-3-e2e")
+    said = outcomes.hunt(tmp_path, 3)
+    assert (tmp_path / "failed-tests.txt").read_text(encoding="utf-8") == (
+        "2 of 3  t.py::often\n1 of 3  t.py::once\n"
+    )
+    assert "Failed in at least one of 3 copies: 2" in said
+
+
+# -------------------------------------------------------------------------- who asks for another try
+
+
+@pytest.mark.parametrize("name", ["tests", "authz", "coverage", "e2e"])
+def test_every_suite_job_that_runs_tests_retries_and_lists(name: str) -> None:
+    job = jobs(SUITE)[name]
+    asked = scripts(job) + json.dumps(job.get("env", {}))
+    assert SECOND_TRY.search(asked), f"suite.yml:{name} gives a failed test no second try"
+    assert "outcomes" in scripts(job), f"suite.yml:{name} records no outcomes"
+    assert uses(job, "./.github/actions/outcomes"), f"suite.yml:{name} uploads no lists"
+
+
+def test_the_suite_combines_every_jobs_lists() -> None:
+    job = jobs(SUITE)["flaky"]
+    assert set(job["needs"]) == {"tests", "authz", "coverage", "e2e"}
+    assert "outcomes.py run" in scripts(job)
+    assert "!cancelled()" in job["if"], "a failed job would skip the list of what was flaky"
+
+
+def test_nothing_but_the_suite_runs_a_failed_test_again() -> None:
+    """A second try anywhere else hides a failure from whoever is looking at it."""
+    quiet = [*sorted(WORKFLOWS.glob("*.yml")), REPO / "scripts" / "ci-local.sh"]
+    assert len(quiet) > 5, "the reader has stopped finding the workflows"
+    asking = [
+        path.name for path in quiet if path != SUITE and SECOND_TRY.search(path.read_text("utf-8"))
+    ]
+    assert not asking, f"these ask for a failed test to be run again: {asking}"
+
+    config = (REPO / "frontend" / "playwright.config.ts").read_text(encoding="utf-8")
+    assert "retries: Number(process.env.E2E_RETRIES ?? 0)" in config
+    options = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    assert "--reruns" not in options.split("[tool.pytest.ini_options]")[1]
