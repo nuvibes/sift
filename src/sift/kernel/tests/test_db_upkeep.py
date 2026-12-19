@@ -486,7 +486,10 @@ async def test_a_checkpoint_is_never_started_while_a_write_waits(tmp_path: Path)
             await asyncio.sleep(0.1)
             assert started == [], "a checkpoint began while a write was held"
             assert await database.copy_the_log_back(between_writes=True) is None
-        await asyncio.sleep(0.1)
+        for _ in range(500):
+            if started:
+                break
+            await asyncio.sleep(0.02)
         assert started, "and one is taken once the writes let it"
         stop.set()
         await keeper

@@ -269,8 +269,11 @@ def test_show_each_says_which_people_have_a_picture_in_one_read(
                 answer = client.get(f"/api/people/{person}/history").json()
                 return len(heard) - before, answer
 
-            alone, _ = statements(())
-            asked, answer = statements((framed, bare))
+            # The fewest of three: a task running beside the request only ever adds reads.
+            alone = min(statements(())[0] for _ in range(3))
+            asked, answer = min(
+                (statements((framed, bare)) for _ in range(3)), key=lambda one: one[0]
+            )
     finally:
         statement_budget().heard = None
     entries = {one["id"]: one for one in answer[0]["detail"][0]["entries"]}

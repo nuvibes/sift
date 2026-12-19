@@ -90,6 +90,9 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
     with capture_logs() as written:
         async with _guest_rig(tmp_path / "send", run=False) as rig:
             live = rig.live
+            # One second throughout: the redial stamps the clock again a moment after the cut.
+            at = rig.sessions.now()
+            monkeypatch.setattr(rig.sessions, "now", lambda: at)
             live.control = _Said(ConnectionResetError("gone"))  # type: ignore[assignment]
             live._ping = asyncio.create_task(asyncio.Event().wait())
             pinging = live._ping
