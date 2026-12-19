@@ -721,11 +721,14 @@ test('the tooltip over a tile colours its status word', async ({ page }) => {
 	await expect(page.locator('.marks .mark')).toHaveCount(2);
 
 	const inkOf = async (index: number): Promise<string> => {
-		// The tile lifts on hover, so it is hovered before its chip.
-		await page.locator('.tile-frame').nth(index).hover();
-		await page.locator('.marks .mark').nth(index).hover();
+		// The chip shows only while its tile is hovered, so the tile is hovered first. A notice
+		// arriving above the grid moves the tile from under the pointer: both are hovered again.
 		const lead = page.locator('[role="tooltip"] .lead');
-		await expect(lead).toBeVisible();
+		await expect(async () => {
+			await page.locator('.tile-frame').nth(index).hover();
+			await page.locator('.marks .mark').nth(index).hover({ timeout: 2000 });
+			await expect(lead).toBeVisible({ timeout: 2000 });
+		}).toPass();
 		return lead.evaluate((node) => getComputedStyle(node).color);
 	};
 
