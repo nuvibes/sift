@@ -99,21 +99,21 @@ version's section, dated, when that version is published.
 
 **Settings and tasks**
 
-- `pending` **Settings panes are shorter.** Long lists, the Task Queue and rarely used forms start
+- `b3d4f3ad5` **Settings panes are shorter.** Long lists, the Task Queue and rarely used forms start
   folded, and Performance shows each drive as one row. Tasks and Activity went from 4,457 to 1,956
   pixels tall.
-- `pending` **Settings moved to where you'd look.** Who can reach Sift is one group on Privacy and
+- `b3d4f3ad5` **Settings moved to where you'd look.** Who can reach Sift is one group on Privacy and
   Security, guest rules are on User Management, libraries are on General, and a folder's import
   settings are on Folders. Old links land on the new place.
-- `pending` **Each recognition switch has one home.** Faces, Smart Search and Watermarks turn on
+- `b3d4f3ad5` **Each recognition switch has one home.** Faces, Smart Search and Watermarks turn on
   or off on their own pane.
-- `pending` **Buttons start with what they do.** Create folder, Show similar and Choose layout
+- `b3d4f3ad5` **Buttons start with what they do.** Create folder, Show similar and Choose layout
   replace labels that only named a thing.
-- `pending` **Time left is a range.** It reads "About 2 hours to 4 days", and adds "slower in eco
+- `b3d4f3ad5` **Time left is a range.** It reads "About 2 hours to 4 days", and adds "slower in eco
   mode" while Sift holds back.
-- `pending` **Tasks count each file once.** Identify used to count a file once for every kind of
+- `b3d4f3ad5` **Tasks count each file once.** Identify used to count a file once for every kind of
   recognition.
-- `pending` **Every act on a selection puts it away when it works.** If one is refused, your
+- `b3d4f3ad5` **Every act on a selection puts it away when it works.** If one is refused, your
   selection stays so you can try again.
 
 ### 🆕 Additions and New Features
@@ -194,22 +194,22 @@ version's section, dated, when that version is published.
 
 **Moving files**
 
-- `pending` **Finished files move to their long-term folder by themselves.** Give a folder a rule
+- `b3d4f3ad5` **Finished files move to their long-term folder by themselves.** Give a folder a rule
   in `Settings > Folders`, and Sift moves each finished file to the folder you name, on any drive.
-- `pending` **You can move files to another drive.** Sift copies the file, checks the copy, and
+- `b3d4f3ad5` **You can move files to another drive.** Sift copies the file, checks the copy, and
   only then removes the original. An interrupted move finishes or undoes itself at the next start.
-- `pending` **Small files move several at a time when that is faster.** On a slow test share, 200
+- `b3d4f3ad5` **Small files move several at a time when that is faster.** On a slow test share, 200
   small files moved in 72% less time.
-- `pending` **An archive moves with its pictures.** Each picture keeps its People, tags and Loops.
-- `pending` **Downloads wait for room.** When their drive is nearly full, Sift moves finished
+- `b3d4f3ad5` **An archive moves with its pictures.** Each picture keeps its People, tags and Loops.
+- `b3d4f3ad5` **Downloads wait for room.** When their drive is nearly full, Sift moves finished
   files off it first.
-- `pending` **Change location works for any folder.** Its sharing, settings and rules come along.
+- `b3d4f3ad5` **Change location works for any folder.** Its sharing, settings and rules come along.
 
 **Users**
 
-- `pending` **See everything a guest can see.** User Management lists what's shared with a guest
+- `b3d4f3ad5` **See everything a guest can see.** User Management lists what's shared with a guest
   by kind, with file counts, and what's restricted for them.
-- `pending` **Guests can add a Collection from Collections.**
+- `b3d4f3ad5` **Guests can add a Collection from Collections.**
 
 ### 🪲 Fixes
 
@@ -321,11 +321,11 @@ version's section, dated, when that version is published.
 
 **Found while finishing 0.2.5**
 
-- `pending` **Change location moves only the folder you chose.** From a library folder's menu, it
+- `b3d4f3ad5` **Change location moves only the folder you chose.** From a library folder's menu, it
   also took every other library folder in the same parent folder.
-- `pending` **A busy CPU no longer stops a drive from being measured.** A measurement that can't
+- `b3d4f3ad5` **A busy CPU no longer stops a drive from being measured.** A measurement that can't
   run gives up after 20 seconds instead of 120.
-- `pending` **A task with files waiting for you no longer says Up to date.**
+- `b3d4f3ad5` **A task with files waiting for you no longer says Up to date.**
 
 ### 🗑️ Removals
 
