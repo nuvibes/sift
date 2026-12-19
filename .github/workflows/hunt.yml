@@ -13,6 +13,11 @@ on:
       copies:
         description: How many copies of each job to run, from 1 to 10
         default: "5"
+  # A workflow is dispatched only once it is on the default branch; until then a push that changes
+  # this file starts it here.
+  push:
+    branches: [ci-keeper]
+    paths: [.github/workflows/hunt.yml]
 
 # Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
@@ -39,7 +44,7 @@ jobs:
     steps:
       - id: count
         env:
-          COPIES: ${{ inputs.copies }}
+          COPIES: ${{ inputs.copies || '5' }}
         run: |
           set -euo pipefail
           if ! [[ "$COPIES" =~ ^([1-9]|10)$ ]]; then
