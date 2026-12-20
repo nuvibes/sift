@@ -23,6 +23,7 @@ CLIENT = Path(__file__).resolve().parents[2] / "frontend" / "src"
 #: The screens about faces and about sharing them, where a fingerprint can only be a face's.
 FACE_SHARING_SCREENS = (
     "lib/settings-ui/Faces.svelte",
+    "lib/settings-ui/FacesLists.svelte",
     "lib/settings-ui/Faces.search.ts",
     "lib/components/swap/StartSwap.svelte",
     "lib/components/swap/OfferScreen.svelte",

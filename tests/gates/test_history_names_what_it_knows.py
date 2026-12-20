@@ -55,12 +55,8 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import history_of_asset
-from sift.kernel.access.history_entity import (
-    history_of_collection,
-    history_of_photo_set,
-    history_of_site,
-    history_of_tag,
-)
+from sift.kernel.access.history_entity import history_of_site, history_of_tag
+from sift.kernel.access.history_members import history_of_collection, history_of_photo_set
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id

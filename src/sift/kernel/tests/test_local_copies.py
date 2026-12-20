@@ -25,7 +25,7 @@ from sift.kernel.archives import (
     copy_settled,
     extract_member,
 )
-from sift.kernel.content import identity_places
+from sift.kernel.content import identity_local_copies
 from sift.kernel.content.identity import ContentStore
 from sift.kernel.jobs import JobContext, JobQueue, register_handler
 from sift.kernel.media_sources import resolve
@@ -36,7 +36,7 @@ from sift.testing.fixtures import LibraryRoot
 
 @pytest.fixture(autouse=True)
 def _nothing_handed_out() -> None:
-    identity_places._HANDED_OUT.clear()
+    identity_local_copies._HANDED_OUT.clear()
 
 
 @pytest.fixture
@@ -269,7 +269,7 @@ async def test_past_its_ceiling_even_a_copy_with_work_owed_goes_and_it_is_said(
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(identity_places, "OWED_CEILING_TIMES", 1)
+    monkeypatch.setattr(identity_local_copies, "OWED_CEILING_TIMES", 1)
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
     owed = _held(cache, "owed", 400, 1_500_000_000)
     new = _held(cache, "new", 400, 1_700_000_000)
@@ -296,13 +296,13 @@ async def test_a_cache_is_walked_when_its_counted_bytes_say_over_budget_and_once
     new = _held(cache, "new", 400, 1_700_000_000)
     await job_queue.enqueue(thumbnails, {"asset_id": "owed"})
     walks: list[Path] = []
-    listing = identity_places._cached
+    listing = identity_local_copies._cached
 
     def counted_listing(directory: Path) -> list[tuple[float, int, Path]]:
         walks.append(directory)
         return listing(directory)
 
-    monkeypatch.setattr(identity_places, "_cached", counted_listing)
+    monkeypatch.setattr(identity_local_copies, "_cached", counted_listing)
 
     # Over budget with nothing but owed copies: walked, then not again within the minute.
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, new)
@@ -311,7 +311,7 @@ async def test_a_cache_is_walked_when_its_counted_bytes_say_over_budget_and_once
     assert len(walks) == 1, "the minute after a walk that left only owed copies, none"
     assert idle.is_file()
 
-    monkeypatch.setattr(identity_places, "KEEP_WALK_EVERY_SECONDS", 0.0)
+    monkeypatch.setattr(identity_local_copies, "KEEP_WALK_EVERY_SECONDS", 0.0)
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, idle)
     assert len(walks) == 2 and not new.exists(), "walked again, the free copy dropped"
 
@@ -333,7 +333,7 @@ async def test_a_cache_that_had_to_drop_owed_copies_files_no_take_in_copy_for_a_
 ) -> None:
     """A take-in's copy is owed work at the end of every queue: in a cache already dropping copies
     owed work, it would only be dropped before its passes come, or push out one they reach sooner."""
-    monkeypatch.setattr(identity_places, "OWED_CEILING_TIMES", 1)
+    monkeypatch.setattr(identity_local_copies, "OWED_CEILING_TIMES", 1)
     monkeypatch.setattr(ContentStore, "ARCHIVE_CACHE_BUDGET", 500)
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
     owed = _held(cache, "owed", 400, 1_500_000_000)
@@ -362,17 +362,17 @@ async def test_a_cache_that_had_to_drop_owed_copies_files_no_take_in_copy_for_a_
         walks.append(folder)
         return []
 
-    monkeypatch.setattr(identity_places, "_cached", counted)
+    monkeypatch.setattr(identity_local_copies, "_cached", counted)
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, pulled)
     assert not walks and pulled.is_file(), "a pass's pull walked a cache at its ceiling again"
     beyond = _held(cache, "beyond", 400, 1_900_000_000)
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, beyond)
     assert len(walks) == 1, "a cache more than a budget past its ceiling was not walked"
     monkeypatch.undo()
-    monkeypatch.setattr(identity_places, "OWED_CEILING_TIMES", 1)
+    monkeypatch.setattr(identity_local_copies, "OWED_CEILING_TIMES", 1)
     monkeypatch.setattr(ContentStore, "ARCHIVE_CACHE_BUDGET", 500)
 
-    monkeypatch.setattr(identity_places, "FULL_OF_OWED_SECONDS", 0.0)
+    monkeypatch.setattr(identity_local_copies, "FULL_OF_OWED_SECONDS", 0.0)
     again = await content_store.keep_local_copy("again", scratch("c"), from_archive=True)
     assert again is not None and again.is_file(), "a minute on, a take-in copy is filed again"
 
@@ -392,13 +392,13 @@ async def test_a_walk_that_drops_the_free_copies_and_leaves_owed_ones_over_budge
         _held(cache, name, 400, 1_500_000_000)
         await job_queue.enqueue(thumbnails, {"asset_id": name})
     walks: list[Path] = []
-    listing = identity_places._cached
+    listing = identity_local_copies._cached
 
     def counted(directory: Path) -> list[tuple[float, int, Path]]:
         walks.append(directory)
         return listing(directory)
 
-    monkeypatch.setattr(identity_places, "_cached", counted)
+    monkeypatch.setattr(identity_local_copies, "_cached", counted)
 
     await content_store._keep(
         ContentStore.ARCHIVE_CACHE, 500, _held(cache, "new", 100, 1_600_000_000)
@@ -428,23 +428,23 @@ def test_a_copy_handed_to_a_reader_lately_is_not_dropped_under_it(tmp_path: Path
     read = _held(cache, "read", 400, 1_500_000_000)
     other = _held(cache, "other", 400, 1_600_000_000)
     new = _held(cache, "new", 400, 1_700_000_000)
-    identity_places._handed_out(read)
+    identity_local_copies._handed_out(read)
 
-    dropped = identity_places._drop(cache, identity_places._cached(cache), 800, new, ceiling=1_200)[
-        :2
-    ]
+    dropped = identity_local_copies._drop(
+        cache, identity_local_copies._cached(cache), 800, new, ceiling=1_200
+    )[:2]
 
     assert dropped == (1, 0)
     assert read.is_file() and not other.exists()
 
 
 def test_a_note_of_a_copy_handed_out_long_ago_is_let_go(monkeypatch: pytest.MonkeyPatch) -> None:
-    identity_places._HANDED_OUT[Path("old")] = -identity_places.HANDED_OUT_SECONDS * 2
-    monkeypatch.setattr(identity_places, "_HANDED_OUT_NOTES", 1)
+    identity_local_copies._HANDED_OUT[Path("old")] = -identity_local_copies.HANDED_OUT_SECONDS * 2
+    monkeypatch.setattr(identity_local_copies, "_HANDED_OUT_NOTES", 1)
 
-    identity_places._handed_out(Path("new"))
+    identity_local_copies._handed_out(Path("new"))
 
-    assert set(identity_places._HANDED_OUT) == {Path("new")}
+    assert set(identity_local_copies._HANDED_OUT) == {Path("new")}
 
 
 def test_a_part_written_now_is_never_counted_or_dropped(tmp_path: Path) -> None:
@@ -453,7 +453,7 @@ def test_a_part_written_now_is_never_counted_or_dropped(tmp_path: Path) -> None:
     part.parent.mkdir(parents=True)
     part.write_bytes(b"x" * 1_000)
 
-    identity_places._keep_under_budget(cache, 1, cache / "nothing")
+    identity_local_copies._keep_under_budget(cache, 1, cache / "nothing")
 
     assert part.is_file()
 
@@ -465,10 +465,10 @@ def test_the_ceiling_follows_the_free_space(
         free = 4_000
 
     monkeypatch.setattr(
-        "sift.kernel.content.identity_places.shutil.disk_usage", lambda _path: Usage()
+        "sift.kernel.content.identity_local_copies.shutil.disk_usage", lambda _path: Usage()
     )
-    assert identity_places._owed_ceiling(tmp_path, 100) == 800
-    assert identity_places._owed_ceiling(tmp_path, 10_000) == 10_000
+    assert identity_local_copies._owed_ceiling(tmp_path, 100) == 800
+    assert identity_local_copies._owed_ceiling(tmp_path, 10_000) == 10_000
 
 
 # --- the copy kept, and read in place of the share ------------------------------------------
@@ -522,7 +522,7 @@ async def test_a_copy_that_cannot_be_placed_takes_its_scratch_with_it(
     def full(_from: Any, _to: Any) -> None:
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr("sift.kernel.content.identity_places.os.replace", full)
+    monkeypatch.setattr("sift.kernel.content.identity_local_copies.os.replace", full)
     with pytest.raises(OSError):
         await content_store.keep_local_copy("asset", scratch)
     assert not scratch.exists()
@@ -543,8 +543,8 @@ async def test_a_picture_out_of_an_archive_is_kept_where_the_passes_look(
 
 def test_no_copy_is_found_in_a_folder_of_parts_alone(tmp_path: Path) -> None:
     (tmp_path / f"a.jpg.1{PART_SUFFIX}").write_bytes(b"x")
-    assert identity_places._the_copy_in(tmp_path) is None
-    assert identity_places._the_copy_in(tmp_path / "missing") is None
+    assert identity_local_copies._the_copy_in(tmp_path) is None
+    assert identity_local_copies._the_copy_in(tmp_path / "missing") is None
 
 
 async def test_a_starts_tidy_removes_the_take_ins_scratch_and_keeps_the_copies(
@@ -567,7 +567,7 @@ async def test_a_starts_tidy_removes_the_take_ins_scratch_and_keeps_the_copies(
 
 
 async def test_a_start_with_no_scratch_yet_tidies_nothing(tmp_path: Path) -> None:
-    assert identity_places._tidy_scratch(tmp_path / "never-made") == 0
+    assert identity_local_copies._tidy_scratch(tmp_path / "never-made") == 0
 
 
 async def test_a_full_cache_is_walked_once_per_tenth_of_its_budget_not_once_per_copy(
@@ -579,16 +579,16 @@ async def test_a_full_cache_is_walked_once_per_tenth_of_its_budget_not_once_per_
     for index in range(100):
         _held(cache, f"old{index:03d}", 100, 1_500_000_000 + index)
     walks: list[Path] = []
-    listing = identity_places._cached
+    listing = identity_local_copies._cached
 
     def counted_listing(directory: Path) -> list[tuple[float, int, Path]]:
         walks.append(directory)
         return listing(directory)
 
-    monkeypatch.setattr(identity_places, "_cached", counted_listing)
+    monkeypatch.setattr(identity_local_copies, "_cached", counted_listing)
     for index in range(50):
         new = _held(cache, f"new{index:03d}", 100, 1_700_000_000 + index)
         await content_store._keep(ContentStore.ARCHIVE_CACHE, 10_000, new)
-    held = identity_places._cached(cache)
+    held = identity_local_copies._cached(cache)
     assert len(walks) <= 6, f"{len(walks)} walks for 50 copies"
     assert sum(size for _, size, _ in held) <= 10_000

@@ -137,16 +137,15 @@ import {
 	OPEN_FIREWALL,
 	READ_CLIPBOARD,
 	START_DRAG,
-	captureRect,
-	captureWindow,
 	chooseFile,
 	chooseFolder,
-	readClipboard,
 	registerVerbs,
 	isShareFromElsewhere,
 	REMOTE_VERBS,
 	verbsFor
 } from './verbs';
+import { readClipboard } from './clipboard';
+import { captureRect, captureWindow } from './window-capture';
 import { isHomeNetworkHost } from './shares';
 import { screenOf, WINDOW_STAGE } from './opening';
 import { registerWindowStage } from './stage';

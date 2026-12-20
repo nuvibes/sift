@@ -17,8 +17,8 @@ from sift.kernel.access import (
     Role,
     Viewer,
     visibility,
+    visibility_deferred,
     visibility_refill,
-    visibility_settled,
 )
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
@@ -48,7 +48,7 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
         " AND v.asset_id = l.asset_id) GROUP BY l.root_id ORDER BY n DESC LIMIT 1",
         (guest,),
     )
-    assert row is not None and row["n"] >= visibility_settled.DEFER_FROM
+    assert row is not None and row["n"] >= visibility_deferred.DEFER_FROM
     try:
         yield lib, database, service, guest, str(row["root_id"])
     finally:
@@ -124,7 +124,7 @@ async def test_a_guest_reads_only_what_is_filed_until_the_last_page(
 
     assert await visibility_refill.next_page(database)
     paged = await _seen(database, guest, root)
-    assert before < paged <= before + visibility_settled.FILING_PAGE
+    assert before < paged <= before + visibility_deferred.FILING_PAGE
     assert await _rows_wrong(database) == {"missing"}
     await _every_page(database)
     assert await _rows_wrong(database) == set() and await _filing(database) == 0
@@ -163,13 +163,13 @@ async def test_a_large_narrowing_hides_in_its_press_and_files_the_rest_after_it(
     assert await _rows_wrong(database) == set()
     await database.execute("DELETE FROM acl_grants WHERE subject_user_id = ?", (guest,))
     await _every_page(database)
-    await database.execute(visibility_settled.MAY_DEFER)
+    await database.execute(visibility_deferred.MAY_DEFER)
     await database.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
         " SELECT ?, 'root', ?, ?, 'restrict', 0",
         (new_id(), root, guest),
     )
-    await database.execute(visibility_settled.NO_DEFER)
+    await database.execute(visibility_deferred.NO_DEFER)
     assert await _seen(database, guest, root) == 0
     await _every_page(database)
     assert await _rows_wrong(database) == set() and await _filing(database) == 0
@@ -217,7 +217,7 @@ async def test_only_a_press_that_files_defers_and_a_stop_is_filed_at_boot(
     _held_back(service, monkeypatch)
     admin = Viewer(id=lib.admin, role=Role.ADMIN)
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
-    await database.execute(visibility_settled.MAY_DEFER)
+    await database.execute(visibility_deferred.MAY_DEFER)
     assert await _filing(database) == 1
     async with database.write() as connection:
         await visibility.keep_true(connection)

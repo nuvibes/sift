@@ -10,16 +10,16 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.access import history_entity
+from sift.kernel.access import history_members
 from sift.kernel.db import Database
 from sift.slices.workbench.schema import initialize_workbench
 
 pytestmark = pytest.mark.anyio
 
 _ASKED = (
-    ("collection", history_entity._SHELF_ADDITIONS),
-    ("photo_set", history_entity._SET_ADDITIONS),
-    ("song", history_entity._SONG_ADDITIONS),
+    ("collection", history_members._SHELF_ADDITIONS),
+    ("photo_set", history_members._SET_ADDITIONS),
+    ("song", history_members._SONG_ADDITIONS),
 )
 
 

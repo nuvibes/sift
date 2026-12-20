@@ -311,7 +311,7 @@ async def _reconcile_folders(
     }
 
     on_disk = _standing(walk, prefix, settled)
-    # A folder row made again takes back its files behind the write (`library.relink_soon`).
+    # A folder row made again takes back its files behind the write (`files_in_folders.relink_soon`).
     for path in sorted(on_disk - settled):
         await context.library.upsert_folder(root_id, path)
 

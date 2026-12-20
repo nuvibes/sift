@@ -8,10 +8,9 @@ reset.
 
 ## The screens' routes (at the foot)
 
-"Do not swap" on a file, a person, a Site or a tag (read and set, `refusal.py`); the guest's answer to the offer screen (Take / Skip per person, and the files it unticked), without
+The guest's answer to the offer screen (Take / Skip per person, and the files it unticked), without
 which a guest waits at the offer until the session ends; the tunnels a swap can go through,
-each with whether it can host one; and the face descriptions a swap brought for somebody already
-here, which wait on that person's page until they are added. Every one is admin-only: a swap decides what of the library leaves this device, and a
+each with whether it can host one. Every one is admin-only: a swap decides what of the library leaves this device, and a
 guest session holds no master key to seal a device key with anyway. Every write is CSRF-checked.
 
 ## The manifest's and the receipt's routes (at the very foot)
@@ -31,30 +30,24 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.access.catalog import refused_here
 from sift.kernel.content import LibraryStore
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Row
 from sift.kernel.paging import MAX_PAGE_SIZE
-from sift.kernel.seams import RecognitionSeam
 from sift.kernel.tunnels import TUNNELS, TunnelStore
-from sift.kernel.wiring import RECOGNITION, part_of
+from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, master_key, require_admin
-from sift.slices.swap import device, receipt, refusal, router_probe
+from sift.slices.swap import device, receipt, router_held_faces, router_keep_out, router_probe
 from sift.slices.swap.handshake import PASTED_FIELD
 from sift.slices.swap.models import (
     CodeAnswer,
     GroupFiles,
-    HeldFaces,
-    HeldFrom,
     JoinSwap,
-    KeepFromSwaps,
     LeftOut,
     PartnerName,
     PastSwap,
     PastSwaps,
     ReadToken,
     ReceiptFolder,
-    RefusedBy,
     SessionState,
     StartSwap,
     SwapAgain,
@@ -63,7 +56,6 @@ from sift.slices.swap.models import (
     SwapJoined,
     SwapPartner,
     SwapReceipt,
-    SwapRefusal,
     SwapSession,
     SwapStarted,
     SwapTunnel,
@@ -445,71 +437,7 @@ def _tunnels(request: Request) -> TunnelStore:
     return part_of(request, TUNNELS)
 
 
-def _refusal_kind(subject: str) -> refusal.Kind:
-    """One of the four kinds that can be kept out of swaps, or a 404."""
-    for kind in refusal.KINDS:
-        if kind == subject:
-            return kind
-    raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject")
-
-
-async def _refusal_view(
-    access: Repository, database: Database, viewer: Viewer, kind: refusal.Kind, local_id: str
-) -> SwapRefusal:
-    here, out, why = await refusal.state_of(database, kind, local_id)
-    by = await refusal.refused_by(access, database, viewer, kind, local_id) if out else []
-    return SwapRefusal(
-        subject=kind,
-        id=local_id,
-        kept_out_here=here,
-        kept_out=out,
-        why=why,
-        kept_local_here=await refused_here(database, "enrich", kind, local_id),
-        by=[
-            RefusedBy(kind=above, id=one, name=name, mark="local" if local else "swap")
-            for above, one, name, local in by
-        ],
-    )
-
-
-@router.get("/swap/keep-out/{subject}/{local_id}")
-async def kept_from_swaps(
-    subject: str,
-    local_id: str,
-    access: Annotated[Repository, Depends(wiring.access)],
-    database: Annotated[Database, Depends(wiring.database)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> SwapRefusal:
-    """Where this stands with swaps, without changing it: what a menu row reads to say "Don't swap"
-    or "Allow swapping" before it is pressed. The same answer the PUT gives back, and the same 404
-    for a kind nothing is refused for or a thing that is not there."""
-    kind = _refusal_kind(subject)
-    if await refusal.name_for(access, viewer, kind, local_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject")
-    return await _refusal_view(access, database, viewer, kind, local_id)
-
-
-@router.put("/swap/keep-out/{subject}/{local_id}", dependencies=[Depends(csrf_protect)])
-async def keep_from_swaps(
-    subject: str,
-    local_id: str,
-    body: KeepFromSwaps,
-    access: Annotated[Repository, Depends(wiring.access)],
-    database: Annotated[Database, Depends(wiring.database)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> SwapRefusal:
-    """Keep this out of every swap, or let it back in. An admin's, like every swap route: the mark
-    decides what may leave this device, for every user of it. A PUT: the same statement however
-    many times it is made."""
-    kind = _refusal_kind(subject)
-    name = await refusal.name_for(access, viewer, kind, local_id)
-    if name is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject")
-    if not await refusal.set_kept_from_swaps(
-        database, viewer, kind, local_id, body.kept_out, name=name or None
-    ):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such subject")
-    return await _refusal_view(access, database, viewer, kind, local_id)
+router.include_router(router_keep_out.router)
 
 
 @router.post("/swap/sessions/{session_id}/take", dependencies=[Depends(csrf_protect)])
@@ -616,18 +544,6 @@ async def swap_tunnels(
     ]
 
 
-def _recognition(request: Request) -> RecognitionSeam:
-    return part_of(request, RECOGNITION)
-
-
-async def _person_named(access: Repository, viewer: Viewer, person_id: str) -> str:
-    """Their name, or a 404 where this viewer may not see them."""
-    person = await access.visible_person(viewer, person_id)
-    if person is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such person.")
-    return person.name
-
-
 @router.get("/swap/partners")
 async def swap_partners(
     sessions: Annotated[SwapSessions, Depends(_sessions)],
@@ -713,61 +629,7 @@ def _partner(row: Row) -> SwapPartner:
     )
 
 
-@router.get("/swap/people/{person_id}/held-faces")
-async def held_faces(
-    person_id: str,
-    access: Annotated[Repository, Depends(wiring.access)],
-    recognition: Annotated[RecognitionSeam, Depends(_recognition)],
-    sessions: Annotated[SwapSessions, Depends(_sessions)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> HeldFaces:
-    """How many face descriptions swaps brought for this person that are waiting to be added.
-
-    Read-only: the page offers them, and nothing is added until the offer is taken. Zero with
-    recognition off, which is also the ordinary answer."""
-    name = await _person_named(access, viewer, person_id)
-    waiting = await recognition.held_for(person_id, name)
-    return HeldFaces(
-        waiting=waiting,
-        devices=await _held_from(sessions, recognition, person_id, name) if waiting else [],
-    )
-
-
-@router.post("/swap/people/{person_id}/held-faces", dependencies=[Depends(csrf_protect)])
-async def add_held_faces(
-    person_id: str,
-    access: Annotated[Repository, Depends(wiring.access)],
-    recognition: Annotated[RecognitionSeam, Depends(_recognition)],
-    sessions: Annotated[SwapSessions, Depends(_sessions)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-) -> HeldFaces:
-    """Add them: what was held becomes this person's references, and the library's faces are
-    matched against them. Pressing it again adds nothing, because a claimed description is spent."""
-    name = await _person_named(access, viewer, person_id)
-    added = await recognition.claim_for(person_id, name)
-    waiting = await recognition.held_for(person_id, name)
-    return HeldFaces(
-        waiting=waiting,
-        added=added,
-        devices=await _held_from(sessions, recognition, person_id, name) if waiting else [],
-    )
-
-
-async def _held_from(
-    sessions: SwapSessions, recognition: RecognitionSeam, person_id: str, name: str
-) -> list[HeldFrom]:
-    """The devices held faces came from: each swap holds them under a pack named for its session
-    (`ingest._hold_faces`), and the session names the device. A swap History no longer has
-    names none."""
-    swaps = [
-        parts[1]
-        for pack in await recognition.held_packs(person_id, name)
-        if len(parts := pack.split(" ")) == 3 and parts[0] == "swap"
-    ]
-    peers = await sessions.store.peers_of(swaps)
-    devices = sorted(set(peers.values()))
-    names = await sessions.store.partner_names(devices)
-    return [HeldFrom(device=one, name=names.get(one)) for one in devices]
+router.include_router(router_held_faces.router)
 
 
 # ================================================================================================

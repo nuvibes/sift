@@ -789,7 +789,7 @@ def test_a_copied_database_with_no_jobs_table_has_no_work_to_cancel(tmp_path: Pa
 def test_a_walk_counts_every_file_in_nested_folders_and_never_follows_a_link(
     tmp_path: Path,
 ) -> None:
-    from sift.slices.backup.libraries import _walk
+    from sift.slices.backup.copying import _walk
     from sift.testing.tools import ON_WINDOWS, junction
 
     root = tmp_path / "cache"
@@ -814,7 +814,7 @@ def test_a_folder_the_walk_cannot_read_is_passed_over(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A folder somebody locked is not Sift's to copy, and the rest of the cache still is."""
-    from sift.slices.backup import libraries
+    from sift.slices.backup import copying
 
     root = tmp_path / "cache"
     (root / "locked").mkdir(parents=True)
@@ -829,7 +829,7 @@ def test_a_folder_the_walk_cannot_read_is_passed_over(
 
     monkeypatch.setattr(os, "scandir", refusing)
 
-    assert [(path.name, size) for path, size in libraries._walk(root)] == [("kept.jpg", 3)]
+    assert [(path.name, size) for path, size in copying._walk(root)] == [("kept.jpg", 3)]
 
 
 # --- deleting one, taking one off the list, and which opens at start ----------------------------

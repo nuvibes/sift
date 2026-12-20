@@ -18,7 +18,8 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.access.catalog import refused_for_swaps_among, refusers_of_file
 from sift.slices.swap import refusal
 from sift.slices.swap.models import Chosen, Offer, WeighSwap
-from sift.slices.swap.router import kept_from_swaps, weigh_picks
+from sift.slices.swap.router import weigh_picks
+from sift.slices.swap.router_keep_out import kept_from_swaps
 from sift.slices.swap.tests.test_offer import Library, _NoFilters, library  # noqa: F401
 from sift.slices.swap.weight import LeftOutBy, Weight, left_out, weigh
 from sift.testing.fixtures import hide

@@ -68,6 +68,7 @@ from sift.slices.performance.selftest import (
     StorageLevel,
     StorageToMeasure,
 )
+from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.storage_watch import StorageWatch
 from sift.slices.performance.tests.test_runner import (
     a_machine,
@@ -379,7 +380,7 @@ class Measures:
 
     def recommend(
         self, measurement: Measurement, *, current: dict[str, int]
-    ) -> list[selftest.Recommendation]:
+    ) -> list[Recommendation]:
         return selftest.recommend(measurement, current=current)
 
     async def run(self, *, since: float | None = None) -> None:

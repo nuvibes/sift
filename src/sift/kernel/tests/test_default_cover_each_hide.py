@@ -11,7 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.access import default_covers, visibility_refill, visibility_settled
+from sift.kernel.access import (
+    default_covers,
+    visibility_deferred,
+    visibility_refill,
+)
 from sift.kernel.db import Database
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.library import hidden_row
@@ -58,9 +62,9 @@ async def _covers(database: Database) -> dict[str, str | None]:
 
 async def _press(database: Database, kind: str, obj: str, user: str, hidden: bool) -> None:
     async with database.write() as connection:
-        await connection.execute(visibility_settled.MAY_DEFER)
+        await connection.execute(visibility_deferred.MAY_DEFER)
         await connection.execute(*hidden_row(kind, obj, user, hidden=hidden))
-        await connection.execute(visibility_settled.NO_DEFER)
+        await connection.execute(visibility_deferred.NO_DEFER)
     while await visibility_refill.next_page(database):
         pass
 

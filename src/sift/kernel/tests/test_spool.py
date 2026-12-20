@@ -15,9 +15,9 @@ import pytest
 from sift.kernel import lanes, media, media_sources
 from sift.kernel import subprocess as tools
 from sift.kernel.config import Settings
-from sift.kernel.content import identity_places
+from sift.kernel.content import identity_local_copies
 from sift.kernel.content.identity import ContentStore
-from sift.kernel.content.identity_places import _disk_of
+from sift.kernel.content.identity_local_copies import _disk_of
 from sift.kernel.content.mounts import Storage
 from sift.kernel.log import JobCost, costing
 from sift.kernel.ml import pictures
@@ -32,7 +32,7 @@ def _a_share(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     Both its places are asked for."""
     monkeypatch.setattr(lanes, "storage_for", lambda p: SHARE if "share" in p.parts else DISK)
     # A disk with room, whatever the machine running the tests has left.
-    monkeypatch.setattr(identity_places, "_disk_of", lambda _folder: (1 << 40, 1 << 39))
+    monkeypatch.setattr(identity_local_copies, "_disk_of", lambda _folder: (1 << 40, 1 << 39))
     installed = lanes.StorageLanes(network_reads_at_once=2)
     lanes.install(installed)
     # Every place asked for, as where more decoders than places read the share.
@@ -152,7 +152,7 @@ async def test_the_bound_follows_the_cache_the_disk_and_the_measured_share(
     video = _source(tmp_path / "share" / "v.mp4", media_type="video")
     monkeypatch.setattr(ContentStore, "LOCAL_COPIES_BUDGET", 1_600)
     disk = [10**12, 2 * 10**11]
-    monkeypatch.setattr(identity_places, "_disk_of", lambda _folder: tuple(disk))
+    monkeypatch.setattr(identity_local_copies, "_disk_of", lambda _folder: tuple(disk))
     assert await media_sources.spool_bound(content_store, picture) == 100
     disk[:] = [10_000, 1_650]
     assert await media_sources.spool_bound(content_store, picture) == 50, "the budget kept free"
@@ -184,7 +184,7 @@ async def test_the_bound_follows_the_cache_the_disk_and_the_measured_share(
     def no_disk(_folder: Path) -> tuple[int, int]:
         raise OSError("gone")
 
-    monkeypatch.setattr(identity_places, "_disk_of", no_disk)
+    monkeypatch.setattr(identity_local_copies, "_disk_of", no_disk)
     assert await media_sources.spool_bound(content_store, picture) == 0
     lanes.install(None)
     assert await media_sources.spool_bound(content_store, picture) == 0

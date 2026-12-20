@@ -50,11 +50,11 @@ from sift.slices.performance.rates import MachineRates, Pending, RatesStore, Sto
 from sift.slices.performance.selftest import (
     OUT_OF_TIME,
     Measurement,
-    Recommendation,
     SelfTest,
     StorageCurve,
     StorageToMeasure,
 )
+from sift.slices.performance.selftest_advice import Recommendation
 
 if TYPE_CHECKING:
     from sift.slices.performance.tuning import Tuning

@@ -33,9 +33,9 @@ from sift.kernel.settings_registry import get_registered
 from sift.kernel.vocabulary import VIA_BENCHMARK
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Preview, Recorded, Worded
-from sift.slices.performance import selftest
 from sift.slices.performance.runner import SelfTestRunner
 from sift.slices.performance.selftest import StorageToMeasure
+from sift.slices.performance.selftest_advice import Recommendation
 
 log = get_logger(__name__)
 
@@ -183,7 +183,7 @@ def value_said(value: int) -> str:
     return "automatic" if value == 0 else str(value)
 
 
-def receipt_title(changes: Sequence[selftest.Recommendation]) -> str:
+def receipt_title(changes: Sequence[Recommendation]) -> str:
     """The History line: each setting, the value Sift set and the value it had."""
     parts = [
         f"{one.label[:1].lower()}{one.label[1:]} to {value_said(one.suggested)} "
@@ -654,7 +654,7 @@ async def _set(
     first: FirstBenchmark,
     saves: _SavesAsSift,
     notify: Callable[[set[str]], Awaitable[None]],
-    changes: Sequence[selftest.Recommendation],
+    changes: Sequence[Recommendation],
     *,
     quiet: bool,
     drained: Drain,
@@ -719,7 +719,7 @@ def _found(
     job_id: str,
     runner: SelfTestRunner,
     current: dict[str, int],
-) -> list[selftest.Recommendation]:
+) -> list[Recommendation]:
     """What a finished automatic run recommends, failing the run where it found nothing."""
     measurement = runner.state.measurement
     if measurement is None:

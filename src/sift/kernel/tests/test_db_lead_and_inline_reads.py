@@ -18,6 +18,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel import db as db_module
+from sift.kernel import db_inline_reads
 from sift.kernel import db_schema as db_schema_module
 from sift.kernel.db import (
     Database,
@@ -63,7 +64,7 @@ async def test_a_parse_that_fails_is_logged_and_the_next_read_tries_again(
     try:
         async with database.write() as connection:
             await connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v INTEGER)")
-        monkeypatch.setattr(db_module, "_parse_the_schema", unreadable)
+        monkeypatch.setattr(db_inline_reads, "_parse_the_schema", unreadable)
         uncached_log(monkeypatch, db_module)
         with capture_logs() as logs:
             assert database._inline(declared) is None
@@ -75,7 +76,7 @@ async def test_a_parse_that_fails_is_logged_and_the_next_read_tries_again(
         ]
         assert database._point_parsing is None
 
-        monkeypatch.setattr(db_module, "_parse_the_schema", real)
+        monkeypatch.setattr(db_inline_reads, "_parse_the_schema", real)
         assert database._inline(declared) is None
         # Read through a cast: the check above narrowed the attribute, and `_inline` set it since.
         again = cast("asyncio.Task[None] | None", database._point_parsing)
@@ -104,7 +105,7 @@ async def test_closing_waits_for_a_parse_in_flight(
 
     async with database.write() as connection:
         await connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v INTEGER)")
-    monkeypatch.setattr(db_module, "_parse_the_schema", held)
+    monkeypatch.setattr(db_inline_reads, "_parse_the_schema", held)
     assert database._inline(declared) is None
     parsing = database._point_parsing
     assert parsing is not None
@@ -125,7 +126,7 @@ async def test_a_machine_too_slow_for_inline_reads_boots_without_one(
 ) -> None:
     """The boot parses the inline connection's schema only where there is one to parse."""
     monkeypatch.setattr(
-        db_module, "time_a_point_read", lambda _path: db_module.POINT_READ_LIMIT_SECONDS * 2
+        db_inline_reads, "time_a_point_read", lambda _path: db_module.POINT_READ_LIMIT_SECONDS * 2
     )
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()
@@ -183,7 +184,7 @@ async def test_a_slow_disk_keeps_every_read_on_a_thread(
     the statement still answers, through the driver, exactly as it always did."""
     declared = point_read("test.by_id", "SELECT v FROM t WHERE id = ?")
     monkeypatch.setattr(
-        db_module, "time_a_point_read", lambda _path: db_module.POINT_READ_LIMIT_SECONDS * 2
+        db_inline_reads, "time_a_point_read", lambda _path: db_module.POINT_READ_LIMIT_SECONDS * 2
     )
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()

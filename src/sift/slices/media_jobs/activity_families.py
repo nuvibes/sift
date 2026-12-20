@@ -20,8 +20,6 @@ from sift.kernel.jobs import (
     JobQueue,
     JobState,
     WorkerPool,
-    WorkKind,
-    WorkSummary,
     counted_as,
     registered_families,
     registered_product_carriers,
@@ -29,21 +27,17 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import (
     FAMILY_LABELS,
-    HOUSEKEEPING,
     LONG_PASSES,
     PRODUCT_FAMILIES,
     PRODUCT_TYPES,
     Family,
-    own_estimate,
 )
-from sift.kernel.jobs.families import Chore as HousekeepingChore
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
 from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
-from sift.slices.media_jobs.activity_wire import Chore, FamilyOfWork, KindOfWork, PartOfWork
+from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
 from sift.slices.media_jobs.jobs import PROBE
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.pooled import RAN_WITHIN, Priced, priced_together, say
@@ -83,9 +77,6 @@ WAITING_FOR_PASSES = "Waiting for {tasks}."
 #: A pass whose every waiting task is put off until its library folder answers again.
 WAITING_FOR_FOLDER = "Waiting for the library folder to answer."
 WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders to answer."
-#: A chore with work outstanding, none of it running, and some of it parked until somebody gives
-#: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
-WAITING_FOR_UNLOCK = "Waiting for your password."
 
 
 async def _held_for_quiet_hours(board: Switchboard, queue: JobQueue | None) -> Mapping[str, int]:
@@ -802,79 +793,6 @@ async def _paced_by(library: LibraryStore | None) -> str | None:
     # No figure: the share's own count leaves out what the tools read through it, which is most
     # of what a pass after the read takes from it.
     return PACED_BY_SHARE.format(folders=_joined(names)) if names else None
-
-
-def _run_type(chore: HousekeepingChore) -> str:
-    """The job type a chore's runs are: its task's own, where it is a task, else its own."""
-    task = get_schedule(chore.task) if chore.task is not None else None
-    return task.job_type if task is not None and task.job_type is not None else chore.job_type
-
-
-async def _housekeeping(
-    queue: JobQueue,
-    summary: WorkSummary,
-    ledger: Ledger | None,
-    pool: WorkerPool | None,
-    held: Mapping[str, int] | None = None,
-    sealed: Mapping[str, int] | None = None,
-) -> list[Chore]:
-    """The work that is not a pass over the library, priced as a pass is, with its last run in place
-    of a bar."""
-    # The last run shown is the one Tasks shows: the task's own type where the chore is a task.
-    ran_as = {chore.job_type: _run_type(chore) for chore in HOUSEKEEPING}
-    # One statement for every chore, through the function the Tasks row reads, so the two agree.
-    last = await queue.last_finished_runs(sorted(set(ran_as.values())))
-    rows: list[Chore] = []
-    for chore in HOUSEKEEPING:
-        one = summary.run.get(chore.job_type, WorkKind())
-        states = summary.states.get(chore.job_type, {})
-        estimate = None
-        if chore.priced and ledger is not None and one.outstanding > 0:
-            estimate = await ledger.estimate(
-                Family.OTHER,
-                [chore.job_type],
-                left=one.outstanding,
-                at_once=_running_together(pool, [chore.job_type]),
-            )
-        # Work whose length is a person's says where it stands itself, never from the runs before.
-        own = None if chore.priced or one.outstanding == 0 else own_estimate(chore.job_type)
-        said = None if own is None else own.seconds
-        quick = said if estimate is None else estimate.quick_seconds
-        slow = said if estimate is None else estimate.slow_seconds
-        run = last.get(ran_as[chore.job_type])
-        # Held for quiet hours by the pass's rule (`_families`): outstanding, none running, all held.
-        quiet = (
-            one.outstanding > 0
-            and not states.get(JobState.RUNNING.value, 0)
-            and int((held or {}).get(chore.job_type, 0)) >= one.outstanding
-        )
-        rows.append(
-            Chore(
-                job_type=chore.job_type,
-                label=chore.label,
-                running=states.get(JobState.RUNNING.value, 0),
-                outstanding=one.outstanding,
-                failed=one.failed,
-                quick_seconds=quick,
-                slow_seconds=slow,
-                last_started_at=None if run is None else run.started_at,
-                last_seconds=None if run is None else run.seconds,
-                last_state=None if run is None else run.state.value,
-                last_error=None if run is None or run.error is None else in_plain_words(run.error),
-                last_job=None if run is None else run.id,
-                task=chore.task,
-                reason=WAITING_FOR_QUIET_HOURS
-                if quiet
-                else WAITING_FOR_UNLOCK
-                if one.outstanding > 0
-                and not states.get(JobState.RUNNING.value, 0)
-                and (sealed or {}).get(chore.job_type, 0) > 0
-                else chore.waiting
-                if own is not None and own.waiting
-                else None,
-            )
-        )
-    return rows
 
 
 #: The states a job is still to be worked on in, as the queue's summary spells them.

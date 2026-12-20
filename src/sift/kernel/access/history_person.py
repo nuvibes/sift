@@ -35,7 +35,7 @@ from sift.kernel.access.history import (
 )
 
 # Reached past the underscore so a person's thread and a file's say one act the same way.
-from sift.kernel.access.history_boxes import linked_line, unshown_said
+from sift.kernel.access.history_boxes import linked_line
 from sift.kernel.access.history_entity import NAMES_A_FILE
 from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
 from sift.kernel.access.history_folds import (
@@ -48,6 +48,7 @@ from sift.kernel.access.history_folds import (
     drawn_receipts,
 )
 from sift.kernel.access.history_sources import _folders_seen
+from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import (
     FACES_CONFIRMED,
@@ -59,7 +60,7 @@ from sift.kernel.access.sentences import (
     files,
 )
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.access.visibility import FILE_SEEN_BY_VIEWER, seen_by
+from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.access.worded import decided_said, lines_under
 from sift.kernel.db import Database, Row
 from sift.kernel.records import Subject

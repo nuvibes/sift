@@ -298,8 +298,8 @@ SILENT: dict[str, str] = {
         "a reference picture learned from a naming or an import; no screen lists the pictures,"
         " and the naming announces through `reconcile_people_of`"
     ),
-    "faces.store_references.keep_pack_entry": "somebody a pack named, held without being a person; no screen lists the entries",
-    "faces.store_references.keep_entry_face": "one face under a held pack entry; no screen lists them",
+    "faces.store_pack_entries.keep_pack_entry": "somebody a pack named, held without being a person; no screen lists the entries",
+    "faces.store_pack_entries.keep_entry_face": "one face under a held pack entry; no screen lists them",
     "faces.store_references.add_references": "a pack's reference pictures, which no screen lists",
     "faces.store_references.claim_references_in": "one file's orphaned references handed to the appearance a rescan found; no screen lists them",
     "faces.store_references.retire_starters": "starter pictures retired by an Undo; no screen lists the pictures",
@@ -313,7 +313,7 @@ SILENT: dict[str, str] = {
     "faces.store_models.remeasure_reference": "one reference described again by a new model, by the remeasure job",
     "faces.store_models.remove_references": "references dropped by a pack import that replaces them; no screen lists them",
     "faces.store_models.record_pack": "the row of an imported pack, which no screen lists",
-    "faces.store_references.decline_entry": "its one caller, the Undo of a facial fingerprints line, tells every admin in the same act",
+    "faces.store_pack_entries.decline_entry": "its one caller, the Undo of a facial fingerprints line, tells every admin in the same act",
     "faces.store_models.folder_import_pack": "the standing row folder imports hang held people off; no screen lists it",
     "faces.store_models.own_library": "this library's id for the files it makes, minted once; no screen draws it",
     "faces.store_left_out.begin": "an earlier import's left-out files cleared as the next starts; the queue reports the job",
@@ -638,7 +638,7 @@ SILENT: dict[str, str] = {
     "kernel.jobs.ledger.start": (
         "closes what the last process left open, at start-up before anything is served"
     ),
-    "kernel.jobs.ledger.said": (
+    "kernel.jobs.ledger_estimates.said": (
         "what a live run's row said this minute, kept to score the run at its end; no screen draws"
         " the minutes, and the score lands through `_finish`"
     ),

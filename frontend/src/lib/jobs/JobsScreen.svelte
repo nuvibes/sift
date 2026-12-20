@@ -4,25 +4,20 @@
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
-		Badge,
 		Button,
 		ConfirmDialog,
 		ContextMenuItem,
-		DataRow,
 		DataRows,
 		Empty,
 		Fold,
 		MenuButton,
 		Problem,
-		ProgressBar,
 		Select,
 		Skeleton
 	} from '$lib/components/common';
-	import { openAssetInstead } from '$lib/player/asset-view';
 	import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
-	import Icon from '$lib/components/Icon.svelte';
 	import { jobChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -34,22 +29,17 @@
 		chores,
 		pile,
 		passes,
-		shownState,
 		queueGlance,
-		stepsLine,
 		type Job
 	} from './family';
-	import { canCancel, canRetry, offeredWhileViewing, startsIn } from './labels';
+	import { offeredWhileViewing } from './labels';
 	import { OWNED, addressOf, landingFor, type ActivityTab } from './tabs';
 	import { COPY } from './JobsScreen.search';
 	import { currentTurboMode } from '$lib/components/shell/turbo-mode';
 	import Ledger from '$lib/settings-ui/Ledger.svelte';
-	import UnlockField from '$lib/settings-ui/UnlockField.svelte';
-	import { session } from '$lib/shell/session.svelte';
 	import Logs from '$lib/settings-ui/Logs.svelte';
 	import ScheduledTasks from '$lib/settings-ui/ScheduledTasks.svelte';
 	import { drilldown } from '$lib/settings-ui/drilldown.svelte';
-	import { exactly, sayAgo } from '$lib/shell/when';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import Note from '$lib/components/common/Note.svelte';
@@ -59,7 +49,8 @@
 	import { kindChoices } from './kinds';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import ActivitySummary from './ActivitySummary.svelte';
-	import { consequenceFor, doingOf, fileOf, subjectOf, whyOf } from './row-words';
+	import JobRow from './JobRow.svelte';
+	import { consequenceFor, subjectOf } from './row-words';
 
 	/* Settings > Tasks and Activity: when each task runs, what Sift is doing, what happened and
 	 * what the program wrote down. */
@@ -421,156 +412,6 @@
 	}
 </script>
 
-<!-- One row of the queue: a family's top row folded (its steps counted, one badge, failed if
-     anything failed), a step under an opened family (`step`), or a step on a state's tab. -->
-{#snippet jobRow(job: Job, step: boolean)}
-	{@const state = shownState(job)}
-	{@const line = step ? null : stepsLine(job.steps)}
-	{@const folds = queue.folded && !step && (job.steps?.count ?? 0) > 0}
-	<DataRow
-		{compact}
-		indent={step ? 1 : 0}
-		cells={phoneWidth.yes
-			? { card: jobCard }
-			: { name: named, status: badge, left: startsAt, bar: moving, count: age }}
-		expanded={folds ? queue.isOpen(job.id) : undefined}
-		ontoggle={folds ? () => void queue.toggle(job.id) : undefined}
-		toggleLabel="the steps of {subjectOf(job)}"
-	>
-		{#snippet actions()}
-			<!-- Run again reads the row's own state; Cancel what the row shows, since a cancel of a
-			     top calls off every step still to finish. -->
-			{#if canRetry(job.state)}
-				<Tooltip label="Try again">
-					<Button
-						tone="ghost"
-						onclick={() => doRetry(job)}
-						aria-label="Try again, {subjectOf(job)}"
-					>
-						<Icon name="sync" size={16} />
-					</Button>
-				</Tooltip>
-			{/if}
-			{#if canCancel(state)}
-				<Tooltip label="Cancel">
-					<Button tone="ghost" onclick={() => ask(job)} aria-label="Cancel: {subjectOf(job)}">
-						<Icon name="close" size={16} />
-					</Button>
-				</Tooltip>
-			{/if}
-		{/snippet}
-		{#snippet expansion()}
-			{#if folds && queue.isOpen(job.id)}
-				{@const opened = queue.stepsOf(job.id)}
-				{#if opened === null}
-					<div class="steps-note"><Skeleton lines={1} /></div>
-				{:else}
-					<DataRows
-						items={opened.jobs}
-						key={(one: Job) => one.id}
-						label="Steps of {subjectOf(job)}"
-					>
-						{#snippet row(one: Job)}
-							{@render jobRow(one, true)}
-						{/snippet}
-					</DataRows>
-					{#if opened.jobs.length < opened.total}
-						<div class="steps-note">
-							<Button tone="ghost" size="small" onclick={() => void queue.moreSteps(job.id)}>
-								{COPY.moreSteps}
-							</Button>
-						</div>
-					{/if}
-				{/if}
-			{/if}
-		{/snippet}
-	</DataRow>
-	{#snippet named()}
-		<span class="subject" class:compact>
-			<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site. -->
-			{#if step}
-				<span class="what">{job.name}</span>
-			{:else if job.type === 'download'}
-				<a class="what opens" href="/downloads?job={job.id}">{subjectOf(job)}</a>
-			{:else if state === 'done' && fileOf(job)}
-				<!-- A finished row's result is what somebody wants to look at, and the name is what
-				     they reach for. Bound out of the block so the handler closes over a string. -->
-				{@const opened = fileOf(job) ?? ''}
-				<a
-					class="what opens"
-					href="/asset/{opened}"
-					onclick={(event) => openAssetInstead(event, opened)}
-				>
-					{subjectOf(job)}
-				</a>
-			{:else}
-				<span class="what">{subjectOf(job)}</span>
-			{/if}
-			{#if !step && doingOf(job, line)}
-				<span class="doing">{doingOf(job, line)}</span>
-			{/if}
-			{#if whyOf(job)}
-				<!-- Already redacted on the way into the queue. This is the screen a screenshot in a
-				     bug report is most likely to be of, and a raw path would ride out on it. -->
-				<!-- The tool's own words whole on the hover; the line itself wraps to at most three. -->
-				<Tooltip label={job.error ?? whyOf(job) ?? ''}>
-					<span class="why">{whyOf(job)}</span>
-				</Tooltip>
-			{/if}
-			{#if job.waits_for_password && session.secretsLocked}
-				{#if unlocking === job.id}
-					<span class="unlock-here"><UnlockField layout="inline" focus /></span>
-				{:else}
-					<span class="unlock-door">
-						<Button tone="link" size="small" onclick={() => (unlocking = job.id)}>Unlock</Button>
-					</span>
-				{/if}
-			{/if}
-		</span>
-	{/snippet}
-	{#snippet badge()}<Badge state={state as BadgeState} />{/snippet}
-	<!-- EACH COLUMN HOLDS WHAT ITS HEAD SAYS. -->
-	{#snippet startsAt()}
-		{#if startsIn(job.run_after, now)}
-			<!-- The moment it starts on the hover: a live list says how far away, and the whole
-			     moment is one gesture off (`$lib/shell/when`). -->
-			<Tooltip label={exactly(job.run_after ?? 0)}>
-				<span class="scheduled">{startsIn(job.run_after, now)}</span>
-			</Tooltip>
-		{/if}
-	{/snippet}
-	<!-- Done: when a finished row finished, and on a row tried more than once its tries. -->
-	{#snippet age()}
-		<span class="finished">
-			{#if state === 'done' || state === 'failed' || state === 'canceled'}
-				<Tooltip label={exactly(job.updated_at)}>
-					<span class="when">{sayAgo(job.updated_at, now)}</span>
-				</Tooltip>
-			{/if}
-			{@render tries()}
-		</span>
-	{/snippet}
-	{#snippet moving()}
-		{#if job.state === 'running'}
-			<ProgressBar value={job.progress * 100} label={subjectOf(job)} />
-		{/if}
-	{/snippet}
-	{#snippet tries()}
-		{#if job.attempts > 1}
-			<span class="attempts">try {job.attempts}/{job.max_attempts}</span>
-		{/if}
-	{/snippet}
-	<!-- The job as a card on a phone: its name, then its state, when and its tries on one line, and
-	     its bar under them while it runs. The same cells the columns hold, one under another. -->
-	{#snippet jobCard()}
-		<span class="card">
-			{@render named()}
-			<span class="card-facts">{@render badge()}{@render startsAt()}{@render age()}</span>
-			{@render moving()}
-		</span>
-	{/snippet}
-{/snippet}
-
 <!-- The three tabs. Above everything, because they decide what everything under them is. -->
 <div class="activity-tabs">
 	<Tabs
@@ -768,7 +609,17 @@
 						edges
 					>
 						{#snippet row(job: Job)}
-							{@render jobRow(job, false)}
+							<JobRow
+								{job}
+								step={false}
+								{queue}
+								{compact}
+								{now}
+								{unlocking}
+								onunlock={(id) => (unlocking = id)}
+								onretry={doRetry}
+								oncancel={ask}
+							/>
 						{/snippet}
 					</DataRows>
 				{/key}
@@ -872,124 +723,5 @@
 	/* The list's heading: a group's space clear of the one before it. */
 	.list-head {
 		margin-block-start: var(--space-6);
-	}
-
-	/* A row as a card on a phone: the cells one under another; the facts line wraps, not cuts. */
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		min-inline-size: 0;
-		padding-block: var(--space-1);
-	}
-
-	.card-facts {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		column-gap: var(--space-3);
-		row-gap: var(--space-1);
-	}
-
-	.card .finished {
-		justify-content: flex-start;
-	}
-
-	.subject {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	/* Compact lays the subject along the row, so a two-line row reaches the compact floor too. */
-	.subject.compact {
-		flex-direction: row;
-		align-items: baseline;
-		gap: var(--space-2);
-	}
-
-	/* Sharing a line, each part gives way, or the longest pushes the rest off the row's end. */
-	.subject.compact .what,
-	.subject.compact .doing,
-	.subject.compact .why {
-		display: block;
-		flex: 0 1 auto;
-		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	/* The name, what is being done and why WRAP rather than cut a word; compact lays them along. */
-	.what {
-		color: var(--sift-ink);
-		font: var(--text-body);
-		overflow-wrap: anywhere;
-	}
-
-	/* The job's name under its file's, one step down and muted: the file, then what happens to it. */
-	.opens {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.opens:hover,
-	.opens:focus-visible {
-		text-decoration: underline;
-	}
-
-	.doing {
-		color: var(--sift-ink-3);
-		font: var(--text-body-sm);
-	}
-
-	/* The note under an opened family, across the row's tracks rather than in the first. */
-	.steps-note {
-		grid-column: 1 / -1;
-		padding-inline-start: var(--space-8);
-		padding-block: var(--space-1);
-	}
-
-	/* The field a row parked for the password opens, under the sentence that asks for it. */
-	.unlock-here,
-	.unlock-door {
-		display: block;
-		margin-block-start: var(--space-1);
-	}
-
-	.why {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
-		overflow: hidden;
-		color: var(--sift-ink-3);
-		font: var(--text-body-sm);
-		overflow-wrap: anywhere;
-	}
-
-	/* A finished row's time and its tries, under Done, ending on the column's edge as its head does. */
-	.finished {
-		display: flex;
-		justify-content: flex-end;
-		flex-wrap: wrap;
-		column-gap: var(--space-2);
-	}
-
-	.attempts,
-	.when {
-		color: var(--sift-ink-3);
-		font: var(--text-data);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-
-	/* Same shape as the age it replaces, so a row does not change width when a job is due. */
-	.scheduled {
-		color: var(--sift-ink-3);
-		font: var(--text-data);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 </style>

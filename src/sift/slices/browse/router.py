@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The grid's endpoints: a page of assets, one asset, its thumbnail, its preview, its bytes.
+"""The grid's endpoints: a page of assets, one asset, its thumbnail, its preview.
 
 **Denied and missing are the same answer.**
 
@@ -8,16 +8,14 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse
 
-from sift.kernel import heif, places, places_kept, wiring
+from sift.kernel import heif, wiring
 from sift.kernel.access import (
     ADMIN_FACETS,
     FACETS,
@@ -41,7 +39,7 @@ from sift.kernel.access.history import (
     MAX_LIMIT,
     history_of_asset,
 )
-from sift.kernel.access.history_boxes import unshown_said
+from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.access.search_index import INDEXED_RECORD_FIELDS
 from sift.kernel.content import (
@@ -58,13 +56,12 @@ from sift.kernel.content.identity import MUSIC_SHARED, music_provenance
 from sift.kernel.content.user_state import resume_minimum_ms, resume_point
 from sift.kernel.covers import history_covered
 from sift.kernel.db import Database
-from sift.kernel.ingress import media_name
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.log import get_logger
 from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.kernel.paging import resume_at
 from sift.kernel.partial_write import UNCHANGED
-from sift.kernel.reach import refuse_one, require_reachable
+from sift.kernel.reach import require_reachable
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.serving import keeps, serve_file
@@ -86,8 +83,6 @@ from sift.slices.browse.models import (
     MusicFrom,
     NarrowedToUsername,
     RecordWrite,
-    SaveLogResponse,
-    SaveRecord,
     SpriteSheet,
     summary,
 )
@@ -98,18 +93,10 @@ log = get_logger(__name__)
 # The paths are written out rather than carried on a router prefix: `/assets` names the thing.
 router = APIRouter(tags=["browse"])
 
-#: The app setting that decides whether a guest may keep a copy. Read from the database on every
-#: request that needs it, never cached, never copied into a session.
-SAVE_TO_DEVICE_KEY = "guests.can_save_to_device"
-
 #: Whether Sift keeps corrected copies of files that are hard to seek through.
 REPAIR_PLAYBACK_KEY = "performance.repair_playback"
 
 _NOT_FOUND = "not found"
-
-#: Where a copy of a file with its location taken out waits while it is sent to somebody's device:
-#: a folder of Sift's own cache, never beside the file in the library.
-OUTGOING_DIR_NAME = places.OUTGOING_FOLDER
 
 
 def _service(request: Request) -> BrowseService:
@@ -125,20 +112,8 @@ async def _repairing(request: Request) -> bool:
     return bool(await part_of(request, SETTINGS_HUB).get_app(REPAIR_PLAYBACK_KEY))
 
 
-async def _guests_may_save(request: Request) -> bool:
-    """Read the capability, now, from the database."""
-    value = await part_of(request, SETTINGS_HUB).get_app(SAVE_TO_DEVICE_KEY)
-    return bool(value)
-
-
 def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-
-
-def _refuse_cross_site(request: Request) -> None:
-    """Refuse a request another site sent the browser here to make."""
-    if request.headers.get("sec-fetch-site") == "cross-site":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "that request didn't come from Sift")
 
 
 async def _narrowed(
@@ -885,92 +860,6 @@ async def _marks(access: Repository, viewer: Viewer, asset_ids: list[str]) -> di
     # Through the access layer's own gate, so the "an admin and nobody else" rule is written in one
     # place rather than repeated on every screen that draws a badge.
     return await access.visible_marks(viewer, ObjectType.ITEM, asset_ids)
-
-
-@router.get("/assets/{asset_id}/save-to-device")
-async def save_to_device(
-    asset_id: str,
-    request: Request,
-    access: Annotated[Repository, Depends(wiring.access)],
-    service: Annotated[BrowseService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> Response:
-    """Hand over a file this viewer can already see, with no location in it."""
-    _refuse_cross_site(request)
-
-    path = await access.locate(viewer, asset_id)
-    if path is None:
-        raise await refuse_one(access, viewer, asset_id, _missing)
-
-    if not viewer.is_admin and not await _guests_may_save(request):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "saving to your device is turned off")
-
-    # The bytes are asked for BEFORE the save is recorded, and that ordering is load-bearing rather
-    # than a nicety.
-    if not await asyncio.to_thread(path.is_file):
-        raise _missing()
-
-    # A HEAD is the same question WITHOUT the bytes, which is what makes it the right thing for a
-    # client to ask before it claims a download happened.
-    if request.method == "HEAD":
-        try:
-            await asyncio.to_thread(places.places_in, path)
-        except places.CannotRemovePlaces as refusal:
-            raise _cannot_take_the_place_out() from refusal
-        return FileResponse(path, media_type="application/octet-stream")
-
-    # THE COPY THAT LEAVES CARRIES NO LOCATION: where a picture was taken never leaves in anything
-    # Sift hands out.
-    try:
-        unplaced = await asyncio.to_thread(
-            places_kept.kept_copy, path, wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
-        )
-    except places.CannotRemovePlaces as refusal:
-        raise _cannot_take_the_place_out() from refusal
-
-    await service.record_save(viewer, asset_id)
-    log.info("browse.saved_to_device", viewer_id=viewer.id, asset_id=asset_id)
-    # The name the file was imported under, not the name it happens to have on disk.
-    asset = await access.open_asset(viewer, asset_id)
-    filename = media_name((asset.original_filename if asset else None) or path.name, path)
-    return FileResponse(unplaced or path, filename=filename, media_type="application/octet-stream")
-
-
-def _cannot_take_the_place_out() -> HTTPException:
-    """The refusal of a file whose location cannot be taken out, one sentence for the GET and the
-    HEAD that asks before it."""
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't take the location out of this file, so it wasn't saved.",
-    )
-
-
-@router.get("/save-log")
-async def save_log(
-    service: Annotated[BrowseService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(require_admin)],
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> SaveLogResponse:
-    """Who saved what, and when. Admin-only."""
-    rows, total = await service.saves(limit=limit, offset=offset)
-    return SaveLogResponse(items=[SaveRecord(**_record(row)) for row in rows], total=total)
-
-
-@router.head("/assets/{asset_id}/save-to-device", include_in_schema=False)
-async def save_to_device_head(
-    asset_id: str,
-    request: Request,
-    access: Annotated[Repository, Depends(wiring.access)],
-    service: Annotated[BrowseService, Depends(_service)],
-    viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> Response:
-    """The same question without the bytes: may I have this file, and is it still there?"""
-    return await save_to_device(asset_id, request, access, service, viewer)
-
-
-def _record(row: Mapping[str, Any]) -> dict[str, Any]:
-    return dict(row)
 
 
 async def _music_named(

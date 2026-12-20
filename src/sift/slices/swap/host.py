@@ -67,8 +67,9 @@ from sift.slices.swap.handshake import (
     OtherVersion,
     refused_version,
 )
-from sift.slices.swap.live import Hosting, _Live
+from sift.slices.swap.live import _Live
 from sift.slices.swap.models import Chosen
+from sift.slices.swap.ports import Hosting
 from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.sending import _Sending
 from sift.slices.swap.token import Token, mint

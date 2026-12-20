@@ -146,6 +146,7 @@ from sift.kernel.access.history_line import (
     ordered,
     piece_of,
 )
+from sift.kernel.access.history_passes import _unread_sources
 from sift.kernel.access.history_reads import _TABLES, _seconds
 from sift.kernel.access.history_receipts import (
     _decision_events,
@@ -175,7 +176,6 @@ from sift.kernel.access.history_sources import (
     MOST_COPIES,
     Pressers,
     _move_events,
-    _unread_sources,
     arrived_in,
     by_pressed,
     folder_ids,

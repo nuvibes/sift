@@ -16,7 +16,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -55,21 +55,29 @@ from sift.kernel.vocabulary import VIA_BACKUP
 from sift.kernel.vocabulary import Subject as LedgerSubject
 from sift.kernel.whole_file import write_json_whole
 from sift.kernel.wiring import Part
+from sift.slices.backup.copying import (
+    _COPY_BATCH,
+    _IN_FLIGHT,
+    _IN_FLIGHT_PREFIX,
+    CopiedFolder,
+    _copy_files,
+    _database_bytes,
+    _walk,
+)
 from sift.slices.backup.recycle import NoRecycleBin, to_recycle_bin
 from sift.slices.backup.service import (
     DELETING,
     DUPLICATING,
-    ROOM_TO_SPARE,
     SWITCHING,
     BackupService,
     Busy,
     carried_in,
     drop_manifest,
-    is_backup_archive,
     record_restored,
 )
-from sift.slices.backup.service import free_bytes as _free_bytes
 from sift.slices.backup.sizes import CarriedSizes, Folder
+from sift.slices.backup.unpacking import ROOM_TO_SPARE, is_backup_archive
+from sift.slices.backup.unpacking import free_bytes as _free_bytes
 
 log = get_logger(__name__)
 
@@ -274,64 +282,6 @@ async def _record_origin(connection: Connection, origin: dict[str, Any]) -> None
             name=f"the database file {name}" if name else "a database file",
         ),
     )
-
-
-#: Cache folders holding work in flight rather than pictures, left out of a duplicate.
-_IN_FLIGHT = frozenset({"transcode", "incoming", "jobs"})
-_IN_FLIGHT_PREFIX = "sift-download-"
-
-#: Enough to spare thread hand-offs; few enough that progress and Cancel are heard each second.
-_COPY_BATCH = 200
-
-
-@dataclass(frozen=True)
-class CopiedFolder:
-    """One folder a duplicate copies, from here to there."""
-
-    source: Path
-    target: Path
-
-
-def _walk(folder: Path) -> Iterator[tuple[Path, int]]:
-    """Every file under a folder with its size, never following a link or a junction. Blocking."""
-    if not folder.is_dir():
-        return
-    stack = [folder]
-    while stack:
-        here = stack.pop()
-        try:
-            entries = list(os.scandir(here))
-        except OSError:
-            continue
-        for entry in entries:
-            if entry.is_symlink() or (hasattr(entry, "is_junction") and entry.is_junction()):
-                continue
-            if entry.is_dir(follow_symlinks=False):
-                stack.append(Path(entry.path))
-            # Neither is a pipe or a socket, never copied: copying a pipe waits for ever.
-            elif entry.is_file(follow_symlinks=False):  # pragma: no branch
-                yield Path(entry.path), entry.stat(follow_symlinks=False).st_size
-
-
-def _database_bytes(database: Path) -> int:
-    """How big a snapshot of a live database can be: the file and its write-ahead log."""
-    total = 0
-    for one in (database, database.with_name(database.name + "-wal")):
-        try:
-            total += one.stat().st_size
-        except OSError:
-            continue
-    return total
-
-
-def _copy_files(files: list[tuple[Path, Path]]) -> int:
-    """Copy each (from, to), keeping modification times. Blocking. Answers the bytes copied."""
-    copied = 0
-    for source, target in files:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        copied += target.stat().st_size
-    return copied
 
 
 @dataclass(frozen=True)

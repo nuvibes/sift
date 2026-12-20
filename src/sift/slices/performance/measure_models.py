@@ -32,12 +32,12 @@ from sift.slices.performance.selftest import (
     BUSY,
     NEAR_BEST,
     REPEATS,
-    Recommendation,
     how_sure,
     near_best,
     others_busy,
     sureness,
 )
+from sift.slices.performance.selftest_advice import Recommendation
 
 log = get_logger(__name__)
 

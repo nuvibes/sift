@@ -15,7 +15,7 @@ from itertools import pairwise
 
 from sift.kernel.db import Database
 from sift.kernel.jobs import ledger as ledger_module
-from sift.kernel.jobs import register_handler, time_left
+from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler, time_left
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs import pooled
@@ -162,7 +162,7 @@ async def play(day: Day, database: Database) -> list[Said]:
     for job_type, family in FAMILIES.items():
         register_handler(job_type, _nothing, name=job_type, family=family)
     clock = Clock()
-    timed = (vars(ledger_module), vars(pooled))
+    timed = (vars(ledger_module), vars(ledger_estimates), vars(ledger_run), vars(pooled))
     kept = [one["time"] for one in timed]
     steady = pooled._STEADY
     for one in timed:

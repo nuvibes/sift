@@ -10,10 +10,11 @@ import pytest
 
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.history import history_of_asset
-from sift.kernel.access.history_boxes import unshown_said
-from sift.kernel.access.history_entity import history_of_photo_set, history_of_tag
+from sift.kernel.access.history_entity import history_of_tag
 from sift.kernel.access.history_line import Actor, Detail, Event, Link
+from sift.kernel.access.history_members import history_of_photo_set
 from sift.kernel.access.history_person import history_of_person
+from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.sentences import Piece, said, thing
 from sift.kernel.db import Database
 from sift.kernel.tests.history_helpers import (

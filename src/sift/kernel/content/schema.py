@@ -519,7 +519,7 @@ _DROP_UNDEPTHED_INDEX = "DROP INDEX IF EXISTS ix_assets_undepthed"
 # A location's folder is the folder row at its parent path: the archive's parent for a picture
 # inside an archive. Held by the database, so no writer can leave a file outside a folder that
 # exists, whatever its status. A folder row made again takes its files back through
-# `library.relink_soon`, paced, as one insert would hold the writer for every file in it.
+# `files_in_folders.relink_soon`, paced, as one insert would hold the writer for every file in it.
 _PARENT_OF = (
     "(SELECT CASE WHEN instr(p, '/') = 0 THEN '' ELSE"
     " substr(p, 1, length(rtrim(p, replace(p, '/', ''))) - 1) END"
@@ -594,7 +594,7 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (35, (_CREATE_DUPLICATE_GROUPS_KEPT,)),
     (36, (*_TITLE_INDEX, *_TITLE_REBUILD)),
     # Each file held in the folder row its path names; the files left outside one are linked
-    # behind the start (`library.relink_in_background`).
+    # behind the start (`files_in_folders.relink_in_background`).
     (37, FOLDER_TRIGGER_STATEMENTS),
     # A file is marked only when a column a count reads changes (`backlog.COUNTED_ASSET_COLUMNS`).
     (38, ("DROP TRIGGER IF EXISTS backlog_assets_moved", _MARK_ASSETS[2])),

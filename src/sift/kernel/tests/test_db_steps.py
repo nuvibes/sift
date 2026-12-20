@@ -11,8 +11,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import db as db_module
-from sift.kernel import db_judged
+from sift.kernel import db_inline_reads, db_judged
 from sift.kernel.db import (
     SLOW_QUERY_MS,
     Database,
@@ -137,7 +136,7 @@ async def test_every_statement_counts_its_steps_when_heard(
     """Reads, writes, the sweep lane and a point read all carry their steps, and the budget hears
     each with what it bound."""
     # A machine fast enough for the inline lane, so its connection is counted too.
-    monkeypatch.setattr(db_module, "time_a_point_read", lambda _path: 0.0)
+    monkeypatch.setattr(db_inline_reads, "time_a_point_read", lambda _path: 0.0)
     probe = point_read("steps.one_note", _READ)
     database = await _opened(tmp_path)
     try:

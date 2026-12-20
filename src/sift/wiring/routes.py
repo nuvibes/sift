@@ -142,6 +142,7 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(stash_boxes.router, prefix=API_PREFIX)
     app.include_router(capture.router, prefix=API_PREFIX)
     app.include_router(browse.router, prefix=API_PREFIX)
+    app.include_router(browse.saves_router, prefix=API_PREFIX)
     app.include_router(browse.sizes_router, prefix=API_PREFIX)
     app.include_router(watermarks.router, prefix=API_PREFIX)
     app.include_router(player.router, prefix=API_PREFIX)

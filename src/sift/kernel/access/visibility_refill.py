@@ -20,6 +20,7 @@ import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from sift.kernel.access import visibility_deferred as vd
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, after_commit, before_commit
@@ -114,7 +115,7 @@ class Paced:
     (`db_writer.PagePacer`), and the pause after the latest."""
 
     def __init__(self) -> None:
-        self.filing = PagePacer(FIRST_PAGE, most=vs.FILING_PAGE)
+        self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE)
         self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
         self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE)
         self.pause = 0.0
@@ -123,7 +124,7 @@ class Paced:
     def largest(cls) -> Paced:
         """Every page the largest of its kind, whatever it held: the same pages on any machine."""
         paced = cls()
-        filing, owed = vs.FILING_PAGE, vs.OWED_FOLD_PAGE
+        filing, owed = vd.FILING_PAGE, vs.OWED_FOLD_PAGE
         paced.filing = PagePacer(filing, most=filing, least=filing)
         paced.refill = PagePacer(owed, most=owed, least=owed)
         paced.fold = PagePacer(owed, most=owed, least=owed)
@@ -140,14 +141,14 @@ async def next_page(database: Database, paced: Paced | None = None) -> bool:
     each page is the largest of its kind."""
     from sift.kernel.changes import About, announce
 
-    filing = await database.fetch_one(vs.NEXT_FILING)
+    filing = await database.fetch_one(vd.NEXT_FILING)
     if filing is not None:
-        limit = vs.FILING_PAGE if paced is None else paced.filing.size
-        sql, values = vs.filing_page(filing, limit)
+        limit = vd.FILING_PAGE if paced is None else paced.filing.size
+        sql, values = vd.filing_page(filing, limit)
         files = [str(row["asset_id"]) for row in await database.fetch_all(sql, values)]
         async with database.write() as connection:
             began = time.monotonic()
-            await vs.file_page(connection, filing, files, limit)
+            await vd.file_page(connection, filing, files, limit)
             announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
         if paced is not None:
             paced.held(paced.filing, began)

@@ -17,7 +17,7 @@ from sift.kernel.content import Root
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue, SystemCapabilities, queue_plans, recover
 from sift.kernel.jobs.queue_reads import TO_READ_BYTES
-from sift.slices.library_roots import jobs
+from sift.slices.library_roots import jobs, scan_pass
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer
 from sift.slices.library_roots.tests.test_scan_resume import (
@@ -34,8 +34,8 @@ pytestmark = pytest.mark.usefixtures("handlers")
 @pytest.fixture
 def small_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plan checkpointed every three files, read one at a time in the walk's order."""
-    monkeypatch.setattr(jobs, "PLAN_FROM", 1)
-    monkeypatch.setattr(jobs, "PLAN_WRITE_BATCH", 3)
+    monkeypatch.setattr(scan_pass, "PLAN_FROM", 1)
+    monkeypatch.setattr(scan_pass, "PLAN_WRITE_BATCH", 3)
     monkeypatch.setattr(queue_plans, "PLAN_WRITE_BATCH", 2)
     monkeypatch.setattr(lanes, "reads_at_once", lambda _root: 1)
 
@@ -57,7 +57,7 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
     write, the bytes kept against the sizes of the files decided for reading and not yet read."""
     written: list[tuple[int, int]] = []
     finished: set[str] = set()
-    real_write = jobs._ScanPass.write_unread
+    real_write = scan_pass._ScanPass.write_unread
 
     async def checked(walk: Any) -> None:
         await real_write(walk)
@@ -71,15 +71,15 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
         )
         written.append((json.loads(row["to_read"])[TO_READ_BYTES], fresh))
 
-    monkeypatch.setattr(jobs._ScanPass, "write_unread", checked)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 1)
+    monkeypatch.setattr(scan_pass._ScanPass, "write_unread", checked)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     names = pictures(root_path, 6)
     (root_path / "deep").mkdir()
     for name in names[:2]:
         shutil.copy(root_path / name, root_path / "deep" / f"copy-{name}")
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=4)
-    inner = [vars(jobs)["_take_in"]]
+    inner = [vars(scan_pass)["_take_in"]]
 
     async def removing(context: Any, item: Any, **options: Any) -> set[str]:
         # The first file taken in: a later file and a folder go before the walk reaches them.
@@ -96,7 +96,7 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
         finished.add(options["rel_path"])
         return result
 
-    monkeypatch.setattr(jobs, "_take_in", removing)
+    monkeypatch.setattr(scan_pass, "_take_in", removing)
     with pytest.raises(Halt):
         await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
     listed = written[0]
@@ -108,8 +108,8 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
     restart = len(written)
     finished.clear()
     taking(monkeypatch)
-    inner[0] = vars(jobs)["_take_in"]
-    monkeypatch.setattr(jobs, "_take_in", removing)
+    inner[0] = vars(scan_pass)["_take_in"]
+    monkeypatch.setattr(scan_pass, "_take_in", removing)
     await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
 
     assert len(written) > restart + 1

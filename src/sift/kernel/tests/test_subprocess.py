@@ -22,6 +22,7 @@ import pytest
 
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_jobs
+from sift.kernel import subprocess_priority as tool_priority
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 
@@ -322,9 +323,9 @@ def _forget_which_tools_exist() -> Iterator[None]:
     "neither utility exists" cached for every test that ran after it in the same process, and those
     would quietly stop deprioritising anything while still passing.
     """
-    sp._priority_tools.cache_clear()
+    tool_priority._priority_tools.cache_clear()
     yield
-    sp._priority_tools.cache_clear()
+    tool_priority._priority_tools.cache_clear()
 
 
 def test_normal_priority_changes_nothing_about_the_command() -> None:
@@ -347,9 +348,9 @@ def test_background_priority_asks_for_both_the_processor_and_the_disk() -> None:
     assert prefix, "nothing was prefixed, so nothing was deprioritised"
     joined = " ".join(prefix)
     assert "nice" in joined
-    assert "-n" in prefix and sp._BACKGROUND_NICE in prefix
+    assert "-n" in prefix and tool_priority._BACKGROUND_NICE in prefix
     assert "ionice" in joined
-    assert "-c" in prefix and sp._IDLE_IO_CLASS in prefix
+    assert "-c" in prefix and tool_priority._IDLE_IO_CLASS in prefix
 
 
 def test_both_utilities_present_asks_for_both_halves(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -359,22 +360,22 @@ def test_both_utilities_present_asks_for_both_halves(monkeypatch: pytest.MonkeyP
     what a POSIX install really gets, and the arm that adds the disk half is not reachable at all
     on a machine where neither tool exists.
     """
-    monkeypatch.setattr("sift.kernel.subprocess._UNIX_PRIORITY_TOOLS", True)
+    monkeypatch.setattr("sift.kernel.subprocess_priority._UNIX_PRIORITY_TOOLS", True)
     monkeypatch.setattr(
-        "sift.kernel.subprocess.shutil.which",
+        "sift.kernel.subprocess_priority.shutil.which",
         lambda name: f"/usr/bin/{name}",
     )
-    sp._priority_tools.cache_clear()
+    tool_priority._priority_tools.cache_clear()
 
     assert sp.launch_prefix(sp.Priority.BACKGROUND) == [
         "/usr/bin/nice",
         "-n",
-        sp._BACKGROUND_NICE,
+        tool_priority._BACKGROUND_NICE,
         "/usr/bin/ionice",
         "-c",
-        sp._IDLE_IO_CLASS,
+        tool_priority._IDLE_IO_CLASS,
     ]
-    sp._priority_tools.cache_clear()
+    tool_priority._priority_tools.cache_clear()
 
 
 def test_a_missing_utility_costs_only_its_own_half(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -385,16 +386,20 @@ def test_a_missing_utility_costs_only_its_own_half(monkeypatch: pytest.MonkeyPat
     what happens when a tool is absent, and a machine where BOTH are always absent is the strongest
     case it has, so the site gate is turned on here and the lookup is answered by hand.
     """
-    monkeypatch.setattr("sift.kernel.subprocess._UNIX_PRIORITY_TOOLS", True)
+    monkeypatch.setattr("sift.kernel.subprocess_priority._UNIX_PRIORITY_TOOLS", True)
     monkeypatch.setattr(
-        "sift.kernel.subprocess.shutil.which",
+        "sift.kernel.subprocess_priority.shutil.which",
         lambda name: "/usr/bin/nice" if name == "nice" else None,
     )
-    sp._priority_tools.cache_clear()
-    assert sp.launch_prefix(sp.Priority.BACKGROUND) == ["/usr/bin/nice", "-n", sp._BACKGROUND_NICE]
+    tool_priority._priority_tools.cache_clear()
+    assert sp.launch_prefix(sp.Priority.BACKGROUND) == [
+        "/usr/bin/nice",
+        "-n",
+        tool_priority._BACKGROUND_NICE,
+    ]
 
-    monkeypatch.setattr("sift.kernel.subprocess.shutil.which", lambda name: None)
-    sp._priority_tools.cache_clear()
+    monkeypatch.setattr("sift.kernel.subprocess_priority.shutil.which", lambda name: None)
+    tool_priority._priority_tools.cache_clear()
     assert sp.launch_prefix(sp.Priority.BACKGROUND) == []
 
 
@@ -406,7 +411,7 @@ async def test_a_background_child_really_runs_below_everything_else() -> None:
     outside, and this is the only thing that tells the two apart. Both halves are read: the
     processor share from the scheduler, the disk class from the io scheduler.
     """
-    if not all(sp._priority_tools()):
+    if not all(tool_priority._priority_tools()):
         pytest.skip("this machine has neither nice nor ionice")
 
     # The child reports on itself (`os.nice(0)` returns the current value without changing it)
@@ -429,7 +434,7 @@ async def test_a_background_child_really_runs_below_everything_else() -> None:
 
     assert result.returncode == 0, result.stderr
     niceness, io_class = result.stdout.decode().split(" ", 1)
-    assert niceness == sp._BACKGROUND_NICE
+    assert niceness == tool_priority._BACKGROUND_NICE
     assert "idle" in io_class
 
 
@@ -445,7 +450,7 @@ async def test_a_normal_child_is_left_where_it_was() -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.decode() != sp._BACKGROUND_NICE
+    assert result.stdout.decode() != tool_priority._BACKGROUND_NICE
 
 
 # --- handing a tool its input ---------------------------------------------------------------------
@@ -916,15 +921,18 @@ _GREEDY = (
 def test_a_background_tool_is_held_to_a_share_of_the_machine(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(sp, "_machine_memory", 64 << 30)
+    monkeypatch.setattr(tool_priority, "_machine_memory", 64 << 30)
     assert sp.memory_limit_for(sp.Priority.BACKGROUND) == 16 << 30
     assert sp.memory_limit_for(sp.Priority.NORMAL) is None, "somebody is waiting on this one"
     # Half the machine shared by the tools running together, never more than half a tool's limit.
     assert sp.planned_memory(12) == (64 << 30) // 2 // 12
     assert sp.planned_memory(1) == (16 << 30) // 2
-    monkeypatch.setattr(sp, "_machine_memory", None)
+    monkeypatch.setattr(tool_priority, "_machine_memory", None)
     assert sp.memory_limit_for(sp.Priority.BACKGROUND) is None
-    assert sp.planned_memory(1) == sp.ASSUMED_MACHINE_MEMORY // sp.BACKGROUND_MEMORY_SHARE // 2
+    assert (
+        sp.planned_memory(1)
+        == tool_priority.ASSUMED_MACHINE_MEMORY // tool_priority.BACKGROUND_MEMORY_SHARE // 2
+    )
 
 
 @WINDOWS_JOBS_ONLY
@@ -932,7 +940,7 @@ def test_a_background_tool_is_held_to_a_share_of_the_machine(
 async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
     monkeypatch: pytest.MonkeyPatch, launcher: str
 ) -> None:
-    monkeypatch.setattr(sp, "_machine_memory", 800 * 2**20)
+    monkeypatch.setattr(tool_priority, "_machine_memory", 800 * 2**20)
     argv = [REAL_PYTHON, "-c", _GREEDY]
     started = asyncio.get_running_loop().time()
     with pytest.raises(sp.SubprocessError, match="more memory than a background tool may use"):
@@ -953,7 +961,7 @@ async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
 async def test_a_tool_somebody_is_waiting_for_is_not_held_to_the_share(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(sp, "_machine_memory", 800 * 2**20)
+    monkeypatch.setattr(tool_priority, "_machine_memory", 800 * 2**20)
     done = await sp.run(
         [REAL_PYTHON, "-c", "held = bytearray(600 * 2**20)"],
         time_limit=15,
@@ -1080,7 +1088,7 @@ def test_the_machine_s_memory_is_what_the_hardware_report_said_and_nothing_where
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A report of none, or of zero, is "could not say", never a limit of nothing."""
-    monkeypatch.setattr(sp, "_machine_memory", None)
+    monkeypatch.setattr(tool_priority, "_machine_memory", None)
 
     sp.set_machine_memory(64 << 30)
     assert sp.memory_limit_for(sp.Priority.BACKGROUND) == 16 << 30
@@ -1719,8 +1727,8 @@ def test_no_priority_handle_is_opened_off_windows(monkeypatch: pytest.MonkeyPatc
             opened.append(1)
             return 7
 
-    monkeypatch.setattr(sp, "_job_api", _Opens)
-    monkeypatch.setattr(sp, "_UNIX_PRIORITY_TOOLS", True)
+    monkeypatch.setattr(tool_priority, "_job_api", _Opens)
+    monkeypatch.setattr(tool_priority, "_UNIX_PRIORITY_TOOLS", True)
     assert not sp.PriorityHandle(os.getpid()).held
     assert opened == []
 

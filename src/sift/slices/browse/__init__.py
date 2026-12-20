@@ -5,10 +5,9 @@ from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting
 from sift.slices.browse import schema
-from sift.slices.browse.router import (
-    SAVE_TO_DEVICE_KEY,
-    router,
-)
+from sift.slices.browse.router import router
+from sift.slices.browse.saves_router import SAVE_TO_DEVICE_KEY
+from sift.slices.browse.saves_router import router as saves_router
 from sift.slices.browse.service import SERVICE, BrowseService
 from sift.slices.browse.sizes_router import router as sizes_router
 from sift.slices.browse.tile_marks import (
@@ -43,6 +42,7 @@ __all__ = [
     "TILE_MARK_KEYS",
     "BrowseService",
     "router",
+    "saves_router",
     "schema",
     "sizes_router",
 ]

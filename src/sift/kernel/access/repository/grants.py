@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.access.sites import SITE_REACH
 from sift.kernel.access.viewer import ObjectType
-from sift.kernel.access.visibility import (
+from sift.kernel.access.visibility_verdict import (
     ITEM_BITS,
     LOGICAL_BITS,
     PLACE_BITS_OF_COPIES,

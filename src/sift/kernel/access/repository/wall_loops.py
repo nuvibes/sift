@@ -7,7 +7,7 @@ from sift.kernel.access.default_covers import LOOP_ART_MARKS
 from sift.kernel.access.entity_facets import tag_seen
 from sift.kernel.access.loop_reach import loop_shown
 from sift.kernel.access.repository.walls import _cut, _filtered, _position, _wall
-from sift.kernel.access.visibility import (
+from sift.kernel.access.visibility_verdict import (
     ANY_COPY_MISSING,
     CONCEALED_BY_THIS_FILE,
 )

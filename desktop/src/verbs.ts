@@ -1,16 +1,6 @@
 /* The verbs the page may ask the machine to do, on the main process's side. */
 
-import {
-	app,
-	BrowserWindow,
-	clipboard,
-	dialog,
-	ipcMain,
-	shell,
-	type IpcMainInvokeEvent,
-	type NativeImage,
-	type Rectangle
-} from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { stat } from 'node:fs/promises';
 import { hostname, networkInterfaces } from 'node:os';
 import { basename, win32 } from 'node:path';
@@ -80,6 +70,7 @@ import {
 	BRIDGE_VERBS
 } from './channels';
 import * as channels from './channels';
+import { readClipboard, type ClipboardContents } from './clipboard';
 import { firewallState, openFirewall, type FirewallReport, type FirewallScope } from './firewall';
 import { takeGesture, type PressKind } from './gesture';
 import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } from './log';
@@ -91,6 +82,7 @@ import { registerSigning, type SigningMemory } from './signing';
 import type { StartWithWindows } from './startup';
 import { dragAddonFile } from './paths';
 import { applyUpdate, feedAddress, type UpdateOutcome } from './update';
+import { captureWindow } from './window-capture';
 import type {
 	Suggested,
 	Setup,
@@ -928,66 +920,4 @@ function ownAddresses(): string[] {
 /** Which of this machine's addresses to offer, apart from reading them so the CHOICE can be tested. */
 export function preferredAddress(candidates: readonly string[]): string | null {
 	return candidates.find(isHomeNetworkAddress) ?? candidates[0] ?? null;
-}
-
-/* --- The clipboard ----------------------------------------------------------------------- */
-
-/** What was on the clipboard, in the two shapes Sift can take in. */
-export interface ClipboardContents {
-	/** A link, or empty. Trimmed here so the page does not have to decide what blank means. */
-	text: string;
-	/** A picture, as a data URL, or null. PNG because that is what a screenshot is. */
-	image: string | null;
-}
-
-/* Read in the MAIN process: the browser's clipboard read needs a secure context, which Sift over
- * plain http on a LAN lacks, so this is how Paste works there. */
-export function readClipboard(): ClipboardContents {
-	const image = clipboard.readImage();
-	return {
-		text: clipboard.readText().trim(),
-		/* An empty NativeImage still answers a data URL of nothing. */
-		image: image.isEmpty() ? null : image.toDataURL()
-	};
-}
-
-/* --- A picture of the window ----------------------------------------------------------------- */
-
-/** The one method of a window's contents a capture needs, named so a test can hand in its own. */
-export interface Capturable {
-	capturePage(rect?: Rectangle): Promise<NativeImage>;
-	getZoomFactor(): number;
-}
-
-/** The area asked for, in the units `capturePage` takes, or undefined for the whole window:
- * anything but four finite numbers with some size is the whole window. */
-export function captureRect(area: unknown, zoom: number): Rectangle | undefined {
-	if (typeof area !== 'object' || area === null) return undefined;
-	const { x, y, width, height } = area as Record<string, unknown>;
-	const numbers = [x, y, width, height];
-	if (!numbers.every((one) => typeof one === 'number' && Number.isFinite(one))) return undefined;
-	const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
-	const left = Math.max(0, Math.floor((x as number) * scale));
-	const top = Math.max(0, Math.floor((y as number) * scale));
-	const right = Math.ceil(((x as number) + (width as number)) * scale);
-	const bottom = Math.ceil(((y as number) + (height as number)) * scale);
-	if (right <= left || bottom <= top) return undefined;
-	return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-/** The window's pixels as a PNG, or null where the capture came back empty or failed. */
-export async function captureWindow(
-	contents: Capturable,
-	area: unknown
-): Promise<Uint8Array | null> {
-	try {
-		const rect = captureRect(area, contents.getZoomFactor());
-		const image =
-			rect === undefined ? await contents.capturePage() : await contents.capturePage(rect);
-		/* An empty image still encodes, to a file that does not open. */
-		if (image.isEmpty()) return null;
-		return new Uint8Array(image.toPNG());
-	} catch {
-		return null;
-	}
 }

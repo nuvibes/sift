@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-import threading
 import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
@@ -75,6 +74,7 @@ from sift.kernel.db_hooks import (
 from sift.kernel.db_hooks import (
     in_clause as in_clause,
 )
+from sift.kernel.db_inline_reads import InlinePointReads
 from sift.kernel.db_judged import (
     _BUDGET,
     _ITER_CHUNK,
@@ -352,7 +352,7 @@ def readers_for(workers: int) -> int:
     return max(DEFAULT_READERS, workers + READER_HEADROOM)
 
 
-class Database(SchemaAtStart):
+class Database(InlinePointReads, SchemaAtStart):
     """The handle: one write connection behind a lock, plus a pool of readers. Kernel only: a
     direct read of assets walks past the access layer's permission checks."""
 
@@ -440,73 +440,6 @@ class Database(SchemaAtStart):
             point_reads="inline" if self._point is not None else "threaded",
             point_read_us=round(self._point_read_seconds * 1_000_000, 1),
         )
-
-    async def _decide_where_point_reads_run(self) -> None:
-        """Time this machine, and open the inline connection only if it earns one: timed on a
-        thread, opened here on the loop's own thread that will use it. No half-on state."""
-        self._point_read_seconds = await asyncio.to_thread(time_a_point_read, self.path)
-        if self._point_read_seconds > POINT_READ_LIMIT_SECONDS:
-            return
-        # Not tied to this thread: its schema is parsed on a thread (`_parse_point_schema`).
-        # Read-only at the file, so it can never write, nor checkpoint the log (`db_upkeep`).
-        connection = sqlite3.connect(
-            _read_only_uri(self.path), uri=True, isolation_level=None, check_same_thread=False
-        )
-        connection.execute("PRAGMA trusted_schema=OFF")
-        connection.row_factory = sqlite3.Row
-        for pragma in PRAGMAS:
-            connection.execute(pragma)
-        # Sealed shut as well as refused by `_refuse_writes`, so no form of write can pass.
-        connection.execute("PRAGMA query_only=ON")
-        cell = _counting_cell(connection)
-        if cell is not None:
-            connection.set_progress_handler(_step_counter(cell), STEP_EVERY)
-        self._point = connection
-        self._point_thread = threading.get_ident()
-        await self._parse_point_schema(connection)
-
-    @property
-    def point_reads_inline(self) -> bool:
-        """Whether point reads run on the event loop on this machine. Shown on the health screen:
-        an admin comparing two installs has to be able to see which of them is which."""
-        return self._point is not None
-
-    @property
-    def point_read_seconds(self) -> float:
-        """What one bounded read of this database measured at start-up, in seconds."""
-        return self._point_read_seconds
-
-    def _inline(self, statement: str | PointRead) -> sqlite3.Connection | None:
-        """The connection this statement may run on right here, or None to hand it to a thread: a
-        declared point read, a connection that exists, on its own thread, schema current."""
-        if not isinstance(statement, PointRead):
-            return None
-        if self._point is None:
-            return None
-        if threading.get_ident() != self._point_thread:
-            return None
-        if self._point_parsing is not None:
-            return None
-        # A schema behind the file's would parse whole on the loop; the cookie read parses nothing,
-        # so the read that finds it moved goes to a thread, and so does the parse.
-        cookie = int(self._point.execute(_SCHEMA_COOKIE).fetchone()[0])
-        if cookie != self._point_cookie:
-            self._point_parsing = asyncio.get_running_loop().create_task(
-                self._parse_point_schema(self._point)
-            )
-            return None
-        return self._point
-
-    async def _parse_point_schema(self, point: sqlite3.Connection) -> None:
-        """Bring the inline connection's schema up to the file's, on a thread, while `_inline`
-        sends every read elsewhere. The cookie is read first, so a schema moved meanwhile is
-        parsed again. `close` waits for a parse in flight, so the connection outlives it."""
-        try:
-            self._point_cookie = await asyncio.to_thread(_parse_the_schema, point)
-        except sqlite3.Error as error:
-            log.warning("db.point_schema_unread", detail=str(error))
-        finally:
-            self._point_parsing = None
 
     @property
     def readers(self) -> int:

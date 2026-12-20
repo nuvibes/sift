@@ -10,7 +10,13 @@ from dataclasses import dataclass, field
 
 from sift.kernel.db import Database
 from sift.kernel.jobs import ledger as ledger_module
-from sift.kernel.jobs import register_handler, registered_families, time_left
+from sift.kernel.jobs import (
+    ledger_estimates,
+    ledger_run,
+    register_handler,
+    registered_families,
+    time_left,
+)
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
@@ -116,7 +122,7 @@ async def play(
     register(runs)
     clock = Clock()
     clock.now = 0.0
-    timed = (vars(ledger_module), vars(pooled))
+    timed = (vars(ledger_module), vars(ledger_estimates), vars(ledger_run), vars(pooled))
     kept = [one["time"] for one in timed]
     steady = pooled._STEADY
     pooled._STEADY = time_left.Steady()

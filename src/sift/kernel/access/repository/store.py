@@ -29,9 +29,9 @@ from sift.kernel.access.repository.grants import (
 )
 from sift.kernel.access.repository.read_collections import CollectionReads
 from sift.kernel.access.repository.read_counts import CountReads
-from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.read_folders import FolderReads
 from sift.kernel.access.repository.read_grants import GrantReads
+from sift.kernel.access.repository.read_listed_files import ListedFileReads
 from sift.kernel.access.repository.read_loops import LoopReads
 from sift.kernel.access.repository.read_one_file import OneFileReads
 from sift.kernel.access.repository.read_people import PeopleReads
@@ -105,7 +105,7 @@ __all__ = ["MAX_PAGE_SIZE", "Repository"]
 
 
 class Repository(
-    FileReads,
+    ListedFileReads,
     OneFileReads,
     FolderReads,
     TagReads,

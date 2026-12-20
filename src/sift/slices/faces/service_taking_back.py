@@ -1,0 +1,307 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Taking Sift's own matches back: what an Undo of a re-match, of a naming or of a stopped
+question runs, each putting a face back where it stood before."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Collection, Mapping, Sequence
+
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce
+from sift.kernel.log import get_logger
+from sift.kernel.vocabulary import VIA_FACES, Subject
+from sift.kernel.workbench import payload_held
+from sift.slices.faces.models import AskedBy, Attribution
+from sift.slices.faces.receipts import IDENTIFIED_QUEUE, STOPPED_ASKING
+from sift.slices.faces.service_learning import LearningMixin
+from sift.slices.faces.store import Ruling
+
+log = get_logger("sift.slices.faces.service_matching")
+
+
+class TakingBackMixin(LearningMixin):
+    """Sift's matches and questions taken back (`MatchingMixin`)."""
+
+    async def live_ids(self, track_ids: Sequence[str]) -> dict[str, str]:
+        """Each face by the id it goes by now; see `Store.live_ids`. What every Undo reads through."""
+        return await self._store.live_ids(track_ids)
+
+    async def unmatch(
+        self,
+        track_ids: Sequence[str],
+        person_id: str,
+        *,
+        was_asked: Mapping[str, float | None] | None = None,
+    ) -> int:
+        """Take Sift's own matches back off these appearances. Returns how many came off.
+
+        **Only the ones this decision actually made**, which is why the person is named as well as
+        the faces: an appearance somebody has since AGREED to is `CONFIRMED` and stays, and one a
+        later pass moved to somebody else belongs to that decision rather than to this one. Undo
+        works from what the decision wrote down and never from the state it finds. See `Reverser`.
+
+        **Every face goes under Needs your input, and stays there until somebody answers it.** A
+        face that was a question before a re-match attached it (`was_asked`) goes back at the
+        confidence it had been put at; one that was nobody's goes back at the confidence the match
+        gave it. Each is asked as `AskedBy.UNDONE`, which a re-match scores and never recognizes:
+        a face left unnamed, or put back as the kind of question it was, would be recognized again
+        by the very next re-match at the same score, and the Undo would last until the next press.
+
+        No rejection is remembered. Refusing a face says "this is not them" and teaches the next
+        pass; taking a run back says "do not decide this for me", which is not the same claim, and
+        writing a refusal here would quietly turn an undo into a judgement about every face in it.
+        Asking instead is the claim itself: Sift may still wonder, and somebody decides.
+        """
+        await self._require_enabled()
+        asked = was_asked or {}
+        found = await self._store.tracks(track_ids)
+        rulings: list[Ruling] = []
+        for track_id in dict.fromkeys(track_ids):
+            track = found.get(track_id)
+            if track is None or track.person_id != person_id:
+                continue
+            # Only a face still carrying THIS match: one somebody has since agreed to stays.
+            rulings.append(
+                Ruling(
+                    track_id=track_id,
+                    was_person=person_id,
+                    was=Attribution.MATCHED,
+                    person_id=person_id,
+                    attribution=Attribution.SUGGESTED,
+                    confidence=asked.get(track_id, track.confidence),
+                    asked_by=AskedBy.UNDONE,
+                )
+            )
+        # Guarded as the pass that wrote them was: a face answered since keeps the newer decision.
+        landed = await self._store.restate(rulings)
+        taken = [found[one.track_id].asset_id for one in rulings if one.track_id in landed]
+        # Sift learned from the face by its name: the reference goes (`learn_from_recognitions`).
+        unlearned = await self._store.unlearn_recognitions(person_id, taken)
+        await self._settle_all(taken)
+        log.info("faces.unmatched", person_id=person_id, faces=len(taken), unlearned=unlearned)
+        return len(taken)
+
+    async def take_back_recognitions(
+        self, person_id: str, removed: Collection[str], *, since: str
+    ) -> tuple[list[str], int]:
+        """Take back Sift's own matches of her that rested only on pictures an Undo just removed.
+
+        Returns the receipts taken back, by id, and how many faces came off. What the Undo of a
+        naming (or of an agreement) runs once its pictures are gone: a recognition is a comparison
+        with her pictures, and one whose every picture went with the Undo rests on nothing that
+        stands, so it goes with the Undo rather than waiting for its own. A run that also used a
+        picture that stays is left exactly as it is.
+
+        Which pictures a run rested on is on its receipt (`rested_on`). A receipt written before
+        that was kept says only how many, and is taken back when she has no picture of her own
+        left: whatever it rested on has gone. Only runs made at or after decision `since` are
+        read, since a run before the naming cannot have rested on its pictures.
+        """
+        gone = set(removed)
+        if not gone:
+            return [], 0
+        remaining: int | None = None
+        taken: list[str] = []
+        faces = 0
+        for receipt_id, payload in await self._store.standing_recognitions(person_id, since):
+            recorded = payload_held(payload)
+            if recorded.get("act") is not None or not isinstance(recorded.get("track_ids"), list):
+                continue
+            rested = recorded.get("rested_on")
+            if isinstance(rested, list):
+                if not rested or not {str(one) for one in rested} <= gone:
+                    continue
+            else:
+                if remaining is None:
+                    remaining = await self._store.reference_count(person_id)
+                if remaining > 0:
+                    continue
+            live = await self._store.live_ids([str(one) for one in recorded["track_ids"]])
+            track_ids = [live.get(str(one), str(one)) for one in recorded["track_ids"]]
+            states = recorded.get("attribution")
+            numbers = recorded.get("confidence")
+            was_asked = {
+                live.get(str(one), str(one)): (
+                    numbers.get(one) if isinstance(numbers, dict) else None
+                )
+                for one, value in (states.items() if isinstance(states, dict) else ())
+                if value == Attribution.SUGGESTED.value
+            }
+            faces += await self.unfile_matches(track_ids, person_id, was_asked=was_asked)
+            taken.append(receipt_id)
+        if taken:
+            log.info(
+                "faces.recognitions_taken_back",
+                person_id=person_id,
+                runs=len(taken),
+                faces=faces,
+            )
+        return taken, faces
+
+    async def unfile_matches(
+        self,
+        track_ids: Sequence[str],
+        person_id: str,
+        *,
+        was_asked: Mapping[str, float | None] | None = None,
+    ) -> int:
+        """Put Sift's matches of these faces back where each stood before the run. How many.
+
+        Unlike `unmatch`, which leaves every face asked about so the next re-match cannot make it
+        again, this is for a match whose pictures are gone: nothing is left to make it again with,
+        so a face that was nobody's goes back to nobody and into a group, and one that was a
+        question (`was_asked`) goes back to being asked at the confidence it had. Only a face still
+        carrying this match moves: one somebody has since agreed to stays.
+        """
+        await self._require_enabled()
+        asked = was_asked or {}
+        found = await self._store.tracks(track_ids)
+        rulings: list[Ruling] = []
+        for track_id in dict.fromkeys(track_ids):
+            track = found.get(track_id)
+            if track is None or track.person_id != person_id:
+                continue
+            question = track_id in asked
+            rulings.append(
+                Ruling(
+                    track_id=track_id,
+                    was_person=person_id,
+                    was=Attribution.MATCHED,
+                    person_id=person_id if question else None,
+                    attribution=Attribution.SUGGESTED if question else None,
+                    confidence=asked.get(track_id) if question else None,
+                )
+            )
+        landed = await self._store.restate(rulings)
+        taken = [found[one.track_id].asset_id for one in rulings if one.track_id in landed]
+        await self._store.unlearn_recognitions(person_id, taken)
+        await self._settle_all(taken)
+        if taken:
+            # The faces back with nobody are in no group: placed now (`unname_groups`).
+            await self.regroup(full=False)
+        return len(taken)
+
+    async def return_questions(self, person_id: str, *, leaving: Collection[str] = ()) -> int:
+        """Her questions that rest on nothing now, back to nobody. How many went.
+
+        What the Undo of a naming runs once it has taken her pictures away (`IdentifiedRecords`):
+        with no picture of her left, not her own and not a starter in use, a question about her
+        is a comparison with nothing, and the rule that keeps a question standing ("no evidence is
+        not evidence against", `rematch` step 1) would keep it for ever. So each of Sift's own
+        questions goes back to nobody and into a group, and asks again on its own once she has a
+        picture: the next re-match compares it with that picture like any other face.
+
+        Sift's own questions alone (`Store.questions_sift_asked`): a group's are there because
+        somebody named the group. A face somebody answered is no question: a Yes made it hers and
+        a No took her off it. Guarded as every write here is, so a face answered between the read
+        and the write keeps the answer. The questions that went are written down with an Undo that
+        asks them again (`STOPPED_ASKING`), and that line is what History says about them.
+
+        `leaving` is the faces of the decision being taken back: its Undo has just put each where
+        it stood before the press, a question included, and that is the Undo's whole promise.
+        """
+        await self._require_enabled()
+        if await self._store.pictures_in_use(person_id) > 0:
+            return 0
+        left = set(leaving)
+        asked = [
+            one for one in await self._store.questions_sift_asked(person_id) if one[0] not in left
+        ]
+        landed = await self._store.restate(
+            [
+                Ruling(
+                    track_id=track_id,
+                    was_person=person_id,
+                    was=Attribution.SUGGESTED,
+                    person_id=None,
+                    attribution=None,
+                    confidence=None,
+                )
+                for track_id, _asset, _sure in asked
+            ]
+        )
+        went = [one for one in asked if one[0] in landed]
+        if not went:
+            return 0
+        await self._settle_all([asset_id for _track, asset_id, _sure in went])
+        await self.regroup(full=False)
+        await self._record_questions_returned(person_id, went)
+        log.info("faces.questions_returned", person_id=person_id, faces=len(went))
+        return len(went)
+
+    async def _record_questions_returned(
+        self, person_id: str, went: Sequence[tuple[str, str, float | None]]
+    ) -> None:
+        """The line History says for the questions an Undo left resting on nothing.
+
+        The stopped-asking receipt's shape (`_record_stopped_asking`) under its act, so its Undo
+        asks each question again at the confidence it had been put at; its own words, because the
+        reason is not a line that moved but a picture that went.
+        """
+        if self._recorder is None:
+            return
+        name = await self._store.person_name(person_id) or "this person"
+        many = "1 question" if len(went) == 1 else f"{len(went):,} questions"
+        subjects: list[Subject] = [Subject(kind="person", id=person_id)]
+        subjects += [
+            Subject(kind="asset", id=asset_id)
+            for asset_id in dict.fromkeys(asset_id for _track, asset_id, _sure in went)
+        ]
+        async with self._store.database.write() as connection:
+            # Inside the write that records it: every screen drawing them reads again once it lands.
+            announce(EVERY_ADMIN, About.LIBRARY)
+            await self._recorder.record_on(
+                connection,
+                queue=IDENTIFIED_QUEUE,
+                user_id=None,
+                via=VIA_FACES,
+                title=(
+                    f"The Undo left no picture of {name}, and {many} about them went back to nobody"
+                ),
+                detail=(
+                    f"{'It is' if len(went) == 1 else 'They are'} asked about again once {name} "
+                    f"has a picture. Undo puts {'it' if len(went) == 1 else 'them'} back under "
+                    "Needs your input now. No file is touched and nothing is deleted."
+                ),
+                payload=json.dumps(
+                    {
+                        "act": STOPPED_ASKING,
+                        "person_id": person_id,
+                        "track_ids": [track for track, _asset, _sure in went],
+                        "confidence": {track: sure for track, _asset, sure in went},
+                        "attribution": {
+                            track: Attribution.SUGGESTED.value for track, _asset, _sure in went
+                        },
+                    }
+                ),
+                subjects=subjects,
+            )
+
+    async def ask_again(self, person_id: str, confidence: Mapping[str, float | None]) -> int:
+        """Put questions a re-match stopped asking back under Needs your input. Returns how many.
+
+        Each carries the confidence it had been put at. From what the receipt wrote down and never
+        from the state, like every undo here: a face somebody has named since, or a later pass put
+        somebody on, carries a newer decision and is left alone, and so is one somebody has said is
+        not this person, because putting the question back would ask what they already answered.
+        """
+        await self._require_enabled()
+        refused = await self._store.rejections()
+        rulings = [
+            Ruling(
+                track_id=track_id,
+                was_person=None,
+                was=None,
+                person_id=person_id,
+                attribution=Attribution.SUGGESTED,
+                confidence=sure,
+            )
+            for track_id, sure in confidence.items()
+            if person_id not in refused.get(track_id, ())
+        ]
+        landed = await self._store.restate(rulings)
+        found = await self._store.tracks(sorted(landed))
+        await self._settle_all([track.asset_id for track in found.values()])
+        log.info("faces.questions_asked_again", person_id=person_id, faces=len(landed))
+        return len(landed)

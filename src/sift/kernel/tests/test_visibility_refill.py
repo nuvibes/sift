@@ -11,7 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.access import visibility, visibility_refill, visibility_settled
+from sift.kernel.access import (
+    visibility,
+    visibility_deferred,
+    visibility_refill,
+    visibility_settled,
+)
 from sift.kernel.access.visibility_kinds import _every_kind_joined
 from sift.kernel.access.visibility_tables import _ENTITY_COUNT_ROWS_ONE, _USER_SCOPE, _filled
 from sift.kernel.db import Database, StatementRun, statement_budget
@@ -97,9 +102,9 @@ async def _paged(database: Database, user: str) -> int:
 
 async def _pressed(database: Database, statement: str, values: tuple[object, ...]) -> None:
     async with database.write() as connection:
-        await connection.execute(visibility_settled.MAY_DEFER)
+        await connection.execute(visibility_deferred.MAY_DEFER)
         await connection.execute(statement, values)
-        await connection.execute(visibility_settled.NO_DEFER)
+        await connection.execute(visibility_deferred.NO_DEFER)
 
 
 async def _rows(database: Database, user: str) -> dict[str, int]:
@@ -123,7 +128,7 @@ async def test_a_large_hide_holds_back_at_once_and_refills_lower_until_exact(
     root = await database.fetch_one(_LARGEST_ROOT)
     assert root is not None
     files = await _root_files(database, str(root["id"]))
-    assert len(files) >= visibility_settled.DEFER_FROM
+    assert len(files) >= visibility_deferred.DEFER_FROM
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin))
     # Immediately: every row of the root's files held back, and no count kept for the admin.
     rows = await _rows(database, lib.admin)
@@ -139,7 +144,7 @@ async def test_a_large_hide_holds_back_at_once_and_refills_lower_until_exact(
     assert await _wrong(database) == []
     # Shown again: filed after the press, held back until each page decides it.
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin, hidden=False))
-    assert await database.fetch_one(visibility_settled.NEXT_FILING) is not None
+    assert await database.fetch_one(visibility_deferred.NEXT_FILING) is not None
     assert await _paged(database, lib.admin) >= 2
     assert await _wrong(database) == []
 
@@ -161,7 +166,7 @@ async def test_pages_sized_by_their_hold_refill_and_file_to_exact(
             sizes.append(max(paced.filing.size, paced.refill.size, paced.fold.size))
             assert paced.pause > 0
         assert len(sizes) >= 3 and len(set(sizes)) >= 2, "each page sized by the last one's hold"
-        assert max(sizes) <= max(visibility_settled.FILING_PAGE, visibility_settled.OWED_FOLD_PAGE)
+        assert max(sizes) <= max(visibility_deferred.FILING_PAGE, visibility_settled.OWED_FOLD_PAGE)
         assert await _wrong(database) == []
 
 
@@ -169,7 +174,7 @@ def test_largest_pages_hold_their_size_whatever_they_held() -> None:
     paced = visibility_refill.Paced.largest()
     for pacer in (paced.filing, paced.refill, paced.fold):
         pacer.held(10_000.0)
-    assert paced.filing.size == visibility_settled.FILING_PAGE
+    assert paced.filing.size == visibility_deferred.FILING_PAGE
     assert paced.refill.size == paced.fold.size == visibility_settled.OWED_FOLD_PAGE
 
 
@@ -300,9 +305,9 @@ async def _press_steps(tmp_path: Path, files: int) -> list[int]:
         [("UPDATE users SET role = 'admin' WHERE id = ?", (lib.guests[0],))],
         [(_ADD_USER, (new_id(), "late-admin", "admin"))],
         [
-            (visibility_settled.MAY_DEFER, ()),
+            (visibility_deferred.MAY_DEFER, ()),
             (_GRANT, (new_id(), "global", None, lib.guests[-1], "share")),
-            (visibility_settled.NO_DEFER, ()),
+            (visibility_deferred.NO_DEFER, ()),
         ],
     )
     steps = []

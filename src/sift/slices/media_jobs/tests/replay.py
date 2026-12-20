@@ -17,7 +17,7 @@ from pathlib import Path
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import ledger as ledger_module
-from sift.kernel.jobs import register_handler, time_left
+from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler, time_left
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
@@ -165,7 +165,13 @@ async def replay(
         carries = job_type in CARRIED
         register_handler(job_type, _nothing, name=job_type, family=family, carries_products=carries)
     clock = Clock()
-    timed = (vars(ledger_module), vars(pooled), vars(activity_families))
+    timed = (
+        vars(ledger_module),
+        vars(ledger_estimates),
+        vars(ledger_run),
+        vars(pooled),
+        vars(activity_families),
+    )
     pooled.LAST_RAN.clear()
     pooled.FIRST_PRICED.clear()
     pooled.POOL_HELD[0] = False

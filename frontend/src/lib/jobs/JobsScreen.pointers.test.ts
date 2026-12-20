@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Read from the project root, which is where vitest runs, the same way the header's test reads it.
-const files = ['JobsScreen.svelte', 'ActivitySummary.svelte'].map((name) =>
+const files = ['JobsScreen.svelte', 'JobRow.svelte', 'ActivitySummary.svelte'].map((name) =>
 	readFileSync(`src/lib/jobs/${name}`, 'utf8')
 );
 const source = files.join('\n');
@@ -96,7 +96,7 @@ describe("a download's row", () => {
 		// the server.
 		expect(markup).toContain('canRetry(job.state)');
 		expect(markup).toContain('canCancel(state)');
-		expect(markup).toContain('{@const state = shownState(job)}');
+		expect(source).toContain('const state = $derived(shownState(job));');
 	});
 });
 

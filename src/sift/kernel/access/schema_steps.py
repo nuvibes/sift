@@ -7,21 +7,20 @@ import re
 
 from sift.kernel import presses
 from sift.kernel.access import creator_studios, default_covers, edited, schema_columns
-from sift.kernel.access.schema import (
+from sift.kernel.access.schema import _COVER_TABLES, file_tags_in_a_tree
+from sift.kernel.access.schema_indexes import (
+    _CATALOG_82_INDEXES,
+    _SONG_INDEXES,
+    USERNAME_FILINGS_INDEX,
+)
+from sift.kernel.access.schema_tables import (
     _CATALOG_TABLES,
-    _COVER_TABLES,
     _CREATE_ARTISTS,
     _CREATE_SONG_ARTISTS,
     _CREATE_SONG_FILES,
     _CREATE_SONG_USER_STATE,
     _CREATE_SONGS,
     _CREATE_UNDO_ROWS,
-    file_tags_in_a_tree,
-)
-from sift.kernel.access.schema_indexes import (
-    _CATALOG_82_INDEXES,
-    _SONG_INDEXES,
-    USERNAME_FILINGS_INDEX,
 )
 from sift.kernel.content import songs
 from sift.kernel.db import Connection

@@ -29,8 +29,9 @@ from sift.kernel.access.history import (
     _one_line_per_download,
     _one_processed_line,
 )
-from sift.kernel.access.history_entity import history_of_collection, history_of_site
+from sift.kernel.access.history_entity import history_of_site
 from sift.kernel.access.history_feed import press_of, presses_recent
+from sift.kernel.access.history_members import history_of_collection
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id

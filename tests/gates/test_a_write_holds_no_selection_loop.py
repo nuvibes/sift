@@ -89,7 +89,7 @@ BOUNDED: dict[str, str] = {
         "the registered clearings, one statement each"
     ),
     "slices/dedup/index.py::_apply::work": "the five statements of one scan's edits",
-    "slices/dedup/service.py::carry::landed.items()": "the copies of one duplicate group",
+    "slices/dedup/service_carrying.py::carry::landed.items()": "the copies of one duplicate group",
     "slices/faces/service_box.py::_record_box_questions::sorted(by_person.items())": (
         "the people in one page of 500 faces"
     ),

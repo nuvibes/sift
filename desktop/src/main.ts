@@ -1,9 +1,8 @@
 /* The Sift desktop shell: standalone starts the Python backend on 127.0.0.1:5171 and loads it;
    client loads a server somebody else is running. */
 
-import { app, BrowserWindow, dialog, net, session, shell, type Tray } from 'electron';
+import { app, dialog, net, session, shell, type BrowserWindow, type Tray } from 'electron';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import type { Settled } from '../../shared/bridge';
 
@@ -41,7 +40,6 @@ import { saveWithoutAsking } from './saving';
 import { guardPermissions } from './permissions';
 import { registerWindowStage } from './stage';
 import { machineName } from './machine';
-import { watchGestures } from './gesture';
 import {
 	isTrusted,
 	looksLikeSift,
@@ -50,7 +48,7 @@ import {
 	reachOf,
 	shareAddress
 } from './origins';
-import { appIconFile, trayIconFile, type DataLocations } from './paths';
+import { trayIconFile, type DataLocations } from './paths';
 import { load, locations, mayShare, save, withoutMode, type DesktopSettings } from './settings';
 import { showInTray, whatClosingDoes } from './tray';
 import { declareShellScheme, serveShellPages, SHELL_ORIGIN } from './shellpage';
@@ -69,6 +67,7 @@ import {
 	type Sharing
 } from './verbs';
 import { wayBack } from './wayback';
+import { createWindow } from './window';
 
 /* The Vite dev server, which forwards /api and /health to the backend; only behind a flag. */
 const DEV_ORIGIN = 'http://localhost:5173';
@@ -286,7 +285,16 @@ async function main(): Promise<void> {
 	saveWithoutAsking(() => settings.downloadDir ?? app.getPath('downloads'));
 
 	/* The window comes first: the first-run questions are Sift's own screens. */
-	mainWindow = createWindow();
+	mainWindow = createWindow({
+		canvas: frame.look.canvas,
+		titleBarHeight: TITLE_BAR_HEIGHT,
+		openOutside,
+		staysInside: (url) => (isDevShell ? url.startsWith(DEV_ORIGIN) : isTrusted(settings, url)),
+		whatClosingDoes: () => whatClosingDoes(settings.keepRunningWhenClosed, quitting),
+		closed: () => {
+			mainWindow = null;
+		}
+	});
 	/* On screen immediately in Sift's own frame, unless Windows started Sift at sign-in (`reveal`). */
 	const window = mainWindow;
 	if (!signInStart) {
@@ -904,70 +912,6 @@ async function requireSignIn(origin: string): Promise<void> {
 
 /* How tall the strip holding the caption buttons is: `WindowBar`'s height. */
 const TITLE_BAR_HEIGHT = 36;
-
-function createWindow(): BrowserWindow {
-	const icon = appIconFile();
-	const window = new BrowserWindow({
-		width: 1400,
-		height: 900,
-		minWidth: 960,
-		minHeight: 600,
-		show: false,
-		// The page's own canvas colour as the last start saw it, so nothing flashes before it paints.
-		backgroundColor: frame.look.canvas,
-		autoHideMenuBar: true,
-		/* NO OPERATING-SYSTEM TITLE BAR: a fixed-colour strip reads as somebody else's window. */
-		titleBarStyle: 'hidden',
-		titleBarOverlay: {
-			color: '#1e2024',
-			symbolColor: '#eef1f6',
-			height: TITLE_BAR_HEIGHT
-		},
-		/* Spread: the project forbids passing `undefined` to an optional field. */
-		...(icon === undefined ? {} : { icon }),
-		webPreferences: {
-			preload: path.join(__dirname, 'preload.js'),
-			// The three that matter, none inherited silently: no Node, an isolated world, sandboxed.
-			nodeIntegration: false,
-			contextIsolation: true,
-			sandbox: true,
-			webSecurity: true
-		}
-	});
-
-	watchGestures(window.webContents);
-	window.webContents.setWindowOpenHandler(({ url }) => {
-		openOutside(url);
-		return { action: 'deny' };
-	});
-
-	/* Never out of Sift, by a link or a server's redirect: the window shows no address. */
-	const stayInside = (event: { preventDefault: () => void }, url: string): void => {
-		if (isDevShell ? url.startsWith(DEV_ORIGIN) : isTrusted(settings, url)) return;
-		event.preventDefault();
-		openOutside(url);
-	};
-	window.webContents.on('will-navigate', stayInside);
-	window.webContents.on('will-redirect', (event, url, _inPage, main) => main && stayInside(event, url));
-
-	/* THE CLOSE BUTTON IS NOT THE QUIT BUTTON: a closed window may still be working. */
-	window.on('close', (event) => {
-		if (whatClosingDoes(settings.keepRunningWhenClosed, quitting) !== 'hide') return;
-		event.preventDefault();
-		window.hide();
-	});
-
-	window.on('closed', () => {
-		mainWindow = null;
-	});
-
-	/* The page gone (a renderer crash): only the shell's log can say so. */
-	window.webContents.on('render-process-gone', (_event, details) => {
-		log.error('window.page_gone', { reason: details.reason, code: details.exitCode });
-	});
-
-	return window;
-}
 
 function showStartFailure(err: unknown): void {
 	log.error('shell.start_failed', { error: err instanceof Error ? err.message : String(err) });

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from sift.slices.browse.router import OUTGOING_DIR_NAME, SAVE_TO_DEVICE_KEY
+from sift.slices.browse.saves_router import OUTGOING_DIR_NAME, SAVE_TO_DEVICE_KEY
 from sift.slices.browse.tests.conftest import (
     Library,
     cache_dir,

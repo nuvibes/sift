@@ -18,7 +18,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from sift.kernel.access import MIN_TEXT_TERM, AssetFilter, fts_contains, fts_match
-from sift.kernel.access.constraints import _printable
+from sift.kernel.access.query_words import _printable
 from sift.slices.search.filters import (
     Presence,
     Term,

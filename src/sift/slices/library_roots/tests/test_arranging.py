@@ -17,7 +17,7 @@ from sift.kernel import changes
 from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.config import Settings
-from sift.kernel.content import LibraryStore, Root
+from sift.kernel.content import LibraryStore, Root, files_in_folders
 from sift.kernel.content import library as library_module
 from sift.kernel.content import schema as content_schema
 from sift.kernel.db import Database, IntegrityError
@@ -208,7 +208,7 @@ async def test_a_folder_row_forgotten_and_made_again_takes_back_its_files(
     assert await library_store.folder_at(managed_root.id, "shoot") is None
 
     await _scan(context_for, managed_root, settings, service, reindexer)
-    await library_module.relink_settled(temp_db)
+    await files_in_folders.relink_settled(temp_db)
 
     again = await library_store.folder_at(managed_root.id, "shoot")
     assert again is not None
@@ -768,7 +768,7 @@ async def _folder_of(database: Database, location: str) -> str | None:
 
 async def _folderless(database: Database) -> int:
     async with database.write() as connection:
-        return await library_module.folderless(connection)
+        return await files_in_folders.folderless(connection)
 
 
 async def test_a_file_that_comes_back_after_its_folder_was_made_again_is_in_it(
@@ -787,7 +787,7 @@ async def test_a_file_that_comes_back_after_its_folder_was_made_again_is_in_it(
     assert await _folder_of(temp_db, location) is None
 
     again = await library_store.upsert_folder(managed_root.id, "shoot")
-    await library_module.relink_settled(temp_db)
+    await files_in_folders.relink_settled(temp_db)
     assert await _folder_of(temp_db, location) == again.id, "taken back while still missing"
 
 
@@ -844,10 +844,10 @@ async def test_files_left_outside_their_folders_before_the_triggers_are_linked_b
     assert await _folderless(temp_db) == 5
 
     async with temp_db.write() as connection:
-        await library_module.keep_files_in_their_folders(connection)
-        await library_module.keep_files_in_their_folders(connection)
-        assert await library_module.relink_page(connection, 0, 2) is not None
-    await library_module.relink_in_background(temp_db)
+        await files_in_folders.keep_files_in_their_folders(connection)
+        await files_in_folders.keep_files_in_their_folders(connection)
+        assert await files_in_folders.relink_page(connection, 0, 2) is not None
+    await files_in_folders.relink_in_background(temp_db)
 
     assert [await _folder_of(temp_db, one) for one in placed] == [shoot.id] * 5
     assert await _folder_of(temp_db, stray) is None
@@ -860,8 +860,8 @@ async def test_a_relink_that_fails_is_left_for_the_next_start(
     async def broken(*_args: object) -> None:
         raise RuntimeError("disk gone")
 
-    monkeypatch.setattr(library_module, "relink_page", broken)
-    await library_module.relink_in_background(temp_db)
+    monkeypatch.setattr(files_in_folders, "relink_page", broken)
+    await files_in_folders.relink_in_background(temp_db)
 
 
 def test_a_directory_that_would_not_list_keeps_every_folder_beneath_it() -> None:
@@ -900,14 +900,14 @@ async def test_a_folder_made_again_takes_its_files_behind_the_write_not_in_it(
     placed = [
         await _place(temp_db, managed_root, f"big/{n}.png", status="missing") for n in range(7)
     ]
-    owed: list[library_module.Scope] = []
-    real = library_module.relink_soon
+    owed: list[files_in_folders.Scope] = []
+    real = files_in_folders.relink_soon
     monkeypatch.setattr(library_module, "relink_soon", lambda _db, scope: owed.append(scope))
 
     folder = await library_store.upsert_folder(managed_root.id, "big")
     assert [await _folder_of(temp_db, one) for one in placed] == [None] * 7, "not in the insert"
     real(temp_db, owed[0])
-    await library_module.relink_settled(temp_db)
+    await files_in_folders.relink_settled(temp_db)
     assert [await _folder_of(temp_db, one) for one in placed] == [folder.id] * 7
     assert owed == [(managed_root.id, "big")]
 

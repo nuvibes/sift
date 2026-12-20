@@ -36,7 +36,7 @@ _ELSEWHERE = {
 def _schema() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        candidate = parent / "src" / "sift" / "kernel" / "access" / "schema.py"
+        candidate = parent / "src" / "sift" / "kernel" / "access" / "schema_tables.py"
         if candidate.is_file():
             return candidate
     raise AssertionError("could not find the catalog schema from the test file")

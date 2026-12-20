@@ -207,7 +207,7 @@ async def test_memberships_add_across_the_pages_a_wide_selection_is_cut_into(
     await temp_db.execute(
         "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (world.twin, world.tag)
     )
-    monkeypatch.setattr("sift.kernel.access.repository.read_files.MAX_PAGE_SIZE", 2)
+    monkeypatch.setattr("sift.kernel.access.repository.read_listed_files.MAX_PAGE_SIZE", 2)
 
     # `loose` carries nothing; it is here to push `twin` onto a second page.
     across = await access.memberships_of([world.solo, world.loose, world.twin])
@@ -709,12 +709,12 @@ def test_a_cover_is_gated_on_PERMISSION_and_never_on_the_wall_s_narrowing() -> N
 def test_the_verdict_is_written_exactly_once() -> None:
     """One statement decides permission, and everything else reads its answers.
 
-    The ladder is spelled once in `visibility`; the place rules are assembled from one list of
+    The ladder is spelled once in `visibility_verdict`; the place rules are assembled from one list of
     fragments into the places table and the badge's in-place form, both held by the truth table.
     """
-    from sift.kernel.access import visibility
+    from sift.kernel.access import visibility_verdict
 
-    verdict_source = Path(visibility.__file__).read_text(encoding="utf-8")
+    verdict_source = Path(visibility_verdict.__file__).read_text(encoding="utf-8")
     assert verdict_source.count("_VERDICT_ROWS = splice(") == 1
     assert verdict_source.count("ROOT_RESTRICT = ") == 1
     assert verdict_source.count("FOLDER_CHAIN_RESTRICT = ") == 1

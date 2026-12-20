@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from sift.kernel.content import ContentStore
     from sift.kernel.jobs import JobContext
     from sift.kernel.seams import ReindexSeam
-    from sift.slices.library_roots.jobs import _ScanPass
+    from sift.slices.library_roots.scan_pass import _ScanPass
 
 log = get_logger(__name__)
 
@@ -105,7 +105,7 @@ async def _taken_past_the_mark(
 ) -> list[str]:
     """The files a cut claim may have taken in past the plan's mark: its read steps within
     `RECHECKED` of it, as the resume decides again, those with a place now."""
-    from sift.slices.library_roots.jobs import RECHECKED
+    from sift.slices.library_roots.scan_pass import RECHECKED
 
     steps, settled = await queue.plan_of(job_id)
     taken: list[str] = []

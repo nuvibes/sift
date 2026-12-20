@@ -13,18 +13,17 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlparse
 
 from sift.kernel.access import sentences as say
-from sift.kernel.access.constraints import BOX_SOURCE, Filing
-from sift.kernel.access.history_line import Actor, Detail, Event, Link, without_paths
+from sift.kernel.access.filing_address import BOX_SOURCE, Filing
+from sift.kernel.access.history_line import Actor, Detail, Event, Link
+from sift.kernel.access.history_unshown import shown_of
 from sift.kernel.access.sentences import A_THING, SIFT, FilledField, Line
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, in_clause, point_read
 from sift.kernel.records import Subject, fields_filled, fields_of, said_plainly, value_said
 from sift.kernel.sql_splice import splice
-from sift.kernel.where import folder_said
 
 if TYPE_CHECKING:  # pragma: no cover
-    from sift.kernel.access.history_events import LedgerEvent, Thing
-    from sift.kernel.access.repository import Repository
+    from sift.kernel.access.history_events import LedgerEvent
 
 
 def kept_line(row: Row, subject: str) -> Line:
@@ -146,22 +145,6 @@ SELECT s.subject_id AS id, COALESCE(u.name, s.name) AS name, u.person_id AS pers
  ORDER BY d.decided_at, s.name
 """
 _SITE_NAMED = "SELECT id, name FROM sites WHERE name = ? COLLATE NOCASE"
-_SHOWN_OF = (
-    "SELECT object_id FROM viewer_entity_counts"
-    " WHERE user_id = ? AND kind = ? AND permitted > 0 AND object_id IN (?*)"
-)
-
-
-async def shown_of(
-    database: Database, viewer: Viewer | None, kind: str, ids: Sequence[str]
-) -> set[str]:
-    """Which of these things the viewer may be shown: every one for an admin, or with no viewer."""
-    wanted = sorted(set(ids))
-    if viewer is None or viewer.is_admin or not wanted:
-        return set(wanted)
-    statement, values = in_clause(_SHOWN_OF, wanted)
-    rows = await database.fetch_all(statement, [viewer.id, kind, *values])
-    return {str(row["object_id"]) for row in rows}
 
 
 #: The record's column for a field key where the two differ; every other key is its own column.
@@ -195,131 +178,6 @@ def _host(url: str) -> str:
     """A link as its site's address, which is what tells two of them apart in a sentence."""
     host = urlparse(url).netloc or url
     return host.removeprefix("www.")
-
-
-_COUNTED_KINDS = ("person", "tag", "site", "username", "collection", "photo_set", "song")
-
-
-async def unshown_unnamed(
-    database: Database, viewer: Viewer, drawn: list[LedgerEvent]
-) -> tuple[list[LedgerEvent], frozenset[tuple[str, str]]]:
-    """The events with each thing this viewer may not be shown left nameless, and those things."""
-    wanted: dict[str, set[str]] = {}
-    for one in drawn if not viewer.is_admin else ():
-        for thing in (one.object, *one.subjects):
-            if thing is not None and thing.kind in _COUNTED_KINDS and thing.id:
-                wanted.setdefault(thing.kind, set()).add(thing.id)
-    unshown: set[tuple[str, str]] = set()
-    for kind, ids in wanted.items():
-        seen = await shown_of(database, viewer, kind, sorted(ids))
-        unshown |= {(kind, one) for one in ids - seen}
-    if not unshown:
-        return drawn, frozenset()
-
-    def nameless(thing: Thing) -> Thing:
-        return replace(thing, name=None) if (thing.kind, thing.id) in unshown else thing
-
-    return [
-        replace(
-            one,
-            object=None if one.object is None else nameless(one.object),
-            subjects=tuple(map(nameless, one.subjects)),
-        )
-        for one in drawn
-    ], frozenset(unshown)
-
-
-_FOLDER_PLACES = "SELECT id, root_id, rel_path FROM folders WHERE id IN (?*)"
-#: Kinds whose page is an admin's screen (the Downloads queue, Organize); a count keeps its words.
-_AN_ADMINS_PAGE = ("download", "face_pile", "faces")
-
-
-async def _unshown_of(
-    database: Database, access: Repository | None, viewer: Viewer, wanted: Mapping[str, set[str]]
-) -> set[tuple[str, str]]:
-    """Which of these things the viewer may not be shown; a folder by `kernel.where`'s rule."""
-    from sift.kernel.access.history_sources import _folders_seen  # it imports this module
-
-    unshown: set[tuple[str, str]] = set()
-    for kind, ids in wanted.items():
-        if kind in _AN_ADMINS_PAGE:
-            unshown |= {(kind, one) for one in ids}
-            continue
-        if kind != "folder":
-            shown = await shown_of(database, viewer, kind, list(ids))
-            unshown |= {(kind, one) for one in ids - shown}
-            continue
-        statement, values = in_clause(_FOLDER_PLACES, sorted(ids))
-        places = {str(row["id"]): row for row in await database.fetch_all(statement, values)}
-        named = [(str(row["root_id"]), str(row["rel_path"])) for row in places.values()]
-        seen = {} if access is None else await _folders_seen(access, viewer, named)
-        for one in ids:
-            row = places.get(one)
-            path = "" if row is None else str(row["rel_path"])
-            if row is None or folder_said(path, seen=seen.get(str(row["root_id"]), ())) != path:
-                unshown.add((kind, one))
-    return unshown
-
-
-def _nameless(line: Line, unshown: set[tuple[str, str]]) -> Line:
-    """The line with each unshown thing in a stranger's words, its kind said once."""
-    out: list[say.Piece] = []
-    for one in line:
-        if one.rest:
-            out.append(replace(one, rest=_nameless(one.rest, unshown)))
-        elif one.kind is not None and (one.kind, one.id or "") in unshown:
-            words = A_THING.get(one.kind, one.text)
-            before = f"the {words.split(' ', 1)[-1]} ".casefold()
-            if (
-                one.kind in A_THING
-                and out
-                and out[-1].kind is None
-                and out[-1].text.casefold().endswith(before)
-            ):
-                out[-1] = say.Piece(out[-1].text[: -len(before)])
-            out.append(say.Piece(words))
-        else:
-            out.append(one)
-    return say.said(*out)
-
-
-async def unshown_said(
-    database: Database, access: Repository | None, viewer: Viewer, events: list[Event]
-) -> list[Event]:
-    """A thread's lines as they leave, each thing the viewer may not be shown said nameless, and
-    each folder by its name alone for anyone but an admin."""
-    if viewer.is_admin:
-        return events
-    wanted: dict[str, set[str]] = {}
-    events = [without_paths(event) for event in events]
-    for event in events:
-        named = [(one.kind or "", one.id or "") for one in say.things_in(event.pieces)]
-        named += [(link.kind, link.id) for group in event.detail for link in group.links]
-        for kind, one in named:
-            if kind in (*_COUNTED_KINDS, "folder", *_AN_ADMINS_PAGE) and one:
-                wanted.setdefault(kind, set()).add(one)
-    unshown = await _unshown_of(database, access, viewer, wanted) if wanted else set()
-    if not unshown:
-        return events
-    return [
-        replace(
-            event,
-            pieces=_nameless(event.pieces, unshown),
-            detail=tuple(
-                replace(
-                    group,
-                    links=tuple(
-                        Link(kind="", id="", name=A_THING.get(one.kind, one.name))
-                        if (one.kind, one.id) in unshown
-                        else one
-                        for one in group.links
-                    ),
-                )
-                for group in event.detail
-            ),
-        )
-        for event in events
-    ]
 
 
 class _Held:
@@ -920,7 +778,7 @@ def files_of_filing(parameter: str, subject: str, row: Mapping[str, Any]) -> str
 
     `row` is one group of a counting read (`source`, `box` and `day`, the three columns every one
     of them groups by: `_SITE_FILES`, `_TAG_FILES`, the person's `_NAMED`), and the address is the
-    Files wall filtered to that group and nothing wider (`constraints.Filing`). One builder for the
+    Files wall filtered to that group and nothing wider (`filing_address.Filing`). One builder for the
     three threads, so a line on a Site, a tag and a person cannot come to spell the same group three
     ways.
 

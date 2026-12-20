@@ -84,9 +84,7 @@
 	},
 	"code-shape": {
 		"lib_top_level": 1,
-		"module_code_lines": {
-			"frontend/src/lib/jobs/JobsScreen.svelte": 819
-		},
+		"module_code_lines": {},
 		"function_branches": {},
 		"test_file_lines": {},
 		"comment_share": {},

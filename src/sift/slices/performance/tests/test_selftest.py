@@ -23,6 +23,7 @@ from sift.kernel.media import FFmpegError
 from sift.slices.performance import (
     rates,
     selftest,
+    selftest_advice,
     selftest_photos,
     selftest_reads,
     selftest_time,
@@ -561,7 +562,7 @@ def test_the_share_recommendation_says_when_nothing_wider_was_tried() -> None:
     """A share whose widest level tried was still its fastest has not been seen to collapse."""
     share = a_share(a_storage_level(1, 45), a_storage_level(2, 80))
     found = selftest.recommend_share_reads([share], current={})
-    assert found is not None and found.suggested == selftest.AS_MEASURED
+    assert found is not None and found.suggested == selftest_advice.AS_MEASURED
     assert "\\\\nas\\photos: 2 files at the same time" in found.reason
     assert "nothing wider was tried" in found.reason
 
@@ -638,7 +639,7 @@ def test_each_share_keeps_its_own_number_and_a_set_number_is_advised_back_to_aut
     found = selftest.recommend_share_reads([strong, weak], current={selftest.SHARE_READS_KEY: 4})
     assert found is not None
     assert found.key == selftest.SHARE_READS_KEY
-    assert (found.current, found.suggested) == (4, selftest.AS_MEASURED)
+    assert (found.current, found.suggested) == (4, selftest_advice.AS_MEASURED)
     assert found.changes_anything
     assert "nas\\photos: 4 files at the same time" in found.reason
     assert "\\\\old\\share: 2 files at the same time" in found.reason
@@ -1119,7 +1120,7 @@ def test_a_number_every_share_measured_is_not_advised_back_to_automatic() -> Non
     assert found is not None
     assert (found.current, found.suggested) == (4, 4)
     assert not found.changes_anything
-    assert found.reason.endswith(selftest.SAME_AS_MEASURED)
+    assert found.reason.endswith(selftest_advice.SAME_AS_MEASURED)
 
     weak = selftest.StorageCurve(
         storage="\\\\old\\share\\",
@@ -1128,8 +1129,8 @@ def test_a_number_every_share_measured_is_not_advised_back_to_automatic() -> Non
         levels=(a_storage_level(1, 30), a_storage_level(2, 50), a_storage_level(4, 20)),
     )
     found = selftest.recommend_share_reads([four, weak], current={selftest.SHARE_READS_KEY: 4})
-    assert found is not None and found.suggested == selftest.AS_MEASURED
-    assert found.reason.endswith(selftest.ONE_FOR_EVERY_SHARE)
+    assert found is not None and found.suggested == selftest_advice.AS_MEASURED
+    assert found.reason.endswith(selftest_advice.ONE_FOR_EVERY_SHARE)
 
 
 def test_the_walk_keeps_a_spread_of_small_files_and_times_its_listing(tmp_path: Path) -> None:

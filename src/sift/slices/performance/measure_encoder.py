@@ -29,13 +29,13 @@ from sift.slices.performance.selftest import (
     NEAR_BEST,
     REPEATS,
     TOO_BUSY_SECONDS,
-    Recommendation,
     how_sure,
     middle_by,
     near_best,
     others_busy,
     sureness,
 )
+from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.selftest_reads import VIDEO_SUFFIXES, Seen, mirrored, walk_folders
 
 log = get_logger(__name__)

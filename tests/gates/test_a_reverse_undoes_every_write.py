@@ -121,6 +121,7 @@ _FACES = tuple(
         "service_runs",
         "service_scanning",
         "service_starters",
+        "service_taking_back",
     )
 )
 
@@ -163,6 +164,7 @@ _IDENTITY = tuple(
         "identity_counts",
         "identity_derivatives",
         "identity_fields",
+        "identity_local_copies",
         "identity_models",
         "identity_paths",
         "identity_places",
@@ -182,9 +184,9 @@ DECISIONS: dict[str, Decision] = {
         within=("slices.dedup.service",),
     ),
     "slices.dedup.queue:CarriedAttributions": Decision(
-        accept=("slices.dedup.service:DedupService.carry",),
+        accept=("slices.dedup.service_carrying:CarryingMixin.carry",),
         reverse=("slices.dedup.queue:CarriedAttributions.reverse",),
-        within=("slices.dedup.service", *_CATALOG),
+        within=("slices.dedup.service", "slices.dedup.service_carrying", *_CATALOG),
     ),
     "slices.faces.queue:IgnoredRecords": Decision(
         accept=("slices.faces.service_decisions:DecisionsMixin.ignore",),
@@ -223,6 +225,7 @@ DECISIONS: dict[str, Decision] = {
             *_FACES,
             "slices.faces.service_fingerprints",
             "slices.faces.store_references",
+            "slices.faces.store_pack_entries",
             "slices.faces.store_people",
             *_CATALOG,
         ),

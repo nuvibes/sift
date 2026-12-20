@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_actors import _actor_of_act, _names_of, _Who
-from sift.kernel.access.history_boxes import enriched_by_box, named_of_event, unshown_unnamed
+from sift.kernel.access.history_boxes import enriched_by_box, named_of_event
 from sift.kernel.access.history_line import (
     DEFAULT_LIMIT,
     VIAS,
@@ -23,6 +23,7 @@ from sift.kernel.access.history_line import (
 )
 from sift.kernel.access.history_reads import _text_or_none
 from sift.kernel.access.history_removals import removals_named
+from sift.kernel.access.history_unshown import unshown_unnamed
 from sift.kernel.access.sentences import LINKED_KINDS as _LINKED_KINDS_OF
 from sift.kernel.access.sentences import SIFT, Line, Piece, Said
 from sift.kernel.access.sentences_folded import files_listed

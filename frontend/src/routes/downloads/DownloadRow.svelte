@@ -35,7 +35,7 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	/* One download, as a row of a download manager. */
-	import { exactly, sayWhen, sayWindow } from '$lib/shell/when';
+	import { exactly, sayWhen } from '$lib/shell/when';
 	import {
 		AssetLink,
 		Avatar,
@@ -47,10 +47,8 @@
 	} from '$lib/components/common';
 	import { linkMarks } from '$lib/entity/entity-picture';
 	import { markMissing, markOf } from './marks.svelte';
-	import type { BadgeState } from '$lib/components/common/Badge.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import Icon from '$lib/components/Icon.svelte';
-	import type { IconName } from '$lib/design/icons';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import DownloadDetail, { detailOffers } from './DownloadDetail.svelte';
@@ -58,6 +56,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { goto } from '$app/navigation';
 	import { canCancel, canPause, canResume, type DownloadItem } from './queue.svelte';
+	import { badgeOf, domainOf, howLong, roughly, shorten, size } from './row-words';
 
 	interface Props {
 		item: DownloadItem;
@@ -118,70 +117,11 @@
 	 * thing. */
 	const sentence = $derived(item.sentence ?? item.error ?? null);
 
-	// The status the ledger and its job settle on, said the one way the whole app says it.
-	/* What the badge is told: the state, and the two things a screen may know better than the
-	   state does. */
-	interface Mark {
-		state: BadgeState;
-		label?: string;
-		icon?: IconName;
-		iconFilled?: boolean;
-	}
-
 	const badge = $derived(badgeOf(item.status));
-
-	function badgeOf(status: string): Mark {
-		switch (status) {
-			/* A download is only ever blocked on COOKIES, so it says so and draws the waiting
-			   glyph rather than the general stop a job would. */
-			case 'blocked':
-				return {
-					state: 'blocked',
-					label: 'Waiting for cookies',
-					icon: 'chronic',
-					iconFilled: true
-				};
-			/* Neither of these is really a cancellation, which is why each carries its own mark
-			   over the grey that state gives it: one is a step past, and one is a repeat. */
-			case 'skipped':
-				return { state: 'canceled', label: 'Skipped', icon: 'skip_next' };
-			case 'duplicate':
-				return {
-					state: 'canceled',
-					label: 'Already in library',
-					icon: 'toll',
-					iconFilled: true
-				};
-			// Amber, not red. The download worked and the file was quarantined on the way in, so
-			// this is not something to try again: the same bytes would arrive and be quarantined
-			// again.
-			/* Nothing is overridden for a held row: "Paused" is the word the Jobs list says for the
-			   same state, and a second wording of it here would be the drift `Badge` exists to stop. */
-			case 'paused':
-			case 'quarantined':
-			case 'canceled':
-			case 'running':
-			case 'queued':
-			case 'done':
-			case 'failed':
-				return { state: status as BadgeState };
-			default:
-				return { state: 'queued' };
-		}
-	}
 
 	/* What to call where this came from, best answer first. */
 	const where = $derived(item.site ?? item.site_name ?? domainOf(item.url) ?? 'Link');
 
-	/** The host, for an address the server could not name at all. */
-	function domainOf(address: string | null | undefined): string | null {
-		if (!address) return null;
-		try {
-			return new URL(address).hostname.replace(/^www\./, '') || null;
-		} catch {
-			return null;
-		}
-	}
 	const whose = $derived(item.username ? `@${item.username}` : '');
 
 	/* A download whose file has since been deleted. */
@@ -199,15 +139,6 @@
 		if (many > 1) return `${counted(many)} files`;
 		return shownUrl;
 	});
-
-	/* Cut in the MIDDLE, so the extension survives. */
-	const NAME_CEILING = 46;
-	const NAME_TAIL = 14;
-
-	function shorten(name: string): string {
-		if (name.length <= NAME_CEILING) return name;
-		return `${name.slice(0, NAME_CEILING - NAME_TAIL - 1)}\u2026${name.slice(-NAME_TAIL)}`;
-	}
 
 	const shownName = $derived(shorten(named));
 
@@ -236,25 +167,6 @@
 	const showBar = $derived(
 		(running && (worthABar || item.progress == null)) || (held && barValue !== null)
 	);
-
-	function size(bytes: number): string {
-		if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-		if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
-		if (bytes >= 1000) return `${Math.round(bytes / 1000)} KB`;
-		return `${bytes} B`;
-	}
-
-	/** A size nobody is sure of, with the false precision taken off. */
-	function roughly(bytes: number): string {
-		if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-		if (bytes >= 1_000_000) return `${Math.round(bytes / 1_000_000)} MB`;
-		return size(bytes);
-	}
-
-	/** The one estimate formatter's window, from the transfer's own rate. */
-	function howLong(seconds: number): string {
-		return `${sayWindow(seconds, seconds)} left`;
-	}
 
 	/** How much, in words. A bare percentage tells nobody how much is left in real terms. */
 	const amount = $derived.by(() => {

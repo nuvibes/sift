@@ -29,7 +29,7 @@ from sift.kernel.jobs import (
     queue_plans,
     recover,
 )
-from sift.slices.library_roots import canceling, jobs, taking_in, walking
+from sift.slices.library_roots import canceling, jobs, scan_pass, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.slices.library_roots.tests.test_archive_scan import gallery
@@ -51,8 +51,8 @@ def pictures(root_path: Path, count: int) -> list[str]:
 @pytest.fixture
 def small_plan(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plan for six files, checkpointed every three, read one at a time in the walk's order."""
-    monkeypatch.setattr(jobs, "PLAN_FROM", 1)
-    monkeypatch.setattr(jobs, "PLAN_WRITE_BATCH", 3)
+    monkeypatch.setattr(scan_pass, "PLAN_FROM", 1)
+    monkeypatch.setattr(scan_pass, "PLAN_WRITE_BATCH", 3)
     monkeypatch.setattr(queue_plans, "PLAN_WRITE_BATCH", 2)
     monkeypatch.setattr(lanes, "reads_at_once", lambda _root: 1)
 
@@ -68,7 +68,7 @@ def taking(monkeypatch: pytest.MonkeyPatch, *, halt_at: int | None = None) -> li
         taken.append(options["rel_path"])
         return await real(context, item, **options)
 
-    monkeypatch.setattr(jobs, "_take_in", counted)
+    monkeypatch.setattr(scan_pass, "_take_in", counted)
     return taken
 
 
@@ -182,7 +182,7 @@ async def test_a_cancel_still_landing_in_chunks_leaves_no_probe_unasked(
     """The walk hears its stop after the cancel's first chunk: its probes still waiting for the
     later chunks are asked again as surely as the ones already canceled."""
     pictures(root_path, 3)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 1)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
 
     monkeypatch.setattr(queue_controls, "_STOP_CHUNK", 1)
@@ -192,7 +192,7 @@ async def test_a_cancel_still_landing_in_chunks_leaves_no_probe_unasked(
         context.told_to_stop(STOP_TO_CANCEL)
         raise JobCanceled(context.job.id)
 
-    monkeypatch.setattr(jobs, "_sweep", canceled_a_row_at_a_time)
+    monkeypatch.setattr(scan_pass, "_sweep", canceled_a_row_at_a_time)
     with pytest.raises(JobCanceled):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
     await canceling.asked()
@@ -237,7 +237,7 @@ async def test_a_resumed_walk_canceled_while_it_decides_owes_nothing_past_the_ma
         again.told_to_stop(STOP_TO_CANCEL)
         raise JobCanceled(again.job.id)
 
-    monkeypatch.setattr(jobs, "_decide", canceled_while_deciding)
+    monkeypatch.setattr(scan_pass, "_decide", canceled_while_deciding)
     with pytest.raises(JobCanceled):
         await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
     await canceling.asked()
@@ -320,7 +320,7 @@ async def test_a_cancel_mid_read_leaves_every_file_with_its_probe_and_its_index_
     """The cancel takes the walk's probes with it; the files it took in are asked again outside the
     stopped family, at the read and the picture, and the search is told."""
     pictures(root_path, 5)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 1)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
     real = taking_in._take_in
     calls: list[str] = []
@@ -343,7 +343,7 @@ async def test_a_cancel_mid_read_leaves_every_file_with_its_probe_and_its_index_
             raise JobCanceled(context.job.id)
         return claimed
 
-    monkeypatch.setattr(jobs, "_take_in", cancel_at_three)
+    monkeypatch.setattr(scan_pass, "_take_in", cancel_at_three)
     with pytest.raises(JobCanceled):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
     await canceling.asked()
@@ -377,7 +377,7 @@ async def test_a_cancel_in_the_sweep_asks_again_for_every_probe_it_took(
 ) -> None:
     """Every probe was handed out by then, so every one went with the cancel."""
     pictures(root_path, 2)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 1)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
 
     async def canceled(*_args: Any, **_options: Any) -> None:
@@ -385,7 +385,7 @@ async def test_a_cancel_in_the_sweep_asks_again_for_every_probe_it_took(
         context.told_to_stop(STOP_TO_CANCEL)
         raise JobCanceled(context.job.id)
 
-    monkeypatch.setattr(jobs, "_sweep", canceled)
+    monkeypatch.setattr(scan_pass, "_sweep", canceled)
     with pytest.raises(JobCanceled):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
     await canceling.asked()
@@ -487,7 +487,7 @@ async def test_a_restart_decides_again_only_what_the_cut_claim_could_have_opened
 ) -> None:
     """Past the checkpoint's window the plan's own verdict stands: no read of the rows per file."""
     pictures(root_path, 6)
-    monkeypatch.setattr(jobs, "RECHECKED", 1)
+    monkeypatch.setattr(scan_pass, "RECHECKED", 1)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)
     with pytest.raises(Halt):
@@ -502,7 +502,7 @@ async def test_a_restart_decides_again_only_what_the_cut_claim_could_have_opened
         decided.append(options["rel_path"])
         return await real(item, **options)
 
-    monkeypatch.setattr(jobs, "_decide", counted)
+    monkeypatch.setattr(scan_pass, "_decide", counted)
     with pytest.raises(Halt):
         await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
 

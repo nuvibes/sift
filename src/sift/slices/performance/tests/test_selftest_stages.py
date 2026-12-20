@@ -13,7 +13,7 @@ import pytest
 
 from sift.kernel import media
 from sift.kernel.config import Settings
-from sift.slices.performance import choosing, selftest, selftest_reads
+from sift.slices.performance import choosing, selftest, selftest_advice, selftest_reads
 from sift.slices.performance.choosing import Choice, Figure
 from sift.slices.performance.clip import Decode
 from sift.slices.performance.selftest import Measurement, StorageCurve, StorageLevel
@@ -53,7 +53,7 @@ def test_a_share_chosen_in_turns_says_how_sure_and_why_not_wider() -> None:
     )
     best = curve.best
     assert best is not None and best.at_once == 2
-    said = selftest._share_said(curve, best)
+    said = selftest_advice._share_said(curve, best)
     assert "2 files at the same time" in said
     assert "nothing wider read more by past the spread of the readings." in said
     assert "Sift is sure of this, because each number was read 3 times in turn" in said

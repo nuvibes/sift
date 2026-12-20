@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sift.kernel.access.visibility import (
+from sift.kernel.access.visibility_verdict import (
     PLACE_REACHED_JOIN,
     PLACE_RESTRICTED,
     PLACE_SHARED,

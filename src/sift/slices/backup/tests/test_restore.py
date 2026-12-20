@@ -20,18 +20,17 @@ import pytest
 from sift.kernel.access import Repository
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, registered_components
-from sift.slices.backup import service as backup_service
+from sift.slices.backup import unpacking
 from sift.slices.backup.packing import DATABASE_MEMBER, MANIFEST_MEMBER
 from sift.slices.backup.service import (
-    _ZIP_MAGIC,
     INCOMING_SUFFIX,
     SUPERSEDED_SUFFIX,
     BackupService,
     BackupTooNew,
     NoRoomToUnpack,
     NotABackup,
-    _member_target,
 )
+from sift.slices.backup.unpacking import _ZIP_MAGIC, _member_target
 from sift.slices.settings_hub import SettingsService
 from sift.testing.fixtures import Actors, World
 from sift.testing.tools import ON_WINDOWS, WINDOWS_ONLY, junction
@@ -749,7 +748,7 @@ async def test_a_backup_that_would_not_fit_on_the_drive_is_refused_before_anythi
     write, so an archive that unpacks to more than the drive has cannot fill it."""
     exported = tmp_path / "export.zip"
     await backup.export_to(exported)
-    monkeypatch.setattr(backup_service, "free_bytes", lambda _place: 0)
+    monkeypatch.setattr(unpacking, "free_bytes", lambda _place: 0)
 
     with pytest.raises(NoRoomToUnpack):
         await backup.restore(exported)

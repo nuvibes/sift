@@ -5,11 +5,12 @@ from __future__ import annotations
 
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history_actors import _names_of, _Who
-from sift.kernel.access.history_boxes import kept_events, shown_of
+from sift.kernel.access.history_boxes import kept_events
 from sift.kernel.access.history_folds import EPISODE_GAP, episodes
 from sift.kernel.access.history_line import Actor, Event, by_of
 from sift.kernel.access.history_presses import _LEFT_OUT, NOBODY_PRESSED, Pressers, by_pressed
 from sift.kernel.access.history_reads import _seconds
+from sift.kernel.access.history_unshown import shown_of
 from sift.kernel.access.sentences import A_THING, SIFT, Part, Piece
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read

@@ -19,8 +19,6 @@
 	import {
 		Button,
 		Drawer,
-		Empty,
-		Separator,
 		FileVerbs,
 		MenuButton,
 		Selection,
@@ -30,14 +28,12 @@
 		Tooltip,
 		VerbMenuItems
 	} from '$lib/components/common';
-	import PlayerBar from '$lib/components/player/PlayerBar.svelte';
+	import HiddenFileStage from '$lib/components/player/HiddenFileStage.svelte';
 	import StageNotice from '$lib/components/player/StageNotice.svelte';
 	import { noticeLabel, noticeWords } from '$lib/player/facts';
 	import type { PlaybackPlan } from '$lib/player/playback';
 	import { newSitting } from '$lib/player/sitting.svelte';
 	import { bellsRung, panelPlace, takeRecord } from '$lib/player/asset-view';
-	import { run } from '$lib/player/run.svelte';
-	import { dwell } from '$lib/player/dwell.svelte';
 	import MediaStage from '$lib/components/player/MediaStage.svelte';
 	import { swipeBetween } from '$lib/components/player/swipe';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -489,8 +485,6 @@
 			band.pictured();
 		}
 	}
-
-	const HIDDEN = 'This one is hidden';
 </script>
 
 <!-- The stage stands outside the branch on media type: it is the element held fullscreen. -->
@@ -502,21 +496,6 @@
 	<p class="note">Loading&hellip;</p>
 {:else}
 	{@const file = asset}
-	<!-- The end of a hidden file's row, where a clip's bar keeps it, every press dimmed. -->
-	{#snippet hiddenTrailing()}
-		<Separator vertical />
-		{#if !phoneWidth.yes}
-			<Tooltip label={HIDDEN}>
-				<Button tone="ghost" icon="cadence" aria-label={HIDDEN} disabled />
-			</Tooltip>
-		{/if}
-		<Tooltip label={HIDDEN}>
-			<Button tone="ghost" icon="picture_in_picture" aria-label={HIDDEN} disabled />
-		</Tooltip>
-		<Tooltip label={HIDDEN}>
-			<Button tone="ghost" icon="fullscreen" aria-label={HIDDEN} disabled />
-		</Tooltip>
-	{/snippet}
 	{#snippet stageNotice()}
 		<!-- `StageNotice`, in `noticeWords`' one rule, as a Theater cell and the corner panel say it. -->
 		<StageNotice label={noticeLabel(plan, asset?.playback_repair)}>
@@ -554,37 +533,7 @@
 				{#if !asset}
 					<span></span>
 				{:else if asset.concealed}
-					<!-- A hidden file keeps the dialog's shape and the whole bar, every control dimmed but the
-					     steps through the run. -->
-					<div class="concealed">
-						<Empty scope="block" icon="visibility_off">
-							This one is hidden. It takes the PIN to see.
-						</Empty>
-					</div>
-					<PlayerBar
-						position={0}
-						duration={0}
-						onseek={() => {}}
-						seekable={false}
-						sound={false}
-						soundWhy={HIDDEN}
-						playing={false}
-						playable={false}
-						playWhy={HIDDEN}
-						timed={false}
-						onplay={() => {}}
-						onback={onprevious}
-						onforward={onnext}
-						shuffle={{ on: run.shuffle, onpress: () => {}, why: HIDDEN }}
-						repeat={{ mode: dwell.mode, onpress: () => {}, why: HIDDEN }}
-						keyboard="picture"
-						muted={true}
-						volume={0}
-						onmute={() => {}}
-						onvolume={() => {}}
-						trayWhy={HIDDEN}
-						trailing={hiddenTrailing}
-					/>
+					<HiddenFileStage {onnext} {onprevious} />
 				{:else if asset.media_type === 'video'}
 					<!-- The way onwards is handed in: an asset opened by id knows nothing of the grid. `draggable`
 					     only where the stage listens for it. -->
@@ -980,13 +929,6 @@
 		flex-direction: column;
 		gap: var(--space-4);
 		margin-block-start: var(--space-4);
-	}
-
-	/* A file this account may not see, centred in the stage box, so the dialog keeps its size. */
-	.concealed {
-		display: grid;
-		place-items: center;
-		block-size: 100%;
 	}
 
 	.note {

@@ -63,8 +63,6 @@ from sift.slices.swap.ingest import (
 )
 from sift.slices.swap.live import (
     _EMPTY,
-    Answer,
-    Taken,
     _Figures,
     _Incoming,
     _int_list,
@@ -73,6 +71,7 @@ from sift.slices.swap.live import (
 )
 from sift.slices.swap.manifest import Grouping, grouping
 from sift.slices.swap.models import Diff, Offer, OfferScreen, RefusedWhy, SwapRoom
+from sift.slices.swap.ports import Answer, Taken
 from sift.slices.swap.transfer import CHUNK_SIZE, MAX_RETRIES, RECORD_EVERY, RECORD_SECONDS
 
 log = get_logger(__name__)

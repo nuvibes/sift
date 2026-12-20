@@ -15,8 +15,8 @@ from sift.kernel.access import (
     Role,
     Viewer,
     visibility,
+    visibility_deferred,
     visibility_refill,
-    visibility_settled,
 )
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
@@ -49,7 +49,7 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
         " AND v.asset_id = l.asset_id) GROUP BY l.root_id ORDER BY n DESC LIMIT 1",
         (guest,),
     )
-    assert row is not None and row["n"] >= visibility_settled.DEFER_FROM
+    assert row is not None and row["n"] >= visibility_deferred.DEFER_FROM
     try:
         yield lib, database, repository, guest, str(row["root_id"])
     finally:
@@ -59,9 +59,9 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
 async def _pressed(database: Database, statement: str, values: tuple[object, ...]) -> None:
     """One write as the sharing press makes it: a caller that files what it defers."""
     async with database.write() as connection:
-        await connection.execute(visibility_settled.MAY_DEFER)
+        await connection.execute(visibility_deferred.MAY_DEFER)
         await connection.execute(statement, values)
-        await connection.execute(visibility_settled.NO_DEFER)
+        await connection.execute(visibility_deferred.NO_DEFER)
 
 
 async def _paged(database: Database) -> int:
@@ -126,7 +126,7 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
     await _pressed(database, _GRANT, (grant, "root", root, guest, "share"))
     await _paged(database)
     shown = await _seen_under(database, guest, root)
-    assert len(shown) >= visibility_settled.DEFER_FROM and await _wrong(database) == set()
+    assert len(shown) >= visibility_deferred.DEFER_FROM and await _wrong(database) == set()
 
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
     # Immediately, before any page: no file row, no file served, no list holding a file taken back,
@@ -163,7 +163,7 @@ async def test_a_large_restrict_hides_at_once_and_ends_exact(library: Library) -
     grant = new_id()
     await _pressed(database, _GRANT, (grant, "root", root, guest, "share"))
     await _paged(database)
-    assert len(await _seen_under(database, guest, root)) >= visibility_settled.DEFER_FROM
+    assert len(await _seen_under(database, guest, root)) >= visibility_deferred.DEFER_FROM
     await _pressed(database, _GRANT, (new_id(), "root", root, guest, "restrict"))
     assert await _seen_under(database, guest, root) == set()
     assert "extra" not in await _wrong(database)
@@ -179,7 +179,7 @@ async def test_a_narrowing_by_any_other_writer_is_decided_in_its_write(library: 
     await _pressed(database, _GRANT, (grant, "root", root, guest, "share"))
     await _paged(database)
     await database.execute("DELETE FROM acl_grants WHERE id = ?", (grant,))
-    assert await database.fetch_one(visibility_settled.NEXT_FILING) is None
+    assert await database.fetch_one(visibility_deferred.NEXT_FILING) is None
     assert await _seen_under(database, guest, root) == before
     assert not {"missing", "extra"} & await _wrong(database)
     await _paged(database)

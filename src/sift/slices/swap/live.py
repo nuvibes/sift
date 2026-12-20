@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A live session, either side: the watchdog, the stream ladder, what a session is handed, and
-the connection both sides keep.
+"""A live session, either side: the watchdog, the stream ladder, and the connection both sides
+keep.
 
 ## Cut off, and joined again
 
@@ -22,18 +22,15 @@ import asyncio
 import contextlib
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any
 
 from blake3 import blake3
 
-from sift.kernel.access import Viewer
 from sift.kernel.jobs import JobContext
 from sift.kernel.log import get_logger
-from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import receipt, transfer
 from sift.slices.swap.added import AddedFacts
 from sift.slices.swap.device import (
@@ -52,7 +49,6 @@ from sift.slices.swap.handshake import (
     CUT_SEND_FAILED,
     CUT_SILENT,
     ENDED_BY_THEM,
-    EXIT_WAIT_SECONDS,
     LOST,
     PACE_WINDOWS,
     STREAMS_CAP,
@@ -64,9 +60,8 @@ from sift.slices.swap.handshake import (
     TREND_WINDOWS,
     WATCHDOG_SECONDS,
 )
-from sift.slices.swap.models import Chosen, Diff, Offer, OfferScreen
+from sift.slices.swap.models import Diff, Offer
 from sift.slices.swap.transfer import Prepared
-from sift.slices.swap.weight import Weight
 
 if TYPE_CHECKING:
     from sift.slices.swap.guest import _BackSending
@@ -168,146 +163,6 @@ class Ladder:
                 self.climbing = False
         self.best = max(self.best, trend)
         return self.streams
-
-
-# --- what a session is handed ------------------------------------------------------------------
-
-
-class Hosting(Protocol):
-    """What the tunnel manager answers a host with (`kernel.tunnels.Hosting`)."""
-
-    @property
-    def public_ipv4(self) -> str: ...
-
-    @property
-    def external_port(self) -> int: ...
-
-
-class Hoster(Protocol):
-    """The tunnel manager's two calls a host makes (`kernel.tunnels.TunnelStore`)."""
-
-    async def host_on(
-        self,
-        tunnel_id: str,
-        *,
-        target_port: int,
-        master_key: bytes,
-        on_moved: Callable[[Any], Awaitable[None]] | None = None,
-        on_lost: Callable[[TunnelError], Awaitable[None]] | None = None,
-    ) -> Hosting: ...
-
-    async def stop_hosting(self, tunnel_id: str) -> None: ...
-
-
-@runtime_checkable
-class Switch(Protocol):
-    """The tunnel manager's switch, for joining through a tunnel that is off (`TunnelStore`)."""
-
-    async def list(self) -> Sequence[Any]: ...
-
-    async def start(self, tunnel_id: str, master_key: bytes) -> None: ...
-
-    async def stop(self, tunnel_id: str, *, drain: bool = True) -> None: ...
-
-
-class Egress(Protocol):
-    """The guest's way out (`kernel.tunnels.EgressRouter.through`): its tunnel's proxy, held."""
-
-    def through(self, route: str | None) -> AbstractAsyncContextManager[str | None]: ...
-
-
-class Jobs(Protocol):
-    """The one call on the job queue a session makes."""
-
-    async def enqueue(
-        self,
-        job_type: str,
-        payload: Mapping[str, Any] | None = None,
-        *,
-        priority: int = ...,
-        max_attempts: int = ...,
-        requested_by: str | None = ...,
-    ) -> str: ...
-
-
-@dataclass(frozen=True, slots=True)
-class Taken:
-    """The guest's answer to the offer screen: the offered people it skipped and the files it
-    unticked. Everything else offered and not already held is wanted."""
-
-    skipped: frozenset[int] = frozenset()
-    unticked: frozenset[str] = frozenset()
-    #: Files that only look like one here, ticked to come anyway.
-    ticked: frozenset[str] = frozenset()
-
-
-#: The diff for the guest's answer: `diff.answer` over the assessment made when the offer
-#: arrived.
-Answer = Callable[[Taken], Diff]
-
-#: The host's offer for what was chosen, read as the host's admin with the vault shut
-#: (`offer.offer_for`), and the face model the guest's hello named, or None.
-MakeOffer = Callable[[Viewer, Sequence[Chosen], bool, str | None], Awaitable[Offer]]
-#: The guest's reading of an offer the moment it arrives: what the offer screen draws, and how the
-#: diff is made from the answer (`diff.wanted`, `match_people`, `screen`, `answer`).
-Assess = Callable[[Offer, str], Awaitable[tuple[OfferScreen, Answer]]]
-#: The guest's landing of one received file (`ingest.land`, bound at boot to its
-#: import, database, reindexer, faces and settings).
-Land = Callable[..., Awaitable[object]]
-#: Where the host's file with this key is on disk, as the host's own admin may read it with the
-#: vault shut: the scoped `Repository.locate` over `load_viewer` (a fresh, vault-shut viewer), so
-#: the path comes through the one check that decides whether bytes may be served at all.
-PathOf = Callable[[Viewer, str], Awaitable[Path | None]]
-#: The sender's look, strip and measure (`transfer.prepare`, bound to the settings).
-Prepare = Callable[[Path, Path], Awaitable[Prepared]]
-#: How many files the picks would offer and their bytes, and what they leave out and why, read as
-#: the viewer with the vault shut (`weight.weigh`, bound at boot to the access layer, the database
-#: and the saved filters).
-Weigh = Callable[[Viewer, Sequence[Chosen]], Awaitable[Weight]]
-#: The tunnel chosen last for joining a swap (the `swap.guest_tunnel` setting), or None.
-ReadRoute = Callable[[], Awaitable[str | None]]
-#: The guest's landing of the people offered for their facial fingerprints alone
-#: (`ingest.land_fingerprints`, bound at boot to its database and the face feature).
-LandFingerprints = Callable[..., Awaitable[object]]
-#: The face model this install uses, for the guest's hello, or None when faces are off.
-FaceModel = Callable[[], Awaitable[str | None]]
-#: The public IPv4 address a tunnel leaves from, or None when it cannot be read
-#: (`kernel.tunnels.TunnelStore.exit_address`).
-ExitOf = Callable[[str], Awaitable[str | None]]
-#: The address of the VPN server a tunnel connects to, or None when it cannot be read
-#: (`kernel.tunnels.TunnelStore.server_address`).
-ServerOf = Callable[[str], Awaitable[str | None]]
-
-
-async def _no_fingerprints(*_args: object, **_kwargs: object) -> None:
-    """Nothing to land: an install wired without the face feature."""
-
-
-async def _no_model() -> None:
-    """No face model to name: an install wired without the face feature."""
-
-
-async def _no_exit(_route: str) -> None:
-    """No exit address to read: an install wired without a tunnel manager that reads one."""
-
-
-async def _no_server(_route: str) -> None:
-    """No server address to read: an install wired without a tunnel manager that reads one."""
-
-
-async def _read_within(read: Callable[[str], Awaitable[str | None]], route: str) -> str | None:
-    """One of a tunnel's addresses, or None when it has no answer within `EXIT_WAIT_SECONDS`."""
-    try:
-        return await asyncio.wait_for(read(route), EXIT_WAIT_SECONDS)
-    except (TimeoutError, TunnelError, OSError):
-        return None
-
-
-def _not_wired(what: str) -> Callable[..., Awaitable[Any]]:
-    async def missing(*_args: object, **_kwargs: object) -> Any:
-        raise RuntimeError(f"{what} is not wired")
-
-    return missing
 
 
 def _int_list(value: object, *, below: int) -> list[int]:

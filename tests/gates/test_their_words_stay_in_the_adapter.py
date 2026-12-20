@@ -130,7 +130,7 @@ def test_no_check_constraint_allows_one_of_their_words() -> None:
     records no constraints: a step adding a constraint adds it now. Only what is inside
     `CHECK(... IN (...))` counts, not a `CASE WHEN` comparison."""
     complaints: list[str] = []
-    for path in SOURCE.rglob("schema.py"):
+    for path in SOURCE.rglob("schema*.py"):
         for value in _constrained_values(path.read_text(encoding="utf-8")):
             word = _offending(value)
             if word is not None:

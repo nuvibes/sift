@@ -20,7 +20,7 @@ from sift.kernel.jobs import (
     JobHeld,
 )
 from sift.kernel.ledger import Actor
-from sift.slices.library_roots import jobs, taking_in, walking
+from sift.slices.library_roots import jobs, scan_pass, taking_in, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import (
     POSIX_ONLY,
@@ -499,7 +499,7 @@ async def test_probes_are_handed_out_a_batch_at_a_time_as_the_pass_goes(
     # copy goes on the check list rather than the `probe` list.
     for name, size in (("a.mp4", "32x32"), ("b.mp4", "48x48"), ("c.mp4", "64x48")):
         draw(root_path / name, "testsrc2=size=" + size + ":rate=5", VIDEO_SECONDS)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 2)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 2)
     monkeypatch.setattr(lanes, "reads_at_once", lambda path: 1)
     taken = 0
     original = taking_in._take_in
@@ -512,7 +512,7 @@ async def test_probes_are_handed_out_a_batch_at_a_time_as_the_pass_goes(
         taken += 1
         return result
 
-    monkeypatch.setattr(jobs, "_take_in", cut_off_after_two)
+    monkeypatch.setattr(scan_pass, "_take_in", cut_off_after_two)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
     with pytest.raises(RuntimeError, match="stopped here"):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)

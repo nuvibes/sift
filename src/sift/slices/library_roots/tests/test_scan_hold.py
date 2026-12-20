@@ -13,7 +13,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Root
 from sift.kernel.content.mounts import Storage
 from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities, register_handler
-from sift.slices.library_roots import jobs, taking_in
+from sift.slices.library_roots import jobs, scan_pass, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 
@@ -48,7 +48,7 @@ class HoldWatcher(RecordingReindexer):
 def three_files(monkeypatch: pytest.MonkeyPatch, root_path: Path) -> None:
     for n in range(3):
         draw(root_path / f"shot-{n}.png", f"testsrc2=size={32 + 8 * n}x32:rate=1")
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 2)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 2)
     monkeypatch.setattr(lanes, "storage_for", lambda _path: Storage(key="//nas/", remote=True))
 
     async def nothing(_context: JobContext) -> None:

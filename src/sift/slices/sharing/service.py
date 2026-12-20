@@ -14,8 +14,8 @@ from sift.kernel.access import (
     Recording,
     Repository,
     Viewer,
+    visibility_deferred,
     visibility_refill,
-    visibility_settled,
 )
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
@@ -155,7 +155,7 @@ class SharingService:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
         made = await self._recording(viewer, "shared", object_type, object_id, subject_user_id)
-        await self._db.execute(visibility_settled.MAY_DEFER)
+        await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
             # The opposite is cleared with no event: the share's own event says what happened.
             await self._access.revoke(object_type, object_id, subject_user_id, opposite)
@@ -163,7 +163,7 @@ class SharingService:
         except AccessError as exc:
             raise InertGrant(str(exc)) from exc
         finally:
-            await self._db.execute(visibility_settled.NO_DEFER)
+            await self._db.execute(visibility_deferred.NO_DEFER)
         security_event(
             "sharing.granted",
             object_type=object_type.value,
@@ -185,13 +185,13 @@ class SharingService:
         """Take one grant back, effective on the subject's very next request."""
         await self._require_object(object_type, object_id)
         taken = await self._recording(viewer, "unshared", object_type, object_id, subject_user_id)
-        await self._db.execute(visibility_settled.MAY_DEFER)
+        await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
             await self._access.revoke(object_type, object_id, subject_user_id, effect, event=taken)
         except AccessError as exc:
             raise InertGrant(str(exc)) from exc
         finally:
-            await self._db.execute(visibility_settled.NO_DEFER)
+            await self._db.execute(visibility_deferred.NO_DEFER)
         security_event(
             "sharing.revoked",
             object_type=object_type.value,

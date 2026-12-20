@@ -51,6 +51,7 @@ from sift.kernel.wire import Wire
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.media_jobs import pooled
+from sift.slices.media_jobs.activity_chores import _housekeeping as _housekeeping
 from sift.slices.media_jobs.activity_families import (
     _AFTER_THE_READ,
     _UNFINISHED_STATES,
@@ -64,7 +65,6 @@ from sift.slices.media_jobs.activity_families import (
 from sift.slices.media_jobs.activity_families import (
     PAUSED_FOR_THE_BENCHMARK as PAUSED_FOR_THE_BENCHMARK,
 )
-from sift.slices.media_jobs.activity_families import _housekeeping as _housekeeping
 from sift.slices.media_jobs.activity_families import _with_unread as _with_unread
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine

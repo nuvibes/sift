@@ -54,7 +54,7 @@ _PILLOW_JPEG = (
 
 #: Every function that hands a file out, and why it is safe.
 HANDED_OUT: dict[str, str] = {
-    "slices/browse/router.py::save_to_device": DOOR,
+    "slices/browse/saves_router.py::save_to_device": DOOR,
     "slices/backup/router.py::copy_of": (
         "Sift's own database, which keeps no place: a probe's answer is stored through "
         "strip_places and no column holds a location"
@@ -106,12 +106,12 @@ COPIED: dict[str, str] = {
     "kernel/heif.py::_place": _PILLOW_JPEG,
     "kernel/ml/weights.py::WeightStore._install_local": "a model's weights, not media",
     "kernel/ml/weights.py::_extract": "a model's weights, not media",
-    "slices/backup/libraries.py::_copy_files": "Sift's own data folders, not media",
+    "slices/backup/copying.py::_copy_files": "Sift's own data folders, not media",
     "kernel/db_repair.py::repair_database": "the library's own database, rebuilt and set aside in Sift's data folder, not media",
-    "slices/backup/service.py::_extract_database": "Sift's own database, restored",
-    "slices/backup/service.py::_extract_folder": "Sift's own data folder, restored",
+    "slices/backup/unpacking.py::_extract_database": "Sift's own database, restored",
+    "slices/backup/unpacking.py::_extract_folder": "Sift's own data folder, restored",
     "slices/media_jobs/sprites.py::_fill_gaps": "frames a decode wrote, in Sift's own scratch",
-    "kernel/content/identity_places.py::_copy_bytes": (
+    "kernel/content/identity_local_copies.py::_copy_bytes": (
         "a library file's own bytes, from a share into Sift's cache for its passes to read in "
         "place of the share; it stands in for the original it copies and is handed out nowhere "
         "the original is not"

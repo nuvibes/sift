@@ -29,6 +29,7 @@ from sift.kernel.access import (
     sites,
     visibility,
     visibility_settled,
+    visibility_verdict,
 )
 from sift.kernel.access.visibility import VERSION
 from sift.kernel.db import Database
@@ -314,7 +315,7 @@ def test_every_table_the_verdict_reads_carries_a_trigger() -> None:
     this module exists to end."""
     # The verdict and the fill of the places it reads: the place rules moved into the fill, and
     # a table read only there is still one the verdict depends on.
-    text = visibility._VERDICT_ROWS + visibility._PLACE_ROWS
+    text = visibility_verdict._VERDICT_ROWS + visibility_verdict._PLACE_ROWS
     read = set(_TABLE.findall(text)) - set(_WATCHED_ELSEWHERE) - set(_DECLARED.findall(text))
     assert "users" in visibility.triggered_tables()
     # The statement really does declare one, so a regex that stopped matching would silently
@@ -329,7 +330,7 @@ def test_every_table_the_verdict_reads_carries_a_trigger() -> None:
 def test_the_verdict_is_one_statement_and_every_trigger_is_it() -> None:
     """Every trigger that writes rows writes them with the same text the backfill uses, and in
     this build only the shared steps write them: every other trigger calls a step."""
-    verdict_shape = " ".join(visibility._VERDICT_ROWS.split()).split("FROM (<<PAIRS>>)")[0]
+    verdict_shape = " ".join(visibility_verdict._VERDICT_ROWS.split()).split("FROM (<<PAIRS>>)")[0]
     built = visibility._built()
     # The settled give writes what the settle step decided, which is the verdict's own text.
     settled = "vis_recompute_" + visibility_settled.SETTLED

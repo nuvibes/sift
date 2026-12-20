@@ -32,7 +32,8 @@ from sift.slices.backup.libraries import (
     NoRoom,
     register_library_handlers,
 )
-from sift.slices.backup.service import RESTORING, ROOM_TO_SPARE, BackupService, Busy
+from sift.slices.backup.service import RESTORING, BackupService, Busy
+from sift.slices.backup.unpacking import ROOM_TO_SPARE
 
 pytestmark = pytest.mark.anyio
 

@@ -9,15 +9,16 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
     visibility_by_viewed,
+    visibility_deferred,
     visibility_panel,
     visibility_refill,
     visibility_settled,
     visibility_walls,
 )
+from sift.kernel.access.visibility_deferred import narrowing as _narrowing
+from sift.kernel.access.visibility_deferred import widening as _widening
 from sift.kernel.access.visibility_kinds import Counted
 from sift.kernel.access.visibility_settled import RECOMPUTE
-from sift.kernel.access.visibility_settled import narrowing as _narrowing
-from sift.kernel.access.visibility_settled import widening as _widening
 from sift.kernel.access.visibility_tables import (
     _CLEAR_PENDING,
     _EVERY_USER_FILES_OF_USERNAME,
@@ -434,7 +435,7 @@ def _grants(halves: _Recompute) -> _Named:
             narrowing=_narrowing(event, tail),
         )
         kinds: dict[str, Sequence[str]] = {
-            visibility_settled.GLOBAL: (
+            visibility_deferred.GLOBAL: (
                 halves.user(user)
                 if halves.version_13
                 else owing(
@@ -505,14 +506,14 @@ def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) 
 
 # Many files: `DEFER_FROM` or more pairs, read no further than that.
 _MANY = "((SELECT COUNT(*) FROM (SELECT 1 FROM (<<PAIRS>>) LIMIT <<N>>)) >= <<N>>)".replace(
-    "<<N>>", str(visibility_settled.DEFER_FROM)
+    "<<N>>", str(visibility_deferred.DEFER_FROM)
 )
 # Of a thing with a kept count of its own, read off the count: either way of deciding is exact,
 # so a count low during a refill only decides a large change in its press.
 _MANY_COUNTED = (
     "(COALESCE((SELECT permitted FROM viewer_entity_counts WHERE user_id = <<ROW>>.user_id"
     " AND kind = '<<KIND>>' AND object_id = <<ROW>>.<<COLUMN>>), 0) >= <<N>>)"
-).replace("<<N>>", str(visibility_settled.DEFER_FROM))
+).replace("<<N>>", str(visibility_deferred.DEFER_FROM))
 
 # A hide of many files: each of the user's rows of them held back immediately, as the verdict would
 # hold back anything hidden by itself, a place or a membership, and the user's counts refilled.
@@ -721,13 +722,13 @@ def user_things_step(halves: _Recompute) -> list[str]:
 
 #: A library of `DEFER_FROM` files or more: a user's every file is decided after the press there.
 LARGE_LIBRARY = "((SELECT COUNT(*) FROM (SELECT 1 FROM assets LIMIT <<N>>)) >= <<N>>)".replace(
-    "<<N>>", str(visibility_settled.DEFER_FROM)
+    "<<N>>", str(visibility_deferred.DEFER_FROM)
 )
 
 # Every file of the user decided again after the press, a page at a time (`file_page`).
 _FILE_EVERY = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id) SELECT NEW.id, '"
-    + visibility_settled.GLOBAL
+    + visibility_deferred.GLOBAL
     + "', '' WHERE <<WHEN>> ON CONFLICT DO UPDATE SET after = ''"
 )
 

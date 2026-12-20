@@ -8,12 +8,11 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.history import DEFAULT_LIMIT
-from sift.kernel.access.history_entity import (
+from sift.kernel.access.history_entity import history_of_site, history_of_tag
+from sift.kernel.access.history_members import (
     history_of_collection,
     history_of_photo_set,
-    history_of_site,
     history_of_song,
-    history_of_tag,
 )
 from sift.kernel.db import Database
 from sift.kernel.tests.test_history_entity import (

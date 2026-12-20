@@ -13,8 +13,8 @@ from typing import Any, cast
 import pytest
 
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
-from sift.kernel.access.repository import read_files
-from sift.kernel.access.repository.read_files import FileReads
+from sift.kernel.access.repository import read_listed_files
+from sift.kernel.access.repository.read_listed_files import ListedFileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -99,7 +99,8 @@ async def test_each_id_is_one_seek_and_nothing_is_walked(
     plan = [
         str(row["detail"])
         for row in await temp_db.fetch_all(
-            "EXPLAIN QUERY PLAN " + read_files._VISIBLE_OF,  # nosemgrep: sift-no-string-built-sql
+            # nosemgrep: sift-no-string-built-sql
+            "EXPLAIN QUERY PLAN " + read_listed_files._VISIBLE_OF,
             {"ids": "[]", "viewer": actors.admin.id, "reveal": 0},
         )
     ]
@@ -131,7 +132,9 @@ class _Stepped:
 def _steps(path: Path, viewer: Viewer, ids: list[str]) -> int:
     stepped = _Stepped(path)
     try:
-        found = asyncio.run(FileReads(cast(Any, stepped), cast(Any, None)).visible_of(viewer, ids))
+        found = asyncio.run(
+            ListedFileReads(cast(Any, stepped), cast(Any, None)).visible_of(viewer, ids)
+        )
         assert found == set(ids)
         return stepped.steps
     finally:

@@ -44,11 +44,8 @@ from sift.kernel.access.repository.asset_orders import seek_sides as seek_sides
 from sift.kernel.access.repository.asset_orders import shuffle_binds as shuffle_binds
 from sift.kernel.access.repository.asset_orders import shuffle_bits as shuffle_bits
 from sift.kernel.access.repository.asset_orders import shuffle_of as shuffle_of
-from sift.kernel.access.visibility import (
-    ANY_COPY_MISSING,
-    CONCEALED_BY_THIS_FILE,
-    WAITING_FACES_KIND,
-)
+from sift.kernel.access.visibility import WAITING_FACES_KIND
+from sift.kernel.access.visibility_verdict import ANY_COPY_MISSING, CONCEALED_BY_THIS_FILE
 from sift.kernel.db import point_read
 from sift.kernel.sql_splice import splice
 

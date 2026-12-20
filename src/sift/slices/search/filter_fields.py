@@ -12,7 +12,7 @@ from typing import NamedTuple
 from sift.kernel.access import (
     FolderDepth,
 )
-from sift.kernel.access.constraints import Filing
+from sift.kernel.access.filing_address import Filing
 
 
 class Field(StrEnum):

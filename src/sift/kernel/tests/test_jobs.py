@@ -36,11 +36,11 @@ from sift.kernel.jobs import (
     UnknownJobType,
     WorkerPool,
     by_itself_job_types,
+    job_context,
     job_name,
     register_handler,
     registered_handlers,
     registered_job_names,
-    worker_pool,
 )
 from sift.kernel.jobs import schema as jobs_schema
 from sift.kernel.jobs.families import Family
@@ -1174,7 +1174,7 @@ async def test_a_jobs_children_of_one_type_go_in_one_write_and_count_as_handed_o
     for kind in ("walk", "per_file", "elsewhere"):
         noop_handler(kind)
     family_of = {"walk": Family.SCAN, "per_file": Family.SCAN, "elsewhere": Family.GENERATE}
-    monkeypatch.setattr(worker_pool, "family_of", family_of.__getitem__)
+    monkeypatch.setattr(job_context, "family_of", family_of.__getitem__)
     walk = await job_queue.enqueue("walk", at=AT_NOW)
     job = await job_queue.claim(WORKER)
     assert job is not None and job.id == walk

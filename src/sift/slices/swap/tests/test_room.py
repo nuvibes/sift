@@ -15,8 +15,8 @@ import pytest
 from sift.kernel.content.library import FolderRow, Root, RootKind
 from sift.slices.swap import transfer
 from sift.slices.swap.handshake import SwapRefused, no_room_words
-from sift.slices.swap.live import Taken
 from sift.slices.swap.models import SwapRoom
+from sift.slices.swap.ports import Taken
 from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.session import SwapSessions
 

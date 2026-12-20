@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Button, Empty, Pressable, Skeleton, TextInput } from '$lib/components/common';
-	import { onRecord } from '$lib/shell/when';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
 	import { onMount } from 'svelte';
@@ -19,6 +18,7 @@
 	import FolderGround from '$lib/library/FolderGround.svelte';
 	import FolderSheets from '$lib/library/FolderSheets.svelte';
 	import FolderNewLocation from '$lib/library/FolderNewLocation.svelte';
+	import FolderProperties, { countOf } from '$lib/library/FolderProperties.svelte';
 	import { folderMarks, folderMenuParts, refusedOf } from '$lib/library/folder-verbs';
 	import { session } from '$lib/shell/session.svelte';
 	import { setHidden } from '$lib/library/hiding';
@@ -28,8 +28,6 @@
 	import { Library } from '$lib/library/library.svelte';
 	import Field from '$lib/components/common/Field.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import DataRows from '$lib/components/common/DataRows.svelte';
-	import DataRow from '$lib/components/common/DataRow.svelte';
 	import PickDialog from '$lib/components/common/PickDialog.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Problem from '$lib/components/common/Problem.svelte';
@@ -242,7 +240,7 @@
 
 	/** What the folder looked at IS, from OUTSIDE: the ground is the wall's, the folder is ours. */
 	export function showProperties(): void {
-		if (current) void askAboutProperties(current);
+		if (current) void properties?.askAboutProperties(current);
 	}
 
 	/** Who can reach the folder being looked at, from OUTSIDE this component, as `showProperties`. */
@@ -262,27 +260,6 @@
 	/** The two marks on the folder being looked at, for the ground's menu, as `showVisibility`. */
 	export const groundMarks = () =>
 		current && session.isAdmin ? folderMarks(current, () => void load()) : undefined;
-
-	/* WHAT A FOLDER IS: the panel a file manager opens on right-click, from one request
-	 * (`/library/folders/{id}/properties`) so count and size describe one moment. */
-	/* `onDisk`, not `facts`, which is the imported formatter's name. */
-	let about = $state<Folder | null>(null);
-	let onDisk = $state<components['schemas']['FolderProperties'] | null>(null);
-	let factsFailed = $state(false);
-
-	async function askAboutProperties(folder: Folder) {
-		about = folder;
-		onDisk = null;
-		factsFailed = false;
-		try {
-			const said = await propertiesOf(folder);
-			// Still the folder the panel is open on, or a slow answer would land under another name.
-			if (about?.id === folder.id) onDisk = said;
-		} catch {
-			// A guest, or a folder whose disk moved: the two rows still true are drawn.
-			if (about?.id === folder.id) factsFailed = true;
-		}
-	}
 
 	/** The one request behind both the panel and the hover tally, filling the tally cache on the way,
 	 *  so the two never disagree and nothing is asked twice. */
@@ -311,65 +288,10 @@
 		}
 	}
 
-	/** The facts, as rows, keyed for `DataRows`, which holds a list under the pointer. */
-	const aboutFacts = $derived.by(() => {
-		const folder = about;
-		if (folder === null) return [];
-		const disk = onDisk;
-		const waiting = disk === null && !factsFailed;
-		return [
-			{
-				name: 'Location',
-				said: disk?.location ?? (waiting ? 'Reading\u2026' : folder.rel_path || folder.name)
-			},
-			...(factsFailed
-				? []
-				: [
-						{
-							name: 'Size on disk',
-							said: disk === null ? 'Reading\u2026' : inBytes(disk.size_bytes)
-						},
-						{
-							name: 'Contains',
-							said:
-								disk === null
-									? 'Reading\u2026'
-									: `${countOf(disk.file_count, 'File')}, ${countOf(disk.folder_count, 'Folder')}`
-						},
-						{
-							name: 'Created',
-							said:
-								disk === null
-									? 'Reading\u2026'
-									: disk.created_at === null
-										? 'Not known'
-										: onDay(disk.created_at)
-						}
-					]),
-			{ name: 'Shared', said: folder.shared || folder.shared_here ? 'Yes' : 'No' },
-			{ name: 'Hidden', said: folder.hidden ? 'Yes' : 'No' }
-		];
-	});
-
-	/** "1,954 Files": a grouped number and an agreeing plural, as a properties panel writes it. */
-	function countOf(many: number, what: string): string {
-		return `${many.toLocaleString()} ${many === 1 ? what : `${what}s`}`;
-	}
-
-	/** The exact byte count beside the round one (`facts.size`, the app's one formatter): one is read,
-	 *  the other compared. */
-	function inBytes(many: number): string {
-		return `${facts.size(many) ?? '0 B'} (${many.toLocaleString()} bytes)`;
-	}
-
-	/** When it was made, in the reader's own zone. Seconds from the server, milliseconds to `Date`. */
-	function onDay(seconds: number): string {
-		return onRecord(seconds);
-	}
-
 	/* Sharing, the report and hiding a folder from here, through the same sheets and helpers as the
 	 * tree in Settings: a share reaches everything inside, including what arrives later. */
 	let sheets = $state<FolderSheets | null>(null);
+	let properties = $state<FolderProperties | null>(null);
 	let renameFilesOpen = $state(false);
 	let renamingFiles = $state<string | null>(null);
 
@@ -717,7 +639,11 @@
 	{/if}
 	<!-- What the thing IS, and the one row a guest gets. -->
 	<ContextMenuGroup>
-		<ContextMenuItem icon="info" label="Properties" onselect={() => askAboutProperties(folder)} />
+		<ContextMenuItem
+			icon="info"
+			label="Properties"
+			onselect={() => properties?.askAboutProperties(folder)}
+		/>
 	</ContextMenuGroup>
 	{#if session.isAdmin && folder.parent_id !== null}
 		<!-- The one row that removes bytes, red, and withheld from a LIBRARY folder as renaming is:
@@ -733,30 +659,7 @@
 	{/if}
 {/snippet}
 
-<!-- What this folder is: the shared sheet and row list every "here are some facts" surface uses. -->
-<Modal
-	open={about !== null}
-	onOpenChange={(open) => {
-		if (!open) about = null;
-	}}
-	title={about?.name ?? 'This folder'}
-	description="What Sift has recorded about this folder."
-	sheetClass="folder-facts"
-	scrolls={false}
->
-	<DataRows
-		items={aboutFacts}
-		key={(fact) => fact.name}
-		label="What Sift has recorded about this folder"
-	>
-		{#snippet row(fact)}
-			<DataRow>
-				{fact.name}
-				{#snippet trailing()}{fact.said}{/snippet}
-			</DataRow>
-		{/snippet}
-	</DataRows>
-</Modal>
+<FolderProperties bind:this={properties} {propertiesOf} />
 
 <FolderSheets bind:this={sheets} />
 <FolderNewLocation bind:open={relocatingOpen} folder={relocating} onstarted={() => void load()} />
@@ -977,12 +880,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	/* Wider than a sheet's default, for a full path and a size written twice, which would
-	   otherwise wrap under their labels. */
-	:global(.folder-facts) {
-		--sheet-inline: 34rem;
 	}
 
 	/* One figure in the hover label: a snippet carries the scope of the file it is written in,

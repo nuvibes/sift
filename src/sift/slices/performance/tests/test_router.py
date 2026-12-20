@@ -27,7 +27,8 @@ from sift.slices.performance import measure_encoder, measure_together, selftest,
 from sift.slices.performance.budget import ENCODING, Budget
 from sift.slices.performance.rates import MachineRates
 from sift.slices.performance.runner import SELF_TEST_RUNNER
-from sift.slices.performance.selftest import Level, Measurement, Recommendation, SelfTest
+from sift.slices.performance.selftest import Level, Measurement, SelfTest
+from sift.slices.performance.selftest_advice import Recommendation
 from sift.testing.auth import establish_session
 
 pytestmark = pytest.mark.integration

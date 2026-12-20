@@ -21,7 +21,7 @@ from sift.kernel.log import get_logger
 from sift.slices.swap import lock
 
 if TYPE_CHECKING:
-    from sift.slices.swap.live import Egress, Hoster
+    from sift.slices.swap.ports import Egress, Hoster
 
 log = get_logger(__name__)
 

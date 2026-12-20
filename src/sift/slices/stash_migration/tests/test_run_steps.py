@@ -25,7 +25,7 @@ from sift.kernel.jobs import JobCanceled, JobFailedPermanently, JobHeld
 from sift.kernel.ledger import Actor
 from sift.kernel.records import Subject
 from sift.kernel.vocabulary import VIA_STASH_LIBRARY
-from sift.slices.stash_migration import reader, service
+from sift.slices.stash_migration import reader, service, service_new_library
 from sift.slices.stash_migration.ports import Linked
 from sift.slices.stash_migration.reader import BoxId, Entity, Group, Item, Marker, StashFile
 from sift.slices.stash_migration.service import (
@@ -986,7 +986,7 @@ def test_with_no_scan_task_to_ask_for_the_run_still_waits_once_and_then_goes(
     async def enqueue(*args: Any, **kwargs: Any) -> None:
         enqueued.append(args)
 
-    monkeypatch.setattr(service, "get_schedule", lambda name: None)
+    monkeypatch.setattr(service_new_library, "get_schedule", lambda name: None)
     context = SimpleNamespace(queue=SimpleNamespace(list=listed, enqueue=enqueue))
     migration = _migration(tmp_path)
     with pytest.raises(JobHeld):

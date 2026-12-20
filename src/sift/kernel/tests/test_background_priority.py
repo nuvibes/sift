@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from sift.kernel import subprocess as sp
+from sift.kernel import subprocess_priority as tool_priority
 from sift.testing.tools import ON_WINDOWS
 
 
@@ -36,9 +37,9 @@ class _Recorder:
 
 @pytest.fixture(autouse=True)
 def _forget_the_logged_refusal() -> Any:
-    sp._STEP_ASIDE_FAILED_LOGGED = False
+    tool_priority._STEP_ASIDE_FAILED_LOGGED = False
     yield
-    sp._STEP_ASIDE_FAILED_LOGGED = False
+    tool_priority._STEP_ASIDE_FAILED_LOGGED = False
 
 
 def test_the_io_priority_is_very_low_and_the_memory_priority_is_very_low() -> None:
@@ -54,14 +55,14 @@ def test_the_io_priority_is_very_low_and_the_memory_priority_is_very_low() -> No
 def test_a_refusal_is_tolerated_and_written_down_once() -> None:
     api = _Recorder(status=-1073741790)  # STATUS_ACCESS_DENIED
     assert sp.lower_disk_and_memory(7, api) is False
-    assert sp._STEP_ASIDE_FAILED_LOGGED is True
+    assert tool_priority._STEP_ASIDE_FAILED_LOGGED is True
     # Both halves were still asked for: one refused never stops the other being tried.
     assert [call[1] for call in api.calls] == [33, 39]
     assert sp.lower_disk_and_memory(7, api) is False
 
 
 def test_nothing_is_lowered_where_there_is_no_ntdll(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sp, "_process_api", lambda: None)
+    monkeypatch.setattr(tool_priority, "_process_api", lambda: None)
     assert sp.lower_disk_and_memory(7) is False
     assert sp.read_disk_and_memory(7) is None
 
@@ -69,9 +70,9 @@ def test_nothing_is_lowered_where_there_is_no_ntdll(monkeypatch: pytest.MonkeyPa
 def test_a_normal_priority_child_is_never_stepped_aside(monkeypatch: pytest.MonkeyPatch) -> None:
     lowered: list[int] = []
     monkeypatch.setattr(
-        sp, "lower_disk_and_memory", lambda handle, api=None: lowered.append(handle)
+        tool_priority, "lower_disk_and_memory", lambda handle, api=None: lowered.append(handle)
     )
-    monkeypatch.setattr(sp, "_UNIX_PRIORITY_TOOLS", False)
+    monkeypatch.setattr(tool_priority, "_UNIX_PRIORITY_TOOLS", False)
 
     class Held:
         _handle = 42
@@ -88,9 +89,9 @@ def test_a_child_with_no_handle_to_name_it_by_is_left_as_it_started(
     """Windows names a process by its handle; a child without one is not guessed at."""
     lowered: list[int] = []
     monkeypatch.setattr(
-        sp, "lower_disk_and_memory", lambda handle, api=None: lowered.append(handle)
+        tool_priority, "lower_disk_and_memory", lambda handle, api=None: lowered.append(handle)
     )
-    monkeypatch.setattr(sp, "_UNIX_PRIORITY_TOOLS", False)
+    monkeypatch.setattr(tool_priority, "_UNIX_PRIORITY_TOOLS", False)
 
     class Unnamed:
         pass
@@ -128,17 +129,17 @@ def test_there_is_no_ntdll_off_windows_or_where_it_will_not_load(
     def refuses(*args: object, **kwargs: object) -> object:
         raise OSError("ntdll would not load")
 
-    sp._process_api.cache_clear()
+    tool_priority._process_api.cache_clear()
     try:
         monkeypatch.setattr(sys, "platform", "linux")
-        assert sp._process_api() is None
-        sp._process_api.cache_clear()
+        assert tool_priority._process_api() is None
+        tool_priority._process_api.cache_clear()
         monkeypatch.setattr(sys, "platform", "win32")
         monkeypatch.setattr(ctypes, "WinDLL", refuses, raising=False)
-        assert sp._process_api() is None
+        assert tool_priority._process_api() is None
     finally:
         monkeypatch.undo()
-        sp._process_api.cache_clear()
+        tool_priority._process_api.cache_clear()
 
 
 #: A child that waits a moment (the launcher sets its priorities just after it starts) and then

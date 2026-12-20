@@ -1747,7 +1747,7 @@ async def test_a_chore_whose_every_job_waits_for_quiet_hours_says_so_as_a_pass_d
     nothing then).
     """
     from sift.kernel.jobs import WorkKind, WorkSummary
-    from sift.slices.media_jobs.activity_families import WAITING_FOR_QUIET_HOURS, _housekeeping
+    from sift.slices.media_jobs.activity_chores import WAITING_FOR_QUIET_HOURS, _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
@@ -1775,7 +1775,7 @@ async def test_a_chore_whose_last_run_failed_says_why_in_plain_words() -> None:
     from sift.kernel.jobs import JobState, WorkSummary
     from sift.kernel.jobs.failure_words import KINDS
     from sift.kernel.jobs.queue import TaskRun
-    from sift.slices.media_jobs.activity_families import _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     failed = TaskRun(
         id="job-1",
@@ -1807,7 +1807,7 @@ async def test_a_chore_with_work_left_is_priced_from_the_ledger_as_a_pass_is() -
 
     from sift.kernel.jobs import WorkKind, WorkSummary
     from sift.kernel.jobs.families import Family
-    from sift.slices.media_jobs.activity_families import _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
@@ -1844,7 +1844,7 @@ async def test_a_swap_on_activity_waits_for_them_then_says_its_own_time_never_th
     from sift.kernel.jobs import WorkKind, WorkSummary
     from sift.kernel.jobs import families as families_module
     from sift.kernel.jobs.families import OwnEstimate
-    from sift.slices.media_jobs.activity_families import _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
@@ -1942,7 +1942,7 @@ async def test_a_chore_whose_work_waits_for_the_password_says_so() -> None:
     """Enrichment's questions parked on a sealed key read "Waiting for your password" on Activity
     rather than a bare "Waiting"; one already running says nothing of it."""
     from sift.kernel.jobs import WorkKind, WorkSummary
-    from sift.slices.media_jobs.activity_families import WAITING_FOR_UNLOCK, _housekeeping
+    from sift.slices.media_jobs.activity_chores import WAITING_FOR_UNLOCK, _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:

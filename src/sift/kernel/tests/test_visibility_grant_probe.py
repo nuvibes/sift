@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
-from sift.kernel.access import visibility
+from sift.kernel.access import visibility_verdict
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
@@ -16,7 +16,7 @@ from sift.testing.fixture_library import FixtureLibrary, fixture_library
 # The bits alone over every file for one user: the part of the verdict that reads the grants.
 _BITS = splice(
     "SELECT SUM(COALESCE(({{BITS}}), 0)) FROM (SELECT ? AS user_id, a.id AS asset_id FROM assets a) p",
-    BITS=visibility.LOGICAL_BITS,
+    BITS=visibility_verdict.LOGICAL_BITS,
 )
 _PLAN = splice("EXPLAIN QUERY PLAN {{BITS}}", BITS=_BITS)
 

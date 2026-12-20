@@ -78,7 +78,7 @@ STILL_NOCASE = {
     "src/sift/kernel/content/identity_derivatives.py": 1,
     # Owners with no sort-key column yet: `tunnels` and the faces slice's `pack_entries`.
     "src/sift/kernel/tunnels/store.py": 1,
-    "src/sift/slices/faces/store_references.py": 2,
+    "src/sift/slices/faces/store_pack_entries.py": 2,
     # The Loops wall, on the Loops slice's table.
     "src/sift/kernel/access/repository/wall_loops.py": 2,
     # The download queue's two lists, on `downloads`, seen through `UPDATE OR IGNORE`.

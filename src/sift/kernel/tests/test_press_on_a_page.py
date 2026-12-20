@@ -11,9 +11,10 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.catalog.made import by_user
-from sift.kernel.access.history_entity import history_of_collection, press_files_page
+from sift.kernel.access.history_entity import press_files_page
 from sift.kernel.access.history_events import PRESS_FILES_PAGE, events_recent
 from sift.kernel.access.history_feed import presses_recent
+from sift.kernel.access.history_members import history_of_collection
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor

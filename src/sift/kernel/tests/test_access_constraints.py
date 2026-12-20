@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.access.constraints import BOX_SOURCE, ConstraintError, Filing, Where
+from sift.kernel.access.constraints import ConstraintError, Where
+from sift.kernel.access.filing_address import BOX_SOURCE, Filing
 
 pytestmark = pytest.mark.unit
 

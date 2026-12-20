@@ -56,6 +56,7 @@ from sift.kernel.content.identity_fields import (
     songs_of,
     unseed_music_on,
 )
+from sift.kernel.content.identity_local_copies import _keep_under_budget
 from sift.kernel.content.identity_models import (
     PROBE_VERSION,
     PROBE_VERSION_NOT_A_JPEG,
@@ -79,7 +80,7 @@ from sift.kernel.content.identity_models import (
     picture_verdict,
 )
 from sift.kernel.content.identity_paths import check_rel_path, derivative_relpath, params_key
-from sift.kernel.content.identity_places import Places, _keep_under_budget
+from sift.kernel.content.identity_places import Places
 from sift.kernel.content.identity_probes import Probes
 from sift.kernel.content.identity_verdicts import Verdicts
 

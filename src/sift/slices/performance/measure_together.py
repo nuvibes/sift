@@ -35,12 +35,12 @@ from sift.slices.performance.selftest import (
     THREADS_PER_ENCODE,
     TOO_BUSY_SECONDS,
     WORKER_COUNT_KEY,
-    Recommendation,
     StorageCurve,
     StorageToMeasure,
     others_busy,
     storage_name,
 )
+from sift.slices.performance.selftest_advice import Recommendation
 
 log = get_logger(__name__)
 

@@ -42,7 +42,8 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
-from sift.kernel.access.history_entity import history_of_collection, press_files_page
+from sift.kernel.access.history_entity import press_files_page
+from sift.kernel.access.history_members import history_of_collection
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.content import (
     AssetUserState,

@@ -19,7 +19,6 @@ from sift.kernel.access.history_presses import (
     press_lines,
     pressers_of,
 )
-from sift.kernel.access.history_unread import _unread_sources
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Piece
 from sift.kernel.access.viewer import Viewer
@@ -54,7 +53,6 @@ __all__ = [
     "_filed_site",
     "_folders_seen",
     "_move_events",
-    "_unread_sources",
     "arrived_in",
     "by_pressed",
     "folders_on",

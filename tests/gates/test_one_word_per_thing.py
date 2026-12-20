@@ -347,6 +347,7 @@ QUARANTINE_FILES: tuple[str, ...] = (
     "frontend/src/lib/settings-ui/refused.svelte.ts",
     "frontend/src/lib/settings-ui/Maintenance.svelte",
     "frontend/src/routes/downloads/DownloadRow.svelte",
+    "frontend/src/routes/downloads/row-words.ts",
     "src/sift/slices/download/endings.py",
     "src/sift/slices/download/landing.py",
     "src/sift/slices/library_roots/router.py",

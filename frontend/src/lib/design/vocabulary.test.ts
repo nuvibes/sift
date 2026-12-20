@@ -587,6 +587,7 @@ describe('a count before the word it counts goes through counted()', () => {
 			'components/shell/SearchBox.svelte',
 			'components/shell/SearchSuggestions.svelte',
 			'settings-ui/Faces.svelte',
+			'settings-ui/FacesLists.svelte',
 			'settings-ui/Routing.svelte',
 			'components/organize/CreatesList.svelte',
 			'components/organize/ShootsPanel.svelte',

@@ -7,13 +7,13 @@ from collections.abc import Sequence
 
 from sift.kernel.access.default_covers import ART_MARKS
 from sift.kernel.access.viewer import Viewer
-from sift.kernel.access.visibility import FILE_SEEN_BY_VIEWER, seen_by
+from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.db import Database, in_clause, point_read
 from sift.kernel.serving import art_version
 from sift.kernel.sql_splice import splice
 
 #: How many files one pass filed, each counted once, over only the files the viewer may be shown:
-#: counting the vault's would tell a shut vault's size (`visibility.FILE_SEEN_BY_VIEWER`).
+#: counting the vault's would tell a shut vault's size (`visibility_verdict.FILE_SEEN_BY_VIEWER`).
 _FILED_FROM = splice(
     "SELECT COUNT(DISTINCT link.asset_id) AS total FROM asset_usernames link"
     " WHERE link.source IN (:first, :second) AND {{SEEN}}",

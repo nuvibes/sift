@@ -15,13 +15,9 @@ import pytest
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history import Actor
-from sift.kernel.access.history_entity import (
-    history_of_collection,
-    history_of_photo_set,
-    history_of_site,
-    history_of_tag,
-)
+from sift.kernel.access.history_entity import history_of_site, history_of_tag
 from sift.kernel.access.history_events import latest_events_of_entities
+from sift.kernel.access.history_members import history_of_collection, history_of_photo_set
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor as LedgerActor
 from sift.kernel.ledger import record_event

@@ -18,7 +18,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import device_load
 from sift.kernel import subprocess as tools
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue, JobState, register_handler
+from sift.kernel.jobs import JobContext, JobQueue, JobState, ledger_estimates, register_handler
 from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
@@ -47,6 +47,7 @@ from sift.slices.performance.benchmark import (
 from sift.slices.performance.choosing import OUT_OF_TIME
 from sift.slices.performance.runner import current_settings
 from sift.slices.performance.selftest import Measurement
+from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.tests.test_runner import a_machine, a_measurement, a_runner, a_store
 from sift.slices.settings_hub.service import SettingsService
 
@@ -106,7 +107,7 @@ class Holds:
 
     def recommend(
         self, measurement: Measurement, *, current: dict[str, int]
-    ) -> list[selftest.Recommendation]:
+    ) -> list[Recommendation]:
         return selftest.recommend(measurement, current=current)
 
 
@@ -129,9 +130,9 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
     temp_db: Database, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock = [1_000_000.0]
-    monkeypatch.setattr(
-        ledger_module, "time", SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic)
-    )
+    stepped = SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic)
+    for module in (ledger_module, ledger_estimates):
+        monkeypatch.setattr(module, "time", stepped)
     # A run here ends the tick its family drains: the gap a batch rides over is not this test's.
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
     pictures, holds = Pictures(), Holds()

@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""One family's run while it is going on: what it has counted so far, and the row it is kept as."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter, deque
+from dataclasses import dataclass, field
+
+from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.ledger_counts import FileCount, StageCount
+from sift.kernel.jobs.ledger_store import MINUTES_KEPT, STEPPED_BACK
+from sift.kernel.jobs.time_left import Key
+
+
+@dataclass
+class Run:
+    """One family's run, as it accumulates."""
+
+    id: str
+    family: Family
+    started_at: int
+    machine: str
+    profile: str
+    version: str
+    settings: dict[str, object] = field(default_factory=dict)
+    finished_at: int | None = None
+    stopped: bool = False
+    jobs_done: int = 0
+    jobs_failed: int = 0
+    worker_ms: float = 0.0
+    files: dict[str, FileCount] = field(default_factory=dict)
+    stages: dict[str, StageCount] = field(default_factory=dict)
+    #: What a Build made, per product: files that got it, and the worker time. See `built`.
+    products: dict[str, StageCount] = field(default_factory=dict)
+    #: What the graphics card was doing when this was last written: `on`, `off`, `latched_off`, or
+    #: empty from a process that had nothing to ask. Re-read on every flush rather than stamped at
+    #: the start, because the one value worth having is the one that CHANGES mid-run: a card given
+    #: up on halfway through a pass is the explanation for the second half being slower.
+    accelerator: str = ""
+    #: The user whose press this run is carrying out, or None while nobody's is. See `started`.
+    requested_by: str | None = None
+    #: Seconds of this run spent with the work stepped back, for either cause.
+    stepped_seconds: float = 0.0
+    #: Which products this run's jobs were for. See `started` and `_ADD_MADE_FOR`.
+    made_for: set[str] = field(default_factory=set)
+    #: Why its jobs failed, in plain words, with how many of each.
+    ended_with: dict[str, int] = field(default_factory=dict)
+    #: Files its jobs brought into the library for the first time (`JobContext.arrived`). Said on
+    #: a scan's line in History and not kept on the row: the line is where it is read.
+    arrived: int = 0
+    #: Which of them a PRESS asked for: the products of the jobs that carried somebody's press.
+    #: What names a run made for several tasks' products after the one that was pressed. Not kept
+    #: on the row: it is read once, when the run's line is written. See `Ledger.run_name`.
+    pressed_for: set[str] = field(default_factory=set)
+    #: Each minute's finished items by type and kind, and its seconds stepped back, for the pace.
+    minutes: deque[tuple[float, Counter[Key], list[float]]] = field(
+        default_factory=lambda: deque(maxlen=MINUTES_KEPT)
+    )
+    #: When its last job finished (`time.monotonic`), when it last said its time left, its words.
+    last_done: float | None = None
+    said_at: float | None = None
+    said_words: tuple[object, ...] | None = None
+    #: How often its time left held the finish (`time_left.score`), once it has ended.
+    scored: dict[str, object] | None = None
+    last_flushed: float = 0.0
+    began: float = field(default_factory=lambda: time.monotonic())
+    """When this run started, on the clock that only goes forwards.
+
+    `started_at` is the wall clock and is what the row records; this is what the rate divides by.
+    They are not interchangeable: the wall clock steps backwards whenever the machine resynchronises
+    its time, and a window that can come out negative would make a pace of infinity."""
+
+    @property
+    def seconds(self) -> int | None:
+        if self.finished_at is None:
+            return None
+        return max(0, self.finished_at - self.started_at)
+
+    @property
+    def files_total(self) -> int:
+        return sum(one.n for one in self.files.values())
+
+    @property
+    def bytes_total(self) -> int:
+        return sum(one.bytes for one in self.files.values())
+
+    def as_row(self, now: int) -> tuple[object, ...]:
+        return (
+            self.id,
+            self.family.value,
+            self.started_at,
+            now,
+            self.finished_at,
+            1 if self.stopped else 0,
+            self.jobs_done,
+            self.jobs_failed,
+            int(self.worker_ms),
+            json.dumps(
+                {k: {"n": v.n, "bytes": v.bytes, "ms": int(v.ms)} for k, v in self.files.items()}
+            ),
+            json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.stages.items()}),
+            self.machine,
+            self.profile,
+            json.dumps(
+                {**self.settings, STEPPED_BACK: int(self.stepped_seconds)}
+                if self.stepped_seconds >= 1
+                else self.settings
+            ),
+            self.version,
+            json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.products.items()}),
+            self.accelerator,
+            self.requested_by,
+            json.dumps(sorted(self.made_for)),
+            json.dumps(self.ended_with) if self.ended_with else None,
+        )

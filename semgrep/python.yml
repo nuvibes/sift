@@ -90,6 +90,7 @@ rules:
         - src/sift/kernel/db_statistics.py
         - src/sift/kernel/db_capabilities.py
         - src/sift/kernel/db_hooks.py
+        - src/sift/kernel/db_inline_reads.py
         - src/sift/kernel/db_upkeep.py
         - src/sift/kernel/db_damage.py
         - src/sift/kernel/db_engine.py

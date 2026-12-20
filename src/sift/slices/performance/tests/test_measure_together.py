@@ -19,7 +19,8 @@ from sift.slices.performance import measure_encoder, measure_models, mixes, reso
 from sift.slices.performance import measure_together as mt
 from sift.slices.performance.measure_encoder import CardCurve, CardLevel
 from sift.slices.performance.measure_models import ModelCurve, ModelLevel
-from sift.slices.performance.selftest import Recommendation, StorageCurve, StorageLevel
+from sift.slices.performance.selftest import StorageCurve, StorageLevel
+from sift.slices.performance.selftest_advice import Recommendation
 from sift.slices.performance.tests.test_measure_models import Stand, a_pass
 
 

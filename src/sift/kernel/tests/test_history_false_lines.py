@@ -31,11 +31,8 @@ from sift.kernel.access.history import (
     history_of_asset,
     the_file_named,
 )
-from sift.kernel.access.history_entity import (
-    history_of_collection,
-    history_of_photo_set,
-    history_of_site,
-)
+from sift.kernel.access.history_entity import history_of_site
+from sift.kernel.access.history_members import history_of_collection, history_of_photo_set
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.sentences import (
     FROM_PASS,

@@ -11,7 +11,7 @@ import pytest
 from sift.kernel.config import Settings
 from sift.kernel.content import Root
 from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities
-from sift.slices.library_roots import jobs
+from sift.slices.library_roots import jobs, scan_pass
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 from sift.slices.library_roots.tests.test_scan_count import _files, _run_count, _run_scan
@@ -72,7 +72,7 @@ async def test_a_scans_progress_is_files_read_and_a_finished_read_leaves_nothing
         await told(context, fraction)
 
     monkeypatch.setattr(JobContext, "report_progress", recording)
-    monkeypatch.setattr(jobs, "PROBE_HANDOUT_BATCH", 1)
+    monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
 
     await _run_scan(job_queue, capabilities, settings, service, reindexer, again)
 

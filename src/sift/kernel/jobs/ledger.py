@@ -18,39 +18,29 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter, deque
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
-from dataclasses import dataclass, field
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
+from sift.kernel.jobs.ledger_estimates import Estimates
 from sift.kernel.jobs.ledger_report import report_text as report_text
+from sift.kernel.jobs.ledger_run import Run as Run
 from sift.kernel.jobs.ledger_store import (
     _CLOSE_INTERRUPTED,
     _FORGET_PRICES,
     _KEEP_PRICE,
-    _LAST_RUNS_OF_FAMILY,
-    _PER_ITEM_SECONDS,
-    _PRICES_OF,
-    _RUNS_FOR_KIND,
-    _RUNS_FOR_KINDS,
     _SAID,
-    _SAY,
     _SCORED,
     _UPSERT,
     _USER_STILL_THERE,
     FLUSH_EVERY_SECONDS,
-    KIND_OVER_RUNS,
-    MINUTES_KEPT,
-    PACE_OVER_RUNS,
-    STEPPED_BACK,
-    STEPPED_BACK_PRICED,
     STEPPED_SPANS_KEPT,
     _prices_from_runs,
 )
@@ -62,28 +52,22 @@ from sift.kernel.jobs.pacing import Estimate as Estimate
 from sift.kernel.jobs.pacing import KindPrices as KindPrices
 from sift.kernel.jobs.pacing import Pace as Pace
 from sift.kernel.jobs.pacing import (
-    _kept_kind_prices,
-    _kept_pace,
     _mean,
-    _pace_of_runs,
     _price_row,
     _quantile,
-    _shares,
     _stretches,
 )
 from sift.kernel.jobs.pacing import priced as priced
 from sift.kernel.jobs.rollup import RunOpens
 from sift.kernel.jobs.rows_said import RowsSaid
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
-from sift.kernel.jobs.run_records import RunReads, run_record
+from sift.kernel.jobs.run_records import RunReads
 from sift.kernel.jobs.run_records import RunRecord as RunRecord
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.time_left import (
     ANY_KIND,
-    FEWEST_PRICED,
     PRICED_OVER,
     Key,
-    Rate,
     Said,
     Throughput,
     score,
@@ -107,110 +91,7 @@ RUN_GAP_SECONDS = time_left.BATCH_GAP_SECONDS
 CURRENT_FAMILY: ContextVar[Family | None] = ContextVar("sift_job_family", default=None)
 
 
-@dataclass
-class Run:
-    """One family's run, as it accumulates."""
-
-    id: str
-    family: Family
-    started_at: int
-    machine: str
-    profile: str
-    version: str
-    settings: dict[str, object] = field(default_factory=dict)
-    finished_at: int | None = None
-    stopped: bool = False
-    jobs_done: int = 0
-    jobs_failed: int = 0
-    worker_ms: float = 0.0
-    files: dict[str, FileCount] = field(default_factory=dict)
-    stages: dict[str, StageCount] = field(default_factory=dict)
-    #: What a Build made, per product: files that got it, and the worker time. See `built`.
-    products: dict[str, StageCount] = field(default_factory=dict)
-    #: What the graphics card was doing when this was last written: `on`, `off`, `latched_off`, or
-    #: empty from a process that had nothing to ask. Re-read on every flush rather than stamped at
-    #: the start, because the one value worth having is the one that CHANGES mid-run: a card given
-    #: up on halfway through a pass is the explanation for the second half being slower.
-    accelerator: str = ""
-    #: The user whose press this run is carrying out, or None while nobody's is. See `started`.
-    requested_by: str | None = None
-    #: Seconds of this run spent with the work stepped back, for either cause.
-    stepped_seconds: float = 0.0
-    #: Which products this run's jobs were for. See `started` and `_ADD_MADE_FOR`.
-    made_for: set[str] = field(default_factory=set)
-    #: Why its jobs failed, in plain words, with how many of each.
-    ended_with: dict[str, int] = field(default_factory=dict)
-    #: Files its jobs brought into the library for the first time (`JobContext.arrived`). Said on
-    #: a scan's line in History and not kept on the row: the line is where it is read.
-    arrived: int = 0
-    #: Which of them a PRESS asked for: the products of the jobs that carried somebody's press.
-    #: What names a run made for several tasks' products after the one that was pressed. Not kept
-    #: on the row: it is read once, when the run's line is written. See `Ledger.run_name`.
-    pressed_for: set[str] = field(default_factory=set)
-    #: Each minute's finished items by type and kind, and its seconds stepped back, for the pace.
-    minutes: deque[tuple[float, Counter[Key], list[float]]] = field(
-        default_factory=lambda: deque(maxlen=MINUTES_KEPT)
-    )
-    #: When its last job finished (`time.monotonic`), when it last said its time left, its words.
-    last_done: float | None = None
-    said_at: float | None = None
-    said_words: tuple[object, ...] | None = None
-    #: How often its time left held the finish (`time_left.score`), once it has ended.
-    scored: dict[str, object] | None = None
-    last_flushed: float = 0.0
-    began: float = field(default_factory=lambda: time.monotonic())
-    """When this run started, on the clock that only goes forwards.
-
-    `started_at` is the wall clock and is what the row records; this is what the rate divides by.
-    They are not interchangeable: the wall clock steps backwards whenever the machine resynchronises
-    its time, and a window that can come out negative would make a pace of infinity."""
-
-    @property
-    def seconds(self) -> int | None:
-        if self.finished_at is None:
-            return None
-        return max(0, self.finished_at - self.started_at)
-
-    @property
-    def files_total(self) -> int:
-        return sum(one.n for one in self.files.values())
-
-    @property
-    def bytes_total(self) -> int:
-        return sum(one.bytes for one in self.files.values())
-
-    def as_row(self, now: int) -> tuple[object, ...]:
-        return (
-            self.id,
-            self.family.value,
-            self.started_at,
-            now,
-            self.finished_at,
-            1 if self.stopped else 0,
-            self.jobs_done,
-            self.jobs_failed,
-            int(self.worker_ms),
-            json.dumps(
-                {k: {"n": v.n, "bytes": v.bytes, "ms": int(v.ms)} for k, v in self.files.items()}
-            ),
-            json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.stages.items()}),
-            self.machine,
-            self.profile,
-            json.dumps(
-                {**self.settings, STEPPED_BACK: int(self.stepped_seconds)}
-                if self.stepped_seconds >= 1
-                else self.settings
-            ),
-            self.version,
-            json.dumps({k: {"n": v.n, "ms": int(v.ms)} for k, v in self.products.items()}),
-            self.accelerator,
-            self.requested_by,
-            json.dumps(sorted(self.made_for)),
-            json.dumps(self.ended_with) if self.ended_with else None,
-        )
-
-
-class Ledger(RunReads, RowsSaid):
+class Ledger(RunReads, RowsSaid, Estimates):
     """The runs of every family: the ones going on now, and the record of the ones that finished.
 
     `machine`, `profile` and `version` describe this process and do not change while it runs;
@@ -614,212 +495,6 @@ class Ledger(RunReads, RowsSaid):
             run.accelerator = self._accelerator()
         return run.as_row(now)
 
-    async def start(self) -> None:
-        """Close whatever the last process left open.
-
-        It forgets nothing: runs are kept for ever (see the note on keeping runs).
-        """
-        await self._db.execute(_CLOSE_INTERRUPTED)
-        await self._db.execute("DELETE FROM said_times")
-
-    # --- the estimate ---------------------------------------------------------------------
-
-    def open_run(self, family: Family) -> Run | None:
-        return self._open.get(family)
-
-    def prices(self, *, alone: bool = False) -> dict[Key, float]:
-        """Seconds a worker spent on one item, by type and kind, where enough were timed; `alone`,
-        of the items finished with no read going beside them."""
-        return {
-            key: sum(one) / len(one)
-            for key, one in (self._priced_alone if alone else self._priced).items()
-            if len(one) >= FEWEST_PRICED
-        }
-
-    def throughput(self, family: Family) -> Throughput:
-        return self._throughput.setdefault(family, Throughput())
-
-    def rate(
-        self,
-        family: Family,
-        of: int = time_left.ITEMS,
-        over: float = time_left.RATE_OVER,
-        *,
-        filling: bool = True,
-    ) -> Rate | None:
-        """What the family's work has finished per second it had work due over its newest `over`
-        busy seconds, or None. See `Throughput.rate` for `filling`."""
-        found = self._throughput.get(family)
-        return None if found is None else found.rate(time.monotonic(), of, over, filling=filling)
-
-    def ready_in(self, family: Family) -> float | None:
-        """Seconds until the family's rate is quoted, or None. See `Throughput.ready_in`."""
-        return self.throughput(family).ready_in(time.monotonic())
-
-    def life(self, family: Family) -> float | None:
-        """Seconds the family's open run has gone, or None with none open."""
-        run = self._open.get(family)
-        return None if run is None else time.monotonic() - run.began
-
-    def stopped_for(self, family: Family) -> float | None:
-        """Seconds since the family's open run last finished a job, or None with none open."""
-        run = self._open.get(family)
-        if run is None:
-            return None
-        return time.monotonic() - (run.began if run.last_done is None else run.last_done)
-
-    def realized(self, family: Family, prices: Mapping[Key, float], within: float) -> float | None:
-        """Worker seconds of work the family's run finished per unpaused second, over whole
-        minutes back from now covering at most `within`."""
-        run = self._open.get(family)
-        if run is None:
-            return None
-        gone = time.monotonic() - run.began
-        first = max(0, int(-(-(gone - within) // 60)))
-        minutes = [one for one in run.minutes if one[0] >= first]
-        unpaused = gone - first * 60 - sum(one[2][0] for one in minutes)
-        if unpaused < 60:
-            return None
-        done = sum(
-            n * prices.get(key, prices.get((key[0], ANY_KIND), 0.0))
-            for one in minutes
-            for key, n in one[1].items()
-        )
-        return done / unpaused if done > 0 else None
-
-    def done_by_type(
-        self, family: Family, within: float, ending: float = 0.0
-    ) -> tuple[dict[str, int], float] | None:
-        """The items each of the family's types finished over whole minutes covering at most
-        `within` back from `ending` seconds ago (now: to this moment), and the unpaused seconds
-        they cover; None under a minute of them."""
-        run = self._open.get(family)
-        if run is None:
-            return None
-        upto = time.monotonic() - run.began - ending
-        first = max(0, int(-(-(upto - within) // 60)))
-        last = int(upto // 60) if ending else None
-        minutes = [
-            one for one in run.minutes if one[0] >= first and (last is None or one[0] < last)
-        ]
-        covered = (upto if last is None else last * 60) - first * 60
-        unpaused = covered - sum(one[2][0] for one in minutes)
-        if unpaused < 60:
-            return None
-        done: dict[str, int] = {}
-        for one in minutes:
-            for (job_type, _kind), n in one[1].items():
-                done[job_type] = done.get(job_type, 0) + n
-        return done, unpaused
-
-    async def said(
-        self,
-        family: Family,
-        quick: int | None,
-        slow: int | None,
-        window: tuple[int, int] | None,
-        left: int,
-        *,
-        done: int = 0,
-        pace: float | None = None,
-        work: float | None = None,
-        freed: float | None = None,
-        seconds: float | None = None,
-        read: float | None = None,
-        at_least: bool = False,
-        measuring: bool = False,
-        files_left: int | None = None,
-    ) -> None:
-        """A live run's row's words, each change and once a minute: a `ledger.said` line with its
-        figures, and a minute's window for the score (none: stopped; a floor or still measuring is
-        not scored). `pace`: worker seconds a second priced at; `work`: worker seconds left;
-        `freed`: what the read's end hands the pass; `done`: files with the work; `seconds`: the
-        figure before range and steadying; `read`: the read's seconds left; `files_left`: its files
-        (`left` counts each product a file lacks). It adds `each`, the run's wall seconds a file:
-        `files_left` times `each` checks the range."""
-        run = self._open.get(family)
-        now = time.monotonic()
-        words = (window, at_least, measuring)
-        minute = run is not None and (run.said_at is None or now - run.said_at >= 60)
-        if run is None or (not minute and words == run.said_words):
-            return
-        run.said_words, run.said_at = words, now if minute else run.said_at
-        low, high = window if window is not None else (None, None)
-        # Nothing left (a rescan that found nothing) is done, not stalled.
-        stalled = window is None and not (at_least or measuring or left == 0 == (files_left or 0))
-        # The run's own wall seconds a file so far, the pool's sharing in it: its range's check.
-        files = run.files_total
-        each = (now - run.began) / files if files else None
-        log.info(
-            "ledger.said",
-            family=family.value,
-            run_id=run.id,
-            quick=quick,
-            slow=slow,
-            low=low,
-            high=high,
-            left=left,
-            files_left=files_left,
-            done=done,
-            pace=None if pace is None else round(pace, 3),
-            work=None if work is None else int(work),
-            freed=None if freed is None else round(freed, 3),
-            seconds=None if seconds is None else int(seconds),
-            read=None if read is None else int(read),
-            each=None if each is None else round(each, 3),
-            at_least=at_least,
-            stalled=stalled,
-        )
-        if at_least or measuring or not minute:
-            return
-        await self._db.execute(
-            _SAY, (run.id, int(time.time()), quick, slow, low, high, left, int(stalled))
-        )
-
-    async def pace(self, family: Family, job_types: Sequence[str]) -> Pace | None:
-        """What one item of this family's work costs on this machine, or None when nothing can say.
-
-        From the job rows when their whole-second clock can resolve the median item; otherwise from
-        the runs' `worker_ms`, a mean per run, so one run is one figure (`Pace.from_items` False).
-        Either sample needs `FEWEST_ITEMS` and stops at the last settings change.
-        """
-        if job_types:
-            sample = await self._item_costs(job_types)
-            items = sum(weight for _cost, weight in sample)
-            # The median decides whether the whole-second clock can resolve these items at all.
-            if items >= FEWEST_ITEMS and _quantile(sample, 0.5) >= 1.0:
-                stretches = _stretches(sample, STRETCH_ITEMS)
-                return Pace(
-                    items=items,
-                    quick=min(stretches),
-                    middle=_mean(sample),
-                    slow=max(stretches),
-                    from_items=True,
-                )
-        return await self._pace_from_runs(family)
-
-    async def _item_costs(self, job_types: Sequence[str]) -> list[tuple[float, int]]:
-        """The per-item seconds of the last few hundred finished jobs of these types, with the
-        number of items each row covered."""
-        spans = [[start, _OPEN_SPAN if end is None else end] for start, end in self._spans]
-        rows = await self._db.fetch_all(
-            _PER_ITEM_SECONDS,
-            (
-                json.dumps(sorted(job_types)),
-                self._settings_changed_at or 0,
-                json.dumps(spans),
-                PACE_OVER_ITEMS,
-            ),
-        )
-        return [(float(row["each"]), int(row["weight"])) for row in rows]
-
-    async def _pace_from_runs(self, family: Family) -> Pace | None:
-        rows = await self._db.fetch_all(
-            _LAST_RUNS_OF_FAMILY,
-            (family.value, self._profile, STEPPED_BACK_PRICED, PACE_OVER_RUNS),
-        )
-        return _pace_of_runs(map(run_record, rows), self._settings_changed_at or 0)
-
     async def _keep_prices(self, family: Family) -> None:
         """Write this long pass's prices from its runs and its timed items, for `_kept` to read."""
         since = self._settings_changed_at or 0
@@ -840,160 +515,10 @@ class Ledger(RunReads, RowsSaid):
             await connection.execute(_FORGET_PRICES, (family.value, self._profile))
             await connection.executemany(_KEEP_PRICE, rows)
 
-    async def _kept(self, family: Family) -> dict[str, Row] | None:
-        """A long pass's kept prices by kind, or None where none were kept: then the runs are read."""
-        if family not in LONG_PASSES:
-            return None
-        rows = await self._db.fetch_all(_PRICES_OF, (family.value, self._profile))
-        return {str(row["kind"]): row for row in rows} or None
+    async def start(self) -> None:
+        """Close whatever the last process left open.
 
-    async def kind_prices(
-        self, family: Family, *, at_once: int, kinds: Iterable[str] | None = None
-    ) -> KindPrices:
-        """What one file of each media kind (`kinds`, else those of the newest runs) costs this
-        family: each from the newest runs that did it, up to `PACE_OVER_ITEMS` of its files."""
-        busy_ms = 0
-        wall_ms = 0
-        recent = await self.recent_runs(family)
-        for run in recent:
-            took = run.seconds
-            # A run too small to fill the pool says how many files it had, not how many workers
-            # the work can keep busy.
-            if took and run.files_total >= 2 * max(1, at_once):
-                busy_ms += run.worker_ms
-                wall_ms += took * 1000
-        paces: dict[str, Pace] = {}
-        for kind in sorted(
-            set(kinds) if kinds is not None else {k for r in recent for k in r.files}
-        ):
-            sample: list[tuple[float, int]] = []
-            for run in await self._runs_for_kind(family, kind):
-                n = int(run.files[kind].get("n", 0))
-                if sum(weight for _cost, weight in sample) < PACE_OVER_ITEMS:
-                    sample.append((int(run.files[kind].get("ms", 0)) / 1000 / n, n))
-            if found := priced(sample):
-                paces[kind] = found
-        return KindPrices(paces=paces, busy=busy_ms / wall_ms if wall_ms > 0 else None)
-
-    async def _runs_for_kind(self, family: Family, kind: str) -> list[RunRecord]:
-        rows = await self._db.fetch_all(
-            _RUNS_FOR_KIND,
-            (
-                family.value,
-                self._profile,
-                STEPPED_BACK_PRICED,
-                self._settings_changed_at or 0,
-                kind,
-                KIND_OVER_RUNS,
-            ),
-        )
-        return [run_record(row) for row in rows]
-
-    async def recent_runs(self, family: Family) -> list[RunRecord]:
-        """The newest finished runs of a family on this machine since the settings last moved,
-        stopped ones included, newest first: the sample every price by kind or product reads."""
-        rows = await self._db.fetch_all(
-            _RUNS_FOR_KINDS, (family.value, self._profile, STEPPED_BACK_PRICED, KIND_OVER_RUNS)
-        )
-        runs = [run_record(row) for row in rows]
-        changed = self._settings_changed_at
-        return [run for run in runs if changed is None or run.started_at >= changed]
-
-    async def estimate(
-        self,
-        family: Family,
-        job_types: Sequence[str],
-        *,
-        left: float,
-        at_once: int,
-        kinds: Mapping[str, float] | None = None,
-    ) -> Estimate | None:
-        """How long the family's remaining work will take, between two bounds, or None.
-
-        The history's pace, by kind where `kinds` is given; where the history cannot price it (a
-        first pass, which no closed run has priced), the open run's own finished items at its
-        measured rate; else a floor from the benchmark's `first_prices` for the videos left.
+        It forgets nothing: runs are kept for ever (see the note on keeping runs).
         """
-        if left <= 0:
-            return None
-        workers = max(1, at_once)
-        shares = _shares(kinds)
-        kept = await self._kept(family)
-        if shares:
-            history = await self._estimate_by_kind(family, left, shares, workers, kept)
-        else:
-            found = (
-                await self.pace(family, job_types)
-                if kept is None
-                else _kept_pace(kept.get("*")) or _kept_pace(kept.get(""))
-            )
-            history = None if found is None or found.slow <= 0 else found.priced(left, workers)
-        videos = left * shares.get("video", 0.0) if shares else left
-        return (
-            history
-            or self._live(family, job_types, left, shares, workers)
-            or await self._first_price(family, videos, workers)
-        )
-
-    def _live(
-        self,
-        family: Family,
-        job_types: Sequence[str],
-        left: float,
-        shares: Mapping[str, float],
-        workers: int,
-    ) -> Estimate | None:
-        """The open run's own finished items, at its measured rate, or None with too few timed."""
-        prices = self.prices()
-        each = time_left.each_item(prices, job_types, shares)
-        if family not in self._open or each is None:
-            return None
-        rate = self.realized(family, prices, time_left.PACE_AT_LEAST)
-        low, high = time_left.measured(left * each, rate, workers)
-        timed = sum(len(self._priced.get((one, ANY_KIND), ())) for one in job_types)
-        return Estimate(low, high, items=timed, at_once=workers)
-
-    async def _estimate_by_kind(
-        self,
-        family: Family,
-        left: float,
-        shares: Mapping[str, float],
-        workers: int,
-        stored: Mapping[str, Row] | None = None,
-    ) -> Estimate | None:
-        """What is left priced kind by kind from the history, or None when a kind has no price.
-
-        The quick end divides by every worker the family can occupy; the slow end by the workers
-        its big runs actually kept busy, where that is fewer.
-        """
-        prices = (
-            await self.kind_prices(family, at_once=workers, kinds=shares)
-            if stored is None
-            else _kept_kind_prices(stored, workers)
-        )
-        quick = 0.0
-        slow = 0.0
-        items = 0
-        for kind, share in shares.items():
-            found = prices.paces.get(kind)
-            if found is None:
-                return None
-            quick += left * share * found.quick
-            slow += left * share * found.slow
-            items += found.items
-        kept = min(float(workers), prices.busy) if prices.busy else float(workers)
-        return Estimate(
-            quick_seconds=int(quick / workers),
-            slow_seconds=int(max(slow / max(kept, 1.0), quick / workers)),
-            items=items,
-            at_once=workers,
-        )
-
-    async def _first_price(self, family: Family, files: float, workers: int) -> Estimate | None:
-        each = (await self.first_prices()).get(family.value) if self.first_prices else None
-        least = int(files * (each or 0) / workers)
-        return Estimate(least, least, 0, workers, floor=True) if least > 0 else None
-
-
-#: The end given a stretch still open: later than any job.
-_OPEN_SPAN = 1 << 62
+        await self._db.execute(_CLOSE_INTERRUPTED)
+        await self._db.execute("DELETE FROM said_times")

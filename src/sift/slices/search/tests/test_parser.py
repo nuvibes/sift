@@ -9,7 +9,7 @@ from collections.abc import Callable
 import pytest
 
 from sift.kernel.access import AllOf, AnyOf, FolderDepth, Not, Where
-from sift.kernel.access.constraints import Filing
+from sift.kernel.access.filing_address import Filing
 from sift.slices.search.filters import (
     ALIASES,
     EVERYTHING,

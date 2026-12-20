@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sift.kernel.access import (
     FolderDepth,
 )
-from sift.kernel.access.constraints import FILING_PARAMETERS, Filing
+from sift.kernel.access.filing_address import FILING_PARAMETERS, Filing
 from sift.slices.search.filter_fields import (
     ALIASES,
     IMPOSSIBLE,

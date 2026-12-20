@@ -23,6 +23,7 @@ from sift.slices.swap import guest as guest_side
 from sift.slices.swap import host as host_side
 from sift.slices.swap import live as live_side
 from sift.slices.swap import session as swap
+from sift.slices.swap import session_tunnel
 from sift.slices.swap import token as token_module
 from sift.slices.swap.handshake import (
     CUT_CONTROL_CLOSED,
@@ -61,7 +62,7 @@ from sift.testing.logs import uncached_log
 
 
 def _quiet(monkeypatch: pytest.MonkeyPatch) -> None:
-    for module in (live_side, host_side, guest_side, swap):
+    for module in (live_side, host_side, guest_side, swap, session_tunnel):
         uncached_log(monkeypatch, module)
 
 

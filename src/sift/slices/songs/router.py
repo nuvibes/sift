@@ -46,7 +46,8 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history import DEFAULT_LIMIT, MAX_LIMIT
-from sift.kernel.access.history_entity import history_of_song, press_files_page
+from sift.kernel.access.history_entity import press_files_page
+from sift.kernel.access.history_members import history_of_song
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.covers import (
     CoveredEvent,

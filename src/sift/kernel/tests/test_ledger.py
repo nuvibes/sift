@@ -23,7 +23,7 @@ from sift.kernel import db as db_module
 from sift.kernel.db import Database
 from sift.kernel.db_damage import DamageWatch
 from sift.kernel.jobs import ledger as ledger_module
-from sift.kernel.jobs import ledger_store, pacing, time_left
+from sift.kernel.jobs import ledger_estimates, ledger_run, ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, priced, report_text
 from sift.testing.logs import uncached_log
@@ -1522,7 +1522,8 @@ async def test_a_pass_is_one_run_through_its_gaps_and_while_the_read_feeds_it(
     ledger: Ledger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock = _Clock()
-    monkeypatch.setattr(ledger_module, "time", clock)
+    for module in (ledger_module, ledger_estimates, ledger_run):
+        monkeypatch.setattr(module, "time", clock)
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
     ledger.started("thumbnail")
     ledger.finished("thumbnail", duration_ms=1000, ok=True, media_type="image")
@@ -1559,7 +1560,8 @@ async def test_the_rate_is_the_work_finished_over_the_time_it_had_work_due_acros
     ledger: Ledger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock = _Clock()
-    monkeypatch.setattr(ledger_module, "time", clock)
+    for module in (ledger_module, ledger_estimates, ledger_run):
+        monkeypatch.setattr(module, "time", clock)
     assert ledger.rate(Family.GENERATE) is None
     await ledger.settle({"thumbnail": 1}, settings={"jobs together": 1})
     for _second in range(0, 150, 3):
